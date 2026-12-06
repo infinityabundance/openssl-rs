@@ -1,0 +1,51 @@
+==74998== Memcheck, a memory error detector
+==74998== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==74998== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==74998== Command: /work/court/tmp/ct-sm2-product-b/gate-work/bin/ct_bn modexp_len
+==74998== Parent PID: 74943
+==74998== 
+==74998== Conditional jump or move depends on uninitialised value(s)
+==74998==    at 0x4BC15B1: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BBB24D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BA1556: BN_mod_exp_mont_consttime (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==74998==    by 0x1097F3: main (ct_bn.c:214)
+==74998== 
+==74998== Conditional jump or move depends on uninitialised value(s)
+==74998==    at 0x4BC16D2: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BBB24D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BA1556: BN_mod_exp_mont_consttime (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==74998==    by 0x1097F3: main (ct_bn.c:214)
+==74998== 
+==74998== Conditional jump or move depends on uninitialised value(s)
+==74998==    at 0x4BC16E3: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BBB24D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BA1556: BN_mod_exp_mont_consttime (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==74998==    by 0x1097F3: main (ct_bn.c:214)
+==74998== 
+==74998== Conditional jump or move depends on uninitialised value(s)
+==74998==    at 0x4BC1717: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BBB24D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BA1556: BN_mod_exp_mont_consttime (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==74998==    by 0x1097F3: main (ct_bn.c:214)
+==74998== 
+==74998== Conditional jump or move depends on uninitialised value(s)
+==74998==    at 0x4BC1728: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BBB24D: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x4BA1556: BN_mod_exp_mont_consttime (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74998==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==74998==    by 0x1097F3: main (ct_bn.c:214)
+==74998== 
+==74998== 
+==74998== HEAP SUMMARY:
+==74998==     in use at exit: 0 bytes in 0 blocks
+==74998==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==74998== 
+==74998== For a detailed leak analysis, rerun with: --leak-check=full
+==74998== 
+==74998== Use --track-origins=yes to see where uninitialised values come from
+==74998== For lists of detected and suppressed errors, rerun with: -s
+==74998== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)

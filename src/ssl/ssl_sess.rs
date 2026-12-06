@@ -126,25 +126,25 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
-use crate::evp::pkey::EVP_PKEY_up_ref;
-use crate::ffi::guard_ffi;
-use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::err::raise_with;
-use crate::runtime::ex_data::{
-    CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data,
-    CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
-};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_str::OwnedCStr;
-use crate::runtime::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::stack::{
+use crate::bio_owned_leaf::{CtxDestroy, OwnedCtx};
+use crate::crypto_abi::EVP_PKEY_up_ref;
+use crate::crypto_abi::OSSL_STACK_OF_X509_free;
+use crate::crypto_abi::X509_free;
+use crate::crypto_abi::X509_up_ref;
+use crate::crypto_abi::{CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
+use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
+use crate::crypto_abi::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
+use crate::crypto_abi::{
     OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push,
     OPENSSL_sk_value,
 };
-use crate::runtime::thread::{
-    CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
-};
+use crate::err_shim::raise_with;
+use crate::evp_leaf::CRYPTO_EX_INDEX_SSL_SESSION;
+use crate::ffi_guard::guard_ffi;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedCStr;
+use crate::refcount::{down_ref, up_ref, DownRef};
+use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::ssl::ssl_asn1::{d2i_SSL_SESSION, i2d_SSL_SESSION};
 use crate::ssl::ssl_init::OPENSSL_init_ssl;
 use crate::ssl::ssl_lib::{
@@ -155,9 +155,7 @@ use crate::ssl::ssl_lib::{
 };
 use crate::ssl::ssl_lib::{SSL_is_quic, SSL_set_ssl_method};
 use crate::ssl::statem::statem::{SSL_in_before, SSL_in_init};
-use crate::x509::t_x509::OSSL_STACK_OF_X509_free;
-use crate::x509::x509_set::X509_up_ref;
-use crate::x509::x_x509::{X509_free, X509};
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_sess.c".as_ptr();
@@ -386,13 +384,13 @@ unsafe fn ssl_session_dup_intern(src: *const SslSession, ticket: c_int) -> *mut 
             (*dest).peer = s.peer;
         }
         if !s.peer_chain.is_null() {
-            (*dest).peer_chain = crate::x509::x509_cmp::X509_chain_up_ref(s.peer_chain);
+            (*dest).peer_chain = crate::crypto_abi::X509_chain_up_ref(s.peer_chain);
             if (*dest).peer_chain.is_null() {
                 return ptr::null_mut();
             }
         }
         if !s.peer_rpk.is_null() {
-            if EVP_PKEY_up_ref(s.peer_rpk.cast::<crate::evp::pkey::EvpPkey>()) == 0 {
+            if EVP_PKEY_up_ref(s.peer_rpk.cast::<crate::evp_leaf::EvpPkey>()) == 0 {
                 return ptr::null_mut();
             }
             (*dest).peer_rpk = s.peer_rpk;
@@ -563,7 +561,7 @@ unsafe impl CtxDestroy for SslSession {
                 SSL_MAX_SSL_SESSION_ID_LENGTH,
             );
             X509_free((*ptr).peer);
-            crate::evp::pkey::EVP_PKEY_free((*ptr).peer_rpk.cast());
+            crate::crypto_abi::EVP_PKEY_free((*ptr).peer_rpk.cast());
             OSSL_STACK_OF_X509_free((*ptr).peer_chain);
             // The session's object-owned C-string and blob member buffers: each is released exactly
             // once here through its validated handle, at the authority's own `file`/`line`. A NULL
@@ -1121,7 +1119,7 @@ unsafe extern "C" fn def_generate_session_id(
     let _ = ssl;
     // SAFETY: `id`/`id_len` are the caller's per the contract.
     unsafe {
-        if id_len.is_null() || crate::rand::rand_lib::RAND_bytes(id, *id_len as c_int) <= 0 {
+        if id_len.is_null() || crate::crypto_abi::RAND_bytes(id, *id_len as c_int) <= 0 {
             return 0;
         }
     }
@@ -2633,7 +2631,7 @@ unsafe extern "C" fn i2d_session_void(a: *const c_void, pp: *mut *mut u8) -> c_i
 /// `bp` must be a live readable BIO; `x` writable; `cb`/`u` as the PEM layer.
 #[no_mangle]
 pub unsafe extern "C" fn PEM_read_bio_SSL_SESSION(
-    bp: *mut crate::runtime::bio::Bio,
+    bp: *mut crate::evp_leaf::Bio,
     x: *mut *mut SslSession,
     cb: Option<crate::ssl::ssl_lib::PemPasswordCb>,
     u: *mut c_void,
@@ -2641,7 +2639,7 @@ pub unsafe extern "C" fn PEM_read_bio_SSL_SESSION(
     guard_ffi(ptr::null_mut(), || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_oth::PEM_ASN1_read_bio(
+            crate::crypto_abi::PEM_ASN1_read_bio(
                 d2i_session_void,
                 PEM_STRING_SSL_SESSION,
                 bp,
@@ -2660,13 +2658,13 @@ pub unsafe extern "C" fn PEM_read_bio_SSL_SESSION(
 /// `bp` must be a live writable BIO; `x` NULL or a live session.
 #[no_mangle]
 pub unsafe extern "C" fn PEM_write_bio_SSL_SESSION(
-    bp: *mut crate::runtime::bio::Bio,
+    bp: *mut crate::evp_leaf::Bio,
     x: *const SslSession,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_lib::PEM_ASN1_write_bio(
+            crate::crypto_abi::PEM_ASN1_write_bio(
                 Some(i2d_session_void),
                 PEM_STRING_SSL_SESSION,
                 bp,
@@ -2696,7 +2694,7 @@ pub unsafe extern "C" fn PEM_read_SSL_SESSION(
     guard_ffi(ptr::null_mut(), || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_lib::PEM_ASN1_read(
+            crate::crypto_abi::PEM_ASN1_read(
                 d2i_session_void,
                 PEM_STRING_SSL_SESSION,
                 fp,
@@ -2718,7 +2716,7 @@ pub unsafe extern "C" fn PEM_write_SSL_SESSION(fp: *mut c_void, x: *const SslSes
     guard_ffi(0, || {
         // SAFETY: forwarded per the caller's contract.
         unsafe {
-            crate::pem::pem_lib::PEM_ASN1_write(
+            crate::crypto_abi::PEM_ASN1_write(
                 Some(i2d_session_void),
                 PEM_STRING_SSL_SESSION,
                 fp,
@@ -2743,7 +2741,8 @@ mod refcount_reentrancy_tests {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData};
+    use crate::crypto_abi::CRYPTO_get_ex_new_index;
+    use crate::runtime::ex_data::CryptoExData;
     use core::sync::atomic::AtomicUsize;
 
     static REENTER_TARGET: AtomicUsize = AtomicUsize::new(0);
@@ -2904,7 +2903,7 @@ mod alias_ownership_tests {
         let session = new_cached_session(ctx);
 
         // SAFETY: the class/index registration has no object preconditions.
-        let idx = crate::runtime::ex_data::CRYPTO_get_ex_new_index(
+        let idx = crate::crypto_abi::CRYPTO_get_ex_new_index(
             crate::runtime::ex_data::CRYPTO_EX_INDEX_SSL_CTX,
             0,
             ptr::null_mut(),
@@ -3249,10 +3248,22 @@ mod cache_lifecycle_tests {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EvpPkey};
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_new, BIO_read, BIO_write, Bio};
-    use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData};
+    use crate::crypto_abi::BIO_new;
+    use crate::crypto_abi::CRYPTO_get_ex_new_index;
+    use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_sign;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::crypto_abi::{BIO_read, BIO_s_mem, BIO_write};
+    use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{X509_free, X509_new};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
+    };
+    use crate::evp_leaf::EvpPkey;
+    use crate::runtime::bio::Bio;
+    use crate::runtime::ex_data::CryptoExData;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SSL_OP_NO_TICKET;
     use crate::ssl::ssl_lib::{
@@ -3261,14 +3272,7 @@ mod cache_lifecycle_tests {
         SSL_set_accept_state, SSL_set_bio, SSL_set_connect_state,
     };
     use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_CTX_use_certificate};
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
-    use crate::x509::x_x509::{X509_free, X509_new, X509};
+    use crate::x509_leaf::X509;
     use core::sync::atomic::AtomicUsize;
 
     const TLS1_2_VERSION_CODE: c_int = 0x0303;
@@ -4140,8 +4144,8 @@ mod cache_lifecycle_tests {
     /// # Safety
     /// The returned objects are owned by the caller.
     unsafe fn rsa_identity() -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
-        use crate::asn1::prim::ASN1_INTEGER_set;
+        use crate::asn1_leaf::MBSTRING_UTF8;
+        use crate::crypto_abi::ASN1_INTEGER_set;
         // SAFETY: constructors below answer fresh objects owned by this frame.
         unsafe {
             let pkey = openssl_rs_evp_pkey_q_keygen(

@@ -206,6 +206,8 @@ int main(int argc, char **argv)
                     (void *)BN_mod_inverse,
                     (unsigned long)((char *)BN_mod_inverse -
                                     (char *)di.dli_fbase));
+        if (dladdr((void *)main, &di) != 0)
+            fprintf(stderr, "ctgrind.exe_base=%p\n", di.dli_fbase);
     }
 
     if (strcmp(mode, "modexp") == 0)

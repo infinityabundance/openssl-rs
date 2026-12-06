@@ -116,7 +116,7 @@ unsafe fn gen_init(ctx: *mut EvpPkeyCtx, operation: c_int) -> c_int {
     unsafe { (*ctx).operation = operation };
 
     // SAFETY: `ctx` is live.
-    let keymgmt = unsafe { (*ctx).keymgmt };
+    let keymgmt = unsafe { (*ctx).keymgmt() };
     if keymgmt.is_null() {
         // SAFETY: `ctx` is live.
         return unsafe { gen_init_legacy(ctx) };
@@ -329,7 +329,7 @@ pub unsafe extern "C" fn EVP_PKEY_generate(
     // SAFETY: `ctx` is live.
     if !unsafe { (*ctx).pkey }.is_null() {
         // SAFETY: `ctx` is live.
-        let mut tmp_keymgmt: *mut EvpKeyMgmt = unsafe { (*ctx).keymgmt };
+        let mut tmp_keymgmt: *mut EvpKeyMgmt = unsafe { (*ctx).keymgmt() };
         // SAFETY: `ctx` is live and `tmp_keymgmt`'s address is valid for the call.
         let keydata = unsafe {
             evp_pkey_export_to_provider(
@@ -347,7 +347,7 @@ pub unsafe extern "C" fn EVP_PKEY_generate(
         /* It is fine for `keydata` to be NULL: the backend deals with that as it sees fit. */
         // SAFETY: `ctx` is live and its method is live.
         ret = unsafe {
-            evp_keymgmt_gen_set_template((*ctx).keymgmt, (*ctx).op_keymgmt_genctx, keydata)
+            evp_keymgmt_gen_set_template((*ctx).keymgmt(), (*ctx).op_keymgmt_genctx, keydata)
         };
     }
 
@@ -356,7 +356,7 @@ pub unsafe extern "C" fn EVP_PKEY_generate(
     let generated = unsafe {
         evp_keymgmt_util_gen(
             *ppkey,
-            (*ctx).keymgmt,
+            (*ctx).keymgmt(),
             (*ctx).op_keymgmt_genctx,
             Some(ossl_callback_to_pkey_gencb),
             ctx.cast::<c_void>(),
@@ -587,7 +587,7 @@ unsafe fn fromdata_init(ctx: *mut EvpPkeyCtx, operation: c_int) -> c_int {
     // SAFETY: `ctx` is live.
     unsafe { evp_pkey_ctx_free_old_ops(ctx) };
     // SAFETY: `ctx` is live.
-    if unsafe { (*ctx).keymgmt }.is_null() {
+    if unsafe { (*ctx).keymgmt() }.is_null() {
         // SAFETY: `ctx` is live.
         unsafe { (*ctx).operation = EVP_PKEY_OP_UNDEFINED };
         // SAFETY: a compile-time-constant site.
@@ -659,7 +659,7 @@ pub unsafe extern "C" fn EVP_PKEY_fromdata(
     }
 
     // SAFETY: `ctx` is live and `ppkey` holds a live key; `params` is NULL or terminated.
-    let keydata = unsafe { evp_keymgmt_util_fromdata(*ppkey, (*ctx).keymgmt, selection, params) };
+    let keydata = unsafe { evp_keymgmt_util_fromdata(*ppkey, (*ctx).keymgmt(), selection, params) };
     if keydata.is_null() {
         if !allocated_pkey.is_null() {
             // SAFETY: `ppkey` is writable.
@@ -690,7 +690,7 @@ pub unsafe extern "C" fn EVP_PKEY_fromdata_settable(
     // SAFETY: `ctx` is NULL or live per the contract.
     if unsafe { fromdata_init(ctx, EVP_PKEY_OP_UNDEFINED) } == 1 {
         // SAFETY: `ctx` is live — the init answered 1, so it is non-NULL and has a method.
-        let keymgmt = unsafe { (*ctx).keymgmt };
+        let keymgmt = unsafe { (*ctx).keymgmt() };
         // SAFETY: `keymgmt` is live.
         return unsafe { evp_keymgmt_import_types(keymgmt, selection) };
     }
@@ -807,7 +807,7 @@ pub unsafe extern "C" fn EVP_PKEY_export(
     // SAFETY: `pkey` is live per the contract.
     if unsafe { evp_pkey_is_legacy(pkey) } != 0 {
         // SAFETY: `pkey` is live.
-        let ameth = unsafe { (*pkey).ameth };
+        let ameth = unsafe { (*pkey).ameth() };
         if ameth.is_null() {
             return 0;
         }
@@ -888,43 +888,9 @@ pub unsafe extern "C" fn EVP_PKEY_new_mac_key(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::evp::pkey_ctx::CachedParameters;
 
     fn an_unattached_ctx() -> EvpPkeyCtx {
-        EvpPkeyCtx {
-            operation: EVP_PKEY_OP_UNDEFINED,
-            libctx: ptr::null_mut(),
-            propquery: ptr::null_mut(),
-            keytype: ptr::null(),
-            keymgmt: ptr::null_mut(),
-            op_keymgmt_genctx: ptr::null_mut(),
-            op_kex_exchange: ptr::null_mut(),
-            op_kex_algctx: ptr::null_mut(),
-            op_sig_signature: ptr::null_mut(),
-            op_sig_algctx: ptr::null_mut(),
-            op_ciph_cipher: ptr::null_mut(),
-            op_ciph_algctx: ptr::null_mut(),
-            op_encap_kem: ptr::null_mut(),
-            op_encap_algctx: ptr::null_mut(),
-            cached_parameters: CachedParameters {
-                dist_id_name: ptr::null_mut(),
-                dist_id: ptr::null_mut(),
-                dist_id_len: 0,
-                dist_id_set: 0,
-            },
-            app_data: ptr::null_mut(),
-            pkey_gencb: None,
-            keygen_info: ptr::null_mut(),
-            keygen_info_count: 0,
-            legacy_keytype: 0,
-            pmeth: ptr::null(),
-            engine: ptr::null_mut(),
-            pkey: ptr::null_mut(),
-            peerkey: ptr::null_mut(),
-            data: ptr::null_mut(),
-            flag_call_digest_custom: 0,
-            rsa_pubexp: ptr::null_mut(),
-        }
+        EvpPkeyCtx::blank()
     }
 
     /// The authority's `idx > count` reads the slot after the array. This pins the corrected

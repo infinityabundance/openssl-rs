@@ -1,0 +1,15 @@
+[ms-reduction] 178404 externally reachable site(s) over 11 candidate class(es); worklist reductions: 0 applied, 178404 preserved
+  reconstruction: runtime/sparse-array -- 80 operation(s) removed ({'ELIMINATED': 50, 'RELOCATED_TO_BOUNDARY': 30}); subsystem 214 -> 164, crate 199752 -> 199702; downstream drop_in_pass=203, workloads=226 (Phase-24 baseline 8, growth 218)
+  census: 199702 compiler-derived site(s); frozen sha256 c0d0bbaa1cfea6c4; body_hash cccb319875121022
+       85  CASTED_POINTER_READ_WRITE
+     6561  FFI_EXPORT
+      107  FROM_RAW_PARTS_OVER_SLICE
+      121  FUNCTION_POINTER_TRANSMUTE
+     7984  RAW_POINTER_ARITHMETIC
+    36298  RAW_POINTER_DEREFERENCE
+       10  STATIC_MUT
+        7  UNCHECKED_SLICE_ACCESS
+       18  UNCLASSIFIED
+   126930  UNSAFE_CALL
+      283  UNSAFE_IMPL
+  -> artifacts/phase25/unsafe-reduction.json all_pass=True (findings=3, residuals=11)

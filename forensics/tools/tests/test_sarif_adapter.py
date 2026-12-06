@@ -795,13 +795,13 @@ class RealRecordControls(unittest.TestCase):
         counts = {}
         for run in self.document["runs"]:
             counts[run["properties"]["a1"]["record"]["path"]] = len(run["results"])
-        self.assertEqual(counts["evidence/etp-t7/SECRETS.json"], 51)
+        self.assertEqual(counts["evidence/etp-t7/SECRETS.json"], 49)
         self.assertEqual(counts["evidence/timing-bn-findings.json"], 9)
         self.assertEqual(counts["evidence/etp-t4/SAFETY-SITES.json"], 3953)
         self.assertEqual(counts["evidence/closure-curl-049.json"], 211)
         self.assertEqual(counts["evidence/b85c-adjudication.json"], 17)
         self.assertEqual(counts["evidence/b85c-row-reconciliation.json"], 4)
-        self.assertEqual(sum(counts.values()), 4245)
+        self.assertEqual(sum(counts.values()), 4243)
 
     def test_the_committed_emission_still_validates(self):
         path = REPO_ROOT / "evidence/a1/SARIF.json"
@@ -809,7 +809,7 @@ class RealRecordControls(unittest.TestCase):
         adapter.validate_emission(document)
         self.assertEqual(len(document["runs"]), 6)
         self.assertEqual(
-            sum(len(run["results"]) for run in document["runs"]), 4245
+            sum(len(run["results"]) for run in document["runs"]), 4243
         )
         for run in document["runs"]:
             self.assertEqual(

@@ -776,15 +776,11 @@ const XN_FLAG_DUMP_UNKNOWN_FIELDS: c_ulong = 1 << 24;
 /// `XN_FLAG_FN_ALIGN` — `:185`; pad short field names to the long-name width.
 const XN_FLAG_FN_ALIGN: c_ulong = 1 << 25;
 
-/// `XN_FLAG_ONELINE` — `include/openssl/x509.h.in:194`, the one-line spelling.
-///
-/// `ASN1_STRFLGS_RFC2253 | ASN1_STRFLGS_ESC_QUOTE | XN_FLAG_SEP_CPLUS_SPC | XN_FLAG_SPC_EQ |
-/// XN_FLAG_FN_SN`; `crate::x509::v3_san`'s `GENERAL_NAME_print` reads it for its `DirName` arm.
-pub(crate) const XN_FLAG_ONELINE: c_ulong = ASN1_STRFLGS_RFC2253
-    | ASN1_STRFLGS_ESC_QUOTE
-    | XN_FLAG_SEP_CPLUS_SPC
-    | XN_FLAG_SPC_EQ
-    | XN_FLAG_FN_SN;
+// `XN_FLAG_ONELINE` (`include/openssl/x509.h.in:194`) lives in
+// [`crate::asn1_leaf`], so an artifact that only prints a name need not depend
+// on the ASN.1 tree. Re-exported so the established
+// `crate::asn1::a_strex::XN_FLAG_ONELINE` path keeps resolving.
+pub(crate) use crate::asn1_leaf::XN_FLAG_ONELINE;
 
 /// `FN_WIDTH_LN` — `crypto/asn1/a_strex.c:417`.
 const FN_WIDTH_LN: c_int = 25;

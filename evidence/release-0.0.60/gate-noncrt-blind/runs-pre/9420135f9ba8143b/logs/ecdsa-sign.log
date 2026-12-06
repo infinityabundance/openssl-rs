@@ -1,0 +1,61 @@
+==10200== Memcheck, a memory error detector
+==10200== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==10200== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==10200== Command: /work/court/tmp/ct-release-gate/work/bin/ecdsa_ct ecdsa
+==10200== Parent PID: 10141
+==10200== 
+==10200== Conditional jump or move depends on uninitialised value(s)
+==10200==    at 0x49B4346: openssl_rs::bn::bignum::from_bytes (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x49C1A3B: BN_bin2bn (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF5244: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4E0E923: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==10200==    by 0x1095D8: main (ecdsa_ct.c:176)
+==10200== 
+==10200== Conditional jump or move depends on uninitialised value(s)
+==10200==    at 0x4DF308B: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4B6E828: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF5D78: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF536F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4E0E923: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==10200==    by 0x1095D8: main (ecdsa_ct.c:176)
+==10200== 
+==10200== Conditional jump or move depends on uninitialised value(s)
+==10200==    at 0x4DF5DC9: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF536F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4E0E923: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==10200==    by 0x1095D8: main (ecdsa_ct.c:176)
+==10200== 
+==10200== Conditional jump or move depends on uninitialised value(s)
+==10200==    at 0x4B6EA3A: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF5DDF: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF536F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4E0E923: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==10200==    by 0x1095D8: main (ecdsa_ct.c:176)
+==10200== 
+==10200== Conditional jump or move depends on uninitialised value(s)
+==10200==    at 0x4DF5E30: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4DF536F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4E0E923: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==10200==    by 0x1095D8: main (ecdsa_ct.c:176)
+==10200== 
+==10200== Conditional jump or move depends on uninitialised value(s)
+==10200==    at 0x4DF573E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x4E0E923: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==10200==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==10200==    by 0x1095D8: main (ecdsa_ct.c:176)
+==10200== 
+==10200== 
+==10200== HEAP SUMMARY:
+==10200==     in use at exit: 258,986 bytes in 3,002 blocks
+==10200==   total heap usage: 30,407 allocs, 27,405 frees, 1,402,952 bytes allocated
+==10200== 
+==10200== For a detailed leak analysis, rerun with: --leak-check=full
+==10200== 
+==10200== Use --track-origins=yes to see where uninitialised values come from
+==10200== For lists of detected and suppressed errors, rerun with: -s
+==10200== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

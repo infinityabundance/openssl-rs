@@ -26,7 +26,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::size_of;
 use core::ptr::NonNull;
 
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::x509::x509_lu::{
     X509Lookup, X509LookupMethod, X509_LOOKUP_ctrl_fn, X509_LOOKUP_get_by_alias_fn,
     X509_LOOKUP_get_by_fingerprint_fn, X509_LOOKUP_get_by_issuer_serial_fn,

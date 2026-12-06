@@ -46,6 +46,7 @@
 use core::ffi::{c_char, c_int, c_long, c_uchar};
 
 use crate::bn::bignum::BN_num_bits;
+use crate::crypto_abi::CRYPTO_malloc;
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EVP_MD_get_size, EvpMd, EvpMdCtx,
@@ -59,7 +60,6 @@ use crate::rsa::{
 };
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_malloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_mgf1, NID_sha1};
 use crate::runtime::owned_buf::OwnedBuf;

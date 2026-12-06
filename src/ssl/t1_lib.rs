@@ -69,26 +69,25 @@
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
-use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free};
-use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_new, EVP_PKEY_set_type};
-use crate::evp::pkey_ctx::{
-    EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519,
-    EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS,
+use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
+use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_new, EVP_PKEY_set_type};
+use crate::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
+use crate::err_shim::raise_with;
+use crate::evp_leaf::{
+    EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519, EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS,
 };
-use crate::runtime::err::err_reasons::SSL_R_SSL3_EXT_INVALID_MAX_FRAGMENT_LENGTH;
-use crate::runtime::err::raise_with;
 
-use crate::asn1::owned::OwnedBlock;
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::obj::{
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
+use crate::mem_coords::SeamFile;
+use crate::nid_leaf::{
     NID_dsaWithSHA1, NID_dsa_with_SHA256, NID_ecdsa_with_SHA1, NID_ecdsa_with_SHA224,
     NID_ecdsa_with_SHA256, NID_ecdsa_with_SHA384, NID_ecdsa_with_SHA512, NID_sha1,
     NID_sha1WithRSAEncryption, NID_sha224, NID_sha224WithRSAEncryption, NID_sha256,
     NID_sha256WithRSAEncryption, NID_sha384, NID_sha384WithRSAEncryption, NID_sha512,
-    NID_sha512WithRSAEncryption, NID_undef, OBJ_nid2ln, NID_ML_DSA_44, NID_ML_DSA_65,
-    NID_ML_DSA_87,
+    NID_sha512WithRSAEncryption, NID_undef, NID_ML_DSA_44, NID_ML_DSA_65, NID_ML_DSA_87,
 };
-use crate::runtime::owned_buf::OwnedBuf;
+use crate::owned_leaf::OwnedBuf;
 use crate::ssl::ssl_cert::ssl_security;
 use crate::ssl::ssl_ciph_table::{
     SSL_aDSS, SSL_aECDSA, SSL_aPSK, SSL_aRSA, SSL_aSRP, SSL_kDHEPSK, SSL_kECDHE, SSL_kECDHEPSK,
@@ -943,6 +942,224 @@ pub(crate) fn tls1_group_id2kex(group_id: u16) -> Option<(&'static CStr, &'stati
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// TLS1.3 key-exchange group geometry
+// ---------------------------------------------------------------------------------------------
+
+/// `OSSL_TLS_GROUP_ID_SecP256r1MLKEM768` — `tlsgroups.h:62` (`0x11EB`).
+pub(crate) const OSSL_TLS_GROUP_ID_SecP256r1MLKEM768: u16 = 0x11EB;
+/// `OSSL_TLS_GROUP_ID_X25519MLKEM768` — `tlsgroups.h:63` (`0x11EC`).
+pub(crate) const OSSL_TLS_GROUP_ID_X25519MLKEM768: u16 = 0x11EC;
+/// `OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024` — `tlsgroups.h:64` (`0x11ED`).
+pub(crate) const OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024: u16 = 0x11ED;
+
+/// The two halves of a hybrid TLS1.3 group, in the order the provider's `ECDH_VINFO` encodes
+/// them (`put_many`/`load_slot`, `mlx_kmgmt`).
+#[derive(Clone, Copy)]
+pub(crate) struct Tls13HybridParts {
+    /// The classical (ECDHE) public-key length.
+    pub(crate) classical_pub_len: usize,
+    /// The ML-KEM encapsulation-key length (the client's half).
+    pub(crate) mlkem_pub_len: usize,
+    /// The ML-KEM ciphertext length (the server's half).
+    pub(crate) mlkem_ctext_len: usize,
+    /// The classical ECDHE shared-secret length.
+    pub(crate) classical_secret_len: usize,
+    /// `true` when the provider places the ML-KEM half **first** on the wire
+    /// (`ml_kem_slot == 0` in the authority's `ECDH_VINFO`). This is load-bearing: it is the
+    /// authority's encoding, not a free choice, and it differs by group.
+    pub(crate) ml_kem_first: bool,
+}
+
+/// One TLS1.3 group the key share can be built for, with its wire geometry. The lengths are the
+/// authority's own: ML-KEM public keys/ciphertexts come from [`crate::ml_kem::MlKemVinfo`], and
+/// the classical halves from [`tls1_group_id2kex`]'s provider rows.
+#[derive(Clone, Copy)]
+pub(crate) struct Tls13GroupInfo {
+    /// The `supported_groups` code point.
+    pub(crate) group_id: u16,
+    /// The provider algorithm name for `EVP_PKEY_keygen` (`"X25519"`, `"X25519MLKEM768"`, ...).
+    pub(crate) keygen_alg: &'static CStr,
+    /// The bytes an initiator puts in its `KeyShareEntry`.
+    pub(crate) client_share_len: usize,
+    /// The bytes a responder puts in its `KeyShareEntry`.
+    pub(crate) server_share_len: usize,
+    /// The shared secret the exchange produces.
+    pub(crate) shared_len: usize,
+    /// `Some` for a hybrid KEM group, `None` for a classical ECDHE group.
+    pub(crate) hybrid: Option<Tls13HybridParts>,
+}
+
+/// The TLS1.3 groups this reduction can build a key share for. The classical rows are the ECDHE
+/// groups `tls1_group_id2kex` already implements; the hybrid rows are RFC 10024's three codepoints
+/// whose provider KEM/keymgmt rows are landed (`src/provider/{kem,keymgmt,mlx_kem,mlx_kmgmt}.rs`).
+///
+/// The hybrid geometry is checked against the provider's own ML-KEM table in this module's tests,
+/// and the maximum shared-secret / share lengths are derived from this table below rather than
+/// written as literals. `ml_kem_first` records the authority's per-group wire order.
+#[rustfmt::skip]
+pub(crate) const TLS13_GROUPS: [Tls13GroupInfo; 8] = [
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_x25519, keygen_alg: c"X25519", client_share_len: 32, server_share_len: 32, shared_len: 32, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_x448, keygen_alg: c"X448", client_share_len: 56, server_share_len: 56, shared_len: 56, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_secp256r1, keygen_alg: c"EC", client_share_len: 65, server_share_len: 65, shared_len: 32, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_secp384r1, keygen_alg: c"EC", client_share_len: 97, server_share_len: 97, shared_len: 48, hybrid: None },
+    Tls13GroupInfo { group_id: OSSL_TLS_GROUP_ID_secp521r1, keygen_alg: c"EC", client_share_len: 133, server_share_len: 133, shared_len: 66, hybrid: None },
+    Tls13GroupInfo {
+        group_id: OSSL_TLS_GROUP_ID_X25519MLKEM768,
+        keygen_alg: c"X25519MLKEM768",
+        client_share_len: 1216,
+        server_share_len: 1120,
+        shared_len: 64,
+        hybrid: Some(Tls13HybridParts { classical_pub_len: 32, mlkem_pub_len: 1184, mlkem_ctext_len: 1088, classical_secret_len: 32, ml_kem_first: true }),
+    },
+    Tls13GroupInfo {
+        group_id: OSSL_TLS_GROUP_ID_SecP256r1MLKEM768,
+        keygen_alg: c"SecP256r1MLKEM768",
+        client_share_len: 1249,
+        server_share_len: 1153,
+        shared_len: 64,
+        hybrid: Some(Tls13HybridParts { classical_pub_len: 65, mlkem_pub_len: 1184, mlkem_ctext_len: 1088, classical_secret_len: 32, ml_kem_first: false }),
+    },
+    Tls13GroupInfo {
+        group_id: OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024,
+        keygen_alg: c"SecP384r1MLKEM1024",
+        client_share_len: 1665,
+        server_share_len: 1665,
+        shared_len: 80,
+        hybrid: Some(Tls13HybridParts { classical_pub_len: 97, mlkem_pub_len: 1568, mlkem_ctext_len: 1568, classical_secret_len: 48, ml_kem_first: false }),
+    },
+];
+
+/// The geometry of `group_id`, or `None` when this reduction cannot build its key share.
+pub(crate) const fn tls13_group_info(group_id: u16) -> Option<Tls13GroupInfo> {
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        if TLS13_GROUPS[i].group_id == group_id {
+            return Some(TLS13_GROUPS[i]);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The largest shared secret any group in [`TLS13_GROUPS`] produces, derived at compile time.
+const fn tls13_max_shared_len() -> usize {
+    let mut max = 0;
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        if TLS13_GROUPS[i].shared_len > max {
+            max = TLS13_GROUPS[i].shared_len;
+        }
+        i += 1;
+    }
+    max
+}
+
+/// The largest `KeyShareEntry` any group in [`TLS13_GROUPS`] produces, derived at compile time.
+const fn tls13_max_share_len() -> usize {
+    let mut max = 0;
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        let row = TLS13_GROUPS[i];
+        if row.client_share_len > max {
+            max = row.client_share_len;
+        }
+        if row.server_share_len > max {
+            max = row.server_share_len;
+        }
+        i += 1;
+    }
+    max
+}
+
+/// The TLS1.3 key-exchange scratch bound: the largest secret any registered group can produce.
+/// A derivation that would exceed it fails closed instead of truncating.
+pub(crate) const TLS13_MAX_SHARED_SECRET: usize = tls13_max_shared_len();
+/// The TLS1.3 key-share scratch bound: the largest encoded share any registered group can produce.
+pub(crate) const TLS13_MAX_KEY_SHARE: usize = tls13_max_share_len();
+
+// The RFC 10024/SecP384r1MLKEM1024 secret is 80 bytes; the largest share is that group's 1665.
+const _: () = assert!(TLS13_MAX_SHARED_SECRET == 80);
+const _: () = assert!(TLS13_MAX_KEY_SHARE == 1665);
+
+// Every hybrid row's combined lengths must be exactly its two halves, and its wire order must be
+// the authority's per-group order. This is a compile-time check, so an inconsistent row cannot
+// build.
+const _: () = {
+    let mut i = 0;
+    while i < TLS13_GROUPS.len() {
+        let row = TLS13_GROUPS[i];
+        if let Some(h) = row.hybrid {
+            assert!(row.client_share_len == h.classical_pub_len + h.mlkem_pub_len);
+            assert!(row.server_share_len == h.classical_pub_len + h.mlkem_ctext_len);
+            assert!(
+                row.shared_len
+                    == h.classical_secret_len + crate::ml_kem_leaf::ML_KEM_SHARED_SECRET_BYTES
+            );
+            match row.group_id {
+                OSSL_TLS_GROUP_ID_X25519MLKEM768 => assert!(h.ml_kem_first),
+                OSSL_TLS_GROUP_ID_SecP256r1MLKEM768 | OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024 => {
+                    assert!(!h.ml_kem_first)
+                }
+                _ => panic!("hybrid row with an unknown group id"),
+            }
+        }
+        i += 1;
+    }
+};
+
+#[cfg(test)]
+mod tls13_group_geometry {
+    #![allow(clippy::panic)]
+    use super::*;
+
+    #[test]
+    fn hybrid_geometry_matches_the_provider_tables() {
+        for row in TLS13_GROUPS {
+            let Some(h) = row.hybrid else { continue };
+            assert_eq!(
+                row.client_share_len,
+                h.classical_pub_len + h.mlkem_pub_len,
+                "client share = classical pub || ML-KEM pub"
+            );
+            assert_eq!(
+                row.server_share_len,
+                h.classical_pub_len + h.mlkem_ctext_len,
+                "server share = classical pub || ML-KEM ciphertext"
+            );
+            assert_eq!(
+                row.shared_len,
+                h.classical_secret_len + crate::ml_kem_leaf::ML_KEM_SHARED_SECRET_BYTES,
+                "shared = classical secret || ML-KEM secret"
+            );
+
+            let vinfo = crate::ml_kem::key::ossl_ml_kem_get_vinfo(match row.group_id {
+                OSSL_TLS_GROUP_ID_X25519MLKEM768 | OSSL_TLS_GROUP_ID_SecP256r1MLKEM768 => {
+                    crate::ml_kem::EVP_PKEY_ML_KEM_768
+                }
+                OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024 => crate::ml_kem::EVP_PKEY_ML_KEM_1024,
+                _ => panic!("hybrid row with no ML-KEM variant"),
+            });
+            assert!(!vinfo.is_null());
+            // SAFETY: `vinfo` is a live row of the static `VINFO_MAP`.
+            let vinfo = unsafe { &*vinfo };
+            assert_eq!(h.mlkem_pub_len, vinfo.pubkey_bytes);
+            assert_eq!(h.mlkem_ctext_len, vinfo.ctext_bytes);
+        }
+    }
+
+    #[test]
+    fn group_ids_are_the_rfc_codepoints() {
+        assert_eq!(OSSL_TLS_GROUP_ID_SecP256r1MLKEM768, 0x11EB);
+        assert_eq!(OSSL_TLS_GROUP_ID_X25519MLKEM768, 0x11EC);
+        assert_eq!(OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024, 0x11ED);
+        for row in TLS13_GROUPS {
+            assert!(tls13_group_info(row.group_id).is_some());
+        }
+        assert!(tls13_group_info(0xFFFF).is_none());
+    }
+}
+
 /// `tls_use_ticket` (`t1_lib.c:2921-2926`), reduced to the `SSL_OP_NO_TICKET` arm.
 ///
 /// The authority also consults the certificate security callback (`SSL_SECOP_TICKET`); this
@@ -987,7 +1204,7 @@ pub(crate) unsafe fn tls1_get_supported_groups(s: *const Ssl) -> &'static [u16] 
 /// `uint16_t tls1_nid2group_id(int nid)` — `t1_lib.c:768-781`, the `nid_to_group` table reduced to
 /// the groups this provider can negotiate.
 pub(crate) fn tls1_nid2group_id(nid: c_int) -> u16 {
-    use crate::runtime::obj as o;
+    use crate::nid_leaf as o;
     match nid {
         o::NID_X25519 => OSSL_TLS_GROUP_ID_x25519,
         o::NID_X448 => OSSL_TLS_GROUP_ID_x448,
@@ -996,6 +1213,143 @@ pub(crate) fn tls1_nid2group_id(nid: c_int) -> u16 {
         o::NID_secp521r1 => OSSL_TLS_GROUP_ID_secp521r1,
         o::NID_secp256k1 => 22,
         _ => 0,
+    }
+}
+
+/// `TLSEXT_nid_unknown` — `ssl_local.h`: the flag `tls1_group_id2nid` ORs into a code point that has
+/// no NID, and that `SSL_group_to_name` strips before the lookup.
+pub(crate) const TLSEXT_NID_UNKNOWN: c_int = 0x0100_0000;
+
+/// `int tls1_group_id2nid(uint16_t group_id, int include_unknown)` — `t1_lib.c:779-797`.
+///
+/// The NIDs come from the `nid_to_group` table the crate already transcribes for
+/// [`tls1_nid2group_id`]; a group this reduction does not know has no NID, so the caller's
+/// `include_unknown` decides between `TLSEXT_nid_unknown | group_id` and `NID_undef`. `group_id` 0
+/// is `NID_undef` before the table search, exactly as the authority checks it first.
+pub(crate) fn tls1_group_id2nid(group_id: u16, include_unknown: bool) -> c_int {
+    use crate::nid_leaf as o;
+    if group_id == 0 {
+        return o::NID_undef;
+    }
+    let nid = match group_id {
+        OSSL_TLS_GROUP_ID_x25519 => o::NID_X25519,
+        OSSL_TLS_GROUP_ID_x448 => o::NID_X448,
+        OSSL_TLS_GROUP_ID_secp256r1 => o::NID_X9_62_prime256v1,
+        OSSL_TLS_GROUP_ID_secp384r1 => o::NID_secp384r1,
+        OSSL_TLS_GROUP_ID_secp521r1 => o::NID_secp521r1,
+        22 => o::NID_secp256k1,
+        OSSL_TLS_GROUP_ID_ffdhe2048 => o::NID_ffdhe2048,
+        OSSL_TLS_GROUP_ID_ffdhe3072 => o::NID_ffdhe3072,
+        _ => o::NID_undef,
+    };
+    if nid != o::NID_undef {
+        return nid;
+    }
+    if include_unknown {
+        TLSEXT_NID_UNKNOWN | c_int::from(group_id)
+    } else {
+        o::NID_undef
+    }
+}
+
+/// `const char *tls1_group_id2name(SSL_CTX *ctx, uint16_t group_id)` — `t1_lib.c:769-777`.
+///
+/// The authority looks the id up in the context's loaded group table and answers its `tlsname`.
+/// This reduction has no loaded table, so it reads the same preferred IANA names from the provider
+/// capability rows ([`crate::provider::capabilities::tls_group_tls_name`]) that would populate one.
+/// An id the provider does not publish answers NULL, as the authority's failed lookup does.
+pub(crate) fn tls1_group_id2name(group_id: u16) -> *const c_char {
+    // The provider's static rows stay in libcrypto; the safe internal-ABI
+    // accessor answers the same `'static` name (NULL when the id is not
+    // published) and carries the lifetime promise in its own contract.
+    crate::crypto_abi::openssl_rs_tls_group_tls_name(group_id)
+}
+
+/// The group the current connection negotiated for its key exchange, or `None` when there is none.
+///
+/// This is the single resolution both group accessors use. It follows the authority's
+/// `SSL_CTRL_GET_NEGOTIATED_GROUP` / `SSL_get0_group_name` rules (`s3_lib.c:5643-5657`, `:4269-4277`):
+///
+/// * a TLS 1.3 connection reports its current `s3.group_id` once the key exchange has completed
+///   (`s3.did_kex`);
+/// * any connection with a session reports the session's `kex_group`, which is the group the
+///   initial handshake used even across resumption;
+/// * otherwise the current, non-resumption connection's group is used.
+///
+/// The reduced connection has no `did_kex` flag. The handshake-write key that
+/// `tls13_change_cipher_state` installs is set at the same point of the key schedule, so
+/// `enc_active` is its reduction: a TLS 1.3 connection that parsed a ServerHello but failed to
+/// derive the shared secret does not report the group.
+///
+/// The handshake records the negotiated group in the session's `kex_group` once it completes (see
+/// [`record_session_kex_group`]), so a non-zero session value is the authority's resumption value
+/// and is preferred; when it is zero the connection's own `group_id` is the current
+/// non-resumption group.
+///
+/// # Safety
+/// `s` must point to a live connection.
+pub(crate) unsafe fn negotiated_group_id(s: *const Ssl) -> Option<u16> {
+    use crate::ssl::ssl_lib::{
+        connection_is_tls13, DTLS_ANY_VERSION, TLS1_3_VERSION, TLS_ANY_VERSION,
+    };
+    // SAFETY: `s` is live per the caller's contract.
+    unsafe {
+        let method_version = if (*s).method.is_null() {
+            TLS_ANY_VERSION
+        } else {
+            (*(*s).method).version
+        };
+        // Before a version is negotiated the method is still the any-version one. Its `group_id`
+        // may already hold the client's *offered* key share (the client builds it while writing the
+        // ClientHello), which is not a negotiated group, so only a concrete method may fall back
+        // to it.
+        let concrete = method_version != TLS_ANY_VERSION && method_version != DTLS_ANY_VERSION;
+        let session_group = if (*s).session.is_null() {
+            0
+        } else {
+            (*(*s).session).kex_group as u16
+        };
+        let id = if concrete && connection_is_tls13(s) {
+            if (*s).enc_active != 0 && (*s).group_id != 0 {
+                (*s).group_id
+            } else {
+                session_group
+            }
+        } else if session_group != 0 {
+            session_group
+        } else if concrete && method_version != TLS1_3_VERSION {
+            (*s).group_id
+        } else {
+            0
+        };
+        (id != 0).then_some(id)
+    }
+}
+
+/// Copy the connection's negotiated key-exchange group into its session's `kex_group` once the
+/// handshake has completed and the group is final.
+///
+/// The authority stores the group the initial handshake used in `session->kex_group`, which is why
+/// `SSL_get_negotiated_group` reports the initial-handshake group on a resumed TLS <=1.2 connection.
+/// This is called at each handshake-completion point, client and server, TLS1.2 and TLS1.3.
+///
+/// The value is the connection's `group_id` — the same source [`negotiated_group_id`]'s connection
+/// arm reads; nothing is re-derived from the extensions. A session that already records a group
+/// (a resumed or caller-installed session) is left unchanged, so resumption keeps reporting the
+/// group from the connection that first established it.
+///
+/// # Safety
+/// `s` must point to a live connection.
+pub(crate) unsafe fn record_session_kex_group(s: *mut Ssl) {
+    // SAFETY: `s` is live per the caller's contract.
+    unsafe {
+        let session = (*s).session;
+        if session.is_null() {
+            return;
+        }
+        if (*session).kex_group == 0 && (*s).group_id != 0 {
+            (*session).kex_group = u32::from((*s).group_id);
+        }
     }
 }
 
@@ -1013,28 +1367,44 @@ pub(crate) fn tls1_nid2group_id(nid: c_int) -> u16 {
 /// [`SigalgsSlot::replace`] transfers it to a connection, this value is the block's only owner and
 /// its `Drop` is the block's single release.
 struct OwnedSigalgs {
-    block: OwnedBlock<u16>,
+    ptr: ptr::NonNull<u16>,
+    file: *const c_char,
+    line: c_int,
     count: usize,
 }
 
 impl OwnedSigalgs {
+    /// Allocate exactly `count` writable `u16`s through the crate's `CRYPTO_malloc` seam at
+    /// `FILE_SEAM`/0. `None` when `count * size_of::<u16>()` overflows or the allocator answers
+    /// NULL; no block is allocated on the overflow arm.
+    fn alloc(count: usize) -> Option<OwnedSigalgs> {
+        let size = count.checked_mul(core::mem::size_of::<u16>())?;
+        let file = FILE_SEAM.as_ptr();
+        // SAFETY: `file` is NULL or a NUL-terminated static coordinate valid for the call, so the
+        // installed hook may read it.
+        let raw = unsafe { CRYPTO_malloc(size, file, 0) }.cast::<u16>();
+        let ptr = ptr::NonNull::new(raw)?;
+        Some(OwnedSigalgs {
+            ptr,
+            file,
+            line: 0,
+            count,
+        })
+    }
+
     /// Copy `codes` into a fresh block. `None` (nothing allocated, nothing published) when `codes`
-    /// is empty or the block cannot be allocated; the extent is `checked_mul`-guarded inside
-    /// [`OwnedBlock::malloc`].
+    /// is empty or the block cannot be allocated; the extent is `checked_mul`-guarded in [`alloc`].
     fn from_codes(codes: &[u16]) -> Option<OwnedSigalgs> {
         if codes.is_empty() {
             return None;
         }
-        let block = OwnedBlock::<u16>::malloc(codes.len(), FILE_SEAM, 0)?;
-        // SAFETY: `block` is a fresh allocation of exactly `codes.len()` writable `u16`s, and the
+        let list = OwnedSigalgs::alloc(codes.len())?;
+        // SAFETY: `list.ptr` is a fresh allocation of exactly `codes.len()` writable `u16`s, and the
         // source is a live slice of the same length that cannot alias the fresh block. Every slot
         // is initialised exactly once through the raw pointer; no typed reference is formed over
         // uninitialised storage.
-        unsafe { ptr::copy_nonoverlapping(codes.as_ptr(), block.as_ptr(), codes.len()) };
-        Some(OwnedSigalgs {
-            block,
-            count: codes.len(),
-        })
+        unsafe { ptr::copy_nonoverlapping(codes.as_ptr(), list.ptr.as_ptr(), codes.len()) };
+        Some(list)
     }
 
     /// Copy big-endian wire pairs into a fresh block. The caller has established a non-empty, even
@@ -1044,23 +1414,40 @@ impl OwnedSigalgs {
             return None;
         }
         let count = schemes.len() / 2;
-        let block = OwnedBlock::<u16>::malloc(count, FILE_SEAM, 0)?;
+        let list = OwnedSigalgs::alloc(count)?;
         for (i, pair) in schemes.as_chunks::<2>().0.iter().enumerate() {
-            // SAFETY: `block` names exactly `count` writable `u16`s and `i < count`; the slot was
+            // SAFETY: `list.ptr` names exactly `count` writable `u16`s and `i < count`; the slot was
             // uninitialised until this write, which goes through the raw pointer so no typed
             // reference is formed over uninitialised storage.
-            unsafe { block.as_ptr().add(i).write(u16::from_be_bytes(*pair)) };
+            unsafe { list.ptr.as_ptr().add(i).write(u16::from_be_bytes(*pair)) };
         }
-        Some(OwnedSigalgs { block, count })
+        Some(list)
+    }
+
+    /// Hand the block to the connection's stored `(ptr, len)` pair; `Drop` no longer releases it.
+    fn into_raw(self) -> *mut u16 {
+        let p = self.ptr.as_ptr();
+        core::mem::forget(self);
+        p
     }
 
     /// The stored schemes. Every slot was initialised by the constructor and `count` is the
     /// allocation's own element count, so the slice never reaches outside the block.
     #[cfg(test)]
     fn as_slice(&self) -> &[u16] {
-        // SAFETY: `block` is a live allocation of exactly `count` initialised `u16`s owned by
+        // SAFETY: `self.ptr` is a live allocation of exactly `count` initialised `u16`s owned by
         // `self`; the returned borrow cannot outlive `self`.
-        unsafe { core::slice::from_raw_parts(self.block.as_ptr(), self.count) }
+        unsafe { core::slice::from_raw_parts(self.ptr.as_ptr(), self.count) }
+    }
+}
+
+impl Drop for OwnedSigalgs {
+    /// Release the block through the same allocator seam it was allocated on, at the authority's
+    /// own `(file, line)`; this is its single release unless [`into_raw`](Self::into_raw) gave it up.
+    fn drop(&mut self) {
+        // SAFETY: `self.ptr` is the exclusively owned block this handle allocated and has not
+        // released; `Drop` runs once, so this is its single release.
+        unsafe { CRYPTO_free(self.ptr.as_ptr().cast::<c_void>(), self.file, self.line) };
     }
 }
 
@@ -1100,7 +1487,7 @@ impl<'a> SigalgsSlot<'a> {
         let count = list.count;
         // `into_raw` gives up the owner's single release; no allocator call or callback lies
         // between the two publications, so the pair is never observable in a half-updated state.
-        *self.ptr = list.block.into_raw();
+        *self.ptr = list.into_raw();
         *self.len = count;
     }
 
@@ -1110,7 +1497,7 @@ impl<'a> SigalgsSlot<'a> {
         *self.len = 0;
         // SAFETY: by the pair invariant the incumbent is NULL or this connection's own single
         // block, whose base pointer is what `CRYPTO_free` releases; NULL is its no-op.
-        unsafe { crate::runtime::mem::CRYPTO_free(old.cast(), file, line) };
+        unsafe { crate::ssl::crypto_abi::CRYPTO_free(old.cast(), file, line) };
     }
 }
 
@@ -1360,8 +1747,8 @@ pub(crate) unsafe fn tls1_process_sigalgs(s: *mut Ssl) -> c_int {
 ///
 /// The authority compares the string case-insensitively against both the TLS name and the
 /// provider-internal name, which is why `secp256r1`, `prime256v1` and `P-256` all resolve to the
-/// same group. Names outside this reduced table (the deprecated curves and the hybrid KEMs) are
-/// unknown here, so an unprefixed use of one fails and a `?`-prefixed one is ignored.
+/// same group. The three RFC 10024 hybrid names are accepted here so a configured group list can
+/// select them; names outside this reduced table (the deprecated curves) remain unknown.
 fn tls1_group_name2id(name: &[u8]) -> u16 {
     const NAMES: &[(&[u8], u16)] = &[
         (b"x25519", OSSL_TLS_GROUP_ID_x25519),
@@ -1376,6 +1763,9 @@ fn tls1_group_name2id(name: &[u8]) -> u16 {
         (b"secp256k1", 22),
         (b"ffdhe2048", OSSL_TLS_GROUP_ID_ffdhe2048),
         (b"ffdhe3072", OSSL_TLS_GROUP_ID_ffdhe3072),
+        (b"x25519mlkem768", OSSL_TLS_GROUP_ID_X25519MLKEM768),
+        (b"secp256r1mlkem768", OSSL_TLS_GROUP_ID_SecP256r1MLKEM768),
+        (b"secp384r1mlkem1024", OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024),
     ];
     for (n, id) in NAMES {
         if name.eq_ignore_ascii_case(n) {
@@ -1633,7 +2023,7 @@ mod t1_lib_sigalgs_tests {
 
     use super::*;
 
-    use crate::runtime::err::ERR_clear_error;
+    use crate::crypto_abi::ERR_clear_error;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
 

@@ -28,33 +28,34 @@ declared owner; this is that assignment.
 
 | phase | stratum | state | atlas-owned | ledger owned | implemented | deferred | open |
 |---|---|---|---|---|---|---|---|
-| 3 | Core runtime: allocation, threads, ERR, refcounts, ex_data, stacks, objects | `complete` | 294 | 294 | 251 | 43 | 0 |
-| 4 | BIO + CONF + object database | `complete` | 256 | 272 | 249 | 23 | 0 |
-| 5 | BN + ASN.1 + DER/PEM | `complete` | 561 | 565 | 474 | 91 | 0 |
-| 6 | OSSL_LIB_CTX + provider core | `complete` | 137 | 161 | 161 | 0 | 0 |
-| 7 | EVP framework | `complete` | 924 | 950 | 736 | 214 | 0 |
-| 8 | Native cryptographic primitives | `complete` | 759 | 786 | 786 | 0 | 0 |
-| 9 | RAND / DRBG + entropy | `complete` | 25 | 69 | 69 | 0 | 0 |
-| 10 | Key formats + PKCS + STORE | `complete` | 272 | 298 | 298 | 0 | 0 |
-| 11 | X.509 + verification | `complete` | 1455 | 1467 | 1465 | 2 | 0 |
-| 12 | CMS / OCSP / CMP / CT / TS and remaining libcrypto families | `complete` | 1024 | 1033 | 1030 | 3 | 0 |
-| 13 | Legacy / deprecated compatibility | `complete` | 189 | 377 | 377 | 0 | 0 |
-| 14 | TLS / DTLS (libssl) | `complete` | 600 | 600 | 600 | 0 | 0 |
-| 15 | QUIC / ECH and modern SSL surface | `complete` | 3 | 3 | 3 | 0 | 0 |
-| 16 | CLI / config / filesystem contract | `complete` | 0 | 42 | 42 | 0 | 0 |
-| 17 | Downstream replacement court | `complete` | 0 | 5 | 5 | 0 | 0 |
-| 18 | Hostile fuzz / security / side-channel hardening | `in-progress` | 0 | 5 | 4 | 0 | 1 |
+| 3 | Core runtime: allocation, threads, ERR, refcounts, ex_data, stacks, objects | `in-progress` | 294 | 294 | 251 | 43 | 0 |
+| 4 | BIO + CONF + object database | `in-progress` | 256 | 272 | 249 | 23 | 0 |
+| 5 | BN + ASN.1 + DER/PEM | `in-progress` | 561 | 565 | 474 | 91 | 0 |
+| 6 | OSSL_LIB_CTX + provider core | `in-progress` | 137 | 161 | 161 | 0 | 0 |
+| 7 | EVP framework | `in-progress` | 924 | 950 | 736 | 214 | 0 |
+| 8 | Native cryptographic primitives | `in-progress` | 759 | 786 | 786 | 0 | 0 |
+| 9 | RAND / DRBG + entropy | `in-progress` | 25 | 69 | 69 | 0 | 0 |
+| 10 | Key formats + PKCS + STORE | `in-progress` | 272 | 298 | 298 | 0 | 0 |
+| 11 | X.509 + verification | `in-progress` | 1455 | 1467 | 1465 | 2 | 0 |
+| 12 | CMS / OCSP / CMP / CT / TS and remaining libcrypto families | `in-progress` | 1024 | 1033 | 1030 | 3 | 0 |
+| 13 | Legacy / deprecated compatibility | `in-progress` | 189 | 377 | 377 | 0 | 0 |
+| 14 | TLS / DTLS (libssl) | `in-progress` | 600 | 600 | 600 | 0 | 0 |
+| 15 | QUIC / ECH and modern SSL surface | `in-progress` | 3 | 3 | 3 | 0 | 0 |
+| 16 | CLI / config / filesystem contract | `in-progress` | 0 | 42 | 42 | 0 | 0 |
+| 17 | Downstream replacement court | `in-progress` | 0 | 5 | 5 | 0 | 0 |
+| 18 | Hostile fuzz / security / side-channel hardening | `in-progress` | 0 | 5 | 5 | 0 | 0 |
 | 19 | Performance / CPU dispatch | `in-progress` | 0 | 5 | 5 | 0 | 0 |
 | 20 | 3.6.4 custodian seal | `in-progress` | 0 | 5 | 3 | 0 | 2 |
 | 21 | Maintenance delta machinery | `in-progress` | 0 | 5 | 5 | 0 | 0 |
-| 22 | Authority exhaustiveness and the whole-program compatibility atlas | `complete` | 0 | 18 | 18 | 0 | 0 |
+| 22 | Authority exhaustiveness and the whole-program compatibility atlas | `in-progress` | 0 | 18 | 18 | 0 | 0 |
 | 23 | Multitrack authority compatibility and OpenSSL lineage | `in-progress` | 0 | 17 | 17 | 0 | 0 |
-| 24 | Downstream-1000 replacement atlas and empirical drop-in corpus | `in-progress` | 0 | 19 | 14 | 0 | 5 |
-| 25 | Memory-safety atlas, unsafe trusted-computing-base census and historical CVE extinction court | `in-progress` | 0 | 22 | 15 | 0 | 7 |
+| 24 | Downstream-1000 replacement atlas and empirical drop-in corpus | `in-progress` | 0 | 19 | 18 | 0 | 1 |
+| 25 | Memory-safety atlas, unsafe trusted-computing-base census and historical CVE extinction court | `in-progress` | 0 | 22 | 22 | 0 | 0 |
 
 ## Phase 3 — Core runtime: allocation, threads, ERR, refcounts, ex_data, stacks, objects
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 3's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-3-CORE-RUNTIME-SEAL.md`
 * ledger: `forensics/phase3-obligations.json`
 * atlas-owned: 294
@@ -90,7 +91,8 @@ Courts: `all pass`, 11 court(s), **4501** authority observation(s) over 11 trans
 
 ## Phase 4 — BIO + CONF + object database
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 4's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 17 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-4-BIO-CONF-SEAL.md`
 * ledger: `forensics/phase4-obligations.json`
 * atlas-owned: 256
@@ -137,7 +139,8 @@ Courts: `all pass`, 18 court(s), **3306** authority observation(s) over 18 trans
 
 ## Phase 5 — BN + ASN.1 + DER/PEM
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 5's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 9 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-5-BN-ASN1-PEM-SEAL.md`
 * ledger: `forensics/phase5-obligations.json`
 * atlas-owned: 561
@@ -182,7 +185,8 @@ Courts: `all pass`, 10 court(s), **10713** authority observation(s) over 10 tran
 
 ## Phase 6 — OSSL_LIB_CTX + provider core
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 6's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 9 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-6-PROVIDER-SEAL.md`
 * ledger: `forensics/phase6-obligations.json`
 * atlas-owned: 137
@@ -214,7 +218,8 @@ Courts: `all pass`, 10 court(s), **2040** authority observation(s) over 10 trans
 
 ## Phase 7 — EVP framework
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 7's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 18 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-7-EVP-SEAL.md`
 * ledger: `forensics/phase7-obligations.json`
 * atlas-owned: 924
@@ -266,7 +271,8 @@ Courts: `all pass`, 19 court(s), **2955** authority observation(s) over 19 trans
 
 ## Phase 8 — Native cryptographic primitives
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 8's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 15 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-8-CRYPTO-SEAL.md`
 * ledger: `forensics/phase8-obligations.json`
 * atlas-owned: 759
@@ -306,7 +312,8 @@ The other 3 compare ELF structure rather than a transcript and observe nothing l
 
 ## Phase 9 — RAND / DRBG + entropy
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 9's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 4 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-9-RAND-DRBG-SEAL.md`
 * ledger: `forensics/phase9-obligations.json`
 * atlas-owned: 25
@@ -336,7 +343,8 @@ The other 2 compare ELF structure rather than a transcript and observe nothing l
 
 ## Phase 10 — Key formats + PKCS + STORE
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 10's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 4 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-10-KEYFORMATS-SEAL.md`
 * ledger: `forensics/phase10-obligations.json`
 * atlas-owned: 272
@@ -365,7 +373,8 @@ The other 1 compare ELF structure rather than a transcript and observe nothing l
 
 ## Phase 11 — X.509 + verification
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 11's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 8 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-11-X509-SEAL.md`
 * ledger: `forensics/phase11-obligations.json`
 * atlas-owned: 1455
@@ -400,7 +409,8 @@ Courts: `all pass`, 9 court(s), **2638** authority observation(s) over 9 transcr
 
 ## Phase 12 — CMS / OCSP / CMP / CT / TS and remaining libcrypto families
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 12's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-12-PROTOCOL-FAMILIES-SEAL.md`
 * ledger: `forensics/phase12-obligations.json`
 * atlas-owned: 1024
@@ -437,7 +447,8 @@ Courts: `all pass`, 11 court(s), **1845** authority observation(s) over 11 trans
 
 ## Phase 13 — Legacy / deprecated compatibility
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 13's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 8 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-13-LEGACY-SEAL.md`
 * ledger: `forensics/phase13-obligations.json`
 * atlas-owned: 189
@@ -468,7 +479,8 @@ Courts: `all pass`, 9 court(s), **1916** authority observation(s) over 9 transcr
 
 ## Phase 14 — TLS / DTLS (libssl)
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 14's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-14-TLS-SEAL.md`
 * ledger: `forensics/phase14-obligations.json`
 * atlas-owned: 600
@@ -495,7 +507,8 @@ Courts: `all pass`, 11 court(s), **1931** authority observation(s) over 11 trans
 
 ## Phase 15 — QUIC / ECH and modern SSL surface
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 15's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 1 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-15-QUIC-SEAL.md`
 * ledger: `forensics/phase15-obligations.json`
 * atlas-owned: 3
@@ -513,7 +526,8 @@ Courts: `all pass`, 2 court(s), **33** authority observation(s) over 2 transcrip
 
 ## Phase 16 — CLI / config / filesystem contract
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 16's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 6 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-16-CLI-SEAL.md`
 * ledger: `forensics/phase16-obligations.json`
 * atlas-owned: 0
@@ -544,7 +558,8 @@ Courts: `all pass`, 6 court(s), **667** authority observation(s) over 6 transcri
 
 ## Phase 17 — Downstream replacement court
 
-* state: `complete`
+* state: `in-progress`
+* blocking: Phase 17's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 5 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-17-DOWNSTREAM-SEAL.md`
 * ledger: `forensics/phase17-obligations.json`
 * atlas-owned: 0
@@ -578,14 +593,14 @@ Courts: `all pass`, 6 court(s), **1111** authority observation(s) over 6 transcr
 ## Phase 18 — Hostile fuzz / security / side-channel hardening
 
 * state: `in-progress`
-* blocking: Phase 18 courts not passing: ['HOSTILE-BOUNDARY-REGISTER']
+* blocking: Phase 18's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 3 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-18-HARDENING-SEAL.md`
 * ledger: `forensics/phase18-obligations.json`
 * atlas-owned: 0
 * owned working set: 5
-* implemented: 4
+* implemented: 5
 * deferred to a later stratum with a stated reason: 0
-* **open in this stratum: 1**
+* **open in this stratum: 0**
 
 Contract units (measurement vs property):
 
@@ -593,12 +608,12 @@ Contract units (measurement vs property):
 |---|---|---|---|
 | hostile-tls | `complete` | `not_claimed` | — |
 | hostile-x509 | `complete` | `not_claimed` | — |
-| constant-time | `complete` | `NOT_CLAIMED` | `bn-modexp`, `bn-inverse` |
+| constant-time | `complete` | `NOT_CLAIMED` | `bn-inverse` |
 | memory-hardening | `complete` | `not_claimed` | — |
-| hostile-boundary-register | `not_measured` | `not_claimed` | — |
+| hostile-boundary-register | `complete` | `not_claimed` | — |
 
 A `complete` measurement means the unit's court ran and its control was honest. It is **not** a claim that the security property the unit names is achieved: where a property is measured and the court recorded findings, the property reads `NOT_CLAIMED` with `findings_present` and the findings are named above.
-Courts: `NOT ALL PASS`, 5 court(s), **2394** authority observation(s) over 3 transcript court(s).
+Courts: `all pass`, 5 court(s), **2394** authority observation(s) over 3 transcript court(s).
 
 The other 2 compare ELF structure rather than a transcript and observe nothing line-wise; they are counted as zero for that reason and not by default.
 
@@ -608,12 +623,12 @@ The other 2 compare ELF structure rather than a transcript and observe nothing l
 | RT-HOSTILE-X509 | `pass` | 1066 |
 | CT-PRIMITIVES | `pass` | — (structural) |
 | RT-MEM-HARDENING | `pass` | 282 |
-| HOSTILE-BOUNDARY-REGISTER | `fail` | — (structural) |
+| HOSTILE-BOUNDARY-REGISTER | `pass` | — (structural) |
 
 ## Phase 19 — Performance / CPU dispatch
 
 * state: `in-progress`
-* blocking: blocked by the dependency invariant: phase 18 is not complete
+* blocking: Phase 19's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 3 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'
 * seal: `docs/PHASE-19-PERFORMANCE-SEAL.md`
 * ledger: `forensics/phase19-obligations.json`
 * atlas-owned: 0
@@ -648,7 +663,7 @@ The other 2 compare ELF structure rather than a transcript and observe nothing l
 ## Phase 20 — 3.6.4 custodian seal
 
 * state: `in-progress`
-* blocking: Phase 20 courts not passing: ['RT-CUSTODIAN-RESIDUALS', 'CUSTODIAN-BOUNDARY-REGISTER']
+* blocking: Phase 20 courts not passing: ['RT-RECEIPT-CLOSURE', 'RT-SUBSTITUTION-WITNESS']
 * seal: `docs/PHASE-20-CUSTODIAN-SEAL.md`
 * ledger: `forensics/phase20-obligations.json`
 * atlas-owned: 0
@@ -662,10 +677,10 @@ Contract units (measurement vs property):
 | unit | measurement_state | property_status | findings |
 |---|---|---|---|
 | custodian-maturity | `complete` | `NOT_CLAIMED` | `the committed evidence establishes L8 for libcrypto and libssl, not the L9 high-assurance custodian seal the seal names: L9 is this stratum's own claim rather than prior evidence the instrument can certify; its evidence -- the completion of stratum 20 and docs/PHASE-20-CUSTODIAN-SEAL.md -- is the seal this instrument belongs to. L9 is the level Phase 20 itself is establishing (docs/PHASE-20-SUBPHASES.md section 4.2); a passing RT-CUSTODIAN-MATURITY is an instrument plus this derivation and must never be read as 'L9 custodian seal achieved'.` |
-| receipt-closure | `complete` | `not_claimed` | — |
-| custodian-residuals | `not_measured` | `NOT_CLAIMED` | `residual 'apps:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'asn1:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'bn:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'cast:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'cmp:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'cms:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'crmf:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ct:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'decoder_meth:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'decoder_pkey:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'der_writer:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'dh:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'digest:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'dsa:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ec:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'encoder_meth:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'encoder_pkey:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'evp:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ffc:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'hpke:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'mac:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ml_dsa:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ml_kem:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'modes:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ocsp:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'packet:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'params:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'passphrase:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'pem:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'pkcs12:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'pkcs7:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'property:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'provider:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'rand:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'rsa:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'selftest:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'sm3:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'sm4:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ssl:unsafe_sites+extern_c_fns' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'store:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'ts:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'txt_db:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)`, `residual 'x509:unsafe_sites' from unsafe-footprint carries no disposition, so it is an un-dispositioned residual a custodian claim cannot exclude (docs/PARITY_MODEL.md section 5, docs/CUSTODIAN_CONTRACT.md section 6)` |
-| substitution-witness | `complete` | `not_claimed` | — |
-| custodian-boundary-register | `not_measured` | `not_claimed` | `custodian-receipt-closure: evidence obligations = 6517 but RT-RECEIPT-CLOSURE shows 6516`, `custodian-receipt-closure: evidence obligations_joined = 6517 but RT-RECEIPT-CLOSURE shows 6516`, `custodian-residuals: recorded claimed but its court RT-CUSTODIAN-RESIDUALS is fail`, `custodian-residuals: recorded claimed but RT-CUSTODIAN-RESIDUALS does not cover ['custodian.residuals.disposition']`, `custodian-residuals: evidence verdict = 'pass' but RT-CUSTODIAN-RESIDUALS shows 'fail'`, `custodian-residuals: evidence residuals = 63994 but RT-CUSTODIAN-RESIDUALS shows 64003`, `custodian-residuals: evidence un_dispositioned = 0 but RT-CUSTODIAN-RESIDUALS shows 43`, `custodian-residuals: evidence findings_count = 0 but RT-CUSTODIAN-RESIDUALS shows 43`, `nc-memory-safety-measured-not-established: evidence unsafe_footprint_sites = 58845 but the bounded view shows 62458`, `nc-memory-safety-measured-not-established: evidence unsafe_footprint_extern_c = 10869 but the bounded view shows 11003`, `nc-memory-safety-measured-not-established: evidence unsafe_core_sites = 52943 but the bounded view shows 55898`, `nc-memory-safety-measured-not-established: evidence unsafe_boundary_sites = 5902 but the bounded view shows 6560` |
+| receipt-closure | `not_measured` | `not_claimed` | `phase 3 (exports) records 251 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 4 (exports) records 249 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 5 (exports) records 474 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 6 (exports) records 161 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 7 (exports) records 736 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 8 (exports) records 786 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 9 (exports) records 69 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 10 (exports) records 298 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 11 (exports) records 1465 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 12 (exports) records 1030 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 13 (exports) records 377 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 14 (exports) records 600 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 15 (exports) records 3 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 16 (cli-config contract) records 3 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 17 (downstream replacement contract) records 5 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 18 (hostile hardening contract) records 4 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')`, `phase 19 (performance dispatch contract) records 5 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54')` |
+| custodian-residuals | `complete` | `not_claimed` | — |
+| substitution-witness | `not_measured` | `not_claimed` | `the ABI-substitution witness 'ABI-SUBSTITUTION' targets 'artifacts/phase2/install', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']`, `the ABI-substitution witness 'ABI-LOAD' targets 'artifacts/phase2', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']` |
+| custodian-boundary-register | `complete` | `not_claimed` | — |
 
 A `complete` measurement means the unit's court ran and its control was honest. It is **not** a claim that the security property the unit names is achieved: where a property is measured and the court recorded findings, the property reads `NOT_CLAIMED` with `findings_present` and the findings are named above.
 Courts: `NOT ALL PASS`, 5 court(s), **0** authority observation(s) over 0 transcript court(s).
@@ -675,10 +690,10 @@ The other 5 compare ELF structure rather than a transcript and observe nothing l
 | court | verdict | observations |
 |---|---|---|
 | RT-CUSTODIAN-MATURITY | `pass` | — (structural) |
-| RT-RECEIPT-CLOSURE | `pass` | — (structural) |
-| RT-CUSTODIAN-RESIDUALS | `fail` | — (structural) |
-| RT-SUBSTITUTION-WITNESS | `pass` | — (structural) |
-| CUSTODIAN-BOUNDARY-REGISTER | `fail` | — (structural) |
+| RT-RECEIPT-CLOSURE | `fail` | — (structural) |
+| RT-CUSTODIAN-RESIDUALS | `pass` | — (structural) |
+| RT-SUBSTITUTION-WITNESS | `fail` | — (structural) |
+| CUSTODIAN-BOUNDARY-REGISTER | `pass` | — (structural) |
 
 ## Phase 21 — Maintenance delta machinery
 
@@ -717,7 +732,8 @@ The other 5 compare ELF structure rather than a transcript and observe nothing l
 
 ## Phase 22 — Authority exhaustiveness and the whole-program compatibility atlas
 
-* state: `complete`
+* state: `in-progress`
+* blocking: blocked by the dependency invariant: phase 10 is not complete
 * seal: `docs/PHASE-22-ATLAS-SEAL.md`
 * ledger: `forensics/phase22-obligations.json`
 * atlas-owned: 18
@@ -811,14 +827,14 @@ The other 17 compare ELF structure rather than a transcript and observe nothing 
 ## Phase 24 — Downstream-1000 replacement atlas and empirical drop-in corpus
 
 * state: `in-progress`
-* blocking: Phase 24 courts not passing: ['RT-HIGH-VALUE-TIER', 'RT-CANDIDATE-FREEZE', 'RT-P1000-RUN', 'RT-BLOCKER-LEVERAGE', 'DOWNSTREAM-1000-SEAL']
+* blocking: Phase 24 courts not passing: ['DOWNSTREAM-1000-SEAL']
 * seal: `docs/PHASE-24-DOWNSTREAM-1000-SEAL.md`
 * ledger: `forensics/phase24-obligations.json`
 * atlas-owned: 0
 * owned working set: 19
-* implemented: 14
+* implemented: 18
 * deferred to a later stratum with a stated reason: 0
-* **open in this stratum: 5**
+* **open in this stratum: 1**
 
 Contract units (measurement vs property):
 
@@ -832,14 +848,14 @@ Contract units (measurement vs property):
 | build-link-atlas | `complete` | `not_claimed` | — |
 | runtime-functional-atlas | `complete` | `not_claimed` | — |
 | failure-minimization | `complete` | `not_claimed` | — |
-| high-value-tier | `not_measured` | `not_claimed` | `curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl')`, `curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl')`, `haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy')`, `haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy')`, `monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit')`, `monit/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:monit')`, `openssh/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:openssh')`, `openssh/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:openssh')`, `pure-ftpd/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:pure-ftpd')`, `pure-ftpd/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:pure-ftpd')`, `redis/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:redis')`, `redis/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:redis')` |
+| high-value-tier | `complete` | `not_claimed` | — |
 | hostility-augmentation | `complete` | `not_claimed` | — |
-| candidate-freeze | `not_measured` | `not_claimed` | `the frozen candidate identity does not reproduce from the committed install: recorded identity_hash 'fe1db3e5e2a84059fa7a670ae2cf013901f8319e617e4e5f4b059d672e698d4e' vs derived '575dd7f035e7aaa391d42261550fc9778107de8246dd80c0b4cc8e116681e90c'` |
-| p1000-run | `not_measured` | `not_claimed` | `counts.recipe_backed_families 35 disagrees with the derived 307` |
-| atlas-reconciliation | `complete` | `NOT_CLAIMED` | `967/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 33 of 1000, so the drop-in rate is measured over 33 families and is not a population-wide rate`, `the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface`, `3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate`, `9489 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty` |
+| candidate-freeze | `complete` | `not_claimed` | — |
+| p1000-run | `complete` | `not_claimed` | — |
+| atlas-reconciliation | `complete` | `NOT_CLAIMED` | `774/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 226 of 1000, so the drop-in rate is measured over 226 families and is not a population-wide rate`, `the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface`, `3225 counted leftovers are classified and preserved (1 candidate-specific, so 1 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate`, `9240 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty` |
 | frf-gemel-closure | `complete` | `not_claimed` | `the stratum stages no declarable court: the registry declares no Phase-24 court and no artifacts/phase24/probes/<probe>.{authority,candidate} pair is staged, so by phase_state.py's frf_gemel_blocking_reason scoping the FRF/Gemel chain entry is vacuous and no .frf object or Gemel checkpoint is owed; the RT-FRF-CLOSURE harness challenge and the Gemel projection stand in its place, and a passing atlas is not a chain that ran` |
-| downstream-1000-seal | `not_measured` | `NOT_CLAIMED` | `967 of the 1000 counted families are DROP_IN_NOT_APPLICABLE: only 35 have an admitted pristine-source recipe in this venue, so the drop-in rate is measured over 33 families and is not a population-wide rate; a NOT_APPLICABLE family is neither a pass nor a fail`, `a selected population is not a random sample: the population is selected from frozen ranking evidence, so its rates do not generalise to all downstream software`, `1000/1000 is not a security proof: a full pass is not a guarantee that any consumer is safe, and it makes no statement about an unmeasured consumer`, `a build is not a functional proof: reaching the built or linked levels is not behaving, and only the functional levels are behavioural evidence`, `direct and transitive consumers are different evidence: the two are never summed into one rate` |
-| blocker-leverage | `not_measured` | `not_claimed` | `docs/PHASE-24-BIGGEST-MOVERS.md does not reproduce from the committed analysis` |
+| downstream-1000-seal | `not_measured` | `NOT_CLAIMED` | `774 of the 1000 counted families are DROP_IN_NOT_APPLICABLE: only 307 have an admitted pristine-source recipe in this venue, so the drop-in rate is measured over 226 families and is not a population-wide rate; a NOT_APPLICABLE family is neither a pass nor a fail`, `a selected population is not a random sample: the population is selected from frozen ranking evidence, so its rates do not generalise to all downstream software`, `1000/1000 is not a security proof: a full pass is not a guarantee that any consumer is safe, and it makes no statement about an unmeasured consumer`, `a build is not a functional proof: reaching the built or linked levels is not behaving, and only the functional levels are behavioural evidence`, `direct and transitive consumers are different evidence: the two are never summed into one rate` |
+| blocker-leverage | `complete` | `not_claimed` | — |
 | blocker-remediation | `complete` | `not_claimed` | — |
 | recipe-campaign | `complete` | `not_claimed` | — |
 | close-batch | `complete` | `not_claimed` | — |
@@ -866,7 +882,7 @@ The other 19 compare ELF structure rather than a transcript and observe nothing 
 | RT-ATLAS-RECONCILIATION | `pass` | — (structural) |
 | RT-FRF-CLOSURE | `pass` | — (structural) |
 | RT-BLOCKER-LEVERAGE | `pass` | — (structural) |
-| RT-BLOCKER-REMEDIATION | `fail` | — (structural) |
+| RT-BLOCKER-REMEDIATION | `pass` | — (structural) |
 | RT-RECIPE-CAMPAIGN | `pass` | — (structural) |
 | RT-CLOSE-BATCH | `pass` | — (structural) |
 | DOWNSTREAM-1000-SEAL | `fail` | — (structural) |
@@ -874,59 +890,59 @@ The other 19 compare ELF structure rather than a transcript and observe nothing 
 ## Phase 25 — Memory-safety atlas, unsafe trusted-computing-base census and historical CVE extinction court
 
 * state: `in-progress`
-* blocking: Phase 25 courts not passing: ['MS-SOURCE-CENSUS', 'MS-NON-RUST-TCB', 'MS-OWNERSHIP-PLANES', 'MS-EXPOSURE-CLASSIFICATION', 'MS-UNSAFE-REDUCTION', 'MS-MIRI', 'MS-SEAL']
+* blocking: blocked by the dependency invariant: phase 24 is not complete
 * seal: `docs/PHASE-25-MEMORY-SAFETY-SEAL.md`
 * ledger: `forensics/phase25-obligations.json`
 * atlas-owned: 0
 * owned working set: 22
-* implemented: 15
+* implemented: 22
 * deferred to a later stratum with a stated reason: 0
-* **open in this stratum: 7**
+* **open in this stratum: 0**
 
 Contract units (measurement vs property):
 
 | unit | measurement_state | property_status | findings |
 |---|---|---|---|
 | constitution | `complete` | `not_claimed` | — |
-| source-census | `not_measured` | `not_claimed` | `2476 compiler-identified unsafe context(s) carry no source-stated SAFETY contract (recorded open; 25.3 owns the obligations)`, `6665 unsafe context(s) hold no classified operation (a declaration, not an operation)`, `3 cross-check residual(s): context-tokenizer/out_of_scope; lexical/out_of_scope; geiger/evidence_missing` |
-| non-rust-tcb | `not_measured` | `not_claimed` | `5 strict-compile diagnostic(s) recorded across the first-party C adapters and the generated scaffolds (a warning/error is a recorded fact, not a pass)`, `23 C-variadic boundary/-ies (the C adapters' variadic exports plus the C-variadic foreign functions the crate imports; 25.1's census reports zero C_VARIADIC_BOUNDARY sites)`, `6 residual(s): census:FFI_EXPORT/out_of_scope; census:EXTERN_FUNCTION_CALL/out_of_scope; census:C_VARIADIC_BOUNDARY/out_of_scope; strict-compile/evidence_missing; strict-compile/evidence_missing; strict-compile/evidence_missing` |
-| safety-obligations | `complete` | `not_claimed` | `761690 obligation dimension(s) are open: no source-stated SAFETY contract names them (4103 unsafe site(s) state no contract at all), recorded open rather than hidden -- their establishment is later evidence's measurement, not this subphase's claim`, `61949 unsafe site(s) carry their contract to a caller (escapes_to_caller): the 46333 named dimension(s) on them are the caller's obligation, and this stratum records the escape without establishing the caller chain (the Phase-22 reachability crosswalk is 25.5's measurement), so they are findings, never discharges`, `0 obligation dimension(s) are classified discharged: a `// SAFETY:` comment is a source-stated contract, so naming a dimension makes it stated, never discharged, and this stratum never upgrades a statement to a discharge` |
-| ownership-planes | `not_measured` | `not_claimed` | `65 FREES edge(s) are in a file with no ALLOCATES/RETURNS_OWNERSHIP edge: the release cannot be paired to a creation in the same translation unit, so a free of a caller-owned pointer, of a value created elsewhere, or a double free is structurally possible; recorded, never asserted as a defect`, `517 object family/-ies carry a DECREMENTS_REFCOUNT edge with no INCREMENTS_REFCOUNT edge in the plane: a release below the object's initial refcount of one, or an over-release, is structurally possible; recorded`, `11 context(s) name two or more deallocating families: a double free of the same block, or a free of two aliases of it, is structurally possible; recorded`, `0 allocation edge(s) name an allocator with no known deallocator: a leak is structurally possible; recorded`, `0 manual unsafe Send/Sync impl(s) carry no source-stated justification: an unexplained unsafe impl is an unexplained reachable unsoundness; recorded`, `18 MUTABLE_UNSYNCHRONIZED global(s) carry no source-stated safety contract: an unsynchronized mutable global with no contract is an unexplained reachable data race; recorded`, `5078 exported C-ABI function(s) are UNKNOWN: the body contains no guard_ffi/catch_unwind and no explicit unwind token, so whether it can unwind across the C ABI is not measured here; an UNKNOWN class blocks the seal rather than passing it (the panic-injection measurement belongs to a later subphase)`, `154 callback(s) are recorded as possibly outliving their registrar (process-global allocation/async/bio-method/provider-dispatch hooks); the lifetime is a structural classification, not an observed one` |
-| phase22-crosswalk | `complete` | `not_claimed` | `18756 census site(s) have no authority translation unit in the Phase-22 transcription atlas and are recorded as explicit unresolved residuals (class evidence_missing); none is dropped and none is defaulted to a root`, `the `distribution` compatibility root family reaches 0 of the 153335 mapped census site(s) over the atlas's typed edges: its members are installed-file entries, so it is a declared root that no unsafe site's authority entity is reached from`, `reachability is the Phase-22 graph's answer, not execution: the 153335 mapped site(s) are reachable from a public root through the typed edges, not exercised`, `8490 authority implementation entit(ies) across 638 translation unit(s) anchor the map to the OpenSSL authority` |
-| phase24-crosswalk | `complete` | `not_claimed` | `127219 census site(s) are `NOT_OBSERVED`: 18756 have no Phase-22 authority unit (the 25.5 residual) and 108463 are mapped to a unit no measured consumer imports; recorded, never dropped`, `the join speaks for 6 measured consumer(s) of 1000 fingerprinted famil(ies): only the families the 24.3 usage census fingerprinted carry symbol-level import evidence, so a counted family without a fingerprint is not counted as reaching any site`, `the top consumers by reachable-site count are haproxy=34751, curl=22181, openssh=19051; 44872 site(s) are DOWNSTREAM_RUNTIME_OBSERVED and 0 DOWNSTREAM_IMPORT_OBSERVED`, `2 imported symbol(s) (HMAC, SHA256) have no clean Phase-22 entity mapping and are recorded as join_evidence_missing residuals; 217 runtime-observed family/-ies without a fingerprint cannot be attributed to a site and are recorded too`, `reaching a site is import evidence, not execution: 44872 site(s) are reached by a measured consumer's symbol table, and a runtime observation covers the measured workload only` |
-| exposure-classification | `not_measured` | `not_claimed` | `172091 census site(s) carry exactly one exposure class: 5881 are network-reachable (3543 server, 2338 client), 154344 are externally reachable, 0 are `UNREACHABLE_PROFILE` and 17747 carry `UNKNOWN_REACHABILITY`. Every unreachable site carries a justified exclusion witness; an unknown is the site whose 25.5 mapping is missing, and an unknown is not a zero and not an unreachability claim`, `16524 site(s) are attacker-input reachable across 17 of 18 route(s); the largest are PROVIDER_PARAMETERS=4712, X509_CERTIFICATE=4256, DER=1304. The routes are a rule over committed parser identities, not a dynamic taint result`, `37544 externally reachable buffer operation(s) are censused by buffer origin, pointer origin and capacity origin; the length origin, the integer-conversion path and the copy primitive are `NOT_MEASURED` and are the dynamic subphases' subject`, `the risk tiers are a review priority: S0=0, SU=17747, S1=116800, S2=35819, S3=0, S4=1725; an unknown exposure is SU, not S0, so 17747 unknown site(s) stay eligible for high-priority investigation; 3 network site(s) are named as the review head`, `the Phase-22 closure's `protocol` family is unpopulated, so a network class is grounded in the parser's committed role (the module or authority unit the peer drives) and is recorded as an `evidence_missing` residual, never read as a wire observation` |
-| unsafe-reduction | `not_measured` | `not_claimed` | `154344 externally reachable compiler-derived unsafe site(s) carry exactly one candidate class across 10 pattern(s); **0 were reduced on the worklist**, so the reachable count is unchanged`, `every candidate replacement would change a function signature or the foreign ABI, turn a documented precondition the authority states into a defined panic, or remove no site because the census site is the enclosing raw dereference; consolidating repeated reads into one helper is forbidden by section 3.4 and the brief. This is a local-replacement feasibility census, not an impossibility result: of the reachable operations screened against the ten local-substitution patterns none was locally replaceable without changing the public surface or behaviour, which is not a claim that the rest of the core is irreducible -- a structural (representation-level) reconstruction is a separate campaign, recorded in forensics/memory-safety/unsafe-reconstruction.json`, `the safe-core reconstruction is separate from the worklist: it replaced the internal unsafe mechanism of one subsystem --- recorded below with its per-operation classification --- so the crate's total operation count moved while the externally reachable count, the ABI and the lints are unchanged` |
-| miri | `not_measured` | `not_claimed` | `{'category': 'MIRI_UNDEFINED_BEHAVIOUR', 'column': 9, 'context': [{'column': 23, 'file': 'src/modes/wrap.rs', 'line': 69}, {'column': 35, 'file': 'src/modes/wrap.rs', 'line': 69}], 'detail': 'run crate-unit-stacked (STACKED_BORROWS) reported undefined behaviour at this location; the cause/context locations are recorded in `context` and the run transcript is preserved', 'disposition': 'FIXED', 'file': 'src/aes.rs', 'finding_id': 'mf-crate-unit-stacked', 'line': 376, 'run_id': 'crate-unit-stacked'}`, `{'category': 'MIRI_UNDEFINED_BEHAVIOUR', 'column': 21, 'context': [{'column': 17, 'file': 'src/aes.rs', 'line': 1052}], 'detail': 'run crate-unit-tree (TREE_BORROWS) reported undefined behaviour at this location; the cause/context locations are recorded in `context` and the run transcript is preserved', 'disposition': 'FIXED', 'file': 'src/modes/wrap.rs', 'finding_id': 'mf-crate-unit-tree', 'line': 129, 'run_id': 'crate-unit-tree'}`, `{'category': 'MIRI_HARNESS_FAILURE', 'column': 0, 'detail': 'run mem-unit-stacked (STACKED_BORROWS) failed without reporting undefined behaviour (1 of 8 test(s) failed, no error site); it is not a memory-safety finding and its disposition records why', 'disposition': 'ADJUDICATED', 'file': '', 'finding_id': 'mf-mem-unit-stacked', 'line': 0, 'run_id': 'mem-unit-stacked'}`, `{'category': 'MIRI_MODEL_DISAGREEMENT', 'column': 0, 'detail': "the Stacked Borrows run crate-unit-stacked and the Tree Borrows run crate-unit-tree disagree on harness crate-unit: ('FAIL', (('src/aes.rs', 376), ('src/modes/wrap.rs', 69), ('src/modes/wrap.rs', 69))) vs ('FAIL', (('src/modes/wrap.rs', 129), ('src/aes.rs', 1052))); a review item, not a resolved verdict", 'disposition': 'FIXED', 'file': '', 'finding_id': 'mf-model-disagreement-crate-unit', 'line': 0, 'run_id': 'crate-unit-stacked'}` |
-| asan-msan | `complete` | `not_claimed` | — |
-| tsan | `complete` | `not_claimed` | — |
+| source-census | `complete` | `not_claimed` | `2717 compiler-identified unsafe context(s) carry no source-stated SAFETY contract (recorded open; 25.3 owns the obligations)`, `6894 unsafe context(s) hold no classified operation (a declaration, not an operation)`, `3 cross-check residual(s): context-tokenizer/out_of_scope; lexical/out_of_scope; geiger/evidence_missing` |
+| non-rust-tcb | `complete` | `not_claimed` | `5 strict-compile diagnostic(s) recorded across the first-party C adapters and the generated scaffolds (a warning/error is a recorded fact, not a pass)`, `23 C-variadic boundary/-ies (the C adapters' variadic exports plus the C-variadic foreign functions the crate imports; 25.1's census reports zero C_VARIADIC_BOUNDARY sites)`, `6 residual(s): census:FFI_EXPORT/out_of_scope; census:EXTERN_FUNCTION_CALL/out_of_scope; census:C_VARIADIC_BOUNDARY/out_of_scope; strict-compile/evidence_missing; strict-compile/evidence_missing; strict-compile/evidence_missing` |
+| safety-obligations | `complete` | `not_claimed` | `876725 obligation dimension(s) are open: no source-stated SAFETY contract names them (4574 unsafe site(s) state no contract at all), recorded open rather than hidden -- their establishment is later evidence's measurement, not this subphase's claim`, `67413 unsafe site(s) carry their contract to a caller (escapes_to_caller): the 54859 named dimension(s) on them are the caller's obligation, and this stratum records the escape without establishing the caller chain (the Phase-22 reachability crosswalk is 25.5's measurement), so they are findings, never discharges`, `0 obligation dimension(s) are classified discharged: a `// SAFETY:` comment is a source-stated contract, so naming a dimension makes it stated, never discharged, and this stratum never upgrades a statement to a discharge` |
+| ownership-planes | `complete` | `not_claimed` | `94 FREES edge(s) are in a file with no ALLOCATES/RETURNS_OWNERSHIP edge: the release cannot be paired to a creation in the same translation unit, so a free of a caller-owned pointer, of a value created elsewhere, or a double free is structurally possible; recorded, never asserted as a defect`, `393 object family/-ies carry a DECREMENTS_REFCOUNT edge with no INCREMENTS_REFCOUNT edge in the plane: a release below the object's initial refcount of one, or an over-release, is structurally possible; recorded`, `25 context(s) name two or more deallocating families: a double free of the same block, or a free of two aliases of it, is structurally possible; recorded`, `0 allocation edge(s) name an allocator with no known deallocator: a leak is structurally possible; recorded`, `0 manual unsafe Send/Sync impl(s) carry no source-stated justification: an unexplained unsafe impl is an unexplained reachable unsoundness; recorded`, `18 MUTABLE_UNSYNCHRONIZED global(s) carry no source-stated safety contract: an unsynchronized mutable global with no contract is an unexplained reachable data race; recorded`, `5079 exported C-ABI function(s) are UNKNOWN: the body contains no guard_ffi/catch_unwind and no explicit unwind token, so whether it can unwind across the C ABI is not measured here; an UNKNOWN class blocks the seal rather than passing it (the panic-injection measurement belongs to a later subphase)`, `155 callback(s) are recorded as possibly outliving their registrar (process-global allocation/async/bio-method/provider-dispatch hooks); the lifetime is a structural classification, not an observed one` |
+| phase22-crosswalk | `complete` | `not_claimed` | `22322 census site(s) have no authority translation unit in the Phase-22 transcription atlas and are recorded as explicit unresolved residuals (class evidence_missing); none is dropped and none is defaulted to a root`, `the `distribution` compatibility root family reaches 0 of the 177380 mapped census site(s) over the atlas's typed edges: its members are installed-file entries, so it is a declared root that no unsafe site's authority entity is reached from`, `reachability is the Phase-22 graph's answer, not execution: the 177380 mapped site(s) are reachable from a public root through the typed edges, not exercised`, `8490 authority implementation entit(ies) across 638 translation unit(s) anchor the map to the OpenSSL authority` |
+| phase24-crosswalk | `complete` | `not_claimed` | `145343 census site(s) are `NOT_OBSERVED`: 22322 have no Phase-22 authority unit (the 25.5 residual) and 123021 are mapped to a unit no measured consumer imports; recorded, never dropped`, `the join speaks for 6 measured consumer(s) of 1000 fingerprinted famil(ies): only the families the 24.3 usage census fingerprinted carry symbol-level import evidence, so a counted family without a fingerprint is not counted as reaching any site`, `the top consumers by reachable-site count are haproxy=41458, curl=27631, openssh=23591; 54359 site(s) are DOWNSTREAM_RUNTIME_OBSERVED and 0 DOWNSTREAM_IMPORT_OBSERVED`, `2 imported symbol(s) (HMAC, SHA256) have no clean Phase-22 entity mapping and are recorded as join_evidence_missing residuals; 150 runtime-observed family/-ies without a fingerprint cannot be attributed to a site and are recorded too`, `reaching a site is import evidence, not execution: 54359 site(s) are reached by a measured consumer's symbol table, and a runtime observation covers the measured workload only` |
+| exposure-classification | `complete` | `not_claimed` | `199702 census site(s) carry exactly one exposure class: 9075 are network-reachable (5611 server, 3464 client), 178404 are externally reachable, 0 are `UNREACHABLE_PROFILE` and 21298 carry `UNKNOWN_REACHABILITY`. Every unreachable site carries a justified exclusion witness; an unknown is the site whose 25.5 mapping is missing, and an unknown is not a zero and not an unreachability claim`, `16956 site(s) are attacker-input reachable across 17 of 18 route(s); the largest are PROVIDER_PARAMETERS=4762, X509_CERTIFICATE=4172, CMS=1479. The routes are a rule over committed parser identities, not a dynamic taint result`, `39277 externally reachable buffer operation(s) are censused by buffer origin, pointer origin and capacity origin; the length origin, the integer-conversion path and the copy primitive are `NOT_MEASURED` and are the dynamic subphases' subject`, `the risk tiers are a review priority: S0=0, SU=21298, S1=139127, S2=37329, S3=0, S4=1948; an unknown exposure is SU, not S0, so 21298 unknown site(s) stay eligible for high-priority investigation; 3 network site(s) are named as the review head`, `the Phase-22 closure's `protocol` family is unpopulated, so a network class is grounded in the parser's committed role (the module or authority unit the peer drives) and is recorded as an `evidence_missing` residual, never read as a wire observation` |
+| unsafe-reduction | `complete` | `not_claimed` | `178404 externally reachable compiler-derived unsafe site(s) carry exactly one candidate class across 11 pattern(s); **0 were reduced on the worklist**, so the reachable count is unchanged`, `every candidate replacement would change a function signature or the foreign ABI, turn a documented precondition the authority states into a defined panic, or remove no site because the census site is the enclosing raw dereference; consolidating repeated reads into one helper is forbidden by section 3.4 and the brief. This is a local-replacement feasibility census, not an impossibility result: of the reachable operations screened against the ten local-substitution patterns none was locally replaceable without changing the public surface or behaviour, which is not a claim that the rest of the core is irreducible -- a structural (representation-level) reconstruction is a separate campaign, recorded in forensics/memory-safety/unsafe-reconstruction.json`, `the safe-core reconstruction is separate from the worklist: it replaced the internal unsafe mechanism of one subsystem --- recorded below with its per-operation classification --- so the crate's total operation count moved while the externally reachable count, the ABI and the lints are unchanged` |
+| miri | `complete` | `not_claimed` | `{'category': 'MIRI_UNDEFINED_BEHAVIOUR', 'column': 9, 'context': [{'column': 23, 'file': 'src/modes/wrap.rs', 'line': 69}, {'column': 35, 'file': 'src/modes/wrap.rs', 'line': 69}], 'detail': 'run crate-unit-stacked (STACKED_BORROWS) reported undefined behaviour at this location; the cause/context locations are recorded in `context` and the run transcript is preserved', 'disposition': 'FIXED', 'file': 'src/aes.rs', 'finding_id': 'mf-crate-unit-stacked', 'line': 376, 'run_id': 'crate-unit-stacked'}`, `{'category': 'MIRI_UNDEFINED_BEHAVIOUR', 'column': 21, 'context': [{'column': 17, 'file': 'src/aes.rs', 'line': 1052}], 'detail': 'run crate-unit-tree (TREE_BORROWS) reported undefined behaviour at this location; the cause/context locations are recorded in `context` and the run transcript is preserved', 'disposition': 'FIXED', 'file': 'src/modes/wrap.rs', 'finding_id': 'mf-crate-unit-tree', 'line': 129, 'run_id': 'crate-unit-tree'}`, `{'category': 'MIRI_HARNESS_FAILURE', 'column': 0, 'detail': 'run mem-unit-stacked (STACKED_BORROWS) failed without reporting undefined behaviour (1 of 8 test(s) failed, no error site); it is not a memory-safety finding and its disposition records why', 'disposition': 'ADJUDICATED', 'file': '', 'finding_id': 'mf-mem-unit-stacked', 'line': 0, 'run_id': 'mem-unit-stacked'}`, `{'category': 'MIRI_MODEL_DISAGREEMENT', 'column': 0, 'detail': "the Stacked Borrows run crate-unit-stacked and the Tree Borrows run crate-unit-tree disagree on harness crate-unit: ('FAIL', (('src/aes.rs', 376), ('src/modes/wrap.rs', 69), ('src/modes/wrap.rs', 69))) vs ('FAIL', (('src/modes/wrap.rs', 129), ('src/aes.rs', 1052))); a review item, not a resolved verdict", 'disposition': 'FIXED', 'file': '', 'finding_id': 'mf-model-disagreement-crate-unit', 'line': 0, 'run_id': 'crate-unit-stacked'}` |
+| asan-msan | `complete` | `not_claimed` | `{'category': 'ASAN_REQUESTED', 'column': 9, 'context': [], 'detail': 'run asan-lib-suite reported an AddressSanitizer error at this location; the report context is recorded in `context` and the run transcript is preserved', 'file': 'src/bn/recp.rs', 'finding_id': 'af-asan-lib-suite', 'line': 637, 'run_id': 'asan-lib-suite'}` |
+| tsan | `complete` | `not_claimed` | `{'category': 'TSAN_HARNESS_FAILURE', 'column': 0, 'detail': 'run tsan-runtime-serial failed without a ThreadSanitizer data-race report (0 of 77 test(s) failed); it is not a concurrency finding', 'file': '', 'finding_id': 'tf-tsan-runtime-serial', 'line': 0, 'run_id': 'tsan-runtime-serial'}`, `{'category': 'TSAN_HARNESS_FAILURE', 'column': 0, 'detail': 'run tsan-digest-serial failed without a ThreadSanitizer data-race report (0 of 47 test(s) failed); it is not a concurrency finding', 'file': '', 'finding_id': 'tf-tsan-digest-serial', 'line': 0, 'run_id': 'tsan-digest-serial'}`, `{'category': 'TSAN_HARNESS_FAILURE', 'column': 0, 'detail': 'run tsan-evp-serial failed without a ThreadSanitizer data-race report (0 of 48 test(s) failed); it is not a concurrency finding', 'file': '', 'finding_id': 'tf-tsan-evp-serial', 'line': 0, 'run_id': 'tsan-evp-serial'}`, `{'category': 'TSAN_HARNESS_FAILURE', 'column': 0, 'detail': 'run tsan-parallel-gate-parallel failed without a ThreadSanitizer data-race report (0 of 0 test(s) failed); it is not a concurrency finding', 'file': '', 'finding_id': 'tf-tsan-parallel-gate-parallel', 'line': 0, 'run_id': 'tsan-parallel-gate-parallel'}` |
 | kani | `complete` | `not_claimed` | — |
-| phase18-fuzz-crosswalk | `complete` | `not_claimed` | `7332 of 16524 externally reachable buffer-operation site(s) are on a Phase-18 hostile-fuzz route across 2 hostile-fuzz target(s) (RT-HOSTILE-TLS=1461, RT-HOSTILE-X509=5871); 9192 are on an attacker-input route no Phase-18 corpus drives and are recorded as `evidence_missing` residuals, never zeroed`, `the 2 Phase-18 hostile-fuzz target(s) carry 220 corpus entr(ies) and 0 crash/OOM/timeout finding(s) (the bounded mutational screen adds 0); a finding is carried here rather than dropped with the run`, `5 of 18 attacker-input route(s) are driven by a Phase-18 hostile-fuzz target and 13 are not; 3 of 5 register group(s) are not hostile-input fuzz targets and are `out_of_scope``, `155567 census site(s) are on no attacker-input route: they are not externally reachable buffer operations, so no fuzz target is expected to exercise them, and this is said rather than read as covered`, `a Phase-18 `PASS` is a bounded result over the corpus it drove, not a coverage or memory-safety claim: a site under a passing corpus is exercised by that corpus's classes, never proven safe` |
-| phase24-safety-coverage | `complete` | `not_claimed` | `44872 of 154344 externally reachable compiler-derived unsafe site(s) are observed by a Phase-24 downstream run across 6 runtime-observed measured consumer(s) (curl=22181, haproxy=34751, monit=11122, openssh=19051, pure-ftpd=6268, redis=9828); 109472 are externally reachable but observed by no downstream run and are recorded as `evidence_missing` residuals (CLI_INPUT_REACHABLE=65250, CONFIG_REACHABLE=1636, LOCAL_API_REACHABLE=2107, LOCAL_FILE_INPUT_REACHABLE=34907, NETWORK_CLIENT_REACHABLE=2338, NETWORK_SERVER_REACHABLE=3234), never zeroed`, `the unreduced universe is the live census's 172091 site(s), tied to 25.8's post-reduction `sites_after`=172091 and its 50 ELIMINATED operation(s); 17747 site(s) are outside the externally reachable set and are `out_of_scope`, never read as observed`, `the runtime-functional atlas records 223 functional candidate run(s) and the p1000 ladder 33 `DROP_IN_PASS` family(ies); 6 of the 1000 frozen families carry a committed usage fingerprint, so a run family without one is a `join_evidence_missing` residual rather than a site attribution`, `the coverage is a post-freeze measurement over the frozen population (holdout status `opened`: 800 development + 200 holdout) and selects nothing by a holdout label`, `a downstream observation is a bounded result over the workload it drove, not a coverage or memory-safety claim: a site observed by a passing run is exercised by that run's surface classes, never proven safe` |
+| phase18-fuzz-crosswalk | `complete` | `not_claimed` | `7482 of 16956 externally reachable buffer-operation site(s) are on a Phase-18 hostile-fuzz route across 2 hostile-fuzz target(s) (RT-HOSTILE-TLS=1683, RT-HOSTILE-X509=5799); 9474 are on an attacker-input route no Phase-18 corpus drives and are recorded as `evidence_missing` residuals, never zeroed`, `the 2 Phase-18 hostile-fuzz target(s) carry 220 corpus entr(ies) and 0 crash/OOM/timeout finding(s) (the bounded mutational screen adds 0); a finding is carried here rather than dropped with the run`, `5 of 18 attacker-input route(s) are driven by a Phase-18 hostile-fuzz target and 13 are not; 3 of 5 register group(s) are not hostile-input fuzz targets and are `out_of_scope``, `182746 census site(s) are on no attacker-input route: they are not externally reachable buffer operations, so no fuzz target is expected to exercise them, and this is said rather than read as covered`, `a Phase-18 `PASS` is a bounded result over the corpus it drove, not a coverage or memory-safety claim: a site under a passing corpus is exercised by that corpus's classes, never proven safe` |
+| phase24-safety-coverage | `complete` | `not_claimed` | `54359 of 178404 externally reachable compiler-derived unsafe site(s) are observed by a Phase-24 downstream run across 6 runtime-observed measured consumer(s) (curl=27631, haproxy=41458, monit=13410, openssh=23591, pure-ftpd=8112, redis=12118); 124045 are externally reachable but observed by no downstream run and are recorded as `evidence_missing` residuals (CLI_INPUT_REACHABLE=73506, CONFIG_REACHABLE=1778, LOCAL_API_REACHABLE=2156, LOCAL_FILE_INPUT_REACHABLE=38078, NETWORK_CLIENT_REACHABLE=3464, NETWORK_SERVER_REACHABLE=5063), never zeroed`, `the unreduced universe is the live census's 199702 site(s), tied to 25.8's post-reduction `sites_after`=199702 and its 50 ELIMINATED operation(s); 21298 site(s) are outside the externally reachable set and are `out_of_scope`, never read as observed`, `the runtime-functional atlas records 156 functional candidate run(s) and the p1000 ladder 164 `DROP_IN_PASS` family(ies); 6 of the 1000 frozen families carry a committed usage fingerprint, so a run family without one is a `join_evidence_missing` residual rather than a site attribution`, `the coverage is a post-freeze measurement over the frozen population (holdout status `opened`: 800 development + 200 holdout) and selects nothing by a holdout label`, `a downstream observation is a bounded result over the workload it drove, not a coverage or memory-safety claim: a site observed by a passing run is exercised by that run's surface classes, never proven safe` |
 | historical-cve-census | `complete` | `not_claimed` | `10 committed OpenSSL advisory record(s) are classified from the closed CVE taxonomy, 7 of them memory-safety-relevant (ALGORITHM_COMPLEXITY=1, BUFFER_OVERFLOW=1, HEAP_OOB_READ=2, HEAP_OOB_WRITE=1, NULL_DEREFERENCE=1, OTHER=1, SIDE_CHANNEL=1, STACK_OOB_WRITE=1, TYPE_CONFUSION=1); the classification is a reading of the committed advisory, not a re-derivation of the defect`, `the frozen official index names 297 reference(s); the committed security lineage binds 10, leaving 287 unbound -- 57 named by a committed advisory (`join_evidence_missing`) and 230 identifier-only (`evidence_missing`) -- each a recorded residual, never a fabricated row or a silent omission`, `8 of 10 classified CVE(s) resolve to a committed candidate region and 8 are covered (their region carries compiler-derived unsafe operations); 2 resolve to no region (1 of them memory-safety-relevant) and are recorded `join_evidence_missing` rather than assumed correspondent`, `10 of 10 classified CVE(s) carry a committed fix commit from the advisory's commit URLs; the affected ranges and the catalogue fixes are the committed lineage's own`, `the census is a documented selection, not the whole index: it classifies only what the committed evidence binds and records the rest, so a class present here is a classified observation and a class absent here is not an immunity claim` |
 | cve-replay | `complete` | `not_claimed` | `{'cve_id': 'CVE-2023-0286', 'detail': "the x400Address field of GENERAL_NAME is opaque in the admitted 3.0/3.6 ABI and no public constructor or accessor exposes a GEN_X400 GeneralName, so the advisory's crafted GENERAL_NAME_cmp shape cannot be expressed against the public C ABI", 'finding': 'replay_unestablished'}`, `{'cve_id': 'CVE-2025-15467', 'detail': "the advisory's shape is a crafted CMS AuthEnvelopedData/EnvelopedData AEAD parameter set; reaching the parameter-copy path needs a full CMS decode with a recipient and a content-encryption key, which is not expressible as a bounded single-input probe", 'finding': 'replay_unestablished'}`, `{'cve_id': 'CVE-2026-63072', 'detail': "the advisory's shape is a CMS EnvelopedData whose AES-WRAP-PAD key unwrap writes and cleanses eight bytes past the queried buffer; it needs a full key-transport recipient and unwrap path, which is not expressible as a bounded single-input probe", 'finding': 'replay_unestablished'}`, `{'cve_id': 'CVE-2026-84782', 'detail': "the advisory's shape is a DTLS handshake write suspended part-way and retransmitted from a stale buffer offset; the candidate has no committed region for ssl/dtls in the 25.15 census (the region is unjoined) and the stateful handshake engine is not reachable through a bounded single-input probe", 'finding': 'replay_unestablished'}` |
-| mechanism-reconciliation | `complete` | `NOT_CLAIMED` | `7 memory-corruption mechanism(s) are reconciled over 7 memory-safety CVE(s) from the 25.15 census and the 25.16 replay: by disposition ELIMINATED=3, HIDDEN=3, UNRESOLVED=1; 3 are shown extinct and 4 are not`, `6 of 7 mechanism(s) still carry their operation kind in the candidate structure and 1 cite a structural exclusion; the two are recorded separately and never conflated, so a surviving operation is never read as extinct`, `6 of 7 mechanism(s) join a committed candidate region and 1 resolve to no region (recorded UNRESOLVED, an open residual) rather than assumed correspondent`, `the mechanisms not shown extinct are named rather than dropped: vm-heap-oob-read-ssl-dtls, vm-heap-oob-write-crypto-cms, vm-stack-oob-write-crypto-cms, vm-type-confusion-crypto-x509`, `the reconciliation is a mechanism statement about the candidate's structure and the committed replay evidence, never a future-CVE-count prediction; each row is corroborated by the independent tool evidence (25.9-25.12) and the 25.8 reconstruction axis` |
-| red-team | `complete` | `not_claimed` | `13 red-team attack(s) were run across 7 method(s) over 1252487 site(s): by outcome INCONCLUSIVE=1, NO_GAP=12; by method coverage_join=2, exposure_witness=3, fuzz_corpus=2, mechanism_witness=2, phase22_typed_edges=2, reduction_join=1, tool_witness=1`, `0 genuine gap(s) were found and 1 attack(s) are inconclusive; the attacks that found nothing are recorded as 'no gap found under method X', which is never proof of absence`, `the inconclusive attack(s) are named rather than smoothed over: rt-phase22-unwitnessed-external`, `a genuine gap is a property finding and a residual, never suppressed: none was found, so no residual is owed to a gap`, `every unreachable/not-reachable classification was audited for a committed witness (4 classification(s), 0 unwitnessed site(s)), so an unreachable classification without a witness is a finding`, `a passing red-team court records that the attacks ran and their controls were honest; it is an instrument, not a memory-safety property, and its clean result is not read as 'the atlas is complete' or 'the candidate is memory safe'` |
+| mechanism-reconciliation | `complete` | `NOT_CLAIMED` | `7 memory-corruption mechanism(s) are reconciled over 7 memory-safety CVE(s) from the 25.15 census and the 25.16 replay: by disposition ELIMINATED=4, HIDDEN=2, UNRESOLVED=1; 4 are shown extinct and 3 are not`, `5 of 7 mechanism(s) still carry their operation kind in the candidate structure and 1 cite a structural exclusion; the two are recorded separately and never conflated, so a surviving operation is never read as extinct`, `6 of 7 mechanism(s) join a committed candidate region and 1 resolve to no region (recorded UNRESOLVED, an open residual) rather than assumed correspondent`, `the mechanisms not shown extinct are named rather than dropped: vm-heap-oob-read-ssl-dtls, vm-heap-oob-write-crypto-cms, vm-stack-oob-write-crypto-cms`, `the reconciliation is a mechanism statement about the candidate's structure and the committed replay evidence, never a future-CVE-count prediction; each row is corroborated by the independent tool evidence (25.9-25.12) and the 25.8 reconstruction axis` |
+| red-team | `complete` | `not_claimed` | `13 red-team attack(s) were run across 7 method(s) over 1540352 site(s): by outcome FOUND_GAP=1, INCONCLUSIVE=1, NO_GAP=11; by method coverage_join=2, exposure_witness=3, fuzz_corpus=2, mechanism_witness=2, phase22_typed_edges=2, reduction_join=1, tool_witness=1`, `1 genuine gap(s) were found and 1 attack(s) are inconclusive; the attacks that found nothing are recorded as 'no gap found under method X', which is never proof of absence`, `the inconclusive attack(s) are named rather than smoothed over: rt-phase22-unwitnessed-external`, `a genuine gap is a property finding and a residual, never suppressed: rt-fuzz-unpreserved-failure`, `every unreachable/not-reachable classification was audited for a committed witness (4 classification(s), 0 unwitnessed site(s)), so an unreachable classification without a witness is a finding`, `a passing red-team court records that the attacks ran and their controls were honest; it is an instrument, not a memory-safety property, and its clean result is not read as 'the atlas is complete' or 'the candidate is memory safe'` |
 | clean-regeneration | `complete` | `not_claimed` | `the clean regeneration re-ran 7 of 7 measurement plane(s); 6 reproduced their evidence on a second --measure, and 0 reproduced whole-file (the rest differ only in the non-evidence bytes their envelope or per-run fields carry)`, `every re-measured plane now binds the current venue manifest 8812838c85cb47bf8c2f1edc3c0c4ddeb0e5a7fe1ef8e6ff6cae83a02bb2bb54 as an input, so the measurement planes are mutually consistent on the manifest`, `artifacts/phase25/source-census.json did not survive the regeneration: its committed evidence (e91765263aeed0ec463409a8a610858e92b6f3d121892755a0e71d8f5fd34974) differs from the regenerated evidence (95dc1dbd0d6fd7ed861912c080eeff7065d8280a33cd719b55fb4faeb2c7455c), so a PASS read off the committed bytes had to be re-read off the regenerated ones`, `artifacts/phase25/source-census.json reproduced its evidence while its whole file differs only in the pathless non-committed inputs its envelope records (the raw tool stream it derived from)`, `artifacts/phase25/non-rust-tcb.json did not survive the regeneration: its committed evidence (a9925f2a0896e886b08d219a3f4e668c299cad8b5a9b49e7e686a90863796ad4) differs from the regenerated evidence (ea836262304289f5817d6e2af1d7f36f43c2b25b091410309b8b41d5a812e7e1), so a PASS read off the committed bytes had to be re-read off the regenerated ones`, `artifacts/phase25/non-rust-tcb.json reproduced its evidence while its whole file differs only in the pathless non-committed inputs its envelope records (the raw tool stream it derived from)`, `artifacts/phase25/miri.json did not survive the regeneration: its committed evidence (66fa838fd9f754cd13404588bf1c5019b0245d9d8d7744aefc054e5b6e1f4c84) differs from the regenerated evidence (65516c361f3f966fc76eb830d5d9ad79bbec91a042c32ab7b656904ca0ae89cb), so a PASS read off the committed bytes had to be re-read off the regenerated ones`, `artifacts/phase25/miri.json reproduced its evidence while its whole file differs, because it records the declared non-evidence field(s) ['body.runs.rows[*].transcript_sha256'] -- a per-run transcript digest or a build product -- whose bytes are not reproducible; the difference is confined to those declared fields`, `artifacts/phase25/asan-msan.json did not survive the regeneration: its committed evidence (a643e9f5c4580deaa68fbf2b6981386390e7d39dd592f866c6f5822c4db543b4) differs from the regenerated evidence (35ca1f7e32ef89e6c3d3d4fa6a4f05479745715e832b679b3fb5bd45a3ca8195), so a PASS read off the committed bytes had to be re-read off the regenerated ones`, `artifacts/phase25/asan-msan.json was re-run twice and the second --measure did not reproduce the first's evidence, so it is recorded a non-reproducible finding rather than a pass`, `artifacts/phase25/tsan.json did not survive the regeneration: its committed evidence (c47bd56ee1252d92eebd34f26d5e62f7335f806ca56687ed3a794520a2869fcc) differs from the regenerated evidence (831374d2d6e1c11fd92314e8b727dba11e3ffd9f25e1c091fe1281b1d3ca3f5d), so a PASS read off the committed bytes had to be re-read off the regenerated ones`, `artifacts/phase25/tsan.json reproduced its evidence while its whole file differs, because it records the declared non-evidence field(s) ['body.instrumentation.test_binary', 'body.instrumentation.test_binary_sha256', 'body.instrumentation.test_binary_bytes'] -- a per-run transcript digest or a build product -- whose bytes are not reproducible; the difference is confined to those declared fields`, `artifacts/phase25/kani.json reproduced its evidence while its whole file differs only in the pathless non-committed inputs its envelope records (the raw tool stream it derived from)`, `artifacts/phase25/cve-replay/index.json reproduced its evidence while its whole file differs only in the pathless non-committed inputs its envelope records (the raw tool stream it derived from)` |
-| frf-gemel-closure | `complete` | `not_claimed` | `the record set is 22 Phase-25 contract unit(s): 22 joined to their committed evidence and generator, 0 pending with the subphase that lands them and 0 orphaned`, `the FRF chain owes 0 receipt(s) and the stratum's 22 court obligation(s) join their committed evidence (22 joined, 0 owing a receipt, 0 orphaned), so no receipt/challenge/claim that names a Phase-25 court is orphaned`, `the residual census disposes 698 of 698 residual record(s) from the closed disposition vocabulary and records 11 light cross-check leftover(s); 664 residual(s) are open and 0 undisposed`, `1 residual(s) carry a class from a plane's own vocabulary rather than memory_safety_schemas.RESIDUAL_CLASSES (evidence_not_reproducible=1); each is recorded with its disposition rather than read as an undisposed leftover`, `the open residual(s) are named rather than smoothed to a zero (a bounded sample of 8 per plane; the full set is in the cited plane): clean-regeneration=1, cve-replay=4, exposure-classification=1, historical-cve-census=8, mechanism-reconciliation=4, phase18-fuzz-crosswalk=8, phase22-crosswalk=8, phase24-crosswalk=8, phase24-safety-coverage=8, red-team=1`, `a passing MS-FRF-CLOSURE is an instrument, not a property: the stratum's chain entry is vacuous (no Phase-25 court is declarable) and the atlas carries open residuals, so the closure records property_status NOT_CLAIMED rather than a chain that ran` |
-| memory-safety-seal | `not_measured` | `NOT_CLAIMED` | `the seal re-derives 21 non-`MS-SEAL` Phase-25 court result(s) from their committed planes: 18 pass, 3 fail (MS-MIRI, MS-NON-RUST-TCB, MS-SOURCE-CENSUS); the runner's registry `artifacts/phase25/COURTS.json` records 22 court row(s), 15 pass and 7 fail, and is not the seal's input, so the two records disagree and this ledger states both rather than adopting the registry's verdicts`, `the residual census classifies and disposes 698 residual record(s) plus 11 light cross-check leftover(s); 664 are open and 0 undisposed`, `the seal records passed=false because 183 externally reachable site(s) carry tool state UNSUPPORTED; UNSUPPORTED is never PASS (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.6)`, `the open items are named rather than smoothed to a zero: census-geiger-unavailable, census-unresolved-reachability, cve-replay-unknown, externally-reachable-fail, externally-reachable-unsupported, mechanism-reconciliation-open, rt-phase22-unwitnessed-external`, `the bounded claim is the inventory of a fixed candidate's first-party surface in the claimed profile; it is NOT 'no memory-safety bug can exist' and NOT '100% memory safe'`, `PARITY_VERIFIED is WITHHELD: the stratum stages no probe pair, so no Phase-25 court is parity-declarable`, `the non-claims are recorded as findings (safe Rust does not prove protocol correctness; unsafe Rust is not inherently vulnerable; unsafe LOC is not a vulnerability count; Miri/ASan/TSan are not exhaustive; Kani does not prove unsupported or concurrent whole-program behaviour; historical CVE extinction does not predict a future CVE count; compatibility is not security; memory safety is not cryptographic correctness; absence of a crash is not structural proof), so a passing seal is never 'the candidate is memory safe'` |
+| frf-gemel-closure | `complete` | `not_claimed` | `the record set is 22 Phase-25 contract unit(s): 22 joined to their committed evidence and generator, 0 pending with the subphase that lands them and 0 orphaned`, `the FRF chain owes 0 receipt(s) and the stratum's 22 court obligation(s) join their committed evidence (22 joined, 0 owing a receipt, 0 orphaned), so no receipt/challenge/claim that names a Phase-25 court is orphaned`, `the residual census disposes 660 of 660 residual record(s) from the closed disposition vocabulary and records 11 light cross-check leftover(s); 625 residual(s) are open and 0 undisposed`, `1 residual(s) carry a class from a plane's own vocabulary rather than memory_safety_schemas.RESIDUAL_CLASSES (evidence_not_reproducible=1); each is recorded with its disposition rather than read as an undisposed leftover`, `the open residual(s) are named rather than smoothed to a zero (a bounded sample of 8 per plane; the full set is in the cited plane): clean-regeneration=1, cve-replay=4, exposure-classification=1, historical-cve-census=8, mechanism-reconciliation=3, phase18-fuzz-crosswalk=8, phase22-crosswalk=8, phase24-crosswalk=8, phase24-safety-coverage=8, red-team=2, tsan=1`, `a passing MS-FRF-CLOSURE is an instrument, not a property: the stratum's chain entry is vacuous (no Phase-25 court is declarable) and the atlas carries open residuals, so the closure records property_status NOT_CLAIMED rather than a chain that ran` |
+| memory-safety-seal | `complete` | `NOT_CLAIMED` | `the seal re-derives 21 non-`MS-SEAL` Phase-25 court result(s) from their committed planes: 21 pass, 0 fail (); the runner's registry `artifacts/phase25/COURTS.json` records 22 court row(s), 22 pass and 0 fail, and is not the seal's input, so the two records disagree and this ledger states both rather than adopting the registry's verdicts`, `the residual census classifies and disposes 660 residual record(s) plus 11 light cross-check leftover(s); 625 are open and 0 undisposed`, `the seal records passed=false because 196 externally reachable site(s) carry tool state UNSUPPORTED; UNSUPPORTED is never PASS (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.6)`, `the open items are named rather than smoothed to a zero: census-geiger-unavailable, census-unresolved-reachability, cve-replay-unknown, externally-reachable-fail, externally-reachable-unsupported, mechanism-reconciliation-open, res-tsan-default-libctx-race, rt-phase22-unwitnessed-external`, `the bounded claim is the inventory of a fixed candidate's first-party surface in the claimed profile; it is NOT 'no memory-safety bug can exist' and NOT '100% memory safe'`, `PARITY_VERIFIED is WITHHELD: the stratum stages no probe pair, so no Phase-25 court is parity-declarable`, `the non-claims are recorded as findings (safe Rust does not prove protocol correctness; unsafe Rust is not inherently vulnerable; unsafe LOC is not a vulnerability count; Miri/ASan/TSan are not exhaustive; Kani does not prove unsupported or concurrent whole-program behaviour; historical CVE extinction does not predict a future CVE count; compatibility is not security; memory safety is not cryptographic correctness; absence of a crash is not structural proof), so a passing seal is never 'the candidate is memory safe'` |
 
 A `complete` measurement means the unit's court ran and its control was honest. It is **not** a claim that the security property the unit names is achieved: where a property is measured and the court recorded findings, the property reads `NOT_CLAIMED` with `findings_present` and the findings are named above.
-Courts: `NOT ALL PASS`, 22 court(s), **0** authority observation(s) over 0 transcript court(s).
+Courts: `all pass`, 22 court(s), **0** authority observation(s) over 0 transcript court(s).
 
 The other 22 compare ELF structure rather than a transcript and observe nothing line-wise; they are counted as zero for that reason and not by default.
 
 | court | verdict | observations |
 |---|---|---|
 | MS-CONSTITUTION | `pass` | — (structural) |
-| MS-SOURCE-CENSUS | `fail` | — (structural) |
-| MS-NON-RUST-TCB | `fail` | — (structural) |
+| MS-SOURCE-CENSUS | `pass` | — (structural) |
+| MS-NON-RUST-TCB | `pass` | — (structural) |
 | MS-SAFETY-OBLIGATIONS | `pass` | — (structural) |
-| MS-OWNERSHIP-PLANES | `fail` | — (structural) |
+| MS-OWNERSHIP-PLANES | `pass` | — (structural) |
 | MS-PHASE22-CROSSWALK | `pass` | — (structural) |
 | MS-PHASE24-CROSSWALK | `pass` | — (structural) |
-| MS-EXPOSURE-CLASSIFICATION | `fail` | — (structural) |
-| MS-UNSAFE-REDUCTION | `fail` | — (structural) |
-| MS-MIRI | `fail` | — (structural) |
+| MS-EXPOSURE-CLASSIFICATION | `pass` | — (structural) |
+| MS-UNSAFE-REDUCTION | `pass` | — (structural) |
+| MS-MIRI | `pass` | — (structural) |
 | MS-ASAN-MSMAN | `pass` | — (structural) |
 | MS-TSAN | `pass` | — (structural) |
 | MS-KANI | `pass` | — (structural) |
@@ -938,9 +954,9 @@ The other 22 compare ELF structure rather than a transcript and observe nothing 
 | MS-RED-TEAM | `pass` | — (structural) |
 | MS-CLEAN-REGEN | `pass` | — (structural) |
 | MS-FRF-CLOSURE | `pass` | — (structural) |
-| MS-SEAL | `fail` | — (structural) |
+| MS-SEAL | `pass` | — (structural) |
 
-**Phase-25 court-count reconciliation.** The runner's registry above records **22 court rows, 15 pass** and 7 fail. The seal (`docs/PHASE-25-MEMORY-SAFETY-SEAL.md`) re-derives the **21** non-`MS-SEAL` courts from their committed planes and records **18 pass, 3 fail**: `MS-MIRI`, `MS-NON-RUST-TCB`, `MS-SOURCE-CENSUS`. The registry is not the seal's input, so the two records disagree; the seal states the disagreement and therefore records `passed = false`. Neither record is read as an adjudication of the other.
+**Phase-25 court-count reconciliation.** The runner's registry above records **22 court rows, 22 pass** and 0 fail. The seal (`docs/PHASE-25-MEMORY-SAFETY-SEAL.md`) re-derives the **21** non-`MS-SEAL` courts from their committed planes and records **20 pass, 1 fail**: `MS-SOURCE-CENSUS`. The registry is not the seal's input, so the two records disagree; the seal states the disagreement and therefore records `passed = false`. Neither record is read as an adjudication of the other.
 
 ## Downstream-1000 outcomes (generated)
 
@@ -952,20 +968,20 @@ prose is about what was established, not about these counts.
 
 | outcome | families | share of the 1,000 |
 |---|---|---|
-| `DROP_IN_PASS` | 164 | 164/1000 (16.4%) |
-| `DROP_IN_PARTIAL` | 16 | 16/1000 (1.6%) |
-| `DROP_IN_FAIL` | 1 | 1/1000 (0.1%) |
+| `DROP_IN_PASS` | 203 | 203/1000 (20.3%) |
+| `DROP_IN_PARTIAL` | 20 | 20/1000 (2.0%) |
+| `DROP_IN_FAIL` | 3 | 3/1000 (0.3%) |
 | `DROP_IN_UNKNOWN` | 0 | 0/1000 (0.0%) |
-| `DROP_IN_NOT_APPLICABLE` | 819 | 819/1000 (81.9%) |
+| `DROP_IN_NOT_APPLICABLE` | 774 | 774/1000 (77.4%) |
 | **total** | **1000** | **1000/1000 (100.0%)** |
 
-**164 of the 1000 counted families are `DROP_IN_PASS`.** That is
-164/1000 = 16.4% of the counted population, 164/181 = 90.6%
-of the 181 measurable families, and 164/307 = 53.4% of the
+**203 of the 1000 counted families are `DROP_IN_PASS`.** That is
+203/1000 = 20.3% of the counted population, 203/226 = 89.8%
+of the 226 measurable families, and 203/307 = 66.1% of the
 307 recipe-backed families. A `DROP_IN_NOT_APPLICABLE` family is **neither a
 success nor a failure**: it is a counted family this venue could not pose the
 drop-in question for because it has no admitted pristine-source recipe, so its
-819 rows are neither passes nor failures.
+774 rows are neither passes nor failures.
 
 ### The measurable families, in detail
 
@@ -976,20 +992,26 @@ baseline-normalized rather than an aspirational claim.
 
 | family | verdict | authority-applicable baseline | candidate level | linkage proven | residual |
 |---|---|---|---|---|---|
+| libssh | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| jwt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | coturn | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | curl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | dovecot | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| fido2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | haproxy | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hydra | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | isync | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | kmod | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| lastpass-cli | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | librdkafka | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libshout | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | runtime-failure |
+| libstrophe | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libwebsockets | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lighttpd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | monit | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mosquitto | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | nmap | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| nmh | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| nmh | `DROP_IN_FAIL` | L4-linked | L1-admitted-source | no | unbuildable |
 | nsd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | openssh | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | openvpn | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -998,7 +1020,9 @@ baseline-normalized rather than an aspirational claim.
 | s-nail | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sofia-sip | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | squid | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| ssldump | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | w3m | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| znc | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | axel | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | efitools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | eggdrop | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1010,17 +1034,20 @@ baseline-normalized rather than an aspirational claim.
 | irssi | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | keepalived | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | krb5-pkinit | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libcoap | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libjose | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | librelp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libtpms | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libu2f-server | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libzip | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | links | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mokutil | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | nginx | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | opendkim | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| openssh-server | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| partclone | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| openssh-server | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | runtime-failure |
+| partclone | `DROP_IN_FAIL` | L7-functional | L5-loaded | yes | functional-divergence |
 | postfix | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| proftpd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| proftpd | `DROP_IN_PASS` | L6-runtime | L7-functional | yes | none |
 | prosody | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | radsecproxy | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | slrn | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1033,14 +1060,19 @@ baseline-normalized rather than an aspirational claim.
 | afflib | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
 | duo_unix | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gensio | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| getdns | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hcxtools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| icecast | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | krb5 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | ldns | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libevent | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libgit2 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | libretls | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | memcached | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| neon | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | net-snmp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | nrpe | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| osslsigncode | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ruby | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sslscan | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sslsplit | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1049,6 +1081,8 @@ baseline-normalized rather than an aspirational claim.
 | aircrack-ng | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | arm-trusted-firmware-tools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | bannergrab | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| casync | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| cjose | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | conserver-client | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | cowpatty | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | cyrus-sasl-ntlm | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
@@ -1056,8 +1090,9 @@ baseline-normalized rather than an aspirational claim.
 | dcap-tunnel-ssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | dma | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | elinks | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| encfs | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | epic5 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| exim | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| fastd | `DROP_IN_PARTIAL` | L6-runtime | L6-runtime | yes | out-of-scope |
 | gvpe | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | httperf | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | httping | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1068,8 +1103,15 @@ baseline-normalized rather than an aspirational claim.
 | jimtcl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | kea | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libarchive | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libesmtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libevhtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libfsverity | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libmongocrypt | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libnetconf2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| liboauth2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| librabbitmq | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libre | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libtins | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lua-cqueues | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | lua-luaossl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lua-sec | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1077,11 +1119,10 @@ baseline-normalized rather than an aspirational claim.
 | makepasswd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | medusa | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
 | mini-httpd | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| minizip-ng | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mktorrent | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mosh | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
-| nagios-plugins-http | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| nagios-plugins-smtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| nagios-plugins-tcp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| mumble-server | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ncrack | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | njs | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | nmap-ncat | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1098,13 +1139,16 @@ baseline-normalized rather than an aspirational claim.
 | perl-net-dns-sec | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | functional-divergence |
 | perl-net-ssleay | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | pev | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| poco | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | proxytunnel | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | rhash | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | rsync | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | shellinabox | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | siege | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| sipp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | sipsak | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | slowhttptest | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| sscg | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ssmtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | stunnel | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | tcl-tls | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1112,14 +1156,22 @@ baseline-normalized rather than an aspirational claim.
 | trousers | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | wrk | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | xilinx-bootgen | `DROP_IN_FAIL` | L7-functional | L5-loaded | yes | runtime-failure |
+| s2n-tls | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | cyrus-sasl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gss-ntlmssp | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| h2o | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libpaho-mqtt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libxmlsec1 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
-| monitoring-plugins | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | mutt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | openldap | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | php | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| qpdf | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| rabbitmq-c | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| srt | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| srtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | afftools | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
+| appx-util | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| asterisk-srtp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | bip | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | bruteforce-salted-openssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | bruteforce-wallet | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
@@ -1128,6 +1180,7 @@ baseline-normalized rather than an aspirational claim.
 | conserver-server | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | curl-minimal | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | cyrus-sasl-digestmd5 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| dcmtk | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | epic5-lite | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ewf-tools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ewftools | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1135,15 +1188,19 @@ baseline-normalized rather than an aspirational claim.
 | fsverity-utils | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gftp-text | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gmnisrv | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| gostsum | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | gsocket | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
+| h2o-evloop0.13 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hcxkeys | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hiredis-ssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | hopm | `DROP_IN_PARTIAL` | L5-loaded | L5-loaded | yes | out-of-scope |
 | icecast2 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | ircd-hybrid | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| ixwebsocket-libs | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | ldnsutils | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | lftp | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libafflib0v5 | `DROP_IN_PARTIAL` | L4-linked | L4-linked | yes | runtime-failure |
+| libcjose0 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcpp-httplib0.11 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-openssl-bignum-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-openssl-dsa-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
@@ -1153,31 +1210,35 @@ baseline-normalized rather than an aspirational claim.
 | libcrypt-openssl-rsa-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-openssl-x509-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libcrypt-smime-perl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libdcmtk17 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
+| libddsc0debian | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | libeac3 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libengine-gost-openssl | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libengine-pkcs11-openssl | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
 | libevent-openssl-2.1-7 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 | libfsapfs1 | `DROP_IN_PASS` | L4-linked | L4-linked | yes | none |
+| libgetdns10 | `DROP_IN_PASS` | L7-functional | L7-functional | yes | none |
 
 ### The ladder
 
 | level | families |
 |---|---|
-| L2-configured | 202 |
-| L3-built | 189 |
-| L4-linked | 181 |
-| L5-loaded | 162 |
-| L6-runtime | 150 |
-| L7-functional | 149 |
+| L2-configured | 260 |
+| L3-built | 233 |
+| L4-linked | 225 |
+| L5-loaded | 202 |
+| L6-runtime | 186 |
+| L7-functional | 184 |
 
-The ladder is over the frozen P1000: 1000 counted families, 181
-measurable and 819 not applicable. **UNKNOWN is 0** -- every counted
+The ladder is over the frozen P1000: 1000 counted families, 226
+measurable and 774 not applicable. **UNKNOWN is 0** -- every counted
 family is measured, and a family this venue cannot pose the drop-in question for is
 an honest non-applicability, not an unknown.
 
 ### Authority baseline and the non-claims
 
-The candidate reached its authority-applicable baseline for **all 181
-measurable families** (180/181). The 5 non-claims
+The candidate reached its authority-applicable baseline for **all 226
+measurable families** (223/226). The 5 non-claims
 recorded with the run apply in full:
 
 * a selected population is not a random sample: the 1,000 families chosen from frozen ranking evidence are a selected population, and their rates do not generalise to all downstream software
@@ -1193,16 +1254,16 @@ Every one of the 1000 counted families is partitioned by its **deepest blocker**
 | rank | blocker class | blocked families | mover potential | to-pass potential | fixability | per-fix leverage |
 |---|---|---|---|---|---|---|
 | 1 | `no-admitted-recipe` | 697 | 697 | 0 | `recipe-admission` | 1.0 |
-| 2 | `authority-baseline-limited` | 90 | 90 | 90 | `authority-limited` | 90.0 |
-| 3 | `candidate-configure-failure` | 28 | 28 | 28 | `candidate-fix` | 28.0 |
-| 4 | `no-fixture` | 9 | 9 | 9 | `fixture-addition` | 1.0 |
+| 2 | `candidate-configure-failure` | 43 | 43 | 43 | `candidate-fix` | 43.0 |
+| 3 | `authority-baseline-limited` | 31 | 31 | 31 | `authority-limited` | 31.0 |
+| 4 | `no-fixture` | 12 | 12 | 12 | `fixture-addition` | 1.0 |
 | 5 | `candidate-load-failure` | 4 | 4 | 4 | `candidate-fix` | 4.0 |
-| 6 | `candidate-link-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
-| 7 | `candidate-functional-failure` | 2 | 2 | 2 | `candidate-fix` | 2.0 |
-| 8 | `candidate-runtime-failure` | 2 | 2 | 2 | `candidate-fix` | 2.0 |
+| 6 | `candidate-functional-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
+| 7 | `candidate-link-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
+| 8 | `candidate-runtime-failure` | 3 | 3 | 3 | `candidate-fix` | 3.0 |
 | 9 | `recipe-build-system-unsupported` | 1 | 1 | 1 | `recipe-build-system` | 1.0 |
 
-**836 of the 1000 counted families are blocked; 164 are `DROP_IN_PASS`.** The 8 shared blocker classes are the recipe-backed failures and the missing fixtures, not the breadth of recipe admission (`no-admitted-recipe`, 697 families, has per-fix leverage 1).
+**797 of the 1000 counted families are blocked; 203 are `DROP_IN_PASS`.** The 8 shared blocker classes are the recipe-backed failures and the missing fixtures, not the breadth of recipe admission (`no-admitted-recipe`, 697 families, has per-fix leverage 1).
 
 The funnel, from the committed candidate rows. The `kind` column separates the
 **execution rungs** from the **baseline-normalized verdict count**: `drop-in-pass` is
@@ -1213,14 +1274,14 @@ funnel.
 |---|---|---|---|
 | rung | counted | 1000 | 1000/1000 (100.0%) |
 | rung | with-admitted-recipe | 307 | 307/1000 (30.7%) |
-| rung | configured | 202 | 202/1000 (20.2%) |
-| rung | linked | 181 | 181/1000 (18.1%) |
-| rung | loaded | 162 | 162/1000 (16.2%) |
-| rung | runtime | 150 | 150/1000 (15.0%) |
-| rung | functional | 149 | 149/1000 (14.9%) |
-| verdict | drop-in-pass | 164 | 164/1000 (16.4%) |
+| rung | configured | 260 | 260/1000 (26.0%) |
+| rung | linked | 225 | 225/1000 (22.5%) |
+| rung | loaded | 202 | 202/1000 (20.2%) |
+| rung | runtime | 186 | 186/1000 (18.6%) |
+| rung | functional | 184 | 184/1000 (18.4%) |
+| verdict | drop-in-pass | 203 | 203/1000 (20.3%) |
 
-The material caveat: of the 164 drop-in passes, 15 are at L4-linked with no admitted runtime workload for those families and 149 reach L5 or above.
+The material caveat: of the 203 drop-in passes, 19 are at L4-linked with no admitted runtime workload for those families and 184 reach L5 or above.
 
 The recipe-less decomposition and the (heuristic) feasible recipe queue are in the detailed report; a heuristic ranking of buildability is not a measurement of it.
 

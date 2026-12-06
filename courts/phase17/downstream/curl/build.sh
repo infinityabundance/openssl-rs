@@ -4,7 +4,7 @@
 #
 # This is the proof-of-concept slice for the Phase 17 downstream court: a real, unmodified
 # upstream release is configured and built against the *shipped distribution surface* of the
-# candidate (`artifacts/phase2/install/{include,lib}`), not the crate and not the authority.
+# candidate (`artifacts/install-2ec587d7-adc238f3/{include,lib}`), not the crate and not the authority.
 # The only inputs are the pinned tarball (URL + sha256 below) and the candidate install prefix.
 #
 # Everything runs inside Docker. With the court container:
@@ -34,7 +34,7 @@ CURL_VERSION=8.22.0
 CURL_URL=https://curl.se/download/curl-8.22.0.tar.gz
 CURL_SHA256=d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/curl}
 INSTALL=${INSTALL:-$WORK/install}
 

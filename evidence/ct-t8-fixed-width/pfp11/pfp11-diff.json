@@ -1,0 +1,60 @@
+{
+  "auth_dso_sha256": "611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2",
+  "bench_sha256": "fcc852a022e506f5237627999bf4af6561b9ca463a035a4396ce4b815b4b5071",
+  "cand_dso_sha256": "7563c2b0664f6a9de98f82679575ad60deeb0be6e86eb462ec841852c083b679",
+  "ecdsa_p384": {
+    "cases": 48,
+    "cross_verifications": 96,
+    "curve": "p384",
+    "pub_dgst_mismatches": 0,
+    "status": "PASS"
+  },
+  "ecdsa_p384_ex": {
+    "cases": 48,
+    "curve": "p384",
+    "signature_mismatches": 0,
+    "status": "PASS"
+  },
+  "ecdsa_p521": {
+    "cases": 48,
+    "cross_verifications": 96,
+    "curve": "p521",
+    "pub_dgst_mismatches": 0,
+    "status": "PASS"
+  },
+  "ecdsa_p521_ex": {
+    "cases": 48,
+    "curve": "p521",
+    "signature_mismatches": 0,
+    "status": "PASS"
+  },
+  "ed25519": {
+    "cases_auth": 32,
+    "cases_cand": 32,
+    "cases_expected": 32,
+    "mismatches": 0,
+    "status": "PASS"
+  },
+  "mul_p384": {
+    "cases_auth": 16,
+    "cases_cand": 16,
+    "cases_expected": 16,
+    "mismatches": 0,
+    "status": "PASS"
+  },
+  "mul_p521": {
+    "cases_auth": 16,
+    "cases_cand": 16,
+    "cases_expected": 16,
+    "mismatches": 0,
+    "status": "PASS"
+  },
+  "status": "PASS",
+  "x25519": {
+    "cases_auth": 36,
+    "cases_cand": 36,
+    "cases_expected": 36,
+    "mismatches": 0,
+    "status": "PASS"
+  }
+}

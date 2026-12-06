@@ -1,0 +1,27 @@
+handle libcrypto = 0x55bc1ab602e0
+handle libssl   = 0x55bc1ab61cd0
+-- objects the loader actually mapped --
+LOADED: linux-vdso.so.1
+LOADED: /lib/x86_64-linux-gnu/libc.so.6
+LOADED: /lib64/ld-linux-x86-64.so.2
+LOADED: /work/artifacts/phase2/install/lib/libcrypto.so.3
+LOADED: /lib/x86_64-linux-gnu/libgcc_s.so.1
+LOADED: /work/artifacts/phase2/install/lib/libssl.so.3
+dlsym(libcrypto,"ERR_new") = 0x7f705fda09f0
+dlsym(libssl,   "ERR_new") = 0x7f705fda09f0
+dlsym(libcrypto,"ERR_get_state") = 0x7f705fda0800
+dlsym(libssl,   "ERR_get_state") = 0x7f705fda0800
+ERR_get_state() via libcrypto = 0x55bc1ab63f08
+ERR_get_state() via libssl   = 0x55bc1ab63f08
+SSL_new   is in /work/artifacts/phase2/install/lib/libssl.so.3 at base 0x7f705ee00000
+ERR_new   is in /work/artifacts/phase2/install/lib/libcrypto.so.3 at base 0x7f705f800000 (st_value 0x5a09f0)
+libssl base = 0x7f705ee00000; libcrypto ERR_new = 0x7f705fda09f0; libssl ERR_new = 0x7f705f3599e0
+-- four observed values --
+v1 crypto-raised, read via libcrypto = 0x400004d2 (expected 0x400004d2)
+v2 crypto-raised, read via libssl    = 0x400004d2 (expected 0x0)
+v3 ssl-raised,    read via libcrypto = 0x4000162e (expected 0x0)
+v4 ssl-raised,    read via libssl    = 0x4000162e (expected 0x4000162e)
+-- end-to-end via SSL_new(NULL) --
+SSL_new(NULL) returned (nil)
+v5 SSL_new raise, read via libcrypto = 0x0a0000c3 (expected 0x0)
+v6 SSL_new raise, read via libssl    = 0x0a0000c3 (expected nonzero)

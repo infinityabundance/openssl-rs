@@ -1,0 +1,28 @@
+== interposition-probe mode=control ==
+shim present: no
+libssl   base = 0x7f4f05400000
+libcrypto base = 0x7f4f05e00000
+-- allocator routing precondition (dso_shared::resolve_shared_symbol) --
+  CRYPTO_malloc: sibling-handle=0x7f4f061b7ec0 global=0x7f4f061b7ec0 nonnull=1
+  CRYPTO_realloc: sibling-handle=0x7f4f061b8090 global=0x7f4f061b8090 nonnull=1
+  CRYPTO_free: sibling-handle=0x7f4f061b7de0 global=0x7f4f061b7de0 nonnull=1
+  triple all-sibling: 1 (1 => is_shared() would be true)
+hook slots before install: libcrypto MALLOC_FN=(nil) FREE_FN=(nil) ; libssl MALLOC_FN=(nil) FREE_FN=(nil)
+install recorder via libcrypto CRYPTO_set_mem_functions: rc=1
+hook slots after install:  libcrypto MALLOC_FN=0x563d64d28219 FREE_FN=0x563d64d2828a ; libssl MALLOC_FN=(nil) FREE_FN=(nil)
+-- (a) shim entry --
+dlsym(RTLD_DEFAULT,CRYPTO_malloc) = 0x7f4f061b7ec0
+dlsym(libcrypto_handle,CRYPTO_malloc) = 0x7f4f061b7ec0
+global == libcrypto-own: 1 (0 => interposed)
+a1 direct RTLD_DEFAULT CRYPTO_malloc: shim 0->0 entered=0 ; recorder fired=1
+a2 libcrypto BN_new: shim 0->0 entered=0 ; recorder fired=0 (bn=0x563d7813a430)
+a3 libcrypto EVP_MD_CTX_new: shim 0->0 entered=0 ; recorder fired=1 (md=0x563d7813a3e0)
+a4 libssl SSL_CTX_new: shim 0->0 entered=0 ; recorder fired=2271 (ctx=0x563d7813d730)
+-- (c) allocator funnel --
+c1 libcrypto CRYPTO_malloc via handle: recorder malloc fired=1 (a=0x563d7813d730)
+c2 libssl LOCAL CRYPTO_malloc: recorder malloc fired=1 ; shim 0->0 entered=0 (b=0x563d7813d730)
+note: the recorder delegates to libc, so no invalid free is provoked
+-- (b) error queue --
+ssl-LOCAL raise: libcrypto sees 0x4000162e, libssl-LOCAL sees 0x4000162e (expect 0x4000162e)
+queue shared: 1 (1 => libcrypto's peek sees libssl's local raise)
+== end mode control ==

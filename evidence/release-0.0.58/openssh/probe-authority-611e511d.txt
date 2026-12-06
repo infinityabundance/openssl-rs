@@ -1,0 +1,88 @@
+=== 1. binaries ===
+-- ssh -V --
+OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026
+-- ldd sshd / ssh (candidate libcrypto, no libssl) --
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007fd9b8800000)
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007efe88200000)
+
+=== 2. ssh-keygen: host keys + user keys + fingerprints ===
+  [PASS] generate host_ed25519
+  [PASS] generate host_ecdsa
+  [PASS] generate host_rsa
+  [PASS] generate id_ed25519
+  [PASS] generate id_ecdsa
+  [PASS] generate id_rsa
+-- fingerprints (SHA256 and MD5) --
+  host_ed25519:
+    sha256: 256 SHA256:9FWsY6u/Mk8gpBZ9mry+B5eq97Q+km1MnxYYI5AqJ6Q root@f8fd494ab52f (ED25519)
+    md5:    256 MD5:d6:88:ec:d4:fd:2c:5a:8f:72:a4:f1:08:91:2d:28:de root@f8fd494ab52f (ED25519)
+  host_ecdsa:
+    sha256: 256 SHA256:JFflfh+Mwsr3yoiUIo3y8clthaIDkBr4r8oaX1gUkzQ root@f8fd494ab52f (ECDSA)
+    md5:    256 MD5:0d:63:fc:8b:c3:32:2d:0e:b2:7f:84:4d:1d:5a:aa:51 root@f8fd494ab52f (ECDSA)
+  host_rsa:
+    sha256: 2048 SHA256:/VYaaV14wT55L1Ct3uyRHPP1DAl6jN8x314iNsD+h9I root@f8fd494ab52f (RSA)
+    md5:    2048 MD5:ee:23:1c:22:c5:7c:d7:f8:d4:f1:ed:08:85:22:e0:b8 root@f8fd494ab52f (RSA)
+  id_ed25519:
+    sha256: 256 SHA256:IaVw6LXm4iBlrOKZiRS2F2snX8tlP7hstrvgkBx+jhY root@f8fd494ab52f (ED25519)
+    md5:    256 MD5:83:74:3a:2e:2d:92:94:07:95:48:77:14:7e:c0:1d:b6 root@f8fd494ab52f (ED25519)
+  id_ecdsa:
+    sha256: 256 SHA256:EAhh0xerRDubsuKRZ+v9dwAcCvuQ7TnrBv73i7CyWD4 root@f8fd494ab52f (ECDSA)
+    md5:    256 MD5:cb:af:57:aa:6d:ff:47:73:43:d6:91:33:51:52:95:ca root@f8fd494ab52f (ECDSA)
+  id_rsa:
+    sha256: 2048 SHA256:oe+PFVNbNSWSPlhZqKWVPHReHs2Q8cn8kZScRGZ11KE root@f8fd494ab52f (RSA)
+    md5:    2048 MD5:da:36:a7:09:71:37:7c:f8:62:77:92:5a:a9:3e:a0:f6 root@f8fd494ab52f (RSA)
+
+=== 3. sshd + ssh localhost handshake ===
+-- sshd -t (config test) --
+  [PASS] sshd -t
+  [PASS] sshd started (pid 203834) on port 2222
+-- straightforward login (ed25519 key) --
+  [PASS] login: PROBE_OK 0
+
+=== 4. algorithm matrix (forced kex/cipher/mac/hostkey) ===
+  [PASS] default-negotiated: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] x25519/ed25519/aes256-gcm: kex=curve25519-sha256 hostkey=ssh-ed25519 cipher/mac=aes256-gcm@openssh.com/<implicit> auth=publickey
+  [PASS] dh-group14-sha256(bn)/ed25519/aes128-ctr: kex=diffie-hellman-group14-sha256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/hmac-sha2-256 auth=publickey
+  [PASS] dh-group16-sha512(bn): kex=diffie-hellman-group16-sha512 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] dh-group18-sha512(bn): kex=diffie-hellman-group18-sha512 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] dh-gex-sha256(bn,moduli): kex=diffie-hellman-group-exchange-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] ecdh-nistp256(kex)/ed25519/aes128-ctr: kex=ecdh-sha2-nistp256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/hmac-sha2-256 auth=publickey
+  [PASS] ecdh-nistp384(kex)/ed25519: kex=ecdh-sha2-nistp384 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] ecdh-nistp521(kex)/ed25519: kex=ecdh-sha2-nistp521 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] ecdsa-hostkey(EXPECT FAIL: key parse defect): kex=ecdh-sha2-nistp256 hostkey=ecdsa-sha2-nistp256 cipher/mac=aes128-ctr/hmac-sha2-256 auth=publickey
+  [PASS] chacha20-poly1305: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] aes128-ctr/hmac-sha1: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/hmac-sha1 auth=publickey
+  [PASS] aes128-ctr/umac-64-etm: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=aes128-ctr/umac-64-etm@openssh.com auth=publickey
+  [PASS] rsa-hostkey/rsa-sha2-512(EXPECT FAIL: key parse defect): kex=mlkem768x25519-sha256 hostkey=rsa-sha2-512 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] sntrup761x25519-sha512: kex=sntrup761x25519-sha512 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] mlkem768x25519-sha256(PQ): kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] auth-ecdsa-userkey: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+  [PASS] auth-rsa-userkey: kex=mlkem768x25519-sha256 hostkey=ssh-ed25519 cipher/mac=chacha20-poly1305@openssh.com/<implicit> auth=publickey
+-- advertised algorithm counts --
+  kex:    16
+  key:    16
+  cipher: 10
+  mac:    16
+  sig:    11
+
+=== 5. ssh-keygen -Y sign/verify (raw libcrypto signatures) ===
+  [PASS] id_ed25519 sign+verify
+  [PASS] id_ecdsa sign+verify
+  [PASS] id_rsa sign+verify
+
+=== 6. ssh-agent login ===
+-- ssh-add -l --
+256 SHA256:IaVw6LXm4iBlrOKZiRS2F2snX8tlP7hstrvgkBx+jhY root@f8fd494ab52f (ED25519)
+  [PASS] agent login: AGENT_OK
+
+=== 7. 16 concurrent ssh logins ===
+concurrent_logins=16/16
+
+=== 8. sshd server log: errors/crashes ===
+  none
+  last sshd.log lines:
+    Starting session: command for root from 127.0.0.1 port 38424 id 0
+    Received disconnect from 127.0.0.1 port 38424:11: disconnected by user
+    Disconnected from user root 127.0.0.1 port 38424
+
+=== SUMMARY: 31 pass, 0 fail ===

@@ -27,10 +27,10 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_void};
 use core::ptr;
 
 use crate::asn1::layout::*;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_realloc, CRYPTO_zalloc};
 
 /// The authority translation unit for the string primitives.
 pub(crate) const FILE: &core::ffi::CStr = c"crypto/asn1/asn1_lib.c";
@@ -339,7 +339,7 @@ pub unsafe extern "C" fn ASN1_STRING_clear_free(a: *mut Asn1String) {
         if !data.is_null() && flags & ASN1_STRING_FLAG_NDEF == 0 {
             // SAFETY: `data` holds `length` bytes.
             unsafe {
-                crate::runtime::mem::OPENSSL_cleanse(data.cast::<c_void>(), length.max(0) as usize)
+                crate::crypto_abi::OPENSSL_cleanse(data.cast::<c_void>(), length.max(0) as usize)
             };
         }
         // SAFETY: as above.

@@ -21,6 +21,7 @@ use crate::bn::arith::{
 use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_is_odd, BN_is_zero, BN_num_bits, BigNum};
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::kron::BN_kronecker;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::ec::lib::{
     EC_POINT_get_affine_coordinates, EC_POINT_is_at_infinity, EC_POINT_set_affine_coordinates,
     EC_POINT_set_to_infinity,
@@ -38,7 +39,6 @@ use crate::runtime::err::err_sites;
 use crate::runtime::err::{
     peek_last_lib, peek_last_reason, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_X9_62_prime_field;
 

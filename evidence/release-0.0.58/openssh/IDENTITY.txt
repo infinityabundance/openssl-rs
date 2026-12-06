@@ -1,0 +1,49 @@
+DS-SAFECOMPAT-OPENSSH — rebinding the OpenSSH differential court to the 0.0.58 artifacts
+date: 2026-12-04
+source HEAD: 26d454b2716cf00d469e1bfb367fc0b0f75ebe7f
+
+Candidate DSOs (artifacts/phase2, verified by sha256sum on host and in court):
+  libcrypto.so.3   0d5bdb7e9935be6edb384f3bb51cdba651dd080c77ce5f504fd9547cc55cdd5d  17387752 B
+  libssl.so.3      b31be2f405df9e5c9d7ec050e01a115a3d8ae34d04e54d14132fb051858773fb  17096728 B
+
+Install prefix resolved by the OpenSSH binaries' rpath
+(/work/court/openssh-release/install/lib):
+  the previous 0.0.57 pair is retained beside the new pair as
+  libcrypto.so.3.0.0.57 (3192f5f1…, 17298112 B) and
+  libssl.so.3.0.0.57   (4e2a0c14…, 17007088 B), matching the
+  convention used for the curl-hybrid prefix in the same batch;
+  libcrypto.so.3 / libssl.so.3 now carry the 0.0.58 digests above.
+  The tracked build.sh pins the rpath to <CANDIDATE>/lib, so no relink
+  of the OpenSSH trees was needed: both arms were rebuilt against the
+  prefix and resolve libcrypto there.
+
+Authority side (unchanged, same as the 0.0.57 record):
+  /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3
+  611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2
+
+Harness reused verbatim (tracked):
+  courts/phase17/downstream/openssh/probe.sh
+  sha256 791f8920312e04a18111c47e778b4685aff6fd201c62fb5d16b066a42941fd44
+  same cases (17 forced kex/cipher/MAC/hostkey matrix + keygen/sig/agent/
+  concurrency), same counts, same authority side.
+
+Builds (both arms rebuilt in the court, nproc shim = 4):
+  candidate: CANDIDATE=/work/court/openssh-release/install
+             WORK=/court/openssh-cand  PREFIX=/court/openssh-cand/install
+  authority: CANDIDATE=/work/forensics/authorities/prefix/openssl-3.6.4-production
+             WORK=/court/openssh-auth  PREFIX=/court/openssh-auth/install
+  The OpenSSH executables are byte-identical to the 0.0.57 rebuild record:
+  candidate ssh e208dbc5…, sshd e252ca93…, ssh-keygen 9911fd03…,
+            ssh-agent a06e3114…, ssh-add ca20f300…
+  authority ssh b7bbc656…, sshd 2dc55938…, ssh-keygen 95a032b8…,
+            ssh-agent 7b082761…, ssh-add 07c989b8…
+  ldd on every arm binary resolves libcrypto.so.3 from its arm prefix and
+  links no libssl.
+
+Court / memory:
+  court openssl-rs-court (image openssl-rs-court:1); cap memory.max=4294967296 B,
+  memory-swap=4294967296 B, RLIMIT_DATA=4194304 KiB.
+  host available before the runs 25–26 GiB, after 25 GiB → cap = min(4g, available−8g) = 4g (§24.4).
+  cgroup memory.peak 4294967296 B (pre-existing high-water mark, not raised by
+  this run); memory.events oom 0, oom_kill 0.
+  One heavy command at a time.

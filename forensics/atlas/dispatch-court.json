@@ -2,7 +2,7 @@
   "authority": "openssl-3.6.4-production",
   "body": {
     "authority_census": {
-      "crate_files_read": 878,
+      "crate_files_read": 900,
       "function_type_typedefs": 631,
       "identity_macros": 277,
       "identity_macros_non_numeric": 0
@@ -19,7 +19,7 @@
       "signatures_authority_only": 285,
       "signatures_checked": 357,
       "signatures_mismatches": 0,
-      "signatures_not_a_dispatch": 267,
+      "signatures_not_a_dispatch": 276,
       "signatures_unlinked": 0,
       "signatures_unmapped": 0
     },
@@ -4697,9 +4697,29 @@
           "why": "not an authority type: a crate-local callback shape with no header counterpart"
         },
         {
+          "alias": "BnModExpFn",
+          "at": "src/bn/blinding.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BN_BLINDING_create_param`, spelled `int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, BN_CTX *ctx, BN_MONT_CTX *m_ctx)` inline in the header rather than as a typedef"
+        },
+        {
           "alias": "BnModExp",
           "at": "src/bn/blinding.rs",
           "why": "not a provider dispatch: the type of a parameter of `BN_BLINDING_create_param`, spelled `int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, BN_CTX *ctx, BN_MONT_CTX *m_ctx)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "WordOp",
+          "at": "src/bn/invariance.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
+        },
+        {
+          "alias": "ModBinOp",
+          "at": "src/bn/invariance.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
+        },
+        {
+          "alias": "NistFn",
+          "at": "src/bn/invariance.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
         },
         {
           "alias": "NistReduce",
@@ -5642,6 +5662,26 @@
           "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
         },
         {
+          "alias": "LibCtxGet0GlobalDefaultFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "LibCtxGetDataFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "LibCtxGetConfDiagnosticsFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "LibCtxSetConfDiagnosticsFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
           "alias": "ErrPrintCb",
           "at": "src/runtime/err.rs",
           "why": "not a provider dispatch: the type of a parameter of `ERR_print_errors_cb`, spelled `int (*cb)(const char *, size_t, void *)` inline in the header rather than as a typedef"
@@ -6005,6 +6045,11 @@
           "alias": "X509V3GetSection",
           "at": "src/x509/v3_conf.rs",
           "why": "not a provider dispatch: a member of `X509V3_CONF_METHOD` (`include/openssl/x509v3.h.in:79-85`), declared inline as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "It",
+          "at": "src/x509/v3_prn.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
         },
         {
           "alias": "CheckPurpose",

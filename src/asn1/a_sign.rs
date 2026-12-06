@@ -387,7 +387,7 @@ pub unsafe extern "C" fn ASN1_item_sign_ctx(
         }
 
         // SAFETY: `pkey` is live per the check above.
-        let ameth = unsafe { (*pkey).ameth };
+        let ameth = unsafe { (*pkey).ameth() };
         let mut outl: usize = 0;
         let mut outll: usize = 0;
         let rv: c_int;

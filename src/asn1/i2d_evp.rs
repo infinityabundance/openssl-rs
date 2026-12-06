@@ -136,7 +136,7 @@ pub unsafe extern "C" fn i2d_KeyParams(a: *const EvpPkey, pp: *mut *mut c_uchar)
         return unsafe { i2d_provided(a, EVP_PKEY_KEY_PARAMETERS, output_info.as_ptr(), pp) };
     }
     // SAFETY: `a` is live per the contract.
-    let ameth = unsafe { (*a).ameth };
+    let ameth = unsafe { (*a).ameth() };
     if !ameth.is_null() {
         // SAFETY: `ameth` is `a`'s own method table.
         if let Some(param_encode) = unsafe { (*ameth).param_encode } {
@@ -200,7 +200,7 @@ unsafe fn i2d_private_key_impl(
     }
 
     // SAFETY: `a` is live per the contract.
-    let ameth = unsafe { (*a).ameth };
+    let ameth = unsafe { (*a).ameth() };
     if traditional != 0 && !ameth.is_null() {
         // SAFETY: `ameth` is `a`'s own method table.
         if let Some(old_priv_encode) = unsafe { (*ameth).old_priv_encode } {

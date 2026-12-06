@@ -44,6 +44,7 @@
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc};
 use crate::evp::cipher::EvpCipher;
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_copy, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_get0_cipher,
@@ -52,7 +53,6 @@ use crate::evp::cipher_ctx::{
     EvpCipherCtx,
 };
 use crate::params::OsslParam;
-use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc};
 
 /// `LOCAL_BUF_SIZE` — `crypto/cmac/cmac.c:24`. The burst buffer `CMAC_Update` encrypts through.
 const LOCAL_BUF_SIZE: usize = 2048;

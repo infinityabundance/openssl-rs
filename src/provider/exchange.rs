@@ -28,6 +28,7 @@ use core::ptr;
 
 use crate::bn::bignum::BigNum;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::dh::kdf::ossl_dh_kdf_X9_42_asn1;
 use crate::dh::key::{DH_compute_key, DH_compute_key_padded};
 use crate::dh::object::{ossl_dh_get0_params, DH_free, DH_get0_key, DH_size, DH_up_ref};
@@ -66,7 +67,6 @@ use crate::provider::ecx_exch::{X25519_KEYEXCH_FUNCTIONS, X448_KEYEXCH_FUNCTIONS
 use crate::provider::keymgmt::{ossl_kdf_data_free, ossl_kdf_data_up_ref, KdfData};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 

@@ -54,6 +54,7 @@
 
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::pkey_ctx::{
     evp_pkey_ctx_get_params_strict, evp_pkey_ctx_set_params_strict, EVP_PKEY_CTX_ctrl, EvpPkeyCtx,
     EVP_PKEY_CTRL_DH_KDF_MD, EVP_PKEY_CTRL_DH_KDF_OID, EVP_PKEY_CTRL_DH_KDF_TYPE,
@@ -71,7 +72,6 @@ use crate::params::{
 };
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::obj::Asn1Object;
 
 /// The allocation-tracking `file` argument for this unit's one release.
@@ -107,7 +107,7 @@ unsafe fn dh_paramgen_check(ctx: *mut EvpPkeyCtx) -> c_int {
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).is_legacy() } {
         // SAFETY: `ctx` is live.
-        let pmeth = unsafe { (*ctx).pmeth };
+        let pmeth = unsafe { (*ctx).pmeth() };
         if !pmeth.is_null() {
             // SAFETY: `pmeth` is the live method this context was built with.
             let id = unsafe { (*pmeth).pkey_id };
@@ -139,7 +139,7 @@ unsafe fn dh_param_derive_check(ctx: *mut EvpPkeyCtx) -> c_int {
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).is_legacy() } {
         // SAFETY: `ctx` is live.
-        let pmeth = unsafe { (*ctx).pmeth };
+        let pmeth = unsafe { (*ctx).pmeth() };
         if !pmeth.is_null() {
             // SAFETY: `pmeth` is the live method this context was built with.
             let id = unsafe { (*pmeth).pkey_id };
@@ -897,7 +897,7 @@ mod tests {
             let mut meth: EvpPkeyMethod = core::mem::zeroed();
             meth.pkey_id = EVP_PKEY_DSA;
             let mut ctx: EvpPkeyCtx = core::mem::zeroed();
-            ctx.pmeth = core::ptr::addr_of!(meth);
+            ctx.set_pmeth(core::ptr::addr_of!(meth));
 
             ctx.operation = EVP_PKEY_OP_PARAMGEN;
             assert_eq!(

@@ -39,7 +39,7 @@
         "a1": {
           "adapter": {
             "path": "forensics/tools/sarif_adapter.py",
-            "sha256": "35614b905d18bea2090fcac9e8c86ddee08b470fd7ad0ccbca189d4a54929d5b"
+            "sha256": "f6695b877b42e245bbb029cc9e2dcca78c1b5fda4fb52a5e568daffe0a93c118"
           },
           "candidate": {
             "evidence_source_head": "17042ccf29bc39df638c63e69d3be6c6f965eef7",
@@ -946,7 +946,7 @@
         "a1": {
           "adapter": {
             "path": "forensics/tools/sarif_adapter.py",
-            "sha256": "35614b905d18bea2090fcac9e8c86ddee08b470fd7ad0ccbca189d4a54929d5b"
+            "sha256": "f6695b877b42e245bbb029cc9e2dcca78c1b5fda4fb52a5e568daffe0a93c118"
           },
           "candidate": {
             "branch": "stage/p25/b75-ocsp",
@@ -1373,7 +1373,7 @@
         "a1": {
           "adapter": {
             "path": "forensics/tools/sarif_adapter.py",
-            "sha256": "35614b905d18bea2090fcac9e8c86ddee08b470fd7ad0ccbca189d4a54929d5b"
+            "sha256": "f6695b877b42e245bbb029cc9e2dcca78c1b5fda4fb52a5e568daffe0a93c118"
           },
           "candidate": {
             "branch": "staging",
@@ -24698,7 +24698,7 @@
         "a1": {
           "adapter": {
             "path": "forensics/tools/sarif_adapter.py",
-            "sha256": "35614b905d18bea2090fcac9e8c86ddee08b470fd7ad0ccbca189d4a54929d5b"
+            "sha256": "f6695b877b42e245bbb029cc9e2dcca78c1b5fda4fb52a5e568daffe0a93c118"
           },
           "candidate": {
             "branch": "staging",
@@ -304042,7 +304042,7 @@
       "artifacts": [
         {
           "hashes": {
-            "sha-256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+            "sha-256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
           },
           "location": {
             "uri": "evidence/etp-t7/SECRETS.json"
@@ -304054,19 +304054,6 @@
           },
           "roles": [
             "conversionSource"
-          ]
-        },
-        {
-          "location": {
-            "uri": "src/aes.rs"
-          },
-          "properties": {
-            "a1": {
-              "digestScope": "candidate-commit"
-            }
-          },
-          "roles": [
-            "analysisTarget"
           ]
         },
         {
@@ -304344,6 +304331,19 @@
         },
         {
           "location": {
+            "uri": "src/owned_leaf/secret.rs"
+          },
+          "properties": {
+            "a1": {
+              "digestScope": "candidate-commit"
+            }
+          },
+          "roles": [
+            "analysisTarget"
+          ]
+        },
+        {
+          "location": {
             "uri": "src/pkcs12/p12_decr.rs"
           },
           "properties": {
@@ -304422,19 +304422,6 @@
         },
         {
           "location": {
-            "uri": "src/sm4.rs"
-          },
-          "properties": {
-            "a1": {
-              "digestScope": "candidate-commit"
-            }
-          },
-          "roles": [
-            "analysisTarget"
-          ]
-        },
-        {
-          "location": {
             "uri": "src/ssl/ssl_lib.rs"
           },
           "properties": {
@@ -304479,7 +304466,7 @@
         "a1": {
           "adapter": {
             "path": "forensics/tools/sarif_adapter.py",
-            "sha256": "35614b905d18bea2090fcac9e8c86ddee08b470fd7ad0ccbca189d4a54929d5b"
+            "sha256": "f6695b877b42e245bbb029cc9e2dcca78c1b5fda4fb52a5e568daffe0a93c118"
           },
           "candidate": {
             "branch": "staging",
@@ -304500,7 +304487,7 @@
           "levelCounts": {
             "error": 18,
             "note": 27,
-            "warning": 6
+            "warning": 4
           },
           "nativeNonClaims": [
             "A class is not evidence. SECRET_DATA with a source contract is not a timing or taint result.",
@@ -304515,9 +304502,9 @@
                 "DECLASSIFICATION_BOUNDARY": 5,
                 "PUBLIC_DATA": 3,
                 "SECRET_DATA": 29,
-                "SECRET_DEPENDENT_CONTROL": 9
+                "SECRET_DEPENDENT_CONTROL": 7
               },
-              "entries": 51
+              "entries": 49
             },
             "notProjected": [
               {
@@ -304529,17 +304516,17 @@
             "projected": {
               "A1-SECRET-CLASSIFICATION-RECORDED": 7,
               "A1-SECRET-CLEANSING-UNMET": 12,
-              "A1-SECRET-CONTROL-NO-EVIDENCE": 6,
+              "A1-SECRET-CONTROL-NO-EVIDENCE": 4,
               "A1-SECRET-EVIDENCE-CONTRACT-ONLY": 20,
               "A1-SECRET-LEAKAGE-REPORTED": 6
             },
-            "projectedTotal": 51,
+            "projectedTotal": 49,
             "sumMatchesPopulation": true
           },
           "record": {
             "path": "evidence/etp-t7/SECRETS.json",
             "schema": "openssl-rs/etp-t7/secrets/1",
-            "sha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+            "sha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
           }
         }
       },
@@ -304554,22 +304541,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 18,
-                  "uri": "src/ec/ecdh_ossl.rs",
+                  "index": 6,
+                  "uri": "src/bn/arith.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 98
+                  "startLine": 2925
                 }
               }
             }
           ],
           "message": {
-            "text": "ECDH shared-secret handoff (OwnedSecretBuf::into_raw): recorded as DECLASSIFICATION_BOUNDARY."
+            "text": "Exponent limb width of the Montgomery ladder (mod_exp_core_consttime_staged): recorded as PUBLIC_DATA."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "0219aab1ecef9e234d3a259422dba4de4de6aa3f89c8a02e2644b820d8d2fd26",
-            "a1Logical/v1": "0cf1b96c82dd0690f5bd964fd7e87fc03a8d6338caf5eb6c0c47d90fc4d51554",
+            "a1Exact/v1": "44b67dd182545a4f3ae02f31800760b08698720d759b9a9e567b30a7befb0d29",
+            "a1Logical/v1": "f2da5d9f6fe9d316983e670da992f5e17a3b44c7ec568c8bbac05a4fcb9ae3d9",
             "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
           },
           "properties": {
@@ -304578,7 +304565,7 @@
                 "algorithm": "sha1-git-object",
                 "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
                 "digestScope": "candidate-commit",
-                "uri": "src/ec/ecdh_ossl.rs"
+                "uri": "src/bn/arith.rs"
               },
               "candidate": {
                 "branch": "staging",
@@ -304586,10 +304573,10 @@
               },
               "levelBasis": "native-classification-entry",
               "locationPrecision": "line",
-              "logicalKey": "ECDH-OUTPUT",
+              "logicalKey": "LADDER-WIDTH",
               "native": {
                 "fields": {
-                  "class": "DECLASSIFICATION_BOUNDARY",
+                  "class": "PUBLIC_DATA",
                   "cleansing_obligation": {
                     "extent": "n/a",
                     "mechanism": "n/a",
@@ -304597,24 +304584,105 @@
                     "required": false
                   },
                   "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/ec/ecdh_ossl.rs:64",
-                    "result": "CONTRACT_ONLY"
+                    "contexts": 0,
+                    "kind": "ctgrind",
+                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
+                    "reference": "bn::arith::tests::ctgrind_secret_base_fold_and_ladder",
+                    "result": "NO_ERRORS"
                   },
-                  "id": "ECDH-OUTPUT",
-                  "item": "ECDH shared-secret handoff",
-                  "note": "The success edge transfers the block to the caller, which owns and clears it; failure edges cleanse.",
-                  "owner": "ec::ecdh_ossl::OwnedSecretBuf",
+                  "id": "LADDER-WIDTH",
+                  "item": "Exponent limb width of the Montgomery ladder",
+                  "note": "The loop runs a fixed 64*width iterations; width is the modulus' public limb count. The ctgrind case reports 0 errors over 0 contexts.",
+                  "owner": "bn::arith::mod_exp_core_consttime_staged",
                   "source": {
-                    "line": 98,
-                    "path": "src/ec/ecdh_ossl.rs",
-                    "symbol": "OwnedSecretBuf::into_raw",
-                    "token": "fn into_raw"
+                    "line": 2925,
+                    "path": "src/bn/arith.rs",
+                    "symbol": "mod_exp_core_consttime_staged",
+                    "token": "mod_exp_core_consttime_staged"
                   }
                 },
-                "locator": "entries[43]",
+                "locator": "entries[36]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLASSIFICATION-RECORDED",
+          "ruleIndex": 0
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 6,
+                  "uri": "src/bn/arith.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 3151
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Ladder bit index and mask select (mod_exp_core_consttime_staged): recorded as PUBLIC_DATA."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "541f9ca9c2ddf95aa1d9e5b7f9b3993541058927fe76c6d08c97fc8e5a941c61",
+            "a1Logical/v1": "f44af9954bb07db05cc75dbc53a52ff25be7ab72d797ca36eb41e1b268621fd3",
+            "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/bn/arith.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-classification-entry",
+              "locationPrecision": "line",
+              "logicalKey": "LADDER-BIT",
+              "native": {
+                "fields": {
+                  "class": "PUBLIC_DATA",
+                  "cleansing_obligation": {
+                    "extent": "n/a",
+                    "mechanism": "n/a",
+                    "met": true,
+                    "required": false
+                  },
+                  "evidence": {
+                    "contexts": 0,
+                    "kind": "ctgrind",
+                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
+                    "reference": "bn::arith::tests::ctgrind_secret_base_fold_and_ladder",
+                    "result": "NO_ERRORS"
+                  },
+                  "id": "LADDER-BIT",
+                  "item": "Ladder bit index and mask select",
+                  "note": "The address probed is the public iteration index; the secret bit becomes a mask, not an address.",
+                  "owner": "bn::arith::mod_exp_core_consttime_staged",
+                  "source": {
+                    "line": 3151,
+                    "path": "src/bn/arith.rs",
+                    "symbol": "mod_exp_core_consttime_staged",
+                    "token": "let mask = 0u64.wrapping_sub(bit)"
+                  }
+                },
+                "locator": "entries[37]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -304689,9 +304757,9 @@
                     "token": "failure-path improvement"
                   }
                 },
-                "locator": "entries[44]",
+                "locator": "entries[42]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -304708,22 +304776,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 7,
-                  "uri": "src/bn/arith.rs",
+                  "index": 17,
+                  "uri": "src/ec/ecdh_ossl.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 1901
+                  "startLine": 102
                 }
               }
             }
           ],
           "message": {
-            "text": "Exponent limb width of the Montgomery ladder (mod_exp_core_consttime_staged): recorded as PUBLIC_DATA."
+            "text": "ECDH shared-secret handoff (OwnedSecretBuf::into_raw): recorded as DECLASSIFICATION_BOUNDARY."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "6eefd8d61a48eaeacd03fb7e0e524d08f5744c6e8e57f15deb8c82ff65047bac",
-            "a1Logical/v1": "f2da5d9f6fe9d316983e670da992f5e17a3b44c7ec568c8bbac05a4fcb9ae3d9",
+            "a1Exact/v1": "73fc681a1f6f2925ce6885d30b03d4b47c3b91b95d5f34710d23528af40b0e7d",
+            "a1Logical/v1": "0cf1b96c82dd0690f5bd964fd7e87fc03a8d6338caf5eb6c0c47d90fc4d51554",
             "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
           },
           "properties": {
@@ -304732,7 +304800,7 @@
                 "algorithm": "sha1-git-object",
                 "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
                 "digestScope": "candidate-commit",
-                "uri": "src/bn/arith.rs"
+                "uri": "src/ec/ecdh_ossl.rs"
               },
               "candidate": {
                 "branch": "staging",
@@ -304740,10 +304808,10 @@
               },
               "levelBasis": "native-classification-entry",
               "locationPrecision": "line",
-              "logicalKey": "LADDER-WIDTH",
+              "logicalKey": "ECDH-OUTPUT",
               "native": {
                 "fields": {
-                  "class": "PUBLIC_DATA",
+                  "class": "DECLASSIFICATION_BOUNDARY",
                   "cleansing_obligation": {
                     "extent": "n/a",
                     "mechanism": "n/a",
@@ -304751,103 +304819,24 @@
                     "required": false
                   },
                   "evidence": {
-                    "contexts": 0,
-                    "kind": "ctgrind",
-                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
-                    "reference": "bn::arith::tests::ctgrind_secret_base_fold_and_ladder",
-                    "result": "NO_ERRORS"
+                    "kind": "source-contract",
+                    "reference": "src/ec/ecdh_ossl.rs:64",
+                    "result": "CONTRACT_ONLY"
                   },
-                  "id": "LADDER-WIDTH",
-                  "item": "Exponent limb width of the Montgomery ladder",
-                  "note": "The loop runs a fixed 64*width iterations; width is the modulus' public limb count. The ctgrind case reports 0 errors over 0 contexts.",
-                  "owner": "bn::arith::mod_exp_core_consttime_staged",
+                  "id": "ECDH-OUTPUT",
+                  "item": "ECDH shared-secret handoff",
+                  "note": "The success edge transfers the block to the caller, which owns and clears it; failure edges cleanse.",
+                  "owner": "ec::ecdh_ossl::OwnedSecretBuf",
                   "source": {
-                    "line": 1901,
-                    "path": "src/bn/arith.rs",
-                    "symbol": "mod_exp_core_consttime_staged",
-                    "token": "mod_exp_core_consttime_staged"
+                    "line": 102,
+                    "path": "src/ec/ecdh_ossl.rs",
+                    "symbol": "OwnedSecretBuf::into_raw",
+                    "token": "fn into_raw"
                   }
                 },
-                "locator": "entries[38]",
+                "locator": "entries[41]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLASSIFICATION-RECORDED",
-          "ruleIndex": 0
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 19,
-                  "uri": "src/ec/ecdsa_ossl.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 690
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Message digest used by ECDSA (ossl_ecdsa_simple_sign_sig): recorded as PUBLIC_DATA."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "8f7be07c1d8954fc1b9f7ab27b61a92fa8fc8f482d813fd9b75bd08f552a1eba",
-            "a1Logical/v1": "d4a0809969537367167525d631df5f4b010cec2a744157c9b7da50fb3872ee88",
-            "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ec/ecdsa_ossl.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-classification-entry",
-              "locationPrecision": "line",
-              "logicalKey": "ECDSA-DIGEST",
-              "native": {
-                "fields": {
-                  "class": "PUBLIC_DATA",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": {
-                    "kind": "design-note",
-                    "reference": "src/ec/ecdsa_ossl.rs:688",
-                    "result": "DESIGN_ONLY"
-                  },
-                  "id": "ECDSA-DIGEST",
-                  "item": "Message digest used by ECDSA",
-                  "note": "Classified public by the source; the reduction before the signing loop therefore has no secret-dependent path.",
-                  "owner": "ec::ecdsa_ossl::ossl_ecdsa_simple_sign_sig",
-                  "source": {
-                    "line": 690,
-                    "path": "src/ec/ecdsa_ossl.rs",
-                    "symbol": "ossl_ecdsa_simple_sign_sig",
-                    "token": "PUBLIC_DATA"
-                  }
-                },
-                "locator": "entries[37]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -304865,11 +304854,88 @@
               "physicalLocation": {
                 "artifactLocation": {
                   "index": 10,
+                  "uri": "src/bn/mont.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 2427
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Montgomery context equality decision (ctgrind_context_matches_declassifies_at_the_equality_decision): recorded as DECLASSIFICATION_BOUNDARY."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "bdf5e16d704e47eff5466e36741dbc67407d0aad718b636fd920d5ac7db1146f",
+            "a1Logical/v1": "6e546213d832d04682e47ed0d90753329da11499f7d182d175432158d03bb193",
+            "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/bn/mont.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-classification-entry",
+              "locationPrecision": "line",
+              "logicalKey": "MONT-DECLASS",
+              "native": {
+                "fields": {
+                  "class": "DECLASSIFICATION_BOUNDARY",
+                  "cleansing_obligation": {
+                    "extent": "n/a",
+                    "mechanism": "n/a",
+                    "met": true,
+                    "required": false
+                  },
+                  "evidence": {
+                    "kind": "ctgrind",
+                    "reference": "bn::mont::tests::ctgrind_context_matches_declassifies_at_the_equality_decision",
+                    "result": "NO_ERRORS"
+                  },
+                  "id": "MONT-DECLASS",
+                  "item": "Montgomery context equality decision",
+                  "note": "The whole width is accumulated before the equality decision; the early-exit comparator is the negative control.",
+                  "owner": "bn::mont::context_matches",
+                  "source": {
+                    "line": 2427,
+                    "path": "src/bn/mont.rs",
+                    "symbol": "ctgrind_context_matches_declassifies_at_the_equality_decision",
+                    "token": "fn ctgrind_context_matches_declassifies"
+                  }
+                },
+                "locator": "entries[39]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLASSIFICATION-RECORDED",
+          "ruleIndex": 0
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 9,
                   "uri": "src/bn/limbs.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 1323
+                  "startLine": 1576
                 }
               }
             }
@@ -304878,7 +304944,7 @@
             "text": "Invertibility decision (mod_inverse_consttime): recorded as DECLASSIFICATION_BOUNDARY."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "ab42674179357adb05a6c11f5166f60e8d77906381214451c10c9258c5a9aae9",
+            "a1Exact/v1": "cf29e03e13650e85e0a1f321b17bfdeda812647795991f7c90b483b97d95f2da",
             "a1Logical/v1": "06bf78dcc084fc5f40862a5da901508e35d4cfb0b1fdeab8525cf00d223fdca6",
             "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
           },
@@ -304918,15 +304984,15 @@
                   "note": "The mask is accumulated over the fixed width and only the final zero test is branched on.",
                   "owner": "bn::limbs::mod_inverse_consttime",
                   "source": {
-                    "line": 1323,
+                    "line": 1576,
                     "path": "src/bn/limbs.rs",
                     "symbol": "mod_inverse_consttime",
                     "token": "authorised declassification point"
                   }
                 },
-                "locator": "entries[40]",
+                "locator": "entries[38]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -304943,22 +305009,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 7,
-                  "uri": "src/bn/arith.rs",
+                  "index": 18,
+                  "uri": "src/ec/ecdsa_ossl.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 2003
+                  "startLine": 1061
                 }
               }
             }
           ],
           "message": {
-            "text": "Ladder bit index and mask select (mod_exp_core_consttime_staged): recorded as PUBLIC_DATA."
+            "text": "Message digest used by ECDSA (sign_sig_impl): recorded as PUBLIC_DATA."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "f5dd90b4c62170b0d2aca4fc49dbca6213a8616aa361a2b9e2d7bae373992df9",
-            "a1Logical/v1": "f44af9954bb07db05cc75dbc53a52ff25be7ab72d797ca36eb41e1b268621fd3",
+            "a1Exact/v1": "f9def9d875263e8df67c951aedaf0f16bfa87222129fe81ea41999611a06a7ab",
+            "a1Logical/v1": "d4a0809969537367167525d631df5f4b010cec2a744157c9b7da50fb3872ee88",
             "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
           },
           "properties": {
@@ -304967,7 +305033,7 @@
                 "algorithm": "sha1-git-object",
                 "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
                 "digestScope": "candidate-commit",
-                "uri": "src/bn/arith.rs"
+                "uri": "src/ec/ecdsa_ossl.rs"
               },
               "candidate": {
                 "branch": "staging",
@@ -304975,7 +305041,7 @@
               },
               "levelBasis": "native-classification-entry",
               "locationPrecision": "line",
-              "logicalKey": "LADDER-BIT",
+              "logicalKey": "ECDSA-DIGEST",
               "native": {
                 "fields": {
                   "class": "PUBLIC_DATA",
@@ -304986,103 +305052,24 @@
                     "required": false
                   },
                   "evidence": {
-                    "contexts": 0,
-                    "kind": "ctgrind",
-                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
-                    "reference": "bn::arith::tests::ctgrind_secret_base_fold_and_ladder",
-                    "result": "NO_ERRORS"
+                    "kind": "design-note",
+                    "reference": "src/ec/ecdsa_ossl.rs:688",
+                    "result": "DESIGN_ONLY"
                   },
-                  "id": "LADDER-BIT",
-                  "item": "Ladder bit index and mask select",
-                  "note": "The address probed is the public iteration index; the secret bit becomes a mask, not an address.",
-                  "owner": "bn::arith::mod_exp_core_consttime_staged",
+                  "id": "ECDSA-DIGEST",
+                  "item": "Message digest used by ECDSA",
+                  "note": "Classified public by the source; the reduction before the signing loop therefore has no secret-dependent path.",
+                  "owner": "ec::ecdsa_ossl::ossl_ecdsa_simple_sign_sig",
                   "source": {
-                    "line": 2003,
-                    "path": "src/bn/arith.rs",
-                    "symbol": "mod_exp_core_consttime_staged",
-                    "token": "let mask = 0u64.wrapping_sub(bit)"
+                    "line": 1061,
+                    "path": "src/ec/ecdsa_ossl.rs",
+                    "symbol": "sign_sig_impl",
+                    "token": "PUBLIC_DATA"
                   }
                 },
-                "locator": "entries[39]",
+                "locator": "entries[35]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLASSIFICATION-RECORDED",
-          "ruleIndex": 0
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 11,
-                  "uri": "src/bn/mont.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 1313
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Montgomery context equality decision (context_matches): recorded as DECLASSIFICATION_BOUNDARY."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "f98d422afb85084ea48b56474c6c57a6320c16262f2bc11ca31a61a8c6e5109e",
-            "a1Logical/v1": "6e546213d832d04682e47ed0d90753329da11499f7d182d175432158d03bb193",
-            "a1Rule/v1": "9f1e1928eb55798a70436b0d214bb3b92c577f842583a4b29fa0266887ff63a8"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/bn/mont.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-classification-entry",
-              "locationPrecision": "line",
-              "logicalKey": "MONT-DECLASS",
-              "native": {
-                "fields": {
-                  "class": "DECLASSIFICATION_BOUNDARY",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": {
-                    "kind": "ctgrind",
-                    "reference": "bn::mont::tests::ctgrind_context_matches_declassifies_at_the_equality_decision",
-                    "result": "NO_ERRORS"
-                  },
-                  "id": "MONT-DECLASS",
-                  "item": "Montgomery context equality decision",
-                  "note": "The whole width is accumulated before the equality decision; the early-exit comparator is the negative control.",
-                  "owner": "bn::mont::context_matches",
-                  "source": {
-                    "line": 1313,
-                    "path": "src/bn/mont.rs",
-                    "symbol": "context_matches",
-                    "token": "ctgrind_context_matches_declassifies"
-                  }
-                },
-                "locator": "entries[41]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305099,7 +305086,238 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 5,
+                  "index": 29,
+                  "uri": "src/ssl/ssl_lib.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 2216
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "TLS 1.3 application traffic secret (Ssl::client_app_traffic): cleansing of EVP_MAX_MD_SIZE bytes is required and is recorded as not met (none on connection release)."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "02e4ad1f2d2129f8dc300a7d268ed82294918887edc5863a4642131014588c70",
+            "a1Logical/v1": "a85342b8eadd803838f66f865e54c2d321b2a233dd38c012fb55b82dd862cf2c",
+            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/ssl/ssl_lib.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-cleansing-required-and-met-false",
+              "locationPrecision": "line",
+              "logicalKey": "TLS13-TRAFFIC",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "EVP_MAX_MD_SIZE bytes",
+                    "mechanism": "none on connection release",
+                    "met": false,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/ssl/ssl_lib.rs:3728",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "TLS13-TRAFFIC",
+                  "item": "TLS 1.3 application traffic secret",
+                  "note": "Inline field of the connection block; see ERA-01.",
+                  "owner": "ssl::ssl_lib::Ssl",
+                  "source": {
+                    "line": 2216,
+                    "path": "src/ssl/ssl_lib.rs",
+                    "symbol": "Ssl::client_app_traffic",
+                    "token": "pub client_app_traffic"
+                  }
+                },
+                "locator": "entries[11]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLEANSING-UNMET",
+          "ruleIndex": 1
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 19,
+                  "uri": "src/evp/pkey_ctx.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 3589
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Translated BIGNUM buffer at cleanup (cleanup_translation_ctx): cleansing of buflen bytes is required and is recorded as not met (plain CRYPTO_free)."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "0dedb6da975f2ab4e407f9b8830c99d4141b25f129edbc2c82afdab728256c91",
+            "a1Logical/v1": "bbfd76d69bfe47e0df4048bc15623aa3b888acb3b9ea602a32dada2ef0dfd5a8",
+            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/evp/pkey_ctx.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-cleansing-required-and-met-false",
+              "locationPrecision": "line",
+              "logicalKey": "PKEY-CLEANUP",
+              "native": {
+                "fields": {
+                  "class": "CLEANSING_REQUIRED",
+                  "cleansing_obligation": {
+                    "extent": "buflen bytes",
+                    "mechanism": "plain CRYPTO_free",
+                    "met": false,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/evp/pkey_ctx.rs:3581",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "PKEY-CLEANUP",
+                  "item": "Translated BIGNUM buffer at cleanup",
+                  "note": "See ERA-04.",
+                  "owner": "evp::pkey_ctx::XlatCtx::allocated_buf",
+                  "source": {
+                    "line": 3589,
+                    "path": "src/evp/pkey_ctx.rs",
+                    "symbol": "cleanup_translation_ctx",
+                    "token": "CRYPTO_free(allocated"
+                  }
+                },
+                "locator": "entries[46]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLEANSING-UNMET",
+          "ruleIndex": 1
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 29,
+                  "uri": "src/ssl/ssl_lib.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 2269
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "TLS 1.2 key block (Ssl::tls12_key_block): cleansing of 128 bytes (valid prefix tls12_key_block_len) is required and is recorded as not met (none on connection release)."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "15350b2cdc349c614e115e6fc5d5f334dba9f08d9d987c28e61a6e3caef0b651",
+            "a1Logical/v1": "ee161ea4e31faf46ba0a63728372942c17a18fe9083c8cb372343bfead4656a8",
+            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/ssl/ssl_lib.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-cleansing-required-and-met-false",
+              "locationPrecision": "line",
+              "logicalKey": "TLS12-KEYBLOCK",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "128 bytes (valid prefix tls12_key_block_len)",
+                    "mechanism": "none on connection release",
+                    "met": false,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/ssl/ssl_lib.rs:3728",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "TLS12-KEYBLOCK",
+                  "item": "TLS 1.2 key block",
+                  "note": "Inline field of the connection block; see ERA-01.",
+                  "owner": "ssl::ssl_lib::Ssl",
+                  "source": {
+                    "line": 2269,
+                    "path": "src/ssl/ssl_lib.rs",
+                    "symbol": "Ssl::tls12_key_block",
+                    "token": "pub tls12_key_block: [u8; 128]"
+                  }
+                },
+                "locator": "entries[14]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLEANSING-UNMET",
+          "ruleIndex": 1
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 4,
                   "uri": "src/asn1/string.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -305157,9 +305375,9 @@
                     "token": "fn ASN1_STRING_clear_free"
                   }
                 },
-                "locator": "entries[50]",
+                "locator": "entries[48]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305176,7 +305394,84 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 6,
+                  "index": 29,
+                  "uri": "src/ssl/ssl_lib.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 2210
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "TLS 1.3 master secret (Ssl::master_secret): cleansing of EVP_MAX_MD_SIZE bytes is required and is recorded as not met (none on connection release)."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "31854b7fdd6c1f0d69405bd4aeb72d968d8f46a118cb56650aef530ac5f5a15b",
+            "a1Logical/v1": "846a10896539698e7d8c412207670212c6bc6aea9b95478a977082148dfdf536",
+            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/ssl/ssl_lib.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-cleansing-required-and-met-false",
+              "locationPrecision": "line",
+              "logicalKey": "TLS13-MASTER",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "EVP_MAX_MD_SIZE bytes",
+                    "mechanism": "none on connection release",
+                    "met": false,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/ssl/ssl_lib.rs:3728",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "TLS13-MASTER",
+                  "item": "TLS 1.3 master secret",
+                  "note": "Inline field of the connection block; see ERA-01.",
+                  "owner": "ssl::ssl_lib::Ssl",
+                  "source": {
+                    "line": 2210,
+                    "path": "src/ssl/ssl_lib.rs",
+                    "symbol": "Ssl::master_secret",
+                    "token": "pub master_secret"
+                  }
+                },
+                "locator": "entries[10]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLEANSING-UNMET",
+          "ruleIndex": 1
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 5,
                   "uri": "src/asn1/x_pkey.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -305234,9 +305529,9 @@
                     "token": "key_data.cast::<c_void>()"
                   }
                 },
-                "locator": "entries[46]",
+                "locator": "entries[44]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305253,89 +305548,12 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 20,
-                  "uri": "src/evp/pkey_ctx.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 3597
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Translated BIGNUM buffer at cleanup (cleanup_translation_ctx): cleansing of buflen bytes is required and is recorded as not met (plain CRYPTO_free)."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "3372378b747638f8b9d65b205f4713c4266af4ad8df4d813a0b85a9e51541fcb",
-            "a1Logical/v1": "bbfd76d69bfe47e0df4048bc15623aa3b888acb3b9ea602a32dada2ef0dfd5a8",
-            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/evp/pkey_ctx.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-cleansing-required-and-met-false",
-              "locationPrecision": "line",
-              "logicalKey": "PKEY-CLEANUP",
-              "native": {
-                "fields": {
-                  "class": "CLEANSING_REQUIRED",
-                  "cleansing_obligation": {
-                    "extent": "buflen bytes",
-                    "mechanism": "plain CRYPTO_free",
-                    "met": false,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/evp/pkey_ctx.rs:3581",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "PKEY-CLEANUP",
-                  "item": "Translated BIGNUM buffer at cleanup",
-                  "note": "See ERA-04.",
-                  "owner": "evp::pkey_ctx::XlatCtx::allocated_buf",
-                  "source": {
-                    "line": 3597,
-                    "path": "src/evp/pkey_ctx.rs",
-                    "symbol": "cleanup_translation_ctx",
-                    "token": "CRYPTO_free(allocated"
-                  }
-                },
-                "locator": "entries[48]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLEANSING-UNMET",
-          "ruleIndex": 1
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 30,
+                  "index": 29,
                   "uri": "src/ssl/ssl_lib.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 2232
+                  "startLine": 2253
                 }
               }
             }
@@ -305344,7 +305562,7 @@
             "text": "TLS record-protection keys (Ssl::enc_key): cleansing of 32 bytes per direction is required and is recorded as not met (none on connection release)."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "630a94e41990f589a7b8e026ff45765eaa341bc2b54e9370d93c0a7bf7900b74",
+            "a1Exact/v1": "55492258e598fe72a54854a17096db5b9fcba2897b51eb2dba4c10c2d71b27e5",
             "a1Logical/v1": "1157ac1b8a59d23a802e8ffb482d1cd8893e08cbef3ebfd832310efd2eefb80e",
             "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
           },
@@ -305382,7 +305600,7 @@
                   "note": "Inline field of the connection block; see ERA-01.",
                   "owner": "ssl::ssl_lib::Ssl",
                   "source": {
-                    "line": 2232,
+                    "line": 2253,
                     "path": "src/ssl/ssl_lib.rs",
                     "symbol": "Ssl::enc_key",
                     "token": "pub enc_key"
@@ -305390,7 +305608,7 @@
                 },
                 "locator": "entries[12]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305407,22 +305625,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 30,
+                  "index": 29,
                   "uri": "src/ssl/ssl_lib.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 2195
+                  "startLine": 2206
                 }
               }
             }
           ],
           "message": {
-            "text": "TLS 1.3 application traffic secret (Ssl::client_app_traffic): cleansing of EVP_MAX_MD_SIZE bytes is required and is recorded as not met (none on connection release)."
+            "text": "TLS 1.3 early secret (Ssl::early_secret): cleansing of EVP_MAX_MD_SIZE bytes is required and is recorded as not met (none on connection release)."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "666fc3406b9585b430392a4af3bd409e34174445f254bf07b59f9d5ef9c1538c",
-            "a1Logical/v1": "a85342b8eadd803838f66f865e54c2d321b2a233dd38c012fb55b82dd862cf2c",
+            "a1Exact/v1": "6087e0660a225110bc93fb8059c98dd25cc7797fa45c5906c0b9c797ba31067e",
+            "a1Logical/v1": "2d8a7862f658d6c01c0ce1f46f6df665dc6d7151a5624414fdb3e8f2983e9cf6",
             "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
           },
           "properties": {
@@ -305439,7 +305657,7 @@
               },
               "levelBasis": "native-cleansing-required-and-met-false",
               "locationPrecision": "line",
-              "logicalKey": "TLS13-TRAFFIC",
+              "logicalKey": "TLS13-EARLY",
               "native": {
                 "fields": {
                   "class": "SECRET_DATA",
@@ -305454,20 +305672,20 @@
                     "reference": "src/ssl/ssl_lib.rs:3728",
                     "result": "CONTRACT_ONLY"
                   },
-                  "id": "TLS13-TRAFFIC",
-                  "item": "TLS 1.3 application traffic secret",
+                  "id": "TLS13-EARLY",
+                  "item": "TLS 1.3 early secret",
                   "note": "Inline field of the connection block; see ERA-01.",
                   "owner": "ssl::ssl_lib::Ssl",
                   "source": {
-                    "line": 2195,
+                    "line": 2206,
                     "path": "src/ssl/ssl_lib.rs",
-                    "symbol": "Ssl::client_app_traffic",
-                    "token": "pub client_app_traffic"
+                    "symbol": "Ssl::early_secret",
+                    "token": "pub early_secret"
                   }
                 },
-                "locator": "entries[11]",
+                "locator": "entries[9]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305484,22 +305702,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 9,
-                  "uri": "src/bn/blinding.rs",
+                  "index": 29,
+                  "uri": "src/ssl/ssl_lib.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 301
+                  "startLine": 2265
                 }
               }
             }
           ],
           "message": {
-            "text": "RSA blinding factors (BN_BLINDING_free): cleansing of limb capacity is required and is recorded as not met (BN_free (no cleanse))."
+            "text": "TLS 1.2 master secret (Ssl::tls12_master_secret): cleansing of SSL_MAX_MASTER_KEY_LENGTH bytes is required and is recorded as not met (none on connection release)."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "69f8cd78b36db2d9037902f04f3b03a40428def4b4c95ad90b26f1902601ba6f",
-            "a1Logical/v1": "4776bbd2bd0a389686f41776dbd4c254088b2232f28c530265215387aae9ea05",
+            "a1Exact/v1": "6104134b94b8a4ef003341d05f2719c793f903da41b877582f4e3d3bfd8bd80b",
+            "a1Logical/v1": "ce98ba505e388a15fb48ebb6b0e335a7e6059ef5e463dc94d9008070c1c4f34a",
             "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
           },
           "properties": {
@@ -305508,7 +305726,7 @@
                 "algorithm": "sha1-git-object",
                 "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
                 "digestScope": "candidate-commit",
-                "uri": "src/bn/blinding.rs"
+                "uri": "src/ssl/ssl_lib.rs"
               },
               "candidate": {
                 "branch": "staging",
@@ -305516,35 +305734,35 @@
               },
               "levelBasis": "native-cleansing-required-and-met-false",
               "locationPrecision": "line",
-              "logicalKey": "RSA-BLINDING",
+              "logicalKey": "TLS12-MASTER",
               "native": {
                 "fields": {
                   "class": "SECRET_DATA",
                   "cleansing_obligation": {
-                    "extent": "limb capacity",
-                    "mechanism": "BN_free (no cleanse)",
+                    "extent": "SSL_MAX_MASTER_KEY_LENGTH bytes",
+                    "mechanism": "none on connection release",
                     "met": false,
                     "required": true
                   },
                   "evidence": {
                     "kind": "source-contract",
-                    "reference": "src/bn/blinding.rs:294",
+                    "reference": "src/ssl/ssl_lib.rs:3728",
                     "result": "CONTRACT_ONLY"
                   },
-                  "id": "RSA-BLINDING",
-                  "item": "RSA blinding factors",
-                  "note": "See ERA-05.",
-                  "owner": "bn::blinding::Blinding (a, ai)",
+                  "id": "TLS12-MASTER",
+                  "item": "TLS 1.2 master secret",
+                  "note": "Inline field of the connection block; see ERA-01.",
+                  "owner": "ssl::ssl_lib::Ssl",
                   "source": {
-                    "line": 301,
-                    "path": "src/bn/blinding.rs",
-                    "symbol": "BN_BLINDING_free",
-                    "token": "BN_free((*self.ptr).a)"
+                    "line": 2265,
+                    "path": "src/ssl/ssl_lib.rs",
+                    "symbol": "Ssl::tls12_master_secret",
+                    "token": "pub tls12_master_secret"
                   }
                 },
-                "locator": "entries[49]",
+                "locator": "entries[13]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305561,7 +305779,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 3,
+                  "index": 2,
                   "uri": "src/apps/mac.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -305621,7 +305839,7 @@
                 },
                 "locator": "entries[24]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -305638,12 +305856,89 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 20,
+                  "index": 8,
+                  "uri": "src/bn/blinding.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 375
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "RSA blinding factors (BN_BLINDING_free): cleansing of limb capacity is required and is recorded as not met (BN_free (no cleanse))."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "9959d51ec5c6653b28891af927612df531f7d2b4857a95a06be38bcf9cce4eb7",
+            "a1Logical/v1": "4776bbd2bd0a389686f41776dbd4c254088b2232f28c530265215387aae9ea05",
+            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/bn/blinding.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-cleansing-required-and-met-false",
+              "locationPrecision": "line",
+              "logicalKey": "RSA-BLINDING",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "limb capacity",
+                    "mechanism": "BN_free (no cleanse)",
+                    "met": false,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/bn/blinding.rs:294",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "RSA-BLINDING",
+                  "item": "RSA blinding factors",
+                  "note": "See ERA-05.",
+                  "owner": "bn::blinding::Blinding (a, ai)",
+                  "source": {
+                    "line": 375,
+                    "path": "src/bn/blinding.rs",
+                    "symbol": "BN_BLINDING_free",
+                    "token": "BN_free((*self.ptr).a)"
+                  }
+                },
+                "locator": "entries[47]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CLEANSING-UNMET",
+          "ruleIndex": 1
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 19,
                   "uri": "src/evp/pkey_ctx.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 4559
+                  "startLine": 4551
                 }
               }
             }
@@ -305652,7 +305947,7 @@
             "text": "Translated BIGNUM buffer on failure (ctrl_params_translate): cleansing of buflen bytes is required and is recorded as not met (plain CRYPTO_free)."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "9a44b87e8d9411670383c327b55aee42c56f30ab721bc76a2f0c0eb3a1d9990b",
+            "a1Exact/v1": "d977e573d4b3b9dc4c17f5fcd468161ac3d452097fd17ffc10bac017d3d57dd7",
             "a1Logical/v1": "02de3d4f49226149b81b3d61dac96d5592b9fcd11425d25f033c63fafd15b186",
             "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
           },
@@ -305690,323 +305985,15 @@
                   "note": "See ERA-04.",
                   "owner": "evp::pkey_ctx::XlatCtx::allocated_buf",
                   "source": {
-                    "line": 4559,
+                    "line": 4551,
                     "path": "src/evp/pkey_ctx.rs",
                     "symbol": "ctrl_params_translate",
                     "token": "CRYPTO_free((*ctx).allocated_buf"
                   }
                 },
-                "locator": "entries[47]",
+                "locator": "entries[45]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLEANSING-UNMET",
-          "ruleIndex": 1
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 30,
-                  "uri": "src/ssl/ssl_lib.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 2189
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "TLS 1.3 master secret (Ssl::master_secret): cleansing of EVP_MAX_MD_SIZE bytes is required and is recorded as not met (none on connection release)."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "c4626f10893270637ee097eab56aa2fdd32a753ca9ca70957373f45181798590",
-            "a1Logical/v1": "846a10896539698e7d8c412207670212c6bc6aea9b95478a977082148dfdf536",
-            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ssl/ssl_lib.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-cleansing-required-and-met-false",
-              "locationPrecision": "line",
-              "logicalKey": "TLS13-MASTER",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "EVP_MAX_MD_SIZE bytes",
-                    "mechanism": "none on connection release",
-                    "met": false,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/ssl/ssl_lib.rs:3728",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "TLS13-MASTER",
-                  "item": "TLS 1.3 master secret",
-                  "note": "Inline field of the connection block; see ERA-01.",
-                  "owner": "ssl::ssl_lib::Ssl",
-                  "source": {
-                    "line": 2189,
-                    "path": "src/ssl/ssl_lib.rs",
-                    "symbol": "Ssl::master_secret",
-                    "token": "pub master_secret"
-                  }
-                },
-                "locator": "entries[10]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLEANSING-UNMET",
-          "ruleIndex": 1
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 30,
-                  "uri": "src/ssl/ssl_lib.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 2185
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "TLS 1.3 early secret (Ssl::early_secret): cleansing of EVP_MAX_MD_SIZE bytes is required and is recorded as not met (none on connection release)."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "cb95c11f25a26a9fc113e673c7e4e7f4a4c087d69c8c853769890973499eba4d",
-            "a1Logical/v1": "2d8a7862f658d6c01c0ce1f46f6df665dc6d7151a5624414fdb3e8f2983e9cf6",
-            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ssl/ssl_lib.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-cleansing-required-and-met-false",
-              "locationPrecision": "line",
-              "logicalKey": "TLS13-EARLY",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "EVP_MAX_MD_SIZE bytes",
-                    "mechanism": "none on connection release",
-                    "met": false,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/ssl/ssl_lib.rs:3728",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "TLS13-EARLY",
-                  "item": "TLS 1.3 early secret",
-                  "note": "Inline field of the connection block; see ERA-01.",
-                  "owner": "ssl::ssl_lib::Ssl",
-                  "source": {
-                    "line": 2185,
-                    "path": "src/ssl/ssl_lib.rs",
-                    "symbol": "Ssl::early_secret",
-                    "token": "pub early_secret"
-                  }
-                },
-                "locator": "entries[9]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLEANSING-UNMET",
-          "ruleIndex": 1
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 30,
-                  "uri": "src/ssl/ssl_lib.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 2248
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "TLS 1.2 key block (Ssl::tls12_key_block): cleansing of 128 bytes (valid prefix tls12_key_block_len) is required and is recorded as not met (none on connection release)."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "e8640ebb169829f8a439ebdc7aaaca4d0063f45f879bd6f9f9b91bfa180f9ed2",
-            "a1Logical/v1": "ee161ea4e31faf46ba0a63728372942c17a18fe9083c8cb372343bfead4656a8",
-            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ssl/ssl_lib.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-cleansing-required-and-met-false",
-              "locationPrecision": "line",
-              "logicalKey": "TLS12-KEYBLOCK",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "128 bytes (valid prefix tls12_key_block_len)",
-                    "mechanism": "none on connection release",
-                    "met": false,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/ssl/ssl_lib.rs:3728",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "TLS12-KEYBLOCK",
-                  "item": "TLS 1.2 key block",
-                  "note": "Inline field of the connection block; see ERA-01.",
-                  "owner": "ssl::ssl_lib::Ssl",
-                  "source": {
-                    "line": 2248,
-                    "path": "src/ssl/ssl_lib.rs",
-                    "symbol": "Ssl::tls12_key_block",
-                    "token": "pub tls12_key_block"
-                  }
-                },
-                "locator": "entries[14]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CLEANSING-UNMET",
-          "ruleIndex": 1
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 30,
-                  "uri": "src/ssl/ssl_lib.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 2244
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "TLS 1.2 master secret (Ssl::tls12_master_secret): cleansing of SSL_MAX_MASTER_KEY_LENGTH bytes is required and is recorded as not met (none on connection release)."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "eacd7431cc9d8fc040dbb2b2e24fba482dc5333ab11cf12ec3ab9cef1a99d128",
-            "a1Logical/v1": "ce98ba505e388a15fb48ebb6b0e335a7e6059ef5e463dc94d9008070c1c4f34a",
-            "a1Rule/v1": "8366867363a7f5e42086dd007a4f75587271228611ecc472554de0afcea9a1c0"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ssl/ssl_lib.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-cleansing-required-and-met-false",
-              "locationPrecision": "line",
-              "logicalKey": "TLS12-MASTER",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "SSL_MAX_MASTER_KEY_LENGTH bytes",
-                    "mechanism": "none on connection release",
-                    "met": false,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/ssl/ssl_lib.rs:3728",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "TLS12-MASTER",
-                  "item": "TLS 1.2 master secret",
-                  "note": "Inline field of the connection block; see ERA-01.",
-                  "owner": "ssl::ssl_lib::Ssl",
-                  "source": {
-                    "line": 2244,
-                    "path": "src/ssl/ssl_lib.rs",
-                    "symbol": "Ssl::tls12_master_secret",
-                    "token": "pub tls12_master_secret"
-                  }
-                },
-                "locator": "entries[13]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306023,7 +306010,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 4,
+                  "index": 3,
                   "uri": "src/aria.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -306077,228 +306064,9 @@
                     "token": "S1[GET_U8_BE"
                   }
                 },
-                "locator": "entries[30]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CONTROL-NO-EVIDENCE",
-          "ruleIndex": 2
-        },
-        {
-          "kind": "fail",
-          "level": "warning",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 29,
-                  "uri": "src/sm4.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 190
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "SM4 T-table index (SM4_T): no evidence is recorded for this secret-dependent control; the register lists it in secret_dependent_control_without_evidence."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "61d61adc36e3a2f42f7a2ff7ebeb4b1231a833d7819c089aad1220c24f008f80",
-            "a1Logical/v1": "e7d4527eb1316ea9a0ebe9153c4494216c8199024c968bf517db4c267d7024d1",
-            "a1Rule/v1": "327b3c91813c4f0eeda959057104a59dd6729dea9d888eca1f85888a36a35300"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/sm4.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-result-NONE",
-              "locationPrecision": "line",
-              "logicalKey": "SM4-SBOX",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DEPENDENT_CONTROL",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": "NONE",
-                  "id": "SM4-SBOX",
-                  "item": "SM4 T-table index",
-                  "note": "A 256-entry T-table indexed by a secret state byte. No timing or taint evidence; this is a finding.",
-                  "owner": "sm4::SM4_T_non_lin_sub",
-                  "source": {
-                    "line": 190,
-                    "path": "src/sm4.rs",
-                    "symbol": "SM4_T",
-                    "token": "SM4_SBOX_T0["
-                  }
-                },
-                "locator": "entries[29]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CONTROL-NO-EVIDENCE",
-          "ruleIndex": 2
-        },
-        {
-          "kind": "fail",
-          "level": "warning",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 10,
-                  "uri": "src/bn/limbs.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 41
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Variable-time limb trim loop bound (limbs::normalise): no evidence is recorded for this secret-dependent control; the register lists it in secret_dependent_control_without_evidence."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "85545f5362482a040938569071bab60605c7b618237c7ac93df0e3811dab728a",
-            "a1Logical/v1": "2a619a6f9352b6d048743343b3c0d327abb6953dcde0f8355b5f6d8047db0d59",
-            "a1Rule/v1": "327b3c91813c4f0eeda959057104a59dd6729dea9d888eca1f85888a36a35300"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/bn/limbs.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-result-NONE",
-              "locationPrecision": "line",
-              "logicalKey": "LIMB-NORMALISE",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DEPENDENT_CONTROL",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": "NONE",
-                  "id": "LIMB-NORMALISE",
-                  "item": "Variable-time limb trim loop bound",
-                  "note": "The loop count is the number of trailing zero limbs, a function of the value. The constant-time store uses normalise_consttime, but no per-call-site audit proves that no secret value reaches this helper; this is a finding.",
-                  "owner": "bn::limbs::normalise",
-                  "source": {
-                    "line": 41,
-                    "path": "src/bn/limbs.rs",
-                    "symbol": "limbs::normalise",
-                    "token": "pub(crate) fn normalise"
-                  }
-                },
-                "locator": "entries[32]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-CONTROL-NO-EVIDENCE",
-          "ruleIndex": 2
-        },
-        {
-          "kind": "fail",
-          "level": "warning",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 1,
-                  "uri": "src/aes.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 107
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "AES S-box table index (sub_bytes): no evidence is recorded for this secret-dependent control; the register lists it in secret_dependent_control_without_evidence."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "ce2b5b961d8f5b05d83b278b5e29371447effaf76ddc3a5a98fe77ee1d636daf",
-            "a1Logical/v1": "20122770d27781e6e69f91f9389deb4fd2a4181ab399dd433666f01c806afcd7",
-            "a1Rule/v1": "327b3c91813c4f0eeda959057104a59dd6729dea9d888eca1f85888a36a35300"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/aes.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-result-NONE",
-              "locationPrecision": "line",
-              "logicalKey": "AES-SBOX",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DEPENDENT_CONTROL",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": "NONE",
-                  "id": "AES-SBOX",
-                  "item": "AES S-box table index",
-                  "note": "The byte-oriented round indexes a 256-entry S-box with a state byte. No timing or taint evidence covers this lookup; this is a finding.",
-                  "owner": "aes::sub_bytes / aes_encrypt_block",
-                  "source": {
-                    "line": 107,
-                    "path": "src/aes.rs",
-                    "symbol": "sub_bytes",
-                    "token": "AES_SBOX[*b as usize]"
-                  }
-                },
                 "locator": "entries[28]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306315,12 +306083,12 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 20,
+                  "index": 19,
                   "uri": "src/evp/pkey_ctx.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 4547
+                  "startLine": 4538
                 }
               }
             }
@@ -306329,7 +306097,7 @@
             "text": "Allocation size of a translated BIGNUM payload (ctrl_params_translate): no evidence is recorded for this secret-dependent control; the register lists it in secret_dependent_control_without_evidence."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "cf2b34e0c29307219f84dec55db0b3ac3629c4967f12019e510a662518b8003d",
+            "a1Exact/v1": "a4f2dbd85dfd7a9f888f9901ef5cd6a3c50a2e5378488706cc901d8b23b6869c",
             "a1Logical/v1": "75087833c0551a59560df0c3436abc39e2ddf396a117af34a1ae94012204e37c",
             "a1Rule/v1": "327b3c91813c4f0eeda959057104a59dd6729dea9d888eca1f85888a36a35300"
           },
@@ -306363,15 +306131,15 @@
                   "note": "buflen = ceil(BN_num_bits(p2)/8); p2 can carry a private scalar through EVP_PKEY_CTX_ctrl. No evidence bears on the length dependence; this is a finding.",
                   "owner": "evp::pkey_ctx translation buffer (allocated_buf)",
                   "source": {
-                    "line": 4547,
+                    "line": 4538,
                     "path": "src/evp/pkey_ctx.rs",
                     "symbol": "ctrl_params_translate",
                     "token": "BN_num_bits((*ctx).p2"
                   }
                 },
-                "locator": "entries[33]",
+                "locator": "entries[31]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306388,7 +306156,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 13,
+                  "index": 12,
                   "uri": "src/camellia.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -306442,14 +306210,164 @@
                     "token": "CAMELLIA_SBOX[1]"
                   }
                 },
-                "locator": "entries[31]",
+                "locator": "entries[29]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
           "ruleId": "A1-SECRET-CONTROL-NO-EVIDENCE",
           "ruleIndex": 2
+        },
+        {
+          "kind": "fail",
+          "level": "warning",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 9,
+                  "uri": "src/bn/limbs.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 45
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Variable-time limb trim loop bound (limbs::normalise): no evidence is recorded for this secret-dependent control; the register lists it in secret_dependent_control_without_evidence."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "fc21119baeed9cca16425391a597f62dc3ceb0384e718f746a8c08a206a62873",
+            "a1Logical/v1": "2a619a6f9352b6d048743343b3c0d327abb6953dcde0f8355b5f6d8047db0d59",
+            "a1Rule/v1": "327b3c91813c4f0eeda959057104a59dd6729dea9d888eca1f85888a36a35300"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/bn/limbs.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-result-NONE",
+              "locationPrecision": "line",
+              "logicalKey": "LIMB-NORMALISE",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DEPENDENT_CONTROL",
+                  "cleansing_obligation": {
+                    "extent": "n/a",
+                    "mechanism": "n/a",
+                    "met": true,
+                    "required": false
+                  },
+                  "evidence": "NONE",
+                  "id": "LIMB-NORMALISE",
+                  "item": "Variable-time limb trim loop bound",
+                  "note": "The loop count is the number of trailing zero limbs, a function of the value. The constant-time store uses normalise_consttime, but no per-call-site audit proves that no secret value reaches this helper; this is a finding.",
+                  "owner": "bn::limbs::normalise",
+                  "source": {
+                    "line": 45,
+                    "path": "src/bn/limbs.rs",
+                    "symbol": "limbs::normalise",
+                    "token": "pub(crate) fn normalise"
+                  }
+                },
+                "locator": "entries[30]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-CONTROL-NO-EVIDENCE",
+          "ruleIndex": 2
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 21,
+                  "uri": "src/modes/gcm.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 153
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "GCM field multiplication operands (gcm::gf_mul): the only recorded evidence is design-note (src/modes/gcm.rs:33), result DESIGN_ONLY."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "0dffe0e8bd1c5c110233f72d66a670520c2f497d442dfda042272777860871ab",
+            "a1Logical/v1": "093dd47a825b10791dde3ec4e35d25797dd01b30953ad9958a5a169042a8d2ac",
+            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/modes/gcm.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-contract-or-design-only",
+              "locationPrecision": "line",
+              "logicalKey": "GCM-FIELD",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "n/a",
+                    "mechanism": "n/a",
+                    "met": true,
+                    "required": false
+                  },
+                  "evidence": {
+                    "kind": "design-note",
+                    "reference": "src/modes/gcm.rs:33",
+                    "result": "DESIGN_ONLY"
+                  },
+                  "id": "GCM-FIELD",
+                  "item": "GCM field multiplication operands",
+                  "note": "The implementation avoids Shoup's secret-indexed table and iterates a fixed 128 bits; no timing evidence accompanies it.",
+                  "owner": "modes::gcm::gf_mul",
+                  "source": {
+                    "line": 153,
+                    "path": "src/modes/gcm.rs",
+                    "symbol": "gcm::gf_mul",
+                    "token": "fn gf_mul"
+                  }
+                },
+                "locator": "entries[43]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
+          "ruleIndex": 3
         },
         {
           "kind": "fail",
@@ -306521,7 +306439,7 @@
                 },
                 "locator": "entries[23]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306538,12 +306456,12 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 28,
-                  "uri": "src/runtime/secret.rs",
+                  "index": 22,
+                  "uri": "src/owned_leaf/secret.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 90
+                  "startLine": 178
                 }
               }
             }
@@ -306552,7 +306470,7 @@
             "text": "Heap buffer of secret elements (SecretBuf<T>): the only recorded evidence is test (runtime::secret::tests::etp4_whole_allocation_cleanse_domain), result PASS."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "1593578deaf89dc115dcb54c6b2fe607a9d2fe69f0ccf50240e57540d58b7771",
+            "a1Exact/v1": "19351a757cd2cad1cd79d9eaa1cfcce588069c481c4231083e2eb28b16ac0731",
             "a1Logical/v1": "3c0fe567735308c6fad35634aeac547c4063d8c6df0765d67f18c11f64760708",
             "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
           },
@@ -306562,7 +306480,7 @@
                 "algorithm": "sha1-git-object",
                 "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
                 "digestScope": "candidate-commit",
-                "uri": "src/runtime/secret.rs"
+                "uri": "src/owned_leaf/secret.rs"
               },
               "candidate": {
                 "branch": "staging",
@@ -306591,15 +306509,15 @@
                   "note": "Volatile zero over the whole allocation, on normal return, early return and unwind.",
                   "owner": "runtime::secret::SecretBuf<T>",
                   "source": {
-                    "line": 90,
-                    "path": "src/runtime/secret.rs",
+                    "line": 178,
+                    "path": "src/owned_leaf/secret.rs",
                     "symbol": "SecretBuf<T>",
                     "token": "pub(crate) struct SecretBuf"
                   }
                 },
                 "locator": "entries[0]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306616,7 +306534,162 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 14,
+                  "index": 22,
+                  "uri": "src/owned_leaf/secret.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 36
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Borrowed read-only view of secret data (SecretRef<'a,T>): the only recorded evidence is source-contract (src/runtime/secret.rs:344), result CONTRACT_ONLY."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "23545aa5e080f8111cc1f82c6a4e22f1046783de2dccbeea920eeacf681aa47f",
+            "a1Logical/v1": "44a91f0ea8eb8015c0003672ffda7bf734525ad0d206f58a825363a9bd38858b",
+            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/owned_leaf/secret.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-contract-or-design-only",
+              "locationPrecision": "line",
+              "logicalKey": "SB-REF",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "n/a",
+                    "mechanism": "owns nothing; cleanses nothing",
+                    "met": true,
+                    "required": false
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/runtime/secret.rs:344",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "SB-REF",
+                  "item": "Borrowed read-only view of secret data",
+                  "note": "Marks bytes secret in a signature; the owner's cleansing obligation is unchanged.",
+                  "owner": "runtime::secret::SecretRef<'a,T>",
+                  "source": {
+                    "line": 36,
+                    "path": "src/owned_leaf/secret.rs",
+                    "symbol": "SecretRef<'a,T>",
+                    "token": "pub(crate) struct SecretRef"
+                  }
+                },
+                "locator": "entries[2]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
+          "ruleIndex": 3
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 22,
+                  "uri": "src/owned_leaf/secret.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 381
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Allocation extent cleansed for a secret buffer (cleanse_allocation): the only recorded evidence is test (runtime::secret::tests::etp4_spare_capacity_cleansed_on_every_exit_path), result PASS."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "32070a7ff814c732365ebcd08ec73e068d6569a743705ce1ee92fe1601d8b058",
+            "a1Logical/v1": "8637a97b8e9d49ad0ff24d17ee26f6c82282f409371991581d2d32d1f125fe12",
+            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/owned_leaf/secret.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-contract-or-design-only",
+              "locationPrecision": "line",
+              "logicalKey": "SB-CAPACITY",
+              "native": {
+                "fields": {
+                  "class": "CLEANSING_REQUIRED",
+                  "cleansing_obligation": {
+                    "extent": "capacity * size_of::<T>()",
+                    "mechanism": "checked_mul then volatile store",
+                    "met": true,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "test",
+                    "receipt": "evidence/etp4/results.json",
+                    "reference": "runtime::secret::tests::etp4_spare_capacity_cleansed_on_every_exit_path",
+                    "result": "PASS"
+                  },
+                  "id": "SB-CAPACITY",
+                  "item": "Allocation extent cleansed for a secret buffer",
+                  "note": "Cleanses spare capacity, not only the initialised prefix.",
+                  "owner": "runtime::secret::SecretBuf<T>",
+                  "source": {
+                    "line": 381,
+                    "path": "src/owned_leaf/secret.rs",
+                    "symbol": "cleanse_allocation",
+                    "token": "fn cleanse_allocation"
+                  }
+                },
+                "locator": "entries[4]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
+          "ruleIndex": 3
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 13,
                   "uri": "src/cms/cms_enc.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -306676,7 +306749,7 @@
                 },
                 "locator": "entries[17]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306693,161 +306766,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 22,
-                  "uri": "src/modes/gcm.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 145
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "GCM field multiplication operands (gcm::gf_mul): the only recorded evidence is design-note (src/modes/gcm.rs:33), result DESIGN_ONLY."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "37f9169d0aac95f71d0c8513fe09177da59dea25b96bb663d54d2606f9795b3f",
-            "a1Logical/v1": "093dd47a825b10791dde3ec4e35d25797dd01b30953ad9958a5a169042a8d2ac",
-            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/modes/gcm.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-contract-or-design-only",
-              "locationPrecision": "line",
-              "logicalKey": "GCM-FIELD",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": {
-                    "kind": "design-note",
-                    "reference": "src/modes/gcm.rs:33",
-                    "result": "DESIGN_ONLY"
-                  },
-                  "id": "GCM-FIELD",
-                  "item": "GCM field multiplication operands",
-                  "note": "The implementation avoids Shoup's secret-indexed table and iterates a fixed 128 bits; no timing evidence accompanies it.",
-                  "owner": "modes::gcm::gf_mul",
-                  "source": {
-                    "line": 145,
-                    "path": "src/modes/gcm.rs",
-                    "symbol": "gcm::gf_mul",
-                    "token": "fn gf_mul"
-                  }
-                },
-                "locator": "entries[45]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
-          "ruleIndex": 3
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 28,
-                  "uri": "src/runtime/secret.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 378
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Fixed-size stack scratch buffer (SecretArray<N>): the only recorded evidence is source-contract (src/runtime/secret.rs:433), result CONTRACT_ONLY."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "44c431163402798afaacef839f781d9d986ba7e72d72cb6f48791fd6138f7854",
-            "a1Logical/v1": "e92d1a98d14f2f23c2610d641bfec9490c38b11f843fd858d6016e39c85cbb63",
-            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/runtime/secret.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-contract-or-design-only",
-              "locationPrecision": "line",
-              "logicalKey": "SB-ARRAY",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "N bytes",
-                    "mechanism": "Drop -> SecretArray::drop",
-                    "met": true,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/runtime/secret.rs:433",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "SB-ARRAY",
-                  "item": "Fixed-size stack scratch buffer",
-                  "note": "Used for digest pads, TLS premaster secrets and HPKE schedule scratch.",
-                  "owner": "runtime::secret::SecretArray<N>",
-                  "source": {
-                    "line": 378,
-                    "path": "src/runtime/secret.rs",
-                    "symbol": "SecretArray<N>",
-                    "token": "pub(crate) struct SecretArray"
-                  }
-                },
-                "locator": "entries[1]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
-          "ruleIndex": 3
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 17,
+                  "index": 16,
                   "uri": "src/digest/md5_sha1.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -306907,7 +306826,7 @@
                 },
                 "locator": "entries[26]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -306924,7 +306843,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 12,
+                  "index": 11,
                   "uri": "src/bn/rand.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -306984,7 +306903,7 @@
                 },
                 "locator": "entries[27]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307001,7 +306920,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 16,
+                  "index": 15,
                   "uri": "src/cms/cms_pwri.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -307061,7 +306980,7 @@
                 },
                 "locator": "entries[19]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307078,7 +306997,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 2,
+                  "index": 1,
                   "uri": "src/apps/kdf.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -307138,7 +307057,7 @@
                 },
                 "locator": "entries[25]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307155,22 +307074,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 18,
-                  "uri": "src/ec/ecdh_ossl.rs",
+                  "index": 22,
+                  "uri": "src/owned_leaf/secret.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 69
+                  "startLine": 64
                 }
               }
             }
           ],
           "message": {
-            "text": "ECDH shared-secret output buffer (OwnedSecretBuf): the only recorded evidence is source-contract (src/ec/ecdh_ossl.rs:104), result CONTRACT_ONLY."
+            "text": "Fixed-size stack scratch buffer (SecretArray<N>): the only recorded evidence is source-contract (src/runtime/secret.rs:433), result CONTRACT_ONLY."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "872c703b6be6039f8ff5b8bdbcce23abdcd224498642b1409c36e0e3df4ba21a",
-            "a1Logical/v1": "cd963e111aafa6d1ce298fdfb4a9f61b7521ab6fcd0f99a3abc738fb7a1fb920",
+            "a1Exact/v1": "824eca03fa792c4f51ca335147008e2dd8c970759bd4faad97060f2dc938f357",
+            "a1Logical/v1": "e92d1a98d14f2f23c2610d641bfec9490c38b11f843fd858d6016e39c85cbb63",
             "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
           },
           "properties": {
@@ -307179,7 +307098,7 @@
                 "algorithm": "sha1-git-object",
                 "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
                 "digestScope": "candidate-commit",
-                "uri": "src/ec/ecdh_ossl.rs"
+                "uri": "src/owned_leaf/secret.rs"
               },
               "candidate": {
                 "branch": "staging",
@@ -307187,35 +307106,35 @@
               },
               "levelBasis": "native-evidence-contract-or-design-only",
               "locationPrecision": "line",
-              "logicalKey": "ECDH-SECRET",
+              "logicalKey": "SB-ARRAY",
               "native": {
                 "fields": {
                   "class": "SECRET_DATA",
                   "cleansing_obligation": {
-                    "extent": "len bytes",
-                    "mechanism": "Drop -> CRYPTO_clear_free; success edge transfers ownership",
+                    "extent": "N bytes",
+                    "mechanism": "Drop -> SecretArray::drop",
                     "met": true,
                     "required": true
                   },
                   "evidence": {
                     "kind": "source-contract",
-                    "reference": "src/ec/ecdh_ossl.rs:104",
+                    "reference": "src/runtime/secret.rs:433",
                     "result": "CONTRACT_ONLY"
                   },
-                  "id": "ECDH-SECRET",
-                  "item": "ECDH shared-secret output buffer",
-                  "note": "Failure edges cleanse; the success edge hands the block to the caller, which is the declassification boundary.",
-                  "owner": "ec::ecdh_ossl::OwnedSecretBuf",
+                  "id": "SB-ARRAY",
+                  "item": "Fixed-size stack scratch buffer",
+                  "note": "Used for digest pads, TLS premaster secrets and HPKE schedule scratch.",
+                  "owner": "runtime::secret::SecretArray<N>",
                   "source": {
-                    "line": 69,
-                    "path": "src/ec/ecdh_ossl.rs",
-                    "symbol": "OwnedSecretBuf",
-                    "token": "struct OwnedSecretBuf"
+                    "line": 64,
+                    "path": "src/owned_leaf/secret.rs",
+                    "symbol": "SecretArray<N>",
+                    "token": "pub(crate) struct SecretArray"
                   }
                 },
-                "locator": "entries[6]",
+                "locator": "entries[1]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307232,85 +307151,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 28,
-                  "uri": "src/runtime/secret.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 319
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Allocation extent cleansed for a secret buffer (cleanse_allocation): the only recorded evidence is test (runtime::secret::tests::etp4_spare_capacity_cleansed_on_every_exit_path), result PASS."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "922d332c4d3da45724452b008ab528b197c60fdf1165632412b5022f30752678",
-            "a1Logical/v1": "8637a97b8e9d49ad0ff24d17ee26f6c82282f409371991581d2d32d1f125fe12",
-            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/runtime/secret.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-contract-or-design-only",
-              "locationPrecision": "line",
-              "logicalKey": "SB-CAPACITY",
-              "native": {
-                "fields": {
-                  "class": "CLEANSING_REQUIRED",
-                  "cleansing_obligation": {
-                    "extent": "capacity * size_of::<T>()",
-                    "mechanism": "checked_mul then volatile store",
-                    "met": true,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "test",
-                    "receipt": "evidence/etp4/results.json",
-                    "reference": "runtime::secret::tests::etp4_spare_capacity_cleansed_on_every_exit_path",
-                    "result": "PASS"
-                  },
-                  "id": "SB-CAPACITY",
-                  "item": "Allocation extent cleansed for a secret buffer",
-                  "note": "Cleanses spare capacity, not only the initialised prefix.",
-                  "owner": "runtime::secret::SecretBuf<T>",
-                  "source": {
-                    "line": 319,
-                    "path": "src/runtime/secret.rs",
-                    "symbol": "cleanse_allocation",
-                    "token": "fn cleanse_allocation"
-                  }
-                },
-                "locator": "entries[4]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
-          "ruleIndex": 3
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 15,
+                  "index": 14,
                   "uri": "src/cms/cms_kari.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -307370,7 +307211,7 @@
                 },
                 "locator": "entries[18]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307447,7 +307288,7 @@
                 },
                 "locator": "entries[20]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307464,7 +307305,85 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 31,
+                  "index": 28,
+                  "uri": "src/runtime/secret.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 128
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "BN limb heap storage (SecretLimbs): the only recorded evidence is test (runtime::secret::tests::etp4_whole_allocation_cleanse_domain), result PASS."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "bc39c7c7d773c248153f4c5833e67cdea13fbd49371b650e4a6bda836131df89",
+            "a1Logical/v1": "d7f7d92c6310d4896310022c9e3007366bfd6970343089c1abfcb555ca0eefb0",
+            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/runtime/secret.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-contract-or-design-only",
+              "locationPrecision": "line",
+              "logicalKey": "SB-LIMBS",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "capacity limbs",
+                    "mechanism": "Drop -> cleanse_allocation (alias of SecretBuf)",
+                    "met": true,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "test",
+                    "receipt": "evidence/etp4/results.json",
+                    "reference": "runtime::secret::tests::etp4_whole_allocation_cleanse_domain",
+                    "result": "PASS"
+                  },
+                  "id": "SB-LIMBS",
+                  "item": "BN limb heap storage",
+                  "note": "Alias of SecretBuf<u64>, not a second abstraction.",
+                  "owner": "runtime::secret::SecretLimbs = SecretBuf<u64>",
+                  "source": {
+                    "line": 128,
+                    "path": "src/runtime/secret.rs",
+                    "symbol": "SecretLimbs",
+                    "token": "type SecretLimbs"
+                  }
+                },
+                "locator": "entries[3]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
+          "ruleIndex": 3
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 30,
                   "uri": "src/ssl/ssl_sess.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -307524,7 +307443,7 @@
                 },
                 "locator": "entries[15]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307601,7 +307520,7 @@
                 },
                 "locator": "entries[21]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307678,7 +307597,7 @@
                 },
                 "locator": "entries[22]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307695,12 +307614,89 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 10,
+                  "index": 17,
+                  "uri": "src/ec/ecdh_ossl.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 73
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ECDH shared-secret output buffer (OwnedSecretBuf): the only recorded evidence is source-contract (src/ec/ecdh_ossl.rs:104), result CONTRACT_ONLY."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "db0cb71a4acd2a42a9feb6587d3a3f49d894c380ee12c4df49476fa096edb0e4",
+            "a1Logical/v1": "cd963e111aafa6d1ce298fdfb4a9f61b7521ab6fcd0f99a3abc738fb7a1fb920",
+            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/ec/ecdh_ossl.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-contract-or-design-only",
+              "locationPrecision": "line",
+              "logicalKey": "ECDH-SECRET",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "len bytes",
+                    "mechanism": "Drop -> CRYPTO_clear_free; success edge transfers ownership",
+                    "met": true,
+                    "required": true
+                  },
+                  "evidence": {
+                    "kind": "source-contract",
+                    "reference": "src/ec/ecdh_ossl.rs:104",
+                    "result": "CONTRACT_ONLY"
+                  },
+                  "id": "ECDH-SECRET",
+                  "item": "ECDH shared-secret output buffer",
+                  "note": "Failure edges cleanse; the success edge hands the block to the caller, which is the declassification boundary.",
+                  "owner": "ec::ecdh_ossl::OwnedSecretBuf",
+                  "source": {
+                    "line": 73,
+                    "path": "src/ec/ecdh_ossl.rs",
+                    "symbol": "OwnedSecretBuf",
+                    "token": "struct OwnedSecretBuf"
+                  }
+                },
+                "locator": "entries[6]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
+          "ruleIndex": 3
+        },
+        {
+          "kind": "fail",
+          "level": "note",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 9,
                   "uri": "src/bn/limbs.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 60
+                  "startLine": 106
                 }
               }
             }
@@ -307709,7 +307705,7 @@
             "text": "Allocation extent cleansed for BN limbs (cleanse_storage): the only recorded evidence is test (bn::limbs::tests::constant_time_inverse_scratch_is_cleansed_on_release), result PASS."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "da4082be7bfef774207e0467f37ee6247a196ab0fc9ebc7af8475c8e3742146b",
+            "a1Exact/v1": "ea56dfd4069d6b29a05550a9a3010847ac55d293eab8e2130d4c1d95714bacab",
             "a1Logical/v1": "ab881509d144d5dda84165e6bcdce479f28cc741f19b3dceb8d503a69e429b12",
             "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
           },
@@ -307747,7 +307743,7 @@
                   "note": "The analogue of BN_clear_free's dmax-limb cleanse.",
                   "owner": "bn::limbs::Limb vector",
                   "source": {
-                    "line": 60,
+                    "line": 106,
                     "path": "src/bn/limbs.rs",
                     "symbol": "cleanse_storage",
                     "token": "fn cleanse_storage"
@@ -307755,7 +307751,7 @@
                 },
                 "locator": "entries[5]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -307772,162 +307768,7 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 28,
-                  "uri": "src/runtime/secret.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 350
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Borrowed read-only view of secret data (SecretRef<'a,T>): the only recorded evidence is source-contract (src/runtime/secret.rs:344), result CONTRACT_ONLY."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "dd5f644392a17699b882d4be1e47a6da147e1176b3acd9ded96c562652f28794",
-            "a1Logical/v1": "44a91f0ea8eb8015c0003672ffda7bf734525ad0d206f58a825363a9bd38858b",
-            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/runtime/secret.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-contract-or-design-only",
-              "locationPrecision": "line",
-              "logicalKey": "SB-REF",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "owns nothing; cleanses nothing",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": {
-                    "kind": "source-contract",
-                    "reference": "src/runtime/secret.rs:344",
-                    "result": "CONTRACT_ONLY"
-                  },
-                  "id": "SB-REF",
-                  "item": "Borrowed read-only view of secret data",
-                  "note": "Marks bytes secret in a signature; the owner's cleansing obligation is unchanged.",
-                  "owner": "runtime::secret::SecretRef<'a,T>",
-                  "source": {
-                    "line": 350,
-                    "path": "src/runtime/secret.rs",
-                    "symbol": "SecretRef<'a,T>",
-                    "token": "pub(crate) struct SecretRef"
-                  }
-                },
-                "locator": "entries[2]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
-          "ruleIndex": 3
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 28,
-                  "uri": "src/runtime/secret.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 342
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "BN limb heap storage (SecretLimbs): the only recorded evidence is test (runtime::secret::tests::etp4_whole_allocation_cleanse_domain), result PASS."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "e85c28c9d7a71a786e78c1219a5cd75e0b2eaa886c5a0eda29ad4bd3af0d7958",
-            "a1Logical/v1": "d7f7d92c6310d4896310022c9e3007366bfd6970343089c1abfcb555ca0eefb0",
-            "a1Rule/v1": "5456391c362c90fa421dabfab4bd3e1a7a4ebf6b21587b6cc14c9ed5d531135b"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/runtime/secret.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-contract-or-design-only",
-              "locationPrecision": "line",
-              "logicalKey": "SB-LIMBS",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "capacity limbs",
-                    "mechanism": "Drop -> cleanse_allocation (alias of SecretBuf)",
-                    "met": true,
-                    "required": true
-                  },
-                  "evidence": {
-                    "kind": "test",
-                    "receipt": "evidence/etp4/results.json",
-                    "reference": "runtime::secret::tests::etp4_whole_allocation_cleanse_domain",
-                    "result": "PASS"
-                  },
-                  "id": "SB-LIMBS",
-                  "item": "BN limb heap storage",
-                  "note": "Alias of SecretBuf<u64>, not a second abstraction.",
-                  "owner": "runtime::secret::SecretLimbs = SecretBuf<u64>",
-                  "source": {
-                    "line": 342,
-                    "path": "src/runtime/secret.rs",
-                    "symbol": "SecretLimbs",
-                    "token": "type SecretLimbs"
-                  }
-                },
-                "locator": "entries[3]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-EVIDENCE-CONTRACT-ONLY",
-          "ruleIndex": 3
-        },
-        {
-          "kind": "fail",
-          "level": "note",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 21,
+                  "index": 20,
                   "uri": "src/hpke/mod.rs",
                   "uriBaseId": "SRCROOT"
                 },
@@ -307987,7 +307828,7 @@
                 },
                 "locator": "entries[16]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -308004,249 +307845,12 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 19,
+                  "index": 18,
                   "uri": "src/ec/ecdsa_ossl.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 1119
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Produced ECDSA signature (valgrind_make_mem_defined): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The signature is public; the test declassifies it so the signing interior is what is measured."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "56a2a9abfba2e275f2d42a367272ee4ca9d78fea921c8c71c09e48f144c775dc",
-            "a1Logical/v1": "850bad9ca08a59a8fb3afcc1e86e6b8fed0cb23774d64f2ac505ef5ee628fbd4",
-            "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ec/ecdsa_ossl.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
-              "locationPrecision": "line",
-              "logicalKey": "ECDSA-SIG-DECLASS",
-              "native": {
-                "fields": {
-                  "class": "DECLASSIFICATION_BOUNDARY",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": {
-                    "contexts": 128,
-                    "kind": "ctgrind",
-                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
-                    "reference": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
-                    "result": "LEAKAGE_REPORTED"
-                  },
-                  "id": "ECDSA-SIG-DECLASS",
-                  "item": "Produced ECDSA signature",
-                  "note": "The signature is public; the test declassifies it so the signing interior is what is measured.",
-                  "owner": "ec::ecdsa_ossl tests (signature output)",
-                  "source": {
-                    "line": 1119,
-                    "path": "src/ec/ecdsa_ossl.rs",
-                    "symbol": "valgrind_make_mem_defined",
-                    "token": "authorised declassification point"
-                  }
-                },
-                "locator": "entries[42]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-LEAKAGE-REPORTED",
-          "ruleIndex": 4
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 27,
-                  "uri": "src/rsa/ossl.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 2415
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "RSA CRT private operation (rsa_ossl_mod_exp): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The recorded ctgrind result reports 97 626 errors over 111 contexts (a repeat run gave 96 155 / 105)."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "7603d7c955d98220fb3d5d4fd768567d6b9dcff4808d51d671eef6b2ce30c712",
-            "a1Logical/v1": "d742bb6aa39b7ec3bd42d5da73eab5dbce3cd911a784609df1abf24afa0bfd0d",
-            "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/rsa/ossl.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
-              "locationPrecision": "line",
-              "logicalKey": "RSA-CRT",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DATA",
-                  "cleansing_obligation": {
-                    "extent": "limb capacity",
-                    "mechanism": "BN_clear_free / blinding releases",
-                    "met": true,
-                    "required": true
-                  },
-                  "evidence": {
-                    "contexts": 111,
-                    "kind": "ctgrind",
-                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
-                    "reference": "rsa::ossl::tests::ctgrind_rsa_crt_secret_moduli",
-                    "result": "LEAKAGE_REPORTED"
-                  },
-                  "id": "RSA-CRT",
-                  "item": "RSA CRT private operation",
-                  "note": "The recorded ctgrind result reports 97 626 errors over 111 contexts (a repeat run gave 96 155 / 105).",
-                  "owner": "rsa::ossl::rsa_ossl_mod_exp",
-                  "source": {
-                    "line": 2415,
-                    "path": "src/rsa/ossl.rs",
-                    "symbol": "rsa_ossl_mod_exp",
-                    "token": "rsa_ossl_mod_exp"
-                  }
-                },
-                "locator": "entries[8]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-LEAKAGE-REPORTED",
-          "ruleIndex": 4
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 19,
-                  "uri": "src/ec/ecdsa_ossl.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 461
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Nonce redraw loop bound (ecdsa_sign_setup): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The loop redraws while the secret nonce is zero; the recorded ctgrind finding is open."
-          },
-          "partialFingerprints": {
-            "a1Exact/v1": "bc04db49cc14d23117d2405ec5ccfb3c6c41b15b6c05364a01f0aaad07be65b0",
-            "a1Logical/v1": "58343cf56e591195cd8d24e3a903b2516d49378a916aada60c81948b93c118d2",
-            "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
-          },
-          "properties": {
-            "a1": {
-              "artifact": {
-                "algorithm": "sha1-git-object",
-                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
-                "digestScope": "candidate-commit",
-                "uri": "src/ec/ecdsa_ossl.rs"
-              },
-              "candidate": {
-                "branch": "staging",
-                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
-              },
-              "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
-              "locationPrecision": "line",
-              "logicalKey": "ECDSA-NONCE-LOOP",
-              "native": {
-                "fields": {
-                  "class": "SECRET_DEPENDENT_CONTROL",
-                  "cleansing_obligation": {
-                    "extent": "n/a",
-                    "mechanism": "n/a",
-                    "met": true,
-                    "required": false
-                  },
-                  "evidence": {
-                    "contexts": 128,
-                    "kind": "ctgrind",
-                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
-                    "reference": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
-                    "result": "LEAKAGE_REPORTED"
-                  },
-                  "id": "ECDSA-NONCE-LOOP",
-                  "item": "Nonce redraw loop bound",
-                  "note": "The loop redraws while the secret nonce is zero; the recorded ctgrind finding is open.",
-                  "owner": "ec::ecdsa_ossl::ecdsa_sign_setup",
-                  "source": {
-                    "line": 461,
-                    "path": "src/ec/ecdsa_ossl.rs",
-                    "symbol": "ecdsa_sign_setup",
-                    "token": "ossl_bn_is_word_fixed_top(k, 0)"
-                  }
-                },
-                "locator": "entries[35]",
-                "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
-              }
-            }
-          },
-          "ruleId": "A1-SECRET-LEAKAGE-REPORTED",
-          "ruleIndex": 4
-        },
-        {
-          "kind": "fail",
-          "level": "error",
-          "locations": [
-            {
-              "message": {
-                "text": "line-only region: the native record does not record a column or an extent for this finding"
-              },
-              "physicalLocation": {
-                "artifactLocation": {
-                  "index": 19,
-                  "uri": "src/ec/ecdsa_ossl.rs",
-                  "uriBaseId": "SRCROOT"
-                },
-                "region": {
-                  "startLine": 779
+                  "startLine": 1371
                 }
               }
             }
@@ -308255,7 +307859,7 @@
             "text": "Signature retry loop bound (ossl_ecdsa_simple_sign_sig): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The retry count depends on whether s is zero; the recorded ctgrind finding is open."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "ced538a0a66ad4575a337a86482e47c3c81a8fd478f5bb73b6a8b897d3a4945b",
+            "a1Exact/v1": "0277c5f1f8a05ba17f05a375d41a6802af39beb00fd29f00d686fc5301f525fe",
             "a1Logical/v1": "df0e74aaf1560fc30aadab942158a419efca1879be62f6d98fd1162899e6bf4b",
             "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
           },
@@ -308295,15 +307899,15 @@
                   "note": "The retry count depends on whether s is zero; the recorded ctgrind finding is open.",
                   "owner": "ec::ecdsa_ossl::ossl_ecdsa_simple_sign_sig",
                   "source": {
-                    "line": 779,
+                    "line": 1371,
                     "path": "src/ec/ecdsa_ossl.rs",
                     "symbol": "ossl_ecdsa_simple_sign_sig",
                     "token": "BN_is_zero(s) != 0"
                   }
                 },
-                "locator": "entries[36]",
+                "locator": "entries[34]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -308320,22 +307924,22 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 19,
+                  "index": 18,
                   "uri": "src/ec/ecdsa_ossl.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 443
+                  "startLine": 674
                 }
               }
             }
           ],
           "message": {
-            "text": "ECDSA nonce and private scalar (ecdsa_sign_setup): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The recorded ctgrind result reports 812 959 errors over 128 contexts; the finding is not closed by this item."
+            "text": "Nonce redraw loop bound (ecdsa_sign_setup): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The loop redraws while the secret nonce is zero; the recorded ctgrind finding is open."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "d153502ba762089b1fb9479f47bf37a1cef025e544b8b8e5546d20ed3344fb38",
-            "a1Logical/v1": "f521dce9cb016b0184add30e18a66cad9068430d63c21c0abdac22d044abf9c4",
+            "a1Exact/v1": "45514dd8628fc115f9f188e936e920a5627d0654c5a9ff5abaf71f239c96cf1e",
+            "a1Logical/v1": "58343cf56e591195cd8d24e3a903b2516d49378a916aada60c81948b93c118d2",
             "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
           },
           "properties": {
@@ -308352,15 +307956,15 @@
               },
               "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
               "locationPrecision": "line",
-              "logicalKey": "ECDSA-NONCE",
+              "logicalKey": "ECDSA-NONCE-LOOP",
               "native": {
                 "fields": {
-                  "class": "SECRET_DATA",
+                  "class": "SECRET_DEPENDENT_CONTROL",
                   "cleansing_obligation": {
-                    "extent": "limb capacity",
-                    "mechanism": "BN_clear_free on every failure",
+                    "extent": "n/a",
+                    "mechanism": "n/a",
                     "met": true,
-                    "required": true
+                    "required": false
                   },
                   "evidence": {
                     "contexts": 128,
@@ -308369,20 +307973,20 @@
                     "reference": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
                     "result": "LEAKAGE_REPORTED"
                   },
-                  "id": "ECDSA-NONCE",
-                  "item": "ECDSA nonce and private scalar",
-                  "note": "The recorded ctgrind result reports 812 959 errors over 128 contexts; the finding is not closed by this item.",
-                  "owner": "ec::ecdsa_ossl::ecdsa_sign_setup (k, priv_key BIGNUMs)",
+                  "id": "ECDSA-NONCE-LOOP",
+                  "item": "Nonce redraw loop bound",
+                  "note": "The loop redraws while the secret nonce is zero; the recorded ctgrind finding is open.",
+                  "owner": "ec::ecdsa_ossl::ecdsa_sign_setup",
                   "source": {
-                    "line": 443,
+                    "line": 674,
                     "path": "src/ec/ecdsa_ossl.rs",
                     "symbol": "ecdsa_sign_setup",
-                    "token": "ossl_bn_gen_dsa_nonce_fixed_top"
+                    "token": "ossl_bn_is_word_fixed_top(k, 0)"
                   }
                 },
-                "locator": "entries[7]",
+                "locator": "entries[33]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -308399,12 +308003,170 @@
               },
               "physicalLocation": {
                 "artifactLocation": {
-                  "index": 8,
+                  "index": 27,
+                  "uri": "src/rsa/ossl.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 2917
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "RSA CRT private operation (rsa_ossl_mod_exp): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The recorded ctgrind result reports 97 626 errors over 111 contexts (a repeat run gave 96 155 / 105)."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "b885e94d228028e34e52a326b60b7863fdf1bed192e4969fe4ab0769bbac9452",
+            "a1Logical/v1": "d742bb6aa39b7ec3bd42d5da73eab5dbce3cd911a784609df1abf24afa0bfd0d",
+            "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/rsa/ossl.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
+              "locationPrecision": "line",
+              "logicalKey": "RSA-CRT",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "limb capacity",
+                    "mechanism": "BN_clear_free / blinding releases",
+                    "met": true,
+                    "required": true
+                  },
+                  "evidence": {
+                    "contexts": 111,
+                    "kind": "ctgrind",
+                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
+                    "reference": "rsa::ossl::tests::ctgrind_rsa_crt_secret_moduli",
+                    "result": "LEAKAGE_REPORTED"
+                  },
+                  "id": "RSA-CRT",
+                  "item": "RSA CRT private operation",
+                  "note": "The recorded ctgrind result reports 97 626 errors over 111 contexts (a repeat run gave 96 155 / 105).",
+                  "owner": "rsa::ossl::rsa_ossl_mod_exp",
+                  "source": {
+                    "line": 2917,
+                    "path": "src/rsa/ossl.rs",
+                    "symbol": "rsa_ossl_mod_exp",
+                    "token": "rsa_ossl_mod_exp"
+                  }
+                },
+                "locator": "entries[8]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-LEAKAGE-REPORTED",
+          "ruleIndex": 4
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 18,
+                  "uri": "src/ec/ecdsa_ossl.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 1726
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Produced ECDSA signature (valgrind_make_mem_defined): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The signature is public; the test declassifies it so the signing interior is what is measured."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "bc89c869aa5895b633623e97d29ea230547c34927f9c97a3056e83291870d9de",
+            "a1Logical/v1": "850bad9ca08a59a8fb3afcc1e86e6b8fed0cb23774d64f2ac505ef5ee628fbd4",
+            "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/ec/ecdsa_ossl.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
+              "locationPrecision": "line",
+              "logicalKey": "ECDSA-SIG-DECLASS",
+              "native": {
+                "fields": {
+                  "class": "DECLASSIFICATION_BOUNDARY",
+                  "cleansing_obligation": {
+                    "extent": "n/a",
+                    "mechanism": "n/a",
+                    "met": true,
+                    "required": false
+                  },
+                  "evidence": {
+                    "contexts": 128,
+                    "kind": "ctgrind",
+                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
+                    "reference": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+                    "result": "LEAKAGE_REPORTED"
+                  },
+                  "id": "ECDSA-SIG-DECLASS",
+                  "item": "Produced ECDSA signature",
+                  "note": "The signature is public; the test declassifies it so the signing interior is what is measured.",
+                  "owner": "ec::ecdsa_ossl tests (signature output)",
+                  "source": {
+                    "line": 1726,
+                    "path": "src/ec/ecdsa_ossl.rs",
+                    "symbol": "valgrind_make_mem_defined",
+                    "token": "authorised declassification point"
+                  }
+                },
+                "locator": "entries[40]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-LEAKAGE-REPORTED",
+          "ruleIndex": 4
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 7,
                   "uri": "src/bn/bignum.rs",
                   "uriBaseId": "SRCROOT"
                 },
                 "region": {
-                  "startLine": 443
+                  "startLine": 795
                 }
               }
             }
@@ -308413,7 +308175,7 @@
             "text": "Constant-time store result length (bignum::store_consttime): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The recorded run reports 1 error over 1 context: the normalised result length is a declassified residual and the store's masked trim still carries it. Recorded, not closed."
           },
           "partialFingerprints": {
-            "a1Exact/v1": "ead18baf07d0b90ef005b92b8925a4e91b9c637cef18239eae8a6acfc9ea9fc4",
+            "a1Exact/v1": "c2751d8a75f5ef89772f31720e456fa111309f553cadd13698844562d3b8b8e5",
             "a1Logical/v1": "264c05b6588edfbbeb6403f6cad12bc5609182ec425dcd5713894045a9767503",
             "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
           },
@@ -308453,15 +308215,94 @@
                   "note": "The recorded run reports 1 error over 1 context: the normalised result length is a declassified residual and the store's masked trim still carries it. Recorded, not closed.",
                   "owner": "bn::bignum::store_consttime",
                   "source": {
-                    "line": 443,
+                    "line": 795,
                     "path": "src/bn/bignum.rs",
                     "symbol": "bignum::store_consttime",
                     "token": "pub(crate) fn store_consttime"
                   }
                 },
-                "locator": "entries[34]",
+                "locator": "entries[32]",
                 "record": "evidence/etp-t7/SECRETS.json",
-                "recordSha256": "b6f30fa86e2767efc9eb861faedbf099749a4b1288c7d2705ed2f29e01cf67a1"
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
+              }
+            }
+          },
+          "ruleId": "A1-SECRET-LEAKAGE-REPORTED",
+          "ruleIndex": 4
+        },
+        {
+          "kind": "fail",
+          "level": "error",
+          "locations": [
+            {
+              "message": {
+                "text": "line-only region: the native record does not record a column or an extent for this finding"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "index": 18,
+                  "uri": "src/ec/ecdsa_ossl.rs",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 656
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ECDSA nonce and private scalar (ecdsa_sign_setup): the recorded ctgrind result is LEAKAGE_REPORTED. Native note: The recorded ctgrind result reports 812 959 errors over 128 contexts; the finding is not closed by this item."
+          },
+          "partialFingerprints": {
+            "a1Exact/v1": "c5479ffeaff06661f088c01dae18aa69697250362d610e71e663c9039412fc85",
+            "a1Logical/v1": "f521dce9cb016b0184add30e18a66cad9068430d63c21c0abdac22d044abf9c4",
+            "a1Rule/v1": "2f25b7e9105d9dece9976782419cd1d92fcb622d86bd8466c4f2284b601ef18c"
+          },
+          "properties": {
+            "a1": {
+              "artifact": {
+                "algorithm": "sha1-git-object",
+                "digest": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b",
+                "digestScope": "candidate-commit",
+                "uri": "src/ec/ecdsa_ossl.rs"
+              },
+              "candidate": {
+                "branch": "staging",
+                "commit": "0eddfe839f552a6e22a8cf375ec308c8bf7c478b"
+              },
+              "levelBasis": "native-evidence-result-LEAKAGE_REPORTED",
+              "locationPrecision": "line",
+              "logicalKey": "ECDSA-NONCE",
+              "native": {
+                "fields": {
+                  "class": "SECRET_DATA",
+                  "cleansing_obligation": {
+                    "extent": "limb capacity",
+                    "mechanism": "BN_clear_free on every failure",
+                    "met": true,
+                    "required": true
+                  },
+                  "evidence": {
+                    "contexts": 128,
+                    "kind": "ctgrind",
+                    "receipt": "courts/phase18/timing/RECEIPT-timing-unified.json",
+                    "reference": "ec::ecdsa_ossl::tests::ctgrind_ecdsa_sign_taints_nonce_and_key",
+                    "result": "LEAKAGE_REPORTED"
+                  },
+                  "id": "ECDSA-NONCE",
+                  "item": "ECDSA nonce and private scalar",
+                  "note": "The recorded ctgrind result reports 812 959 errors over 128 contexts; the finding is not closed by this item.",
+                  "owner": "ec::ecdsa_ossl::ecdsa_sign_setup (k, priv_key BIGNUMs)",
+                  "source": {
+                    "line": 656,
+                    "path": "src/ec/ecdsa_ossl.rs",
+                    "symbol": "ecdsa_sign_setup",
+                    "token": "ossl_bn_gen_dsa_nonce_fixed_top"
+                  }
+                },
+                "locator": "entries[7]",
+                "record": "evidence/etp-t7/SECRETS.json",
+                "recordSha256": "de6ea0947f4f2793eb1c0c13901ca7799b1986edbceef7adde0c5e078af93c47"
               }
             }
           },
@@ -308602,7 +308443,7 @@
         "a1": {
           "adapter": {
             "path": "forensics/tools/sarif_adapter.py",
-            "sha256": "35614b905d18bea2090fcac9e8c86ddee08b470fd7ad0ccbca189d4a54929d5b"
+            "sha256": "f6695b877b42e245bbb029cc9e2dcca78c1b5fda4fb52a5e568daffe0a93c118"
           },
           "candidate": {
             "branch": "staging",

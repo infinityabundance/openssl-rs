@@ -13,6 +13,7 @@ use core::ptr;
 use crate::asn1::layout::Asn1String;
 use crate::asn1::string::{ASN1_OCTET_STRING_new, ASN1_STRING_set0};
 use crate::asn1::x_algor::X509Algor;
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_get_block_size, EVP_CIPHER_CTX_get_key_length, EVP_CIPHER_CTX_reset,
     EVP_CipherInit_ex, EVP_CipherUpdate, EvpCipherCtx,
@@ -21,7 +22,6 @@ use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_deriv
 use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_up_ref, EvpPkey};
 use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey, EvpPkeyCtx};
 use crate::evp::pmeth_gn::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack};
 use crate::x509::x509_cmp::X509_get0_pubkey;

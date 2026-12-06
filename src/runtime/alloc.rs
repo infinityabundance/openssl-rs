@@ -69,6 +69,19 @@ pub(crate) fn quiet_refusals() -> QuietRefusals {
     })
 }
 
+/// `void openssl_rs_alloc_report_refused(void)` — the internal-ABI accessor
+/// for [`report_refused`].
+///
+/// The stateless `owned_leaf::secret` heap owner is compiled into both
+/// artifacts and takes its allocation through the Rust allocator; when that
+/// refuses, it records the failure through libcrypto's one allocator path here,
+/// so the thread's quiet-refusal scope and the error queue are still
+/// libcrypto's single copy.
+#[no_mangle]
+pub(crate) extern "C" fn openssl_rs_alloc_report_refused() {
+    report_refused()
+}
+
 /// Raise the authority's `ERR_R_MALLOC_FAILURE` for a refused Rust-owned block.
 fn report_refused() {
     if QUIET.with(Cell::get) != 0 {

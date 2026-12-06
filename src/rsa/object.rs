@@ -207,6 +207,7 @@ use core::sync::atomic::Ordering;
 
 use crate::bn::bignum::{BN_clear_free, BN_free, BN_num_bits, BN_set_flags, BigNum};
 use crate::bn::ctx::BnCtx;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::engine::eng_lib::Engine;
 use crate::rsa::asn1::RSA_PSS_PARAMS_free;
 use crate::rsa::mp::{
@@ -214,7 +215,8 @@ use crate::rsa::mp::{
     ossl_rsa_multip_cap, ossl_rsa_multip_info_free, ossl_rsa_multip_info_new,
 };
 use crate::rsa::ossl::{
-    forget_ext_kdk_secret, ossl_rsa_alloc_blinding, ossl_rsa_free_blinding, RSA_get_default_method,
+    forget_ext_kdk_secret, ossl_rsa_alloc_blinding, ossl_rsa_free_blinding, rsa_clear_cached_mont,
+    RSA_get_default_method,
 };
 use crate::rsa::{Rsa, RsaMethod, RsaPrimeInfo, RsaPssParams, RsaPssParams30};
 use crate::runtime::bio::owned::{CtxDestroy, RawCtx};
@@ -223,7 +225,6 @@ use crate::runtime::ex_data::{
     CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_RSA,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::stack::{
     OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve,
     OPENSSL_sk_num, OPENSSL_sk_pop, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
@@ -528,6 +529,21 @@ pub unsafe extern "C" fn RSA_get_method(rsa: *const Rsa) -> *const RsaMethod {
 /// engine table in [`rsa_new_intern`], so that reference is live and this is its single release.
 /// `ENGINE_finish(NULL)` remains a defined no-op for objects constructed without an engine.
 ///
+/// **External-method cache boundary.** An external `RSA_METHOD` — supplied here, or adopted
+/// from an `ENGINE` in [`rsa_new_intern`] — receives this object as a raw `*mut RSA`. Its
+/// callbacks can write `n`/`e`/`d`/`p`/`q` or the `_method_mod_*` slots without advancing
+/// `dirty_cnt` or dropping a cached domain. The admitted CRT prewarm is therefore never used
+/// for such a table: `rsa_ossl_mod_exp` tests the public method address (the same test
+/// `ossl_rsa_is_foreign` and the DH method make) and, for any other table, rebuilds the
+/// `p`/`q`/`n` domains from the live components instead of reading the prewarmed slots;
+/// `rsa_ingest_crt_geometry` likewise refuses to prewarm a foreign-method object. The same
+/// address test covers the `n` domain: every entry point builds `_method_mod_n` for a
+/// foreign table into an operation-local owner (released through `BN_MONT_CTX_free`)
+/// instead of reading the object's slot, and a foreign blinding is created for the
+/// operation from that local domain and freed before it. The object-owned
+/// `_method_mod_n` is therefore read only for the crate's own table, and no
+/// callback-writable cache slot is trusted.
+///
 /// # Safety
 /// `rsa` is a live object; `meth` is a live table that outlives its use.
 #[no_mangle]
@@ -700,7 +716,7 @@ unsafe impl CtxDestroy for Rsa {
 /// # Safety
 /// `r` is NULL or a live object, and must not be used again after this call unless a reference
 /// remains.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `rsa_abi`
 pub unsafe extern "C" fn RSA_free(r: *mut Rsa) {
     if r.is_null() {
         return;
@@ -735,7 +751,7 @@ pub unsafe extern "C" fn RSA_free(r: *mut Rsa) {
 ///
 /// # Safety
 /// `r` is a live object.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `rsa_abi`
 pub unsafe extern "C" fn RSA_up_ref(r: *mut Rsa) -> c_int {
     // The shared protocol uses the authority's relaxed increment on a live count and refuses a
     // zero, destroying or `i32::MAX` count without changing it.
@@ -1032,6 +1048,12 @@ pub unsafe extern "C" fn RSA_set0_key(
     }
     // SAFETY: `r` is live per the contract.
     unsafe { (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1) };
+    if !n.is_null() || !e.is_null() || !d.is_null() {
+        // Replacing key material invalidates the Montgomery caches prepared at
+        // ingestion; drop them so the next operation prepares the new value.
+        // SAFETY: `r` is live and is being mutated by this call.
+        unsafe { rsa_clear_cached_mont(r) };
+    }
 
     1
 }
@@ -1070,6 +1092,12 @@ pub unsafe extern "C" fn RSA_set0_factors(r: *mut Rsa, p: *mut BigNum, q: *mut B
     }
     // SAFETY: `r` is live per the contract.
     unsafe { (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1) };
+    if !p.is_null() || !q.is_null() {
+        // The primes' cached Montgomery domains were prepared at ingestion and no
+        // longer describe the key after this replacement.
+        // SAFETY: `r` is live and is being mutated by this call.
+        unsafe { rsa_clear_cached_mont(r) };
+    }
 
     1
 }
@@ -1124,6 +1152,10 @@ pub unsafe extern "C" fn RSA_set0_crt_params(
     }
     // SAFETY: `r` is live per the contract.
     unsafe { (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1) };
+    // The Montgomery contexts and admitted geometry depend only on `n`, `p` and
+    // `q`; `dmp1`, `dmq1` and `iqmp` are read live by the recombination. The bump
+    // invalidates the admission tag, so the next operation re-reads the (unchanged)
+    // geometry from the live primes while still using the same, still-valid domains.
 
     1
 }
@@ -1242,6 +1274,10 @@ pub unsafe extern "C" fn RSA_set0_multi_prime_params(
             (*r).version = RSA_ASN1_VERSION_MULTI;
             (*r).dirty_cnt = (*r).dirty_cnt.wrapping_add(1);
         }
+        // No cache is dropped here: this setter changes the extra-prime stack, not
+        // `n`, `p` or `q`. The new records start with a null `m`, the existing
+        // `_method_mod_p`/`_method_mod_q` still describe the same primes, and the
+        // bump above makes the next operation re-read the admitted geometry.
         true
     };
 

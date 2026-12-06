@@ -47,6 +47,7 @@ use crate::rsa::check::{
     ossl_rsa_check_pminusq_diff, ossl_rsa_check_public_exponent, ossl_rsa_get_lcm,
 };
 use crate::rsa::object::ossl_ifc_ffc_compute_security_bits;
+use crate::rsa::ossl::rsa_clear_cached_mont;
 use crate::rsa::Rsa;
 use crate::runtime::err::err_sites::{
     RSA_SP800_56B_GEN_185, RSA_SP800_56B_GEN_454, RSA_SP800_56B_GEN_89, RSA_SP800_56B_GEN_94,
@@ -94,6 +95,12 @@ pub(crate) unsafe fn ossl_rsa_fips186_4_gen_prob_primes(
         unsafe { raise_site(&RSA_SP800_56B_GEN_94) };
         return 0;
     }
+
+    // This call replaces `p` and `q` in place when they are already allocated.
+    // Drop the domains derived from whatever material the object held.
+    // SAFETY: `rsa` is live per this function's `# Safety` section and is being
+    // mutated exclusively by this call.
+    unsafe { rsa_clear_cached_mont(rsa) };
 
     // SAFETY: `ctx` is live per this function's `# Safety` section.
     unsafe { BN_CTX_start(ctx) };
@@ -273,6 +280,13 @@ pub(crate) unsafe fn ossl_rsa_sp800_56b_derive_params_from_pq(
     ctx: *mut BnCtx,
 ) -> c_int {
     let mut ret: c_int = -1;
+
+    // This helper rewrites `n`, `d` and the CRT components (and, with a non-NULL
+    // `e`, `e` as well) from the current `p`/`q`. Those are inputs to the `n`
+    // Montgomery domain, so drop any cached domain before the rewrite.
+    // SAFETY: `rsa` is live per this function's `# Safety` section and is being
+    // mutated exclusively by this call.
+    unsafe { rsa_clear_cached_mont(rsa) };
 
     // SAFETY: `ctx` is live per this function's `# Safety` section.
     unsafe { BN_CTX_start(ctx) };
@@ -482,6 +496,13 @@ pub(crate) unsafe fn ossl_rsa_sp800_56b_generate_key(
     // the `info == NULL` swap below always runs.
     let info: *mut c_void = core::ptr::null_mut();
 
+    // The generator writes `p`, `q`, `n`, `d` and the CRT components into the
+    // caller's object. Drop the domains derived from any earlier material first;
+    // the counter is advanced by the generator's own `dirty_cnt` updates.
+    // SAFETY: `rsa` is live per this function's `# Safety` section and is being
+    // mutated exclusively by this call.
+    unsafe { rsa_clear_cached_mont(rsa) };
+
     // SAFETY: `rsa` is live; `e` is either the caller's or a fresh object; `ctx` is
     // live. Every pointer is valid for the whole block.
     unsafe {
@@ -587,6 +608,8 @@ pub(crate) unsafe fn ossl_rsa_sp800_56b_pairwise_test(rsa: *mut Rsa, ctx: *mut B
                         (*rsa).n,
                         core::ptr::null_mut(),
                         LadderWidth::PublicExponent,
+                        None,
+                        false,
                     ) != 0
                     && BN_mod_exp(tmp, tmp, (*rsa).d, (*rsa).n, ctx) != 0
                     && BN_cmp(k, tmp) == 0,
@@ -743,7 +766,9 @@ mod tests {
                         (*rsa).e,
                         (*rsa).n,
                         core::ptr::null_mut(),
-                        LadderWidth::PublicExponent
+                        LadderWidth::PublicExponent,
+                        None,
+                        false,
                     ),
                     1
                 );

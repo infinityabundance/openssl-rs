@@ -109,10 +109,10 @@ use crate::asn1::owned::OwnedBlock;
 use crate::asn1::prim::{ossl_c2i_ASN1_INTEGER, ossl_c2i_ASN1_OBJECT};
 use crate::asn1::string::{string_type_new, ASN1_STRING_free, ASN1_STRING_set, ASN1_STRING_set0};
 use crate::asn1::utl;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_realloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_realloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::Asn1Object;
 use crate::runtime::stack::{
@@ -3321,7 +3321,7 @@ mod tests {
         // SAFETY: the seam answers NULL or a four-byte block this frame owns; the
         // guard takes ownership of the non-null answer below and is its single release.
         let block =
-            unsafe { crate::runtime::mem::CRYPTO_malloc(4, FILE.as_ptr(), LINE).cast::<u8>() };
+            unsafe { crate::crypto_abi::CRYPTO_malloc(4, FILE.as_ptr(), LINE).cast::<u8>() };
         assert!(!block.is_null(), "the test allocator refused four bytes");
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _handoff = ContentHandoff::new(block, 1);

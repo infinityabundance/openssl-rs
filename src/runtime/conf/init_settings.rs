@@ -35,16 +35,9 @@ use crate::ffi::guard_ffi;
 
 use super::super::bio::sys;
 
-/// The C `struct ossl_init_settings_st`, private to the library.
-#[repr(C)]
-pub struct OpenSslInitSettings {
-    /// The configuration file to load, or NULL for the default.
-    filename: *mut c_char,
-    /// The application name whose section is used, or NULL.
-    appname: *mut c_char,
-    /// The `CONF_MFLAGS_*` word the loader is called with.
-    flags: c_ulong,
-}
+/// The C `struct ossl_init_settings_st`, now defined in the dependency-free
+/// `crate::init_leaf` so an artifact can name it without the `runtime::conf` tree.
+pub use crate::init_leaf::OpenSslInitSettings;
 
 // The three readers `crypto/conf/conf_sap.c`'s `ossl_config_int` needs. The authority's
 // function reads the fields directly because it is compiled into the same library; the

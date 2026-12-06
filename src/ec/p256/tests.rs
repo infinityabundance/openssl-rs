@@ -1201,7 +1201,7 @@ fn the_declassification_boundary_preserves_the_normalised_bignum() {
             assert!(!bn.is_null());
             let canonical = Canonical4(case);
             assert!(
-                crate::ec::smpl::declassify_coordinate(bn, &canonical),
+                crate::ec::smpl::declassify_coordinate(&mut *bn, &canonical),
                 "boundary refused {case:?}"
             );
             assert_eq!((*bn).d, want, "magnitude for {case:?}");

@@ -115,7 +115,7 @@ unsafe fn pkey_is_pss(pkey: *const EvpPkey) -> bool {
     // SAFETY: `pkey` is live per the contract.
     unsafe {
         (*pkey)
-            .ameth
+            .ameth()
             .as_ref()
             .is_some_and(|m| m.pkey_id == EVP_PKEY_RSA_PSS)
     }
@@ -205,7 +205,7 @@ unsafe extern "C" fn rsa_pub_encode(pk: *mut X509Pubkey, pkey: *const EvpPkey) -
     if unsafe {
         X509_PUBKEY_set0_param(
             pk,
-            OBJ_nid2obj((*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id)),
+            OBJ_nid2obj((*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id)),
             strtype,
             str_.cast(),
             penc_ptr,
@@ -258,7 +258,7 @@ unsafe extern "C" fn rsa_pub_decode(pkey: *mut EvpPkey, pubkey: *const X509Pubke
     // SAFETY: `rsa` is live.
     unsafe { RSA_clear_flags(rsa, RSA_FLAG_TYPE_MASK) };
     // SAFETY: `pkey` is live.
-    match unsafe { (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id) } {
+    match unsafe { (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id) } {
         EVP_PKEY_RSA => {
             // SAFETY: `rsa` is live.
             unsafe { RSA_set_flags(rsa, RSA_FLAG_TYPE_RSA) };
@@ -274,7 +274,7 @@ unsafe extern "C" fn rsa_pub_decode(pkey: *mut EvpPkey, pubkey: *const X509Pubke
     if unsafe {
         EVP_PKEY_assign(
             pkey,
-            (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id),
+            (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id),
             rsa.cast(),
         )
     } == 0
@@ -331,7 +331,7 @@ unsafe extern "C" fn old_rsa_priv_decode(
     unsafe {
         EVP_PKEY_assign(
             pkey,
-            (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id),
+            (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id),
             rsa.cast(),
         );
     }
@@ -385,7 +385,7 @@ unsafe extern "C" fn rsa_priv_encode(
     if unsafe {
         PKCS8_pkey_set0(
             p8,
-            OBJ_nid2obj((*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id)),
+            OBJ_nid2obj((*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id)),
             0,
             strtype,
             str_.cast(),
@@ -428,7 +428,7 @@ unsafe extern "C" fn rsa_priv_decode(
         unsafe {
             EVP_PKEY_assign(
                 pkey,
-                (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id),
+                (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id),
                 rsa.cast(),
             );
         }

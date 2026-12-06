@@ -106,6 +106,7 @@ use core::ffi::{c_int, c_long, c_uchar, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::digest::sha1::SHA1;
 use crate::evp::cipher::{
     OSSL_FUNC_CIPHER_CIPHER, OSSL_FUNC_CIPHER_DECRYPT_INIT, OSSL_FUNC_CIPHER_ENCRYPT_INIT,
@@ -127,7 +128,6 @@ use crate::provider::cipher::{
 use crate::rand::rand_lib::RAND_bytes_ex;
 use crate::runtime::buffer::BUF_reverse;
 use crate::runtime::err::{err_reasons, err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_memcmp, OPENSSL_cleanse};
 
 /// `ERR_LIB_PROV` — `include/openssl/proverr.h`.
 const ERR_LIB_PROV: c_int = 57;

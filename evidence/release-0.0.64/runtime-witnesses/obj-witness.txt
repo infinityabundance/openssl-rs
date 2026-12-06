@@ -1,0 +1,29 @@
+handle libcrypto = 0x5624217f12e0
+handle libssl   = 0x5624217f2cd0
+-- objects the loader actually mapped --
+LOADED: linux-vdso.so.1
+LOADED: /lib/x86_64-linux-gnu/libc.so.6
+LOADED: /lib64/ld-linux-x86-64.so.2
+LOADED: /work/artifacts/phase2/install/lib/libcrypto.so.3
+LOADED: /lib/x86_64-linux-gnu/libgcc_s.so.1
+LOADED: /work/artifacts/phase2/install/lib/libssl.so.3
+dlsym(libcrypto,"OBJ_create")  = 0x7fe42d745090
+dlsym(libssl,   "OBJ_create")  = 0x7fe42d745090
+dlsym(libcrypto,"OBJ_txt2nid") = 0x7fe42d747a80
+dlsym(libssl,   "OBJ_txt2nid") = 0x7fe42d747a80
+SSL_new is in /work/artifacts/phase2/install/lib/libssl.so.3 at base 0x7fe42c800000
+libssl base = 0x7fe42c800000; LOCAL OBJ_create = 0x7fe42ccfe080 (st_value 0x4fe080); LOCAL OBJ_txt2nid = 0x7fe42cd00a70 (st_value 0x500a70)
+OBJ_create via libcrypto("1.3.6.1.4.1.99999.1") returned nid = 1501
+OBJ_txt2nid via libcrypto       ("1.3.6.1.4.1.99999.1") = 1501
+OBJ_txt2nid via libssl LOCAL    ("1.3.6.1.4.1.99999.1") = 1501
+OBJ_txt2nid via libcrypto       ("1.2.840.113549.1.1.11") = 668
+OBJ_txt2nid via libssl LOCAL    ("1.2.840.113549.1.1.11") = 668
+OBJ_txt2nid via libcrypto       ("commonName") = 13
+OBJ_txt2nid via libssl LOCAL    ("commonName") = 13
+OBJ_new_nid via libcrypto       (1) = 1502
+OBJ_new_nid via libssl LOCAL    (1) = 1503
+NID counter: libcrypto 1502, next via libssl LOCAL 1503 -> shared (successor)
+-- verdict inputs --
+created_nid=1501 crypto_lookup=1501 ssl_local_lookup=1501 (NID_undef=0)
+builtin crypto_lookup=668 ssl_local_lookup=668
+VERDICT: shared -- both copies see the new NID 1501

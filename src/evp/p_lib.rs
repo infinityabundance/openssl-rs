@@ -25,10 +25,10 @@
 //!
 //! # The engine pointer's type at the boundary
 //!
-//! `struct evp_pkey_st` models its two engine slots as `*mut Engine` where `Engine` is
-//! [`crate::evp::pkey_asn1`]'s opaque placeholder, declared before Phase 13.1 landed the framework.
-//! This module works with the concrete [`crate::engine::eng_lib::Engine`], because that is what the
-//! `ENGINE_*` entry points take, so the two crossings are explicit `.cast()`s. Both are thin
+//! `struct evp_pkey_st` models its two engine slots as `*mut Engine`, where `Engine` is the
+//! shared leaf type [`crate::evp_leaf::Engine`], re-exported by both [`crate::evp::pkey_asn1`]
+//! and [`crate::engine::eng_lib`]. The `.cast()` crossings below are therefore width-preserving
+//! no-ops on one type, kept because the accessor surfaces still spell the cast. Both are thin
 //! pointers to the same object, so the re-typing is free and preserves the stored value.
 //!
 //! SPDX-License-Identifier: Apache-2.0
@@ -39,7 +39,6 @@ use crate::engine::eng_init::{ENGINE_finish, ENGINE_init};
 use crate::engine::eng_lib::Engine;
 use crate::engine::tb_pkmeth::ENGINE_get_pkey_meth;
 use crate::evp::pkey::EvpPkey;
-use crate::evp::pkey_asn1::Engine as PkeyEngine;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 
@@ -77,15 +76,13 @@ pub unsafe extern "C" fn EVP_PKEY_set1_engine(pkey: *mut EvpPkey, e: *mut Engine
             return 0;
         }
     }
-    // SAFETY: `pkey` is live; the field holds the crate's opaque engine pointer, re-typed here to
-    // the concrete engine the release entry point takes.
-    let previous = unsafe { (*pkey).pmeth_engine }.cast::<Engine>();
+    // SAFETY: `pkey` is live; the field holds the engine pointer.
+    let previous = unsafe { (*pkey).pmeth_engine };
     // SAFETY: `previous` is NULL or a live engine the key held a reference to; `ENGINE_finish` is a
     // no-op for NULL.
     unsafe { ENGINE_finish(previous) };
-    // SAFETY: `pkey` is live; the incoming engine is re-typed back to the field's declared type so
-    // the value stored is the same pointer the caller passed.
-    unsafe { (*pkey).pmeth_engine = e.cast::<PkeyEngine>() };
+    // SAFETY: `pkey` is live; the value stored is the same pointer the caller passed.
+    unsafe { (*pkey).pmeth_engine = e };
     1
 }
 

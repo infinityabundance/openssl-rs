@@ -45,6 +45,7 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_ulong, c_void};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::decoder_lib::{
     ossl_decoder_ctx_add_decoder_inst, ossl_decoder_instance_free,
     ossl_decoder_instance_new_forprov, OSSL_DECODER_CTX_add_extra, OSSL_DECODER_CTX_set_cleanup,
@@ -78,7 +79,6 @@ use crate::runtime::err::{
     err_sites, raise_site, raise_site_data, raise_site_dynamic, raise_site_dynamic_data,
     ERR_clear_last_mark, ERR_peek_last_error, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::str::{OPENSSL_strcasecmp, OPENSSL_strlcat, OPENSSL_strncasecmp};

@@ -28,10 +28,11 @@
 
 use core::ffi::{c_char, c_int, c_uint};
 
-use crate::ffi::guard_ffi;
-use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::bio::{BIO_read, BIO_test_flags, BIO_FLAGS_SHOULD_RETRY};
-use crate::runtime::err::raise_with;
+use crate::bio_leaf::BIO_FLAGS_SHOULD_RETRY;
+use crate::bio_owned_leaf::{CtxDestroy, OwnedCtx};
+use crate::crypto_abi::{BIO_read, BIO_test_flags};
+use crate::err_shim::raise_with;
+use crate::ffi_guard::guard_ffi;
 use crate::ssl::ssl_lib::{ssl_set_accept_state, SSL_clear, SSL_get_rbio, SSL_get_wbio, Ssl};
 
 /// `OPENSSL_FILE` of this translation unit.
@@ -472,8 +473,8 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use core::ptr;
 
     #[ignore = "process-global allocator probe; run via scripts/adv-probe.sh"]

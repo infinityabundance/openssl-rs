@@ -33,25 +33,32 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::Ordering;
 
-use crate::asn1::d2i::ASN1_item_d2i;
-use crate::asn1::i2d::ASN1_item_i2d;
-use crate::asn1::items::ASN1_OCTET_STRING_it;
-use crate::asn1::layout::{Asn1Item, Asn1String, Asn1Template, *};
-use crate::asn1::x_int64::{INT32_it, UINT32_it, ZINT32_it, ZINT64_it, ZUINT32_it, ZUINT64_it};
-use crate::evp::pkey::EVP_PKEY_free;
-use crate::ffi::guard_ffi;
-use crate::runtime::err::raise_with;
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::owned_str::OwnedCStr;
+use crate::asn1_flags::{
+    ASN1_TFLG_EMBED, ASN1_TFLG_EXPLICIT, ASN1_TFLG_IMPLICIT, ASN1_TFLG_OPTIONAL,
+};
+use crate::asn1_leaf::{
+    Asn1Item, Asn1String, Asn1Template, ASN1_ITYPE_SEQUENCE, ASN1_STRING_FLAG_EMBED,
+    V_ASN1_OCTET_STRING, V_ASN1_SEQUENCE,
+};
+use crate::crypto_abi::EVP_PKEY_free;
+use crate::crypto_abi::X509_free;
+use crate::crypto_abi::{d2i_PUBKEY_ex, i2d_PUBKEY};
+use crate::crypto_abi::{
+    ASN1_OCTET_STRING_it, ASN1_item_d2i, ASN1_item_i2d, INT32_it, UINT32_it, ZINT32_it, ZINT64_it,
+    ZUINT32_it, ZUINT64_it,
+};
+use crate::err_shim::raise_with;
+use crate::ffi_guard::guard_ffi;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
+use crate::owned_leaf::OwnedCStr;
 use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
 use crate::ssl::ssl_lib::{
     MemberCStrSlot, SslSession, SSL3_MAX_SSL_SESSION_ID_LENGTH, SSL_MAX_SID_CTX_LENGTH,
     TLS13_MAX_RESUMPTION_PSK_LENGTH,
 };
 use crate::ssl::ssl_sess::{ssl_session_calculate_timeout, SSL_SESSION_free, SSL_SESSION_new};
-use crate::x509::x_pubkey::{d2i_PUBKEY_ex, i2d_PUBKEY};
-use crate::x509::x_x509::{X509_free, X509};
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_asn1.c".as_ptr();
@@ -214,7 +221,7 @@ static SSL_SESSION_ASN1_TT: [Asn1Template; 26] = [
         tag: 3,
         offset: 64,
         field_name: c"peer".as_ptr(),
-        item: crate::x509::x_x509::X509_it as *mut c_void,
+        item: crate::crypto_abi::X509_it as *mut c_void,
     },
     Asn1Template {
         flags: ASN1_TFLG_EXPLICIT | ASN1_TFLG_OPTIONAL,
@@ -629,7 +636,7 @@ pub unsafe extern "C" fn i2d_SSL_SESSION(input: *const SslSession, pp: *mut *mut
             // SAFETY: `peer_rpk` is a live EVP_PKEY; `i2d_PUBKEY` answers its DER length.
             peer_rpk.length = unsafe {
                 i2d_PUBKEY(
-                    s.peer_rpk.cast::<crate::evp::pkey::EvpPkey>(),
+                    s.peer_rpk.cast::<crate::evp_leaf::EvpPkey>(),
                     &mut peer_rpk.data,
                 )
             };
@@ -980,7 +987,7 @@ pub unsafe extern "C" fn d2i_SSL_SESSION_ex(
 unsafe fn asn1_free_as(as_: *mut SslSessionAsn1) {
     // SAFETY: the item is this module's static and `as_` is its value.
     unsafe {
-        crate::asn1::fre::ASN1_item_free(as_.cast::<c_void>(), &SSL_SESSION_ASN1_ITEM);
+        crate::crypto_abi::ASN1_item_free(as_.cast::<c_void>(), &SSL_SESSION_ASN1_ITEM);
     }
 }
 

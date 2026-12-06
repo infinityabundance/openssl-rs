@@ -1,0 +1,5 @@
+canary ci mode memory
+source_commit d7d542f999123edc70733c3c7bfc43afb979eca1
+dso_sha256 a5c4096d6ec440e4c1dffdda327cb7a4851bf3377ea63de5693bc36f8c59feef
+dso_size 17293296
+key_rs_sha256 594afa382eaa93ef7dcdbe9117565f91897168ad647bd5841893e027549821cc

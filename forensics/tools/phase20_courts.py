@@ -110,8 +110,11 @@ the two counts separately rather than letting one stand in for the other.
 
 **Honesty.** A stratum whose chain is incomplete, an export courted by no court, or a covering claim
 carrying a blocker is the court's `finding`, and the verdict is `fail` -- the court is not weakened to
-pass. On the current tree the closure is complete: every in-scope stratum's chain is complete, the
-covering claims carry zero blockers, and the court records **zero findings**. A passing
+pass. On the current tree the closure is **not** complete: the FRF store's covering claim records
+`version_or_commit` 0.0.46 while `Cargo.toml` names 0.0.54, and its receipts bind an older
+`artifacts/phase2/libcrypto.so.3` (sha256 1c03ec0a, not the current 64e8a439), so every in-scope
+stratum is a finding and the court records them rather than a green join. Closing it requires a
+re-freeze at the current source and a re-run of the FRF store in the FRF tooling container. A passing
 `RT-RECEIPT-CLOSURE` is an instrument plus this join; it is a join over the finite receipts the store
 carries, not a universal-parity claim, and the three non-claims of section 0 still bound it.
 
@@ -3162,9 +3165,10 @@ def main(argv: list[str]) -> int:
             "FRF receipt that proves it, requiring a receipt, two adjudicated challenges and a "
             "zero-blocker `sensitivity-backed` claim at the current candidate identity for every "
             "FRF-declarable court each stratum ran, and joining each implemented export to its "
-            "courts through the court-coverage atlas. On the current tree the closure is complete "
-            "-- every stratum's chain is complete, the covering claims carry zero blockers and no "
-            "export is courted by no court -- so it records zero findings; a real gap would be a "
+            "courts through the court-coverage atlas. On the current tree the closure is not complete "
+            "-- the covering claim records 0.0.46 while Cargo.toml names 0.0.54 and its receipts "
+            "bind an older artifacts/phase2 build, so every in-scope stratum is a finding; a real "
+            "gap is a "
             "finding and a `fail`, and a synthetic evidence view with a receipt removed, a claim "
             "blocker injected or a stale candidate identity detects the gap. `RT-CUSTODIAN-RESIDUALS` "
             "is 20.3's court: it stages no probe and dispositions every residual the earlier strata "
@@ -3191,8 +3195,11 @@ def main(argv: list[str]) -> int:
             "and the six Phase-17 downstream programs (curl, git, haproxy, nginx, openssh and "
             "python), which it re-establishes as current and functional rather than assuming. For "
             "each witness it records `{witness, built_against, run_id_or_mode, observation, "
-            "functional}`; on the current tree all nine witnesses are current and functional "
-            "(candidate 0.0.26), so the court records zero findings. The Phase-17 driver has no "
+            "functional}`; on the current tree seven of nine witnesses are current and functional: "
+            "the two ABI witnesses bind artifacts/phase2 while the downstream corpus binds "
+            "artifacts/install-2ec587d7-adc238f3, a predecessor frozen pair built from d6b0c395 "
+            "(crate 0.0.53) that predates both the 8f61f271 freeze and HEAD, so the court records "
+            "two findings. The Phase-17 driver has no "
             "cheap verify/currency mode, so the court re-derives currency and functional status "
             "from the machine-owned records and proves currency by candidate identity rather than "
             "re-running the harnesses, and says exactly that in its `reestablishment` block; a "

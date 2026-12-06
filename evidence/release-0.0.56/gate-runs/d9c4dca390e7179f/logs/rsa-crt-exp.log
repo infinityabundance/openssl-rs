@@ -1,0 +1,40 @@
+==8190== Memcheck, a memory error detector
+==8190== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8190== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8190== Command: /work/court/tmp/ct-release-gate-0056/bin/ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der
+==8190== Parent PID: 8138
+==8190== 
+==8190== Conditional jump or move depends on uninitialised value(s)
+==8190==    at 0x4BCE2F7: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x4BD1007: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==8190==    by 0x109E81: main (ct_rsa.c:289)
+==8190== 
+==8190== Conditional jump or move depends on uninitialised value(s)
+==8190==    at 0x4D494F9: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x4BD1139: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==8190==    by 0x109E81: main (ct_rsa.c:289)
+==8190== 
+==8190== Conditional jump or move depends on uninitialised value(s)
+==8190==    at 0x4D49526: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x4BD1139: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==8190==    by 0x109E81: main (ct_rsa.c:289)
+==8190== 
+==8190== Conditional jump or move depends on uninitialised value(s)
+==8190==    at 0x4D49544: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x4BD1139: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==8190==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==8190==    by 0x109E81: main (ct_rsa.c:289)
+==8190== 
+==8190== 
+==8190== HEAP SUMMARY:
+==8190==     in use at exit: 4,861 bytes in 71 blocks
+==8190==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==8190== 
+==8190== For a detailed leak analysis, rerun with: --leak-check=full
+==8190== 
+==8190== Use --track-origins=yes to see where uninitialised values come from
+==8190== For lists of detected and suppressed errors, rerun with: -s
+==8190== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

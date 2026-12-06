@@ -58,6 +58,7 @@ use crate::asn1::p8_pkey::{PKCS8_pkey_set0, Pkcs8PrivKeyInfo};
 use crate::asn1::t_pkey::ASN1_buf_print;
 use crate::asn1::typ::i2d_ASN1_OCTET_STRING;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_get0, X509_ALGOR_set0};
+use crate::crypto_abi::{CRYPTO_memcmp, CRYPTO_memdup};
 use crate::ec::curve25519::{ossl_ed25519_sign, ossl_ed25519_verify, ossl_x25519};
 use crate::ec::curve448::{ossl_ed448_sign, ossl_ed448_verify, ossl_x448};
 use crate::ec::ecx_backend::{
@@ -90,7 +91,6 @@ use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_memcmp, CRYPTO_memdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, NID_undef, OBJ_nid2ln, OBJ_nid2obj, NID_ED25519, NID_ED448};
 use crate::runtime::owned_buf::OwnedBuf;
@@ -123,7 +123,7 @@ const ED448_SIGSIZE: usize = 114;
 /// be a function no landed path reaches. The name is named here rather than left as a silent gap.
 fn keylen(pkey: *const EvpPkey) -> usize {
     // SAFETY: `pkey` is live and its `ameth` is the method it was assigned with.
-    let id = unsafe { (*(*pkey).ameth).pkey_id };
+    let id = unsafe { (*(*pkey).ameth()).pkey_id };
     keylenid(id)
 }
 
@@ -153,7 +153,7 @@ unsafe extern "C" fn ecx_pub_encode(pk: *mut X509Pubkey, pkey: *const EvpPkey) -
     let ok = unsafe {
         X509_PUBKEY_set0_param(
             pk,
-            OBJ_nid2obj((*(*pkey).ameth).pkey_id),
+            OBJ_nid2obj((*(*pkey).ameth()).pkey_id),
             V_ASN1_UNDEF,
             ptr::null_mut(),
             penc,
@@ -195,7 +195,7 @@ unsafe extern "C" fn ecx_pub_decode(pkey: *mut EvpPkey, pubkey: *const X509Pubke
             palg,
             p,
             pklen,
-            (*(*pkey).ameth).pkey_id,
+            (*(*pkey).ameth()).pkey_id,
             KEY_OP_PUBLIC,
             ptr::null_mut(),
             ptr::null(),
@@ -203,7 +203,7 @@ unsafe extern "C" fn ecx_pub_decode(pkey: *mut EvpPkey, pubkey: *const X509Pubke
     };
     if !ecx.is_null() {
         // SAFETY: `pkey` is live and `ecx` is the key this call transfers to it.
-        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth).pkey_id, ecx.cast()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth()).pkey_id, ecx.cast()) };
         return 1;
     }
     0
@@ -254,7 +254,7 @@ unsafe extern "C" fn ecx_priv_decode_ex(
     let ecx = unsafe { crate::ec::ecx_backend::ossl_ecx_key_from_pkcs8(p8, libctx, propq) };
     if !ecx.is_null() {
         // SAFETY: `pkey` is live and `ecx` is the key this call transfers to it.
-        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth).pkey_id, ecx.cast()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth()).pkey_id, ecx.cast()) };
         return 1;
     }
     0
@@ -303,7 +303,7 @@ unsafe extern "C" fn ecx_priv_encode(p8: *mut Pkcs8PrivKeyInfo, pkey: *const Evp
     let ok = unsafe {
         PKCS8_pkey_set0(
             p8,
-            OBJ_nid2obj((*(*pkey).ameth).pkey_id),
+            OBJ_nid2obj((*(*pkey).ameth()).pkey_id),
             0,
             V_ASN1_UNDEF,
             ptr::null_mut(),
@@ -338,7 +338,7 @@ extern "C" fn ecx_size(pkey: *const EvpPkey) -> c_int {
 /// `pkey` is live.
 unsafe extern "C" fn ecx_bits(pkey: *const EvpPkey) -> c_int {
     // SAFETY: `pkey` is live per the contract.
-    let id = unsafe { (*(*pkey).ameth).pkey_id };
+    let id = unsafe { (*(*pkey).ameth()).pkey_id };
     if is25519(id) {
         X25519_BITS
     } else if isx448(id) {
@@ -354,7 +354,7 @@ unsafe extern "C" fn ecx_bits(pkey: *const EvpPkey) -> c_int {
 /// `pkey` is live.
 unsafe extern "C" fn ecx_security_bits(pkey: *const EvpPkey) -> c_int {
     // SAFETY: `pkey` is live per the contract.
-    let id = unsafe { (*(*pkey).ameth).pkey_id };
+    let id = unsafe { (*(*pkey).ameth()).pkey_id };
     if is25519(id) {
         X25519_SECURITY_BITS
     } else {
@@ -395,7 +395,7 @@ unsafe extern "C" fn ecx_key_print(
     // SAFETY: `pkey` is live per the contract.
     let ecxkey = unsafe { (*pkey).pkey.cast::<EcxKey>() };
     // SAFETY: `pkey` is live and its method's `pkey_id` names the long name.
-    let nm = OBJ_nid2ln(unsafe { (*(*pkey).ameth).pkey_id });
+    let nm = OBJ_nid2ln(unsafe { (*(*pkey).ameth()).pkey_id });
 
     if op == KEY_OP_PRIVATE {
         // SAFETY: `ecxkey` may be NULL; the check is the authority's.
@@ -525,7 +525,7 @@ unsafe extern "C" fn ecx_ctrl(
                     ptr::null(),
                     arg2.cast::<u8>(),
                     arg1 as c_int,
-                    (*(*pkey).ameth).pkey_id,
+                    (*(*pkey).ameth()).pkey_id,
                     KEY_OP_PUBLIC,
                     ptr::null_mut(),
                     ptr::null(),
@@ -533,7 +533,7 @@ unsafe extern "C" fn ecx_ctrl(
             };
             if !ecx.is_null() {
                 // SAFETY: `pkey` is live and `ecx` is the key this call transfers to it.
-                unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth).pkey_id, ecx.cast()) };
+                unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth()).pkey_id, ecx.cast()) };
                 return 1;
             }
             0
@@ -590,9 +590,9 @@ unsafe extern "C" fn ecx_set_priv_key(pkey: *mut EvpPkey, priv_: *const u8, len:
     let mut libctx: *mut c_void = ptr::null_mut();
 
     // SAFETY: `pkey` is live.
-    if !unsafe { (*pkey).keymgmt }.is_null() {
+    if !unsafe { (*pkey).keymgmt() }.is_null() {
         // SAFETY: `pkey` is live and its `keymgmt` is live.
-        libctx = unsafe { ossl_provider_libctx(EVP_KEYMGMT_get0_provider((*pkey).keymgmt)) };
+        libctx = unsafe { ossl_provider_libctx(EVP_KEYMGMT_get0_provider((*pkey).keymgmt())) };
     }
 
     // SAFETY: `priv_` is readable for `len` bytes; `libctx` is as computed.
@@ -601,7 +601,7 @@ unsafe extern "C" fn ecx_set_priv_key(pkey: *mut EvpPkey, priv_: *const u8, len:
             ptr::null(),
             priv_,
             len as c_int,
-            (*(*pkey).ameth).pkey_id,
+            (*(*pkey).ameth()).pkey_id,
             KEY_OP_PRIVATE,
             libctx,
             ptr::null(),
@@ -609,7 +609,7 @@ unsafe extern "C" fn ecx_set_priv_key(pkey: *mut EvpPkey, priv_: *const u8, len:
     };
     if !ecx.is_null() {
         // SAFETY: `pkey` is live and `ecx` is the key this call transfers to it.
-        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth).pkey_id, ecx.cast()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth()).pkey_id, ecx.cast()) };
         return 1;
     }
     0
@@ -624,9 +624,9 @@ unsafe extern "C" fn ecx_set_pub_key(pkey: *mut EvpPkey, pub_: *const u8, len: u
     let mut libctx: *mut c_void = ptr::null_mut();
 
     // SAFETY: `pkey` is live.
-    if !unsafe { (*pkey).keymgmt }.is_null() {
+    if !unsafe { (*pkey).keymgmt() }.is_null() {
         // SAFETY: `pkey` is live and its `keymgmt` is live.
-        libctx = unsafe { ossl_provider_libctx(EVP_KEYMGMT_get0_provider((*pkey).keymgmt)) };
+        libctx = unsafe { ossl_provider_libctx(EVP_KEYMGMT_get0_provider((*pkey).keymgmt())) };
     }
 
     // SAFETY: `pub_` is readable for `len` bytes; `libctx` is as computed.
@@ -635,7 +635,7 @@ unsafe extern "C" fn ecx_set_pub_key(pkey: *mut EvpPkey, pub_: *const u8, len: u
             ptr::null(),
             pub_,
             len as c_int,
-            (*(*pkey).ameth).pkey_id,
+            (*(*pkey).ameth()).pkey_id,
             KEY_OP_PUBLIC,
             libctx,
             ptr::null(),
@@ -643,7 +643,7 @@ unsafe extern "C" fn ecx_set_pub_key(pkey: *mut EvpPkey, pub_: *const u8, len: u
     };
     if !ecx.is_null() {
         // SAFETY: `pkey` is live and `ecx` is the key this call transfers to it.
-        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth).pkey_id, ecx.cast()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*pkey).ameth()).pkey_id, ecx.cast()) };
         return 1;
     }
     0
@@ -662,7 +662,7 @@ unsafe extern "C" fn ecx_get_priv_key(
     // SAFETY: `pkey` is live.
     let key = unsafe { (*pkey).pkey.cast::<EcxKey>() };
     // SAFETY: `pkey` is live and its method names the key length.
-    let klen = keylenid(unsafe { (*(*pkey).ameth).pkey_id });
+    let klen = keylenid(unsafe { (*(*pkey).ameth()).pkey_id });
 
     if priv_.is_null() {
         // SAFETY: `len` is writable per the contract.
@@ -696,7 +696,7 @@ unsafe extern "C" fn ecx_get_pub_key(
     // SAFETY: `pkey` is live.
     let key = unsafe { (*pkey).pkey.cast::<EcxKey>() };
     // SAFETY: `pkey` is live and its method names the key length.
-    let klen = keylenid(unsafe { (*(*pkey).ameth).pkey_id });
+    let klen = keylenid(unsafe { (*(*pkey).ameth()).pkey_id });
 
     if pub_.is_null() {
         // SAFETY: `len` is writable per the contract.
@@ -1273,7 +1273,7 @@ unsafe extern "C" fn pkey_ecx_keygen(ctx: *mut EvpPkeyCtx, pkey: *mut EvpPkey) -
             ptr::null(),
             ptr::null(),
             0,
-            (*(*ctx).pmeth).pkey_id,
+            (*(*ctx).pmeth()).pkey_id,
             KEY_OP_KEYGEN,
             ptr::null_mut(),
             ptr::null(),
@@ -1282,7 +1282,7 @@ unsafe extern "C" fn pkey_ecx_keygen(ctx: *mut EvpPkeyCtx, pkey: *mut EvpPkey) -
 
     if !ecx.is_null() {
         // SAFETY: `ctx`/`pkey` are live and `ecx` is the key this call transfers to `pkey`.
-        unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth).pkey_id, ecx.cast()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth()).pkey_id, ecx.cast()) };
         return 1;
     }
     0

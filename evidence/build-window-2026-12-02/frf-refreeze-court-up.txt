@@ -1,0 +1,13 @@
+openssl-rs-frf-court: collective container budget: 49239101440 bytes (host MemTotal)
+Unable to find image 'debian:trixie-slim' locally
+trixie-slim: Pulling from library/debian
+40748add9f4f: Pulling fs layer
+2bda7dcf7e60: Download complete
+40748add9f4f: Download complete
+40748add9f4f: Pull complete
+Digest: sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+Status: Downloaded newer image for debian:trixie-slim
+WARNING: Your kernel does not support memory swappiness capabilities or the cgroup is not mounted. Memory swappiness discarded.
+f7707bd4ea9300a530113a934a4a5085c306eb2b37f060067d8f285919c8d04a
+lstat /mnt/1tb_kingston: no such file or directory
+UP_EXIT=1

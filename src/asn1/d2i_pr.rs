@@ -119,7 +119,7 @@ pub unsafe extern "C" fn ossl_d2i_PrivateKey_legacy(
 
     ERR_set_mark();
     // SAFETY: `ret` is live and `EVP_PKEY_set_type` above succeeded, so its `ameth` is set.
-    let ameth = unsafe { (*ret).ameth };
+    let ameth = unsafe { (*ret).ameth() };
     // SAFETY: `ameth` is the key's own method table.
     let (old_priv_decode, priv_decode, priv_decode_ex) = unsafe {
         (

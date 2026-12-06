@@ -36,23 +36,29 @@
 use core::ffi::{c_char, c_int, c_ulong, c_void};
 use core::ptr;
 
-use crate::ffi::guard_ffi;
-use crate::runtime::bio::bss_file::BIO_s_file;
-use crate::runtime::bio::iolib::BIO_ctrl;
-use crate::runtime::bio::{BIO_free, BIO_new, Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
-use crate::runtime::err::raise_with;
-use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CRYPTO_EX_INDEX_X509_STORE_CTX};
-use crate::runtime::stack::{
+use crate::bio_leaf::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
+use crate::crypto_abi::CRYPTO_get_ex_new_index;
+use crate::crypto_abi::OSSL_STACK_OF_X509_free;
+use crate::crypto_abi::X509_NAME_cmp;
+use crate::crypto_abi::X509_free;
+use crate::crypto_abi::X509_get_subject_name;
+use crate::crypto_abi::X509_up_ref;
+use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
+use crate::crypto_abi::{BIO_free, BIO_new};
+use crate::crypto_abi::{OPENSSL_DIR_end, OPENSSL_DIR_read, X509_NAME_dup, X509_NAME_free};
+use crate::crypto_abi::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num,
-    OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack,
+    OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
 };
+use crate::dir_leaf::OpenSslDirCtx;
+use crate::err_shim::raise_with;
+use crate::evp_leaf::OpenSslStack;
+use crate::evp_leaf::CRYPTO_EX_INDEX_X509_STORE_CTX;
+use crate::ffi_guard::guard_ffi;
+
 use crate::ssl::ssl_lib::{SSL_is_quic, Ssl, SslCtx};
-use crate::x509::t_x509::OSSL_STACK_OF_X509_free;
-use crate::x509::x509_cmp::{X509_NAME_cmp, X509_get_subject_name};
-use crate::x509::x509_set::X509_up_ref;
-use crate::x509::x_name::{X509Name, X509_NAME_dup, X509_NAME_free};
-use crate::x509::x_x509::{X509_free, X509};
+use crate::x509_leaf::X509Name;
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_cert.c".as_ptr();
@@ -434,7 +440,7 @@ unsafe fn add_file_cert_subjects_to_stack(stack: *mut OpenSslStack, file: *const
     loop {
         let mut x: *mut X509 = ptr::null_mut();
         // SAFETY: `in_` is a live readable BIO.
-        if unsafe { crate::pem::pem_x509::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
+        if unsafe { crate::crypto_abi::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
             .is_null()
         {
             break;
@@ -519,10 +525,8 @@ pub unsafe extern "C" fn SSL_load_client_CA_file_ex(
         loop {
             let mut x: *mut X509 = ptr::null_mut();
             // SAFETY: `in_` is a live readable BIO.
-            if unsafe {
-                crate::pem::pem_x509::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut())
-            }
-            .is_null()
+            if unsafe { crate::crypto_abi::PEM_read_bio_X509(in_, &mut x, None, ptr::null_mut()) }
+                .is_null()
             {
                 break;
             }
@@ -583,7 +587,7 @@ pub unsafe extern "C" fn SSL_load_client_CA_file_ex(
         unsafe { BIO_free(in_) };
         if !ret.is_null() {
             // Thread-local error state.
-            crate::runtime::err::ERR_clear_error();
+            crate::crypto_abi::ERR_clear_error();
         }
         ret
     })
@@ -722,12 +726,12 @@ pub unsafe extern "C" fn SSL_add_store_cert_subjects_to_stack(
 /// # Safety
 /// `stack` a live stack; `uri` NUL-terminated.
 unsafe fn add_uris_recursive(stack: *mut OpenSslStack, uri: *const c_char, depth: c_int) -> c_int {
-    use crate::store::store_lib::{
+    use crate::crypto_abi::{
         OSSL_STORE_INFO_free, OSSL_STORE_INFO_get0_CERT, OSSL_STORE_INFO_get0_NAME,
         OSSL_STORE_INFO_get_type, OSSL_STORE_close, OSSL_STORE_eof, OSSL_STORE_error,
         OSSL_STORE_load, OSSL_STORE_open,
     };
-    use crate::store::{OSSL_STORE_INFO_CERT, OSSL_STORE_INFO_NAME};
+    use crate::store_leaf::{OSSL_STORE_INFO_CERT, OSSL_STORE_INFO_NAME};
 
     // SAFETY: `OSSL_STORE_open` builds a context from the caller's URI and NULL callbacks.
     let ctx = unsafe { OSSL_STORE_open(uri, ptr::null(), ptr::null_mut(), None, ptr::null_mut()) };
@@ -778,7 +782,7 @@ unsafe fn add_uris_recursive(stack: *mut OpenSslStack, uri: *const c_char, depth
             OSSL_STORE_INFO_free(info);
         }
         if ok != 0 {
-            crate::runtime::err::ERR_clear_error();
+            crate::crypto_abi::ERR_clear_error();
         }
         OSSL_STORE_close(ctx);
     }
@@ -818,19 +822,19 @@ const SSL_AGOST12: c_ulong = 0x0008_0000;
 /// `ssl_cert_info[]` — `ssl_cert_table.h`, in `SSL_PKEY_*` order.
 pub(crate) static SSL_CERT_INFO: [SslCertLookup; 9] = [
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_RSA,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_RSA,
         amask: SSL_ARSA,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_RSA_PSS,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_RSA_PSS,
         amask: SSL_ARSA,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_DSA,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_DSA,
         amask: SSL_ADSS,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_EC,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_EC,
         amask: SSL_AECDSA,
     },
     SslCertLookup {
@@ -846,11 +850,11 @@ pub(crate) static SSL_CERT_INFO: [SslCertLookup; 9] = [
         amask: SSL_AGOST12,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_ED25519,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_ED25519,
         amask: SSL_AECDSA,
     },
     SslCertLookup {
-        pkey_nid: crate::evp::pkey_ctx::EVP_PKEY_ED448,
+        pkey_nid: crate::evp_leaf::EVP_PKEY_ED448,
         amask: SSL_AECDSA,
     },
 ];
@@ -861,7 +865,7 @@ pub(crate) static SSL_CERT_INFO: [SslCertLookup; 9] = [
 /// # Safety
 /// `pk` must be a live key; `pidx` NULL or writable; `ctx` a live context.
 pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
-    pk: *const crate::evp::pkey::EvpPkey,
+    pk: *const crate::evp_leaf::EvpPkey,
     pidx: *mut usize,
     _ctx: *mut SslCtx,
 ) -> *const SslCertLookup {
@@ -871,8 +875,8 @@ pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
     // SAFETY: `pk` is live per the contract.
     unsafe {
         for (i, tmp_lu) in SSL_CERT_INFO.iter().enumerate() {
-            let sn = crate::runtime::obj::OBJ_nid2sn(tmp_lu.pkey_nid);
-            let ln = crate::runtime::obj::OBJ_nid2ln(tmp_lu.pkey_nid);
+            let sn = crate::crypto_abi::OBJ_nid2sn(tmp_lu.pkey_nid);
+            let ln = crate::crypto_abi::OBJ_nid2ln(tmp_lu.pkey_nid);
             // The authority compares through `EVP_PKEY_is_a` alone. This crate's
             // `evp_pkey_name2type` (Phase 8) answers `NID_undef` for the two provider names
             // (`"rsaEncryption"`, `"rsassaPss"`) on a *legacy* key, so a legacy RSA key produced by
@@ -880,10 +884,10 @@ pub(crate) unsafe fn ssl_cert_lookup_by_pkey(
             // (and its base id) is compared as a fallback, which is observationally the same
             // table row for every classic type. This is the crate's Phase 8 divergence, recorded
             // here rather than hidden.
-            let id = crate::evp::pkey::EVP_PKEY_get_id(pk) as u32;
-            let base = crate::evp::pkey::EVP_PKEY_get_base_id(pk) as u32;
-            if crate::evp::pkey::EVP_PKEY_is_a(pk, sn) != 0
-                || crate::evp::pkey::EVP_PKEY_is_a(pk, ln) != 0
+            let id = crate::crypto_abi::EVP_PKEY_get_id(pk) as u32;
+            let base = crate::crypto_abi::EVP_PKEY_get_base_id(pk) as u32;
+            if crate::crypto_abi::EVP_PKEY_is_a(pk, sn) != 0
+                || crate::crypto_abi::EVP_PKEY_is_a(pk, ln) != 0
                 || id == tmp_lu.pkey_nid as u32
                 || base == tmp_lu.pkey_nid as u32
             {
@@ -959,12 +963,12 @@ const SSL_R_CA_KEY_TOO_SMALL: c_int = 397;
 /// `s`/`ctx` as the authority; `x` a live certificate.
 unsafe fn ssl_security_cert_key(s: *mut Ssl, ctx: *mut SslCtx, x: *mut X509, op: c_int) -> c_int {
     // SAFETY: `x` is live per the contract.
-    let pkey = unsafe { crate::x509::x509_cmp::X509_get0_pubkey(x) };
+    let pkey = unsafe { crate::crypto_abi::X509_get0_pubkey(x) };
     let secbits = if pkey.is_null() {
         -1
     } else {
         // SAFETY: `pkey` is live.
-        unsafe { crate::evp::pkey::EVP_PKEY_get_security_bits(pkey) }
+        unsafe { crate::crypto_abi::EVP_PKEY_get_security_bits(pkey) }
     };
     if !s.is_null() {
         // SAFETY: `s` is live.
@@ -1135,16 +1139,16 @@ pub(crate) unsafe fn ssl_cert_add1_chain_cert(
 pub(crate) unsafe fn ssl_verify_cert_chain(s: *mut Ssl, sk: *mut OpenSslStack) -> c_int {
     use core::ffi::c_long;
 
-    use crate::ssl::ssl_lib::SSL_get_security_level;
-    use crate::x509::x509_vfy::{
+    use crate::crypto_abi::{
         X509_STORE_CTX_free, X509_STORE_CTX_get0_chain, X509_STORE_CTX_get0_param,
         X509_STORE_CTX_get1_chain, X509_STORE_CTX_get_error, X509_STORE_CTX_init,
         X509_STORE_CTX_new_ex, X509_STORE_CTX_set_default, X509_STORE_CTX_set_ex_data,
         X509_STORE_CTX_set_verify_cb, X509_verify_cert,
     };
-    use crate::x509::x509_vpm::{
+    use crate::crypto_abi::{
         X509_VERIFY_PARAM_move_peername, X509_VERIFY_PARAM_set1, X509_VERIFY_PARAM_set_auth_level,
     };
+    use crate::ssl::ssl_lib::SSL_get_security_level;
 
     // `if ((sk == NULL || sk_X509_num(sk) == 0) && rpk == NULL) return 0;` — `:440-441`.
     // SAFETY: `sk` is non-NULL when the right operand runs, and the stack call is total.
@@ -1261,26 +1265,25 @@ mod app_verify_callback_tests {
     use core::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 
     use super::*;
-    use crate::asn1::layout::MBSTRING_UTF8;
-    use crate::asn1::prim::ASN1_INTEGER_set;
-    use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::asn1_leaf::MBSTRING_UTF8;
+    use crate::crypto_abi::ASN1_INTEGER_set;
+    use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_STORE_add_cert;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_new;
+    use crate::crypto_abi::X509_sign;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+    use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{X509_STORE_CTX_get_error, X509_STORE_CTX_set_error};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
+    };
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_cert_verify_callback, SSL_free,
         SSL_get_verify_result, SSL_new,
     };
-    use crate::x509::x509_lu::X509_STORE_add_cert;
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::{
-        X509_STORE_CTX_get_error, X509_STORE_CTX_set_error, X509_gmtime_adj,
-    };
-    use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
-    use crate::x509::x_x509::X509_new;
 
     /// `X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY` — `include/openssl/x509_vfy.h.in:235`.
     const X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY: c_int = 20;

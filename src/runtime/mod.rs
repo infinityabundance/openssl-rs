@@ -44,21 +44,34 @@ pub mod defaults;
 pub mod dir;
 pub mod dso_shared;
 pub mod err;
+// SPLIT-SINGLE-OWNER-ARCHIVE, increment 0. `err_state` is the
+// `crypto/err/err_save.c` unit: it implements only the `OSSL_ERR_STATE_*` entry
+// points and no other module references it (`ErrState` itself lives in `err`).
+// It therefore belongs to the crypto artifact, so the SSL-artifact build
+// excludes it; the monolithic default build and the crypto-artifact build
+// (`ossl_rs_artifact_crypto`) compile it. This is a structural partition only —
+// no second DSO is built here. See
+// `forensics/rt-split/SPLIT-OWNER-INCREMENT-0.md`.
+#[cfg(not(ossl_rs_artifact_ssl))]
 pub mod err_state;
 pub mod ex_data;
-// Ownership of a foreign `*_new` object the caller's own `*_free` releases. Shared by
-// the two `ssl/statem` modules; distinct from `bio::owned::OwnedCtx` (allocator seam).
-pub(crate) mod foreign;
+// Ownership of a foreign `*_new` object the caller's own `*_free` releases now
+// lives in the shared `foreign_leaf`; the two `ssl/statem` modules import it
+// directly, so the crypto-side `runtime::foreign` path no longer has a user.
 pub mod getenv;
 pub mod init;
 pub mod lhash;
 pub mod mem;
 // The static-lifetime allocator coordinate a safe owner constructor accepts.
 // Keeping the pointer in this one type makes a temporary C-string pointer
-// inexpressible through the safe constructors.
-pub(crate) mod mem_coords;
-// The one shared validated handle over an object-owned C-string member buffer.
-pub(crate) mod member_slot;
+// inexpressible through the safe constructors. The type lives in the shared
+// leaf `crate::mem_coords` (no state, compiled into both artifacts); this
+// re-export preserves `crate::runtime::mem_coords` for the crypto tree.
+pub(crate) use crate::mem_coords;
+// The shared validated handle over an object-owned C-string member buffer. It
+// lives in the shared leaf `crate::member_slot` (no state, both artifacts); this
+// re-export preserves `crate::runtime::member_slot` for the crypto tree.
+pub(crate) use crate::member_slot;
 // Test-only exhaustive lifecycle model for the member-buffer slots (OB-4).
 #[cfg(test)]
 pub(crate) mod member_slot_model;
@@ -102,3 +115,29 @@ pub mod threads_common;
 pub mod time;
 pub mod trace;
 pub mod uid;
+
+// Regression guard for the `err_state` artifact partition. The gate on the
+// declaration cannot be expressed as a Rust type, so it is pinned in the source
+// text exactly as `ssl::legacy_error_partition_tests` pins the SSL-side gate.
+// The module has no in-crate dependents, so excluding it from the SSL artifact
+// changes no other module's compilation.
+#[cfg(all(test, not(ossl_rs_artifact_ssl)))]
+mod err_state_partition_tests {
+    /// The crypto-artifact and monolithic builds compile the module and expose
+    /// the authority's `ERR_STATE *OSSL_ERR_STATE_new(void)`.
+    #[test]
+    fn err_state_module_is_compiled_outside_the_ssl_artifact() {
+        let _ = crate::runtime::err_state::OSSL_ERR_STATE_new
+            as extern "C" fn() -> *mut crate::runtime::err::ErrState;
+    }
+
+    /// The declaration carries the crypto-artifact ownership gate.
+    #[test]
+    fn err_state_declaration_is_gated_to_the_non_ssl_artifacts() {
+        let runtime_mod = include_str!("mod.rs");
+        assert!(
+            runtime_mod.contains("#[cfg(not(ossl_rs_artifact_ssl))]\npub mod err_state;"),
+            "err_state must be owned by the crypto artifact"
+        );
+    }
+}

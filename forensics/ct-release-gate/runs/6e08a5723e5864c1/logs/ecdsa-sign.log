@@ -1,0 +1,61 @@
+==32615== Memcheck, a memory error detector
+==32615== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32615== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32615== Command: /work/court/tmp/witness-scratch-final/bin/ecdsa_ct ecdsa
+==32615== Parent PID: 32567
+==32615== 
+==32615== Conditional jump or move depends on uninitialised value(s)
+==32615==    at 0x49B4676: openssl_rs::bn::bignum::from_bytes (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x49FB2AB: BN_bin2bn (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5DB9E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A84373: ossl_ecdsa_simple_sign_sig (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32615==    by 0x109574: main (ecdsa_ct.c:174)
+==32615== 
+==32615== Conditional jump or move depends on uninitialised value(s)
+==32615==    at 0x4A5C596: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4CBC5BF: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5E6D8: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5DCBA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A84373: ossl_ecdsa_simple_sign_sig (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32615==    by 0x109574: main (ecdsa_ct.c:174)
+==32615== 
+==32615== Conditional jump or move depends on uninitialised value(s)
+==32615==    at 0x4A5E729: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5DCBA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A84373: ossl_ecdsa_simple_sign_sig (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32615==    by 0x109574: main (ecdsa_ct.c:174)
+==32615== 
+==32615== Conditional jump or move depends on uninitialised value(s)
+==32615==    at 0x4CBC887: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5E73F: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5DCBA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A84373: ossl_ecdsa_simple_sign_sig (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32615==    by 0x109574: main (ecdsa_ct.c:174)
+==32615== 
+==32615== Conditional jump or move depends on uninitialised value(s)
+==32615==    at 0x4A5E790: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A5DCBA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A84373: ossl_ecdsa_simple_sign_sig (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32615==    by 0x109574: main (ecdsa_ct.c:174)
+==32615== 
+==32615== Conditional jump or move depends on uninitialised value(s)
+==32615==    at 0x4A5E0A9: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x4A84373: ossl_ecdsa_simple_sign_sig (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==32615==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==32615==    by 0x109574: main (ecdsa_ct.c:174)
+==32615== 
+==32615== 
+==32615== HEAP SUMMARY:
+==32615==     in use at exit: 258,986 bytes in 3,002 blocks
+==32615==   total heap usage: 24,299 allocs, 21,297 frees, 1,108,578 bytes allocated
+==32615== 
+==32615== For a detailed leak analysis, rerun with: --leak-check=full
+==32615== 
+==32615== Use --track-origins=yes to see where uninitialised values come from
+==32615== For lists of detected and suppressed errors, rerun with: -s
+==32615== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

@@ -32,6 +32,7 @@ use core::ptr;
 
 use crate::asn1::items::ASN1_NULL_it;
 use crate::asn1::typ::ASN1_NULL_new;
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::ct::ct_oct::{d2i_SCT_LIST, i2d_SCT_LIST};
 use crate::ct::ct_prn::SCT_LIST_print;
 use crate::ct::ct_sct::{
@@ -39,7 +40,6 @@ use crate::ct::ct_sct::{
     SCT_SOURCE_X509V3_EXTENSION,
 };
 use crate::runtime::bio::Bio;
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::obj::{NID_ct_cert_scts, NID_ct_precert_poison, NID_ct_precert_scts};
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value, OpenSslStack};
 use crate::x509::v3_lib::{

@@ -262,7 +262,7 @@ mod tests {
             assert!(!text.is_null());
             let seen = core::ffi::CStr::from_ptr(text).to_bytes();
             assert_eq!(seen, value, "i2s answers the stored bytes");
-            crate::runtime::mem::CRYPTO_free(text.cast(), core::ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(text.cast(), core::ptr::null(), 0);
 
             let back = s2i(row, core::ptr::null_mut(), c"example.test".as_ptr());
             assert!(!back.is_null(), "s2i answers a fresh ASN1 string");

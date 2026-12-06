@@ -10,7 +10,7 @@ same figure regenerates in all three, so none can drift from the derivation.
 ## The honest accounting
 
 Of the **1000 counted families**, only **307 have an admitted pristine-source recipe** in this
-venue, and **697 have none** (`no-admitted-recipe`); **819 of the 1000** are `DROP_IN_NOT_APPLICABLE`, so the drop-in measurement reaches a small measured surface of **181 measurable families**. The **mechanically-shared**
+venue, and **697 have none** (`no-admitted-recipe`); **774 of the 1000** are `DROP_IN_NOT_APPLICABLE`, so the drop-in measurement reaches a small measured surface of **226 measurable families**. The **mechanically-shared**
 blockers — the classes where one fix unlocks several families — are the recipe-backed
 failures, not the breadth of recipe admission. This is a measurement of a *selected*
 population, not a rate over all downstream software.
@@ -19,22 +19,22 @@ population, not a rate over all downstream software.
 
 Every counted family is placed in exactly one blocker class by its deepest blocker,
 derived from the committed run rows (never typed). The partition covers the counted
-families exactly once, and its content hash is `412df51ec22538e27c1efd8ba40d69878d602d7c000386a3d6e76af324247e29`.
+families exactly once, and its content hash is `2dc9df04e4306c087bb7cf3926f29859d92bae4c9f8896c7e6df30eea3c5e01f`.
 
 | blocker class | families | share of the counted population |
 |---|---|---|
 | `no-admitted-recipe` | 697 | 697/1000 (69.7%) |
-| `none` | 164 | 164/1000 (16.4%) |
-| `authority-baseline-limited` | 90 | 90/1000 (9.0%) |
-| `candidate-configure-failure` | 28 | 28/1000 (2.8%) |
-| `no-fixture` | 9 | 9/1000 (0.9%) |
+| `none` | 203 | 203/1000 (20.3%) |
+| `candidate-configure-failure` | 43 | 43/1000 (4.3%) |
+| `authority-baseline-limited` | 31 | 31/1000 (3.1%) |
+| `no-fixture` | 12 | 12/1000 (1.2%) |
 | `candidate-load-failure` | 4 | 4/1000 (0.4%) |
+| `candidate-functional-failure` | 3 | 3/1000 (0.3%) |
 | `candidate-link-failure` | 3 | 3/1000 (0.3%) |
-| `candidate-functional-failure` | 2 | 2/1000 (0.2%) |
-| `candidate-runtime-failure` | 2 | 2/1000 (0.2%) |
+| `candidate-runtime-failure` | 3 | 3/1000 (0.3%) |
 | `recipe-build-system-unsupported` | 1 | 1/1000 (0.1%) |
 
-**836 of the 1000 counted families are blocked; 164 reached `DROP_IN_PASS`.**
+**797 of the 1000 counted families are blocked; 203 reached `DROP_IN_PASS`.**
 
 ## The ranked shared blockers
 
@@ -48,13 +48,13 @@ leverage 1.
 | rank | blocker class | blocked families | mover potential | to-pass potential | fixability | per-fix leverage | fix mechanism |
 |---|---|---|---|---|---|---|---|
 | 1 | `no-admitted-recipe` | 697 | 697 (structural-upper-bound) | 0 | `recipe-admission` | 1.0 | admit a pristine-source build recipe for the family |
-| 2 | `authority-baseline-limited` | 90 | 90 (measured) | 90 | `authority-limited` | 90.0 | raise the authority baseline (the authority itself could not go higher) |
-| 3 | `candidate-configure-failure` | 28 | 28 (measured) | 28 | `candidate-fix` | 28.0 | fix the candidate so the family configures |
-| 4 | `no-fixture` | 9 | 9 (measured) | 9 | `fixture-addition` | 1.0 | add the missing deterministic workload or fixture the venue does not pose |
+| 2 | `candidate-configure-failure` | 43 | 43 (measured) | 43 | `candidate-fix` | 43.0 | fix the candidate so the family configures |
+| 3 | `authority-baseline-limited` | 31 | 31 (measured) | 31 | `authority-limited` | 31.0 | raise the authority baseline (the authority itself could not go higher) |
+| 4 | `no-fixture` | 12 | 12 (measured) | 12 | `fixture-addition` | 1.0 | add the missing deterministic workload or fixture the venue does not pose |
 | 5 | `candidate-load-failure` | 4 | 4 (measured) | 4 | `candidate-fix` | 4.0 | fix the candidate so the family loads |
-| 6 | `candidate-link-failure` | 3 | 3 (measured) | 3 | `candidate-fix` | 3.0 | fix the candidate so the family links |
-| 7 | `candidate-functional-failure` | 2 | 2 (measured) | 2 | `candidate-fix` | 2.0 | fix the candidate so the family behaves |
-| 8 | `candidate-runtime-failure` | 2 | 2 (measured) | 2 | `candidate-fix` | 2.0 | fix the candidate so the family runs |
+| 6 | `candidate-functional-failure` | 3 | 3 (measured) | 3 | `candidate-fix` | 3.0 | fix the candidate so the family behaves |
+| 7 | `candidate-link-failure` | 3 | 3 (measured) | 3 | `candidate-fix` | 3.0 | fix the candidate so the family links |
+| 8 | `candidate-runtime-failure` | 3 | 3 (measured) | 3 | `candidate-fix` | 3.0 | fix the candidate so the family runs |
 | 9 | `recipe-build-system-unsupported` | 1 | 1 (measured) | 1 | `recipe-build-system` | 1.0 | teach the recipe the project's actual build system (the source tree carries no runnable `./configure`) |
 
 **A shared blocker** is a class with two or more counted families. There are 8 of them; the rest are single-family classes.
@@ -63,32 +63,34 @@ leverage 1.
 
 * `no-admitted-recipe` — no admitted pristine-source recipe is recorded for this family in this venue, so the run is not attempted and manufactures no source URL
   * fixability `recipe-admission`, 697 distinct mechanism(s), per-fix leverage 1.0: admit a pristine-source build recipe for the family
-* `authority-baseline-limited` — the authority itself stopped here, so the candidate is not the blocker
-  * fixability `authority-limited`, 1 distinct mechanism(s), per-fix leverage 90.0: raise the authority baseline (the authority itself could not go higher)
 * `candidate-configure-failure` — the candidate fails configure at a level the authority reached
-  * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 28.0: fix the candidate so the family configures
+  * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 43.0: fix the candidate so the family configures
   * mechanisms: `fix-candidate:candidate-configure-failure`
-  * families: family:apk-tools, family:atheme-services, family:canl-c, family:canl-c-examples, family:dmg2img, family:epic4, family:ftp-ssl, family:ftpd-ssl, family:imapproxy, family:imx-code-signing-tool, family:ipmiutil, family:kannel, family:kore, family:krb5-k5tls, family:lcmaps-plugins-verify-proxy, family:libcrypt-ssleay-perl, family:libcxxtools10, family:libdkim1d, family:nagios-plugins-ldap, family:nzbget, family:openfortivpn, family:perdition, family:perl-crypt-ssleay, family:sqlcipher, family:vboot-utils, family:weex, family:yafc, family:yapet
+  * families: family:apk-tools, family:apr-util, family:atheme-services, family:bibtexconv, family:canl-c, family:canl-c-examples, family:davix, family:dmg2img, family:epic4, family:eurephia, family:ftp-ssl, family:ftpd-ssl, family:imapproxy, family:imx-code-signing-tool, family:ipmiutil, family:kannel, family:kore, family:krb5-k5tls, family:lcmaps-plugins-verify-proxy, family:libaprutil1, family:libcrypt-ssleay-perl, family:libcxxtools10, family:libdigidoc-tools, family:libdigidoc2, family:libdkim1d, family:libfreefare0, family:monitoring-plugins, family:nagios-plugins-http, family:nagios-plugins-ldap, family:nagios-plugins-smtp, family:nagios-plugins-tcp, family:nmh, family:nzbget, family:openfortivpn, family:openiked, family:perdition, family:perl-crypt-ssleay, family:sqlcipher, family:stubby, family:vboot-utils, family:weex, family:yafc, family:yapet
+* `authority-baseline-limited` — the authority itself stopped here, so the candidate is not the blocker
+  * fixability `authority-limited`, 1 distinct mechanism(s), per-fix leverage 31.0: raise the authority baseline (the authority itself could not go higher)
+  * mechanisms: `raise-authority-baseline`
+  * families: family:apache2-bin, family:apache2-http2, family:apache2-ssl, family:apache2-utils, family:dnsdist, family:dnsperf, family:dsniff, family:galera-3, family:galera-4, family:globus-gsi-cert-utils, family:httest, family:httpd, family:i2pd, family:ipmitool, family:jabberd2, family:megatools, family:nghttp2, family:ophcrack, family:partimage, family:pdns, family:pdns-recursor, family:python3-m2crypto, family:python3-scrypt, family:rspamd, family:sbsigntool, family:tcpflow, family:tpm2-tools, family:unbound, family:unbound-anchor, family:xar, family:xrdp
 * `no-fixture` — the family reached its baseline but the venue poses no deterministic local workload, so it is not driven to the functional level
-  * fixability `fixture-addition`, 9 distinct mechanism(s), per-fix leverage 1.0: add the missing deterministic workload or fixture the venue does not pose
-  * mechanisms: `add-fixture:family:bip`, `add-fixture:family:bruteforce-wallet`, `add-fixture:family:gsocket`, `add-fixture:family:gvpe`, `add-fixture:family:hopm`, `add-fixture:family:ike-scan`, `add-fixture:family:mosh`, `add-fixture:family:trousers`, `add-fixture:family:yadifa`
-  * families: family:bip, family:bruteforce-wallet, family:gsocket, family:gvpe, family:hopm, family:ike-scan, family:mosh, family:trousers, family:yadifa
+  * fixability `fixture-addition`, 12 distinct mechanism(s), per-fix leverage 1.0: add the missing deterministic workload or fixture the venue does not pose
+  * mechanisms: `add-fixture:family:bip`, `add-fixture:family:bruteforce-wallet`, `add-fixture:family:encfs`, `add-fixture:family:fastd`, `add-fixture:family:gsocket`, `add-fixture:family:gvpe`, `add-fixture:family:hopm`, `add-fixture:family:ike-scan`, `add-fixture:family:lastpass-cli`, `add-fixture:family:mosh`, `add-fixture:family:trousers`, `add-fixture:family:yadifa`
+  * families: family:bip, family:bruteforce-wallet, family:encfs, family:fastd, family:gsocket, family:gvpe, family:hopm, family:ike-scan, family:lastpass-cli, family:mosh, family:trousers, family:yadifa
 * `candidate-load-failure` — the candidate fails to load at a level the authority reached
   * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 4.0: fix the candidate so the family loads
   * mechanisms: `fix-candidate:candidate-load-failure`
   * families: family:afflib, family:afftools, family:libafflib0v5, family:medusa
+* `candidate-functional-failure` — the candidate fails to behave at a level the authority reached
+  * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 3.0: fix the candidate so the family behaves
+  * mechanisms: `fix-candidate:candidate-functional-failure`
+  * families: family:fdm, family:partclone, family:perl-net-dns-sec
 * `candidate-link-failure` — the candidate fails to link at a level the authority reached
   * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 3.0: fix the candidate so the family links
   * mechanisms: `fix-candidate:candidate-link-failure`
   * families: family:bind9, family:libewf, family:libfsapfs-utils
-* `candidate-functional-failure` — the candidate fails to behave at a level the authority reached
-  * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 2.0: fix the candidate so the family behaves
-  * mechanisms: `fix-candidate:candidate-functional-failure`
-  * families: family:fdm, family:perl-net-dns-sec
 * `candidate-runtime-failure` — the candidate fails at runtime at a level the authority reached
-  * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 2.0: fix the candidate so the family runs
+  * fixability `candidate-fix`, 1 distinct mechanism(s), per-fix leverage 3.0: fix the candidate so the family runs
   * mechanisms: `fix-candidate:candidate-runtime-failure`
-  * families: family:libshout, family:xilinx-bootgen
+  * families: family:libshout, family:openssh-server, family:xilinx-bootgen
 
 ## The funnel
 
@@ -103,14 +105,14 @@ above it, so the figure is visibly not a single monotone funnel.
 |---|---|---|---|
 | rung | counted | 1000 | 1000/1000 (100.0%) |
 | rung | with-admitted-recipe | 307 | 307/1000 (30.7%) |
-| rung | configured | 202 | 202/1000 (20.2%) |
-| rung | linked | 181 | 181/1000 (18.1%) |
-| rung | loaded | 162 | 162/1000 (16.2%) |
-| rung | runtime | 150 | 150/1000 (15.0%) |
-| rung | functional | 149 | 149/1000 (14.9%) |
-| verdict | drop-in-pass | 164 | 164/1000 (16.4%) |
+| rung | configured | 260 | 260/1000 (26.0%) |
+| rung | linked | 225 | 225/1000 (22.5%) |
+| rung | loaded | 202 | 202/1000 (20.2%) |
+| rung | runtime | 186 | 186/1000 (18.6%) |
+| rung | functional | 184 | 184/1000 (18.4%) |
+| verdict | drop-in-pass | 203 | 203/1000 (20.3%) |
 
-The material caveat this makes visible: of the 164 drop-in passes, 15 are at L4-linked with no admitted runtime workload for those families and 149 reach L5 or above.
+The material caveat this makes visible: of the 203 drop-in passes, 19 are at L4-linked with no admitted runtime workload for those families and 184 reach L5 or above.
 
 ## The recipe-less decomposition
 
@@ -121,7 +123,7 @@ their buildability:
 * **source ecosystem**: `crates` 4, `distro` 693
 * **direct/transitive linkage**: `direct` 697
 * **distro breadth**: 0 → 2, 1 → 459, 2 → 189, 3 → 47
-* **consensus source breadth**: 1 → 416, 2 → 206, 3 → 56, 4 → 19
+* **consensus source breadth**: 1 → 416, 2 → 207, 3 → 55, 4 → 19
 
 * criterion: the frozen universe's own signals, read from forensics/downstream/families.json and forensics/downstream/family-freeze.json: the source ecosystem and the direct/transitive linkage a family carries, its distro breadth (how many distro packages list it) and its consensus source breadth (how many frozen ranking sources selected it). No signal here is a claim about the family's buildability
 

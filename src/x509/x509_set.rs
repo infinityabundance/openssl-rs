@@ -84,26 +84,7 @@ use crate::x509::x_x509::X509;
 ///
 /// The authority's four members in order. `X509_SIG_INFO_get` reads them back and
 /// [`X509_SIG_INFO_set`] writes them; nothing else in the authority touches the type.
-#[repr(C)]
-pub struct X509SigInfo {
-    /// `int mdnid` — the message-digest NID, or `NID_undef`.
-    pub(crate) mdnid: c_int,
-    /// `int pknid` — the public-key-algorithm NID, or `NID_undef`.
-    pub(crate) pknid: c_int,
-    /// `int secbits` — the security strength in bits.
-    pub(crate) secbits: c_int,
-    /// `uint32_t flags` — the `X509_SIG_INFO_*` words; `X509_SIG_INFO_VALID` is the one
-    /// `X509_SIG_INFO_get`'s return value tests.
-    pub(crate) flags: u32,
-}
-
-const _: () = {
-    assert!(core::mem::size_of::<X509SigInfo>() == 16);
-    assert!(core::mem::offset_of!(X509SigInfo, mdnid) == 0);
-    assert!(core::mem::offset_of!(X509SigInfo, pknid) == 4);
-    assert!(core::mem::offset_of!(X509SigInfo, secbits) == 8);
-    assert!(core::mem::offset_of!(X509SigInfo, flags) == 12);
-};
+pub use crate::x509_leaf::X509SigInfo;
 
 /// `int X509_set_version(X509 *x, long version)` — `crypto/x509/x509_set.c:27-47`.
 ///
@@ -408,7 +389,7 @@ pub unsafe extern "C" fn ossl_x509_init_sig_info(x: *mut X509) -> c_int {
             &raw mut (*x).siginf,
             &raw const (*x).sig_alg,
             &raw const (*x).signature,
-            X509_PUBKEY_get0((*x).cert_info.key),
+            X509_PUBKEY_get0((*x).cert_info.key()),
         )
     }
 }
@@ -542,9 +523,13 @@ pub unsafe extern "C" fn X509_set_pubkey(x: *mut X509, pkey: *mut EvpPkey) -> c_
         return 0;
     }
     // SAFETY: `x` is live, so the `key` slot is its own; `pkey` is NULL or live per the contract.
-    if unsafe { X509_PUBKEY_set(&raw mut (*x).cert_info.key, pkey) } == 0 {
+    let mut key = unsafe { (*x).cert_info.key() };
+    // SAFETY: `key` is this frame's writable slot; `pkey` is NULL or live per the contract.
+    if unsafe { X509_PUBKEY_set(&raw mut key, pkey) } == 0 {
         return 0;
     }
+    // SAFETY: `x` is live and writable; `key` is the pointer `X509_PUBKEY_set` installed.
+    unsafe { (*x).cert_info.set_key(key) };
     // SAFETY: `x` is live and `enc.modified` is its own field.
     unsafe { (*x).cert_info.enc.modified = 1 };
     1
@@ -629,7 +614,7 @@ pub unsafe extern "C" fn X509_get_signature_type(x: *const X509) -> c_int {
 #[allow(non_snake_case)]
 pub unsafe extern "C" fn X509_get_X509_PUBKEY(x: *const X509) -> *mut X509Pubkey {
     // SAFETY: `x` is live per the contract; `cert_info.key` is its own field.
-    unsafe { (*x).cert_info.key }
+    unsafe { (*x).cert_info.key() }
 }
 
 /// `void X509_get0_uids(const X509 *x, const ASN1_BIT_STRING **piuid, const ASN1_BIT_STRING

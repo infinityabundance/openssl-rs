@@ -11,15 +11,16 @@
 //!
 //! * **The `top`-fixup BN family.** `ossl_ecdsa_simple_sign_sig` computes its signature through
 //!   `bn_to_mont_fixed_top`, `bn_mul_mont_fixed_top` and `bn_mod_add_fixed_top`
-//!   (`crypto/bn/bn_mont.c`, `crypto/bn/bn_mod.c`), which this crate models through the public
-//!   wrappers the authority itself puts around them — `BN_to_montgomery`, `BN_mod_mul_montgomery`
-//!   and `bn::arith::mod_add_reduced_ct`. The substitution is the one `src/rsa/ossl.rs:1652-1660`
-//!   already records for `rsa_ossl_mod_exp`, and the reason is the same: the fixed-top discipline
-//!   is a *representation* the crate's normalised `BIGNUM` does not have, not a different value.
-//!   Unlike `BN_mod_add`, the substitute requires both addends reduced, so the digest is reduced
-//!   into `[0, q)` before the add; the digest is public, so that reduction's control flow is
-//!   public (see the site comment), while the add itself is fixed-pattern over the order's
-//!   limb count.
+//!   (`crypto/bn/bn_mont.c`, `crypto/bn/bn_mod.c`). This crate models the fixed-top discipline
+//!   with the same representation-preserving helpers the RSA CRT path uses
+//!   (`bn::mont::to_montgomery_fixed_width`, `bn::mont::mod_mul_montgomery_fixed_width` and
+//!   `bn::arith::mod_add_reduced_ct_fixed`, stored through
+//!   `bn::bignum::store_consttime_fixed`), so every intermediate keeps the order's public word
+//!   count and only the final `BN_mod_mul_montgomery` normalises, exactly at the authority's
+//!   boundary. Unlike `BN_mod_add`, the fixed add requires both addends reduced, so the digest
+//!   is reduced into `[0, q)` before the add; the digest is public, so that reduction's control
+//!   flow is public (see the site comment), while the add itself is fixed-pattern over the
+//!   order's limb count.
 //! * **The DER codec.** `ossl_ecdsa_sign` and `ossl_ecdsa_verify` reach `ECDSA_size`,
 //!   `i2d_ECDSA_SIG` and `d2i_ECDSA_SIG`, all three of which are `crypto/ec/ec_asn1.c`'s — 8.8's
 //!   stratum, and outside the plan's closure. They are **imported from their eventual crate path**
@@ -43,13 +44,14 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_void};
 use core::ptr;
 
 use crate::asn1::owned::OwnedBlock;
-use crate::bn::arith::{mod_add_reduced_ct, BN_mod_mul, BN_nnmod, BN_rshift, BN_ucmp};
+use crate::bn::arith::{mod_add_reduced_ct_fixed, BN_mod_mul, BN_nnmod, BN_rshift, BN_ucmp};
 use crate::bn::bignum::{
-    ossl_bn_is_word_fixed_top, BN_bin2bn, BN_clear_free, BN_copy, BN_is_negative, BN_is_zero,
-    BN_new, BN_num_bits, BN_secure_new, BN_set_bit, BigNum,
+    as_mut, as_ref, magnitude, ossl_bn_is_word_fixed_top, store_consttime_fixed, BN_bin2bn,
+    BN_clear_free, BN_copy, BN_is_negative, BN_is_zero, BN_new, BN_num_bits, BN_secure_new,
+    BN_set_bit, BigNum,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
-use crate::bn::mont::{BN_mod_mul_montgomery, BN_to_montgomery};
+use crate::bn::mont::BN_mod_mul_montgomery;
 use crate::bn::rand::{ossl_bn_gen_dsa_nonce_fixed_top, ossl_bn_priv_rand_range_fixed_top};
 use crate::ec::asn1::{d2i_ECDSA_SIG, i2d_ECDSA_SIG, ECDSA_size};
 use crate::ec::ecdsa::{ECDSA_SIG_free, ECDSA_SIG_new, ECDSA_do_sign_ex, ECDSA_do_verify};
@@ -57,8 +59,8 @@ use crate::ec::key::{
     EC_KEY_can_sign, EC_KEY_get0_group, EC_KEY_get0_private_key, EC_KEY_get0_public_key,
 };
 use crate::ec::lib::{
-    ossl_ec_group_do_inverse_ord, EC_GROUP_get0_order, EC_POINT_free,
-    EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
+    ossl_ec_group_do_inverse_ord, ossl_ec_group_do_inverse_ord_fixed_top, EC_GROUP_get0_order,
+    EC_POINT_free, EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
 };
 use crate::ec::p256::fixed_base::TypedSetup;
 use crate::ec::{EcKey, EcPoint, EcdsaSig};
@@ -261,16 +263,12 @@ pub unsafe extern "C" fn ossl_ecdsa_sign(
 /// `ecdsa_sign_sig` is the simple body. Only then can the deterministic entry hand the typed nonce
 /// to [`sign_sig_impl`] directly and stay byte-for-byte equivalent to the `BIGNUM` re-entry.
 ///
-/// # Safety
-///
-/// `eckey` is NULL or a live key whose group and method pointers, when non-NULL, are live.
-unsafe fn sign_dispatch_is_default(eckey: *const EcKey) -> bool {
-    // SAFETY: the caller guarantees the pointers are NULL or live.
+/// `eckey` is a live key, borrowed for the call.
+fn sign_dispatch_is_default(eckey: &EcKey) -> bool {
+    // SAFETY: a live `EcKey`'s group and method pointers are NULL or live
+    // objects it references; every read below is guarded by a null check.
     unsafe {
-        if eckey.is_null() {
-            return false;
-        }
-        let key = &*eckey;
+        let key = eckey;
         if key.meth.is_null() {
             return false;
         }
@@ -347,7 +345,7 @@ pub unsafe extern "C" fn ossl_ecdsa_deterministic_sign(
         // simple signing body. A caller that installed a custom `EC_KEY_METHOD` or
         // a custom curve method expects the `BIGNUM` `(kinv, r)` contract, so the
         // slot stays NULL and `ecdsa_sign_setup` keeps the generic path.
-        let default_path = sign_dispatch_is_default(eckey);
+        let default_path = sign_dispatch_is_default(&*eckey);
         let mut typed_setup: Option<TypedSetup> = None;
         if ecdsa_sign_setup(
             eckey,
@@ -736,7 +734,7 @@ unsafe fn ecdsa_sign_setup(
          */
         if let Some(nonce) = typed_nonce.as_ref() {
             if let Some(r_typed) = nonce.r() {
-                if !crate::ec::smpl::declassify_coordinate_fixed(r, &r_typed.to_canonical()) {
+                if !crate::ec::smpl::declassify_coordinate_fixed(&mut *r, &r_typed.to_canonical()) {
                     // The published component's write. `r` was pre-grown with
                     // `BN_set_bit(r, order_bits)`, so this cannot allocate; a
                     // refusal is reported at the generic reduction's coordinate.
@@ -795,8 +793,24 @@ unsafe fn ecdsa_sign_setup(
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
         }
 
-        /* compute the inverse of k */
-        if ossl_ec_group_do_inverse_ord(group, k, k, ctx) == 0 {
+        /*
+         * Compute the inverse of k at the order's public limb count.
+         *
+         * `k⁻¹` is secret-derived and is read again by the signing arm's
+         * `s = s·k⁻¹` Montgomery product, whose `pad_to` copies `k⁻¹`'s stored
+         * limb count. The generic `ossl_ec_group_do_inverse_ord` leaves that
+         * count value-dependent (the Fermat ladder's normalising store), so the
+         * copy count would be a function of the nonce inverse. The fixed-store
+         * ladder variant stores at the modulus' public width instead, making the
+         * later read public geometry; the value is unchanged. This is the same
+         * per-call entry the SM2 signing equation (CT-SM2-PRODUCT-B) uses; the
+         * shared normalising entry kept for verify is untouched.
+         *
+         * `k` is this call's fresh, uniquely-owned scratch, so the in-place base
+         * staging the public-exponent arm performs is unobserved; it may alias
+         * `res` (it is passed as both here), which that arm's contract allows.
+         */
+        if ossl_ec_group_do_inverse_ord_fixed_top(group, k, k, ctx) == 0 {
             // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:238`, ERR_R_BN_LIB).
             raise_site(&err_sites::ECDSA_OSSL_238);
             return setup_err(ctx, ctx_in, k, r, x, tmp_point, ret);
@@ -1231,18 +1245,36 @@ unsafe fn sign_sig_impl(
                     }
                     /*
                      * With only one multiplicant being in Montgomery domain multiplication
-                     * yields real result without post-conversion. Also note that all operations
-                     * but last are performed with zero-padded vectors. Last operation,
-                     * BN_mod_mul_montgomery below, returns user-visible value with removed zero
-                     * padding.
+                     * yields real result without post-conversion. All operations but the
+                     * last are performed at the modulus' fixed word count; the last,
+                     * `BN_mod_mul_montgomery` below, normalises the user-visible value.
                      *
-                     * `bn_to_mont_fixed_top`/`bn_mul_mont_fixed_top`/`bn_mod_add_fixed_top` are
-                     * modelled by `BN_to_montgomery`/`BN_mod_mul_montgomery`/`mod_add_reduced_ct`;
-                     * see the module documentation. The fixed-pattern add writes `s` in place, so
-                     * it is handed the same object as its first operand.
+                     * `bn_to_mont_fixed_top`/`bn_mul_mont_fixed_top`/`bn_mod_add_fixed_top`
+                     * are modelled by the fixed-width helpers
+                     * (`to_montgomery_fixed_width`/`mod_mul_montgomery_fixed_width`/
+                     * `mod_add_reduced_ct_fixed`), each stored through
+                     * `store_consttime_fixed`, so the intermediate `s` keeps `order_words`
+                     * limbs with no value-dependent trim or length read between the secret
+                     * products. The fixed-pattern add writes `s` in place, so it is handed the
+                     * same object as its first operand.
                      */
-                    if BN_to_montgomery(s, (*ret).r, (*group).mont_data, ctx) == 0 {
+                    // SAFETY: `(*ret).r` is live and owned by this call; `group`'s Montgomery
+                    // context is live and unmutated on the signing path. The conversion reads
+                    // `r` only. A value wider than the modulus is the authority's own refusal
+                    // (`bn_mul_mont_fixed_top`'s `a->top + b->top > 2 * num` bound).
+                    let Some(r_mont) = crate::bn::mont::to_montgomery_fixed_width(
+                        (*group).mont_data,
+                        magnitude(as_ref((*ret).r)),
+                    ) else {
                         // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_362);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    };
+                    // SAFETY: `s` is live and uniquely owned here; the store writes the
+                    // fixed-width product into it. `order_words` is the public modulus width
+                    // the product was produced at.
+                    if !store_consttime_fixed(as_mut(s), r_mont, false, order_words) {
+                        // SAFETY: as above.
                         raise_site(&err_sites::ECDSA_OSSL_362);
                         return sign_sig_err(ret, ctx, m, kinv, ok);
                     }
@@ -1262,17 +1294,13 @@ unsafe fn sign_sig_impl(
                      * (which accepts it) and after the nonce setup on the
                      * internally drawn arm.
                      *
-                     * The crate's `BN_mod_mul_montgomery` normalises `s` on
-                     * write-back, so its `a` is not fixed-top and the product
-                     * bound cannot be recomputed there without reading a
-                     * nonce-derived length. The stored word count of the private
-                     * scalar is the same public-invalid representation class the
-                     * `adopts_scalar` shape test already branches on: no limb
-                     * value, no reduced magnitude and no nonce-derived length is
-                     * read, and every `d < order` has at most `num` words, so the
-                     * predicate is constant-false on the whole valid domain and
-                     * its taken arm is exactly the input class the authority
-                     * refuses (LEAKAGE-MODEL.md §3.11).
+                     * The stored word count of the private scalar is the same
+                     * public-invalid representation class the `adopts_scalar` shape
+                     * test already branches on: no limb value, no reduced magnitude
+                     * and no nonce-derived length is read, and every `d < order` has
+                     * at most `num` words, so the predicate is constant-false on the
+                     * whole valid domain and its taken arm is exactly the input class
+                     * the authority refuses (LEAKAGE-MODEL.md §3.11).
                      */
                     // SAFETY: `priv_key` is live; it came from
                     // `EC_KEY_get0_private_key` above and this call does not mutate it.
@@ -1282,16 +1310,28 @@ unsafe fn sign_sig_impl(
                         raise_site(&err_sites::ECDSA_OSSL_362);
                         return sign_sig_err(ret, ctx, m, kinv, ok);
                     }
-                    if BN_mod_mul_montgomery(s, s, priv_key, (*group).mont_data, ctx) == 0 {
+                    // SAFETY: `s` and `priv_key` are live; `s` is at the fixed width
+                    // `order_words` and both operands are below the order (the width check
+                    // above and the Montgomery product's range ensure it).
+                    let Some(product) = crate::bn::mont::mod_mul_montgomery_fixed_width(
+                        (*group).mont_data,
+                        magnitude(as_ref(s)),
+                        magnitude(as_ref(priv_key)),
+                    ) else {
                         // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:362`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_362);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    };
+                    if !store_consttime_fixed(as_mut(s), product, false, order_words) {
+                        // SAFETY: as above.
                         raise_site(&err_sites::ECDSA_OSSL_362);
                         return sign_sig_err(ret, ctx, m, kinv, ok);
                     }
                     // SAFETY: `s`, `m` and `order` are live objects this function owns and
-                    // `s` is uniquely owned here; `mod_add_reduced_ct` supports `r == a`, and
-                    // both addends are in `[0, order)` by the reduction above and by the
+                    // `s` is uniquely owned here; `mod_add_reduced_ct_fixed` supports `r == a`,
+                    // and both addends are in `[0, order)` by the reduction above and by the
                     // Montgomery product's range. `m` remains a read-only operand.
-                    if !mod_add_reduced_ct(s, s, m, order) {
+                    if !mod_add_reduced_ct_fixed(s, s, m, order) {
                         // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:366`, ERR_R_BN_LIB).
                         raise_site(&err_sites::ECDSA_OSSL_366);
                         return sign_sig_err(ret, ctx, m, kinv, ok);
@@ -1300,9 +1340,24 @@ unsafe fn sign_sig_impl(
                      * |s| can still be larger than modulus, because |m| can be. In such case we
                      * count on Montgomery reduction to tie it up.
                      */
-                    if BN_to_montgomery(s, s, (*group).mont_data, ctx) == 0
-                        || BN_mod_mul_montgomery(s, s, ckinv, (*group).mont_data, ctx) == 0
-                    {
+                    // SAFETY: `s` is live and uniquely owned; the fixed-width conversion
+                    // reads it and the store writes the product back at the same width.
+                    let Some(s_mont) = crate::bn::mont::to_montgomery_fixed_width(
+                        (*group).mont_data,
+                        magnitude(as_ref(s)),
+                    ) else {
+                        // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:375`, ERR_R_BN_LIB).
+                        raise_site(&err_sites::ECDSA_OSSL_375);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    };
+                    if !store_consttime_fixed(as_mut(s), s_mont, false, order_words) {
+                        // SAFETY: as above.
+                        raise_site(&err_sites::ECDSA_OSSL_375);
+                        return sign_sig_err(ret, ctx, m, kinv, ok);
+                    }
+                    // This is the authority's one normalising store on the chain: `s`
+                    // becomes the published signature component here.
+                    if BN_mod_mul_montgomery(s, s, ckinv, (*group).mont_data, ctx) == 0 {
                         // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:375`, ERR_R_BN_LIB).
                         raise_site(&err_sites::ECDSA_OSSL_375);
                         return sign_sig_err(ret, ctx, m, kinv, ok);
@@ -1618,12 +1673,15 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_verify_sig(
 mod tests {
     use super::*;
 
-    use crate::bn::arith::{BN_add, BN_add_word, BN_cmp, BN_mod_add, BN_mod_inverse, BN_sub_word};
+    use crate::bn::arith::{
+        mod_add_reduced_ct, BN_add, BN_add_word, BN_cmp, BN_mod_add, BN_mod_inverse, BN_sub_word,
+    };
     use crate::bn::bignum::{
         BN_abs_is_word, BN_bn2bin, BN_dup, BN_free, BN_get_flags, BN_get_word, BN_hex2bn,
         BN_is_negative, BN_is_one, BN_is_word, BN_set_flags, BN_set_negative, BN_set_word,
         BN_FLG_CONSTTIME, BN_FLG_SECURE,
     };
+    use crate::bn::mont::BN_to_montgomery;
     use crate::ec::asn1::i2d_ECDSA_SIG;
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::ecdsa::{
@@ -1633,8 +1691,9 @@ mod tests {
         EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
         EC_KEY_set_private_key, EC_KEY_set_public_key,
     };
-    use crate::ec::lib::EC_GROUP_free;
-    use crate::runtime::obj::NID_X9_62_prime256v1;
+    use crate::ec::kmeth::ECDH_compute_key;
+    use crate::ec::lib::{EC_GROUP_free, EC_POINT_cmp};
+    use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1, NID_secp521r1};
 
     /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
     ///
@@ -1686,7 +1745,15 @@ mod tests {
         }
     }
 
-    /// Taint the limb storage of a live `BIGNUM`'s magnitude.
+    /// Taint the limb storage **and the stored-length word** of a live `BIGNUM`'s
+    /// magnitude.
+    ///
+    /// The limbs alone are not enough: `normalise` derives the `Vec<Limb>` length from
+    /// the value, and a contents-only taint leaves that word defined, so a downstream
+    /// read of it (`BN_copy`'s copy length, `pad_to`, `memmove` sizes, `BN_num_bits`,
+    /// slice bounds) is invisible. Marking the length word undefined is what makes
+    /// those reads fire; this is the instrument fix recorded as
+    /// `CT-LENGTH-TAINT-INSTRUMENT`.
     ///
     /// # Safety
     ///
@@ -1694,11 +1761,43 @@ mod tests {
     /// and the operation the case measures.
     #[cfg(target_arch = "x86_64")]
     unsafe fn taint_magnitude(b: *const BigNum) {
+        // Diagnostic axis for attribution. The default taints both; `CTGRIND_TAINT`
+        // selects `limbs` or `length` alone so a reported context can be assigned to
+        // a value read or a stored-length read instead of assumed.
+        let mode = std::env::var("CTGRIND_TAINT").unwrap_or_default();
+        let taint_limbs = mode != "length";
+        let taint_length = mode != "limbs";
         // SAFETY: `b` is live per this helper's contract; only the initialised limbs
-        // are marked, never the spare capacity.
+        // are marked, never the spare capacity. The limbs are marked first while the
+        // length is still defined, then the stored-length word itself.
         unsafe {
             let d = &(*b).d;
-            valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+            if taint_limbs {
+                valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+            }
+            if taint_length {
+                valgrind_make_mem_undefined(component_len_word(b), core::mem::size_of::<usize>());
+            }
+        }
+    }
+
+    /// Inverse of [`taint_magnitude`]: mark a live `BIGNUM`'s limb storage and its
+    /// stored-length word defined again, so the harness' own comparison and teardown
+    /// do not branch on the taint.
+    ///
+    /// # Safety
+    ///
+    /// `b` is live and these are exactly the ranges `taint_magnitude` marked.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn untaint_magnitude(b: *const BigNum) {
+        unsafe {
+            // SAFETY: `b` is live, and these are exactly the two ranges
+            // `taint_magnitude` marked, so both are valid to redefine.
+            // The length word first, so the `d.len()` used for the limb range below is
+            // a defined read.
+            valgrind_make_mem_defined(component_len_word(b), core::mem::size_of::<usize>());
+            let d = &(*b).d;
+            valgrind_make_mem_defined(d.as_ptr() as *mut u8, d.len() * 8);
         }
     }
 
@@ -1942,6 +2041,16 @@ mod tests {
     /// A 48-byte digest, longer than the 32-byte order, so the truncation path runs.
     const CT_DIGEST_48: [u8; 48] = ct_bytes(0xa5, 29);
 
+    /// A fixed P-384 private scalar: 48 bytes, top byte `0x3f`, well below the
+    /// P-384 order. Used by the `CT-ECDSA-FIXEDTOP` cases, which must reach the
+    /// generic Montgomery arm (P-384 is not adopted by the typed P-256 path).
+    const CT_D384_CANONICAL: [u8; 48] = ct_bytes(0x3f, 37);
+
+    /// A fixed P-521 private scalar: 66 bytes, top byte `0x01`, second `0x42`, so the
+    /// value is below the P-521 order (`0x01ff…`) and reaches the generic Montgomery
+    /// ladder without the variable-time reduction fallback.
+    const CT_D521_CANONICAL: [u8; 66] = ct_bytes(0x01, 65);
+
     /// The fixed synthetic input population for the T12 ctgrind cases.
     ///
     /// Before this population the harnesses generated a fresh random EC key and (complete
@@ -1967,10 +2076,22 @@ mod tests {
     /// The returned key is owned by the caller, which frees it with `EC_KEY_free`.
     #[cfg(target_arch = "x86_64")]
     unsafe fn ctgrind_key(scalar: &[u8]) -> *mut EcKey {
+        // SAFETY: forwarded to `ctgrind_key_on`, with the same ownership contract.
+        unsafe { ctgrind_key_on(NID_X9_62_prime256v1, scalar) }
+    }
+
+    /// Build the key for one population entry on a **named** curve, with no DRBG
+    /// draw, exactly as [`ctgrind_key`] does for P-256.
+    ///
+    /// # Safety
+    ///
+    /// The returned key is owned by the caller, which frees it with `EC_KEY_free`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn ctgrind_key_on(curve_nid: c_int, scalar: &[u8]) -> *mut EcKey {
         // SAFETY: every object is created and released here; the returned key is the only
         // live value that escapes.
         unsafe {
-            let ec = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+            let ec = EC_KEY_new_by_curve_name(curve_nid);
             assert!(!ec.is_null(), "the P-256 key must allocate");
             let d = fixed_bn(scalar);
             assert!(!d.is_null(), "the fixed scalar must convert");
@@ -2820,7 +2941,10 @@ mod tests {
                 let typed_r_bn = BN_new();
                 assert!(!typed_r_bn.is_null());
                 assert!(
-                    crate::ec::smpl::declassify_coordinate(typed_r_bn, &r_typed.to_canonical()),
+                    crate::ec::smpl::declassify_coordinate(
+                        &mut *typed_r_bn,
+                        &r_typed.to_canonical()
+                    ),
                     "case {case}: the typed r must declassify"
                 );
                 assert_eq!(
@@ -4062,7 +4186,7 @@ mod tests {
             assert_eq!(EC_KEY_set_public_key(ec, public), 1);
             EC_POINT_free(public);
 
-            assert!(crate::ec::p256::fixed_base::admits(group));
+            assert!(crate::ec::p256::fixed_base::admits(group.as_ref()));
             assert!(crate::ec::p256::fixed_base::typed_nonce_admits(&*group));
 
             // A local copy of the method table with only `mul` set. `EcMethod`
@@ -4074,7 +4198,7 @@ mod tests {
             (*group_mut).meth = &patched as *const crate::ec::EcMethod;
 
             assert!(
-                crate::ec::p256::fixed_base::admits(group),
+                crate::ec::p256::fixed_base::admits(group.as_ref()),
                 "the ladder admission must be unchanged"
             );
             assert!(
@@ -4252,7 +4376,7 @@ mod tests {
                 let typed_bn = BN_new();
                 assert!(!typed_bn.is_null());
                 assert!(
-                    crate::ec::smpl::declassify_coordinate(typed_bn, &typed.to_canonical()),
+                    crate::ec::smpl::declassify_coordinate(&mut *typed_bn, &typed.to_canonical()),
                     "{name}: the typed residue must declassify"
                 );
 
@@ -4349,7 +4473,7 @@ mod tests {
                 let typed_bn = BN_new();
                 assert!(!typed_bn.is_null());
                 assert!(crate::ec::smpl::declassify_coordinate(
-                    typed_bn,
+                    &mut *typed_bn,
                     &typed_r.to_canonical()
                 ));
                 assert_eq!(
@@ -5345,6 +5469,503 @@ mod tests {
                 BN_clear_free(rp);
                 EC_KEY_free(ec);
             }
+        }
+    }
+
+    /// `CT-ECDSA-FIXEDTOP`: the caller-supplied-nonce arm of the generic ECDSA
+    /// sequence on **P-384**, with `d` and `k⁻¹` tainted.
+    ///
+    /// P-384 is not adopted by the typed P-256 kernels (`adopts_scalar` refuses a
+    /// six-limb scalar), so `ECDSA_do_sign_ex` with a supplied `(kinv, r)` reaches
+    /// `sign_sig_impl`'s generic Montgomery arm unchanged. The nonce setup runs
+    /// with an untainted key, so the run isolates the `r·d`, `+m`, `·k⁻¹` chain and
+    /// does not include the `k·G` ladder.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse
+    /// --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p384_sign_ex_taints_key_and_nonce_inverse() {
+        let dgst = CT_DIGEST_48;
+        let scalar = CT_D384_CANONICAL;
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = ctgrind_key_on(NID_secp384r1, &scalar);
+            let mut kinv: *mut BigNum = ptr::null_mut();
+            let mut rp: *mut BigNum = ptr::null_mut();
+            {
+                let _source =
+                    crate::rand::rand_lib::deterministic_test_source::arm(0xa5a5_2e2e_d4d4_0a0a);
+                assert_eq!(
+                    ECDSA_sign_setup(ec, ptr::null_mut(), &mut kinv, &mut rp),
+                    1,
+                    "the P-384 nonce draw succeeds"
+                );
+            }
+            assert!(!kinv.is_null() && !rp.is_null());
+
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+            taint_magnitude(kinv);
+
+            let sig = ECDSA_do_sign_ex(dgst.as_ptr(), dgst.len() as c_int, kinv, rp, ec);
+            assert!(
+                !sig.is_null(),
+                "the P-384 sign over tainted secrets must succeed"
+            );
+            {
+                let _public = declare_signature_public(&*sig);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "the declassified signature verifies against its key"
+                );
+            }
+
+            ECDSA_SIG_free(sig);
+            BN_clear_free(kinv);
+            BN_clear_free(rp);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// `CT-ECDSA-FIXEDTOP`: the complete-sign arm on **P-384**, with `d` tainted
+    /// and the nonce drawn from it through the deterministic test source, so both
+    /// `d` and `k` are undefined on the signing path.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p384_sign_taints_key_and_derived_nonce
+    /// --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p384_sign_taints_key_and_derived_nonce() {
+        let dgst = CT_DIGEST_48;
+        let scalar = CT_D384_CANONICAL;
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = ctgrind_key_on(NID_secp384r1, &scalar);
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+
+            let sig = {
+                let _source =
+                    crate::rand::rand_lib::deterministic_test_source::arm(0x5a5a_1f1f_c3c3_0909);
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
+            assert!(
+                !sig.is_null(),
+                "the P-384 sign over a tainted key must succeed"
+            );
+            {
+                let _public = declare_signature_public(&*sig);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "the declassified signature verifies against its key"
+                );
+            }
+
+            ECDSA_SIG_free(sig);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for the **generic Montgomery ladder**: a P-384 scalar
+    /// multiplication with the scalar tainted.
+    ///
+    /// The named P-384 group selects `EC_GFp_mont_method` (the authority's
+    /// `curve_list[]` has no P-384 constructor), so its `a`, `b` and coordinates
+    /// are Montgomery-encoded and the plain `ScalarLadderWorkspace` that serves
+    /// P-256 cannot serve it. The ladder is therefore
+    /// `ossl_ec_GFp_simple_ladder_step`, whose six modular additions per scalar
+    /// bit run on coordinates derived from the secret scalar.
+    ///
+    /// The reference point is computed first with a defined scalar, then the
+    /// scalar's magnitude is marked undefined and the multiplication repeated.
+    /// Both outputs are declassified before they are compared, so the assertions
+    /// cover correctness and do not themselves branch on the taint.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p384_scalar_mul_taints_scalar --nocapture`.
+    /// `CTGRIND_CONTROL=1` branches on a marked scalar limb (negative control).
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p384_scalar_mul_taints_scalar() {
+        // A 48-byte scalar with top byte 0x3f: canonical and well below the
+        // P-384 order.
+        let mut scalar = [0u8; 48];
+        for (i, slot) in scalar.iter_mut().enumerate() {
+            *slot = 0x20u8.wrapping_add((i as u8).wrapping_mul(13));
+        }
+        scalar[0] = 0x3f;
+
+        // SAFETY: every pointer below is this case's own object, null-checked, and
+        // every client request names a live range of that object.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp384r1);
+            assert!(!ec.is_null(), "the P-384 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            assert!(!d.is_null(), "the fixed scalar must convert");
+            let expected = EC_POINT_new(group);
+            let produced = EC_POINT_new(group);
+            assert!(!expected.is_null() && !produced.is_null());
+
+            assert_eq!(
+                EC_POINT_mul(group, expected, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the reference multiplication must succeed"
+            );
+
+            taint_magnitude(d);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: memcheck must flag this branch on a marked
+                // scalar limb.
+                let mut acc = 0u64;
+                for &limb in &(*d).d {
+                    if limb != 0 {
+                        acc = acc.wrapping_add(1);
+                    }
+                }
+                assert!(acc > 0);
+            }
+            assert_eq!(
+                EC_POINT_mul(group, produced, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the multiplication over a tainted scalar must succeed"
+            );
+
+            // Declassify the scalar and the produced point before comparing: both
+            // are this case's authorised outputs, and the comparison must not
+            // itself branch on the taint.
+            untaint_magnitude(d);
+            for b in [(*produced).x, (*produced).y, (*produced).z] {
+                if !b.is_null() {
+                    valgrind_make_mem_defined((*b).d.as_ptr() as *mut u8, (*b).d.len() * 8);
+                }
+            }
+            assert_eq!(
+                EC_POINT_cmp(group, produced, expected, ctx),
+                0,
+                "a tainted-scalar multiplication equals the defined reference"
+            );
+
+            EC_POINT_free(produced);
+            EC_POINT_free(expected);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for **P-384 ECDH**: the shared x-coordinate is the secret, and it
+    /// reaches both `ossl_ec_GFp_simple_ladder_post` and the affine export
+    /// (`EC_POINT_get_affine_coordinates`).
+    ///
+    /// The peer point is `peer_scalar * G`, computed with defined values and held
+    /// public; the owner's private scalar is marked undefined and the same peer
+    /// multiplication is repeated through `ECDH_compute_key`. The private key's
+    /// magnitude is the only tainted input, exactly as in the scalar-mul case, so
+    /// the copy contexts this run reports are the ones the shared secret actually
+    /// takes.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p384_ecdh_taints_private_scalar --nocapture`.
+    /// `CTGRIND_CONTROL=1` branches on a marked scalar limb (negative control).
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p384_ecdh_taints_private_scalar() {
+        // Two fixed scalars with top byte 0x3f / 0x2a: canonical and well below
+        // the P-384 order.
+        let mut scalar = [0u8; 48];
+        for (i, slot) in scalar.iter_mut().enumerate() {
+            *slot = 0x20u8.wrapping_add((i as u8).wrapping_mul(13));
+        }
+        scalar[0] = 0x3f;
+        let mut peer_scalar = [0u8; 48];
+        for (i, slot) in peer_scalar.iter_mut().enumerate() {
+            *slot = 0x40u8.wrapping_add((i as u8).wrapping_mul(7));
+        }
+        peer_scalar[0] = 0x2a;
+
+        // SAFETY: every pointer below is this case's own object, null-checked, and
+        // every client request names a live range of that object.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp384r1);
+            assert!(!ec.is_null(), "the P-384 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            let peer = fixed_bn(&peer_scalar);
+            assert!(!d.is_null() && !peer.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            // The owner's public point and the peer point, both computed with
+            // defined scalars.
+            let public = EC_POINT_new(group);
+            let peer_point = EC_POINT_new(group);
+            assert!(!public.is_null() && !peer_point.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the owner public point must compute"
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            assert_eq!(
+                EC_POINT_mul(group, peer_point, peer, ptr::null(), ptr::null(), ctx),
+                1,
+                "the peer point must compute"
+            );
+
+            // Reference secret with the private scalar still defined.
+            let mut expected = [0u8; 48];
+            assert_eq!(
+                ECDH_compute_key(
+                    expected.as_mut_ptr().cast::<c_void>(),
+                    expected.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                48,
+                "the reference ECDH must produce a 48-byte secret"
+            );
+
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: memcheck must flag this branch on a marked
+                // scalar limb.
+                let mut acc = 0u64;
+                for &limb in &(*priv_key).d {
+                    if limb != 0 {
+                        acc = acc.wrapping_add(1);
+                    }
+                }
+                assert!(acc > 0);
+            }
+
+            let mut produced = [0u8; 48];
+            assert_eq!(
+                ECDH_compute_key(
+                    produced.as_mut_ptr().cast::<c_void>(),
+                    produced.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                48,
+                "ECDH over a tainted private scalar must succeed"
+            );
+
+            // Declassify the private scalar and the shared secret before comparing:
+            // both are this case's authorised outputs, and the comparison must not
+            // branch on the taint.
+            untaint_magnitude(priv_key);
+            valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
+            assert_eq!(
+                produced, expected,
+                "a tainted-private ECDH secret equals the defined reference"
+            );
+
+            EC_POINT_free(peer_point);
+            EC_POINT_free(public);
+            BN_free(peer);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for the generic Montgomery ladder on **P-521**: a scalar
+    /// multiplication with the scalar's magnitude and stored-length word tainted,
+    /// so the admission read and the setup guard are measured where the nonce arrives.
+    ///
+    /// Gate: `CTGRIND_TAINT=length valgrind --tool=memcheck --error-exitcode=99
+    /// <test-bin> --exact ec::ecdsa_ossl::tests::ctgrind_p521_scalar_mul_taints_scalar
+    /// --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p521_scalar_mul_taints_scalar() {
+        let scalar = CT_D521_CANONICAL;
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp521r1);
+            assert!(!ec.is_null(), "the P-521 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            assert!(!d.is_null(), "the fixed scalar must convert");
+            let expected = EC_POINT_new(group);
+            let produced = EC_POINT_new(group);
+            assert!(!expected.is_null() && !produced.is_null());
+
+            assert_eq!(
+                EC_POINT_mul(group, expected, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the reference multiplication must succeed"
+            );
+
+            taint_magnitude(d);
+            assert_eq!(
+                EC_POINT_mul(group, produced, d, ptr::null(), ptr::null(), ctx),
+                1,
+                "the multiplication over a tainted scalar must succeed"
+            );
+
+            untaint_magnitude(d);
+            for b in [(*produced).x, (*produced).y, (*produced).z] {
+                if !b.is_null() {
+                    valgrind_make_mem_defined((*b).d.as_ptr() as *mut u8, (*b).d.len() * 8);
+                }
+            }
+            assert_eq!(
+                EC_POINT_cmp(group, produced, expected, ctx),
+                0,
+                "a tainted-scalar multiplication equals the defined reference"
+            );
+
+            EC_POINT_free(produced);
+            EC_POINT_free(expected);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for **P-521 signing**: the nonce is drawn from the tainted private
+    /// scalar through the deterministic source, so the KDF's mask store, the ladder
+    /// admission and the setup guard are all on a secret-bearing path.
+    ///
+    /// Gate: `CTGRIND_TAINT=length valgrind --tool=memcheck --error-exitcode=99
+    /// <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p521_sign_taints_key_and_derived_nonce --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p521_sign_taints_key_and_derived_nonce() {
+        let dgst = CT_DIGEST_48;
+        let scalar = CT_D521_CANONICAL;
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = ctgrind_key_on(NID_secp521r1, &scalar);
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+
+            let sig = {
+                let _source =
+                    crate::rand::rand_lib::deterministic_test_source::arm(0x1212_a1a1_5e5e_f0f0);
+                ECDSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, ec)
+            };
+            assert!(
+                !sig.is_null(),
+                "the P-521 sign over a tainted key must succeed"
+            );
+            {
+                let _public = declare_signature_public(&*sig);
+                assert_eq!(
+                    ECDSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, ec),
+                    1,
+                    "the declassified signature verifies against its key"
+                );
+            }
+
+            ECDSA_SIG_free(sig);
+            EC_KEY_free(ec);
+        }
+    }
+
+    /// ctgrind case for **P-521 ECDH**: the private scalar is tainted and the shared
+    /// x-coordinate leaves through the ladder and affine export.
+    ///
+    /// Gate: `CTGRIND_TAINT=length valgrind --tool=memcheck --error-exitcode=99
+    /// <test-bin> --exact
+    /// ec::ecdsa_ossl::tests::ctgrind_p521_ecdh_taints_private_scalar --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_p521_ecdh_taints_private_scalar() {
+        let scalar = CT_D521_CANONICAL;
+        let peer_scalar = ct_bytes::<66>(0x01, 41);
+        // SAFETY: every pointer below is this case's own object, null-checked.
+        unsafe {
+            let ec = EC_KEY_new_by_curve_name(NID_secp521r1);
+            assert!(!ec.is_null(), "the P-521 key must allocate");
+            let group = EC_KEY_get0_group(ec);
+            assert!(!group.is_null());
+            let ctx = BN_CTX_new_ex(ptr::null_mut());
+            assert!(!ctx.is_null());
+            let d = fixed_bn(&scalar);
+            let peer = fixed_bn(&peer_scalar);
+            assert!(!d.is_null() && !peer.is_null());
+            assert_eq!(EC_KEY_set_private_key(ec, d), 1);
+
+            let public = EC_POINT_new(group);
+            let peer_point = EC_POINT_new(group);
+            assert!(!public.is_null() && !peer_point.is_null());
+            assert_eq!(
+                EC_POINT_mul(group, public, d, ptr::null(), ptr::null(), ctx),
+                1
+            );
+            assert_eq!(EC_KEY_set_public_key(ec, public), 1);
+            assert_eq!(
+                EC_POINT_mul(group, peer_point, peer, ptr::null(), ptr::null(), ctx),
+                1
+            );
+
+            let mut expected = [0u8; 66];
+            assert_eq!(
+                ECDH_compute_key(
+                    expected.as_mut_ptr().cast::<c_void>(),
+                    expected.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                66,
+                "the reference ECDH must produce a 66-byte secret"
+            );
+
+            let priv_key = EC_KEY_get0_private_key(ec);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+
+            let mut produced = [0u8; 66];
+            assert_eq!(
+                ECDH_compute_key(
+                    produced.as_mut_ptr().cast::<c_void>(),
+                    produced.len(),
+                    peer_point,
+                    ec,
+                    None,
+                ),
+                66,
+                "ECDH over a tainted private scalar must succeed"
+            );
+
+            untaint_magnitude(priv_key);
+            valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
+            assert_eq!(
+                produced, expected,
+                "a tainted-private ECDH secret equals the defined reference"
+            );
+
+            EC_POINT_free(peer_point);
+            EC_POINT_free(public);
+            BN_free(peer);
+            BN_free(d);
+            BN_CTX_free(ctx);
+            EC_KEY_free(ec);
         }
     }
 

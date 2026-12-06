@@ -7,8 +7,8 @@
 > P1000 counts and custodian/multitrack re-derivation). Phases 7 and 8 are green. No sentence in
 > this seal is a green CI result.
 
-> **Re-measured for current corpus counts (2026-11-10).** The ladder below is the
-> re-measured Phase-24 measurement (181 measurable, 819 `NOT_APPLICABLE`). The
+> **Re-measured for current corpus counts (2026-12-03).** The ladder below is the
+> re-derived Phase-24 measurement (226 measurable, 774 `NOT_APPLICABLE`). The
 > `forensics/downstream/runtime-functional-atlas.json` records **207 candidate /
 > 209 authority `L7-functional`** rows (**223 loaded**, **755 not attempted**,
 > **7 failed**) out of 307 recipe-backed families of 1000, and 33/33 cohort
@@ -51,16 +51,16 @@ the counts and the measured movement, and §13.7 records the correction that lan
 - Authority: `openssl-3.6.4-production` (`forensics/authorities/AUTHORITIES.json`), named as the
   authority by `artifacts/phase24/COURTS.json`. Build profile
   `linux-x86_64-default-shared-legacy-notests`, platform `linux-x86_64`. The frozen candidate is the
-  content-addressed **install** `de196adb…` (`forensics/downstream/candidate-freeze.json`), never
+  content-addressed **install** `e7ca50c4…` (`forensics/downstream/candidate-freeze.json`), never
   live HEAD (the plan's §4.10 correction).
 - Court results: `artifacts/phase24/COURTS.json` — nineteen courts, `all_pass` false, `summary`
-  `pass` 17 of 19, `pending_courts` empty; `RT-BLOCKER-REMEDIATION` and `DOWNSTREAM-1000-SEAL`
-  fail for the reasons §13.9 records. **No court is FRF-declarable**: each carries
+  `pass` 18 of 19, `pending_courts` empty; only `DOWNSTREAM-1000-SEAL` fails, for the reasons §13.9
+  records. **No court is FRF-declarable**: each carries
   `frf_declarable` `false` with its exclusion reason, because each reads committed evidence and
   stages no `artifacts/phase24/probes/<probe>.{authority,candidate}` pair (D13, D201). The per-court
   table is §2.
-- Obligation ledger: `forensics/phase24-obligations.json` — `owned` 18, `implemented` 18,
-  `deferred_to_later_phase` 0, `open_in_this_stratum` 0; its unit is `downstream 1000 contract`, a
+- Obligation ledger: `forensics/phase24-obligations.json` — `owned` 19, `implemented` 18,
+  `open_in_this_stratum` 1 (the failing seal), `deferred_to_later_phase` 0; its unit is `downstream 1000 contract`, a
   non-export unit, and its `atlas_owned` count is 0. `provider_rows_owned` 0, `deferrals_received` 0
   and `unit_deferrals_received` 0: it receives and hands forward nothing.
 - Court coverage: `forensics/atlas/court-coverage.json` records **no phase-24 row**, and that is
@@ -179,7 +179,7 @@ and **not** `artifacts/phase24/COURTS.json`. Those are exactly what this court's
 an instrument that read its own effect would flip with that effect rather than with the evidence it
 measures. This is the Phase-20 defect (§12) anticipated rather than repeated.
 
-## 4. The bound on the measurement — the honest reading of 819/1000 NOT_APPLICABLE
+## 4. The bound on the measurement — the honest reading of 774/1000 NOT_APPLICABLE
 
 The bound is stated plainly rather than hidden, and it is the load-bearing boundary of every figure
 below:
@@ -188,25 +188,29 @@ below:
   The other 693 have no such recipe, and the atlas refuses to manufacture a source URL for them
   (the plan's §3.4). A family with no recipe is recorded `acquire-failure`/`unavailable` and is
   **venue-limited**, never a pass and never a fail of that family. Of the 307 recipe-backed
-  families, 181 reach an authority-applicable baseline, so the drop-in question is posed for those
-  181; the remaining 126 recipe-backed families read `NOT_APPLICABLE` too, because the authority
+  families, 226 reach an authority-applicable baseline, so the drop-in question is posed for those
+  226; the remaining 81 recipe-backed families read `NOT_APPLICABLE` too, because the authority
   itself does not reach an applicable baseline for them. The batch history — 24.17's bounded
   admission, 24.18's campaign and 24.19's close-candidate reclamation — is recorded in §13; the
   re-measured catalogue is 307 recipe-backed families.
-- **The ladder is `PASS 164 / PARTIAL 16 / FAIL 1 / UNKNOWN 0 / NOT_APPLICABLE 819`.** Of the 307
-  recipe-backed families, 181 reach an authority-applicable baseline, so the drop-in question is
-  posed for those 181. The seal's claim field states **the candidate reaches its authority-applicable baseline for all 181 measurable families**;
-  the final run does **not** meet that claim: `xilinx-bootgen` is `DROP_IN_FAIL`, with the authority
-  at `L7-functional` and the candidate at `L5-loaded`, so `measurable_reaches_baseline` is 180. The
-  histogram is 164 `DROP_IN_PASS`, 16 `DROP_IN_PARTIAL`, 1 `DROP_IN_FAIL` and 0 `DROP_IN_UNKNOWN`.
+- **The ladder is `PASS 203 / PARTIAL 20 / FAIL 3 / UNKNOWN 0 / NOT_APPLICABLE 774`.** Of the 307
+  recipe-backed families, 226 reach an authority-applicable baseline, so the drop-in question is
+  posed for those 226. The seal makes no all-reach claim: the committed full run reaches the
+  authority-applicable baseline for **223 of the 226** measurable families. It does **not** reach it
+  for three `DROP_IN_FAIL` families: `nmh` (unbuildable), `partclone` (functional divergence) and
+  `xilinx-bootgen` (runtime failure; authority `L7-functional`, candidate `L5-loaded`), so
+  `measurable_reaches_baseline` is 223. The histogram is 203 `DROP_IN_PASS`, 20 `DROP_IN_PARTIAL`,
+  3 `DROP_IN_FAIL` and 0 `DROP_IN_UNKNOWN`. The
+  **pass level** behind each pass is not uniform:
   The **pass level** behind each pass is not uniform: `drop-in-pass` is a baseline-normalized verdict count, not
   an execution rung, so some passes have no admitted runtime workload behind them, and §5 states that
   split rather than leaving the ladder to be misread as a nested funnel.
-- **A `NOT_APPLICABLE` family is neither a pass nor a fail.** The 819 `DROP_IN_NOT_APPLICABLE`
+- **A `NOT_APPLICABLE` family is neither a pass nor a fail.** The 774 `DROP_IN_NOT_APPLICABLE`
   verdicts are the honest consequence of the admitted recipe coverage, not a measurement of those
-  families: this venue did not pose the drop-in question for them, so it records that it did not
-  rather than counting an unposed question as a pass. The raw family count (1,000) is visible beside
-  the measurable count (181) precisely so the 819 cannot be read as agreement.
+  families: this venue did not pose the drop-in question for them (693 recipe-less and 81
+  recipe-backed but not measurable), so it records that it did not rather than counting an unposed
+  question as a pass. The raw family count (1,000) is visible beside the measurable count (226)
+  precisely so the 774 cannot be read as agreement.
 - **The measured surface is thin against the known universe:** 600/6499 exported symbols, 42/81
   public headers and 39/152 API families. The atlas speaks for a slice of the authority's public
   surface, and it says so.
@@ -225,19 +229,19 @@ frozen, precommitted population of real OpenSSL downstream project families, and
 the drop-in ladder the plan requires it to make baseline-normalized:
 
 > **the downstream-1000 atlas over the frozen P1000 population, the `linux-x86_64` platform and the
-> admitted candidate install `de196adb…`, bounded to the venue's admitted pristine-source recipe
+> admitted candidate install `e7ca50c4…`, bounded to the venue's admitted pristine-source recipe
 > coverage: a content-addressed, reproducible, machine-queryable measurement of how a
 > precommitted, multi-source-selected population of **1,000** real OpenSSL downstream project
 > families depends on OpenSSL, in which only the **307** recipe-backed families have a posed drop-in
-> question for 181 measurable families, the ladder is `PASS 164 / PARTIAL 16 / FAIL 1 / UNKNOWN 0 / NOT_APPLICABLE 819`, the
-> candidate reaches its authority-applicable baseline for all 181 measurable families (the final run
-> excepts `xilinx-bootgen`, §4), every verdict
+> question for 226 measurable families, the ladder is `PASS 203 / PARTIAL 20 / FAIL 3 / UNKNOWN 0 / NOT_APPLICABLE 774`, the
+> candidate reaches the authority-applicable baseline for 223 of the 226 measurable families (the final run
+> excepts `nmh`, `partclone` and `xilinx-bootgen`, §4), every verdict
 > is baseline-normalized against the admitted authority, every residual is classified from the
 > closed vocabulary with `unknown` 0, every failure is preserved and minimized, the measured surface
 > is 600/6499 exported symbols, 42/81 public headers and 39/152 API families, the candidate-specific
 > downstream patch count is 0, and every rate is computed over the frozen population rather than
 > typed — and is explicitly bounded by the four non-claims of §6, by the coverage boundary §4
-> records (the 819 `NOT_APPLICABLE` families — 693 recipe-less and 126 recipe-backed but not
+> records (the 774 `NOT_APPLICABLE` families — 693 recipe-less and 81 recipe-backed but not
 > measurable — are neither a pass nor a fail), and by the measured / inferred / known-divergence /
 > not-tested / not-claimed separation of §7.**
 
@@ -246,7 +250,7 @@ claim wider than the population, the venue, the measured surface and the candida
 `NOT_APPLICABLE` family is neither a pass nor a fail, and the atlas makes no statement about an
 unmeasured consumer.
 
-**The pass-level bound.** The ladder is not a nested funnel: `drop-in-pass` is the baseline-normalized verdict count rather than an execution rung, so it is not required to be non-increasing with the rungs above it, and the figure does not hide where the passes sit — thus of the 164 drop-in passes, 15 are at L4-linked with no admitted runtime workload for those families and 149 reach L5 or above. A pass at `L4-linked` is a link-level pass: the candidate reached exactly the level the authority itself reached and the venue admits no runtime or functional workload for that family, so only the eight families that reach `L5` or above have a runtime level behind their pass. This is the material caveat §4 states, and it is generated — `docs/SEAL-CENSUS.md` and `docs/PHASE-24-BIGGEST-MOVERS.md` derive the same split from the final run's verdict rows, and the `DOWNSTREAM-1000-SEAL` court requires this sentence of the seal.
+**The pass-level bound.** The ladder is not a nested funnel: `drop-in-pass` is the baseline-normalized verdict count rather than an execution rung, so it is not required to be non-increasing with the rungs above it, and the figure does not hide where the passes sit — thus of the 203 drop-in passes, 19 are at L4-linked with no admitted runtime workload for those families and 184 reach L5 or above. A pass at `L4-linked` is a link-level pass: the candidate reached exactly the level the authority itself reached and the venue admits no runtime or functional workload for that family, so the 184 families that reach `L5` or above have a runtime level behind their pass. This is the material caveat §4 states, and it is generated — `docs/SEAL-CENSUS.md` and `docs/PHASE-24-BIGGEST-MOVERS.md` derive the same split from the final run's verdict rows, and the `DOWNSTREAM-1000-SEAL` court requires this sentence of the seal.
 
 ## 6. The four non-claims
 
@@ -283,7 +287,7 @@ the claim honest:
 * **known-divergence** — a difference the committed evidence names rather than erases: the two
   hostility-corpus candidate failures of §9. A known divergence is a
   preserved record, not a silently closed gap and not a P1000 rate.
-* **not-tested** — the 819 `NOT_APPLICABLE` families and any behaviour no instrument drove; an
+* **not-tested** — the 774 `NOT_APPLICABLE` families and any behaviour no instrument drove; an
   unposed question is recorded unposed, never a pass (the plan's §3.5).
 * **not-claimed** — the four non-claims of §6 and the properties no instrument measures (a security
   proof, a functional proof from a build, a population-wide rate from a selected population).
@@ -359,21 +363,21 @@ Every figure is machine-derived from the landing artefacts (`forensics/downstrea
 |---|---|
 | P1000 counted families | 1000 |
 | recipe-backed families | 307 |
-| measurable families | 181 |
-| not-applicable families | 819 |
-| `L2-configured` / `L3-built` / `L4-linked` | 202 / 189 / 181 |
-| `L5-loaded` / `L6-runtime` / `L7-functional` | 162 / 150 / 149 |
-| ladder | `PASS 164 / PARTIAL 16 / FAIL 1 / UNKNOWN 0 / NOT_APPLICABLE 819` |
+| measurable families | 226 |
+| not-applicable families | 774 |
+| `L2-configured` / `L3-built` / `L4-linked` | 260 / 233 / 225 |
+| `L5-loaded` / `L6-runtime` / `L7-functional` | 202 / 186 / 184 |
+| ladder | `PASS 203 / PARTIAL 20 / FAIL 3 / UNKNOWN 0 / NOT_APPLICABLE 774` |
 
 **The verdict histogram (the brief's §51):**
 
 | verdict | count |
 |---|---|
-| `DROP_IN_PASS` | 164 |
-| `DROP_IN_PARTIAL` | 16 |
-| `DROP_IN_FAIL` | 1 |
+| `DROP_IN_PASS` | 203 |
+| `DROP_IN_PARTIAL` | 20 |
+| `DROP_IN_FAIL` | 3 |
 | `DROP_IN_UNKNOWN` | 0 |
-| `DROP_IN_NOT_APPLICABLE` | 819 |
+| `DROP_IN_NOT_APPLICABLE` | 774 |
 
 **The coverage against the known universe (the brief's §35):**
 
@@ -392,7 +396,7 @@ counted families are not read as that many independent stressors.
 | quantity | value |
 |---|---|
 | candidate-specific defects discovered / minimized / fixed | 2 / 2 / 0 |
-| counted leftover records preserved (2 minimized) | 3094 |
+| counted leftover records preserved (2 minimized) | 3225 |
 | resident hostility failures (preserved, scoped out of every P1000 rate) | 2 |
 | permanent courts added (the nineteen contract-unit instruments) | 19 |
 | candidate-specific downstream patches | 0 |
@@ -403,7 +407,7 @@ counted families are not read as that many independent stressors.
 |---|---|
 | development first run: 6 measurable families and 6 reaching the baseline | measurable |
 | holdout first run: 1 measurable family and 1 DROP_IN_PASS | out-of-sample |
-| final result | `PASS 164 / PARTIAL 16 / FAIL 1 / UNKNOWN 0 / NOT_APPLICABLE 819` over 1,000 counted families (181 measurable; `measurable_reaches_baseline` 180) |
+| final result | `PASS 203 / PARTIAL 20 / FAIL 3 / UNKNOWN 0 / NOT_APPLICABLE 774` over 1,000 counted families (226 measurable; `measurable_reaches_baseline` 223) |
 
 **The Phase-22 projection (the brief's §34):** 600 directly-referenced symbols (measured
 execution/import evidence) beside 35,432 graph-reachable inferred entities (inference, never
@@ -421,11 +425,11 @@ is the measured surface hash, and the candidate identity is the frozen install's
 | bound root | value |
 |---|---|
 | P1000 selection root | `f2a0454fe4dca98556da2e958b6e70cebaf76becbebba69b2abd752e63deba4e` |
-| atlas root (reconciliation body) | `3a8e7c9d059a50314765e9055c5441b5e86943fe90006bb80951dd5a4d644a21` |
-| consumer-receipt root | `d6e2ab3187a40b427fcb33d6c543baf2ba287be84d50081eb08703326d02b32a` |
-| residual root | `734132461c658d87707a91986e847680973502f36aa70992e007285de17d224a` |
+| atlas root (reconciliation body) | `916b5d471a21889b85501d2c4f7aec73d8a2754ae8de97284c6bb05fbdda92f7` |
+| consumer-receipt root | `f5bb3c49cede9a03f504fb670cb20576e8413d209e22cddaa6cad164c46d9add` |
+| residual root | `19e4363eb44b6f696d2137edb13dc05b2f24f9247f13a021b925af4c186c56af` |
 | coverage root (measured surface) | `c18b7a4f90919ac4c69ff0bacf8f97e03c1f77cd3f8f050878c4c590f785d68c` |
-| candidate identity | `72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5` |
+| candidate identity | `e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1` |
 
 The FRF/Gemel chain boundary is the checkpoint projection §8 records:
 `checkpoint.4b913a19e54b61b2f21bf0ed78a152424a79e6dbd291684b2b5f4dc0d713d35d`.
@@ -436,7 +440,7 @@ It is not a security proof, and it makes no claim about an unmeasured consumer; 
 population and its rates are rates for that population, not for all downstream software. A
 `DROP_IN_PASS` is a statement that one pristine variant of one specimen reached its
 authority-applicable baseline with proven linkage and zero patches — not that the consumer is
-correct, secure, or compatible in any configuration this venue did not build. The 819
+correct, secure, or compatible in any configuration this venue did not build. The 774
 `NOT_APPLICABLE` families are recorded unposed, not passed. The measured surface is a thin slice of
 the authority's public surface no instrument drove past the levels it records. And the two
 hostility-corpus candidate failures are preserved beside the counted result precisely because the
@@ -551,27 +555,52 @@ correction merged into the prose it corrects cannot be checked against what it r
    venue and this batch, not of the whole set, and a build/link is not a functional proof. `REQUIRED
    MARKER`: this seal carries `forensics/downstream/close-batch.json` so the seal court refuses a seal
    that has lost the link to the measured batch. The stratum re-opens with a nineteenth open unit
-   while the new court is unregistered and closes again when it passes
-   (`forensics/phase24-obligations.json` reads `open_in_this_stratum: 0`, `owned` 19,
-   `implemented` 19).
+   while the seal fails and closes again when it passes
+   (`forensics/phase24-obligations.json` reads `open_in_this_stratum: 1`, `owned` 19,
+   `implemented` 18).
 
-9. **The Phase-24 planes were re-measured on 2026-11-10, and this seal now states the re-measured
-   figures.** The re-measured planes carry 307 recipe-backed families, 181 measurable families, 819
-   `NOT_APPLICABLE`, the ladder `PASS 164 / PARTIAL 16 / FAIL 1 / UNKNOWN 0`, and
-   `measurable_reaches_baseline` 180; the one `DROP_IN_FAIL` is `xilinx-bootgen` (authority
-   `L7-functional`, candidate `L5-loaded`, residual `runtime-failure`). The 819 `NOT_APPLICABLE`
-   verdicts are 693 families with no admitted recipe plus 126 recipe-backed families whose
-   authority-applicable baseline is itself absent, so the drop-in rate is measured over 181 families
-   and is not a population-wide rate. `forensics/downstream/recipe-campaign.json` and
-   `forensics/downstream/close-batch.json` were regenerated from these planes, and
-   `docs/SEAL-CENSUS.md` was regenerated after them. `forensics/downstream/blocker-remediation.json`
-   was **not** regenerated: its authored `still-blocked` actions for `libssh` and `lighttpd` no
-   longer match the re-measured planes (both families moved), so
-   `forensics/tools/downstream_remediation.py --measure` fails closed and `RT-BLOCKER-REMEDIATION`
-   remains failed. `RT-BLOCKER-LEVERAGE` now passes: its earlier failure was stale generated
-   content, and re-rendering `docs/PHASE-24-BIGGEST-MOVERS.md`, the `README.md` block and
-   `docs/SEAL-CENSUS.md` from the regenerated analysis cleared it. The remediation failure is not
-   papered over by this seal, and `DOWNSTREAM-1000-SEAL` itself remains failed on the
-   `xilinx-bootgen` baseline gap.
+9. **The Phase-24 planes were re-derived on 2026-12-03 from the committed 226-measurable artefacts,
+   and this seal now states those figures.** The committed planes carry 307 recipe-backed families,
+   226 measurable families, 774 `NOT_APPLICABLE`, the ladder
+   `PASS 203 / PARTIAL 20 / FAIL 3 / UNKNOWN 0`, and `measurable_reaches_baseline` 223. The 774
+   `NOT_APPLICABLE` verdicts are 693 families with no admitted recipe plus 81 recipe-backed families
+   whose authority-applicable baseline is itself absent, so the drop-in rate is measured over 226
+   families and is not a population-wide rate. The three `DROP_IN_FAIL` families in the committed
+   full run are `nmh` (unbuildable), `partclone` (functional divergence) and `xilinx-bootgen`
+   (runtime failure). A later individual re-run recorded in
+   `evidence/build-window-2026-12-02/phase24-clear-REPAIR.md` moves `nmh` and `partclone` to
+   `L7-functional`, but the committed full-run plane is not regenerated, so this seal reports the
+   committed three-failure histogram. The literal `DOWNSTREAM-1000-SEAL` all-reach marker is
+   **NOT_RUN** rather than emitted: it would assert that the candidate reaches the baseline for all
+   226 measurable families, which is false at 223/226, so adding it would overclaim.
+   `docs/SEAL-CENSUS.md` and the bound roots were re-derived from the same planes. The seal court
+   therefore still fails, on two genuine findings — the `223/226` baseline shortfall and the
+   `L4-linked` 225 below the 226 measurable count — and on that withheld false marker; `all_pass`
+   is not claimed.
+
+10. **The four gaps behind the three findings are named per family (2026-12-03 verification,
+    derived from the committed `p1000-run.json` rows, no plane regenerated).** The one measurable
+    family that is not `L4-linked` is `nmh` (authority `L4-linked`, candidate
+    `L1-admitted-source`, `DROP_IN_FAIL`/`unbuildable`). The three measurable families below their
+    authority baseline are `nmh`, `partclone` (authority `L7-functional`, candidate `L5-loaded`,
+    `functional-divergence`) and `xilinx-bootgen` (authority `L7-functional`, candidate
+    `L5-loaded`, `runtime-failure`). `nmh` and `partclone` are class (a), a measurement that exists
+    but is not linked into the aggregate: a later individual re-run at the same frozen candidate
+    identity (`libcrypto 836b3675…`, `libssl 11ec3121…`) recorded both at `L7-functional`
+    (`evidence/build-window-2026-12-02/phase24-clear-REPAIR.md`, `phase24-clear-diag-runtime.txt`),
+    so the committed full-run failures for those two are transient measurement events, not
+    candidate regressions. `xilinx-bootgen` is class (b), a genuine regression: it reproduces
+    `L5-loaded` in the re-run and is root-caused as consumer private-layout UB (the bundled
+    OpenSSL-1.1.0 `struct bignum_st` dereference), so it stays a real `DROP_IN_FAIL` and is not
+    laundered. Linking the two class-(a) rows requires regenerating the measured plane with
+    `downstream_p1000_run.py --measure` and then `downstream_reconciliation.py --measure`; the full
+    P1000 run is measured at `elapsed_seconds = 7758.632` (~2 h 9 m) and an 8 GiB cap it saturates
+    (`memory.peak = 8589934592`, `oom_kill = 0`), while the operative 4 GiB cap OOM-kills the same
+    workload. It is **`NOT_RUN`** in this session: host `available` was 27 GiB, below the required
+    `cap + 20 GiB = 28 GiB` for the 8 GiB cap. Even after linking `nmh` and `partclone`, the seal
+    still fails: `xilinx-bootgen` remains below its baseline (`225/226`, not `226/226`), so the
+    `223/226` shortfall and the withheld all-reach marker persist, while the
+    `L4-linked 225 < measurable 226` finding would clear (`225 → 226`). No count, hash or marker in
+    this document was hand-edited.
 
 SPDX-License-Identifier: Apache-2.0

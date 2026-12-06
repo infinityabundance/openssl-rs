@@ -1,0 +1,25 @@
+== installed pair ==
+libssl.so.3: no undefined symbol errors
+libcrypto.so.3: no undefined symbol errors
+-- libssl undefined openssl_rs_err_raise_with (must be provided by libcrypto) --
+(not referenced by libssl)
+-- libcrypto defines it --
+00000000001f6770 T openssl_rs_err_raise_with@@OPENSSL_3.0.0
+== /court/openssh-cand/openssh-10.5p1/sshd ==
+undefined crypto-symbol imports: 136 (resolved by the DSOs; checked with ldd -r)
+ldd -r: no undefined symbol errors
+== /court/openssh-cand/openssh-10.5p1/ssh ==
+undefined crypto-symbol imports: 169 (resolved by the DSOs; checked with ldd -r)
+ldd -r: no undefined symbol errors
+== /court/openssh-cand/openssh-10.5p1/ssh-keygen ==
+undefined crypto-symbol imports: 169 (resolved by the DSOs; checked with ldd -r)
+ldd -r: no undefined symbol errors
+== /court/openssh-cand/openssh-10.5p1/ssh-agent ==
+undefined crypto-symbol imports: 134 (resolved by the DSOs; checked with ldd -r)
+ldd -r: no undefined symbol errors
+== /court/openssh-cand/openssh-10.5p1/ssh-add ==
+undefined crypto-symbol imports: 133 (resolved by the DSOs; checked with ldd -r)
+ldd -r: no undefined symbol errors
+== /work/court/curl-hybrid/curl/curl-8.22.0/src/curl ==
+undefined crypto-symbol imports: 242 (resolved by the DSOs; checked with ldd -r)
+ldd -r: no undefined symbol errors

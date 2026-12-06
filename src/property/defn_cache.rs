@@ -41,13 +41,13 @@
 
 use core::ffi::{c_char, c_int, c_void};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::property::list::OsslPropertyList;
 use crate::property::parse::ossl_property_free;
 use crate::runtime::lhash::{
     OPENSSL_LH_delete, OPENSSL_LH_doall, OPENSSL_LH_error, OPENSSL_LH_free, OPENSSL_LH_insert,
     OPENSSL_LH_new, OPENSSL_LH_retrieve, OPENSSL_LH_strhash, OpenSslLhash,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 
 extern "C" {
     /// `int strcmp(const char *, const char *)` — `property_defn_cmp`.

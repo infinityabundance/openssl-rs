@@ -36,6 +36,9 @@
 // helpers. Crate-internal; defines no export, so no ledger row moves.
 pub(crate) mod alloc;
 pub mod arith;
+// Fixed-width Barrett reduction for a public modulus (DSA/SM2 order
+// reduction). Safe Rust, so it defines no export and moves no ledger row.
+pub(crate) mod barrett;
 pub mod bignum;
 pub mod blinding;
 // M-A7's carry-save (redundant-accumulator) CIOS prototype. Safe Rust, a measurement
@@ -72,6 +75,11 @@ pub(crate) mod intern;
 // `BN_*` surface. Test-only; defines no export.
 #[cfg(test)]
 mod invariance;
+// Test-only tripwire that records the callers of normalising stores on
+// secret-marked values, so an implicit-flow source can be named and whitelisted.
+// Compiled out of every non-test build.
+#[cfg(test)]
+pub(crate) mod implicit_flow;
 pub mod kron;
 pub mod limbs;
 pub(crate) mod mersenne;

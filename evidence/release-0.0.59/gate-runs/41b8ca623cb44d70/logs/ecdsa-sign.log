@@ -1,0 +1,61 @@
+==8737== Memcheck, a memory error detector
+==8737== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8737== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8737== Command: /work/court/tmp/ct-release-gate-0059/work/bin/ecdsa_ct ecdsa
+==8737== Parent PID: 8683
+==8737== 
+==8737== Conditional jump or move depends on uninitialised value(s)
+==8737==    at 0x49B6926: openssl_rs::bn::bignum::from_bytes (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4D4482B: BN_bin2bn (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E4BFE: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4A02003: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==8737==    by 0x1095D8: main (ecdsa_ct.c:176)
+==8737== 
+==8737== Conditional jump or move depends on uninitialised value(s)
+==8737==    at 0x49E1D26: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4BC9EAF: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E5779: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E4D0C: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4A02003: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==8737==    by 0x1095D8: main (ecdsa_ct.c:176)
+==8737== 
+==8737== Conditional jump or move depends on uninitialised value(s)
+==8737==    at 0x49E57CA: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E4D0C: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4A02003: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==8737==    by 0x1095D8: main (ecdsa_ct.c:176)
+==8737== 
+==8737== Conditional jump or move depends on uninitialised value(s)
+==8737==    at 0x4BCA3E5: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E57E0: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E4D0C: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4A02003: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==8737==    by 0x1095D8: main (ecdsa_ct.c:176)
+==8737== 
+==8737== Conditional jump or move depends on uninitialised value(s)
+==8737==    at 0x49E5831: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x49E4D0C: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4A02003: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==8737==    by 0x1095D8: main (ecdsa_ct.c:176)
+==8737== 
+==8737== Conditional jump or move depends on uninitialised value(s)
+==8737==    at 0x49E50EB: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x4A02003: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==8737==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==8737==    by 0x1095D8: main (ecdsa_ct.c:176)
+==8737== 
+==8737== 
+==8737== HEAP SUMMARY:
+==8737==     in use at exit: 258,986 bytes in 3,002 blocks
+==8737==   total heap usage: 24,493 allocs, 21,491 frees, 1,117,081 bytes allocated
+==8737== 
+==8737== For a detailed leak analysis, rerun with: --leak-check=full
+==8737== 
+==8737== Use --track-origins=yes to see where uninitialised values come from
+==8737== For lists of detected and suppressed errors, rerun with: -s
+==8737== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

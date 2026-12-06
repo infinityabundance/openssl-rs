@@ -1,0 +1,70 @@
+==32680== Memcheck, a memory error detector
+==32680== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32680== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32680== Command: /work/court/tmp/witness-recomb-final/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==32680== Parent PID: 32633
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2A923: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Use of uninitialised value of size 8
+==32680==    at 0x4B2A930: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2A939: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2A93F: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Use of uninitialised value of size 8
+==32680==    at 0x4B2A94B: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2A966: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2A984: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2A9FC: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== Conditional jump or move depends on uninitialised value(s)
+==32680==    at 0x4B2AA3A: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x49D6AD9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==32680==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==32680==    by 0x109F40: main (ct_rsa.c:303)
+==32680== 
+==32680== 
+==32680== HEAP SUMMARY:
+==32680==     in use at exit: 4,861 bytes in 71 blocks
+==32680==   total heap usage: 165 allocs, 94 frees, 31,754 bytes allocated
+==32680== 
+==32680== For a detailed leak analysis, rerun with: --leak-check=full
+==32680== 
+==32680== Use --track-origins=yes to see where uninitialised values come from
+==32680== For lists of detected and suppressed errors, rerun with: -s
+==32680== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

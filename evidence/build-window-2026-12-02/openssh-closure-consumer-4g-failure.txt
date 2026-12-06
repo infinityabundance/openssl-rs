@@ -1,0 +1,33 @@
+# 4 GiB court attempt — observed failure (reconstructed note)
+
+This file records the first consumer-closure attempt. The original tee capture
+was truncated by the subsequent 8 GiB attempt; the traceback below is the one
+observed in that run.
+
+Court: canonical `openssl-rs-court`, cgroup cap 4 GiB, RLIMIT_DATA 4 GiB,
+`CARGO_BUILD_JOBS` irrelevant (Python analysis).
+Command: `consumer_closure.py --family openssh --artifact
+court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh --install
+artifacts/phase2/install --inventory court/freeze-b87/census-b87.json
+--workdir court/tmp/closure-b87-ssh --output evidence/closure-ssh-b87.json --summary`
+
+Observed cgroup readings after the failure:
+  memory.peak = 4,294,967,296 B (the cap)
+  memory.events: oom=0, oom_kill=0
+
+Traceback:
+  Traceback (most recent call last):
+    File "/work/forensics/tools/consumer_closure.py", line 49952, in <module>
+      sys.exit(main())
+    File "/work/forensics/tools/consumer_closure.py", line 49877, in main
+      receipt = build_receipt(args)
+    File "/work/forensics/tools/consumer_closure.py", line 39489, in build_receipt
+      g.precision.run()
+    File "/work/forensics/tools/consumer_closure.py", line 1978, in run
+      self.build_summary()
+    File "/work/forensics/tools/consumer_closure.py", line 1183, in build_summary
+      self.summary[f][k] |= consumer_obtainable
+  MemoryError
+
+Outcome: allocation refusal at the 4 GiB cap, not a cgroup OOM. Re-run in the
+dedicated 8 GiB court; peak cgroup 7,496,060,928 B, no OOM, completed.

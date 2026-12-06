@@ -1,0 +1,52 @@
+{
+  "schema": "openssl-rs.install-prefix/v1",
+  "note": "UNTRACKED build produced by the safe-compatible RAND/provider shared-state unit. Not committed; the orchestrator decides whether to admit it. Built from the working tree at HEAD df7c6387e with this unit's uncommitted edits to src/context/mod.rs and src/runtime/dso_shared.rs.",
+  "prefix": {
+    "repo_path": "artifacts/install-64e8a439-99d2b637",
+    "court_path": "/work/artifacts/install-64e8a439-99d2b637"
+  },
+  "source": {
+    "head_commit": "df7c6387e4c9bbf193a915908bb8814f2e8db1ba",
+    "working_tree_edits": {
+      "src/context/mod.rs": "6a336093ac7a44642aace0629cbc734660335e26997425d762520375c83edcc6",
+      "src/runtime/dso_shared.rs": "7f2f95f57b5ad2fa836cb9d1e84b7288d1d21dfb004b8378bf3ebdf9899461a1"
+    }
+  },
+  "pair": {
+    "libcrypto": {
+      "path": "artifacts/install-64e8a439-99d2b637/lib/libcrypto.so.3",
+      "sha256": "64e8a439f4f8799928b96e51f21dfbbc4cd09487a16ca97ad204796fe6c3dfc3",
+      "short": "64e8a439",
+      "size": 17383800,
+      "build_id": "691d1c600b0d8d9e85ce2210ed07531c4df91646",
+      "soname": "libcrypto.so.3",
+      "needed": ["libgcc_s.so.1", "libc.so.6", "ld-linux-x86-64.so.2"]
+    },
+    "libssl": {
+      "path": "artifacts/install-64e8a439-99d2b637/lib/libssl.so.3",
+      "sha256": "99d2b637ed3fb776123c1e80afb43228bf6c265db52a566a001858cf5799e640",
+      "short": "99d2b637",
+      "size": 17088680,
+      "build_id": "27c15933ec59c01961fe9955aef1260082a219cd",
+      "soname": "libssl.so.3",
+      "needed": ["libcrypto.so.3", "libgcc_s.so.1", "libc.so.6", "ld-linux-x86-64.so.2"]
+    }
+  },
+  "provider_module": {
+    "path": "artifacts/install-64e8a439-99d2b637/lib/ossl-modules/legacy.so",
+    "sha256": "8ab81f4dcd6d745c3f20af33f86415e9ae80f00c27ef4ad74f68111609aab38a"
+  },
+  "openssl_cli": {
+    "path": "artifacts/install-64e8a439-99d2b637/bin/openssl",
+    "sha256": "9c677941a337e11bf929a39352b78ac684e4df101b157721f0ee4ad706a42218"
+  },
+  "pkgconfig": {
+    "prefix_line": "prefix=/work/artifacts/install-64e8a439-99d2b637",
+    "modules": ["libcrypto", "libssl", "openssl"],
+    "modversion": "3.6.4"
+  },
+  "build": {
+    "command": "bash docker/openssl-rs-court.sh exec sh -c 'cd /work && env CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 OPENSSL_RS_SUBAGENT=1 bash forensics/tools/build_phase2.sh'",
+    "courts": "artifacts/phase2/COURTS.json all_pass=True (ABI-SYMBOL/VERSION/DYNAMIC/LAYOUT/LINK/LOAD/CONSTANTS/MATRIX/SUBSTITUTION/INSTALL-LAYOUT and libcrypto-contamination)"
+  }
+}

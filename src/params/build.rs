@@ -34,13 +34,13 @@ use core::ptr;
 use crate::bn::bignum::{
     BN_bn2nativepad, BN_get_flags, BN_is_negative, BN_num_bits, BN_signed_bn2native, BigNum,
 };
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::params::dup::{
     ossl_param_bytes_to_blocks, ossl_param_set_secure_block, AlignedBlock, OSSL_PARAM_ALIGN_SIZE,
 };
 use crate::params::{OsslParam, OSSL_PARAM_UNMODIFIED};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::secure::{CRYPTO_secure_allocated, CRYPTO_secure_free, CRYPTO_secure_malloc};
 
 /// The authority translation unit this module reconstructs.
@@ -294,9 +294,17 @@ unsafe fn param_push_num(
     1
 }
 
+// The authority's exported names remain the crate-internal spellings; the
+// definitions are snake-cased so the exported wrappers in `params_bld_abi` can
+// carry them without a `non_snake_case` exemption.
+pub(crate) use param_bld_free as OSSL_PARAM_BLD_free;
+pub(crate) use param_bld_new as OSSL_PARAM_BLD_new;
+pub(crate) use param_bld_push_bn as OSSL_PARAM_BLD_push_BN;
+pub(crate) use param_bld_to_param as OSSL_PARAM_BLD_to_param;
+
 /// `OSSL_PARAM_BLD *OSSL_PARAM_BLD_new(void)`
-#[no_mangle]
-pub extern "C" fn OSSL_PARAM_BLD_new() -> *mut OSSL_PARAM_BLD {
+// Exported by `params_bld_abi` with the opaque `params_leaf` handle.
+pub extern "C" fn param_bld_new() -> *mut OSSL_PARAM_BLD {
     crate::ffi::guard_ffi(ptr::null_mut(), || {
         let r = unsafe {
             // SAFETY: `file` is NULL or a NUL-terminated coordinate valid for the call (a static literal/default, or a precondition established by the calling boundary), so `malloc_request`/the installed hook may read it.
@@ -343,8 +351,8 @@ fn free_all_params(bld: &mut OSSL_PARAM_BLD) {
 ///
 /// `bld` must be NULL or a builder returned by [`OSSL_PARAM_BLD_new`] that has not been
 /// freed.
-#[no_mangle]
-pub unsafe extern "C" fn OSSL_PARAM_BLD_free(bld: *mut OSSL_PARAM_BLD) {
+// Exported by `params_bld_abi` with the opaque `params_leaf` handle.
+pub unsafe extern "C" fn param_bld_free(bld: *mut OSSL_PARAM_BLD) {
     crate::ffi::guard_ffi((), || {
         if bld.is_null() {
             return;
@@ -848,8 +856,8 @@ unsafe fn push_bn(
 ///
 /// `bld` must be NULL or a live builder; `key` NULL or NUL-terminated; `bn` NULL or a
 /// live `BIGNUM` that outlives the builder.
-#[no_mangle]
-pub unsafe extern "C" fn OSSL_PARAM_BLD_push_BN(
+// Exported by `params_bld_abi` with the opaque `params_leaf` handle.
+pub unsafe extern "C" fn param_bld_push_bn(
     bld: *mut OSSL_PARAM_BLD,
     key: *const c_char,
     bn: *const BigNum,
@@ -1247,8 +1255,8 @@ unsafe fn param_bld_convert(
 /// # Safety
 ///
 /// `bld` must be NULL or a live builder.
-#[no_mangle]
-pub unsafe extern "C" fn OSSL_PARAM_BLD_to_param(bld: *mut OSSL_PARAM_BLD) -> *mut OsslParam {
+// Exported by `params_bld_abi` with the opaque `params_leaf` handle.
+pub unsafe extern "C" fn param_bld_to_param(bld: *mut OSSL_PARAM_BLD) -> *mut OsslParam {
     crate::ffi::guard_ffi(ptr::null_mut(), || {
         if bld.is_null() {
             // SAFETY: a compile-time-constant site.

@@ -1,0 +1,18 @@
+# curl 8.22.0 — executed binary, linkage, resolved frozen pair (candidate-bound witness)
+# source tarball sha256 d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1
+# built against artifacts/install-2ec587d7-adc238f3 (RUNPATH); resolved via ldd in openssl-rs-court
+
+## curl
+sha256: 946e17accfa77f6ac94de09fac2aa9dc3426dad1c8e488b79db16ae7803aa1e2
+build-id: ad3fd75aff340adf1d3d9f11c7f22d5940e0ae71
+RUNPATH: /work/artifacts/install-2ec587d7-adc238f3/lib
+BIND_NOW: no
+resolved: libssl.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3
+resolved: libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+
+## resolved frozen pair
+libcrypto.so.3 sha256: 2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb
+libcrypto.so.3 build-id: 9ec9249d7f40ba2a7e6491cc8489e16964759aa0
+libssl.so.3 sha256: adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac
+libssl.so.3 build-id: 9d99245edb5d200b3e9224b4dc03a04e677bc673
+curl -V: curl 8.22.0 (x86_64-pc-linux-gnu) libcurl/8.22.0 OpenSSL/3.6.4 zlib/1.2.13

@@ -1,0 +1,47 @@
+=== ms_historical_cve --measure ===
+[ms-historical-cve] 10 committed advisory record(s) classified, 7 memory-safety-relevant; 287 of 297 index reference(s) unbound (57 advisory-named, 230 identifier-only)
+  by taxonomy: ALGORITHM_COMPLEXITY=1, BUFFER_OVERFLOW=1, HEAP_OOB_READ=2, HEAP_OOB_WRITE=1, NULL_DEREFERENCE=1, OTHER=1, SIDE_CHANNEL=1, STACK_OOB_WRITE=1, TYPE_CONFUSION=1
+  candidate regions: 8 resolved, 8 covered, 2 unjoined; residuals: 289
+  -> artifacts/phase25/historical-cves.json all_pass=True (findings=5)
+--- ms_historical_cve EXIT=0
+=== ms_mechanism_reconciliation --measure ===
+[ms-mechanism-reconciliation] artifacts/phase25/mechanisms.json -- 7 mechanism(s) over 7 memory-safety CVE(s); extinct=4
+  vm-buffer-overflow-crypto-bn-gf2m            ELIMINATED             basis=replay_elimination           sites=3
+  vm-heap-oob-read-crypto-asn1                 ELIMINATED             basis=structural_exclusion         sites=1148
+  vm-heap-oob-read-ssl-dtls                    UNRESOLVED             basis=region_unjoined              sites=0
+  vm-heap-oob-write-crypto-cms                 HIDDEN                 basis=interior_operation_survives  sites=1468
+  vm-null-dereference-crypto-pkcs12            ELIMINATED             basis=replay_elimination           sites=295
+  vm-stack-oob-write-crypto-cms                HIDDEN                 basis=interior_operation_survives  sites=1468
+  vm-type-confusion-crypto-x509                ELIMINATED             basis=operation_absent             sites=0
+  by disposition: ELIMINATED=4, HIDDEN=2, UNRESOLVED=1
+  residuals=3 control honest=True specificity=True
+  -> body_hash=b43e1ccd9cc5b171 all_checks=True
+--- ms_mechanism_reconciliation EXIT=0
+=== ms_red_team --measure ===
+[ms-red-team] artifacts/phase25/red-team.json -- 13 attack(s) over 7 method(s); found_gap=1 inconclusive=1 no_gap=11
+  rt-coverage-state-contradiction          coverage_join          NO_GAP        sites=178404
+  rt-coverage-unexplained-reachable        coverage_join          NO_GAP        sites=178404
+  rt-exposure-external-ungrounded          exposure_witness       NO_GAP        sites=178404
+  rt-exposure-unknown-not-read-safe        exposure_witness       NO_GAP        sites=21298
+  rt-exposure-unreachable-witness          exposure_witness       NO_GAP        sites=0
+  rt-fuzz-unpreserved-failure              fuzz_corpus            FOUND_GAP     sites=9
+  rt-fuzz-untargeted-site-misread          fuzz_corpus            NO_GAP        sites=16956
+  rt-mechanism-disposition-vocabulary      mechanism_witness      NO_GAP        sites=7
+  rt-mechanism-nonextinct-no-residual      mechanism_witness      NO_GAP        sites=7
+  rt-phase22-overstated-nonreachable       phase22_typed_edges    NO_GAP        sites=199702
+  rt-phase22-unwitnessed-external          phase22_typed_edges    INCONCLUSIVE  sites=178404
+  rt-reduction-dropped-reachable           reduction_join         NO_GAP        sites=199702
+  rt-tool-not-reachable-witness            tool_witness           NO_GAP        sites=389055
+  by outcome: FOUND_GAP=1, INCONCLUSIVE=1, NO_GAP=11
+  residuals=2 witness_audit=4 unwitnessed=0
+  absence_claim asserted=False methods=7
+  -> body_hash=f2584de8f76d11e6 all_checks=True control honest=True specificity=True
+--- ms_red_team EXIT=0
+=== ms_frf_closure --measure ===
+[ms-frf-closure] forensics/atlas/phase25/frf-closure.json -- records=22 joined=22 pending=0 orphaned=0
+  obligations=22 joined=22 orphaned=0 | receipts_required=0 orphaned=0 | claims_orphaned=0
+  residual records=660 disposed=660 crosscheck=11 open=625 undisposed=0 outside_schema=1
+  chain vacuous=True declared=0 probes=0 | gemel_current=checkpoint.4b913a19e54b61b2f21bf0ed78a152424a79e6dbd291684b2b5f4dc0d713d35d
+  property_status=NOT_CLAIMED claim.closed=False
+  -> body_hash=ae0503bbfe607f7d all_checks=True control honest=True specificity=True
+--- ms_frf_closure EXIT=0

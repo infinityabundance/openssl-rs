@@ -40,23 +40,28 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
 
-use crate::context::OSSL_LIB_CTX_get_data;
-use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EvpCipher};
-use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EvpMd};
-use crate::evp::exchange::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
-use crate::evp::legacy_evp::EVP_get_digestbyname;
-use crate::evp::signature::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
-use crate::ffi::guard_ffi;
-use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
-use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::obj::{NID_undef, OBJ_nid2sn};
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::stack::{
+use crate::crypto_abi::EVP_get_digestbyname;
+use crate::crypto_abi::OBJ_nid2sn;
+use crate::crypto_abi::OSSL_LIB_CTX_get_data;
+use crate::crypto_abi::{COMP_get_name, COMP_get_type};
+use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
+use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
+use crate::crypto_abi::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
+use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
+use crate::crypto_abi::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
+use crate::crypto_abi::{
     OPENSSL_sk_delete, OPENSSL_sk_dup, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num,
     OPENSSL_sk_push, OPENSSL_sk_set_cmp_func, OPENSSL_sk_sort, OPENSSL_sk_unshift,
-    OPENSSL_sk_value, OpenSslStack,
+    OPENSSL_sk_value,
 };
+use crate::evp_leaf::CompMethod;
+use crate::evp_leaf::EvpCipher;
+use crate::evp_leaf::EvpMd;
+use crate::evp_leaf::OpenSslStack;
+use crate::ffi_guard::guard_ffi;
+use crate::mem_coords::SeamFile;
+use crate::nid_leaf::NID_undef;
+use crate::owned_leaf::OwnedBuf;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_ciph_table::SslCipher;
 use crate::ssl::ssl_lib::{Cert, SSL_get_ciphers, Ssl, SslCtx};
@@ -888,7 +893,7 @@ unsafe fn set_ciphersuites(currciphers: *mut *mut OpenSslStack, str_: *const c_c
     if nonzero {
         // SAFETY: `str_` is NUL-terminated; `newciphers` is live; the callback is this module's.
         let rc = unsafe {
-            crate::runtime::conf::modparse::CONF_parse_list(
+            crate::crypto_abi::CONF_parse_list(
                 str_,
                 b':' as c_int,
                 1,

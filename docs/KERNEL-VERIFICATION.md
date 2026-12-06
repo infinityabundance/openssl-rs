@@ -130,17 +130,65 @@ records, including the exact case counts, are in
 
 | kernel (`id`) | source identity | target | artefact sha256 | binding | differential court | audit result (digest) | proof | ships |
 |---|---|---|---|---|---|---|---|---|
-| CIOS Montgomery (`bn-cias-mont`) | `dedb67a5f` + one-constant `src/bn/arith.rs` (`3e8127cb…`); base arith work committed at `20972901d`, selection uncommitted | x86-64 i9-13900K, rustc 1.98.1 release | `6d002db20c815e252d1672a72b654f40844c2a1b24400cfbdfce5d1eaf828f39` | MIXED | PFP-6 congruence + CIOS-vs-SOS, 0 mismatches; 161/161 ABI lines (PASS) | `mont_mul_ladder_into` 14 jcc / 18 setcc / 0 cmov, 0 secret-derived (`6d002db2…`) | `NO_PROOF` | CIOS is the ladder default; SOS is the fallback |
-| CIOS fixed widths (`bn-cias-fixed`) | `ff87f848` + `src/bn/arith.rs` (`b548ee15…`) | x86-64 i9-13900K, rustc 1.98.1 release | `88c0c7e04d52a1bf84d665fdd691bddf2bbe700e35505d95bf145bfdc3774d87` | MIXED | M-A1 8,190 per-width + 4,603 fallback pairs, 0 mismatches; 161/161 ABI lines (PASS) | 40 jcc / 64 setcc / 0 cmov, 0 secret-derived (`88c0c7e0…`) | `NO_PROOF` | shipped; widths 6/9/16/32/48/64/128 rest on the structural audit, ctgrind/probe are width 4 |
-| SOS reference (`bn-mont-sos`) | PFP-6 `dedb67a5f` + arith; PFP-5 `a005a33c4` + arith | x86-64 | `6d002db2…` (differential); `842efa27…` (audit) | MIXED | PFP-6 SOS congruence 7,890 + SQR-vs-SOS 144/254, 0 mismatches; PFP-5 4,625 comparisons, 0 (PASS) | `mont_mul_sos_into` 19 jcc / 0 div / 0 cmov / 10 setcc, 0 secret-derived — **at `842efa27…`, not `6d002db2…`** | `NO_PROOF` | reference and fallback |
+| CIOS Montgomery (`bn-cias-mont`) | `dedb67a5f` + one-constant `src/bn/arith.rs` (`3e8127cb…`); base arith work committed at `20972901d`, selection uncommitted | x86-64 i9-13900K, rustc 1.98.1 release | `6d002db20c815e252d1672a72b654f40844c2a1b24400cfbdfce5d1eaf828f39` | MIXED | PFP-6 congruence + CIOS-vs-SOS, 0 mismatches; 161/161 ABI lines (PASS) | `mont_mul_ladder_into` 14 jcc / 18 setcc / 0 cmov, 0 secret-derived (`6d002db2…`); current-digest re-run at `d848e173…` 0 contexts (§3.3) | `NO_PROOF` | CIOS is the ladder default; SOS is the fallback |
+| CIOS fixed widths (`bn-cias-fixed`) | `ff87f848` + `src/bn/arith.rs` (`b548ee15…`) | x86-64 i9-13900K, rustc 1.98.1 release | `88c0c7e04d52a1bf84d665fdd691bddf2bbe700e35505d95bf145bfdc3774d87` | MIXED | M-A1 8,190 per-width + 4,603 fallback pairs, 0 mismatches; 161/161 ABI lines (PASS) | 40 jcc / 64 setcc / 0 cmov, 0 secret-derived (`88c0c7e0…`); current-digest re-run at `d848e173…` 0 contexts (§3.3) | `NO_PROOF` | shipped; widths 6/9/16/32/48/64/128 rest on the structural audit, ctgrind/probe are width 4 |
+| SOS reference (`bn-mont-sos`) | PFP-6 `dedb67a5f` + arith; PFP-5 `a005a33c4` + arith | x86-64 | `6d002db2…` (differential); `842efa27…` (audit) | MIXED | PFP-6 SOS congruence 7,890 + SQR-vs-SOS 144/254, 0 mismatches; PFP-5 4,625 comparisons, 0 (PASS) | `mont_mul_sos_into` 19 jcc / 0 div / 0 cmov / 10 setcc, 0 secret-derived — **at `842efa27…`, not `6d002db2…`**; current-digest re-run at `d848e173…` 0 contexts (§3.3) | `NO_PROOF` | reference and fallback |
 | dedicated squaring (`bn-mont-sqr`) | `76652a46d` + doc-only arith (`66bd6c4c…`) | x86-64 i9-13900K, rustc 1.98.1 release | `661384603e0b661af384997676d8e88843f2b307b6abf73f56d472b03d888630` | MIXED (differential source/ABI; no audit) | SQR congruence 254 + SQR-vs-SOS 144/254, 0 mismatches; A/B/C/D ABI 161/161 (PASS) | **none for the squaring carrier** | `NO_PROOF` | `NOT_SHIPPED` (measured loss) |
-| window ladder + scan (`bn-window-ladder`) | `a005a33c4` + arith; `76652a46d` + doc-only arith | x86-64 | `842efa27…` (PASS); `66138460…` (re-audit) | MIXED | PFP-5 3,420 + 1,140 + 65 comparisons, 0 mismatches; 161/161 ABI lines (PASS) | `run_mont_ladder` 100 jcc / 0 div / 2 cmov / 18 setcc, 0 secret-derived (`842efa27…`); identical counts at `66138460…` | `NO_PROOF` | shipped |
+| window ladder + scan (`bn-window-ladder`) | `a005a33c4` + arith; `76652a46d` + doc-only arith | x86-64 | `842efa27…` (PASS); `66138460…` (re-audit) | MIXED | PFP-5 3,420 + 1,140 + 65 comparisons, 0 mismatches; 161/161 ABI lines (PASS) | `run_mont_ladder` 100 jcc / 0 div / 2 cmov / 18 setcc, 0 secret-derived (`842efa27…`); identical counts at `66138460…`; current-digest re-run found a secret branch at `708eea8c…` (1 context / 1024 errors), **fixed** at `d848e173…` (0 contexts) by the `value_barrier` (§3.3) | `NO_PROOF` | shipped |
 | P-256 field engine, Mont (`p256-field-mont`) | `c1d25e10d` (committed) | x86-64 release | `553e1b8ce1eb7e03a0d92a5614b566b88e49e55d2c2a3f7ba28fc6d78eecc4e4` | ARTEFACT | PFP-22 16,434 cases/subject, nine classes, 0 mismatches (PASS) | DSO ctgrind 0 engine-on-path / 0 engine-origin; branch audit 9/9 exit 0 (`553e1b8c…`) | `NO_PROOF` | shipped default |
 | P-256 field engine, Arch (`p256-field-arch`) | PFP-2 engine source | x86-64, test binary | **none — source-bound** | SOURCE | PFP-2 48 cases × 3 kernels (144 comparisons), 0 disagreements (PASS) | **none** (never selected) | `NO_PROOF` | `NOT_SHIPPED`; capability-gated, measured loss |
 | P-256 fixed-base comb (`p256-fixed-comb`) | `f8d5c4b33` + `src/ec/p256/fixed_base.rs` | x86-64 release | `ecbefb7d4ecd05cb08f5ade57e64ce2cd81de24bcd68b0c236a8640a18559053` | ARTEFACT | 4,096 `k·G` + 4,096 `k·P`, 0 mismatches; 256+256 ECDSA cross-verify (PASS) | `mul-g-fixed` 0 errors / 0 contexts; 31/31 + six carriers, no admission-mask jcc (`ecbefb7d…`) | `NO_PROOF` | shipped for the standard P-256 group only |
 | P-256 order inverse (`p256-order-inverse`) | `5ac6fddc5` + four uncommitted `src/ec` files | x86-64 release | `4e6ec312313b3f1ef68ec9c0c4fc698a76f334ee9da38a6fcdfa7d8945c53e77` | ARTEFACT | 4,108 + 4,107 + 4,096 in-crate; 4,096 + 4,096 DSO signatures byte-identical (PASS) | 0 engine-on-path / 0 engine-origin; `invert` two public jcc; BINSEC and inverse mutation control `NOT_RUN` (`4e6ec312…`) | `NO_PROOF` | shipped under PFP-3's admission predicate |
-| DH width policy (`dh-width-policy`) | `20b655ba9` + `src/{bn/arith,bn/mont,dh/key}.rs`; repair `983437d2` + `src/dh/key.rs` → `dd05d3f4` | x86-64 i9-13900K, rustc 1.98.1 release | `6302e05a14e47b74bd546f03e7509e234a2884511ddec5c3f9a7f4382bd9a25b`; repair `e3ef3d84166a65408e5c89eaa4cc444a2c9208fea5e2acb1c272b6a0b612b187` | MIXED | 103/103 prepared-path comparisons, 0 mismatches, **STOP `PFP8-KEYGEN-PRESET-PRIV`**; repair 45/45, 0 mismatches, residual wide preset (PASS/PASS_WITH_RESIDUAL) | `mont_mul_ladder_into` 40/64/0; `run_mont_ladder` 100/18/2; `bn_mod_exp_mont_impl` 61/4/3; `dh_bn_mod_exp` 3; 0 secret-derived — **at `6302e05a…`, not regenerated for `e3ef3d84…`** | `NO_PROOF` | shipped |
-| RSA CRT (`rsa-crt`) | `05ee177a3` (clean) | x86-64 i9-13900K, rustc 1.98.1 release | `6d002db20c815e252d1672a72b654f40844c2a1b24400cfbdfce5d1eaf828f39` | ARTEFACT | 4,185 lines byte-identical; fault matrix detects `dmp1+1`, `dmq1+1`, `iqmp+1` (PASS) | ctgrind 96,668/112 and 97,546/106, 0 ladder-carrier sites; CIOS 14/18/0, driver 100/18/2 (`6d002db2…`) | `NO_PROOF` | sequential; interleaving refused |
+| DH width policy (`dh-width-policy`) | `20b655ba9` + `src/{bn/arith,bn/mont,dh/key}.rs`; repair `983437d2` + `src/dh/key.rs` → `dd05d3f4` | x86-64 i9-13900K, rustc 1.98.1 release | `6302e05a14e47b74bd546f03e7509e234a2884511ddec5c3f9a7f4382bd9a25b`; repair `e3ef3d84166a65408e5c89eaa4cc444a2c9208fea5e2acb1c272b6a0b612b187` | MIXED | 103/103 prepared-path comparisons, 0 mismatches, **STOP `PFP8-KEYGEN-PRESET-PRIV`**; repair 45/45, 0 mismatches, residual wide preset (PASS/PASS_WITH_RESIDUAL) | `mont_mul_ladder_into` 40/64/0; `run_mont_ladder` 100/18/2; `bn_mod_exp_mont_impl` 61/4/3; `dh_bn_mod_exp` 3; 0 secret-derived — **at `6302e05a…`, not regenerated for `e3ef3d84…`**; current-digest: same secret branch at `708eea8c…`, **fixed** at `d848e173…` (0 contexts; §3.3) | `NO_PROOF` | shipped |
+| RSA CRT (`rsa-crt`) | `05ee177a3` (clean) | x86-64 i9-13900K, rustc 1.98.1 release | `6d002db20c815e252d1672a72b654f40844c2a1b24400cfbdfce5d1eaf828f39` | ARTEFACT | 4,185 lines byte-identical; fault matrix detects `dmp1+1`, `dmq1+1`, `iqmp+1` (PASS) | ctgrind 96,668/112 and 97,546/106, 0 ladder-carrier sites; CIOS 14/18/0, driver 100/18/2 (`6d002db2…`); **artefact-level ctgrind at DSO `d848e173…`** (`ct_rsa.c`): CRT 49,226/241, exponent-only 49,203/220, primes-only 49,226/241, non-CRT 263/9 — **0 ladder/selector/mont-mul carrier contexts**; pre-fix `708eea8c…` fires 1 carrier at `run_mont_ladder+0x1076` with only exponents tainted, so the shared selector **is** on the RSA path; the 241 non-carrier contexts (PFP-7 class) are not claimed clean (`forensics/ct-rsa-crt/RECEIPT.md`) | `NO_PROOF` | sequential; interleaving refused |
+
+**Current-digest ctgrind re-run (2026-12-03).**
+`forensics/ct-current-digest/RECEIPT.md` first re-ran the existing ctgrind
+harnesses on DSO `708eea8c…` (build-id `e4f90563…`, source `1decab43…`) with a
+firing memory-borne canary (canary-B `1d919706…`: 2 `key::decap` contexts) and
+recorded a **FINDING**: one secret-dependent conditional transfer in
+`run_mont_ladder` (`+0x1076`, `cmp %rcx,%rbx; jne`), the optimiser lowering
+`select_window_digit`'s `constant_time_eq_s(digit, j)` mask to a branch on
+`j == digit` (1024 executions; origin = the marked exponent). That finding
+falsified the 0-context reading for every kernel on this ladder at that digest:
+`bn-window-ladder`, `bn-cias-mont`, `bn-cias-fixed`, `bn-mont-sos` and
+`dh-width-policy`. `rsa-crt` was `NOT_RUN` there (no artefact-level RSA ctgrind
+harness) and the shared selector implicated its release path unmeasured.
+
+**Fixed and re-measured.** `select_window_digit` now derives its mask through
+`value_barrier`, the same optimisation barrier `constant_time_select` is written
+through, so the equality idiom cannot be recovered. At DSO `d848e173…`
+(`d848e17338b3e9d3684d87f8ac25d525091e00b644a0db95b80c10896497e69a`, build-id
+`3a4ce6e9…`, source `876a72179` + this change) the select loop is branch-free
+(`cmp; sete; neg` at `run_mont_ladder+0xf81`), DSO-bound ctgrind with the
+exponent tainted reports **0 errors / 0 contexts**, and the same run's controls
+fire (`cmpcmp` 0/0 silent; `cmpnaive` 4096/1; canary-B 2 `key::decap`
+contexts). `modexp_len` shows 5 contexts, all at
+`mod_exp_core_consttime_from_parts_prepared` (the stored-length copy), none at
+the ladder or select. The PFP-5 authority transcript is unchanged: 161/161
+lines identical to the authority and to the pre-fix DSO. The barrier costs
+2.0–4.5 % per BN operation at the same instrument (receipt §8). These readings
+transfer to `d848e173…` only, and every row above keeps its own recorded
+binding. BINSEC, dudect and physical channels remain `NOT_RUN`.
+
+**RSA CRT measured at the same DSO (2026-12-03).**
+`forensics/ct-rsa-crt/RECEIPT.md` adds the artefact-level harness the previous
+receipt lacked: `courts/phase18/timing/ct_rsa.c` drives `RSA_private_encrypt`
+with `p,q,d,dmp1,dmq1` marked secret by the same `mark_secret` discipline as
+`ct_bn.c`. At `d848e173…` the CRT run reports 49,226 errors / 241 contexts with
+**0** contexts whose top frame is `run_mont_ladder`, `select_window_digit` or
+`mont_mul_*`; the exponent-only control is 49,203/220 with the same zero. The
+pre-fix DSO `708eea8c…` (RSA source identical) reports exactly one carrier
+context, `run_mont_ladder+0x1076` (`cmp %rcx,%rbx; jne`), with only the exponents
+tainted, and callgrind counts `run_mont_ladder` 1,327,460 Ir and
+`mont_mul_ladder_into` 11,913,928 Ir in the CRT operation. **The shared window
+selector is therefore on the RSA path at this digest and is barrier-fixed
+there.** The 241 non-carrier contexts (limb arithmetic, allocation/copy,
+`BN_MONT_CTX_set`, exponent/modulus top-limb scans, and the result-check
+`mod_exp_core`) are the PFP-7 class and are not presented as clean. Correctness
+is unchanged: the PFP-5 transcript is 161/161 lines identical to the authority
+(RSA 8/8), and the tainted, control and non-CRT signatures share the digest
+`e6333307e55a0325`.
 
 ### 3.1 Targets with no evidence, per kernel
 
@@ -195,6 +243,9 @@ trusting a declared digest. Three kernels hold `SOURCE_TAINT_TESTED`
 are recorded as `SOURCE_REVIEWED` with that limitation in their scope; and
 `bn-mont-sqr`, `p256-field-arch` and `rsa-crt` are `UNASSESSED`. The RSA CRT
 taint findings outside the ladder carriers are not presented as a clean result.
+The artefact-level RSA carrier run in §3 (`d848e173…`) is recorded in
+`forensics/ct-rsa-crt/RECEIPT.md`; the `KERNELS.json` assurance entry is not
+re-migrated in this batch.
 The per-entry reasoning is in
 `evidence/performance-frontier/campaigns/PFP-9/RECEIPT.md` §7.
 
@@ -248,13 +299,13 @@ are not inherited forward as passes.
 | `bn-cias-fixed` | source-bound in-crate + artefact-bound ABI transcript | artefact-bound `88c0c7e0` | source-bound width-4 + artefact-bound width-4 base probe |
 | `bn-mont-sos` | source-bound in-crate + artefact-bound ABI transcript | artefact-bound `842efa27` (**not** `6d002db2`) | artefact-bound base probe at `6d002db2` (not an audit) |
 | `bn-mont-sqr` | source-bound in-crate + artefact-bound ABI transcript | none | source-bound |
-| `bn-window-ladder` | source-bound in-crate + artefact-bound ABI transcript | artefact-bound `842efa27`, re-audited at `66138460` | source-bound |
+| `bn-window-ladder` | source-bound in-crate + artefact-bound ABI transcript | artefact-bound `842efa27`, re-audited at `66138460` | source-bound; artefact-bound DSO ctgrind `d848e173` (0/0, §3.3) |
 | `p256-field-mont` | artefact-bound `553e1b8c` | artefact-bound `553e1b8c` | artefact-bound `553e1b8c` |
 | `p256-field-arch` | source-bound | none | none |
 | `p256-fixed-comb` | artefact-bound `ecbefb7d` | artefact-bound `ecbefb7d` | artefact-bound `ecbefb7d` |
 | `p256-order-inverse` | artefact-bound `4e6ec312` | artefact-bound `4e6ec312` | artefact-bound `4e6ec312` |
 | `dh-width-policy` | artefact-bound `6302e05a` and `e3ef3d84` | artefact-bound `6302e05a` only | source-bound |
-| `rsa-crt` | artefact-bound `6d002db2` | artefact-bound `6d002db2` | artefact-bound `6d002db2` |
+| `rsa-crt` | artefact-bound `6d002db2` | artefact-bound `6d002db2` | artefact-bound `6d002db2`; carrier ctgrind DSO `d848e173` (non-carrier residue recorded) |
 
 ### 5.2 No PMU, and what that costs
 

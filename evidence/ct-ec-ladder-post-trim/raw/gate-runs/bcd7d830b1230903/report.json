@@ -1,0 +1,4178 @@
+{
+  "gate": "ct-release-gate",
+  "subject": {
+    "libcrypto": "/work/court/tmp/pfp11/distribution/libcrypto.so.3",
+    "libcrypto_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+    "libssl": "/work/court/tmp/pfp11/distribution/libssl.so.3",
+    "libssl_sha256": "80d80eb1bbbbb4a0c95ef29830a1cf46356a0aabe14668c5f96d2368a52a06e1",
+    "rsa_fixture": "/work/courts/phase18/timing/fixtures/rsa2048.der",
+    "rsa_fixture_sha256": "e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1",
+    "workdir": "/work/court/tmp/pfp11/gate-work-trim2"
+  },
+  "canary": {
+    "path": "/work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3",
+    "sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86"
+  },
+  "identity": {
+    "source_commit": "86df30f9962fb55612013d463f0b548f24adb61d",
+    "src_fingerprint": "3b4036d1fb865646954f09be4836c4359e2badfc2c4db4d8412912a78c800558",
+    "libcrypto_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+    "libssl_sha256": "80d80eb1bbbbb4a0c95ef29830a1cf46356a0aabe14668c5f96d2368a52a06e1",
+    "canary_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+    "rsa_fixture_sha256": "e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1",
+    "gate_sha256": "7f4e7a23a95dc133d0c0ff861121104153615652d5581f343a1a6df47ebbe6c0",
+    "witness_table_sha256": "d6127514fe2e632f7cc4e62ed6a41b61a1774b3103a43b5384b2851873bd0ab6",
+    "ld_preload": "none",
+    "gate_identity": "bcd7d830b1230903",
+    "retain_dir": "evidence/ct-ec-ladder-post-trim/raw/gate-runs/bcd7d830b1230903"
+  },
+  "carrier_class": [
+    "run_mont_ladder",
+    "select_window_digit",
+    "mont_mul_*",
+    "ml_kem::key::decap"
+  ],
+  "recombination_class": [
+    "BN_sub/BN_mul (and limb helpers) reached through rsa_crt_recombine_smooth / rsa_ossl_mod_exp"
+  ],
+  "required_entries": [
+    "bn-modexp",
+    "rsa-crt",
+    "rsa-crt-exp",
+    "rsa-crt-primes",
+    "rsa-crt-dec",
+    "rsa-noncrt",
+    "ecdsa-sign",
+    "mlkem-decap-512",
+    "mlkem-decap-768",
+    "mlkem-decap-1024"
+  ],
+  "classification_registry": {
+    "bn": [],
+    "rsa": [
+      {
+        "pattern": "\\bBN_bn2binpad\\b",
+        "category": "authorised-boundary",
+        "attribution": "public-signature export: fixed-width result encoding"
+      },
+      {
+        "pattern": "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+        "category": "inherent-fault-decision",
+        "attribution": "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision"
+      }
+    ],
+    "rsa_noncrt": [
+      {
+        "pattern": "\\bBN_bn2binpad\\b",
+        "category": "authorised-boundary",
+        "attribution": "public-signature export: fixed-width result encoding"
+      }
+    ],
+    "ecdsa": [
+      {
+        "pattern": "ecdsa_sign_setup\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA nonce setup (recorded PFP-7 baseline)"
+      },
+      {
+        "pattern": "fixed_base::typed_base_mul_x\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA fixed-base multiplication (recorded residue)"
+      },
+      {
+        "pattern": "sign_sig_impl\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA signature assembly (recorded residue)"
+      },
+      {
+        "pattern": "ossl_bn_gen_dsa_nonce_fixed_top_be32\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA nonce derivation (recorded residue)"
+      },
+      {
+        "pattern": "bignum::from_bytes\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ECDSA nonce import (recorded residue)"
+      }
+    ],
+    "mlkem": [
+      {
+        "pattern": "matrix_expand\\b",
+        "category": "known-and-attributed-residue",
+        "attribution": "ML-KEM matrix expansion from the imported seed (recorded residue)"
+      },
+      {
+        "pattern": "ml_kem_pairwise_test\\b",
+        "category": "inherent-fault-decision",
+        "attribution": "ML-KEM pairwise consistency decision (inherent fault check)"
+      }
+    ],
+    "length": [
+      {
+        "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+        "category": "authorised-boundary",
+        "attribution": "fixed-width staging copy of the exponent length"
+      }
+    ],
+    "control_cmpnaive": [
+      {
+        "pattern": "do_cmpnaive\\b",
+        "category": "authorised-boundary",
+        "attribution": "deliberate leaky comparator: the control's own sink"
+      }
+    ]
+  },
+  "witness_key": "(dso_sha256, profile, top-frame text or exact inlined marker, load-image-relative offset range, run-time section, caller frames (image + relative offset + section), inline_top); acceptance also requires the run's libcrypto digest to equal dso_sha256",
+  "witness_registry": [
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "control_cmpnaive",
+      "pattern": "do_cmpnaive\\b",
+      "category": "authorised-boundary",
+      "attribution": "deliberate leaky comparator: the control's own sink",
+      "inline_top": false,
+      "section": "exe",
+      "instruction_range": [
+        "0x1b48",
+        "0x1b48"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1b48",
+            "0x1b48"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "ecdsa",
+      "pattern": "bignum::from_bytes\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ECDSA nonce import (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x1648d6",
+        "0x1648d6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bBN_bin2bn\\b",
+          "image": "dso",
+          "range": [
+            "0x4a31ab",
+            "0x4a31ab"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+          "image": "dso",
+          "range": [
+            "0x48701e",
+            "0x48701e"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bossl_ecdsa_simple_sign_sig\\b",
+          "image": "dso",
+          "range": [
+            "0x49e9d3",
+            "0x49e9d3"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_ecdsa\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "ecdsa",
+      "pattern": "ecdsa_sign_setup\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ECDSA nonce setup (recorded PFP-7 baseline)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x487c09",
+        "0x487c09"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+          "image": "dso",
+          "range": [
+            "0x48713a",
+            "0x48713a"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bossl_ecdsa_simple_sign_sig\\b",
+          "image": "dso",
+          "range": [
+            "0x49e9d3",
+            "0x49e9d3"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_ecdsa\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "ecdsa",
+      "pattern": "ecdsa_sign_setup\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ECDSA nonce setup (recorded PFP-7 baseline)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x487c70",
+        "0x487c70"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+          "image": "dso",
+          "range": [
+            "0x48713a",
+            "0x48713a"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bossl_ecdsa_simple_sign_sig\\b",
+          "image": "dso",
+          "range": [
+            "0x49e9d3",
+            "0x49e9d3"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_ecdsa\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "ecdsa",
+      "pattern": "fixed_base::typed_base_mul_x\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ECDSA fixed-base multiplication (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x1bf1b7",
+        "0x1bf1b7"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b",
+          "image": "dso",
+          "range": [
+            "0x487c1f",
+            "0x487c1f"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+          "image": "dso",
+          "range": [
+            "0x48713a",
+            "0x48713a"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bossl_ecdsa_simple_sign_sig\\b",
+          "image": "dso",
+          "range": [
+            "0x49e9d3",
+            "0x49e9d3"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_ecdsa\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "ecdsa",
+      "pattern": "ossl_bn_gen_dsa_nonce_fixed_top_be32\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ECDSA nonce derivation (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x485c26",
+        "0x485c26"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b",
+          "image": "dso",
+          "range": [
+            "0x1beeef",
+            "0x1beeef"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b",
+          "image": "dso",
+          "range": [
+            "0x487bb8",
+            "0x487bb8"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+          "image": "dso",
+          "range": [
+            "0x48713a",
+            "0x48713a"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bossl_ecdsa_simple_sign_sig\\b",
+          "image": "dso",
+          "range": [
+            "0x49e9d3",
+            "0x49e9d3"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_ecdsa\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "ecdsa",
+      "pattern": "sign_sig_impl\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ECDSA signature assembly (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x487529",
+        "0x487529"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bossl_ecdsa_simple_sign_sig\\b",
+          "image": "dso",
+          "range": [
+            "0x49e9d3",
+            "0x49e9d3"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_ecdsa\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x15d8",
+            "0x15d8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "length",
+      "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+      "category": "authorised-boundary",
+      "attribution": "fixed-width staging copy of the exponent length",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x332d4c",
+        "0x332d4c"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+          "image": "dso",
+          "range": [
+            "0x32c3c1",
+            "0x32c3c1"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bBN_mod_exp_mont_consttime\\b",
+          "image": "dso",
+          "range": [
+            "0x312226",
+            "0x312226"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_modexp\\b",
+          "image": "exe",
+          "range": [
+            "0x14db",
+            "0x14db"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1837",
+            "0x1837"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "length",
+      "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+      "category": "authorised-boundary",
+      "attribution": "fixed-width staging copy of the exponent length",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x332e72",
+        "0x332e72"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+          "image": "dso",
+          "range": [
+            "0x32c3c1",
+            "0x32c3c1"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bBN_mod_exp_mont_consttime\\b",
+          "image": "dso",
+          "range": [
+            "0x312226",
+            "0x312226"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_modexp\\b",
+          "image": "exe",
+          "range": [
+            "0x14db",
+            "0x14db"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1837",
+            "0x1837"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "length",
+      "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+      "category": "authorised-boundary",
+      "attribution": "fixed-width staging copy of the exponent length",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x332e82",
+        "0x332e82"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+          "image": "dso",
+          "range": [
+            "0x32c3c1",
+            "0x32c3c1"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bBN_mod_exp_mont_consttime\\b",
+          "image": "dso",
+          "range": [
+            "0x312226",
+            "0x312226"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_modexp\\b",
+          "image": "exe",
+          "range": [
+            "0x14db",
+            "0x14db"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1837",
+            "0x1837"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "length",
+      "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+      "category": "authorised-boundary",
+      "attribution": "fixed-width staging copy of the exponent length",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x332eb6",
+        "0x332eb6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+          "image": "dso",
+          "range": [
+            "0x32c3c1",
+            "0x32c3c1"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bBN_mod_exp_mont_consttime\\b",
+          "image": "dso",
+          "range": [
+            "0x312226",
+            "0x312226"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_modexp\\b",
+          "image": "exe",
+          "range": [
+            "0x14db",
+            "0x14db"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1837",
+            "0x1837"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "length",
+      "pattern": "mod_exp_core_consttime_from_parts_prepared\\b",
+      "category": "authorised-boundary",
+      "attribution": "fixed-width staging copy of the exponent length",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x332ec7",
+        "0x332ec7"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+          "image": "dso",
+          "range": [
+            "0x32c3c1",
+            "0x32c3c1"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bBN_mod_exp_mont_consttime\\b",
+          "image": "dso",
+          "range": [
+            "0x312226",
+            "0x312226"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bdo_modexp\\b",
+          "image": "exe",
+          "range": [
+            "0x14db",
+            "0x14db"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1837",
+            "0x1837"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "mlkem",
+      "pattern": "matrix_expand\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ML-KEM matrix expansion from the imported seed (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x459b19",
+        "0x459b19"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+          "image": "dso",
+          "range": [
+            "0x2a1047",
+            "0x2a1047"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+          "image": "dso",
+          "range": [
+            "0x53dbba",
+            "0x53dbba"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bEVP_PKEY_fromdata\\b",
+          "image": "dso",
+          "range": [
+            "0x17224b",
+            "0x17224b"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bkey_from_seed\\b",
+          "image": "exe",
+          "range": [
+            "0x15c4",
+            "0x15c4"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1efc",
+            "0x1efc"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "mlkem",
+      "pattern": "matrix_expand\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ML-KEM matrix expansion from the imported seed (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x459b44",
+        "0x459b44"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+          "image": "dso",
+          "range": [
+            "0x2a1047",
+            "0x2a1047"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+          "image": "dso",
+          "range": [
+            "0x53dbba",
+            "0x53dbba"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bEVP_PKEY_fromdata\\b",
+          "image": "dso",
+          "range": [
+            "0x17224b",
+            "0x17224b"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bkey_from_seed\\b",
+          "image": "exe",
+          "range": [
+            "0x15c4",
+            "0x15c4"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1efc",
+            "0x1efc"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "mlkem",
+      "pattern": "ml_kem_pairwise_test\\b",
+      "category": "inherent-fault-decision",
+      "attribution": "ML-KEM pairwise consistency decision (inherent fault check)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x53f3a5",
+        "0x53f3a5"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+          "image": "dso",
+          "range": [
+            "0x53dc22",
+            "0x53dc22"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bEVP_PKEY_fromdata\\b",
+          "image": "dso",
+          "range": [
+            "0x17224b",
+            "0x17224b"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bkey_from_seed\\b",
+          "image": "exe",
+          "range": [
+            "0x15c4",
+            "0x15c4"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1efc",
+            "0x1efc"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36c9",
+        "0x4a36c9"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1e76",
+            "0x1e76"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36c9",
+        "0x4a36c9"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ebd",
+            "0x1ebd"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36c9",
+        "0x4a36c9"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ed8",
+            "0x1ed8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36f6",
+        "0x4a36f6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1e76",
+            "0x1e76"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36f6",
+        "0x4a36f6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ebd",
+            "0x1ebd"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36f6",
+        "0x4a36f6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ed8",
+            "0x1ed8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a3714",
+        "0x4a3714"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1e76",
+            "0x1e76"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a3714",
+        "0x4a3714"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ebd",
+            "0x1ebd"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a3714",
+        "0x4a3714"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ed8",
+            "0x1ed8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+      "category": "inherent-fault-decision",
+      "attribution": "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x19e968",
+        "0x19e968"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a0ef5",
+            "0x1a0ef5"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1a47",
+            "0x1a47"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f0e",
+            "0x1f0e"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+      "category": "inherent-fault-decision",
+      "attribution": "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x19e968",
+        "0x19e968"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a16b7",
+            "0x1a16b7"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1e76",
+            "0x1e76"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+      "category": "inherent-fault-decision",
+      "attribution": "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x19e968",
+        "0x19e968"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a16b7",
+            "0x1a16b7"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ebd",
+            "0x1ebd"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa",
+      "pattern": "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+      "category": "inherent-fault-decision",
+      "attribution": "fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x19e968",
+        "0x19e968"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a16b7",
+            "0x1a16b7"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_crt\\b",
+          "image": "exe",
+          "range": [
+            "0x1c1d",
+            "0x1c1d"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1ed8",
+            "0x1ed8"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36b3",
+        "0x4a36b3"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36c0",
+        "0x4a36c0"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36c9",
+        "0x4a36c9"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36cf",
+        "0x4a36cf"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36db",
+        "0x4a36db"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a36f6",
+        "0x4a36f6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a3714",
+        "0x4a3714"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a378c",
+        "0x4a378c"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x4a37ca",
+        "0x4a37ca"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1a17e9",
+            "0x1a17e9"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x1790",
+            "0x1790"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1f7c",
+            "0x1f7c"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+      "profile": "mlkem",
+      "pattern": "matrix_expand\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ML-KEM matrix expansion from the imported seed (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x47bf89",
+        "0x47bf89"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+          "image": "dso",
+          "range": [
+            "0x2c9e97",
+            "0x2c9e97"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+          "image": "dso",
+          "range": [
+            "0x587e4a",
+            "0x587e4a"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bEVP_PKEY_fromdata\\b",
+          "image": "dso",
+          "range": [
+            "0x2ea787",
+            "0x2ea787"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bkey_from_seed\\b",
+          "image": "exe",
+          "range": [
+            "0x15c4",
+            "0x15c4"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1efc",
+            "0x1efc"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+      "profile": "mlkem",
+      "pattern": "matrix_expand\\b",
+      "category": "known-and-attributed-residue",
+      "attribution": "ML-KEM matrix expansion from the imported seed (recorded residue)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x47bfb4",
+        "0x47bfb4"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+          "image": "dso",
+          "range": [
+            "0x2c9e97",
+            "0x2c9e97"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+          "image": "dso",
+          "range": [
+            "0x587e4a",
+            "0x587e4a"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bEVP_PKEY_fromdata\\b",
+          "image": "dso",
+          "range": [
+            "0x2ea787",
+            "0x2ea787"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bkey_from_seed\\b",
+          "image": "exe",
+          "range": [
+            "0x15c4",
+            "0x15c4"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1efc",
+            "0x1efc"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+      "profile": "mlkem",
+      "pattern": "ml_kem_pairwise_test\\b",
+      "category": "inherent-fault-decision",
+      "attribution": "ML-KEM pairwise consistency decision (inherent fault check)",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x5890bf",
+        "0x5890bf"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+          "image": "dso",
+          "range": [
+            "0x587eb2",
+            "0x587eb2"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bEVP_PKEY_fromdata\\b",
+          "image": "dso",
+          "range": [
+            "0x2ea787",
+            "0x2ea787"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\bkey_from_seed\\b",
+          "image": "exe",
+          "range": [
+            "0x15c4",
+            "0x15c4"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x1efc",
+            "0x1efc"
+          ],
+          "section": "exe"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "kind": "entry",
+      "name": "bn-modexp",
+      "driver": "ct_bn",
+      "mode": "modexp",
+      "profile": "bn",
+      "param": "",
+      "tainted": "BN_mod_exp_mont_consttime, exponent contents",
+      "errors": 0,
+      "contexts": 0,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 0,
+      "classified_contexts": {},
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16528,
+      "witness_hits": [],
+      "valgrind_exit": 0,
+      "verdict": "PASS",
+      "log": "logs/bn-modexp.log",
+      "stdout": "logs/bn-modexp.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt",
+      "driver": "ct_rsa",
+      "mode": "crt",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA_private_encrypt CRT, p,q,d,dmp1,dmq1",
+      "errors": 4,
+      "contexts": 4,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 4,
+      "classified_contexts": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16624,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+          1698152,
+          1698152,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1709751,
+              1709751,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7798,
+              7798,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863689,
+          4863689,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7798,
+              7798,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863734,
+          4863734,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7798,
+              7798,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863764,
+          4863764,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7798,
+              7798,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt.log",
+      "stdout": "logs/rsa-crt.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt-exp",
+      "driver": "ct_rsa",
+      "mode": "crt_exp",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA CRT, d,dmp1,dmq1",
+      "errors": 4,
+      "contexts": 4,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 4,
+      "classified_contexts": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16624,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+          1698152,
+          1698152,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1709751,
+              1709751,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7869,
+              7869,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863689,
+          4863689,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7869,
+              7869,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863734,
+          4863734,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7869,
+              7869,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863764,
+          4863764,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7869,
+              7869,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt-exp.log",
+      "stdout": "logs/rsa-crt-exp.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt-primes",
+      "driver": "ct_rsa",
+      "mode": "crt_primes",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA CRT, p,q",
+      "errors": 4,
+      "contexts": 4,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 4,
+      "classified_contexts": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16624,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+          1698152,
+          1698152,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1709751,
+              1709751,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7896,
+              7896,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863689,
+          4863689,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7896,
+              7896,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863734,
+          4863734,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7896,
+              7896,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "\\bBN_bn2binpad\\b",
+          4863764,
+          4863764,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              7197,
+              7197,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7896,
+              7896,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt-primes.log",
+      "stdout": "logs/rsa-crt-primes.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-crt-dec",
+      "driver": "ct_rsa",
+      "mode": "crt_dec",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "RSA_private_decrypt CRT, p,q,d,dmp1,dmq1",
+      "errors": 1,
+      "contexts": 1,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 1,
+      "classified_contexts": {
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16624,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+          1698152,
+          1698152,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b",
+              "dso",
+              1707765,
+              1707765,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              6727,
+              6727,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7950,
+              7950,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-crt-dec.log",
+      "stdout": "logs/rsa-crt-dec.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "rsa-noncrt",
+      "driver": "ct_rsa",
+      "mode": "noncrt",
+      "profile": "rsa_noncrt",
+      "param": "",
+      "tainted": "RSA non-CRT, d",
+      "errors": 263,
+      "contexts": 9,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 9,
+      "classified_contexts": {
+        "authorised-boundary": 9
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16624,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863667,
+          4863667,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863680,
+          4863680,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863689,
+          4863689,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863695,
+          4863695,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863707,
+          4863707,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863734,
+          4863734,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863764,
+          4863764,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863884,
+          4863884,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa_noncrt",
+          "\\bBN_bn2binpad\\b",
+          4863946,
+          4863946,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+              "dso",
+              1710057,
+              1710057,
+              ".text"
+            ],
+            [
+              "\\brun_noncrt\\b",
+              "exe",
+              6032,
+              6032,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              8060,
+              8060,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/rsa-noncrt.log",
+      "stdout": "logs/rsa-noncrt.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "ecdsa-sign",
+      "driver": "ecdsa_ct",
+      "mode": "ecdsa",
+      "profile": "ecdsa",
+      "param": "",
+      "tainted": "ECDSA_do_sign, message digest",
+      "errors": 9,
+      "contexts": 6,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 6,
+      "classified_contexts": {
+        "known-and-attributed-residue": 6
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16656,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "ecdsa",
+          "bignum::from_bytes\\b",
+          1460438,
+          1460438,
+          [
+            [
+              "\\bBN_bin2bn\\b",
+              "dso",
+              4862379,
+              4862379,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+              "dso",
+              4747294,
+              4747294,
+              ".text"
+            ],
+            [
+              "\\bossl_ecdsa_simple_sign_sig\\b",
+              "dso",
+              4843987,
+              4843987,
+              ".text"
+            ],
+            [
+              "\\bdo_ecdsa\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "ecdsa",
+          "ossl_bn_gen_dsa_nonce_fixed_top_be32\\b",
+          4742182,
+          4742182,
+          [
+            [
+              "\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b",
+              "dso",
+              1830639,
+              1830639,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b",
+              "dso",
+              4750264,
+              4750264,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+              "dso",
+              4747578,
+              4747578,
+              ".text"
+            ],
+            [
+              "\\bossl_ecdsa_simple_sign_sig\\b",
+              "dso",
+              4843987,
+              4843987,
+              ".text"
+            ],
+            [
+              "\\bdo_ecdsa\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "ecdsa",
+          "ecdsa_sign_setup\\b",
+          4750345,
+          4750345,
+          [
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+              "dso",
+              4747578,
+              4747578,
+              ".text"
+            ],
+            [
+              "\\bossl_ecdsa_simple_sign_sig\\b",
+              "dso",
+              4843987,
+              4843987,
+              ".text"
+            ],
+            [
+              "\\bdo_ecdsa\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "ecdsa",
+          "fixed_base::typed_base_mul_x\\b",
+          1831351,
+          1831351,
+          [
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b",
+              "dso",
+              4750367,
+              4750367,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+              "dso",
+              4747578,
+              4747578,
+              ".text"
+            ],
+            [
+              "\\bossl_ecdsa_simple_sign_sig\\b",
+              "dso",
+              4843987,
+              4843987,
+              ".text"
+            ],
+            [
+              "\\bdo_ecdsa\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "ecdsa",
+          "ecdsa_sign_setup\\b",
+          4750448,
+          4750448,
+          [
+            [
+              "\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b",
+              "dso",
+              4747578,
+              4747578,
+              ".text"
+            ],
+            [
+              "\\bossl_ecdsa_simple_sign_sig\\b",
+              "dso",
+              4843987,
+              4843987,
+              ".text"
+            ],
+            [
+              "\\bdo_ecdsa\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "ecdsa",
+          "sign_sig_impl\\b",
+          4748585,
+          4748585,
+          [
+            [
+              "\\bossl_ecdsa_simple_sign_sig\\b",
+              "dso",
+              4843987,
+              4843987,
+              ".text"
+            ],
+            [
+              "\\bdo_ecdsa\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              5592,
+              5592,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/ecdsa-sign.log",
+      "stdout": "logs/ecdsa-sign.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "mlkem-decap-512",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "512",
+      "tainted": "ML-KEM decapsulation, FIPS 203 seed",
+      "errors": 1271,
+      "contexts": 3,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 20920,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "matrix_expand\\b",
+          4561689,
+          4561689,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2756679,
+              2756679,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495738,
+              5495738,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "matrix_expand\\b",
+          4561732,
+          4561732,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2756679,
+              2756679,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495738,
+              5495738,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "ml_kem_pairwise_test\\b",
+          5501861,
+          5501861,
+          [
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495842,
+              5495842,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/mlkem-decap-512.log",
+      "stdout": "logs/mlkem-decap-512.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "mlkem-decap-768",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "768",
+      "tainted": "ML-KEM decapsulation, FIPS 203 seed",
+      "errors": 2895,
+      "contexts": 3,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 20920,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "matrix_expand\\b",
+          4561689,
+          4561689,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2756679,
+              2756679,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495738,
+              5495738,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "matrix_expand\\b",
+          4561732,
+          4561732,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2756679,
+              2756679,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495738,
+              5495738,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "ml_kem_pairwise_test\\b",
+          5501861,
+          5501861,
+          [
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495842,
+              5495842,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/mlkem-decap-768.log",
+      "stdout": "logs/mlkem-decap-768.stdout"
+    },
+    {
+      "kind": "entry",
+      "name": "mlkem-decap-1024",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "1024",
+      "tainted": "ML-KEM decapsulation, FIPS 203 seed",
+      "errors": 4990,
+      "contexts": 3,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 20920,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "matrix_expand\\b",
+          4561689,
+          4561689,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2756679,
+              2756679,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495738,
+              5495738,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "matrix_expand\\b",
+          4561732,
+          4561732,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2756679,
+              2756679,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495738,
+              5495738,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "mlkem",
+          "ml_kem_pairwise_test\\b",
+          5501861,
+          5501861,
+          [
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5495842,
+              5495842,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              1516107,
+              1516107,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/mlkem-decap-1024.log",
+      "stdout": "logs/mlkem-decap-1024.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-bn-cmpcmp",
+      "driver": "ct_bn",
+      "mode": "cmpcmp",
+      "profile": "bn",
+      "param": "",
+      "tainted": "negative control: CRYPTO_memcmp",
+      "errors": 0,
+      "contexts": 0,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 0,
+      "classified_contexts": {},
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16528,
+      "witness_hits": [],
+      "valgrind_exit": 0,
+      "verdict": "PASS",
+      "log": "logs/control-bn-cmpcmp.log",
+      "stdout": "logs/control-bn-cmpcmp.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-bn-cmpnaive",
+      "driver": "ct_bn",
+      "mode": "cmpnaive",
+      "profile": "control_cmpnaive",
+      "param": "",
+      "tainted": "positive control: deliberately leaky comparator",
+      "errors": 4096,
+      "contexts": 1,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 1,
+      "classified_contexts": {
+        "authorised-boundary": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16528,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "control_cmpnaive",
+          "do_cmpnaive\\b",
+          6984,
+          6984,
+          [
+            [
+              "\\bmain\\b",
+              "exe",
+              6984,
+              6984,
+              "exe"
+            ]
+          ],
+          false,
+          "exe"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "FIRED",
+      "log": "logs/control-bn-cmpnaive.log",
+      "stdout": "logs/control-bn-cmpnaive.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-length-taint",
+      "driver": "ct_bn",
+      "mode": "modexp_len",
+      "profile": "length",
+      "param": "",
+      "tainted": "length-taint sensitivity: exponent length",
+      "errors": 5,
+      "contexts": 5,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 5,
+      "classified_contexts": {
+        "authorised-boundary": 5
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16528,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "length",
+          "mod_exp_core_consttime_from_parts_prepared\\b",
+          3353932,
+          3353932,
+          [
+            [
+              "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+              "dso",
+              3326913,
+              3326913,
+              ".text"
+            ],
+            [
+              "\\bBN_mod_exp_mont_consttime\\b",
+              "dso",
+              3220006,
+              3220006,
+              ".text"
+            ],
+            [
+              "\\bdo_modexp\\b",
+              "exe",
+              5339,
+              5339,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              6199,
+              6199,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "length",
+          "mod_exp_core_consttime_from_parts_prepared\\b",
+          3354226,
+          3354226,
+          [
+            [
+              "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+              "dso",
+              3326913,
+              3326913,
+              ".text"
+            ],
+            [
+              "\\bBN_mod_exp_mont_consttime\\b",
+              "dso",
+              3220006,
+              3220006,
+              ".text"
+            ],
+            [
+              "\\bdo_modexp\\b",
+              "exe",
+              5339,
+              5339,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              6199,
+              6199,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "length",
+          "mod_exp_core_consttime_from_parts_prepared\\b",
+          3354242,
+          3354242,
+          [
+            [
+              "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+              "dso",
+              3326913,
+              3326913,
+              ".text"
+            ],
+            [
+              "\\bBN_mod_exp_mont_consttime\\b",
+              "dso",
+              3220006,
+              3220006,
+              ".text"
+            ],
+            [
+              "\\bdo_modexp\\b",
+              "exe",
+              5339,
+              5339,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              6199,
+              6199,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "length",
+          "mod_exp_core_consttime_from_parts_prepared\\b",
+          3354294,
+          3354294,
+          [
+            [
+              "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+              "dso",
+              3326913,
+              3326913,
+              ".text"
+            ],
+            [
+              "\\bBN_mod_exp_mont_consttime\\b",
+              "dso",
+              3220006,
+              3220006,
+              ".text"
+            ],
+            [
+              "\\bdo_modexp\\b",
+              "exe",
+              5339,
+              5339,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              6199,
+              6199,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "length",
+          "mod_exp_core_consttime_from_parts_prepared\\b",
+          3354311,
+          3354311,
+          [
+            [
+              "\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b",
+              "dso",
+              3326913,
+              3326913,
+              ".text"
+            ],
+            [
+              "\\bBN_mod_exp_mont_consttime\\b",
+              "dso",
+              3220006,
+              3220006,
+              ".text"
+            ],
+            [
+              "\\bdo_modexp\\b",
+              "exe",
+              5339,
+              5339,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              6199,
+              6199,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "PASS",
+      "log": "logs/control-length-taint.log",
+      "stdout": "logs/control-length-taint.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-recomb",
+      "driver": "ct_rsa",
+      "mode": "crt_dec",
+      "profile": "rsa",
+      "param": "",
+      "tainted": "recombination sensitivity: BN_sub/BN_mul must be absent",
+      "errors": 1,
+      "contexts": 1,
+      "carrier_contexts": 0,
+      "recombination_contexts": 0,
+      "decap_contexts": 0,
+      "residue_contexts": 1,
+      "classified_contexts": {
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+      "dso_image_size": 9533152,
+      "exe_image_size": 16624,
+      "witness_hits": [
+        [
+          "445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef",
+          "rsa",
+          "rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b",
+          1698152,
+          1698152,
+          [
+            [
+              "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b",
+              "dso",
+              1707765,
+              1707765,
+              ".text"
+            ],
+            [
+              "\\brun_crt\\b",
+              "exe",
+              6727,
+              6727,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7950,
+              7950,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "SILENT",
+      "log": "logs/control-recomb.log",
+      "stdout": "logs/control-recomb.stdout"
+    },
+    {
+      "kind": "control",
+      "name": "control-canary-B",
+      "driver": "pfp31_mlkem",
+      "mode": "taint",
+      "profile": "mlkem",
+      "param": "",
+      "tainted": "memory-borne canary (must fire)",
+      "errors": 1273,
+      "contexts": 5,
+      "carrier_contexts": 2,
+      "recombination_contexts": 0,
+      "decap_contexts": 2,
+      "residue_contexts": 3,
+      "classified_contexts": {
+        "known-and-attributed-residue": 2,
+        "inherent-fault-decision": 1
+      },
+      "unclassified_contexts": [],
+      "unclassified_reasons": [],
+      "dso_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+      "dso_image_size": 9455336,
+      "exe_image_size": 20920,
+      "witness_hits": [
+        [
+          "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+          "mlkem",
+          "matrix_expand\\b",
+          4702089,
+          4702089,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2924183,
+              2924183,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5799498,
+              5799498,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              3057543,
+              3057543,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+          "mlkem",
+          "matrix_expand\\b",
+          4702132,
+          4702132,
+          [
+            [
+              "\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b",
+              "dso",
+              2924183,
+              2924183,
+              ".text"
+            ],
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5799498,
+              5799498,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              3057543,
+              3057543,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ],
+        [
+          "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+          "mlkem",
+          "ml_kem_pairwise_test\\b",
+          5804223,
+          5804223,
+          [
+            [
+              "\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b",
+              "dso",
+              5799602,
+              5799602,
+              ".text"
+            ],
+            [
+              "\\bEVP_PKEY_fromdata\\b",
+              "dso",
+              3057543,
+              3057543,
+              ".text"
+            ],
+            [
+              "\\bkey_from_seed\\b",
+              "exe",
+              5572,
+              5572,
+              "exe"
+            ],
+            [
+              "\\bmain\\b",
+              "exe",
+              7932,
+              7932,
+              "exe"
+            ]
+          ],
+          false,
+          ".text"
+        ]
+      ],
+      "valgrind_exit": 99,
+      "verdict": "FIRED",
+      "log": "logs/control-canary-B.log",
+      "stdout": "logs/control-canary-B.stdout"
+    }
+  ],
+  "verdict": "PASS",
+  "exit_code": 0,
+  "refusal": null,
+  "failure": null,
+  "started": "2026-12-04T19:58:27Z",
+  "finished": "2026-12-04T19:58:35Z"
+}

@@ -23,9 +23,9 @@ use core::mem::transmute;
 use core::ptr::{self, null_mut};
 use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ASYNC};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::thread::{
     CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CRYPTO_THREAD_unlock,
     CRYPTO_THREAD_write_lock, CryptoRwlock,

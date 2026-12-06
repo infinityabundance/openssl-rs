@@ -1,0 +1,40 @@
+==10192== Memcheck, a memory error detector
+==10192== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==10192== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==10192== Command: /work/court/tmp/ct-release-gate/work/bin/ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der
+==10192== Parent PID: 10141
+==10192== 
+==10192== Conditional jump or move depends on uninitialised value(s)
+==10192==    at 0x4C26274: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x4C292CF: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==10192==    by 0x10BB8D: main (ct_rsa.c:629)
+==10192== 
+==10192== Conditional jump or move depends on uninitialised value(s)
+==10192==    at 0x49C1F59: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x4C29347: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==10192==    by 0x10BB8D: main (ct_rsa.c:629)
+==10192== 
+==10192== Conditional jump or move depends on uninitialised value(s)
+==10192==    at 0x49C1F86: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x4C29347: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==10192==    by 0x10BB8D: main (ct_rsa.c:629)
+==10192== 
+==10192== Conditional jump or move depends on uninitialised value(s)
+==10192==    at 0x49C1FA4: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x4C29347: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==10192==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==10192==    by 0x10BB8D: main (ct_rsa.c:629)
+==10192== 
+==10192== 
+==10192== HEAP SUMMARY:
+==10192==     in use at exit: 4,861 bytes in 71 blocks
+==10192==   total heap usage: 225 allocs, 154 frees, 42,226 bytes allocated
+==10192== 
+==10192== For a detailed leak analysis, rerun with: --leak-check=full
+==10192== 
+==10192== Use --track-origins=yes to see where uninitialised values come from
+==10192== For lists of detected and suppressed errors, rerun with: -s
+==10192== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

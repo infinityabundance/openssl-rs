@@ -88,6 +88,7 @@ use core::ptr;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::asn1::layout::{Asn1Item, Asn1Pctx, Asn1String};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::evp::digest::EvpMdCtx;
 use crate::evp::keymgmt::KeymgmtImportFn;
 use crate::evp::pkey::EvpPkey;
@@ -95,7 +96,6 @@ use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::sys::strlen;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::stack::{
     OPENSSL_sk_find, OPENSSL_sk_new, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_sort,
     OPENSSL_sk_value, OpenSslStack,
@@ -303,15 +303,13 @@ pub struct EvpPkeyAsn1Method {
     >,
 }
 
-/// `ENGINE` — Phase 13's object.
+/// `ENGINE` — the real engine object.
 ///
-/// Declared opaque because both `find` functions take `ENGINE **`: the parameter has to exist for
-/// the signature to be the authority's, even though the crate has no engine to put in it. This is
-/// the crate's documented idiom for a type that appears in a signature before its body does.
-#[repr(C)]
-pub struct Engine {
-    _private: [u8; 0],
-}
+/// This was once an opaque placeholder, declared before Phase 13 landed the engine
+/// framework. The body now exists as [`crate::evp_leaf::Engine`], so this is a re-export:
+/// every `evp` signature that names `Engine` denotes the one engine type the registry
+/// allocates.
+pub use crate::evp_leaf::Engine;
 
 // SAFETY: every `EVP_PKEY_ASN1_METHOD` the `standard_methods[]` table names is an immutable
 // compile-time object whose pointer members are function addresses or string literals and whose
@@ -1208,7 +1206,7 @@ pub unsafe extern "C" fn EVP_PKEY_asn1_find_str(
 #[no_mangle]
 pub unsafe extern "C" fn EVP_PKEY_get0_asn1(pkey: *const EvpPkey) -> *const EvpPkeyAsn1Method {
     // SAFETY: `pkey` is live per the contract.
-    unsafe { (*pkey).ameth }
+    unsafe { (*pkey).ameth() }
 }
 
 /// `int EVP_PKEY_type(int type)` — `crypto/evp/evp_pkey_type.c:63`.

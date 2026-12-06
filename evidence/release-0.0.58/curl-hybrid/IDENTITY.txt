@@ -1,0 +1,30 @@
+DS-CURL-HYBRID — rebinding to the 0.0.58 artifacts
+date: 2026-12-04
+source HEAD: f4ccf80729d8051d59cb3141b0f7491b25446e3a
+
+Candidate DSOs (artifacts/phase2, verified by sha256sum on host and in court):
+  libssl.so.3      b31be2f405df9e5c9d7ec050e01a115a3d8ae34d04e54d14132fb051858773fb  17096728 B
+  libcrypto.so.3   0d5bdb7e9935be6edb384f3bb51cdba651dd080c77ce5f504fd9547cc55cdd5d  17387752 B
+
+Install prefix resolved by curl's RUNPATH (/work/court/curl-hybrid/install/lib):
+  after copy, libssl.so.3 and libcrypto.so.3 in the prefix carry exactly the digests
+  above; the previous 0.0.57 pair (libssl 4e2a0c14…, libcrypto 3192f5f1…) is retained
+  beside them as libssl.so.3.0.0.57 / libcrypto.so.3.0.0.57.
+
+curl binary (unmodified curl 8.22.0):
+  path:   court/curl-hybrid/curl/curl-8.22.0/src/curl
+  sha256: 06e787f568b360ccc6cffdb08d8aa7cf6b531980c5a6167ca722a89c4b2519e9
+  RUNPATH: /work/court/curl-hybrid/install/lib
+  ldd (in court): libssl.so.3 and libcrypto.so.3 resolve to that prefix.
+  No relink/rebuild was performed: the binary needs only the SONAMEs and already
+  searches the install prefix, which now holds the 0.0.58 pair.
+
+Peer (server side, unchanged):
+  court/hybrid-interop/peer-bundle/bin/openssl   e999531cdf47ccc3ff0b690626dada1ce7db55aebea304f4e70fa3cdb4c47cb1
+  court/hybrid-interop/peer-bundle/lib/libssl.so.4      e5f2c573776d3edb5a5315a8aba58b5f6a940da7e7d21089848d5f0627ddecab
+  court/hybrid-interop/peer-bundle/lib/libcrypto.so.4   0948ce82b3096e9eaa070d02db18a306844c520e96f90d6d269bc9cf1d5c12df
+  OpenSSL 4.1.1 (the peer), loaded through the bundle's ld.so.
+
+Harness reused verbatim (tracked):
+  forensics/downstream/curl-hybrid/hybrid_probe.sh
+  (same source, same controller, same three groups, same negative control)

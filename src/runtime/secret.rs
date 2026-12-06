@@ -47,115 +47,11 @@
 //! own their storage outright. [`SecretRef`] explicitly guarantees nothing
 //! about the memory it borrows — it is a classification marker, not an owner.
 
-use core::ops::{Deref, DerefMut};
-
-/// Plain-data element types that [`SecretBuf`] may cleanse.
-///
-/// # Safety
-///
-/// An implementor must be `Copy` and have no destructor, must have no
-/// reference, `NonNull`, enum discriminant or other field whose validity
-/// requirement the all-zero byte pattern could violate, and [`Self::ZERO`] must
-/// be that all-zero bit pattern. These are exactly the conditions under which
-/// overwriting a live `[Self]` with volatile zero writes (a) yields valid
-/// values, (b) leaks no resources, and (c) leaves the enclosing `Vec` free to
-/// release the block afterwards.
-pub(crate) unsafe trait SecretElement: Copy {
-    /// The value represented by the all-zero byte pattern.
-    const ZERO: Self;
-}
-
-// SAFETY: `u64` is `Copy`, has no destructor, has no invalid bit patterns (so
-// the all-zero pattern is a valid `u64`), and `ZERO` is that pattern.
-unsafe impl SecretElement for u64 {
-    const ZERO: u64 = 0;
-}
-
-// SAFETY: `u8` is `Copy`, has no destructor, has no invalid bit patterns (so the
-// all-zero pattern is a valid `u8`), and `ZERO` is that pattern. This is what lets
-// byte-sized secret staging use `SecretBuf<u8>` instead of a local `Vec` guard.
-unsafe impl SecretElement for u8 {
-    const ZERO: u8 = 0;
-}
-
-/// A heap buffer of [`SecretElement`]s that zeroes its storage when released.
-///
-/// Cleansing runs from `Drop`, so it happens on **every** path out of scope: a
-/// normal return, an early `?` return and an unwind. The type deliberately
-/// offers no `Copy`, no `Clone`, no `into_inner` and no `Default`, so the
-/// backing `Vec` cannot be taken out without passing through that `Drop`. A
-/// caller can still copy *from* the slice (`Deref`/`DerefMut`), which remains
-/// its own secret-handling obligation, but it cannot extract the uncleansed
-/// allocation.
-pub(crate) struct SecretBuf<T: SecretElement> {
-    inner: Vec<T>,
-}
-
-impl<T: SecretElement> SecretBuf<T> {
-    /// Adopt an existing vector as secret-bearing storage.
-    ///
-    /// Ownership moves inwards; the buffer is cleansed when it is released like
-    /// any other [`SecretBuf`]. The adopted vector may carry spare capacity: the
-    /// visible secret is `[..len()]`, but `Drop` zeroes every byte the vector's
-    /// allocation owns, so nothing still in the buffer survives the release.
-    pub(crate) fn from_vec(inner: Vec<T>) -> Self {
-        Self { inner }
-    }
-
-    /// A zero-filled buffer of `n` elements, or `None` when `n` cannot be
-    /// reserved. Allocation failure is reported, never aborted.
-    ///
-    /// `#[track_caller]` keeps the allocation-failure seam's site identity at the
-    /// caller (for example each scratch buffer in the constant-time inversion)
-    /// instead of collapsing every `SecretBuf` request onto this line.
-    #[track_caller]
-    pub(crate) fn try_zeroed(n: usize) -> Option<Self> {
-        crate::runtime::alloc::try_zeroed(n, T::ZERO).map(Self::from_vec)
-    }
-
-    /// The release sequence: volatile-zero the whole allocation.
-    ///
-    /// `Drop` calls this immediately before the backing `Vec` is released, so it
-    /// is the only cleansing a `SecretBuf` ever needs. It is idempotent, which is
-    /// what lets a test run it explicitly on a still-live buffer and then read the
-    /// cleared bytes soundly.
-    fn cleanse_now(&mut self) {
-        cleanse_allocation(&mut self.inner);
-    }
-}
-
-impl<T: SecretElement> Deref for SecretBuf<T> {
-    type Target = [T];
-
-    fn deref(&self) -> &[T] {
-        &self.inner
-    }
-}
-
-impl<T: SecretElement> DerefMut for SecretBuf<T> {
-    fn deref_mut(&mut self) -> &mut [T] {
-        &mut self.inner
-    }
-}
-
-impl<T: SecretElement> Drop for SecretBuf<T> {
-    fn drop(&mut self) {
-        // Test-only: count the non-zero bytes first, so the observation says both
-        // that the buffer held live secret data and that the wipe removed it.
-        // Compiled out of every non-test build.
-        #[cfg(test)]
-        let nonzero_before = self.observe_before_for_test();
-        // The `Vec` is released by ordinary field drop *after* this returns, so
-        // the block is cleansed before it is freed, on success, early return and
-        // unwind alike.
-        self.cleanse_now();
-        // Test-only: read the allocation now, while it is still live and before
-        // the field drop releases it, so a test can prove that automatic
-        // destruction cleansed. Compiled out of every non-test build.
-        #[cfg(test)]
-        self.observe_release_for_test(nonzero_before);
-    }
-}
+// The heap secret owner and its element contract are leaf definitions
+// (`owned_leaf::secret`): they reach no `static`/`thread_local!`/`OnceLock`, so
+// the SSL artifact can use `SecretBuf` while `drop_probe` and the test hooks
+// stay here. These re-exports preserve the established paths.
+pub(crate) use crate::owned_leaf::secret::SecretBuf;
 
 /// Test-only observation seam for [`SecretBuf`]'s `Drop`.
 ///
@@ -205,11 +101,11 @@ pub(crate) mod drop_probe {
         SEEN.with(|s| s.set(None));
     }
 
-    pub(super) fn is_armed(ptr: usize) -> bool {
+    pub(crate) fn is_armed(ptr: usize) -> bool {
         TARGET.with(|t| t.get() == ptr)
     }
 
-    pub(super) fn record(ptr: usize, nonzero_before: usize, nonzero_bytes: usize) {
+    pub(crate) fn record(ptr: usize, nonzero_before: usize, nonzero_bytes: usize) {
         SEEN.with(|s| {
             s.set(Some(Observation {
                 ptr,
@@ -224,116 +120,6 @@ pub(crate) mod drop_probe {
     }
 }
 
-#[cfg(test)]
-impl<T: SecretElement> SecretBuf<T> {
-    /// The allocation's element capacity: the extent `Drop` cleanses.
-    ///
-    /// Exposed only under `cfg(test)` so a test can assert that capacity is
-    /// fixed by public geometry rather than by the input's normalised length.
-    pub(crate) fn capacity(&self) -> usize {
-        self.inner.capacity()
-    }
-
-    /// Count non-zero bytes *before* `Drop`'s cleanse. Runs only when the
-    /// allocation was armed by a test on this thread.
-    fn observe_before_for_test(&self) -> usize {
-        if !drop_probe::is_armed(self.inner.as_ptr() as usize) {
-            return 0;
-        }
-        // Only the initialised slice is readable before the wipe: spare capacity
-        // may still be uninitialised, and reading it would be undefined.
-        self.nonzero_bytes_initialised()
-    }
-
-    /// Read the storage after `Drop`'s cleanse and record whether any byte
-    /// survived. Runs only when the allocation was armed by a test on this
-    /// thread, so unrelated `SecretBuf` drops are ignored.
-    fn observe_release_for_test(&self, nonzero_before: usize) {
-        let addr = self.inner.as_ptr() as usize;
-        if !drop_probe::is_armed(addr) {
-            return;
-        }
-        drop_probe::record(addr, nonzero_before, self.nonzero_bytes_after_cleanse());
-    }
-
-    /// Count the non-zero bytes across the initialised slice, `[..len()]`.
-    ///
-    /// This is the read used **before** the wipe. Every byte of the slice is
-    /// initialised by construction, whereas spare capacity may not be; the
-    /// whole-capacity read is reserved for after the wipe has written zeros.
-    fn nonzero_bytes_initialised(&self) -> usize {
-        let Some(bytes) = self.inner.len().checked_mul(core::mem::size_of::<T>()) else {
-            return 0;
-        };
-        let base = self.inner.as_ptr().cast::<u8>();
-        let mut nonzero = 0usize;
-        for i in 0..bytes {
-            // SAFETY: `i < len * size_of`, which covers only the initialised
-            // slice of the live allocation.
-            if unsafe { base.add(i).read_volatile() } != 0 {
-                nonzero += 1;
-            }
-        }
-        nonzero
-    }
-
-    /// Count the non-zero bytes across the whole allocation the vector owns.
-    ///
-    /// Only called after `cleanse_now` has written zeros to every capacity slot,
-    /// so the full-capacity read is of initialised bytes even when spare capacity
-    /// was never written by the caller.
-    fn nonzero_bytes_after_cleanse(&self) -> usize {
-        let Some(bytes) = self.inner.capacity().checked_mul(core::mem::size_of::<T>()) else {
-            return 0;
-        };
-        let base = self.inner.as_ptr().cast::<u8>();
-        let mut nonzero = 0usize;
-        for i in 0..bytes {
-            // SAFETY: `i < bytes` covers the allocation, so `base.add(i)` lies
-            // inside `self.inner`'s live allocation. The block is still owned and
-            // readable here (this runs inside `Drop`, before the field release);
-            // the volatile read has no side effects and cannot be optimised away.
-            if unsafe { base.add(i).read_volatile() } != 0 {
-                nonzero += 1;
-            }
-        }
-        nonzero
-    }
-}
-
-/// Zero a secret-bearing allocation through volatile writes.
-///
-/// # Storage invariant
-///
-/// Every byte a [`SecretBuf`] can still expose at release time lies inside its
-/// vector's live allocation: the range
-/// `[as_mut_ptr(), as_mut_ptr() + capacity * size_of::<T>())`. That range is
-/// exactly what the `Vec` owns and releases, so cleansing it is complete for the
-/// buffer — and, unlike cleansing `[..len()]`, it also covers spare capacity
-/// that was populated before a shrink. Bytes left in a block that an earlier
-/// reallocation already released are outside any destructor's reach; the
-/// invariant is scoped to the allocation the buffer still owns.
-///
-/// The writes are stores, never loads, so a spare slot that is not currently
-/// initialised is initialised by the cleanse rather than read as if it were.
-fn cleanse_allocation<T: SecretElement>(v: &mut Vec<T>) {
-    // A `Vec`'s capacity can never make this product overflow (`capacity * size`
-    // is bounded by `isize::MAX`), but the checked form keeps the arithmetic
-    // obligation explicit instead of relying on that invariant.
-    let Some(bytes) = v.capacity().checked_mul(core::mem::size_of::<T>()) else {
-        return;
-    };
-    if bytes == 0 {
-        return;
-    }
-    // SAFETY: `v.capacity()` slots are allocated from `v.as_mut_ptr()`, so
-    // `bytes` writable bytes lie inside the allocation `v` owns. `T:
-    // SecretElement` guarantees no destructor and no all-zero-pattern validity
-    // hazard, so overwriting the slot bytes with zero leaves the `Vec`
-    // well-formed and its later release valid. `cleanse` only stores.
-    unsafe { crate::runtime::mem::cleanse(v.as_mut_ptr().cast::<u8>(), bytes) };
-}
-
 /// Heap storage whose elements are BN limbs (`u64`).
 ///
 /// A naming alias, not a second abstraction: the width is the public
@@ -341,155 +127,12 @@ fn cleanse_allocation<T: SecretElement>(v: &mut Vec<T>) {
 /// [`SecretBuf`].
 pub(crate) type SecretLimbs = SecretBuf<u64>;
 
-/// A borrowed, read-only view of secret data.
-///
-/// This type owns nothing and cleanses nothing; it only marks that the bytes it
-/// borrows are secret, so a function signature can say so without borrowing the
-/// owner itself. It cannot extend the borrow beyond `'a`, and it offers no
-/// accessor that could release or remove the storage.
-pub(crate) struct SecretRef<'a, T> {
-    inner: &'a [T],
-}
-
-impl<'a, T> SecretRef<'a, T> {
-    pub(crate) fn new(inner: &'a [T]) -> Self {
-        Self { inner }
-    }
-}
-
-impl<T> Deref for SecretRef<'_, T> {
-    type Target = [T];
-
-    fn deref(&self) -> &[T] {
-        self.inner
-    }
-}
-
-/// A fixed-size stack scratch buffer that wipes itself when it goes out of scope.
-///
-/// Use this for bounded temporaries (digest pads, TLS premaster secrets, HPKE key
-/// schedule scratch). Use [`SecretBuf`] when the width is a run-time value.
-///
-/// [`crate::runtime::mem::cleanse`] writes through volatile pointers and a compiler
-/// fence, so the wipe survives optimisation. The type exists for functions with many
-/// early returns: the secret is wiped on every one of them, not only the success
-/// path. It deliberately exposes no accessor that could observe the contents after
-/// `Drop`.
-pub(crate) struct SecretArray<const N: usize>([u8; N]);
-
-impl<const N: usize> SecretArray<N> {
-    /// A zero-initialised scratch buffer.
-    pub(crate) fn new() -> Self {
-        Self([0u8; N])
-    }
-
-    /// The buffer's read pointer.
-    pub(crate) fn as_ptr(&self) -> *const u8 {
-        self.0.as_ptr()
-    }
-
-    /// The buffer's write pointer.
-    pub(crate) fn as_mut_ptr(&mut self) -> *mut u8 {
-        self.0.as_mut_ptr()
-    }
-
-    /// The buffer as a slice; callers pass the initialised prefix.
-    pub(crate) fn as_slice(&self) -> &[u8] {
-        &self.0
-    }
-
-    /// The buffer as a mutable slice.
-    pub(crate) fn as_mut_slice(&mut self) -> &mut [u8] {
-        &mut self.0
-    }
-
-    /// Fill the whole buffer with `byte` — the SSLv3 `pad_1`/`pad_2` arms fill their pad
-    /// temporary with a constant before hashing it.
-    pub(crate) fn fill(&mut self, byte: u8) {
-        self.0.fill(byte);
-    }
-}
-
-impl<const N: usize> Deref for SecretArray<N> {
-    type Target = [u8; N];
-
-    fn deref(&self) -> &[u8; N] {
-        &self.0
-    }
-}
-
-impl<const N: usize> DerefMut for SecretArray<N> {
-    fn deref_mut(&mut self) -> &mut [u8; N] {
-        &mut self.0
-    }
-}
-
-impl<const N: usize> Default for SecretArray<N> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<const N: usize> Drop for SecretArray<N> {
-    fn drop(&mut self) {
-        #[cfg(test)]
-        let nonzero_before = self.0.iter().filter(|&&b| b != 0).count();
-        // SAFETY: the array is live for `N` writable bytes for the duration of `Drop`.
-        unsafe { crate::runtime::mem::cleanse(self.0.as_mut_ptr(), N) }
-        // A test-only observation of the wipe for callers whose secret temporaries must be
-        // cleansed on their early-failure returns (for example `ossl_sha1_ctrl`). It reads
-        // this owner's still-live storage inside `Drop`, never freed stack, and release
-        // builds carry none of it.
-        #[cfg(test)]
-        cleanse_hooks::record(N, nonzero_before, self.0.iter().all(|&b| b == 0));
-    }
-}
-
-/// Test-only observation of [`SecretArray`]'s wipe.
-///
-/// A caller cannot inspect a scratch buffer after it has gone out of scope without reading
-/// freed stack. This records what the wipe did from inside `Drop`, while the storage is still
-/// live: how many bytes it covered, how many were non-zero beforehand, and that every byte read
-/// zero afterwards. It is thread-local, so tests using it need no global lock.
+// The `SecretArray`/`SecretRef` stack types live in the stateless
+// `crate::owned_leaf::secret` leaf so both artifacts compile them; these
+// re-exports preserve the established `crate::runtime::secret` paths.
 #[cfg(test)]
-pub(crate) mod cleanse_hooks {
-    use core::cell::RefCell;
-
-    /// One `SecretArray::drop`, described without exposing the bytes themselves.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub(crate) struct Event {
-        /// `N` — the length the wipe covered.
-        pub len: usize,
-        /// Bytes that were non-zero immediately before the wipe.
-        pub nonzero_before: usize,
-        /// Whether every byte read zero immediately after the wipe.
-        pub zero_after: bool,
-    }
-
-    thread_local! {
-        static EVENTS: RefCell<Vec<Event>> = const { RefCell::new(Vec::new()) };
-    }
-
-    /// Forget every wipe recorded on this thread.
-    pub(crate) fn reset() {
-        EVENTS.with(|events| events.borrow_mut().clear());
-    }
-
-    /// Every wipe recorded on this thread since the last [`reset`].
-    pub(crate) fn events() -> Vec<Event> {
-        EVENTS.with(|events| events.borrow().clone())
-    }
-
-    pub(super) fn record(len: usize, nonzero_before: usize, zero_after: bool) {
-        EVENTS.with(|events| {
-            events.borrow_mut().push(Event {
-                len,
-                nonzero_before,
-                zero_after,
-            });
-        });
-    }
-}
+pub(crate) use crate::owned_leaf::secret::cleanse_hooks;
+pub(crate) use crate::owned_leaf::secret::{SecretArray, SecretRef};
 
 #[cfg(test)]
 mod tests {

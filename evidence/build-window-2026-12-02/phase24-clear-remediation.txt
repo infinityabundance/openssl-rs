@@ -1,0 +1,15 @@
+[downstream-remediation] actions=8 still_blocked=0 families_moved=297 new_recipes=8 new_recipes_linked=8
+  authority-baseline-limited         before=0     after=31    delta=31
+  candidate-configure-failure        before=0     after=43    delta=43
+  candidate-functional-failure       before=0     after=3     delta=3
+  candidate-link-failure             before=0     after=3     delta=3
+  candidate-load-failure             before=0     after=4     delta=4
+  candidate-runtime-failure          before=0     after=3     delta=3
+  no-admitted-recipe                 before=988   after=697   delta=-291
+  no-fixture                         before=2     after=12    delta=10
+  none                               before=6     after=203   delta=197
+  recipe-build-dependency-missing    before=2     after=0     delta=-2
+  recipe-build-system-unsupported    before=2     after=1     delta=-1
+  -> forensics/downstream/blocker-remediation.json
+---CHECK---
+[downstream-remediation] findings=0 control honest=True

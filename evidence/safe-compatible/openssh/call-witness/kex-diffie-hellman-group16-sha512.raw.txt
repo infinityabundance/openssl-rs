@@ -1,0 +1,9 @@
+SCALL RAND_status from=/court/openssh/openssh-10.5p1/ssh
+SCALL DH_compute_key from=/court/openssh/openssh-10.5p1/ssh
+SCALL BN_CTX_start from=/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+SCALL BN_CTX_get from=/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+SCALL BN_CTX_get from=/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3
+SCALL EVP_DigestVerifyInit from=/court/openssh/openssh-10.5p1/ssh
+SCALL EVP_DigestVerify from=/court/openssh/openssh-10.5p1/ssh
+SCALL EVP_DigestSignInit from=/court/openssh/openssh-10.5p1/ssh
+SCALL EVP_DigestSign from=/court/openssh/openssh-10.5p1/ssh

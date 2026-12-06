@@ -1,0 +1,14 @@
+item=CT-EC-LADDER-POST-TRIM
+head=86df30f9962fb55612013d463f0b548f24adb61d
+worktree_build_inputs=1 (src/ec/smpl.rs uncommitted; do not commit)
+smpl_sha256=bc11f14d1f344c857f95ca89eaf5be33a627d4281e232905754db2c5b9410caa
+libcrypto_sha256=445b08a41caec31529440131f7e6456de2ae9ac39dc9fa005adacb51afbf4cef
+libssl_sha256=80d80eb1bbbbb4a0c95ef29830a1cf46356a0aabe14668c5f96d2368a52a06e1
+canary_sha256=9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86
+gate_identity=1d70508ad083a8f6
+witness_table_sha256=180f72a2bc1ed2fe2a3d90adb5a6bd6a6d7b717fd57d49cb2a26058a9bb42e57
+gate_sha256=efc949dd00b00266bef6aaa6d4adb8ddecef4290c7cb8efdfd39d42bde573644
+court=openssl-rs-ctdh (4 GiB cap, reused; host available 11 GiB < cap+12)
+court_memory_peak_bytes=4294967296
+court_memory_events=oom 0, oom_kill 0, max 2780 (reclaim, no kill)
+test_profile=CARGO_PROFILE_TEST_DEBUG=0

@@ -1,0 +1,868 @@
+[
+  {
+    "mechanism": "MLKEM_512",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "Decapsulation key (s, z), decrypted m', K, kr and the failure key J(z||c) are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The c==c' comparison and the implicit-rejection selection of K depend on secret-derived equality; source audit reports branchless intent only."},
+      {"class": "CLEANSING_REQUIRED", "note": "m' (first 32 of 96 bytes), 64-byte kr, 32-byte failure_key and caller scratch must be wiped on every exit; SOURCE-AUDIT-PQ-BOUNDARIES records this for success and failure."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext c, encapsulation key and the pkhash tail of the m' buffer are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The returned 32-byte K at the decapsulation API is the authorised point where the KEM secret becomes caller-visible."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement (TVLA/oscilloscope) on the release DSO; no such instrument is qualified in this repository"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no such instrument is qualified in this repository"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "physical clock/voltage/laser fault harness with a per-mechanism fault model; physical injection is not instrumented in this repository"}
+    },
+    "fault_considerations": [
+      "A fault in the c==c' comparison or in the select mask can turn implicit rejection into a decapsulation-failure oracle.",
+      "A fault in the error-return path can distinguish a valid from an invalid ciphertext.",
+      "A fault during cleansing can leave K or z recoverable from stack or heap residue."
+    ],
+    "open_obligations": ["NTT_CORRECTNESS", "MLKEM_IMPLICIT_REJECTION_CT", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "MLKEM_768",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "Decapsulation key, decrypted m', K, kr and J(z||c) are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The ciphertext equality test and implicit-rejection mask selection depend on secret-derived state."},
+      {"class": "CLEANSING_REQUIRED", "note": "m', kr, failure_key and caller scratch must be wiped on success and failure; recorded by the PQ source audit."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext, encapsulation key and pkhash are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The returned 32-byte K is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Faulting the comparison or selection collapses implicit rejection.",
+      "Faulting the KDF or error path can create a validity oracle.",
+      "Incomplete cleansing leaves key material in scratch memory."
+    ],
+    "open_obligations": ["NTT_CORRECTNESS", "MLKEM_IMPLICIT_REJECTION_CT", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "MLKEM_1024",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "Decapsulation key, m', K, kr and J(z||c) are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "Equality test and implicit-rejection selection are secret-dependent controls."},
+      {"class": "CLEANSING_REQUIRED", "note": "m', kr, failure_key and caller scratch must be wiped on every exit; recorded by the PQ source audit."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext, encapsulation key and pkhash are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The returned 32-byte K is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Faulting comparison/selection collapses implicit rejection.",
+      "Faulting the error path can expose ciphertext validity.",
+      "Cleansing must cover the 96-byte m' buffer extent and the 64-byte kr."
+    ],
+    "open_obligations": ["NTT_CORRECTNESS", "MLKEM_IMPLICIT_REJECTION_CT", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "MLDSA_44",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "K, rho_prime, the secret vectors s1/s2/t0, y, z and the signing scratch blob are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The rejection-sampling loop continues on secret-derived z_max/r0_max/ct0_max/h_ones, and SampleInBall indexes with a secret-derived candidate; the source audit records the accepted index leak."},
+      {"class": "CLEANSING_REQUIRED", "note": "rho_prime, c_tilde, mu and the whole signing scratch blob must be wiped; FINDING-1 records that the 32-byte rand_tmp is not cleansed when RAND_priv_bytes_ex fails."},
+      {"class": "PUBLIC_DATA", "note": "Message, mu (derived from public tr and M), verification key, signature and c_tilde after output are public; verify's memcmp operands are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point; verify's hint consumption is public."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "A fault in rnd production or in the rejection predicate can bias or repeat the signing nonce.",
+      "A fault that accepts a rejected candidate can produce a signature with leaked secrets (z or r0 bounds).",
+      "The RNG-failure early exit leaves rand_tmp uncleansed (FINDING-1)."
+    ],
+    "open_obligations": ["NTT_CORRECTNESS", "MLDSA_REJECTION_SAMPLING", "MLDSA_RANDOMIZED_SIGNING", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT", "FINDING-MLDSA-RNG-FAILURE-CLEANSING"]
+  },
+  {
+    "mechanism": "MLDSA_65",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "K, rho_prime, secret vectors, y, z and signing scratch are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "Rejection-sampling continues depend on secret-derived norms; SampleInBall indexes a secret-derived candidate."},
+      {"class": "CLEANSING_REQUIRED", "note": "rho_prime, c_tilde, mu and the scratch blob must be wiped; rand_tmp is not cleansed on RNG failure (FINDING-1)."},
+      {"class": "PUBLIC_DATA", "note": "Message, mu, verification key, signature, c_tilde after output and verify memcmp operands are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Faulting rnd or the rejection predicate can leak or repeat secret nonces.",
+      "Faulting the hint bound or the omega limit can yield a verifying but leaky signature.",
+      "RNG-failure cleanup gap (FINDING-1)."
+    ],
+    "open_obligations": ["NTT_CORRECTNESS", "MLDSA_REJECTION_SAMPLING", "MLDSA_RANDOMIZED_SIGNING", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT", "FINDING-MLDSA-RNG-FAILURE-CLEANSING"]
+  },
+  {
+    "mechanism": "MLDSA_87",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "K, rho_prime, secret vectors, y, z and signing scratch are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "Rejection loops and SampleInBall indexing depend on secret-derived values."},
+      {"class": "CLEANSING_REQUIRED", "note": "rho_prime, c_tilde, mu and scratch must be wiped; rand_tmp is not cleansed on RNG failure (FINDING-1)."},
+      {"class": "PUBLIC_DATA", "note": "Message, mu, verification key, signature, c_tilde after output and verify memcmp operands are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Faulting rnd or rejection predicates can leak secret nonces.",
+      "Faulting the hint encoding can violate the omega bound.",
+      "RNG-failure cleanup gap (FINDING-1)."
+    ],
+    "open_obligations": ["NTT_CORRECTNESS", "MLDSA_REJECTION_SAMPLING", "MLDSA_RANDOMIZED_SIGNING", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT", "FINDING-MLDSA-RNG-FAILURE-CLEANSING"]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_128S",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed and SK.prf, and the WOTS/FORS secret-key elements they derive, are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key seed/PRF copies and signing scratch must be wiped before release; no cleanse-extent audit for SLH-DSA is committed in the assigned inputs, so this is a requirement, not a result."},
+      {"class": "PUBLIC_DATA", "note": "ADRS is a domain-separation structure over public tree/type/chain fields, and the message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature (including R and the authentication path) is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type field or type-clearing fault can cross domain separation (SLHDSA_ADDRESS_DOMAIN).",
+      "A fault in the hash dispatch can substitute a different primitive (SLHDSA_HASH_DISPATCH).",
+      "Signing randomness (PRF_msg / opt_rand) fault can repeat WOTS chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_128F",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_192S",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_192F",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_256S",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHA2_256F",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_128S",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_128F",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_192S",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_192F",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_256S",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "SLHDSA_SHAKE_256F",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "SK.seed/SK.prf and derived WOTS/FORS secret-key elements are secret contents."},
+      {"class": "CLEANSING_REQUIRED", "note": "Secret-key copies and signing scratch must be wiped; no SLH-DSA cleanse-extent audit is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "ADRS, message, R and signature elements are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The emitted signature is the authorised declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "ADRS type/clear fault crosses domain separation.",
+      "Hash-dispatch fault substitutes a primitive.",
+      "Signing-randomness fault repeats chains."
+    ],
+    "open_obligations": ["SLHDSA_ADDRESS_DOMAIN", "SLHDSA_HASH_DISPATCH", "HASH_PRIMITIVE_BINDING", "ENTROPY_SOURCE_AUDIT"]
+  },
+  {
+    "mechanism": "AES_128_GCM",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "AES key, round keys, keystream/state and GCM field operands are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The AES S-box is table-free on the default paths (fixed-slice circuit; AES-NI on capable x86_64); ETP-T7 AES-SBOX was retired on 2026-12-06. No timing evidence covers the round, so the control remains unproven."},
+      {"class": "CLEANSING_REQUIRED", "note": "Key schedule and GCM context key material must be wiped before release; no cleanse-extent audit for AES-GCM is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "The IV/nonce is public but uniqueness-critical (AES_GCM_IV_UNIQUENESS is OPEN); ciphertext, AAD and tag are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "Successful tag verification releases plaintext; the tag comparison result is the integrity decision point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "IV reuse collapses both confidentiality and integrity.",
+      "A fault in the tag check can accept a forgery.",
+      "A fault in the counter can repeat keystream blocks.",
+      "The S-box lookup is table-free on the default path (ETP-T7 AES-SBOX retired); no timing evidence covers the round."
+    ],
+    "open_obligations": ["AES_GCM_IV_UNIQUENESS"]
+  },
+  {
+    "mechanism": "AES_256_GCM",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "AES-256 key, round keys, keystream/state and GCM field operands are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The AES S-box is table-free on the default paths (fixed-slice circuit; AES-NI on capable x86_64); ETP-T7 AES-SBOX was retired on 2026-12-06. No timing evidence covers the round, so the control remains unproven."},
+      {"class": "CLEANSING_REQUIRED", "note": "Key schedule and GCM context key material must be wiped; no cleanse-extent audit for AES-GCM is committed in the assigned inputs."},
+      {"class": "PUBLIC_DATA", "note": "IV/nonce is public but uniqueness-critical (AES_GCM_IV_UNIQUENESS OPEN); ciphertext, AAD and tag are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "Successful tag verification releases plaintext; tag comparison is the integrity decision."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "IV reuse collapses confidentiality and integrity.",
+      "Fault in the tag check or counter breaks integrity/keystream uniqueness.",
+      "S-box lookup is table-free on the default path (ETP-T7 AES-SBOX retired); no timing evidence covers the round."
+    ],
+    "open_obligations": ["AES_GCM_IV_UNIQUENESS"]
+  },
+  {
+    "mechanism": "X25519",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The clamped private scalar and the shared-secret output buffer are secret contents (ETP-T7 ECDH-SECRET)."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "A Montgomery ladder whose operations depend on scalar bits is the required control discipline; no source audit or trace for this candidate is committed in the assigned inputs."},
+      {"class": "CLEANSING_REQUIRED", "note": "Private scalar storage and OwnedSecretBuf must be wiped; ETP-T7 records failure-edge cleansing and a success-edge ownership transfer."},
+      {"class": "PUBLIC_DATA", "note": "Local and peer public keys are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "OwnedSecretBuf::into_raw hands the shared secret to the caller (ETP-T7 ECDH-OUTPUT)."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Low-order peer points and the all-zero shared secret must be rejected (ECDH_PUBLIC_KEY_VALIDATION).",
+      "A fault in clamping or the ladder can leak or bias the shared secret.",
+      "Error-path differences can act as a peer-key oracle."
+    ],
+    "open_obligations": ["ECDH_PUBLIC_KEY_VALIDATION"]
+  },
+  {
+    "mechanism": "P256_ECDH",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The private scalar and the shared-secret output are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "Scalar multiplication and any conditional point operations are scalar-dependent controls; no source audit for this candidate is committed in the assigned inputs."},
+      {"class": "CLEANSING_REQUIRED", "note": "Private scalar and shared-secret buffers must be wiped; ECDH failure edges cleanse per the ETP-T7 source contract."},
+      {"class": "PUBLIC_DATA", "note": "Local and peer public points and curve parameters are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The shared-secret handoff to the caller is the declassification point (ETP-T7 ECDH-OUTPUT)."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Peer point validation failure must be uniform (ECDH_PUBLIC_KEY_VALIDATION).",
+      "Fault in scalar multiplication or in the point-addition exception path can leak the scalar.",
+      "Invalid-curve and small-subgroup inputs must be rejected."
+    ],
+    "open_obligations": ["ECDH_PUBLIC_KEY_VALIDATION"]
+  },
+  {
+    "mechanism": "P256_ECDSA",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The nonce k and the private scalar are secret contents (ETP-T7 ECDSA-NONCE)."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The nonce redraw loop and the signature retry loop depend on secret values (ETP-T7 ECDSA-NONCE-LOOP / ECDSA-RETRY-LOOP); the committed ctgrind run reports leakage."},
+      {"class": "CLEANSING_REQUIRED", "note": "Nonce and private BIGNUMs must be wiped on every failure and success; ETP-T7 records BN_clear_free on failure (ECDSA-NONCE)."},
+      {"class": "PUBLIC_DATA", "note": "The message digest is classified public by the source (ETP-T7 ECDSA-DIGEST); the signature is public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The produced signature is the authorised declassification point (ETP-T7 ECDSA-SIG-DECLASS)."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Nonce reuse, bias or a repeat under fault reveals the private key.",
+      "A fault during scalar multiplication or s inversion can leak the nonce.",
+      "Retry-loop control depends on whether s is zero (ECDSA-RETRY-LOOP).",
+      "RNG failure during nonce generation must not fall back to a weak source."
+    ],
+    "open_obligations": ["SHA2_PRIMITIVE_BINDING", "FINDING-ETP-T7-ECDSA-CTGRIND"]
+  },
+  {
+    "mechanism": "RSA_2048",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The private exponent, CRT parameters and blinded CRT operands are secret contents (ETP-T7 RSA-CRT)."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The private modular exponentiation and CRT recombination are secret-dependent controls; the committed ctgrind run reports leakage."},
+      {"class": "CLEANSING_REQUIRED", "note": "Private BIGNUMs and blinding factors must be wiped; ETP-T7 ERA-06 records blinding factors released with BN_free rather than a clear-free."},
+      {"class": "PUBLIC_DATA", "note": "Modulus, public exponent, message/ciphertext and signature are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The signature output and the successful PKCS#1 v1.5/OAEP unpadding result are declassification points; the padding-check error is a public decision boundary."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "A fault during CRT recombination yields a factor of the modulus (Bellcore fault attack).",
+      "Padding-check error differences enable Bleichenbacher/Marvin-style oracles (RSA_PADDING_CHECKS).",
+      "Blinding must be active and its factors cleansed (ERA-06).",
+      "PFP-7 emulates a CRT fault by corrupting dmp1/dmq1/iqmp and exercises the result check; it is a software fault model, not physical injection."
+    ],
+    "open_obligations": ["RSA_PADDING_CHECKS", "SHA2_PRIMITIVE_BINDING", "FINDING-ETP-T7-RSA-CTGRIND", "FINDING-ETP-T7-ERA-06"]
+  },
+  {
+    "mechanism": "RSA_3072",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The private exponent, CRT parameters and blinded CRT operands are secret contents (ETP-T7 RSA-CRT)."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "Private modular exponentiation and CRT recombination are secret-dependent controls; ctgrind reports leakage."},
+      {"class": "CLEANSING_REQUIRED", "note": "Private BIGNUMs and blinding factors must be wiped; ERA-06 records an uncleansed blinding release."},
+      {"class": "PUBLIC_DATA", "note": "Modulus, public exponent, message/ciphertext and signature are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "Signature output and successful unpadding are declassification points; padding-check error is public."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "SOURCE_AUDIT_ONLY"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "SOURCE_AUDIT_ONLY"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "CRT recombination fault yields the modulus factor.",
+      "Padding-check error differences enable an oracle (RSA_PADDING_CHECKS).",
+      "Blinding factors must be cleansed (ERA-06).",
+      "PFP-7 emulates a CRT fault for RSA-2048 only; no emulated CRT fault matrix covers RSA-3072 in this repository."
+    ],
+    "open_obligations": ["RSA_PADDING_CHECKS", "SHA2_PRIMITIVE_BINDING", "FINDING-ETP-T7-RSA-CTGRIND", "FINDING-ETP-T7-ERA-06"]
+  },
+  {
+    "mechanism": "X25519MLKEM768",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The concatenated hybrid shared secret and both component secrets (X25519 scalar output, ML-KEM K) are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The inherited ML-KEM implicit-rejection selection and the X25519 ladder are secret-dependent controls; the hybrid combiner itself has no source audit in the assigned inputs."},
+      {"class": "CLEANSING_REQUIRED", "note": "Both component shared secrets and the combiner scratch must be wiped; ETP-T7 ERA-01 records that downstream TLS 1.3 traffic secrets are not wiped on connection release."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext, ML-KEM encapsulation key, X25519 public key and the TLS group id are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The hybrid shared secret handed to the TLS key schedule is the declassification point; ERA-01 records that its downstream storage is not cleansed."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "A fault that drops or repeats one component must not silently degrade the combiner to a single component.",
+      "ML-KEM implicit rejection must remain inside the hybrid.",
+      "X25519 peer-point validation still applies.",
+      "Downstream TLS secret storage is not wiped (ERA-01)."
+    ],
+    "open_obligations": ["ECDH_PUBLIC_KEY_VALIDATION", "HYBRID_COMBINER_BINDING", "FINDING-ETP-T7-ERA-01"]
+  },
+  {
+    "mechanism": "X448MLKEM1024",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The concatenated hybrid shared secret and both component secrets are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "ML-KEM implicit rejection and the X448 scalar multiplication are secret-dependent controls; the combiner has no source audit."},
+      {"class": "CLEANSING_REQUIRED", "note": "Component secrets and combiner scratch must be wiped; ERA-01 records un-wiped downstream TLS secrets."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext, encapsulation key, X448 public key and group id are public."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The hybrid shared secret handed to the TLS key schedule is the declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Component-drop fault must not degrade to a classical-only secret.",
+      "ML-KEM implicit rejection must remain inside the hybrid.",
+      "X448 validation and ladder fault resistance are unmeasured.",
+      "Downstream TLS secret storage is not wiped (ERA-01)."
+    ],
+    "open_obligations": ["ECDH_PUBLIC_KEY_VALIDATION", "HYBRID_COMBINER_BINDING", "FINDING-ETP-T7-ERA-01"]
+  },
+  {
+    "mechanism": "SecP256r1MLKEM768",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The concatenated hybrid shared secret and both component secrets are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "ML-KEM implicit rejection and P-256 scalar multiplication are secret-dependent controls; the combiner has no source audit."},
+      {"class": "CLEANSING_REQUIRED", "note": "Component secrets and combiner scratch must be wiped; ERA-01 records un-wiped downstream TLS secrets."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext, encapsulation key, P-256 public point and group id are public; the group id exists only in provider metadata and is not yet a TLS wire path."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The hybrid shared secret handoff to the provider/TLS layer is the declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Component-drop fault must not degrade the combiner.",
+      "P-256 peer-point validation remains required.",
+      "ML-KEM implicit rejection must remain inside the hybrid.",
+      "Downstream TLS secret storage is not wiped (ERA-01)."
+    ],
+    "open_obligations": ["ECDH_PUBLIC_KEY_VALIDATION", "HYBRID_COMBINER_BINDING", "FINDING-ETP-T7-ERA-01"]
+  },
+  {
+    "mechanism": "SecP384r1MLKEM1024",
+    "secret_classes": [
+      {"class": "SECRET_DATA", "note": "The concatenated hybrid shared secret and both component secrets are secret contents."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "ML-KEM implicit rejection and P-384 scalar multiplication are secret-dependent controls; the combiner has no source audit."},
+      {"class": "CLEANSING_REQUIRED", "note": "Component secrets and combiner scratch must be wiped; ERA-01 records un-wiped downstream TLS secrets."},
+      {"class": "PUBLIC_DATA", "note": "Ciphertext, encapsulation key, P-384 public point and group id are public; the group id is provider metadata only, not a TLS wire path."},
+      {"class": "DECLASSIFICATION_BOUNDARY", "note": "The hybrid shared secret handoff to the provider/TLS layer is the declassification point."}
+    ],
+    "observations_required": [
+      {"channel": "branch", "status": "NOT_RUN"},
+      {"channel": "effective_address", "status": "NOT_RUN"},
+      {"channel": "timing", "status": "NOT_RUN"},
+      {"channel": "allocation", "status": "NOT_RUN"},
+      {"channel": "error_queue", "status": "NOT_RUN"},
+      {"channel": "output_length", "status": "NOT_RUN"},
+      {"channel": "cleanup", "status": "NOT_RUN"}
+    ],
+    "physical_channels": {
+      "power": {"status": "NOT_RUN", "external_obligation": "laboratory power measurement on the release DSO; no qualified instrument present"},
+      "em": {"status": "NOT_RUN", "external_obligation": "laboratory EM measurement on the release DSO; no qualified instrument present"},
+      "fault_injection": {"status": "NOT_RUN", "external_obligation": "clock/voltage/laser fault harness; none exists in this repository"}
+    },
+    "fault_considerations": [
+      "Component-drop fault must not degrade the combiner.",
+      "P-384 peer-point validation remains required.",
+      "ML-KEM implicit rejection must remain inside the hybrid.",
+      "Downstream TLS secret storage is not wiped (ERA-01)."
+    ],
+    "open_obligations": ["ECDH_PUBLIC_KEY_VALIDATION", "HYBRID_COMBINER_BINDING", "FINDING-ETP-T7-ERA-01"]
+  }
+]

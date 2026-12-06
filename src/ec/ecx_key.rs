@@ -33,12 +33,12 @@ use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
 use core::sync::atomic::{fence, AtomicI32, Ordering};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::ec::curve25519::ossl_x25519;
 use crate::ec::curve448::ossl_x448;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_zalloc};
 

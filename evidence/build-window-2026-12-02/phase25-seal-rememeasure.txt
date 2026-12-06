@@ -1,0 +1,5 @@
+[ms-seal] artifacts/phase25/summary.json -- courts=21 pass=21 fail=0 | sites=199702 externally_reachable=178404 unsupported=196
+  residuals total=671 disposed=660 open=625 undisposed=0 crosscheck=11
+  unknown_cves=4 mechanisms_hidden=2 mechanisms_unresolved=1 red_team_inconclusive=1 geiger=unavailable
+  parity=WITHHELD claim.complete=False passed=False property_status=NOT_CLAIMED
+  -> wrote docs/PHASE-25-MEMORY-SAFETY-SEAL.md  body_hash=bdbf530f62c36e80 all_checks=True control honest=True specificity=True

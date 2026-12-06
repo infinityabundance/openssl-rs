@@ -34,22 +34,28 @@
 use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use core::ptr;
 
-use crate::asn1::d2i_pr::d2i_PrivateKey_ex;
-use crate::evp::pkey::{
+use crate::bio_leaf::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
+use crate::crypto_abi::d2i_PrivateKey_ex;
+use crate::crypto_abi::OSSL_STACK_OF_X509_free;
+use crate::crypto_abi::X509_up_ref;
+use crate::crypto_abi::{d2i_PrivateKey_ex_bio, d2i_X509_bio};
+use crate::crypto_abi::{d2i_X509, X509_free, X509_new_ex};
+use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
+use crate::crypto_abi::{BIO_free, BIO_new};
+use crate::crypto_abi::{ERR_clear_error, ERR_peek_error};
+use crate::crypto_abi::{
     EVP_PKEY_can_sign, EVP_PKEY_copy_parameters, EVP_PKEY_eq, EVP_PKEY_free,
-    EVP_PKEY_missing_parameters, EVP_PKEY_up_ref, EvpPkey,
+    EVP_PKEY_missing_parameters, EVP_PKEY_up_ref,
 };
-use crate::ffi::guard_ffi;
-use crate::pem::pem_pkey::PEM_read_bio_PrivateKey_ex;
-use crate::pem::pem_x509::PEM_read_bio_X509;
-use crate::pem::pem_xaux::PEM_read_bio_X509_AUX;
-use crate::runtime::bio::bss_file::BIO_s_file;
-use crate::runtime::bio::iolib::BIO_ctrl;
-use crate::runtime::bio::{BIO_free, BIO_new, Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-use crate::runtime::err::{raise_with, ERR_clear_error, ERR_peek_error};
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value, OpenSslStack};
+use crate::crypto_abi::{OPENSSL_sk_num, OPENSSL_sk_value};
+use crate::crypto_abi::{PEM_read_bio_PrivateKey_ex, PEM_read_bio_X509, PEM_read_bio_X509_AUX};
+use crate::crypto_abi::{X509_check_private_key, X509_get_pubkey};
+use crate::err_shim::raise_with;
+use crate::evp_leaf::EvpPkey;
+use crate::evp_leaf::OpenSslStack;
+use crate::ffi_guard::guard_ffi;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
 use crate::ssl::ssl_cert::{ssl_cert_lookup_by_pkey, ssl_security_cert, SSL_CERT_INFO};
 use crate::ssl::ssl_lib::SSL_is_quic;
 use crate::ssl::ssl_lib::{Cert, Ssl, SslCtx, SSL_PKEY_NUM, SSL_PKEY_RSA};
@@ -57,11 +63,7 @@ use crate::ssl::statem::extensions_cust::{
     CustomExtAddCb, CustomExtParseCb, SslCustomExtAddCbEx, SslCustomExtParseCbEx,
 };
 use crate::ssl::statem::extensions_cust::{SSL_CTX_add_custom_ext, SSL_CTX_add_server_custom_ext};
-use crate::x509::t_x509::OSSL_STACK_OF_X509_free;
-use crate::x509::x509_cmp::{X509_check_private_key, X509_get_pubkey};
-use crate::x509::x509_set::X509_up_ref;
-use crate::x509::x_all::{d2i_PrivateKey_ex_bio, d2i_X509_bio};
-use crate::x509::x_x509::{d2i_X509, X509_free, X509_new_ex, X509};
+use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_rsa.c".as_ptr();
@@ -153,7 +155,7 @@ fn raise_ssl(reason: c_int, line: c_int) {
 /// `c` must be a live `Cert`; `x` a live certificate; `ctx` a live context.
 unsafe fn ssl_set_cert(c: *mut Cert, x: *mut X509, ctx: *mut SslCtx) -> c_int {
     // SAFETY: `x` is live per the contract.
-    let pkey = unsafe { crate::x509::x509_cmp::X509_get0_pubkey(x) };
+    let pkey = unsafe { crate::crypto_abi::X509_get0_pubkey(x) };
     if pkey.is_null() {
         raise_ssl(SSL_R_X509_LIB, 265);
         return 0;
@@ -853,10 +855,10 @@ unsafe fn use_certificate_chain_file(
         }
         // The loop usually ends at EOF with the PEM reader's `PEM_R_NO_START_LINE`; any other
         // error is real.
-        let lib = crate::runtime::err::peek_last_lib();
-        let reason = crate::runtime::err::peek_last_reason();
+        let lib = crate::err_shim::peek_last_lib();
+        let reason = crate::err_shim::peek_last_reason();
         if lib == ERR_LIB_PEM
-            && reason == crate::runtime::err::err_reasons::PEM_R_NO_START_LINE as core::ffi::c_ulong
+            && reason == crate::err_reasons::PEM_R_NO_START_LINE as core::ffi::c_ulong
         {
             // SAFETY: thread-local error state.
             ERR_clear_error();
@@ -1485,7 +1487,7 @@ unsafe fn ssl_set_cert_and_key(
         }
         let mut dup_chain: *mut OpenSslStack = ptr::null_mut();
         if !chain.is_null() {
-            dup_chain = crate::x509::x509_cmp::X509_chain_up_ref(chain);
+            dup_chain = crate::crypto_abi::X509_chain_up_ref(chain);
             if dup_chain.is_null() {
                 raise_ssl(ERR_R_X509_LIB, 1058);
                 EVP_PKEY_free(pubkey);
@@ -1688,7 +1690,7 @@ mod password_callback_tests {
     #![allow(clippy::panic)]
 
     use super::*;
-    use crate::evp::pem_bridge::PemPasswordCb;
+    use crate::evp_leaf::PemPasswordCb;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{
         SSL_CTX_free, SSL_CTX_new, SSL_CTX_set_default_passwd_cb,

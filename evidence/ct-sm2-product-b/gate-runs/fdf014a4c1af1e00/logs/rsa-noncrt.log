@@ -1,0 +1,70 @@
+==74991== Memcheck, a memory error detector
+==74991== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==74991== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==74991== Command: /work/court/tmp/ct-sm2-product-b/gate-work/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==74991== Parent PID: 74943
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5DF63: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Use of uninitialised value of size 8
+==74991==    at 0x4B5DF70: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5DF79: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5DF7F: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Use of uninitialised value of size 8
+==74991==    at 0x4B5DF8B: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5DFA6: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5DFC4: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5E03C: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== Conditional jump or move depends on uninitialised value(s)
+==74991==    at 0x4B5E07A: BN_bn2binpad (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x4D130F9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74991==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==74991==    by 0x109F40: main (ct_rsa.c:303)
+==74991== 
+==74991== 
+==74991== HEAP SUMMARY:
+==74991==     in use at exit: 4,861 bytes in 71 blocks
+==74991==   total heap usage: 165 allocs, 94 frees, 31,754 bytes allocated
+==74991== 
+==74991== For a detailed leak analysis, rerun with: --leak-check=full
+==74991== 
+==74991== Use --track-origins=yes to see where uninitialised values come from
+==74991== For lists of detected and suppressed errors, rerun with: -s
+==74991== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

@@ -164,6 +164,8 @@ int main(int argc, char **argv)
                     di.dli_fbase, (void *)ECDSA_do_sign,
                     (unsigned long)((char *)ECDSA_do_sign -
                                     (char *)di.dli_fbase));
+        if (dladdr((void *)main, &di) != 0)
+            fprintf(stderr, "ecdsa_ct.exe_base=%p\n", di.dli_fbase);
     }
 
     if (strcmp(mode, "ecdsa") == 0) {

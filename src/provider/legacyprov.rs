@@ -71,6 +71,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::digest::md4::{MD4_Final, MD4_Init, MD4_Update, Md4Ctx};
 use crate::digest::mdc2::{
     MDC2_Final, MDC2_Init, MDC2_Update, Mdc2Ctx, MDC2_BLOCK, MDC2_DIGEST_LENGTH,
@@ -100,7 +101,6 @@ use crate::provider::init::{
 use crate::provider::kdf::{PBKDF1_FUNCTIONS, PVKKDF_FUNCTIONS};
 use crate::provider::skeymgmt::GENERIC_SKEYMGMT_FUNCTIONS;
 use crate::runtime::init::VERSION_STRING;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, CRYPTO_zalloc};
 
 /// The authority's translation unit, for the allocation-tracking `file` argument.
 const FILE: *const c_char = c"providers/legacyprov.c".as_ptr();

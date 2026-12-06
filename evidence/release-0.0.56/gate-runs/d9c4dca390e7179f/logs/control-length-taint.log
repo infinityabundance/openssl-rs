@@ -1,0 +1,51 @@
+==8200== Memcheck, a memory error detector
+==8200== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==8200== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==8200== Command: /work/court/tmp/ct-release-gate-0056/bin/ct_bn modexp_len
+==8200== Parent PID: 8138
+==8200== 
+==8200== Conditional jump or move depends on uninitialised value(s)
+==8200==    at 0x4C1F9BC: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C191E1: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C03316: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8200==    by 0x1097F3: main (ct_bn.c:214)
+==8200== 
+==8200== Conditional jump or move depends on uninitialised value(s)
+==8200==    at 0x4C1FAE2: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C191E1: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C03316: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8200==    by 0x1097F3: main (ct_bn.c:214)
+==8200== 
+==8200== Conditional jump or move depends on uninitialised value(s)
+==8200==    at 0x4C1FAF2: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C191E1: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C03316: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8200==    by 0x1097F3: main (ct_bn.c:214)
+==8200== 
+==8200== Conditional jump or move depends on uninitialised value(s)
+==8200==    at 0x4C1FB26: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C191E1: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C03316: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8200==    by 0x1097F3: main (ct_bn.c:214)
+==8200== 
+==8200== Conditional jump or move depends on uninitialised value(s)
+==8200==    at 0x4C1FB37: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C191E1: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x4C03316: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==8200==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==8200==    by 0x1097F3: main (ct_bn.c:214)
+==8200== 
+==8200== 
+==8200== HEAP SUMMARY:
+==8200==     in use at exit: 0 bytes in 0 blocks
+==8200==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==8200== 
+==8200== For a detailed leak analysis, rerun with: --leak-check=full
+==8200== 
+==8200== Use --track-origins=yes to see where uninitialised values come from
+==8200== For lists of detected and suppressed errors, rerun with: -s
+==8200== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)

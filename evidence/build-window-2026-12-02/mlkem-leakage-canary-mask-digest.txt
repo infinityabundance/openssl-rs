@@ -1,0 +1,9 @@
+canary_variant mask
+canary_dso_sha256 5c05e15d38d95da5d155cbe545c0389a5212c1f8dbf0e7cc35401a6d44f5a47b
+canary_dso_size 70723008
+canary_build_id 26204828f876f68b0ddc62a605f4444a5411ae52
+canary_edit src/ml_kem/key.rs:633-638 select replaced by branch on `mask` after the value barrier (test-only)
+canary_audit_exit 0
+canary_audit_result NOT_FIRED (false negative: condition cmpl $0x0,0xa4(%rsp) at 0x39c980 is memory-borne)
+canary_src /work/court/frc4/bw-mlkem-canary/src
+built_from HEAD 9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4 (git archive copy; /work/src untouched)

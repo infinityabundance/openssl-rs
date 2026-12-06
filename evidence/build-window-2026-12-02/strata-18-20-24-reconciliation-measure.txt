@@ -1,0 +1,8 @@
+[downstream-reconciliation] families=1000 measurable=181 not_applicable=819 verdicts={'PASS': 164, 'PARTIAL': 16, 'FAIL': 1, 'UNKNOWN': 0, 'NOT_APPLICABLE': 819}
+  unweighted: PASS=164(0.164) PARTIAL=16(0.016) FAIL=1 UNKNOWN=0 NOT_APPLICABLE=819(0.819)
+  ladder: levels={'L2-configured': 202, 'L3-built': 189, 'L4-linked': 181, 'L5-loaded': 162, 'L6-runtime': 150, 'L7-functional': 149} raw_family_count=1000 UNKNOWN=0
+  coverage: symbols=600/6499 headers=42/81 api_families=39/152
+  residuals: total=10670 unresolved=9357 unknown=0 failures: p1000=3225 hostility=2
+  clusters: 3 distinct_stressor(s) over 6 fingerprinted consumer(s); marginal_consumers=6
+  property_status=NOT_CLAIMED findings=4
+  -> forensics/downstream/reconciliation.json

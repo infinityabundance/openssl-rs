@@ -1,0 +1,12 @@
+[downstream-runtime] loading and running the recipe-backed families against both subjects (authority openssl-3.6.4-production + candidate artifacts/phase2/install)
+  [p1000   32] nmh        authority L7-functional    
+  [p1000   32] nmh        candidate L7-functional    
+  [p1000   94] partclone  authority L7-functional    
+  [p1000   94] partclone  candidate L7-functional    
+  [p1000  435] xilinx-bootgen authority L7-functional    
+  [p1000  435] xilinx-bootgen candidate L5-loaded        the consumer did not sign the fixture
+[downstream-runtime] elapsed=48s with_recipe=307 no_recipe=693
+  authority loaded=156 runtime=144 functional=143 failed=71 not_attempted=758
+  candidate loaded=156 runtime=143 functional=142 failed=72 not_attempted=758
+  candidate_reaches_baseline=306 reaches_linked_baseline=241 below_baseline=1 baseline_not_linked=65 candidate_failures={'acquire-failure': 696, 'load-failure': 67, 'link-failure': 62, 'runtime-failure': 3, 'functional-failure': 2}
+  -> court/phase24-runtime-diag.json

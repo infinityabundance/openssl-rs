@@ -70,6 +70,10 @@ use crate::aes::{
 };
 use crate::camellia::{CamelliaKey, Camellia_set_key};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, CRYPTO_memdup, CRYPTO_zalloc,
+    OPENSSL_cleanse,
+};
 use crate::des::{
     DES_ecb3_encrypt, DES_ede3_cbc_encrypt, DES_ede3_cfb64_encrypt, DES_ede3_cfb_encrypt,
     DES_ede3_ofb64_encrypt, DES_set_key_unchecked, DesKeySchedule,
@@ -118,10 +122,6 @@ use crate::provider::activate::{
 use crate::provider::cipher_gcm;
 use crate::provider::cipher_tdes_wrap;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, CRYPTO_memdup, CRYPTO_zalloc,
-    OPENSSL_cleanse,
-};
 
 /// The authority translation unit whose bodies reach `ossl_cipher_generic_reset_ctx`'s one
 /// allocation, for the allocation-tracking `file` argument.
@@ -13194,13 +13194,13 @@ cbchmac_etm_table!(AES256CBC_HMAC_SHA512_ETM_FUNCTIONS);
 // reversals. `RT-CIPHER`'s `cbchsiv.*.tag` arm is what verifies the byte-order bridging: the tag is
 // the whole observable.
 
+use crate::crypto_abi::CRYPTO_realloc;
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_copy, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_EncryptInit_ex2,
     EVP_EncryptUpdate, EvpCipherCtx,
 };
 use crate::modes::gcm::gf_mul;
 use crate::params::OSSL_PARAM_set_octet_string;
-use crate::runtime::mem::CRYPTO_realloc;
 
 /// `EVP_CIPH_GCM_SIV_MODE` — `include/openssl/evp.h:322`.
 const EVP_CIPH_GCM_SIV_MODE: c_uint = 0x10005;

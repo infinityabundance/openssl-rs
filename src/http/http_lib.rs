@@ -43,13 +43,13 @@
 use core::ffi::{c_char, c_int, c_uint};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_malloc, CRYPTO_strdup, CRYPTO_strndup};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::sys::{memchr, strchr, strcmp, strlen, strncmp};
 use crate::runtime::ctype::{ossl_isalpha, ossl_isdigit, ossl_isspace};
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{raise_site, raise_site_data};
 use crate::runtime::getenv::ossl_safe_getenv;
-use crate::runtime::mem::{CRYPTO_malloc, CRYPTO_strdup, CRYPTO_strndup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
 

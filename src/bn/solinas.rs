@@ -115,13 +115,16 @@ pub(crate) fn is_p384(m: &[Limb]) -> bool {
 /// The positive terms are assembled first, then the single negative term is
 /// subtracted; the final borrow is zero because `c > 0`. Every operation is on
 /// the public constant `c`, and `u` is only a value being shifted or added.
-fn mul_c(u: Limb) -> [Limb; 4] {
+fn mul_c(u: Limb) -> ([Limb; 4], u64) {
     let lo = u & 0xFFFF_FFFF;
     // u + (u<<96) + (u<<128): limbs of the positive sum.
     let p0 = u;
     let p1 = lo << 32;
-    // `u + (u >> 32)` can exceed 64 bits; the carry lands in `p3`.
-    let s = (u as u128) + ((u >> 32) as u128);
+    // `u + (u >> 32)` can exceed 64 bits; the carry lands in `p3`. `wrapping_add`
+    // keeps the provably-absent overflow check off the secret-bearing limb: the
+    // plain `+` lowers to a conditional under `overflow-checks` (debug and the
+    // release court profile), which ctgrind reports as a secret branch.
+    let s = (u as u128).wrapping_add((u >> 32) as u128);
     let p2 = s as u64;
     let p3 = (s >> 64) as u64;
     // u<<32: limb 0 is the low 32 bits shifted up, limb 1 the high half.
@@ -134,9 +137,11 @@ fn mul_c(u: Limb) -> [Limb; 4] {
     let (d2, b3) = p2.overflowing_sub(borrow);
     let (w2, b4) = d2.overflowing_sub(0);
     let (w3, b5) = p3.overflowing_sub(u64::from(b3) | u64::from(b4));
-    // `c > 0`, so the four-limb difference is non-negative; `b5` is false.
-    debug_assert!(!b5, "u*c must not borrow past four limbs");
-    [w0, w1, w2, w3]
+    // `c > 0`, so the four-limb difference is non-negative and `b5` is zero. It is
+    // returned as data and folded by the caller, never asserted: a debug assertion
+    // here branches on a limb derived from the secret product, which ctgrind
+    // reports. Folding matches the P-521 kernel's `stray` discipline.
+    ([w0, w1, w2, w3], u64::from(b5))
 }
 
 /// REDC in place on `t[0..]` for `p = 2^384 - 2^128 - 2^96 + 2^32 - 1`.
@@ -172,7 +177,8 @@ fn redc_p384_in_place(t: &mut [Limb]) -> bool {
         // Subtract `u·c·B^i`: four limbs at a fixed offset, then a fixed-range
         // borrow. Adding the positive term first keeps the accumulator
         // non-negative, so no borrow can leave the top.
-        let w = mul_c(u);
+        let (w, stray_c) = mul_c(u);
+        stray |= stray_c;
         let (d0, b0) = t[i].overflowing_sub(w[0]);
         t[i] = d0;
         let mut borrow = u64::from(b0);

@@ -31,7 +31,7 @@
       "severity": "HIGH",
       "source": {
         "path": "src/ssl/ssl_lib.rs",
-        "line": 3728,
+        "line": 3763,
         "symbol": "CtxDestroy for Ssl",
         "token": "impl CtxDestroy for Ssl"
       },
@@ -108,7 +108,7 @@
       "severity": "MEDIUM",
       "source": {
         "path": "src/evp/pkey_ctx.rs",
-        "line": 4559,
+        "line": 4551,
         "symbol": "ctrl_params_translate",
         "token": "CRYPTO_free((*ctx).allocated_buf"
       },
@@ -132,7 +132,7 @@
       "severity": "MEDIUM",
       "source": {
         "path": "src/evp/pkey_ctx.rs",
-        "line": 3597,
+        "line": 3589,
         "symbol": "cleanup_translation_ctx",
         "token": "CRYPTO_free(allocated"
       },
@@ -156,7 +156,7 @@
       "severity": "MEDIUM",
       "source": {
         "path": "src/bn/blinding.rs",
-        "line": 301,
+        "line": 375,
         "symbol": "BN_BLINDING_free",
         "token": "BN_free((*self.ptr).a)"
       },
@@ -203,10 +203,10 @@
     {
       "id": "CLEANSING-OWNER-GENERIC",
       "source": {
-        "path": "src/runtime/owned_buf.rs",
-        "line": 738,
-        "symbol": "CLEANSING-OWNER-GENERIC",
-        "token": "CRYPTO_clear_free(self.ptr"
+        "path": "src/owned_leaf/owned_buf.rs",
+        "line": 740,
+        "symbol": "Drop for OwnedBuf",
+        "token": "unsafe { CRYPTO_clear_free(self.ptr"
       },
       "note": "Cleansing release present"
     },
@@ -304,7 +304,7 @@
       "id": "ECDH-SECRET-FAILURE",
       "source": {
         "path": "src/ec/ecdh_ossl.rs",
-        "line": 111,
+        "line": 115,
         "symbol": "ECDH-SECRET-FAILURE",
         "token": "CRYPTO_clear_free(self.ptr"
       },
@@ -366,7 +366,7 @@
       "id": "OBS-02",
       "source": {
         "path": "src/evp/cipher_ctx.rs",
-        "line": 410,
+        "line": 346,
         "symbol": "EVP_CIPHER_CTX_free",
         "token": "CRYPTO_free(cipher_data"
       },
@@ -395,8 +395,8 @@
     {
       "id": "OBS-05",
       "source": {
-        "path": "src/runtime/secret.rs",
-        "line": 319,
+        "path": "src/owned_leaf/secret.rs",
+        "line": 381,
         "symbol": "cleanse_allocation",
         "token": "fn cleanse_allocation"
       },

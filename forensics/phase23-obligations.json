@@ -543,7 +543,7 @@
     {
       "name": "phase-23-courts",
       "path": "artifacts/phase23/COURTS.json",
-      "sha256": "9f4b613408096361b1c2731d67a3108f8143e6896cfb73932fe17f8da3dc4ad5"
+      "sha256": "79d5e624459f8b6b27dc6a02dcd5ad33abda2c989153d81fb73ccb45a8dbbf78"
     }
   ],
   "kind": "phase23-obligations",

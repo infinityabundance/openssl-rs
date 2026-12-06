@@ -54,7 +54,7 @@ use core::ffi::c_int;
     target_arch = "x86_64",
     target_pointer_width = "64"
 ))]
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 #[cfg(all(
     target_os = "linux",
     target_arch = "x86_64",

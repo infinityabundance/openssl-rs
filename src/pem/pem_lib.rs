@@ -43,6 +43,7 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_void};
 use core::ptr;
 
 use crate::asn1::layout::{D2iOfVoid, I2dOfVoid};
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc, OPENSSL_cleanse};
 use crate::evp::cipher::{EVP_CIPHER_get0_name, EVP_CIPHER_get_iv_length, EvpCipher};
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex, EVP_DecryptInit_ex,
@@ -61,7 +62,6 @@ use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::sys::{memcpy, strcmp, strlen};
 use crate::runtime::bio::{BIO_ctrl, BIO_free, BIO_new, Bio, BIO_C_SET_FILE_PTR};
 use crate::runtime::err::{err_sites, peek_first_reason, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, OPENSSL_cleanse};
 use crate::runtime::str::OPENSSL_strnlen;
 use crate::x509::x_pubkey::{i2d_X509_PUBKEY, X509Pubkey};
 

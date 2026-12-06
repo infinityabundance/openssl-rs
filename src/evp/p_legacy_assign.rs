@@ -153,9 +153,13 @@ pub(crate) unsafe fn evp_pkey_get0_EC_KEY_int(pkey: *const EvpPkey) -> *mut EcKe
 
 /// `const EC_KEY *EVP_PKEY_get0_EC_KEY(const EVP_PKEY *pkey)` — `crypto/evp/p_legacy.c:85`.
 ///
+/// The exported `EVP_PKEY_get0_EC_KEY` symbol is defined in `crate::ec_abi`,
+/// which names the opaque `EcKeyHandle` and casts to this concrete type; this is
+/// the typed interior that wrapper calls.
+///
 /// # Safety
 /// `pkey` must be live.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `ec_abi`
 pub unsafe extern "C" fn EVP_PKEY_get0_EC_KEY(pkey: *const EvpPkey) -> *const EcKey {
     // SAFETY: `pkey` is live per the contract.
     unsafe { evp_pkey_get0_EC_KEY_int(pkey) }

@@ -45,13 +45,13 @@ use crate::asn1::owned::OwnedBlock;
 use crate::asn1::string::{
     as_str, as_str_mut, string_type_new, ASN1_STRING_free, ASN1_STRING_set, ASN1_STRING_set0,
 };
+use crate::crypto_abi::CRYPTO_clear_realloc;
 use crate::ffi::guard_ffi;
 use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::Bio;
 use crate::runtime::err::err_reasons;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site_dynamic;
-use crate::runtime::mem::CRYPTO_clear_realloc;
 use crate::runtime::mem_coords::SeamFile;
 
 extern "C" {

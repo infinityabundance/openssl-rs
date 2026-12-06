@@ -1,0 +1,43 @@
+ct-release-gate: subject libcrypto=4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a
+ct-release-gate: subject libssl=cf7eca43c8c809f9dff64d96ddb4e8235b677e2ef2601a8b7555db415ba25a63
+ct-release-gate: canary=6071fb634a1e515f82943a40e9f5bc9adc2e449a8e2a1ecb01d7d84a1599482b
+ct-release-gate: identity=ad5ebc48da3a82cf retain=evidence/release-0.0.60/gate-runs-pre/ad5ebc48da3a82cf
+  ran ct_bn modexp -> exit 0 in 0.4s
+  ran ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_primes /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+  ran ct_rsa crt_dec_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+  ran ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.6s
+  ran ecdsa_ct ecdsa -> exit 99 in 0.8s
+  ran pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 512 -> exit 99 in 0.7s
+  ran pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 768 -> exit 99 in 0.7s
+  ran pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 1024 -> exit 99 in 0.7s
+  ran ct_bn cmpcmp -> exit 0 in 0.4s
+  ran ct_bn cmpnaive -> exit 99 in 0.4s
+  ran ct_bn modexp_len -> exit 99 in 0.4s
+  ran ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran pfp31_mlkem --lib /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3 --mode taint --param 512 -> exit 99 in 0.7s
+ct-release-gate: UNCLASSIFIED -- a context has no classification in: rsa-crt, rsa-crt-exp, rsa-crt-primes, rsa-crt-dec, rsa-crt-blind, rsa-crt-dec-blind, rsa-noncrt, ecdsa-sign, mlkem-decap-512, mlkem-decap-768, mlkem-decap-1024, control-bn-cmpnaive, control-length-taint, control-recomb, control-canary-B
+
+entry point              kind     mode       tainted                                          errors   ctx carrier recomb unclass decap residue  verdict
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+bn-modexp                entry    modexp     BN_mod_exp_mont_consttime, exponent contents          0     0       0      0       0     0       0  PASS
+rsa-crt                  entry    crt        RSA_private_encrypt CRT, p,q,d,dmp1,dmq1              4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-exp              entry    crt_exp    RSA CRT, d,dmp1,dmq1                                  4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-primes           entry    crt_primes RSA CRT, p,q                                          4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-dec              entry    crt_dec    RSA_private_decrypt CRT, p,q,d,dmp1,dmq1              1     1       0      0       1     0       0  UNCLASSIFIED
+rsa-crt-blind            entry    crt_blind  RSA_private_encrypt CRT with blinding, p,q,d,dmp1,dmq1        4     4       0      0       4     0       0  UNCLASSIFIED
+rsa-crt-dec-blind        entry    crt_dec_blind RSA_private_decrypt CRT with blinding, p,q,d,dmp1,dmq1        1     1       0      0       1     0       0  UNCLASSIFIED
+rsa-noncrt               entry    noncrt     RSA non-CRT, d                                      263     9       0      0       9     0       0  UNCLASSIFIED
+ecdsa-sign               entry    ecdsa      ECDSA_do_sign, message digest                         9     6       0      0       6     0       0  UNCLASSIFIED
+mlkem-decap-512          entry    taint      ML-KEM decapsulation, FIPS 203 seed                1271     3       0      0       3     0       0  UNCLASSIFIED
+mlkem-decap-768          entry    taint      ML-KEM decapsulation, FIPS 203 seed                2895     3       0      0       3     0       0  UNCLASSIFIED
+mlkem-decap-1024         entry    taint      ML-KEM decapsulation, FIPS 203 seed                4990     3       0      0       3     0       0  UNCLASSIFIED
+control-bn-cmpcmp        control  cmpcmp     negative control: CRYPTO_memcmp                       0     0       0      0       0     0       0  PASS
+control-bn-cmpnaive      control  cmpnaive   positive control: deliberately leaky comparator     4096     1       0      0       1     0       0  UNCLASSIFIED
+control-length-taint     control  modexp_len length-taint sensitivity: exponent length             5     5       0      0       5     0       0  UNCLASSIFIED
+control-recomb           control  crt_dec    recombination sensitivity: BN_sub/BN_mul must be absent        1     1       0      0       1     0       0  UNCLASSIFIED
+control-canary-B         control  taint      memory-borne canary (must fire)                    1273     5       2      0       3     2       0  UNCLASSIFIED
+

@@ -39,6 +39,7 @@ use crate::asn1::i2d::ASN1_item_i2d;
 use crate::asn1::layout::{Asn1Item, Asn1String};
 use crate::asn1::string::{ASN1_OCTET_STRING_free, ASN1_OCTET_STRING_new};
 use crate::asn1::x_algor::X509Algor;
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher::EVP_CIPHER_get_flags;
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_get0_cipher,
@@ -47,7 +48,6 @@ use crate::evp::cipher_ctx::{
 };
 use crate::evp::evp_pbe::EVP_PBE_CipherInit_ex;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 

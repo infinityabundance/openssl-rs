@@ -1,0 +1,41 @@
+{
+ "out": "court/freeze-b87/census-b87.json",
+ "source_head": "71d7ee7305582717fd692c177fc9f6d36d74fadb",
+ "files": 900,
+ "crate_version": "0.0.54",
+ "libcrypto_so_3_sha256": "836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7",
+ "libssl_so_3_sha256": "11ec312106d0dc9ea221fae4224acf18ed01463fb2b20a1eddb54f56f817be36",
+ "recomputed_partition": {
+  "BOUNDARY_COVERED": 16,
+  "PARTIAL": 770,
+  "ZERO_UNSAFE": 114
+ },
+ "recomputed_partition_test_first": {
+  "BOUNDARY_COVERED": 16,
+  "PARTIAL": 770,
+  "TEST_ONLY": 20,
+  "ZERO_UNSAFE": 94
+ },
+ "comparable_delta": {
+  "ZERO_UNSAFE": 16,
+  "BOUNDARY_COVERED": -2,
+  "PARTIAL": 9
+ },
+ "recorded_partition": {
+  "ZERO_UNSAFE": 92,
+  "BOUNDARY_COVERED": 18,
+  "PARTIAL": 761,
+  "TEST_ONLY": 6
+ },
+ "changed_category": 12,
+ "changed_unsafe_blocks": 349,
+ "blockers": {
+  "production_blockers": 6,
+  "test_only_blockers": 249,
+  "allocator_seam_blockers": 0,
+  "total_blockers": 255
+ },
+ "compiler_sites": 62251,
+ "lexical_ops": 73963,
+ "classification_change_count": 9
+}

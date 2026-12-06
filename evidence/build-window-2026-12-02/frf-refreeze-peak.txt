@@ -1,0 +1,4 @@
+prerequisite_gate at 2026-12-03T11:14:07Z HEAD c8e772948
+command=forensics/tools/prerequisite_gate.py exit=1 peak_rss_kb=114276 elapsed_s=10.042
+evidence_determinism at 2026-12-03T11:14:20Z HEAD c8e772948
+command=forensics/tools/evidence_determinism.py exit=1 peak_rss_kb=3462960 elapsed_s=904.884

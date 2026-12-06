@@ -1,0 +1,17 @@
+ctrsa.base=0x4852000 rsa_private_encrypt=0x4a80610 off=0x22e610
+ctrsa.consttime=0x4d03160 off=0x4b1160
+ctrsa.exe_base=0x108000
+ctrsa.operands=top p=16 q=16 d=32 dmp1=16 dmq1=16 iqmp=16
+ctrsa.blinding=on
+ctrsa.rounds=8
+ctrsa.round=0 out=e6333307e55a0325
+ctrsa.round=1 out=e6333307e55a0325
+ctrsa.round=2 out=e6333307e55a0325
+ctrsa.round=3 out=e6333307e55a0325
+ctrsa.round=4 out=e6333307e55a0325
+ctrsa.round=5 out=e6333307e55a0325
+ctrsa.round=6 out=e6333307e55a0325
+ctrsa.round=7 out=e6333307e55a0325
+ctrsa.repeat=identical
+ctrsa.out=e6333307e55a0325
+ctrsa.crt_blind_repeat.returned=1

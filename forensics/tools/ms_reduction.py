@@ -1182,7 +1182,8 @@ def _lint_findings(cargo: str, lib_rs: str) -> list[str]:
     return problems
 
 
-def reduction_findings(body: dict, census_body: dict, authority: dict) -> list[str]:
+def reduction_findings(body: dict, census_body: dict, authority: dict, *,
+                       census_hash: str | None = None) -> list[str]:
     """Every way the committed reduction contradicts the census, the exposure classification or the
     lint policy.
 
@@ -1192,11 +1193,19 @@ def reduction_findings(body: dict, census_body: dict, authority: dict) -> list[s
     census no longer contains; that the worklist accounts for exactly the reachable sites not
     reduced; that the counts are derived rather than typed; that the lint policy is untouched; and
     that the rule names its committed authority.
+
+    `census_hash` lets a caller that invokes this repeatedly over the *same* decoded census (the
+    sensitivity control's seeded mutations) supply the invariant `content_hash(census_body)` once
+    while the exposure manifest
+    is unchanged, instead of re-canonicalising the multi-megabyte census on every pass. When it is
+    omitted the hash is derived here, so every other caller is unchanged.
     """
     problems: list[str] = []
     # The committed reduction is columnar on disk; re-derive the views the checks read (a fresh
     # measurement passes the views, for which decoding is a no-op).
     census_body = ms_census.decode_body(census_body)
+    if census_hash is None:
+        census_hash = content_hash(census_body)
     refs = ms_codec.refs_from_census(census_body)
     body = ms_codec.decode_body(body, refs)
     d = derive(census_body, authority)
@@ -1220,7 +1229,7 @@ def reduction_findings(body: dict, census_body: dict, authority: dict) -> list[s
 
     # 1. The frozen census agrees with the live census (the frozen baseline is the live artefact).
     frozen = body.get("frozen_census") or {}
-    if frozen.get("body_hash") != content_hash(census_body):
+    if frozen.get("body_hash") != census_hash:
         problems.append("the frozen census disagrees with the live census (body_hash)")
     want_frozen = {
         "sites": expected_counts["sites_after"],
@@ -1322,12 +1331,18 @@ def reduction_sensitivity_control(body: dict, census_body: dict, authority: dict
     census_body = ms_census.decode_body(census_body)
     refs = ms_codec.refs_from_census(census_body)
     body = ms_codec.decode_body(body, refs)
-    baseline = reduction_findings(body, census_body, authority)
+    # The seeded mutations change the reduction and the authority's reconstruction/differential
+    # views, never the census, so its evidence digest is invariant across the control's passes.
+    # Derive it once rather than re-canonicalising the full census on every check (which drove the
+    # runner's peak just past the venue's 4 GiB per-process data limit).
+    census_hash = content_hash(census_body)
+    baseline = reduction_findings(body, census_body, authority, census_hash=census_hash)
     result: dict = {"baseline_findings": len(baseline), "honest": not baseline,
                     "specificity_holds": False, "mutations": {}}
 
     def check(label: str, mutated: dict, mutated_authority: dict, marker: str) -> bool:
-        found = reduction_findings(mutated, census_body, mutated_authority)
+        found = reduction_findings(mutated, census_body, mutated_authority,
+                                   census_hash=census_hash)
         caught = any(marker in f for f in found)
         result["mutations"][label] = {"caught": caught, "findings": len(found),
                                       "delta": len(found) - len(baseline), "marker": marker}

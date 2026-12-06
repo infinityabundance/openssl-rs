@@ -230,11 +230,7 @@ fn X509_issuer_and_serial_hash_err(
 ) -> c_ulong {
     // SAFETY: each pointer is NULL or was returned by the matching allocation.
     unsafe {
-        crate::runtime::mem::CRYPTO_free(
-            f.cast::<c_void>(),
-            c"crypto/x509/x509_cmp.c".as_ptr(),
-            65,
-        );
+        crate::crypto_abi::CRYPTO_free(f.cast::<c_void>(), c"crypto/x509/x509_cmp.c".as_ptr(), 65);
         EVP_MD_free(digest);
         EVP_MD_CTX_free(ctx);
     }
@@ -667,7 +663,7 @@ pub unsafe extern "C" fn X509_get0_pubkey(x: *const X509) -> *mut EvpPkey {
         return ptr::null_mut();
     }
     // SAFETY: `x` is live and `cert_info.key` is its live `X509_PUBKEY`.
-    unsafe { X509_PUBKEY_get0((*x).cert_info.key) }
+    unsafe { X509_PUBKEY_get0((*x).cert_info.key()) }
 }
 
 /// `EVP_PKEY *X509_get_pubkey(X509 *x)` — `crypto/x509/x509_cmp.c:385-390`.
@@ -683,7 +679,7 @@ pub unsafe extern "C" fn X509_get_pubkey(x: *mut X509) -> *mut EvpPkey {
         return ptr::null_mut();
     }
     // SAFETY: `x` is live and `cert_info.key` is its live `X509_PUBKEY`.
-    unsafe { X509_PUBKEY_get((*x).cert_info.key) }
+    unsafe { X509_PUBKEY_get((*x).cert_info.key()) }
 }
 
 /// `int X509_check_private_key(const X509 *cert, const EVP_PKEY *pkey)` —

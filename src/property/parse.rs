@@ -61,6 +61,7 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::property::list::{
     num_properties, properties_ptr, OsslPropertyDefinition, OsslPropertyIdx, OsslPropertyList,
     PropertyValue, OSSL_PROPERTY_OPER_EQ, OSSL_PROPERTY_OPER_NE, OSSL_PROPERTY_OVERRIDE,
@@ -75,7 +76,6 @@ use crate::runtime::ctype::{
 };
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site_data;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{

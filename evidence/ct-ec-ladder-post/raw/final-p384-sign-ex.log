@@ -1,0 +1,110 @@
+==108544== Memcheck, a memory error detector
+==108544== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==108544== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==108544== Command: target/debug/deps/openssl_rs-1d7d0450c203e5d1 --exact ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse --nocapture --test-threads=1
+==108544== 
+
+running 1 test
+test ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse ... ==108544== Thread 2 ec::ecdsa_ossl::
+==108544== Conditional jump or move depends on uninitialised value(s)
+==108544==    at 0x14887A9: openssl_rs::bn::limbs::normalise (limbs.rs:42)
+==108544==    by 0x2177C70: openssl_rs::bn::bignum::store (bignum.rs:678)
+==108544==    by 0x1626463: openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0} (mont.rs:1205)
+==108544==    by 0x13EDE10: <core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}> as core::ops::function::FnOnce<()>>::call_once (library/core/src/panic/unwind_safe.rs:275)
+==108544==    by 0x1D4B999: std::panicking::catch_unwind::do_call::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}>, i32> (library/std/src/panicking.rs:576)
+==108544==    by 0x1F2E6CA: __rust_try (in /work/target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+==108544==    by 0x1F10890: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==108544==    by 0x1F10890: std::panic::catch_unwind::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}>, i32> (library/std/src/panic.rs:359)
+==108544==    by 0x1853478: openssl_rs::ffi::guard_ffi::<i32, openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}> (mod.rs:78)
+==108544==    by 0x1EDA4F0: BN_mod_mul_montgomery (mont.rs:1153)
+==108544==    by 0x1498B1A: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1344)
+==108544==    by 0x14A2F40: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:911)
+==108544==    by 0x14A2E26: ossl_ecdsa_sign_sig (ecdsa_ossl.rs:149)
+==108544==    by 0x1D9787A: ECDSA_do_sign_ex (ecdsa.rs:104)
+==108544==    by 0x1C3FEC9: openssl_rs::ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse (ecdsa_ossl.rs:5452)
+==108544==    by 0x1C65A86: openssl_rs::ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse::{closure#0} (ecdsa_ossl.rs:5428)
+==108544==    by 0x1B35F05: <openssl_rs::ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once (library/core/src/ops/function.rs:250)
+==108544==    by 0x228759A: call_once<fn() -> core::result::Result<(), alloc::string::String>, ()> (function.rs:250)
+==108544==    by 0x228759A: test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>> (lib.rs:724)
+==108544==    by 0x2294BE4: {closure#0} (lib.rs:747)
+==108544==    by 0x2294BE4: call_once<core::result::Result<(), alloc::string::String>, test::run_test_in_process::{closure_env#0}> (unwind_safe.rs:275)
+==108544==    by 0x2294BE4: do_call<core::panic::unwind_safe::AssertUnwindSafe<test::run_test_in_process::{closure_env#0}>, core::result::Result<(), alloc::string::String>> (panicking.rs:576)
+==108544==    by 0x2294BE4: catch_unwind<core::result::Result<(), alloc::string::String>, core::panic::unwind_safe::AssertUnwindSafe<test::run_test_in_process::{closure_env#0}>> (panicking.rs:544)
+==108544==    by 0x2294BE4: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<test::run_test_in_process::{closure_env#0}>, core::result::Result<(), alloc::string::String>> (panic.rs:359)
+==108544==    by 0x2294BE4: run_test_in_process (lib.rs:747)
+==108544==    by 0x2294BE4: test::run_test::{closure#0} (lib.rs:668)
+==108544==    by 0x228E593: {closure#1} (lib.rs:698)
+==108544==    by 0x228E593: std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()> (backtrace.rs:166)
+==108544==    by 0x2297D31: {closure#0}<test::run_test::{closure_env#1}, ()> (lifecycle.rs:70)
+==108544==    by 0x2297D31: call_once<(), std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>> (unwind_safe.rs:275)
+==108544==    by 0x2297D31: do_call<core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>>, ()> (panicking.rs:576)
+==108544==    by 0x2297D31: catch_unwind<(), core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>>> (panicking.rs:544)
+==108544==    by 0x2297D31: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>>, ()> (panic.rs:359)
+==108544==    by 0x2297D31: {closure#1}<test::run_test::{closure_env#1}, ()> (lifecycle.rs:68)
+==108544==    by 0x2297D31: <std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} (function.rs:250)
+==108544==    by 0x23043CE: call_once<(), (dyn core::ops::function::FnOnce<(), Output=()> + core::marker::Send), alloc::alloc::Global> (boxed.rs:2319)
+==108544==    by 0x23043CE: <std::sys::thread::unix::Thread>::new::thread_start (unix.rs:123)
+==108544==    by 0x48FE1F4: start_thread (pthread_create.c:442)
+==108544==    by 0x497DB4F: clone (clone.S:100)
+==108544== 
+==108544== Conditional jump or move depends on uninitialised value(s)
+==108544==    at 0x1992778: <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}> (library/core/src/slice/iter/macros.rs:315)
+==108544==    by 0x1488496: openssl_rs::bn::limbs::is_zero (limbs.rs:324)
+==108544==    by 0x1F6A19B: openssl_rs::bn::bignum::BN_is_zero::{closure#0} (bignum.rs:1234)
+==108544==    by 0x13EE84D: <core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure#0}> as core::ops::function::FnOnce<()>>::call_once (library/core/src/panic/unwind_safe.rs:275)
+==108544==    by 0x1D4C94A: std::panicking::catch_unwind::do_call::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure#0}>, i32> (library/std/src/panicking.rs:576)
+==108544==    by 0x1F2E6CA: __rust_try (in /work/target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+==108544==    by 0x1F134FF: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==108544==    by 0x1F134FF: std::panic::catch_unwind::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure#0}>, i32> (library/std/src/panic.rs:359)
+==108544==    by 0x1857EA4: openssl_rs::ffi::guard_ffi::<i32, openssl_rs::bn::bignum::BN_is_zero::{closure#0}> (mod.rs:78)
+==108544==    by 0x2170E27: BN_is_zero (bignum.rs:1231)
+==108544==    by 0x1498E1B: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (ecdsa_ossl.rs:1355)
+==108544==    by 0x14A2F40: ossl_ecdsa_simple_sign_sig (ecdsa_ossl.rs:911)
+==108544==    by 0x14A2E26: ossl_ecdsa_sign_sig (ecdsa_ossl.rs:149)
+==108544==    by 0x1D9787A: ECDSA_do_sign_ex (ecdsa.rs:104)
+==108544==    by 0x1C3FEC9: openssl_rs::ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse (ecdsa_ossl.rs:5452)
+==108544==    by 0x1C65A86: openssl_rs::ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse::{closure#0} (ecdsa_ossl.rs:5428)
+==108544==    by 0x1B35F05: <openssl_rs::ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse::{closure#0} as core::ops::function::FnOnce<()>>::call_once (library/core/src/ops/function.rs:250)
+==108544==    by 0x228759A: call_once<fn() -> core::result::Result<(), alloc::string::String>, ()> (function.rs:250)
+==108544==    by 0x228759A: test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>> (lib.rs:724)
+==108544==    by 0x2294BE4: {closure#0} (lib.rs:747)
+==108544==    by 0x2294BE4: call_once<core::result::Result<(), alloc::string::String>, test::run_test_in_process::{closure_env#0}> (unwind_safe.rs:275)
+==108544==    by 0x2294BE4: do_call<core::panic::unwind_safe::AssertUnwindSafe<test::run_test_in_process::{closure_env#0}>, core::result::Result<(), alloc::string::String>> (panicking.rs:576)
+==108544==    by 0x2294BE4: catch_unwind<core::result::Result<(), alloc::string::String>, core::panic::unwind_safe::AssertUnwindSafe<test::run_test_in_process::{closure_env#0}>> (panicking.rs:544)
+==108544==    by 0x2294BE4: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<test::run_test_in_process::{closure_env#0}>, core::result::Result<(), alloc::string::String>> (panic.rs:359)
+==108544==    by 0x2294BE4: run_test_in_process (lib.rs:747)
+==108544==    by 0x2294BE4: test::run_test::{closure#0} (lib.rs:668)
+==108544==    by 0x228E593: {closure#1} (lib.rs:698)
+==108544==    by 0x228E593: std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()> (backtrace.rs:166)
+==108544==    by 0x2297D31: {closure#0}<test::run_test::{closure_env#1}, ()> (lifecycle.rs:70)
+==108544==    by 0x2297D31: call_once<(), std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>> (unwind_safe.rs:275)
+==108544==    by 0x2297D31: do_call<core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>>, ()> (panicking.rs:576)
+==108544==    by 0x2297D31: catch_unwind<(), core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>>> (panicking.rs:544)
+==108544==    by 0x2297D31: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<std::thread::lifecycle::spawn_unchecked::{closure#1}::{closure_env#0}<test::run_test::{closure_env#1}, ()>>, ()> (panic.rs:359)
+==108544==    by 0x2297D31: {closure#1}<test::run_test::{closure_env#1}, ()> (lifecycle.rs:68)
+==108544==    by 0x2297D31: <std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} (function.rs:250)
+==108544==    by 0x23043CE: call_once<(), (dyn core::ops::function::FnOnce<(), Output=()> + core::marker::Send), alloc::alloc::Global> (boxed.rs:2319)
+==108544==    by 0x23043CE: <std::sys::thread::unix::Thread>::new::thread_start (unix.rs:123)
+==108544==    by 0x48FE1F4: start_thread (pthread_create.c:442)
+==108544==    by 0x497DB4F: clone (clone.S:100)
+==108544== 
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2836 filtered out; finished in 5.83s
+
+==108544== 
+==108544== HEAP SUMMARY:
+==108544==     in use at exit: 226,066 bytes in 2,656 blocks
+==108544==   total heap usage: 129,491 allocs, 126,835 frees, 7,902,054 bytes allocated
+==108544== 
+==108544== LEAK SUMMARY:
+==108544==    definitely lost: 32 bytes in 1 blocks
+==108544==    indirectly lost: 8 bytes in 1 blocks
+==108544==      possibly lost: 22,240 bytes in 380 blocks
+==108544==    still reachable: 203,786 bytes in 2,274 blocks
+==108544==         suppressed: 0 bytes in 0 blocks
+==108544== Rerun with --leak-check=full to see details of leaked memory
+==108544== 
+==108544== Use --track-origins=yes to see where uninitialised values come from
+==108544== For lists of detected and suppressed errors, rerun with: -s
+==108544== ERROR SUMMARY: 2 errors from 2 contexts (suppressed: 0 from 0)

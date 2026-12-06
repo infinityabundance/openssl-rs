@@ -23,6 +23,7 @@ use crate::asn1::x_algor::{
     ossl_x509_algor_mgf1_decode, ossl_x509_algor_new_from_md, X509Algor, X509_ALGOR_get0,
     X509_ALGOR_set0,
 };
+use crate::crypto_abi::CRYPTO_memdup;
 use crate::evp::digest::EvpMd;
 use crate::evp::pkey::EVP_PKEY_is_a;
 use crate::evp::pkey_ctx::{EVP_PKEY_CTX_get0_pkey, EVP_PKEY_CTX_get_params, EVP_PKEY_RSA_PSS};
@@ -37,7 +38,6 @@ use crate::rsa::ctrl::{
 use crate::rsa::RsaOaepParams;
 use crate::runtime::err::err_reasons;
 use crate::runtime::err::raise_with;
-use crate::runtime::mem::CRYPTO_memdup;
 use crate::runtime::obj::{
     Asn1Object, NID_pSpecified, NID_rsaEncryption, NID_rsaesOaep, OBJ_find_sigid_algs, OBJ_nid2obj,
     OBJ_obj2nid,

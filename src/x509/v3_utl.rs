@@ -88,6 +88,7 @@ use crate::asn1::string::{ASN1_OCTET_STRING_free, ASN1_OCTET_STRING_new, ASN1_OC
 use crate::bn::bignum::{
     BN_bn2dec, BN_bn2hex, BN_dec2bn, BN_free, BN_hex2bn, BN_is_zero, BN_new, BN_num_bits, BigNum,
 };
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_strndup};
 use crate::runtime::bio::iolib::BIO_puts;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::bio::print::{BIO_printf, BIO_snprintf};
@@ -97,7 +98,6 @@ use crate::runtime::conf::modparse::CONF_parse_list;
 use crate::runtime::conf::types::ConfValue;
 use crate::runtime::ctype::{ossl_isdigit, ossl_isspace};
 use crate::runtime::err::{err_sites, openssl_rs_err_add_data, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup, CRYPTO_strndup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_ad_OCSP, NID_commonName, NID_id_on_SmtpUTF8Mailbox, NID_info_access,

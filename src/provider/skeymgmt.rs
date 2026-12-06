@@ -30,6 +30,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_memdup};
 use crate::evp::skeymgmt::{
     OSSL_FUNC_SKEYMGMT_EXPORT, OSSL_FUNC_SKEYMGMT_FREE, OSSL_FUNC_SKEYMGMT_IMPORT,
     OSSL_FUNC_SKEYMGMT_IMP_SETTABLE_PARAMS,
@@ -43,7 +44,6 @@ use crate::provider::cipher::param_octet_string;
 use crate::provider::ctx::prov_libctx_of;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_memdup};
 use crate::selftest::OsslCallback;
 
 /// `FILE_GENERIC_SKEYMGMT` — the generated unit's own `__FILE__`.

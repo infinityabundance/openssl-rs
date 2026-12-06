@@ -1,0 +1,2 @@
+ecdsa_ct.base=0x4852000 ecdsa_do_sign=0x4c05fa0 off=0x3b3fa0
+ecdsa_ct.ecdsa.returned=1

@@ -1074,7 +1074,7 @@ pub unsafe extern "C" fn i2d_re_X509_REQ_tbs(req: *mut X509Req, pp: *mut *mut c_
 mod tests {
     use super::*;
     use crate::asn1::string::ASN1_BIT_STRING_new;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::crypto_abi::CRYPTO_free;
     use crate::x509::x_exten::{d2i_X509_EXTENSIONS, i2d_X509_EXTENSIONS};
     use crate::x509::x_req::{X509_REQ_free, X509_REQ_new};
 

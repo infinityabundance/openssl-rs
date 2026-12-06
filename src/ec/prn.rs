@@ -57,6 +57,7 @@ use core::ptr;
 use crate::asn1::t_pkey::ASN1_bn_print;
 use crate::bn::bignum::{BN_free, BN_new, BigNum};
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_new, BnCtx};
+use crate::crypto_abi::CRYPTO_clear_free;
 use crate::ec::curve::EC_curve_nid2nist;
 use crate::ec::key::EC_KEY_get0_group;
 use crate::ec::lib::{
@@ -72,7 +73,6 @@ use crate::runtime::bio::iolib::BIO_write;
 use crate::runtime::bio::print::{BIO_indent, BIO_printf};
 use crate::runtime::bio::{BIO_ctrl, BIO_free, BIO_new, Bio, BIO_C_SET_FILE_PTR, BIO_NOCLOSE};
 use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
-use crate::runtime::mem::CRYPTO_clear_free;
 use crate::runtime::obj::{NID_X9_62_characteristic_two_field, OBJ_nid2sn};
 
 /// `print_bin(BIO *fp, const char *name, const unsigned char *buf, size_t len, int off)` —

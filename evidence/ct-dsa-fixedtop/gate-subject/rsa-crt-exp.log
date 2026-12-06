@@ -1,0 +1,40 @@
+==5482== Memcheck, a memory error detector
+==5482== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==5482== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==5482== Command: /work/court/tmp/ct-dsa/gate/bin/ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der
+==5482== Parent PID: 5432
+==5482== 
+==5482== Conditional jump or move depends on uninitialised value(s)
+==5482==    at 0x49CE5EB: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x49D1337: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==5482==    by 0x109E81: main (ct_rsa.c:289)
+==5482== 
+==5482== Conditional jump or move depends on uninitialised value(s)
+==5482==    at 0x4B5E199: BN_bn2binpad (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x49D1469: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==5482==    by 0x109E81: main (ct_rsa.c:289)
+==5482== 
+==5482== Conditional jump or move depends on uninitialised value(s)
+==5482==    at 0x4B5E1C6: BN_bn2binpad (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x49D1469: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==5482==    by 0x109E81: main (ct_rsa.c:289)
+==5482== 
+==5482== Conditional jump or move depends on uninitialised value(s)
+==5482==    at 0x4B5E1E4: BN_bn2binpad (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x49D1469: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5482==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==5482==    by 0x109E81: main (ct_rsa.c:289)
+==5482== 
+==5482== 
+==5482== HEAP SUMMARY:
+==5482==     in use at exit: 4,861 bytes in 71 blocks
+==5482==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==5482== 
+==5482== For a detailed leak analysis, rerun with: --leak-check=full
+==5482== 
+==5482== Use --track-origins=yes to see where uninitialised values come from
+==5482== For lists of detected and suppressed errors, rerun with: -s
+==5482== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

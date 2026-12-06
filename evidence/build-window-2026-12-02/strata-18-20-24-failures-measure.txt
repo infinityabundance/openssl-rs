@@ -1,0 +1,3 @@
+[downstream-failures] leftovers=3225 candidate_specific=1 venue_limited=3168 out_of_scope=56 minimized=1 unclassified=0 divergences=35
+  by_failure_class={'acquire-failure': 2780, 'authority-build-failure': 35, 'candidate-build-failure': 35, 'configure-failure': 44, 'functional-failure': 4, 'harness-failure': 56, 'link-failure': 132, 'load-failure': 134, 'runtime-failure': 5}
+  -> forensics/downstream/failures.json

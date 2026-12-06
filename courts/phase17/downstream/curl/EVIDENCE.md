@@ -6,7 +6,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 
 - **curl 8.22.0**, `https://curl.se/download/curl-8.22.0.tar.gz`
   sha256 `d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1` (parsed from `build.sh`).
-- Candidate identity: `0.0.46` (the `RT-DOWNSTREAM-CORPUS` freshness key).
+- Candidate identity: `0.0.54` (the `RT-DOWNSTREAM-CORPUS` freshness key).
 - Authority: `openssl-rt-3.6.4-r2`.
 
 ## Measured result
@@ -17,7 +17,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 Release-Date: 2026-09-02
 Protocols: file ftp ftps http https ipfs ipns ws wss
 Features: alt-svc HSTS HTTPS-proxy IPv6 Largefile libz SSL threadsafe UnixSockets |
-| link | PASS | libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3 |
+| link | PASS | libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3 |
 | start | PASS | the candidate-linked curl runs and reports -V |
 | functional | PASS | TLS 1.3 verified fetch of the authority s_server (HTTP 200) with an unrelated CA rejected |
 | concurrency | 16/16 | parallel operations completed |

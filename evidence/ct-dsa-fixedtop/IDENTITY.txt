@@ -1,0 +1,27 @@
+CT-DSA-MODADD evidence identity
+================================
+
+source_commit          2aedaff130f0ab844c4fc98012d505842821771d
+src_fingerprint        bf5168379badfce5183628a52d3d75b02fd896fdc54988f5c7fa8e06f2f6d09f
+dsa_ossl_rs_sha256     0ddf5562254e6f1038143506397235de9d37f7d07912f45e79690180cff9ace1
+rand_lib_rs_sha256     04a49123680432f49bd4605dba7c04b9eca1e4414e86b5980badea1a58ded570
+
+libcrypto_sha256       61ecd6a7f26bfb10987ef9adbf49153fee6a8931636aa361c55f5a20930c04a9
+libssl_sha256          cc5c5b914c4ce123b124866de1b07ab24dfe1454ccfa7724eb7805a63e4d5295
+canary_sha256          9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86
+build_id               8bfec62fbc00b75d9ba011d1b2b63663c176e6e9
+
+dsa_fixture            courts/phase17/fixtures/dsa-key.pem
+dsa_fixture_sha256     933dcf406eba7bf911b8eada5021c9b63e41b7072bb1c016597dbf53b022b085
+
+court_mem_max          4294967296
+court_mem_peak         4294967296
+rlmit_data_kib         4194304
+valgrind               valgrind-3.19.0
+rustc                  1.98.1 (48a229cea 2026-09-01)
+
+Note: the DSO was built from the working tree before the change was committed;
+court/tmp/ct-dsa/cand/build-inputs.txt records that build as source_commit
+9dac4115c. The committed source at 2aedaff13 is byte-identical to that tree for
+both touched files (dsa_ossl_rs_sha256 and rand_lib_rs_sha256 above), so the
+fingerprint and artefact hashes bind to 2aedaff13.

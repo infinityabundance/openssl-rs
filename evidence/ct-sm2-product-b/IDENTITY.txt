@@ -1,0 +1,39 @@
+CT-SM2-PRODUCT-B identity
+=========================
+
+candidate commit      b6cc3b23c (parent 918e495f9; working tree clean)
+src fingerprint       b2d4a30bee56e5f73a52513ee6aca80153b8e86901e8a0679ad1285af144e0ab
+                      (find src -name '*.rs' | LC_ALL=C sort | xargs sha256sum | sha256sum)
+
+release pair, before  HEAD 918e495f9 (pre-change tree)
+  libcrypto.so.3      a4207f8aaf53fead3caa5dfb22cbf3da1efc1c9937e0a1ffc12fef171a65bbb3
+  libssl.so.3         d9ad0832d103f98f2b6b69c23e202f3421a8de3f107b6aa077317f2544865f0d
+release pair, after   b6cc3b23c
+  libcrypto.so.3      8af3786e9766bda0c45e0919dcbc5fa6a65e0b5a282eeb2acff164f1967f0037
+  libssl.so.3         a5f61a3127ea2495ed47fb783c7a7bc79c0d9385a430f5e7cf98c28bea5496dd
+build recipe          build_pair.sh (cargo build --release --lib, CARGO_BUILD_JOBS=4,
+                      4 GiB court; generated alongside this identity)
+
+ctgrind test binary (test profile, debug_assertions, debuginfo=0)
+  after               6fc4619aa5936dc99953eed2df7ca3a1b51cad12aa5369199e38ff18e439e024
+  before              c55529644a4437b8ba523205e718707276218e27eb5dcb1b51f5a74db9102b52
+SM2 sign bench        942d7cbadd51eb0bb36cb6f0e171094a2612b8ffd619645b47ea2d0b3c4d2e3d
+canary (PFP-31 b)     1d919706cc42cddd2dcd8688271caaf57bc78607d594f3435f06fc29f8a63e86
+RSA fixture           courts/phase18/timing/fixtures/rsa2048.der
+                      e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+release gate identity fdf014a4c1af1e00
+rustc                 1.98.1 (48a229cea)
+valgrind              3.19.0
+court                 openssl-rs-court (timing-tools image), 4 GiB cap
+
+Evidence
+--------
+Retained here, not reconstructed: before/after sign and nonce memcheck logs,
+classes files, after-control log, timing.txt, gate.stdout, gate-report.json and
+gate-runs/.
+
+PROVENANCE NOTE: source_commit.txt records 918e495f9 because the ctgrind and
+release builds ran before the candidate was committed. The measured working tree
+is the tree committed as b6cc3b23c: the working tree was clean afterwards and its
+src fingerprint is the value above. The before pair was built from a copy of the
+pre-change tree with the five touched files reverted to 918e495f9.

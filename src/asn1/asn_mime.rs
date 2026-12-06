@@ -66,6 +66,7 @@ use crate::asn1::a_i2d_fp::ASN1_item_i2d_bio;
 use crate::asn1::bio_asn1::{Asn1StreamArg, BIO_new_NDEF};
 use crate::asn1::layout::{Asn1Aux, Asn1Item, ASN1_OP_DETACHED_POST, ASN1_OP_DETACHED_PRE};
 use crate::asn1::x_algor::X509Algor;
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::evp::bio_enc::BIO_f_base64;
 use crate::evp::legacy_evp::EVP_get_digestbyname;
 use crate::rand::rand_lib::RAND_bytes_ex;
@@ -81,7 +82,6 @@ use crate::runtime::bio::{
 use crate::runtime::ctype::{ossl_isspace, ossl_tolower};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_id_GostR3411_2012_256, NID_id_GostR3411_2012_512, NID_id_GostR3411_94,

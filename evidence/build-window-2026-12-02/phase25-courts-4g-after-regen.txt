@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "/work/forensics/tools/phase25_courts.py", line 3050, in <module>
+    raise SystemExit(main(sys.argv[1:]))
+                     ^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/phase25_courts.py", line 2810, in main
+    records.append(fn(name))
+                   ^^^^^^^^
+  File "/work/forensics/tools/phase25_courts.py", line 2717, in _ms_seal_court
+    evidence = ms_seal.collect_evidence()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_seal.py", line 299, in collect_evidence
+    court_results[name] = fn(name)
+                          ^^^^^^^^
+  File "/work/forensics/tools/phase25_courts.py", line 1458, in _ms_unsafe_reduction_court
+    control = ms_reduction.reduction_sensitivity_control(body, census_body, authority)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_reduction.py", line 1518, in reduction_sensitivity_control
+    m14 = check("count_increase_labelled_reduction", b14, a14, "conflates")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_reduction.py", line 1330, in check
+    found = reduction_findings(mutated, census_body, mutated_authority)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/ms_reduction.py", line 1223, in reduction_findings
+    if frozen.get("body_hash") != content_hash(census_body):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/atlas_common.py", line 368, in content_hash
+    return sha256_bytes(canonical_json(obj).encode("utf-8"))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+MemoryError

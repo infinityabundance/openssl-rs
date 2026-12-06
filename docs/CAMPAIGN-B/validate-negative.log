@@ -1,0 +1,12 @@
+GRAPH SUMMARY
+assumptions: 13
+assumption_edges: 16
+mechanisms: 18
+properties: 24
+obligations: 8
+consumers: 5
+sources: 7
+VIOLATIONS: 2
+- assumptions[0](MODULE_LWE).evidence_refs: dangling evidence_ref 'src/DOES_NOT_EXIST.rs'
+- forbidden numeric security field 'security_level' = 3 at $
+RESULT: FAIL

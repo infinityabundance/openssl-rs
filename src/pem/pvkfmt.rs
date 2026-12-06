@@ -60,6 +60,7 @@ use crate::bn::bignum::{
     BN_bn2lebinpad, BN_free, BN_lebin2bn, BN_new, BN_num_bits, BN_set_flags, BN_set_word, BigNum,
     BN_FLG_CONSTTIME,
 };
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, OPENSSL_cleanse};
 use crate::dsa::object::{
     DSA_free, DSA_get0_key, DSA_get0_pqg, DSA_new, DSA_set0_key, DSA_set0_pqg,
 };
@@ -86,7 +87,6 @@ use crate::rsa::object::{
 use crate::rsa::Rsa;
 use crate::runtime::bio::{BIO_read, BIO_write, Bio};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, OPENSSL_cleanse};
 
 /// `BN_CTX`/`BN_CTX_new`/`BN_CTX_free` — the modular-exponentiation context the DSA public-key
 /// recovery needs.

@@ -1,0 +1,5 @@
+pycompile-ok
+[ms-reduction] self-test ok: the guard admits it as metadata-only; the synthetic reduction is clean (4 reachable sites over the closed candidate table, 0 worklist applications, one reconstructed subsystem); and every seeded mutation (a reduction with no test evidence, a weakened lint, a reduced site still present, a frozen census that disagrees, a worklist that omits a class, a typed count, a HIDDEN classification, a removed site still present, a changed downstream verdict, a relocation with no boundary operation, a differential harness that did not run, an unadjudicated allocator divergence, a missing re-entrancy obligation, a count increase labelled a reduction and a dropped negative result) is caught with specificity holding
+reduction_selftest=0
+[ms-reduction] check ok: 178404 reachable site(s) over 11 candidate class(es), 0 worklist reduction(s); the reconstruction removed 80 operation(s) from runtime/sparse-array and the downstream headline is unchanged; the frozen census matches the live census; 11 residual(s); every check holds
+reduction_check=0

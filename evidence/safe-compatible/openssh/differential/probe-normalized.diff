@@ -1,0 +1,13 @@
+--- /tmp/c.norm	2026-12-01 11:39:51.047416995 -0500
++++ /tmp/a.norm	2026-12-01 11:39:51.048417031 -0500
+@@ -2,8 +2,8 @@
+ -- ssh -V --
+ OpenSSH_10.5p1, OpenSSL 3.6.4 25 Aug 2026
+ -- ldd sshd / ssh (candidate libcrypto, no libssl) --
+-	libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (0xADDR)
+-	libcrypto.so.3 => /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (0xADDR)
++	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0xADDR)
++	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0xADDR)
+ 
+ === 2. ssh-keygen: host keys + user keys + fingerprints ===
+   [PASS] generate host_ed25519

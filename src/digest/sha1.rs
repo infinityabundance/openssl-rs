@@ -263,7 +263,7 @@ pub(crate) unsafe fn ossl_sha1(d: *const u8, n: usize, md: *mut u8) -> *mut u8 {
         }
         SHA1_Update(c.as_mut_ptr(), d.cast::<c_void>(), n);
         SHA1_Final(md, c.as_mut_ptr());
-        crate::runtime::mem::OPENSSL_cleanse(
+        crate::crypto_abi::OPENSSL_cleanse(
             c.as_mut_ptr().cast::<c_void>(),
             core::mem::size_of::<ShaCtx>(),
         );

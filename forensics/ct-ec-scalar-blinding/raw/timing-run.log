@@ -1,0 +1,24 @@
+rep 1/5 done
+rep 2/5 done
+rep 3/5 done
+rep 4/5 done
+rep 5/5 done
+cand_dso_sha256=6e1ecb99a059b4c338708b92c16abeeebfa678363fcff56e4b5656a449bad4fc
+authority_dso_sha256=611e511db4273c4b6b522031fd171efce71b80661bb8310c2a21dfd18ec0efd2
+harness_source_sha256=e3a4f19601a7ac266e78a74cd9981a7a7cb738c25b9f10bc4fd942ec895ff120
+harness_binary_sha256=2a5e14d727df16c38d0219748a7c5b630824fb429b18137f2656fbdbeaf292a0
+source_commit=5148d80014ef688dfd78b26ce7a8c4e8e9213bfc
+reps=5 taskset=-c1
+cc=cc (Debian 12.2.0-14+deb12u1) 12.2.0
+cpu=13th Gen Intel(R) Core(TM) i9-13900K
+op                      cand_us   auth_us   ratio   ci95                 auth_noise
+ecdsa-sign-p384          1004.863   391.213   2.575  [2.556, 2.582]       0.0232
+ecdsa-verify-p384         821.597   329.321   2.493  [2.455, 2.556]       0.0197
+ecdsa-sign-p521          1686.217   934.779   1.804  [1.799, 1.816]       0.0034
+ecdsa-verify-p521        1372.412   748.441   1.835  [1.828, 1.844]       0.0055
+ecdh-p384                 980.912   371.126   2.643  [2.632, 2.691]       0.0062
+ecdh-p521                1629.795   880.663   1.841  [1.838, 1.858]       0.0075
+x25519-derive              32.187    19.603   1.640  [1.630, 1.653]       0.0043
+ed25519-sign               67.407    18.286   3.686  [3.639, 3.762]       0.0159
+ed25519-verify            242.372    58.052   4.182  [4.163, 4.190]       0.0070
+TIMING_OK

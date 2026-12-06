@@ -52,7 +52,7 @@ use crate::asn1::new::ASN1_item_new;
 use crate::asn1::prim::{ASN1_INTEGER_get, ASN1_INTEGER_set};
 use crate::asn1::string::{ASN1_STRING_get0_data, ASN1_STRING_length, ASN1_STRING_set0};
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_it, X509_ALGOR_set0};
-use crate::runtime::mem::OPENSSL_cleanse;
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::runtime::obj::Asn1Object;
 use crate::runtime::stack::OpenSslStack;
 use crate::x509::x509_att::{X509at_add1_attr, X509at_add1_attr_by_NID, X509at_add1_attr_by_OBJ};

@@ -1,0 +1,12 @@
+==2474== Callgrind, a call-graph generating cache profiler
+==2474== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==2474== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==2474== Command: /work/court/tmp/ctrsa-tail/instrument/ct_rsa crt_ctl /work/courts/phase18/timing/fixtures/rsa2048.der
+==2474== Parent PID: 2265
+==2474== 
+==2474== For interactive control, run 'callgrind_control -h'.
+==2474== 
+==2474== Events    : Ir
+==2474== Collected : 22362894
+==2474== 
+==2474== I   refs:      22,362,894

@@ -5,7 +5,7 @@
       {
         "artifact": "libcrypto.ld",
         "role": "version-script",
-        "sha256": "75fb6eff05e5cf7677f46f03fb8ed6e7bbaa24a96f1e20702f74c524e1b51275"
+        "sha256": "c4c926fa02987dcb53cb6cb082129a43b8e23506e35de18bb68d80ab8ce3a54b"
       },
       {
         "artifact": "artifacts/phase2/shell/libcrypto.shell.rs",
@@ -24,7 +24,7 @@
       {
         "artifact": "libssl.ld",
         "role": "version-script",
-        "sha256": "aa776c13532893a179cfa8c5609d082d8604771ae8bfc9587e673b972712df1b"
+        "sha256": "e776e7aa429fb08ff5f13dac840a55d73278d40c6df84415fbfab7931636019e"
       },
       {
         "artifact": "artifacts/phase2/shell/libssl.shell.rs",
@@ -85,7 +85,7 @@
       "libssl": "libssl.so.3"
     }
   },
-  "body_hash": "bd5dbdfbc47d6cad770165ac00a756f909e802a2e3051bc1619daf54af608768",
+  "body_hash": "745b6d0c71cb41683b9afca994119779dd32b9f3ff4b2ab3c44ca0df73a06b19",
   "generator": "forensics/tools/phase2_shell.py",
   "inputs": [],
   "kind": "phase2-shell",

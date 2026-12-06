@@ -86,6 +86,7 @@ use core::ptr;
 use std::collections::HashMap;
 
 use crate::context::{lib_ctx_get_data, OSSL_LIB_CTX_NAMEMAP_INDEX};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::evp::cipher::{EVP_CIPHER_get_nid, EvpCipher, OBJ_NAME_TYPE_CIPHER_METH};
 use crate::evp::digest::{EVP_MD_get_type, EvpMd, OBJ_NAME_TYPE_MD_METH};
 use crate::evp::pkey_asn1::{
@@ -99,7 +100,6 @@ use crate::runtime::err::{raise_site, raise_site_data, raise_site_dynamic};
 use crate::runtime::init::{
     OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_CIPHERS, OPENSSL_INIT_ADD_ALL_DIGESTS,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::obj::{
     NID_undef, OBJ_NAME_do_all, OBJ_NAME_get, OBJ_nid2ln, OBJ_nid2obj, OBJ_nid2sn, OBJ_obj2txt,
     ObjName,

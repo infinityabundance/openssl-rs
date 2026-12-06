@@ -39,6 +39,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::ec::curve25519::{ossl_ed25519_sign, ossl_ed25519_verify};
 use crate::ec::curve448::{ossl_ed448_sign, ossl_ed448_verify};
 use crate::ec::ecx_key::{
@@ -73,7 +74,6 @@ use crate::provider::der_ecx_key::{
     ossl_DER_w_algorithmIdentifier_ED25519, ossl_DER_w_algorithmIdentifier_ED448,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::str::OPENSSL_strcasecmp;
 
 /// `OSSL_MAX_ALGORITHM_ID_SIZE` — `include/internal/sizes.h:20`.

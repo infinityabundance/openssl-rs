@@ -1,0 +1,39 @@
+==32551== Memcheck, a memory error detector
+==32551== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==32551== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==32551== Command: /work/court/tmp/witness-current-final/bin/pfp31_mlkem --lib /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3 --mode taint --param 768
+==32551== Parent PID: 32501
+==32551== 
+==32551== Conditional jump or move depends on uninitialised value(s)
+==32551==    at 0x51962D9: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x53456F7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x53BE77A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x5219BDE: EVP_PKEY_fromdata (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==32551==    by 0x109E66: main (pfp31_mlkem.c:450)
+==32551== 
+==32551== Conditional jump or move depends on uninitialised value(s)
+==32551==    at 0x5196304: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x53456F7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x53BE77A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x5219BDE: EVP_PKEY_fromdata (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==32551==    by 0x109E66: main (pfp31_mlkem.c:450)
+==32551== 
+==32551== Conditional jump or move depends on uninitialised value(s)
+==32551==    at 0x53BFA2F: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x53BE7E2: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x5219BDE: EVP_PKEY_fromdata (in /work/court/tmp/ctrsa-tailsub/candidate/distribution/libcrypto.so.3)
+==32551==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==32551==    by 0x109E66: main (pfp31_mlkem.c:450)
+==32551== 
+==32551== 
+==32551== HEAP SUMMARY:
+==32551==     in use at exit: 345,783 bytes in 3,714 blocks
+==32551==   total heap usage: 11,139 allocs, 7,425 frees, 581,436 bytes allocated
+==32551== 
+==32551== For a detailed leak analysis, rerun with: --leak-check=full
+==32551== 
+==32551== Use --track-origins=yes to see where uninitialised values come from
+==32551== For lists of detected and suppressed errors, rerun with: -s
+==32551== ERROR SUMMARY: 2895 errors from 3 contexts (suppressed: 0 from 0)

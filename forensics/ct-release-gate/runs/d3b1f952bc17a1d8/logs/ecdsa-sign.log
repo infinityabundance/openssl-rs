@@ -1,0 +1,61 @@
+==5486== Memcheck, a memory error detector
+==5486== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==5486== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==5486== Command: /work/court/tmp/ct-dsa/gate/bin/ecdsa_ct ecdsa
+==5486== Parent PID: 5432
+==5486== 
+==5486== Conditional jump or move depends on uninitialised value(s)
+==5486==    at 0x49B52B6: openssl_rs::bn::bignum::from_bytes (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4B5DC7B: BN_bin2bn (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA4EDE: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DC5B03: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==5486==    by 0x109574: main (ecdsa_ct.c:174)
+==5486== 
+==5486== Conditional jump or move depends on uninitialised value(s)
+==5486==    at 0x4DE82DC: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4C40EB8: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA5A77: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA4FFA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DC5B03: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==5486==    by 0x109574: main (ecdsa_ct.c:174)
+==5486== 
+==5486== Conditional jump or move depends on uninitialised value(s)
+==5486==    at 0x4DA5AC8: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA4FFA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DC5B03: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==5486==    by 0x109574: main (ecdsa_ct.c:174)
+==5486== 
+==5486== Conditional jump or move depends on uninitialised value(s)
+==5486==    at 0x4C410CA: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA5ADE: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA4FFA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DC5B03: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==5486==    by 0x109574: main (ecdsa_ct.c:174)
+==5486== 
+==5486== Conditional jump or move depends on uninitialised value(s)
+==5486==    at 0x4DA5B2F: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DA4FFA: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DC5B03: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==5486==    by 0x109574: main (ecdsa_ct.c:174)
+==5486== 
+==5486== Conditional jump or move depends on uninitialised value(s)
+==5486==    at 0x4DA53E9: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x4DC5B03: ossl_ecdsa_simple_sign_sig (in /work/court/tmp/ct-dsa/cand/distribution/libcrypto.so.3)
+==5486==    by 0x109574: do_ecdsa (ecdsa_ct.c:97)
+==5486==    by 0x109574: main (ecdsa_ct.c:174)
+==5486== 
+==5486== 
+==5486== HEAP SUMMARY:
+==5486==     in use at exit: 258,986 bytes in 3,002 blocks
+==5486==   total heap usage: 24,057 allocs, 21,055 frees, 1,096,657 bytes allocated
+==5486== 
+==5486== For a detailed leak analysis, rerun with: --leak-check=full
+==5486== 
+==5486== Use --track-origins=yes to see where uninitialised values come from
+==5486== For lists of detected and suppressed errors, rerun with: -s
+==5486== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

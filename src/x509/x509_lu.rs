@@ -47,12 +47,10 @@
 //! x509_store_ctx_st` from `include/crypto/x509.h:215-287`. What 11.1 does **not** land is the
 //! context's *lifecycle* (`X509_STORE_CTX_new`/`_free`/`_init`) or its verify roll; those are
 //! 11.2's (`crypto/x509/x509_vfy.c`), so no function that drives them appears here. The members
-//! whose own types are a later stratum's — the ctx's `X509_VERIFY_PARAM *param` (the type is
-//! landed now, but this file keeps the ctx member opaque because its retype belongs to 11.2's
-//! `x509_vfy.c`, which casts it), `X509_POLICY_TREE *tree`, `SSL_DANE *dane`, the `OCSP_RESPONSE`
-//! stack and the twelve `X509_STORE_CTX`-typed callbacks' context parameter — are modelled as
-//! opaque pointers, exactly as the store's callbacks are; every one is a pointer, so the offsets
-//! are exact.
+//! whose own types are a later stratum's — `X509_POLICY_TREE *tree`, `SSL_DANE *dane`, the
+//! `OCSP_RESPONSE` stack and the twelve `X509_STORE_CTX`-typed callbacks' context parameter —
+//! are modelled as opaque pointers, exactly as the store's callbacks are; every one is a
+//! pointer, so the offsets are exact. The ctx's `X509_VERIFY_PARAM *param` is typed.
 //!
 //! ## The substitutions: `OSSL_STACK_OF_X509_free`
 //!
@@ -74,8 +72,7 @@
 //! program does not yet cover these five, and this slice may edit only its two files, so the
 //! printing programme is recorded by result rather than committed). `X509_POLICY_TREE *`,
 //! `SSL_DANE *` and the `OCSP_RESPONSE` stack are unlanded pointer types, modelled as
-//! `*mut c_void`, as is the ctx's `X509_VERIFY_PARAM *param` (retyped to the real type only on
-//! the store, above); each is a pointer, so every offset is exact. The two read-path
+//! `*mut c_void`; each is a pointer, so every offset is exact. The two read-path
 //! members [`X509StoreCtx`] adds beyond the store — `libctx` and `propq` — are read at offsets
 //! 272 and 280.
 //!
@@ -98,23 +95,21 @@
 #![allow(non_snake_case)]
 #![allow(non_camel_case_types)]
 
-use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void, CStr};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_ulong, c_void, CStr};
 use core::mem::{offset_of, size_of, MaybeUninit};
 use core::ptr;
-use core::sync::atomic::{AtomicI32, Ordering};
+use core::sync::atomic::Ordering;
 
 use crate::asn1::layout::Asn1String;
-use crate::evp::pkey::EvpPkey;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::{
-    CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data, CryptoExData,
+    CRYPTO_free_ex_data, CRYPTO_get_ex_data, CRYPTO_new_ex_data, CRYPTO_set_ex_data,
     CRYPTO_EX_INDEX_X509_STORE,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::stack::{
     OPENSSL_sk_deep_copy, OPENSSL_sk_find, OPENSSL_sk_find_all, OPENSSL_sk_free,
@@ -123,7 +118,7 @@ use crate::runtime::stack::{
 };
 use crate::runtime::thread::{
     CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock,
-    CRYPTO_THREAD_write_lock, CryptoRwlock,
+    CRYPTO_THREAD_write_lock,
 };
 use crate::x509::x509_cmp::{
     X509_CRL_cmp, X509_CRL_match, X509_add_cert, X509_cmp, X509_subject_name_cmp,
@@ -137,6 +132,33 @@ use crate::x509::x509_vpm::{
 use crate::x509::x_crl::{X509Crl, X509_CRL_free, X509_CRL_up_ref};
 use crate::x509::x_name::X509Name;
 use crate::x509::x_x509::{X509_free, X509};
+
+// The store, lookup and context layouts now live in the leaf module so an artifact can name them
+// without pulling in this maintenance module. Every old path is preserved by these re-exports.
+pub(crate) use crate::x509_leaf::StoreCtxPropqSlot as PropqSlot;
+pub use crate::x509_leaf::{
+    X509Lookup, X509LookupMethod, X509Store, X509StoreCtx, X509_LOOKUP_ctrl_ex_fn,
+    X509_LOOKUP_ctrl_fn, X509_LOOKUP_get_by_alias_fn, X509_LOOKUP_get_by_fingerprint_fn,
+    X509_LOOKUP_get_by_issuer_serial_fn, X509_LOOKUP_get_by_subject_ex_fn,
+    X509_LOOKUP_get_by_subject_fn, X509_STORE_CTX_cert_crl_fn, X509_STORE_CTX_check_crl_fn,
+    X509_STORE_CTX_check_issued_fn, X509_STORE_CTX_check_policy_fn,
+    X509_STORE_CTX_check_revocation_fn, X509_STORE_CTX_cleanup_fn, X509_STORE_CTX_get_crl_fn,
+    X509_STORE_CTX_get_issuer_fn, X509_STORE_CTX_lookup_certs_fn, X509_STORE_CTX_lookup_crls_fn,
+    X509_STORE_CTX_verify_cb, X509_STORE_CTX_verify_fn, X509_LOOKUP_TYPE, X509_LU_CRL,
+    X509_LU_NONE, X509_LU_X509,
+};
+
+impl X509StoreCtx {
+    /// The typed read of the erased `current_crl` member.
+    pub(crate) fn current_crl(&self) -> *mut X509Crl {
+        self.current_crl.cast()
+    }
+
+    /// The typed write of the erased `current_crl` member.
+    pub(crate) fn set_current_crl(&mut self, crl: *mut X509Crl) {
+        self.current_crl = crl.cast();
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Constants and raise coordinates — see the module doc.
@@ -229,134 +251,6 @@ const X509_LU_203: ErrSite = x509_lu_site(203, c"X509_STORE_new", ERR_LIB_X509, 
 const X509_LU_209: ErrSite = x509_lu_site(209, c"X509_STORE_new", ERR_LIB_X509, ERR_R_CRYPTO_LIB);
 
 // ---------------------------------------------------------------------------------------------
-// The callback typedefs (declared in `include/openssl/x509_vfy.h`).
-// ---------------------------------------------------------------------------------------------
-
-/// `X509_LOOKUP_TYPE` — `include/openssl/x509_vfy.h:62-68`, an `int`-sized enum.
-pub type X509_LOOKUP_TYPE = c_int;
-/// `X509_LU_NONE` — `include/openssl/x509_vfy.h:64`.
-pub const X509_LU_NONE: X509_LOOKUP_TYPE = 0;
-/// `X509_LU_X509` — `include/openssl/x509_vfy.h:65`.
-pub const X509_LU_X509: X509_LOOKUP_TYPE = 1;
-/// `X509_LU_CRL` — `include/openssl/x509_vfy.h:66`.
-pub const X509_LU_CRL: X509_LOOKUP_TYPE = 2;
-
-/// `X509_LOOKUP_ctrl_fn` — `include/openssl/x509_vfy.h:540-541`, the method vtable's `ctrl`.
-pub type X509_LOOKUP_ctrl_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        cmd: c_int,
-        argc: *const c_char,
-        argl: c_long,
-        ret: *mut *mut c_char,
-    ) -> c_int,
->;
-
-/// `X509_LOOKUP_ctrl_ex_fn` — `include/openssl/x509_vfy.h:542-544`. `OSSL_LIB_CTX` is unlanded, so
-/// its pointer is opaque.
-pub type X509_LOOKUP_ctrl_ex_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        cmd: c_int,
-        argc: *const c_char,
-        argl: c_long,
-        ret: *mut *mut c_char,
-        libctx: *mut c_void,
-        propq: *const c_char,
-    ) -> c_int,
->;
-
-/// `X509_LOOKUP_get_by_subject_fn` — `include/openssl/x509_vfy.h:546-549`.
-pub type X509_LOOKUP_get_by_subject_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        type_: X509_LOOKUP_TYPE,
-        name: *const X509Name,
-        ret: *mut X509Object,
-    ) -> c_int,
->;
-
-/// `X509_LOOKUP_get_by_subject_ex_fn` — `include/openssl/x509_vfy.h:550-555`.
-pub type X509_LOOKUP_get_by_subject_ex_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        type_: X509_LOOKUP_TYPE,
-        name: *const X509Name,
-        ret: *mut X509Object,
-        libctx: *mut c_void,
-        propq: *const c_char,
-    ) -> c_int,
->;
-
-/// `X509_LOOKUP_get_by_issuer_serial_fn` — `include/openssl/x509_vfy.h:556-560`.
-pub type X509_LOOKUP_get_by_issuer_serial_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        type_: X509_LOOKUP_TYPE,
-        name: *const X509Name,
-        serial: *const Asn1String,
-        ret: *mut X509Object,
-    ) -> c_int,
->;
-
-/// `X509_LOOKUP_get_by_fingerprint_fn` — `include/openssl/x509_vfy.h:561-565`.
-pub type X509_LOOKUP_get_by_fingerprint_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        type_: X509_LOOKUP_TYPE,
-        bytes: *const c_uchar,
-        len: c_int,
-        ret: *mut X509Object,
-    ) -> c_int,
->;
-
-/// `X509_LOOKUP_get_by_alias_fn` — `include/openssl/x509_vfy.h:566-570`.
-pub type X509_LOOKUP_get_by_alias_fn = Option<
-    unsafe extern "C" fn(
-        ctx: *mut X509Lookup,
-        type_: X509_LOOKUP_TYPE,
-        str_: *const c_char,
-        len: c_int,
-        ret: *mut X509Object,
-    ) -> c_int,
->;
-
-/// `X509_STORE_CTX_verify_fn` — `include/openssl/x509_vfy.h:159`. `X509_STORE_CTX` is 11.2's type
-/// (`crypto/x509/x509_vfy.c`), so its parameter is an opaque pointer here.
-pub type X509_STORE_CTX_verify_fn = Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>;
-/// `X509_STORE_CTX_verify_cb` — `include/openssl/x509_vfy.h:157`.
-pub type X509_STORE_CTX_verify_cb =
-    Option<unsafe extern "C" fn(ok: c_int, ctx: *mut c_void) -> c_int>;
-/// `X509_STORE_CTX_get_issuer_fn` — `include/openssl/x509_vfy.h:160-161`.
-pub type X509_STORE_CTX_get_issuer_fn =
-    Option<unsafe extern "C" fn(issuer: *mut *mut X509, ctx: *mut c_void, x: *mut X509) -> c_int>;
-/// `X509_STORE_CTX_check_issued_fn` — `include/openssl/x509_vfy.h:162-163`.
-pub type X509_STORE_CTX_check_issued_fn =
-    Option<unsafe extern "C" fn(ctx: *mut c_void, x: *mut X509, issuer: *mut X509) -> c_int>;
-/// `X509_STORE_CTX_check_revocation_fn` — `include/openssl/x509_vfy.h:164`.
-pub type X509_STORE_CTX_check_revocation_fn =
-    Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>;
-/// `X509_STORE_CTX_get_crl_fn` — `include/openssl/x509_vfy.h:165-166`.
-pub type X509_STORE_CTX_get_crl_fn =
-    Option<unsafe extern "C" fn(ctx: *mut c_void, crl: *mut *mut X509Crl, x: *mut X509) -> c_int>;
-/// `X509_STORE_CTX_check_crl_fn` — `include/openssl/x509_vfy.h:167`.
-pub type X509_STORE_CTX_check_crl_fn =
-    Option<unsafe extern "C" fn(ctx: *mut c_void, crl: *mut X509Crl) -> c_int>;
-/// `X509_STORE_CTX_cert_crl_fn` — `include/openssl/x509_vfy.h:168-169`.
-pub type X509_STORE_CTX_cert_crl_fn =
-    Option<unsafe extern "C" fn(ctx: *mut c_void, crl: *mut X509Crl, x: *mut X509) -> c_int>;
-/// `X509_STORE_CTX_check_policy_fn` — `include/openssl/x509_vfy.h:170`.
-pub type X509_STORE_CTX_check_policy_fn = Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>;
-/// `X509_STORE_CTX_lookup_certs_fn` — `include/openssl/x509_vfy.h:172-173`.
-pub type X509_STORE_CTX_lookup_certs_fn =
-    Option<unsafe extern "C" fn(ctx: *mut c_void, nm: *const X509Name) -> *mut OpenSslStack>;
-/// `X509_STORE_CTX_lookup_crls_fn` — `include/openssl/x509_vfy.h:175-176`.
-pub type X509_STORE_CTX_lookup_crls_fn =
-    Option<unsafe extern "C" fn(ctx: *const c_void, nm: *const X509Name) -> *mut OpenSslStack>;
-/// `X509_STORE_CTX_cleanup_fn` — `include/openssl/x509_vfy.h:177`.
-pub type X509_STORE_CTX_cleanup_fn = Option<unsafe extern "C" fn(ctx: *mut c_void) -> c_int>;
-
-// ---------------------------------------------------------------------------------------------
 // The layouts — see the module doc for how the numbers were obtained.
 // ---------------------------------------------------------------------------------------------
 
@@ -386,163 +280,6 @@ const _: () = {
     assert!(size_of::<X509Object>() == 16);
     assert!(offset_of!(X509Object, type_) == 0);
     assert!(offset_of!(X509Object, data) == 8);
-};
-
-/// `struct x509_lookup_method_st` — `X509_LOOKUP_METHOD`, from `crypto/x509/x509_local.h:74-98`.
-///
-/// The vtable `crypto/x509/x509_meth.c` fills. Every member after `name` is an optional callback;
-/// the first parameter of each is the `X509_LOOKUP` instance the method is attached to.
-#[repr(C)]
-pub struct X509LookupMethod {
-    /// `char *name` — the method's name, owned.
-    pub(crate) name: *mut c_char,
-    /// `int (*new_item)(X509_LOOKUP *ctx)` — the per-instance constructor.
-    pub(crate) new_item: Option<unsafe extern "C" fn(ctx: *mut X509Lookup) -> c_int>,
-    /// `void (*free)(X509_LOOKUP *ctx)` — the instance destructor.
-    pub(crate) free: Option<unsafe extern "C" fn(ctx: *mut X509Lookup)>,
-    /// `int (*init)(X509_LOOKUP *ctx)` — the instance initialiser.
-    pub(crate) init: Option<unsafe extern "C" fn(ctx: *mut X509Lookup) -> c_int>,
-    /// `int (*shutdown)(X509_LOOKUP *ctx)` — the instance shutdown.
-    pub(crate) shutdown: Option<unsafe extern "C" fn(ctx: *mut X509Lookup) -> c_int>,
-    /// `int (*ctrl)(...)` — the method's control door.
-    pub(crate) ctrl: X509_LOOKUP_ctrl_fn,
-    /// `int (*get_by_subject)(...)` — the subject lookup.
-    pub(crate) get_by_subject: X509_LOOKUP_get_by_subject_fn,
-    /// `int (*get_by_issuer_serial)(...)` — the issuer-and-serial lookup.
-    pub(crate) get_by_issuer_serial: X509_LOOKUP_get_by_issuer_serial_fn,
-    /// `int (*get_by_fingerprint)(...)` — the fingerprint lookup.
-    pub(crate) get_by_fingerprint: X509_LOOKUP_get_by_fingerprint_fn,
-    /// `int (*get_by_alias)(...)` — the alias lookup.
-    pub(crate) get_by_alias: X509_LOOKUP_get_by_alias_fn,
-    /// `int (*get_by_subject_ex)(...)` — the library-context-aware subject lookup.
-    pub(crate) get_by_subject_ex: X509_LOOKUP_get_by_subject_ex_fn,
-    /// `int (*ctrl_ex)(...)` — the library-context-aware control door.
-    pub(crate) ctrl_ex: X509_LOOKUP_ctrl_ex_fn,
-}
-
-const _: () = {
-    assert!(size_of::<X509LookupMethod>() == 96);
-    assert!(offset_of!(X509LookupMethod, name) == 0);
-    assert!(offset_of!(X509LookupMethod, new_item) == 8);
-    assert!(offset_of!(X509LookupMethod, free) == 16);
-    assert!(offset_of!(X509LookupMethod, init) == 24);
-    assert!(offset_of!(X509LookupMethod, shutdown) == 32);
-    assert!(offset_of!(X509LookupMethod, ctrl) == 40);
-    assert!(offset_of!(X509LookupMethod, get_by_subject) == 48);
-    assert!(offset_of!(X509LookupMethod, get_by_issuer_serial) == 56);
-    assert!(offset_of!(X509LookupMethod, get_by_fingerprint) == 64);
-    assert!(offset_of!(X509LookupMethod, get_by_alias) == 72);
-    assert!(offset_of!(X509LookupMethod, get_by_subject_ex) == 80);
-    assert!(offset_of!(X509LookupMethod, ctrl_ex) == 88);
-};
-
-/// `struct x509_lookup_st` — `X509_LOOKUP`, from `crypto/x509/x509_local.h:101-107`.
-///
-/// One method instance: the method it belongs to, the method's private attachment, and the store
-/// that owns it.
-#[repr(C)]
-pub struct X509Lookup {
-    /// `int init` — non-zero once started.
-    pub(crate) init: c_int,
-    /// `int skip` — non-zero to take the lookup out of the search.
-    pub(crate) skip: c_int,
-    /// `X509_LOOKUP_METHOD *method` — the functions.
-    pub(crate) method: *mut X509LookupMethod,
-    /// `void *method_data` — the method's private data.
-    pub(crate) method_data: *mut c_void,
-    /// `X509_STORE *store_ctx` — the store that owns us.
-    pub(crate) store_ctx: *mut X509Store,
-}
-
-const _: () = {
-    assert!(size_of::<X509Lookup>() == 32);
-    assert!(offset_of!(X509Lookup, init) == 0);
-    assert!(offset_of!(X509Lookup, skip) == 4);
-    assert!(offset_of!(X509Lookup, method) == 8);
-    assert!(offset_of!(X509Lookup, method_data) == 16);
-    assert!(offset_of!(X509Lookup, store_ctx) == 24);
-};
-
-/// `struct x509_store_st` — `X509_STORE`, from `crypto/x509/x509_local.h:114-149`.
-///
-/// The trusted-object cache, the external lookup methods, the verify parameters and the twelve
-/// callbacks the verification engine reads. `X509_VERIFY_PARAM *param` is now the real
-/// [`X509VerifyParam`] (11.2's `crypto/x509/x509_vpm.c`); the twelve callback members' context
-/// parameter stays an opaque `*mut c_void` (see the module doc). Every one is a pointer, so the
-/// layout is exact.
-#[repr(C)]
-pub struct X509Store {
-    /// `int cache` — non-zero to stash hits in `objs`.
-    pub(crate) cache: c_int,
-    /// `STACK_OF(X509_OBJECT) *objs` — the cache of all objects.
-    pub(crate) objs: *mut OpenSslStack,
-    /// `STACK_OF(X509_LOOKUP) *get_cert_methods` — the external lookup methods.
-    pub(crate) get_cert_methods: *mut OpenSslStack,
-    /// `X509_VERIFY_PARAM *param` — the verify parameters ([`X509VerifyParam`], `x509_vpm.c`).
-    pub(crate) param: *mut X509VerifyParam,
-    /// `int (*verify)(X509_STORE_CTX *ctx)` — the chain verifier.
-    pub(crate) verify: X509_STORE_CTX_verify_fn,
-    /// `int (*verify_cb)(int ok, X509_STORE_CTX *ctx)` — the error callback.
-    pub(crate) verify_cb: X509_STORE_CTX_verify_cb,
-    /// `int (*get_issuer)(X509 **issuer, X509_STORE_CTX *ctx, X509 *x)`.
-    pub(crate) get_issuer: X509_STORE_CTX_get_issuer_fn,
-    /// `int (*check_issued)(X509_STORE_CTX *ctx, X509 *x, X509 *issuer)`.
-    pub(crate) check_issued: X509_STORE_CTX_check_issued_fn,
-    /// `int (*check_revocation)(X509_STORE_CTX *ctx)`.
-    pub(crate) check_revocation: X509_STORE_CTX_check_revocation_fn,
-    /// `int (*get_crl)(X509_STORE_CTX *ctx, X509_CRL **crl, X509 *x)`.
-    pub(crate) get_crl: X509_STORE_CTX_get_crl_fn,
-    /// `int (*check_crl)(X509_STORE_CTX *ctx, X509_CRL *crl)`.
-    pub(crate) check_crl: X509_STORE_CTX_check_crl_fn,
-    /// `int (*cert_crl)(X509_STORE_CTX *ctx, X509_CRL *crl, X509 *x)`.
-    pub(crate) cert_crl: X509_STORE_CTX_cert_crl_fn,
-    /// `int (*check_policy)(X509_STORE_CTX *ctx)`.
-    pub(crate) check_policy: X509_STORE_CTX_check_policy_fn,
-    /// `STACK_OF(X509) *(*lookup_certs)(X509_STORE_CTX *ctx, const X509_NAME *nm)`.
-    pub(crate) lookup_certs: X509_STORE_CTX_lookup_certs_fn,
-    /// `STACK_OF(X509_CRL) *(*lookup_crls)(const X509_STORE_CTX *ctx, const X509_NAME *nm)`.
-    pub(crate) lookup_crls: X509_STORE_CTX_lookup_crls_fn,
-    /// `int (*cleanup)(X509_STORE_CTX *ctx)`.
-    pub(crate) cleanup: X509_STORE_CTX_cleanup_fn,
-    /// `CRYPTO_EX_DATA ex_data` — the application extension block.
-    pub(crate) ex_data: CryptoExData,
-    /// `CRYPTO_REF_COUNT references` — the count `X509_STORE_up_ref`/`_free` move.
-    ///
-    /// The authority's `CRYPTO_REF_COUNT` is an `int` moved through its atomic
-    /// `CRYPTO_UP_REF`/`CRYPTO_DOWN_REF` macros. `AtomicI32` has the same size and
-    /// alignment, so this field is layout-compatible with the C member while making
-    /// the exported refcount pair race-free.
-    pub(crate) references: AtomicI32,
-    /// `CRYPTO_RWLOCK *lock` — the lock guarding `objs`.
-    pub(crate) lock: *mut CryptoRwlock,
-}
-
-const _: () = {
-    assert!(size_of::<X509Store>() == 160);
-    assert!(offset_of!(X509Store, cache) == 0);
-    assert!(offset_of!(X509Store, objs) == 8);
-    assert!(offset_of!(X509Store, get_cert_methods) == 16);
-    assert!(offset_of!(X509Store, param) == 24);
-    assert!(offset_of!(X509Store, verify) == 32);
-    assert!(offset_of!(X509Store, verify_cb) == 40);
-    assert!(offset_of!(X509Store, get_issuer) == 48);
-    assert!(offset_of!(X509Store, check_issued) == 56);
-    assert!(offset_of!(X509Store, check_revocation) == 64);
-    assert!(offset_of!(X509Store, get_crl) == 72);
-    assert!(offset_of!(X509Store, check_crl) == 80);
-    assert!(offset_of!(X509Store, cert_crl) == 88);
-    assert!(offset_of!(X509Store, check_policy) == 96);
-    assert!(offset_of!(X509Store, lookup_certs) == 104);
-    assert!(offset_of!(X509Store, lookup_crls) == 112);
-    assert!(offset_of!(X509Store, cleanup) == 120);
-    assert!(offset_of!(X509Store, ex_data) == 128);
-    assert!(offset_of!(X509Store, references) == 144);
-    assert!(offset_of!(X509Store, lock) == 152);
-    assert!(core::mem::align_of::<X509Store>() == 8);
-    // The atomic swap above must not disturb the C layout: `CRYPTO_REF_COUNT` is a
-    // 4-byte, 4-aligned `int` on every supported target.
-    assert!(size_of::<AtomicI32>() == size_of::<c_int>());
-    assert!(core::mem::align_of::<AtomicI32>() == core::mem::align_of::<c_int>());
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -648,7 +385,11 @@ impl Drop for RawStore {
             X509_VERIFY_PARAM_free((*self.ptr.as_ptr()).param);
             OPENSSL_sk_free((*self.ptr.as_ptr()).objs);
             OPENSSL_sk_free((*self.ptr.as_ptr()).get_cert_methods);
-            CRYPTO_THREAD_lock_free((*self.ptr.as_ptr()).lock);
+            CRYPTO_THREAD_lock_free(
+                (*self.ptr.as_ptr())
+                    .lock
+                    .cast::<crate::runtime::thread::CryptoRwlock>(),
+            );
             CRYPTO_free(
                 self.ptr.as_ptr().cast::<c_void>(),
                 FILE.as_ptr(),
@@ -717,184 +458,8 @@ unsafe impl CtxDestroy for X509Store {
                 ptr::addr_of_mut!((*ptr).ex_data),
             );
             X509_VERIFY_PARAM_free((*ptr).param);
-            CRYPTO_THREAD_lock_free((*ptr).lock);
+            CRYPTO_THREAD_lock_free((*ptr).lock.cast::<crate::runtime::thread::CryptoRwlock>());
         }
-    }
-}
-
-/// `struct x509_store_ctx_st` — `X509_STORE_CTX`, from `include/crypto/x509.h:215-287`.
-///
-/// Phase 11.1 defines this layout because the store's read path dereferences `ctx->store`,
-/// `ctx->libctx` and `ctx->propq`. What 11.1 does **not** land is the context's *lifecycle*
-/// (`X509_STORE_CTX_new`/`_free`/`_init`) or its verify roll — those are 11.2's (`x509_vfy.c`),
-/// so no function that drives them is transcribed here. The members whose own types are 11.2's or
-/// a later stratum's (`X509_VERIFY_PARAM *param`, `X509_POLICY_TREE *tree`, `SSL_DANE *dane` and
-/// the `OCSP_RESPONSE` stack) are modelled as opaque pointers; every one is a pointer, so the
-/// offsets are exact.
-#[repr(C)]
-pub struct X509StoreCtx {
-    /// `X509_STORE *store` — the store the search runs against.
-    pub(crate) store: *mut X509Store,
-    /// `X509 *cert` — the certificate to check.
-    pub(crate) cert: *mut X509,
-    /// `STACK_OF(X509) *untrusted` — the untrusted chain passed in.
-    pub(crate) untrusted: *mut OpenSslStack,
-    /// `STACK_OF(X509_CRL) *crls` — the CRLs passed in.
-    pub(crate) crls: *mut OpenSslStack,
-    /// `STACK_OF(OCSP_RESPONSE) *ocsp_resp` — `OCSP_RESPONSE` is Phase 12's.
-    pub(crate) ocsp_resp: *mut OpenSslStack,
-    /// `X509_VERIFY_PARAM *param` — 11.2's type.
-    pub(crate) param: *mut c_void,
-    /// `void *other_ctx` — the caller's private context.
-    pub(crate) other_ctx: *mut c_void,
-    /// `int (*verify)(X509_STORE_CTX *ctx)` — the chain verifier.
-    pub(crate) verify: X509_STORE_CTX_verify_fn,
-    /// `int (*verify_cb)(int ok, X509_STORE_CTX *ctx)` — the error callback.
-    pub(crate) verify_cb: X509_STORE_CTX_verify_cb,
-    /// `int (*get_issuer)(X509 **issuer, X509_STORE_CTX *ctx, X509 *x)`.
-    pub(crate) get_issuer: X509_STORE_CTX_get_issuer_fn,
-    /// `int (*check_issued)(X509_STORE_CTX *ctx, X509 *x, X509 *issuer)`.
-    pub(crate) check_issued: X509_STORE_CTX_check_issued_fn,
-    /// `int (*check_revocation)(X509_STORE_CTX *ctx)`.
-    pub(crate) check_revocation: X509_STORE_CTX_check_revocation_fn,
-    /// `int (*get_crl)(X509_STORE_CTX *ctx, X509_CRL **crl, X509 *x)`.
-    pub(crate) get_crl: X509_STORE_CTX_get_crl_fn,
-    /// `int (*check_crl)(X509_STORE_CTX *ctx, X509_CRL *crl)`.
-    pub(crate) check_crl: X509_STORE_CTX_check_crl_fn,
-    /// `int (*cert_crl)(X509_STORE_CTX *ctx, X509_CRL *crl, X509 *x)`.
-    pub(crate) cert_crl: X509_STORE_CTX_cert_crl_fn,
-    /// `int (*check_policy)(X509_STORE_CTX *ctx)`.
-    pub(crate) check_policy: X509_STORE_CTX_check_policy_fn,
-    /// `STACK_OF(X509) *(*lookup_certs)(X509_STORE_CTX *ctx, const X509_NAME *nm)`.
-    pub(crate) lookup_certs: X509_STORE_CTX_lookup_certs_fn,
-    /// `STACK_OF(X509_CRL) *(*lookup_crls)(const X509_STORE_CTX *ctx, const X509_NAME *nm)`.
-    pub(crate) lookup_crls: X509_STORE_CTX_lookup_crls_fn,
-    /// `int (*cleanup)(X509_STORE_CTX *ctx)`.
-    pub(crate) cleanup: X509_STORE_CTX_cleanup_fn,
-    /// `int valid` — 0 to rebuild the chain.
-    pub(crate) valid: c_int,
-    /// `int num_untrusted` — the number of untrusted certificates.
-    pub(crate) num_untrusted: c_int,
-    /// `STACK_OF(X509) *chain` — the chain built up and trusted.
-    pub(crate) chain: *mut OpenSslStack,
-    /// `X509_POLICY_TREE *tree` — the valid policy tree, 11.2's type.
-    pub(crate) tree: *mut c_void,
-    /// `int explicit_policy` — the required explicit-policy value.
-    pub(crate) explicit_policy: c_int,
-    /// `int error_depth` — the depth at which `error` was set.
-    pub(crate) error_depth: c_int,
-    /// `int error` — the `X509_V_ERR_*` reason.
-    pub(crate) error: c_int,
-    /// `X509 *current_cert` — the certificate currently being tested.
-    pub(crate) current_cert: *mut X509,
-    /// `X509 *current_issuer` — the certificate currently tested as issuer.
-    pub(crate) current_issuer: *mut X509,
-    /// `X509_CRL *current_crl` — the current CRL.
-    pub(crate) current_crl: *mut X509Crl,
-    /// `int current_crl_score` — the current CRL's score.
-    pub(crate) current_crl_score: c_int,
-    /// `unsigned int current_reasons` — the current reason mask.
-    pub(crate) current_reasons: c_uint,
-    /// `X509_STORE_CTX *parent` — the parent context during CRL path validation.
-    pub(crate) parent: *mut X509StoreCtx,
-    /// `CRYPTO_EX_DATA ex_data` — the application extension block.
-    pub(crate) ex_data: CryptoExData,
-    /// `SSL_DANE *dane` — the DANE context, `SSL_DANE` being the SSL layer's.
-    pub(crate) dane: *mut c_void,
-    /// `int bare_ta_signed` — set when signed by a bare trust anchor's public key.
-    pub(crate) bare_ta_signed: c_int,
-    /// `EVP_PKEY *rpk` — the raw public key.
-    pub(crate) rpk: *mut EvpPkey,
-    /// `OSSL_LIB_CTX *libctx` — the library context the read path threads through.
-    pub(crate) libctx: *mut c_void,
-    /// `char *propq` — the property query the read path threads through. Private: every read goes
-    /// through [`X509StoreCtx::propq`] and every write through [`PropqSlot`], so the member-buffer
-    /// invariant is enforced at compile time (see [`MEMBER-BUFFER-MODEL.md`] and [`PropqSlot`]).
-    ///
-    /// [`MEMBER-BUFFER-MODEL.md`]: ../../forensics/memory-safety/campaign/safe-c33/MEMBER-BUFFER-MODEL.md
-    propq: *mut c_char,
-}
-
-const _: () = {
-    assert!(size_of::<X509StoreCtx>() == 288);
-    assert!(offset_of!(X509StoreCtx, store) == 0);
-    assert!(offset_of!(X509StoreCtx, cert) == 8);
-    assert!(offset_of!(X509StoreCtx, untrusted) == 16);
-    assert!(offset_of!(X509StoreCtx, crls) == 24);
-    assert!(offset_of!(X509StoreCtx, ocsp_resp) == 32);
-    assert!(offset_of!(X509StoreCtx, param) == 40);
-    assert!(offset_of!(X509StoreCtx, other_ctx) == 48);
-    assert!(offset_of!(X509StoreCtx, verify) == 56);
-    assert!(offset_of!(X509StoreCtx, verify_cb) == 64);
-    assert!(offset_of!(X509StoreCtx, get_issuer) == 72);
-    assert!(offset_of!(X509StoreCtx, check_issued) == 80);
-    assert!(offset_of!(X509StoreCtx, check_revocation) == 88);
-    assert!(offset_of!(X509StoreCtx, get_crl) == 96);
-    assert!(offset_of!(X509StoreCtx, check_crl) == 104);
-    assert!(offset_of!(X509StoreCtx, cert_crl) == 112);
-    assert!(offset_of!(X509StoreCtx, check_policy) == 120);
-    assert!(offset_of!(X509StoreCtx, lookup_certs) == 128);
-    assert!(offset_of!(X509StoreCtx, lookup_crls) == 136);
-    assert!(offset_of!(X509StoreCtx, cleanup) == 144);
-    assert!(offset_of!(X509StoreCtx, valid) == 152);
-    assert!(offset_of!(X509StoreCtx, num_untrusted) == 156);
-    assert!(offset_of!(X509StoreCtx, chain) == 160);
-    assert!(offset_of!(X509StoreCtx, tree) == 168);
-    assert!(offset_of!(X509StoreCtx, explicit_policy) == 176);
-    assert!(offset_of!(X509StoreCtx, error_depth) == 180);
-    assert!(offset_of!(X509StoreCtx, error) == 184);
-    assert!(offset_of!(X509StoreCtx, current_cert) == 192);
-    assert!(offset_of!(X509StoreCtx, current_issuer) == 200);
-    assert!(offset_of!(X509StoreCtx, current_crl) == 208);
-    assert!(offset_of!(X509StoreCtx, current_crl_score) == 216);
-    assert!(offset_of!(X509StoreCtx, current_reasons) == 220);
-    assert!(offset_of!(X509StoreCtx, parent) == 224);
-    assert!(offset_of!(X509StoreCtx, ex_data) == 232);
-    assert!(offset_of!(X509StoreCtx, dane) == 248);
-    assert!(offset_of!(X509StoreCtx, bare_ta_signed) == 256);
-    assert!(offset_of!(X509StoreCtx, rpk) == 264);
-    assert!(offset_of!(X509StoreCtx, libctx) == 272);
-    assert!(offset_of!(X509StoreCtx, propq) == 280);
-};
-
-impl X509StoreCtx {
-    /// The object-owned property-query string (NULL when unset) — the authoritative read of the
-    /// `propq` member buffer. Reads cannot free or alias, but funnelling them here keeps the
-    /// field's writers enumerable (see [`PropqSlot`]).
-    pub(crate) fn propq(&self) -> *const c_char {
-        self.propq
-    }
-}
-
-/// The `X509StoreCtx::propq` member handle.
-///
-/// The member-buffer invariant and the clear/store token protocol are stated once in
-/// [`crate::runtime::member_slot`]. `X509StoreCtx::propq` is private, `X509_STORE_CTX_new_ex`
-/// allocates the object zeroed, and the member is written only through this handle, so
-/// [`Self::of`] is **safe**.
-pub(crate) struct PropqSlot<'a>(CStrSlot<'a>);
-
-impl<'a> PropqSlot<'a> {
-    /// Derive the handle from a live object.
-    pub(crate) fn of(x: &'a mut X509StoreCtx) -> PropqSlot<'a> {
-        // SAFETY: `x` is live; `propq` is private to this module, constructed NULL by
-        // the zeroing allocation and written only by this handle, so the invariant
-        // holds and the `&mut` borrow is exclusive for `'a`.
-        PropqSlot(unsafe { CStrSlot::of(&mut x.propq) })
-    }
-
-    /// Release any incumbent at the authority's own site and answer the store token.
-    pub(crate) fn clear(&mut self, file: SeamFile, line: c_int) -> EmptyCStrSlot<'_> {
-        self.0.clear(file, line)
-    }
-
-    /// Assert that the freshly zeroed field is empty and answer the store token.
-    ///
-    /// # Safety
-    /// The caller establishes that `x.propq` is currently NULL.
-    pub(crate) unsafe fn assume_empty(self) -> EmptyCStrSlot<'a> {
-        // SAFETY: the caller establishes the field is NULL.
-        unsafe { self.0.assume_empty() }
     }
 }
 
@@ -1075,10 +640,10 @@ pub unsafe extern "C" fn X509_LOOKUP_by_subject_ex(
             return 0;
         }
         if let Some(get_by_subject_ex) = (*method).get_by_subject_ex {
-            return get_by_subject_ex(ctx, type_, name, ret, libctx, propq);
+            return get_by_subject_ex(ctx, type_, name, ret.cast(), libctx, propq);
         }
         match (*method).get_by_subject {
-            Some(get_by_subject) => get_by_subject(ctx, type_, name, ret),
+            Some(get_by_subject) => get_by_subject(ctx, type_, name, ret.cast()),
             None => 0,
         }
     }
@@ -1127,7 +692,9 @@ pub unsafe extern "C" fn X509_LOOKUP_by_issuer_serial(
             return 0;
         }
         match (*method).get_by_issuer_serial {
-            Some(get_by_issuer_serial) => get_by_issuer_serial(ctx, type_, name, serial, ret),
+            Some(get_by_issuer_serial) => {
+                get_by_issuer_serial(ctx, type_, name, serial, ret.cast())
+            }
             None => 0,
         }
     }
@@ -1157,7 +724,7 @@ pub unsafe extern "C" fn X509_LOOKUP_by_fingerprint(
             return 0;
         }
         match (*method).get_by_fingerprint {
-            Some(get_by_fingerprint) => get_by_fingerprint(ctx, type_, bytes, len, ret),
+            Some(get_by_fingerprint) => get_by_fingerprint(ctx, type_, bytes, len, ret.cast()),
             None => 0,
         }
     }
@@ -1186,7 +753,7 @@ pub unsafe extern "C" fn X509_LOOKUP_by_alias(
             return 0;
         }
         match (*method).get_by_alias {
-            Some(get_by_alias) => get_by_alias(ctx, type_, str_, len, ret),
+            Some(get_by_alias) => get_by_alias(ctx, type_, str_, len, ret.cast()),
             None => 0,
         }
     }
@@ -1742,7 +1309,7 @@ pub unsafe extern "C" fn X509_STORE_new() -> *mut X509Store {
     // SAFETY: the constructor takes no arguments.
     let lock = CRYPTO_THREAD_lock_new();
     // SAFETY: `ret` is this call's own allocation.
-    unsafe { (*ret.as_ptr()).lock = lock };
+    unsafe { (*ret.as_ptr()).lock = lock.cast::<crate::evp_leaf::CryptoRwlockHandle>() };
     if lock.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&X509_LU_209) };
@@ -1801,7 +1368,7 @@ pub unsafe extern "C" fn X509_STORE_free(xs: *mut X509Store) {
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_lock(xs: *mut X509Store) -> c_int {
     // SAFETY: `xs` is live with a live lock per the contract.
-    unsafe { CRYPTO_THREAD_write_lock((*xs).lock) }
+    unsafe { CRYPTO_THREAD_write_lock((*xs).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
 }
 
 /// `int ossl_x509_store_read_lock(X509_STORE *xs)` — `crypto/x509/x509_lu.c:47-50`.
@@ -1814,7 +1381,7 @@ pub unsafe extern "C" fn X509_STORE_lock(xs: *mut X509Store) -> c_int {
 /// `xs` must be a live `X509_STORE` with a live `lock`.
 pub unsafe extern "C" fn ossl_x509_store_read_lock(xs: *mut X509Store) -> c_int {
     // SAFETY: `xs` is live with a live lock per the contract.
-    unsafe { CRYPTO_THREAD_read_lock((*xs).lock) }
+    unsafe { CRYPTO_THREAD_read_lock((*xs).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
 }
 
 /// `int X509_STORE_unlock(X509_STORE *xs)` — `crypto/x509/x509_lu.c:52-55`.
@@ -1827,7 +1394,7 @@ pub unsafe extern "C" fn ossl_x509_store_read_lock(xs: *mut X509Store) -> c_int 
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_unlock(xs: *mut X509Store) -> c_int {
     // SAFETY: `xs` is live with a live lock per the contract.
-    unsafe { CRYPTO_THREAD_unlock((*xs).lock) }
+    unsafe { CRYPTO_THREAD_unlock((*xs).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
 }
 
 /// `int X509_STORE_up_ref(X509_STORE *xs)` — `crypto/x509/x509_lu.c:256-266`.
@@ -2912,7 +2479,7 @@ mod tests {
     unsafe extern "C" fn store_reenter_free(
         obj: *mut c_void,
         _ptr: *mut c_void,
-        _ad: *mut CryptoExData,
+        _ad: *mut crate::runtime::ex_data::CryptoExData,
         _idx: c_int,
         _argl: c_long,
         _argp: *mut c_void,

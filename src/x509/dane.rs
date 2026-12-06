@@ -42,18 +42,17 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_int, c_uchar, c_uint, c_ulong, CStr};
-use core::mem::{offset_of, size_of};
+use core::ffi::{c_int, c_uchar, c_uint, CStr};
 use core::ptr;
 
-use crate::evp::digest::{EVP_Digest, EvpMd};
+use crate::evp::digest::EVP_Digest;
 use crate::evp::pkey::EvpPkey;
 use crate::runtime::bio::sys::memcmp;
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_pop, OPENSSL_sk_value, OpenSslStack};
+use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_pop, OPENSSL_sk_value};
 use crate::x509::x509_lu::X509StoreCtx;
 use crate::x509::x509_set::{X509_get_X509_PUBKEY, X509_up_ref};
 use crate::x509::x_all::X509_verify;
@@ -82,179 +81,25 @@ const EVP_MAX_MD_SIZE: usize = 64;
 /// `DANETLS_NONE` — `crypto/x509/x509_vfy.c:3117`, `256 /* impossible uint8_t */`.
 const DANETLS_NONE: c_uint = 256;
 
-/// `DANETLS_USAGE_PKIX_TA` — `include/internal/dane.h:20`, `0`.
-pub(crate) const DANETLS_USAGE_PKIX_TA: u8 = 0;
-/// `DANETLS_USAGE_PKIX_EE` — `include/internal/dane.h:21`, `1`.
-pub(crate) const DANETLS_USAGE_PKIX_EE: u8 = 1;
-/// `DANETLS_USAGE_DANE_TA` — `include/internal/dane.h:22`, `2`.
-pub(crate) const DANETLS_USAGE_DANE_TA: u8 = 2;
-/// `DANETLS_USAGE_DANE_EE` — `include/internal/dane.h:23`, `3`.
-pub(crate) const DANETLS_USAGE_DANE_EE: u8 = 3;
-/// `DANETLS_USAGE_LAST` — `include/internal/dane.h:24`, `DANETLS_USAGE_DANE_EE`.
-#[allow(dead_code)] // the `dane_tlsa_add` bound it awaits is the SSL layer's, not the engine's
-pub(crate) const DANETLS_USAGE_LAST: u8 = DANETLS_USAGE_DANE_EE;
-
-/// `DANETLS_SELECTOR_CERT` — `include/internal/dane.h:30`, `0`.
-pub(crate) const DANETLS_SELECTOR_CERT: u8 = 0;
-/// `DANETLS_SELECTOR_SPKI` — `include/internal/dane.h:31`, `1`.
-pub(crate) const DANETLS_SELECTOR_SPKI: u8 = 1;
-/// `DANETLS_SELECTOR_LAST` — `include/internal/dane.h:32`, `DANETLS_SELECTOR_SPKI`.
-#[allow(dead_code)] // the `dane_tlsa_add` bound it awaits is the SSL layer's, not the engine's
-pub(crate) const DANETLS_SELECTOR_LAST: u8 = DANETLS_SELECTOR_SPKI;
-
-/// `DANETLS_MATCHING_FULL` — `include/internal/dane.h:38`, `0`.
-pub(crate) const DANETLS_MATCHING_FULL: u8 = 0;
-/// `DANETLS_MATCHING_2256` — `include/internal/dane.h:39`, `1`.
-#[allow(dead_code)] // the `dane_tlsa_add` bound it awaits is the SSL layer's, not the engine's
-pub(crate) const DANETLS_MATCHING_2256: u8 = 1;
-/// `DANETLS_MATCHING_2512` — `include/internal/dane.h:40`, `2`.
-#[allow(dead_code)] // the `dane_tlsa_add` bound it awaits is the SSL layer's, not the engine's
-pub(crate) const DANETLS_MATCHING_2512: u8 = 2;
-/// `DANETLS_MATCHING_LAST` — `include/internal/dane.h:41`, `DANETLS_MATCHING_2512`.
-#[allow(dead_code)] // the `dane_tlsa_add` bound it awaits is the SSL layer's, not the engine's
-pub(crate) const DANETLS_MATCHING_LAST: u8 = DANETLS_MATCHING_2512;
-
-/// `DANETLS_USAGE_BIT(u)` — `include/internal/dane.h:82`, `(((uint32_t)1) << u)`.
-///
-/// Callers pass `t->usage`, which `dane_tlsa_add` has already bounded by `DANETLS_USAGE_LAST`
-/// (`ssl/ssl_lib.c:296`), so `u` is in `0..=3` at every reachable call.
-pub(crate) const fn danetls_usage_bit(u: u32) -> u32 {
-    (1u32) << u
-}
-
-/// `DANETLS_PKIX_TA_MASK` — `include/internal/dane.h:84`, `DANETLS_USAGE_BIT(DANETLS_USAGE_PKIX_TA)`.
-pub(crate) const DANETLS_PKIX_TA_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_PKIX_TA as u32);
-/// `DANETLS_PKIX_EE_MASK` — `include/internal/dane.h:85`, `DANETLS_USAGE_BIT(DANETLS_USAGE_PKIX_EE)`.
-pub(crate) const DANETLS_PKIX_EE_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_PKIX_EE as u32);
-/// `DANETLS_DANE_TA_MASK` — `include/internal/dane.h:86`, `DANETLS_USAGE_BIT(DANETLS_USAGE_DANE_TA)`.
-pub(crate) const DANETLS_DANE_TA_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_DANE_TA as u32);
-/// `DANETLS_DANE_EE_MASK` — `include/internal/dane.h:87`, `DANETLS_USAGE_BIT(DANETLS_USAGE_DANE_EE)`.
-pub(crate) const DANETLS_DANE_EE_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_DANE_EE as u32);
-
-/// `DANETLS_PKIX_MASK` — `include/internal/dane.h:89`.
-pub(crate) const DANETLS_PKIX_MASK: u32 = DANETLS_PKIX_TA_MASK | DANETLS_PKIX_EE_MASK;
-/// `DANETLS_DANE_MASK` — `include/internal/dane.h:90`.
-pub(crate) const DANETLS_DANE_MASK: u32 = DANETLS_DANE_TA_MASK | DANETLS_DANE_EE_MASK;
-/// `DANETLS_TA_MASK` — `include/internal/dane.h:91`.
-pub(crate) const DANETLS_TA_MASK: u32 = DANETLS_PKIX_TA_MASK | DANETLS_DANE_TA_MASK;
-/// `DANETLS_EE_MASK` — `include/internal/dane.h:92`.
-pub(crate) const DANETLS_EE_MASK: u32 = DANETLS_PKIX_EE_MASK | DANETLS_DANE_EE_MASK;
+// The `DANETLS_*` representation and constants live in `crate::x509_leaf` — the leaf the SSL
+// artifact can name without the `x509` implementation tree. Re-export the members this module
+// (and the verifier it serves) use, so every established `dane::*` path keeps working.
+pub(crate) use crate::x509_leaf::{
+    danetls_enabled, danetls_usage_bit, DanetlsRecord, SslDane, DANETLS_DANE_EE_MASK,
+    DANETLS_DANE_MASK, DANETLS_DANE_TA_MASK, DANETLS_EE_MASK, DANETLS_MATCHING_FULL,
+    DANETLS_PKIX_EE_MASK, DANETLS_PKIX_MASK, DANETLS_PKIX_TA_MASK, DANETLS_SELECTOR_CERT,
+    DANETLS_SELECTOR_SPKI, DANETLS_TA_MASK, DANETLS_USAGE_DANE_EE, DANETLS_USAGE_DANE_TA,
+};
 
 // ---------------------------------------------------------------------------------------------
-// The representation — `include/internal/dane.h:43-77`.
+// The representation (`include/internal/dane.h:43-77`) and `DANETLS_ENABLED` live in
+// `crate::x509_leaf` (re-exported above), so the SSL artifact can name them without the `x509`
+// implementation tree; the `DANETLS_HAS_*` predicates below stay with the verifier that uses them.
 // ---------------------------------------------------------------------------------------------
-
-/// `danetls_record` — `include/internal/dane.h:43-50`.
-///
-/// One parsed TLSA record. `data`/`dlen` hold the association data and `spki`, when non-NULL,
-/// holds the decoded trust-anchor public key a DANE-TA(2) SPKI record matched.
-#[repr(C)]
-pub(crate) struct DanetlsRecord {
-    /// `uint8_t usage` — one of `DANETLS_USAGE_*`.
-    pub(crate) usage: u8,
-    /// `uint8_t selector` — one of `DANETLS_SELECTOR_*`.
-    pub(crate) selector: u8,
-    /// `uint8_t mtype` — one of `DANETLS_MATCHING_*`.
-    pub(crate) mtype: u8,
-    /// `unsigned char *data` — the association data.
-    pub(crate) data: *mut c_uchar,
-    /// `size_t dlen` — the association data length.
-    pub(crate) dlen: usize,
-    /// `EVP_PKEY *spki` — the decoded public key, for a DANE-TA(2) SPKI(1) Full(0) record.
-    pub(crate) spki: *mut EvpPkey,
-}
-
-const _: () = {
-    assert!(size_of::<DanetlsRecord>() == 32);
-    assert!(offset_of!(DanetlsRecord, usage) == 0);
-    assert!(offset_of!(DanetlsRecord, selector) == 1);
-    assert!(offset_of!(DanetlsRecord, mtype) == 2);
-    assert!(offset_of!(DanetlsRecord, data) == 8);
-    assert!(offset_of!(DanetlsRecord, dlen) == 16);
-    assert!(offset_of!(DanetlsRecord, spki) == 24);
-};
-
-/// `struct dane_ctx_st` — `include/internal/dane.h:57-62`.
-///
-/// The shared, per-application DANE context: the digest table indexed by matching type, the
-/// preference order that drives digest agility, the highest supported matching type and the
-/// feature bits.
-#[repr(C)]
-pub(crate) struct DaneCtx {
-    /// `const EVP_MD **mdevp` — `mtype -> digest`.
-    pub(crate) mdevp: *mut *const EvpMd,
-    /// `uint8_t *mdord` — `mtype -> preference`.
-    pub(crate) mdord: *mut u8,
-    /// `uint8_t mdmax` — the highest supported `mtype`.
-    pub(crate) mdmax: u8,
-    /// `unsigned long flags` — the feature bitmask.
-    pub(crate) flags: c_ulong,
-}
-
-const _: () = {
-    assert!(size_of::<DaneCtx>() == 32);
-    assert!(offset_of!(DaneCtx, mdevp) == 0);
-    assert!(offset_of!(DaneCtx, mdord) == 8);
-    assert!(offset_of!(DaneCtx, mdmax) == 16);
-    assert!(offset_of!(DaneCtx, flags) == 24);
-};
-
-/// `struct ssl_dane_st` — `include/internal/dane.h:67-77`.
-///
-/// The per-connection DANE state, installed on an `X509_STORE_CTX` by
-/// [`crate::x509::x509_vfy::X509_STORE_CTX_set0_dane`] and read here.
-#[repr(C)]
-pub struct SslDane {
-    /// `struct dane_ctx_st *dctx` — the shared context.
-    pub(crate) dctx: *mut DaneCtx,
-    /// `STACK_OF(danetls_record) *trecs` — the TLSA records.
-    pub(crate) trecs: *mut OpenSslStack,
-    /// `STACK_OF(X509) *certs` — the DANE-TA(2) Cert(0) Full(0) certificates.
-    pub(crate) certs: *mut OpenSslStack,
-    /// `danetls_record *mtlsa` — the matching TLSA record.
-    pub(crate) mtlsa: *mut DanetlsRecord,
-    /// `X509 *mcert` — the DANE-matched certificate.
-    pub(crate) mcert: *mut X509,
-    /// `uint32_t umask` — the usages present.
-    pub(crate) umask: u32,
-    /// `int mdpth` — the depth of the matched certificate.
-    pub(crate) mdpth: c_int,
-    /// `int pdpth` — the depth of the PKIX trust anchor.
-    pub(crate) pdpth: c_int,
-    /// `unsigned long flags` — the feature bitmask.
-    pub(crate) flags: c_ulong,
-}
-
-const _: () = {
-    assert!(size_of::<SslDane>() == 64);
-    assert!(offset_of!(SslDane, dctx) == 0);
-    assert!(offset_of!(SslDane, trecs) == 8);
-    assert!(offset_of!(SslDane, certs) == 16);
-    assert!(offset_of!(SslDane, mtlsa) == 24);
-    assert!(offset_of!(SslDane, mcert) == 32);
-    assert!(offset_of!(SslDane, umask) == 40);
-    assert!(offset_of!(SslDane, mdpth) == 44);
-    assert!(offset_of!(SslDane, pdpth) == 48);
-    assert!(offset_of!(SslDane, flags) == 56);
-};
 
 // ---------------------------------------------------------------------------------------------
 // The macro family — `include/internal/dane.h:79-102`.
 // ---------------------------------------------------------------------------------------------
-
-/// `DANETLS_ENABLED(dane)` — `include/internal/dane.h:79-80`.
-///
-/// `((dane) != NULL && sk_danetls_record_num((dane)->trecs) > 0)`. The authority returns an `int`;
-/// this answers the predicate, since every caller uses it in a truth test.
-///
-/// # Safety
-///
-/// `dane` must be NULL or a live [`SslDane`], and when non-NULL its `trecs` must be a live stack.
-pub(crate) unsafe fn danetls_enabled(dane: *mut SslDane) -> bool {
-    !dane.is_null()
-        // SAFETY: `dane` is non-NULL and live per the contract, so `trecs` is a live stack.
-        && unsafe { OPENSSL_sk_num((*dane).trecs) } > 0
-}
 
 /// `DANETLS_HAS_PKIX(dane)` — `include/internal/dane.h:94`.
 ///

@@ -415,6 +415,13 @@ int main(int argc, char **argv)
     if (!load_api(lib))
         return 2;
     report_loaded(lib);
+    {
+        Dl_info di;
+        if (dladdr((void *)api.EVP_PKEY_fromdata, &di) != 0)
+            fprintf(stderr, "pfp31.base=%p\n", di.dli_fbase);
+        if (dladdr((void *)main, &di) != 0)
+            fprintf(stderr, "pfp31.exe_base=%p\n", di.dli_fbase);
+    }
 
     /* The defined key and the defined ciphertext are built first, in every
      * mode, so a tainted run decapsulates the same defined bytes. */

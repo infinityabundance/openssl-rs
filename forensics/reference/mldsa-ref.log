@@ -1,0 +1,16 @@
+test_constants (forensics.reference.test_mldsa_ref.ConstantIdentity.test_constants) ... ok
+test_decompose_bounds (forensics.reference.test_mldsa_ref.Decompose.test_decompose_bounds) ... ok
+test_power2round (forensics.reference.test_mldsa_ref.Decompose.test_power2round) ... ok
+test_make_use_hint (forensics.reference.test_mldsa_ref.Hints.test_make_use_hint) ... ok
+test_montgomery_reduce (forensics.reference.test_mldsa_ref.Montgomery.test_montgomery_reduce) ... ok
+test_reduce_helpers (forensics.reference.test_mldsa_ref.Montgomery.test_reduce_helpers) ... ok
+test_ntt_inverse_roundtrip (forensics.reference.test_mldsa_ref.Ntt.test_ntt_inverse_roundtrip) ... ok
+test_root_order (forensics.reference.test_mldsa_ref.RootOfUnity.test_root_order) ... ok
+test_zeta_generation (forensics.reference.test_mldsa_ref.RootOfUnity.test_zeta_generation) ... ok
+test_zeta_mutation_control (forensics.reference.test_mldsa_ref.ZetaTableMatchesRust.test_zeta_mutation_control) ... ok
+test_zeta_table_matches_rust (forensics.reference.test_mldsa_ref.ZetaTableMatchesRust.test_zeta_table_matches_rust) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.318s
+
+OK

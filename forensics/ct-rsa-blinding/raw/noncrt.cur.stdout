@@ -1,0 +1,7 @@
+ctrsa.base=0x4852000 rsa_private_encrypt=0x4d97b00 off=0x545b00
+ctrsa.consttime=0x4c32f40 off=0x3e0f40
+ctrsa.exe_base=0x108000
+ctrsa.blinding=off
+ctrsa.operands=top d=32
+ctrsa.out=e6333307e55a0325
+ctrsa.noncrt.returned=1

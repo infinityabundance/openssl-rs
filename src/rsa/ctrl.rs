@@ -1007,7 +1007,7 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_set0_rsa_oaep_label(
     // caller's fresh, exclusively owned seam allocation of `llen` bytes (or NULL, which
     // `CRYPTO_free` accepts), and this is its single release at the authority's coordinate.
     // Every other return path leaves ownership with the caller.
-    unsafe { crate::runtime::mem::CRYPTO_free(label, FILE_LIB, LINE_FREE_LABEL) };
+    unsafe { crate::crypto_abi::CRYPTO_free(label, FILE_LIB, LINE_FREE_LABEL) };
     1
 }
 

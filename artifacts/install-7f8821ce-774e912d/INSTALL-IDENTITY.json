@@ -1,0 +1,135 @@
+{
+ "schema": "openssl-rs.install-prefix/v1",
+ "prefix": {
+  "repo_path": "artifacts/install-7f8821ce-774e912d",
+  "court_path": "/work/artifacts/install-7f8821ce-774e912d"
+ },
+ "frozen_pair": {
+  "source_commit": "5aea05098433d1ee98ebeb21e817e391227c5d87",
+  "source_tree": "1321d2434e77c5f2d3765e223f0b67a60762c49f",
+  "crate_version": "0.0.54",
+  "libcrypto": {
+   "sha256": "7f8821ceb6f52872317163b623cb92352a0027cd436bc3ea162005ec22529486",
+   "build_id": "84c54b3d4a4511d75aa1a06455b6bf99767c5387",
+   "soname": "libcrypto.so.3",
+   "source_artifact": "court/phase20-refreeze/build-a/candidate/libcrypto.so.3.stripped",
+   "exports": {
+    "global_defined": 5906,
+    "func_defined": 5896,
+    "authority_global_defined": 5906,
+    "authority_func_defined": 5896
+   },
+   "size": 12538216,
+   "path": "artifacts/install-7f8821ce-774e912d/lib/libcrypto.so.3",
+   "form": "stripped deployment DSO",
+   "needed": [
+    "libgcc_s.so.1",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+   ]
+  },
+  "libssl": {
+   "sha256": "774e912d1c1aab499dfdfb9d51909d744f87c680201eeff44fed4a186b9ecdab",
+   "build_id": "cad16ac55a68e20142b3d5bedefd7139146ee9b8",
+   "soname": "libssl.so.3",
+   "source_artifact": "court/phase20-refreeze/build-a/candidate/libssl.so.3.stripped",
+   "exports": {
+    "global_defined": 608,
+    "func_defined": 603,
+    "authority_global_defined": 608,
+    "authority_func_defined": 603
+   },
+   "size": 12247192,
+   "path": "artifacts/install-7f8821ce-774e912d/lib/libssl.so.3",
+   "form": "stripped deployment DSO",
+   "needed": [
+    "libcrypto.so.3",
+    "libgcc_s.so.1",
+    "libc.so.6",
+    "ld-linux-x86-64.so.2"
+   ]
+  }
+ },
+ "header_set": {
+  "source": "artifacts/phase2/install/include (tracked, OpenSSL 3.6.4)",
+  "openssl_version_str": "3.6.4",
+  "openssl_version_text": "OpenSSL 3.6.4 25 Aug 2026",
+  "file_count": 143
+ },
+ "pkgconfig": {
+  "files": [
+   "lib/pkgconfig/libcrypto.pc",
+   "lib/pkgconfig/libssl.pc",
+   "lib/pkgconfig/openssl.pc"
+  ],
+  "prefix_line": "prefix=/work/artifacts/install-7f8821ce-774e912d",
+  "modules": [
+   "libcrypto",
+   "libssl",
+   "openssl"
+  ],
+  "modversion": "3.6.4"
+ },
+ "symlinks": {
+  "lib/libcrypto.so": "libcrypto.so.3",
+  "lib/libssl.so": "libssl.so.3"
+ },
+ "consumer_link": {
+  "compile": "cc -I<prefix>/include app.c -L<prefix>/lib -lssl -lcrypto",
+  "runtime": "rpath <prefix>/lib, or LD_LIBRARY_PATH=<prefix>/lib",
+  "pkg_config": "PKG_CONFIG_PATH=<prefix>/lib/pkgconfig pkg-config --cflags --libs openssl",
+  "link_against": "libssl.so.3 (NEEDED libcrypto.so.3, resolved from the same prefix) for TLS; libcrypto.so.3 alone for libcrypto-only consumers",
+  "court_example": "CANDIDATE=/work/artifacts/install-7f8821ce-774e912d"
+ },
+ "exports": {
+  "libcrypto": {
+   "global_defined": 5906,
+   "func_defined": 5896,
+   "authority_global_defined": 5906,
+   "authority_func_defined": 5896
+  },
+  "libssl": {
+   "global_defined": 608,
+   "func_defined": 603,
+   "authority_global_defined": 608,
+   "authority_func_defined": 603
+  }
+ },
+ "toolchain": {
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
+  "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "ld": "GNU ld (GNU Binutils for Debian) 2.40"
+ },
+ "input_families": {
+  "source_count": 923,
+  "families": [
+   "source",
+   "cargo-index",
+   "packaging"
+  ],
+  "manifest_root": "addb14ada3ad166d8b3d52beed91fe66b72e9a92fba0f7da706daa62a2f87ba4"
+ },
+ "reproduction": {
+  "libcrypto": {
+   "status": "IDENTICAL",
+   "checks": 10,
+   "mismatches": 0
+  },
+  "libssl": {
+   "status": "IDENTICAL",
+   "checks": 5,
+   "mismatches": 0
+  },
+  "pair": "IDENTICAL",
+  "second_build_root": "court/phase20-refreeze/build-b"
+ },
+ "manifest": {
+  "entries": 151,
+  "excluded": [
+   "INSTALL-IDENTITY.json"
+  ],
+  "method": "sha256 over sorted 'path\\0sha256\\n' lines; regular files by content, symlinks by target; identical to forensics/tools/build_identity.py:_root",
+  "root": "78ecde7d70d9ddaa8e004b314ead599f8a6d1e1bc4ed5675a66b0d4d3f8879a9"
+ }
+}

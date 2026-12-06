@@ -84,6 +84,7 @@ use crate::asn1::layout::*;
 use crate::asn1::new::ASN1_item_new;
 use crate::asn1::string::{ASN1_BIT_STRING_new, ASN1_OCTET_STRING_new, ASN1_OCTET_STRING_set};
 use crate::asn1::typ::ASN1_NULL_new;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::bio::iolib::BIO_puts;
 use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::sys::{memcmp, memcpy, memset, strcmp, strtoul};
@@ -94,7 +95,6 @@ use crate::runtime::err::err_reasons::{
     X509V3_R_MISSING_VALUE,
 };
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::obj::NID_sbgp_ipAddrBlock;
 use crate::runtime::stack::{
     OPENSSL_sk_delete, OPENSSL_sk_dup, OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_new,

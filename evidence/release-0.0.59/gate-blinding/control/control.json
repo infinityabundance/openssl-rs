@@ -1,0 +1,51 @@
+{
+  "control": "rsa-crt-blind/rsa-crt-dec-blind variable-time normalise",
+  "pre_fix_dso": "/work/court/ctrsa-work/before/libcrypto.so.3",
+  "pre_fix_sha256": "0d5bdb7e9935be6edb384f3bb51cdba651dd080c77ce5f504fd9547cc55cdd5d",
+  "fixture_sha256": "e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1",
+  "modes": {
+    "crt_blind": {
+      "contexts": 5,
+      "expected_contexts": 5,
+      "fixed_candidate_contexts": 4,
+      "top_frames": [
+        "openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/ctrsa-work/before/libcrypto.so.3)",
+        "BN_mod_mul_montgomery (in /work/court/ctrsa-work/before/libcrypto.so.3)",
+        "BN_bn2binpad (in /work/court/ctrsa-work/before/libcrypto.so.3)",
+        "BN_bn2binpad (in /work/court/ctrsa-work/before/libcrypto.so.3)",
+        "BN_bn2binpad (in /work/court/ctrsa-work/before/libcrypto.so.3)"
+      ],
+      "normalise_top_contexts": 1,
+      "control_witnesses": 4,
+      "classified": {
+        "inherent-fault-decision": 1,
+        "authorised-boundary": 3
+      },
+      "unclassified": [
+        "0x51a006: BN_mod_mul_montgomery (in /work/court/ctrsa-work/before/libcrypto.so.3)"
+      ],
+      "verdict": "UNCLASSIFIED",
+      "fires": true
+    },
+    "crt_dec_blind": {
+      "contexts": 2,
+      "expected_contexts": 2,
+      "fixed_candidate_contexts": 1,
+      "top_frames": [
+        "openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/ctrsa-work/before/libcrypto.so.3)",
+        "BN_mod_mul_montgomery (in /work/court/ctrsa-work/before/libcrypto.so.3)"
+      ],
+      "normalise_top_contexts": 1,
+      "control_witnesses": 1,
+      "classified": {
+        "inherent-fault-decision": 1
+      },
+      "unclassified": [
+        "0x51a006: BN_mod_mul_montgomery (in /work/court/ctrsa-work/before/libcrypto.so.3)"
+      ],
+      "verdict": "UNCLASSIFIED",
+      "fires": true
+    }
+  },
+  "fired": true
+}

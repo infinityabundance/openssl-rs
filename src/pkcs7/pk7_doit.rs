@@ -30,6 +30,7 @@ use crate::asn1::layout::{
 use crate::asn1::string::{
     ASN1_OCTET_STRING_dup, ASN1_OCTET_STRING_new, ASN1_OCTET_STRING_set, ASN1_STRING_set0,
 };
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::asymcipher::{
     evp_pkey_decrypt_alloc, EVP_PKEY_decrypt_init, EVP_PKEY_encrypt, EVP_PKEY_encrypt_init,
 };
@@ -71,7 +72,6 @@ use crate::runtime::bio::{
 };
 use crate::runtime::err::err_sites::{self, ErrSite};
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_pkcs9_messageDigest, NID_pkcs9_signingTime, OBJ_obj2nid, OBJ_obj2txt,

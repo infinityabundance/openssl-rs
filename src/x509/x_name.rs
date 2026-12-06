@@ -57,15 +57,15 @@ use crate::asn1::items::{ASN1_OBJECT_it, ASN1_PRINTABLE_it};
 use crate::asn1::layout::*;
 use crate::asn1::new::ASN1_item_new;
 use crate::asn1::string::ASN1_STRING_copy;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::bio::iolib::BIO_write;
 use crate::runtime::bio::Bio;
-use crate::runtime::buffer::{BUF_MEM_free, BUF_MEM_grow, BUF_MEM_new, BufMem};
+use crate::runtime::buffer::{BUF_MEM_free, BUF_MEM_grow, BUF_MEM_new};
 use crate::runtime::ctype::{ossl_ctype_check, ossl_isascii, ossl_isspace, ossl_tolower};
 use crate::runtime::ctype_table::mask::MASK_UPPER;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::obj::{Asn1Object, OBJ_dup};
+use crate::runtime::obj::OBJ_dup;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_push,
@@ -106,18 +106,10 @@ const LINE_FREE_PRINT: c_int = 533;
 /// `X509_NAME_print`'s error-path `OPENSSL_free(b)` (`:537`).
 const LINE_FREE_PRINT_ERR: c_int = 537;
 
-/// `struct X509_name_entry_st` — `X509_NAME_ENTRY`, from `include/crypto/x509.h:31-36`.
-#[repr(C)]
-pub struct X509NameEntry {
-    /// `ASN1_OBJECT *object` — the attribute type.
-    pub(crate) object: *mut Asn1Object,
-    /// `ASN1_STRING *value` — the attribute value; an `ASN1_PRINTABLE` (a MSTRING).
-    pub(crate) value: *mut Asn1String,
-    /// `int set` — index of the RDN sequence this entry belongs to.
-    pub(crate) set: c_int,
-    /// `int size` — a scratch field.
-    pub(crate) size: c_int,
-}
+/// `struct X509_name_entry_st` — `X509_NAME_ENTRY`, now defined in the
+/// dependency-free `crate::x509_leaf` so an artifact can name it without the
+/// `x509` tree. The field order, size and offsets are unchanged.
+pub use crate::x509_leaf::X509NameEntry;
 
 const _: () = {
     assert!(core::mem::size_of::<X509NameEntry>() == 24);
@@ -127,20 +119,11 @@ const _: () = {
     assert!(core::mem::offset_of!(X509NameEntry, size) == 20);
 };
 
-/// `struct X509_name_st` — `X509_NAME`, from `include/crypto/x509.h:39-46`.
-#[repr(C)]
-pub struct X509Name {
-    /// `STACK_OF(X509_NAME_ENTRY) *entries` — the DN components, always non-NULL.
-    pub(crate) entries: *mut OpenSslStack,
-    /// `int modified` — true when `bytes` needs to be rebuilt.
-    pub(crate) modified: c_int,
-    /// `BUF_MEM *bytes` — the cached encoding; cannot be NULL.
-    pub(crate) bytes: *mut BufMem,
-    /// `unsigned char *canon_enc` — the canonical encoding used for fast comparison.
-    pub(crate) canon_enc: *mut c_uchar,
-    /// `int canon_enclen` — the length of `canon_enc`.
-    pub(crate) canon_enclen: c_int,
-}
+/// `struct X509_name_st` — `X509_NAME`, now defined in the dependency-free
+/// `crate::x509_leaf` so an artifact can name it without the `x509` tree. The
+/// field order, size and offsets are unchanged; `entries` names the leaf
+/// `OpenSslStack` type directly.
+pub use crate::x509_leaf::X509Name;
 
 const _: () = {
     assert!(core::mem::size_of::<X509Name>() == 40);

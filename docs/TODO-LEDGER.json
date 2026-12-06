@@ -1,0 +1,915 @@
+{
+  "schema": "openssl-rs.todo-ledger.v1",
+  "updated": "2026-12-06",
+  "integration_head": "52b1a2530",
+  "statuses": [
+    "DONE",
+    "IN_PROGRESS",
+    "OPEN",
+    "BLOCKED",
+    "NOT_RUN",
+    "CLOSED"
+  ],
+  "summary": {
+    "total": 110,
+    "DONE": 75,
+    "IN_PROGRESS": 0,
+    "OPEN": 26,
+    "BLOCKED": 3,
+    "NOT_RUN": 3,
+    "CLOSED": 3
+  },
+  "current_test_floor": 2823,
+  "items": [
+    {
+      "id": "CI-CALLBACK",
+      "area": "CI",
+      "item": "Callback inventory rebound to head",
+      "status": "DONE",
+      "evidence": "ff9687996; gate pass, SOURCE_UNCHANGED, unresolved 0",
+      "next": "none"
+    },
+    {
+      "id": "CI-STRATUM-PHASE18",
+      "area": "CI",
+      "item": "HOSTILE-BOUNDARY-REGISTER",
+      "status": "DONE",
+      "evidence": "cdbb6f820; artifacts/phase18/COURTS.json regenerated at head (ssl shipped unsafe 3668 < 3735 bound, no drift); run_courts.py --phase 18 --phase 20 exit 0; record reproduces in every field",
+      "next": "none"
+    },
+    {
+      "id": "CI-STRATUM-PHASE20",
+      "area": "CI",
+      "item": "CUSTODIAN-BOUNDARY-REGISTER",
+      "status": "DONE",
+      "evidence": "cdbb6f820; record regenerated: CUSTODIAN-BOUNDARY-REGISTER and RT-CUSTODIAN-RESIDUALS pass (63962 live residuals, 0 findings); only the two pre-existing quarantined items remain with matching signatures; run_courts.py --phase 18 --phase 20 exit 0",
+      "next": "none"
+    },
+    {
+      "id": "CI-STRATUM-PHASE24",
+      "area": "CI",
+      "item": "candidate-freeze / atlas / tier / failure-min",
+      "status": "OPEN",
+      "evidence": "e15fd7ed6 (staging); RT-BLOCKER-REMEDIATION now PASSES: the 24.17 still-blocked:libssh/missing_tool:cmake record is corrected to recipe-fix:libssh (pinned-cmake seam _VENUE_CMAKE_AUX, 29a5816d8; committed p1000 verdict:p1000:libssh = L7-functional/DROP_IN_PASS/residual none) and blocker-remediation.json regenerated (still_blocked=0, findings=0, control honest). Re-ran the 3 seal DROP_IN_FAIL individually at the same candidate in the 4 GiB court (full P1000 not re-run: needs 8 GiB, below the SS6.1 floor at 16 GiB available): nmh and partclone reach L7-functional (transient full-run failures, not recipe/fixture); xilinx-bootgen reproduces L5-loaded and is root-caused - the same bootgen binary signs with authority libcrypto (exit 0) and SIGSEGVs with candidate libcrypto (exit 139) in Key::ParseOpenSSLKey because bootgen's xil-bignum.h dereferences RSA_get0_*()->d through a bundled OpenSSL-1.1.0 private struct bignum_st (consumer private-layout UB, not a public-ABI regression; unfixable without patching pristine source). phase24_courts.py 18/19 pass; only DOWNSTREAM-1000-SEAL fails. 2026-12-03 documentation pass: of the 7 stale seal-doc markers/hashes in docs/PHASE-24-DOWNSTREAM-1000-SEAL.md, 6 were regenerated truthfully from the committed 226-measurable artefacts (histogram 203/20/3/774, pass-split 19/184, and the atlas/consumer/residual/candidate hashes); the 7th ('all 226 measurable families') is withheld as false at 223/226 and marked NOT_RUN. The court still fails on that withheld marker plus 2 genuine findings (223/226 baseline; L4-linked 225 < measurable 226). run_courts.py --phase 24 exit 1, BLOCKING the seal; two stale quarantine entries reported RESOLVED. See evidence/build-window-2026-12-02/phase24-clear-REPAIR.md. 2026-12-03 verification subagent: the four gaps are named from the committed p1000-run.json rows -- the one measurable family not L4-linked is nmh (auth L4-linked, cand L1-admitted-source); the three below baseline are nmh, partclone (auth L7-functional, cand L5-loaded) and xilinx-bootgen (same levels). nmh/partclone are class (a): a re-run at the same frozen identity (libcrypto 836b3675..., libssl 11ec3121...) reached L7-functional, so their full-run failures are transient measurement events. xilinx-bootgen is class (b): reproduces L5-loaded and is consumer private-layout UB, so it stays a genuine DROP_IN_FAIL. Linking (a) needs a full P1000 regen (downstream_p1000_run.py --measure then downstream_reconciliation.py --measure), measured at elapsed_seconds=7758.632 (~2 h 9 m) and an 8 GiB cap it saturates (peak 8589934592, oom_kill=0; 4 GiB OOM-kills it); it is NOT_RUN because host available was 27 GiB < the required cap+20 = 28 GiB. Even linked, xilinx-bootgen keeps the 223/226 shortfall and the withheld all-reach marker; only L4-linked 225 < 226 would clear (225->226). No count/hash/marker hand-edited",
+      "next": "SEAL adjudication: (a) done for the 6 truthful markers; the false 'all 226' marker is withheld (NOT_RUN); (b) keep the xilinx-bootgen consumer-private-layout finding (no source patch); (c) remove the two stale quarantine entries and regenerate; no all_pass claim. (d) NOT_RUN: link nmh/partclone by re-running the full P1000 at cap+20 GiB available (needs 28 GiB; 8 GiB cap, elapsed 7758.632 s); xilinx-bootgen remains a genuine below-baseline finding, so the seal still fails"
+    },
+    {
+      "id": "CI-STRATUM-PHASE25",
+      "area": "CI",
+      "item": "phase25 courts",
+      "status": "DONE",
+      "evidence": "4b1ebbf5c; 22/22 pass; run_courts.py --phase 25 exit 0; census/Miri/18 planes regenerated; absent-registry seal + 4GiB re-hash fixed; 3 stale quarantine entries removed",
+      "next": "none"
+    },
+    {
+      "id": "CI-PROMOTE",
+      "area": "CI",
+      "item": "Promote integration to main",
+      "status": "OPEN",
+      "evidence": "BLOCKED: evidence-determinism needs the absent external FRF venue (no /mnt/1tb_kingston, no frf/gemel; stale 0.0.46 claim) and the phase-24 downstream seal; direct push GH006 and admin merge refused (2/3 required failing)",
+      "next": "restore the FRF venue, re-run the FRF store at 0.0.54, resolve the phase-24 seal, merge through protection"
+    },
+    {
+      "id": "RELEASE-0.0.55",
+      "area": "ACCEPTANCE",
+      "item": "Publish 0.0.55 to crates.io",
+      "status": "DONE",
+      "evidence": "openssl-rs v0.0.55 published; tag v0.0.55 -> 512dc1644; development snapshot, no verified-release claim",
+      "next": "none"
+    },
+    {
+      "id": "RELEASE-0.0.56",
+      "area": "ACCEPTANCE",
+      "item": "Publish 0.0.56 to crates.io",
+      "status": "DONE",
+      "evidence": "openssl-rs v0.0.56 published 2026-12-04 from release/0.0.56 at 8db300573, tag v0.0.56; crate 9.77 MiB, zero evidence/** entries; packaged source compiles (extracted the .crate and ran cargo test --lib --no-run in it); release/0.0.56 fast-forwarded into staging; development snapshot, no verified-release or SAFE_COMPATIBLE claim",
+      "next": "none"
+    },
+    {
+      "id": "CI-PATH",
+      "area": "CI",
+      "item": "Court PATH (cargo)",
+      "status": "OPEN",
+      "evidence": "cargo: not found without explicit PATH; workaround documented in docs/CI.md (PATH=/usr/local/cargo/bin:$PATH; invoke via sh docker/openssl-rs-court.sh)",
+      "next": "fix in image/profile"
+    },
+    {
+      "id": "CI-GUARD",
+      "area": "CI",
+      "item": "Profile-aware resource cap",
+      "status": "OPEN",
+      "evidence": "4 GiB RLIMIT_DATA failed; closure needed 8 GiB",
+      "next": "unified resource-contained court"
+    },
+    {
+      "id": "SRC-MLDSA-CLEANSE",
+      "area": "SRC",
+      "item": "Ownership-enforced signing entropy cleanse + canary test",
+      "status": "DONE",
+      "evidence": "173dd127f; before fail / after pass",
+      "next": "none"
+    },
+    {
+      "id": "SRC-SSL-UNSAFE",
+      "area": "SRC",
+      "item": "Remove 4 shipped unsafe sites (bound unchanged)",
+      "status": "DONE",
+      "evidence": "6b071baa9; ssl 3739->3668; 2689 pass",
+      "next": "none"
+    },
+    {
+      "id": "SRC-MLKEM-IMPLICIT",
+      "area": "SRC",
+      "item": "Rust implicit rejection = J(z||c) + cross-language vector",
+      "status": "DONE",
+      "evidence": "66df67e98; K and J(z||c') byte-for-byte",
+      "next": "none"
+    },
+    {
+      "id": "SRC-SEMANTICS",
+      "area": "SRC",
+      "item": "Assumption-graph semantics corrected",
+      "status": "DONE",
+      "evidence": "c42d5e82f; validator 0, tests 10/10",
+      "next": "none"
+    },
+    {
+      "id": "SRC-BN-SELECT-CT",
+      "area": "SRC",
+      "item": "Window-digit select is lowered to a secret branch in the release DSO",
+      "status": "DONE",
+      "evidence": "Finding at DSO 708eea8c (source 1decab43): DSO-bound ctgrind (courts/phase18/timing/ct_bn.c) with the exponent tainted reports 1 context / 1024 errors in run_mont_ladder+0x1076 (cmp %rcx,%rbx; jne), the optimiser lowering select_window_digit's constant_time_eq_s(digit, j) mask to a branch on j == digit; controls fire and canary-B fires (2 key::decap contexts). Fix: the mask is derived through value_barrier, the barrier constant_time_select already uses. Re-measured at DSO d848e173 (source 876a72179 + fix): select loop branch-free (cmp; sete; neg at run_mont_ladder+0xf81); DSO-bound ctgrind modexp 0 errors / 0 contexts; canary-B still fires (2 contexts); cmpcmp 0/0, cmpnaive 4096/1; modexp_len 5 contexts all at the stored-length copy, none on the carrier; PFP-5 authority transcript 161/161 lines identical; timing delta 2.0-4.5 percent at the same instrument. Call-site compiled-form check (2026-12-03): the feature-gated runtime::constant_time::tests::the_select_call_sites_are_branchless_in_the_optimised_crate builds the release staticlib (the DSO link input; no LTO) and requires the branch-free sete; neg mask in run_mont_ladder (select_window_digit/run_mont_ladder_window inlined) and in P-256 table_mul::<Mont<..>> (select_point/fselect inlined); removing value_barrier fails it on run_mont_ladder, restoring it passes. Not covered: the linked DSO itself, the bit-at-a-time fallback, the CIOS conditional subtraction, a P-256 mutation, and any taint claim. Receipt forensics/ct-current-digest/RECEIPT.md",
+      "next": "none; BINSEC/dudect/physical channels remain NOT_RUN; RSA-path artefact run is tracked by CT-RSA-CRT-DSO"
+    },
+    {
+      "id": "P0-BARRETT-SECRET-TEMPS",
+      "area": "SRC",
+      "item": "Barrett secret temporaries, dividend bound and modulus copy",
+      "status": "DONE",
+      "evidence": "70f0621f0; secret temporaries now use SecretBuf with a live drop-probe test; an oversized dividend is refused; the modulus copy is fallible",
+      "next": "none"
+    },
+    {
+      "id": "CT-BARRETT-RESIDUE",
+      "area": "SRC",
+      "item": "Barrett final residue ownership and the admitted-width refusal",
+      "status": "DONE",
+      "evidence": "staging@80ebd9ec8 + this change: the final residue is returned in a SecretBuf by reduce/reduce_wide_fixed/reduce_wide/mul_mod_signed; the ordinary-Vec transfer in reduce_fixed is removed; new bignum::store_consttime_fixed_secret (src/bn/bignum.rs:885) copies the SecretBuf into the destination-owned vector, which store_consttime_fixed cleanses on every failure arm, and DSA uses it (src/dsa/ossl.rs:1014). reduce_wide_impl checks within_bound before the width==0 fast path, so a non-zero dividend at declared width 0 is refused rather than truncated to empty; passes/base/index use checked arithmetic. Tests: width_contract_is_enforced_at_the_entry (exact width succeeds, oversized refused, width-0 non-zero refused) and residue_is_cleansed_on_release (armed on the returned allocation: nonzero_before>0, nonzero_bytes==0) pass; 8/8 barrett tests; full 2807 passed / 0 failed / 56 ignored; fmt and clippy -D warnings clean. DSA pinned-draw r/s byte-identical (d75432715ae9e0f15f9dfb2c00ecc498bdade11de0cc544a6edfab49 / 8d4bfd9c6c70796bcef82afbfa8c4ed0dc40aeeab4ff150d0e932a1f) 1/1; SM2 Annex A pinned nonce 1/1. RT-DSA transcript court PASS 342/342 (0 residuals) against the rebuilt distribution DSO libcrypto.so.3 de34fc3fb2656baec490d916cfcd5b436d3813c4b85ae4e03f470f2b4979ddcc; the authority-vs-candidate DSA sign/verify transcript is 342/342 (49 sign, 33 verify); SM2 Annex A 1/1; pfp5_diff RSA transcript 161/161 identical (RSA 8/8, MX 150, DH 2). Receipt forensics/ct-barrett-residue/README.md",
+      "next": "none for the court gap; the trimmed oracle forms keep the recorded T8 value-dependent length (production DSA uses the fixed width); dudect/physical channels NOT_RUN"
+    },
+    {
+      "id": "P0-RSA-CACHE-INVALIDATION",
+      "area": "SRC",
+      "item": "Every RSA key mutation invalidates the admitted cache",
+      "status": "DONE",
+      "evidence": "5ed3f63d1; three defects fixed, including a use-after-free where blindings held a freed Montgomery context; mutation control included",
+      "next": "external RSA_METHOD/ENGINE callbacks are RSA-CALLBACK-MUTATION"
+    },
+    {
+      "id": "P0-CT-GATE-WITNESS",
+      "area": "CT",
+      "item": "Release gate accepts a context only on a digest-keyed instruction-extent plus caller-chain witness",
+      "status": "DONE",
+      "evidence": "8fc45870f; a moved-context control returns UNCLASSIFIED",
+      "next": "none"
+    },
+    {
+      "id": "RSA-CALLBACK-MUTATION",
+      "area": "CT",
+      "item": "External RSA_METHOD/ENGINE callbacks can mutate without bumping the admitted cache",
+      "status": "DONE",
+      "evidence": "b6af174ff + this change (source 63a13f16e, DSO 4bf16cde): all four entry points and RSA_setup_blinding now compare the table pointer (ptr::eq(meth, rsa_pkcs1_ossl_meth())). A foreign table never reads the object's _method_mod_n/_method_mod_p/q slots: the n-domain is built per operation into an RAII OwnedMontCtx (bn::mont) and the CRT locals use the same owner; blinding is built per operation from that local domain for the private paths, while the exported RSA_setup_blinding passes null for a foreign table (no object-owned domain outlives the blinding; non-Montgomery fallback, recorded). rsa_ingest_crt_geometry already refuses a foreign object. Test transplants a duplicated-table key's components without bumping dirty_cnt and requires blinded CRT sign and non-CRT decrypt to equal the untouched key; forcing the entry guard true fails the blinded-sign assertion. Gate: fmt, clippy -D warnings, 2798 passed / 0 failed / 56 ignored. Built-in path: PFP-5 161/161 identical (RSA 8/8); ct_rsa crt/crt_exp/crt_dec 4/4/1 contexts unchanged, digest e6333307e55a0325; timing +0.30% sign / +0.20% decrypt; ct_release_gate.py PASS at 4bf16cde with 37 witnesses re-bound (relative offsets).",
+      "next": "none; the exported RSA_setup_blinding's foreign non-Montgomery blinding is a recorded divergence, not an unsafe path"
+    },
+    {
+      "id": "CT-RSA-CRT-DSO",
+      "area": "SRC",
+      "item": "Artefact-level ctgrind for RSA CRT",
+      "status": "DONE",
+      "evidence": "DSO d848e173 (HEAD 0b79d849, 901-file src fingerprint 5b5ec747, same as the gated candidate): courts/phase18/timing/ct_rsa.c (sibling of ct_bn.c) drives RSA-2048 CRT with p,q,d,dmp1,dmq1 secret. Carrier (run_mont_ladder/select_window_digit/mont_mul_*) 0 contexts in CRT (49,226/241), exponent-only (49,203/220), primes-only (49,226/241), non-CRT (263/9); controls cmpcmp 0/0, cmpnaive 4,096/1. Pre-fix DSO 708eea8c (RSA source identical) fires exactly 1 carrier at run_mont_ladder+0x1076 (cmp %rcx,%rbx; jne) with only the exponents tainted: the shared window selector is on the RSA path and is barrier-fixed at d848e173; callgrind run_mont_ladder 1,327,460 Ir and mont_mul_ladder_into 11,913,928 Ir. Correctness: PFP-5 ABI 161/161 and RSA 8/8 identical to authority; tainted/control/non-CRT digest e6333307e55a0325. The 241 non-carrier contexts (limb/alloc/BN_MONT_CTX_set/top-limb scan/result-check mod_exp_core) are PFP-7-class and not claimed clean. Receipt forensics/ct-rsa-crt/RECEIPT.md",
+      "next": "none for the carrier; dudect/BINSEC/physical channels and the non-carrier residue remain NOT_RUN"
+    },
+    {
+      "id": "PQ-MLKEM-LEAKAGE",
+      "area": "PQ",
+      "item": "Candidate-bound CT on decapsulation",
+      "status": "CLOSED",
+      "evidence": "3752284f1 DSO b46e4642: ML-KEM-scoped release disasm 19/19 exit 0, key::decap 0 secret-derived conditional jumps; memory-borne canary A e8ef51c8 (cmpl 0xa4(%rsp); je) and B 1d919706 (cmpb CANARY_MASK; je) MISSED by register-only classifier (0 secret-derived jcc) and CAUGHT by ctgrind (2 key::decap contexts per param); candidate ctgrind 0 decap contexts on 512/768/1024; BINSEC -checkct NOT_RUN (DSO dynamic-call queries unsolved), not claimed; receipt forensics/mlkem-ct/RECEIPT.md",
+      "next": "none for this item; residuals (BINSEC static-executable verdict, non-decap taint classification, dudect) in the receipt"
+    },
+    {
+      "id": "PQ-MLKEM-768-1024",
+      "area": "PQ",
+      "item": "Rust<->reference vectors for 768/1024",
+      "status": "DONE",
+      "evidence": "768 and 1024 reproduce K and J(z||c') byte-for-byte; src/ml_kem/testdata/mlkem-reference-vector-{768,1024}.json; evidence mlkem-vectors-tests.txt",
+      "next": "none"
+    },
+    {
+      "id": "PQ-SLHDSA-RANDOM",
+      "area": "PQ",
+      "item": "Randomized/hedged signing",
+      "status": "DONE",
+      "evidence": "opt_rand existed; fixed RNG-failure cleansing in src/provider/slh_dsa_sig.rs; deterministic/randomized/RNG-failure tests pass (13); evidence slhdsa-random-tests.txt",
+      "next": "none"
+    },
+    {
+      "id": "PQ-ACVP",
+      "area": "PQ",
+      "item": "Full ACVP/Wycheproof replay",
+      "status": "NOT_RUN",
+      "evidence": "requires build + vectors",
+      "next": "run in build window"
+    },
+    {
+      "id": "RT-SINGLE-OWNER",
+      "area": "RUNTIME",
+      "item": "Single-owner runtime partition",
+      "status": "OPEN",
+      "evidence": "split increments + conservation outstanding",
+      "next": "start split increment 0"
+    },
+    {
+      "id": "RT-SPLIT-0",
+      "area": "RUNTIME",
+      "item": "Split increment 0 (ssl_ciph_table.rs under cfg)",
+      "status": "DONE",
+      "evidence": "src/lib.rs + src/ssl/mod.rs + Cargo.toml: mutually-exclusive cfgs ossl_rs_artifact_{crypto,ssl} (explicit --cfg; default monolithic unchanged); leaf gated to the SSL artifact via #[cfg(not(ossl_rs_artifact_crypto))]. Both buildable configs compile; crypto cfg excludes it. At that increment the crypto build had 26 unresolved crate::ssl::ssl_ciph_table references (14 E0432 + 12 E0433; the receipt's 19 counted only the imports) -- structural only, no second DSO claimed. The crypto crate build is now green (RT-ALLOC step 0: ssl/apps gated out of the crypto artifact). libssl.so.3 defined dynsyms 608 = 608, diff empty; Phase-2 courts 11/11; fmt/clippy clean; 2709 passed / 0 failed / 56 ignored (+3 pinned table tests). Receipt forensics/rt-split/INCREMENT-0.md",
+      "next": "RT-SPLIT-1"
+    },
+    {
+      "id": "RT-SPLIT-1",
+      "area": "RUNTIME",
+      "item": "Split increment 1 (ssl_err_legacy.rs, one boundary item)",
+      "status": "DONE",
+      "evidence": "Premise corrected: the export already existed (ERR_load_SSL_strings@@OPENSSL_3.0.0, mapped in libssl.ld), so new_abi:1 was false and no new symbol was manufactured. ssl_err_legacy is cfg-gated to the SSL artifact. The raw openssl_init_crypto dlsym/fallback sits behind one boundary with two entries: openssl_init_crypto stays unsafe with the ordering precondition documented; openssl_init_crypto_default is safe because the NULL-settings case is total. libssl.so.3 defined dynsyms 608 = 608, diff empty, symbol defined once; fmt/clippy clean; 2738 passed / 0 failed / 56 ignored. Receipt forensics/rt-split/INCREMENT-1.md",
+      "next": "residual: crypto-artifact crate build is now green (RT-ALLOC step 0), so crypto-side absence is compiled, not structural only"
+    },
+    {
+      "id": "RT-ALLOC",
+      "area": "RUNTIME",
+      "item": "Cross-DSO allocation/destruction conservation",
+      "status": "BLOCKED",
+      "evidence": "Behavioural divergence fixed at df7c6387e; architecture unchanged: libssl.so.3 still defines the seven (CRYPTO_malloc/free/zalloc/realloc/set_mem_functions, OPENSSL_cleanup/init_crypto) as local t, with 0 undefined CRYPTO_/EVP_/ERR_/RAND_/OSSL_ in .dynsym and zero versioned refs to libcrypto. Narrower archive list cannot leave them undefined: they live in cgu.00/cgu.15, which also define 1,709/2,099 symbols. A cfg gate is half-wiring: the symbols and their crate-private state (mem.rs:158-160,194; init.rs:385-397,479) are one unit, and mem.rs is forced into the SSL archive by crypto callers of the non-exported mem::cleanse (rsa/ossl.rs:166, mac/hmac.rs:43, bn/mont.rs:175, ec/p256.rs:123, hpke/mod.rs:929, rc2.rs:21). Step 0 is green: the measured crypto build failed with 26 (not 19) unresolved ssl_ciph_table references -- 14 E0432 + 12 E0433 -- all one mechanism; gating ssl+apps out of the crypto artifact and the SslSession FreeOnDrop impl to the SSL artifact makes cargo check --lib --cfg ossl_rs_artifact_crypto exit 0, with default and ossl_rs_artifact_ssl also exit 0, fmt/clippy clean, 2743 passed / 0 failed / 56 ignored, libssl.so.3 608 exports. Receipt forensics/rt-split/RT-ALLOC.md.",
+      "next": "Execute SPLIT-SINGLE-OWNER-ARCHIVE: build a green ossl_rs_artifact_crypto crate owning runtime/{mem,init,err,err_state,thread,thread_events,threads_common,dso_shared}, then gate the SSL artifact against it. Do not gate the seven in isolation."
+    },
+    {
+      "id": "F-CT-RSA-CRT-RECOMB",
+      "area": "CT",
+      "item": "RSA CRT recombination is variable-time on private values",
+      "status": "DONE",
+      "evidence": "CLOSED 2026-12-03 at 282f21615 (DSO a64e009e, src fingerprint ff4760bb): decision (a), the original claim is discharged. Remaining contexts are 3 BN_bn2binpad in crt/crt_exp/crt_primes (authorised public-signature export in rsa_ossl_private_encrypt, reading only the value being returned: bit_len top-limb scan and the div_ceil(8) > tolen fit checks) and 1 rsa_ossl_mod_exp in every mode (jne VMA 0x57539B after the fixed-width (vrfy - I) mod n OR fold: the inherent congruent/fallback fault decision the authority also performs). crt 4, crt_exp 4, crt_primes 4, crt_dec 1 (same decision; its secret-plaintext export is fixed-width, 0 bn2binpad); carrier 0, digest e6333307e55a0325, gate PASS, 2755 tests. Scope: modes crt/crt_exp/crt_primes/crt_dec on pinned 2048-bit two-prime rsa2048.der, builtin method table, smooth equal-width-prime CRT arm, odd top-bit modulus, blinding off. NOT covered: custom method tables (retain the authority BN_sub+reduction path), unusual/non-top-bit moduli (public guard falls back), non-smooth (unbalanced-prime) CRT combine, multiprime/extra-prime CRT, the fault-triggered fallback computation, noncrt (separate item), and physical/dudect/BINSEC timing. Two steps. (1) Fixed-width recombination at src/rsa/ossl.rs::rsa_crt_recombine_smooth (mod_sub_fixed_top_into, mul_fixed_top_into, mod_add_reduced_ct_limbs, untrimmed Montgomery helpers, copy_magnitude_fixed_width; no private intermediate normalised before the final store_consttime). DSO 75d1740c vs before d848e173, ctgrind taints p,q,d,dmp1,dmq1: crt 241 -> 180 contexts, carrier 0; removed add_fallible 9, sub_fallible 8, BN_nnmod 5, BN_add 4, BN_mul 1, BN_mod_mul_montgomery 1, BN_free 1; BN_sub 22->6, memmove 30->24, memset 23->15, finish_grow 14->12; 161/161 authority lines; bench -0.12%. (2) Fixed-schedule tail verify: bn_mod_exp_mont_public_exponent runs the r0^e arm at LadderWidth::PublicExponent (internal stage_fixed_base flag; exported signature unchanged), with the base zero-extended to the modulus width first because the ladder's length test and pad_secret copy branch on r0's derived length. DSO 67b1a25e: crt 180 -> 43, crt_exp 162 -> 20, crt_primes and crt_dec 180 -> 43, carrier 0 everywhere; divide_fallible 42, mul_fallible 28, memmove 24, memset 15, finish_grow 12 and mod_exp_core 6 gone as top frames; RSA-2048 CRT 632.732 -> 654.117 us, +3.38% (Ir +5.78%); 161/161 authority lines; release gate PASS with canary firing. Receipt forensics/ct-rsa-crt/RECEIPT.md sec 10-11. CORRECTION 2026-12-03: the 43/20 row describes the pre-refactor DSO 67b1a25e only. At the FixedWidth-refactored HEAD 5920a6e98 (DSO 9a9f6a2c, src fingerprint 279610f0; its parent f146e2ada fingerprints 34b522b3, byte-identical to the 67b1a25e source) the same harness (6d91f56e) and fixture (e21dc604) report crt 52, crt_exp 29, crt_primes 52, crt_dec 52, carrier 0, errors 492/469/492/492. The +9 per class is the refactor: zero_extend_storage +6 (0x4B46BAB, 0x4B46B9A), normalise_consttime +4 (0x49E62B3, 0x49E61F8), bn_mod_exp_mont_public_exponent -1. The width-derivation working-tree change is neutral (52/29 on both sides). Receipt sec 13. FIXED 2026-12-03 (Receipt sec 14): store_consttime_fixed leaves the CRT halves and recombination at the public width and FixedWidth::from_stored borrows that safe slice, so the constructor performs no grow or trim. At DSO d6e78597 (src fingerprint 0b27c633, same harness 6d91f56e and fixture e21dc604) crt 34, crt_exp 11, crt_primes 34, crt_dec 34, carrier 0; zero_extend_storage and normalise_consttime are gone; 161/161 authority lines, RSA 8/8, output digest e6333307e55a0325 unchanged; ct_release_gate.py PASS with the memory-borne canary firing. The non-smooth path keeps the growing constructor because its r0 is not width-initialised. ADMISSION MOVED 2026-12-03 (Receipt sec 15): smooth-arm bit-length test, mont_set significant_len/parity, context_matches and ladder_geometry are established once at key ingestion (MontCtx.geometry_bits/built_dirty, mont_set_admitted, dirty_cnt tagging; RSA_set0_* drops the caches); recombine stored-width/iqmp checks removed, relying on RSA_check_key and fixed-width helper refusals. libcrypto 67371d71 / libssl ba27da95 (commit 76f49e5c8): crt 34 -> 11, crt_exp 11 -> 11, crt_dec 31 -> 8, crt_primes 34 -> 11, carrier 0, gate PASS; removed classes BN_MONT_CTX_set 6, bn_mod_exp_mont_consttime_stored 6, mod_exp_core_consttime_from_parts_prepared 4, rsa_ossl_mod_exp 3, BN_to_montgomery 2, BN_from_montgomery 2.",
+      "next": "none (DONE; scope as stated in evidence: modes crt/crt_exp/crt_primes/crt_dec on the pinned 2048-bit two-prime fixture, builtin method table, smooth equal-width-prime CRT arm, odd top-bit modulus, blinding off; NOT covered: custom method tables, unusual/non-top-bit moduli, non-smooth (unbalanced-prime) CRT combine, multiprime/extra-prime CRT, fault-triggered fallback, noncrt, physical/dudect/BINSEC timing)"
+    },
+    {
+      "id": "CT-EC-LADDER-MODADD",
+      "area": "CT",
+      "item": "EC generic ladder BN_mod_add_quick is a normalising substitute for bn_mod_add_fixed_top",
+      "status": "DONE",
+      "evidence": "Confirmed by ctgrind and fixed 2026-12-03 (source c406f5f4b plus the src/ec/smpl.rs change; receipt forensics/ct-ec-ladder/RECEIPT.md). Pre-fix P-384 k*G with the scalar tainted: 99 contexts / 231,938 errors, BN_mod_add_quick to BN_uadd to limbs::add_fallible and to limbs::cmp stacks under ossl_ec_GFp_simple_ladder_step (66/24/24, 9 top-frame limbs::cmp). Measurement also found the same substitution in ossl_ec_GFp_simple_ladder_post (3 adds). Fix: all nine adds call mod_add_reduced_ct (both addends are reduced residues); P-256 keeps ScalarLadderWorkspace; no new unsafe. Post-fix: 0 BN_mod_add_quick/BN_uadd/BN_usub; remaining 11 limbs::cmp are BN_mod_lshift1_quick/BN_sub (item 5). Correctness: PFP-11 differential vs 3.6.4 PASS -- P-384/P-521 ECDSA 48/48 (+96 cross) and k*G/k*P 16/16 each, 0 mismatches; 2765 passed / 0 failed / 56 ignored. Timing paired 5 reps: P-384 +0.67%, P-521 +2.86%. ct_release_gate.py PASS at identity 2632b601e4e5ece3 (libcrypto fd1c87f6, canary fired). Survey forensics/ct-survey/FIXED-TOP-SUBSTITUTION-SURVEY.md section 6",
+      "next": "none for this item; public non-ladder BN_mod_add_quick callers, CT-ECDSA-FIXEDTOP, CT-DSA-MODADD, SM2, and dudect/BINSEC/physical channels remain outside this batch"
+    },
+    {
+      "id": "CT-ECDSA-FIXEDTOP",
+      "area": "CT",
+      "item": "ECDSA generic sign normalises the fixed-top Montgomery chain",
+      "status": "OPEN",
+      "evidence": "Source read only (no ctgrind): src/ec/ecdsa_ossl.rs:1240,1281,1299-1300 use BN_to_montgomery/BN_mod_mul_montgomery (normalising store, src/bn/bignum.rs:678) where crypto/ec/ecdsa_ossl.c:360-374 keeps bn_to_mont_fixed_top/bn_mul_mont_fixed_top fixed-top; to_montgomery_fixed_width/mod_mul_montgomery_fixed_width already exist (src/bn/mont.rs:955,974). Reachable on non-P256 curves and P-256 with caller (kinv,r) or a custom method. Survey sections 2-3",
+      "next": "ctgrind P-384 ECDSA sign with d/k tainted, contexts at store/normalise/pad_to between products"
+    },
+    {
+      "id": "CT-DSA-MODADD",
+      "area": "CT",
+      "item": "DSA sign uses the branchy quick add on secret products",
+      "status": "DONE",
+      "evidence": "Confirmed by ctgrind and fixed 2026-12-03 (source 2aedaff13; receipt forensics/ct-dsa-fixedtop/RECEIPT.md). Pre-fix DSA sign with d tainted and the nonce/blind draws tainted: BN_mod_add_quick on tmp/blindm reaches BN_uadd -> limbs::add_fallible and limbs::cmp (5 contexts; valgrind 1901 errors / 137 contexts). Fix: src/dsa/ossl.rs:373 calls mod_add_reduced_ct (both addends are reduced BN_mod_mul outputs); no new unsafe. Post-fix: 0 BN_mod_add_quick/BN_uadd/BN_usub on the signing path; valgrind 1894/133. Correctness: the add is value-identical for reduced operands (mod_add_reduced_ct_matches_bn_mod_add_over_boundary_shapes) and the end-to-end test signs+verifies with the same deterministic nonce/blind before and after; no fixed DSA nonce exists for a literal authority byte compare. Timing paired 5 reps: +0.09% (322.98 -> 323.29 us/sign). 2768 passed / 0 failed / 56 ignored. ct_release_gate.py PASS at libcrypto 61ecd6a7 / libssl cc5c5b91 / canary 9905dc99 (canary fired). Survey forensics/ct-survey/FIXED-TOP-SUBSTITUTION-SURVEY.md section 6",
+      "next": "none for the add; the four BN_mod_mul reductions are tracked as CT-DSA-REDUCTION, and dudect/BINSEC/physical channels remain NOT_RUN"
+    },
+    {
+      "id": "CT-DSA-REDUCTION",
+      "area": "CT",
+      "item": "DSA signing reduces the mod-q secret products through variable-time BN_nnmod/rem_fallible",
+      "status": "DONE",
+      "evidence": "Fixed 2026-12-04 (source 3de1701aa; receipt forensics/ct-dsa-reduction/RECEIPT.md). All five signing-side BN_mod_mul calls are mod q and now run as fixed-width Montgomery products (to_montgomery_fixed_width/mod_mul_montgomery_fixed_width) in an order domain prepared once per signing operation (OrderMont); intermediates are stored fixed-width and only the published s is normalised; the blinded add uses mod_add_reduced_ct_fixed. BN_mod_mul remains the fallback for an even/zero/tiny/negative order, a negative private key or a refused allocation, and preparation is error-queue-neutral. ctgrind (d/nonce/blind tainted): 1894 errors/133 contexts -> 1169/122; BN_nnmod frames 66 -> 0; mul_fallible top contexts 9 -> 0; divide_fallible top contexts 42 -> 31; rem/divide error lines 95/95 -> 84/84. The 31 remaining divide contexts are BN_div in dsa_sign_setup. New T8 secret-limb-length contexts (~15 in pad_to/memmove/fixed_mont_mul) are recorded and offset by the 20 removed divide/multiply contexts. Correctness: pinned-draw signature bytes identical pre/post (r=d7543271...ab49, s=8d4bfd9c...2a1f); mont_scale_order vs BN_mod_mul for convert in {1,q-1,q,2q-1} under both stores; RT-DSA 342/342 observations identical. Timing +0.88% (324.127 -> 326.990 us/sign, 5 paired reps). 2772 passed / 0 failed / 56 ignored; fmt and clippy -D warnings clean; ct_release_gate.py PASS at libcrypto b7960760 / libssl c151559f / canary 1d919706 (canary fired, 0 carriers). Survey forensics/ct-survey/FIXED-TOP-SUBSTITUTION-SURVEY.md section 9",
+      "next": "none for the mod-q products; the (g^k mod p) mod q division in dsa_sign_setup is tracked as CT-DSA-NONCE-REDUCTION"
+    },
+    {
+      "id": "CT-DSA-NONCE-REDUCTION",
+      "area": "CT",
+      "item": "DSA dsa_sign_setup reduces g^k mod p modulo q with a variable-time BN_div/div_rem_fallible on a nonce-derived value",
+      "status": "DONE",
+      "evidence": "Named by CT-DSA-REDUCTION (source 3de1701aa; receipt forensics/ct-dsa-reduction/RECEIPT.md section 7). With the mod-q products on Montgomery, ctgrind still reports 31 divide_fallible top-frame contexts (84 divide/rem error lines) reached only from BN_div (40 stack occurrences): dsa_sign_setup's BN_div(NULL, r, r, q, ctx) reduces the 1024-bit r = g^k mod p modulo the 224-bit order. The order's 4-limb Montgomery domain cannot reduce a 16-limb operand, so this is a separate mechanism from CT-DSA-REDUCTION. The authority also performs this reduction with BN_div at dsa_ossl.c, so it is authority-identical rather than a crate substitution; a division-free form would be a deliberate improvement.",
+      "next": "evaluate a fixed-pattern reduction of the 1024-bit r modulo the 224-bit q (wider Montgomery radix, Barrett/NN reduction, or a bounded conditional-subtract form), or record it as an authority-identical residual; re-measure DSA sign"
+    },
+    {
+      "id": "CT-SM2-MODADD",
+      "area": "CT",
+      "item": "SM2 sign reduces the nonce-derived x1 and 1+dA through variable-time BN_mod_add/BN_add",
+      "status": "DONE",
+      "evidence": "Confirmed by ctgrind and fixed 2026-12-03 (HEAD f4653539a plus the working-tree change; receipt evidence/ct-sm2/RECEIPT.md). Pre-fix SM2 sign with dA tainted: BN_add(s, dA, 1) reaches limbs::add_fallible (2 contexts) and BN_mod_add(e, x1) is BN_add + BN_nnmod on the secret-derived sum. Fix: src/sm2/sign.rs reduces the nonce-derived x1 with mod_add_reduced_ct (p < 2n, so one masked subtraction) and forms the sum with the same fixed-pattern add; 1+dA likewise. The public digest e is reduced with BN_nnmod (public data). No new unsafe. Post-fix dA-only: add_fallible 2 to 0, signing-equation-attributed contexts 12 to 9, divide_fallible 11 to 11 (the two BN_mod_mul reductions, retained). The nonce-inclusive run is dominated by the unchanged EC scalar multiplication and is reported, not claimed. Correctness: the Annex A signature with the published nonce k is byte-identical to the GM/T 0003.5-2012 (r,s) (test the_annex_a_signature_is_byte_identical_for_the_published_nonce; the nonce is pinned through a test-only fixed-bytes source mirroring the authority fake_rand). Timing 2000 signs x 5, taskset -c 1: authority 170.7 us, before 710.5 us, after 696.1 us (-2.0%). 2770 passed / 0 failed / 56 ignored; fmt and clippy -D warnings clean; ct_release_gate.py PASS at libcrypto 67564d91 / libssl 3a2531f9 / canary 9905dc99 (canary fired, 0 unclassified).",
+      "next": "none for the adds; the two BN_mod_mul reductions are CT-SM2-REDUCTION"
+    },
+    {
+      "id": "CT-SM2-REDUCTION",
+      "area": "CT",
+      "item": "SM2 signing reduces secret products through variable-time BN_nnmod/rem_fallible",
+      "status": "DONE",
+      "evidence": "Retained by CT-SM2-MODADD (HEAD f4653539a plus the working-tree change; receipt evidence/ct-sm2/RECEIPT.md): src/sm2/sign.rs BN_mod_mul(tmp, dA, r) and BN_mod_mul(s, s, tmp) are BN_mul then BN_nnmod to limbs::rem_fallible (T28 class). ctgrind with dA tainted reports 11 divide_fallible contexts before and after, so the class does not close. BN_nnmod deliberately does not dispatch to the bit-at-a-time div_rem_ct_fallible: no fixed-pattern field reduction exists, and routing it there was measured at 2.7x signing cost (src/bn/arith.rs:531-544). The digest e and the nonce-derived x1 are no longer reduced this way.",
+      "next": "build a constant-pattern field reduction and wire BN_nnmod's secret-operand arm to it; re-measure SM2 sign"
+    },
+    {
+      "id": "TLS-HYBRID-IMPL",
+      "area": "TLS",
+      "item": "Consume RFC 10024 hybrid groups in the TLS1.3 handshake; shared-secret geometry derived from the group table (max 80)",
+      "status": "DONE",
+      "evidence": "src/ssl/t1_lib.rs TLS13_GROUPS + const geometry checks; src/ssl/tls13_enc.rs client/server hybrid helpers; client/server statem wiring; 6 tls13_hybrid_exchange tests + 2 geometry tests; 2702 lib tests pass",
+      "next": "TLS-HYBRID-INTEROP. Default policy unchanged: hybrids are selectable only when configured; DEFAULT_GROUPS still has no hybrid"
+    },
+    {
+      "id": "TLS13-ECDHE-SECP",
+      "area": "TLS",
+      "item": "TLS 1.3 ECDHE key shares for secp256r1/secp384r1",
+      "status": "DONE",
+      "evidence": "src/ssl/tls13_enc.rs: tls13_generate_key_share now builds the named-curve keygen params from tls1_group_id2kex (same provider path as TLS1.2 ECDHE) and tls13_ec_share_is_uncompressed pins the 65/97-byte uncompressed point; extensions_{clnt,srvr}.rs and statem_{clnt,srvr}.rs generate/import classical shares and wrap the peer point with the existing tls12_peer_key_from_point (provider on-curve + point-at-infinity validation, no hand-rolled point math). DEFAULT_GROUPS already lists both rows; the default client still offers X25519 first, so the default choice is unchanged, but any peer offering secp256r1/secp384r1 now negotiates. Tests: tls13_ecdhe_exchange::{secp256r1,secp384r1}_end_to_end_shared_secret, malformed_ec_points_are_refused, negotiated_group_accessors::tls13_completed_connection_reports_secp{256r1,384r1}, tls13_share_for_a_group_the_server_does_not_offer_is_refused; 2720 passed / 0 failed / 56 ignored. OpenSSL 4.1.1 interop (forensics/tls-hybrid/, --groups secp256r1,secp384r1) both directions 5/5 PASS. x448/secp521r1 also become reachable (non-default unless configured) and are untested.",
+      "next": "none for the requested groups"
+    },
+    {
+      "id": "TLS-HYBRID-INTEROP",
+      "area": "TLS",
+      "item": "Interop + downgrade/resumption tests",
+      "status": "DONE",
+      "evidence": "A/B closed 2026-12-03. x448 + secp521r1: end-to-end shared secret (tls13_ecdhe_exchange::{x448,secp521r1}_end_to_end_shared_secret), the negotiated-group accessors (negotiated_group_accessors::tls13_completed_connection_reports_{x448,secp521r1}) and provider-verified wire lengths 56/133 (curve_share_lengths_match_the_provider). Downgrade: hybrid-only client vs classical server fails closed 101 (tls13_hybrid_only_client_never_falls_back_to_classical); classical-first mix completes on the classical group as recorded policy (tls13_classical_first_offer_negotiates_classical_as_policy); hybrid-first fails closed without HRR (tls13_hybrid_first_offer_does_not_silently_renegotiate). The client now also requires the ServerHello key_share group to equal the one share it sent (server_hello_share_group_must_match_the_sent_share) and rejects a group outside the configured supported_groups (server_hello_group_outside_the_configured_offer_is_refused); both were previously only incidental derive failures. Remaining limitation: client-side TLS1.3 resumption does not exist, recorded in TLS13-RESUMPTION-GROUP; HRR assessed in TLS13-HRR. Gate: 2735 passed / 0 failed / 56 ignored (fmt, clippy -D warnings clean). OpenSSL-4.1.1 x448/secp521r1 interop NOT_RUN: artifacts/phase2/install/lib/libssl.so.3 (sha256 11ec3121...) predates the classical key-share batch and sends an X25519 share for an x448-only configuration; rebuilding would regenerate root-owned artifacts/phase2/**.",
+      "next": "none for A/B; see TLS13-RESUMPTION-GROUP and TLS13-HRR"
+    },
+    {
+      "id": "TLS13-RESUMPTION-GROUP",
+      "area": "TLS",
+      "item": "TLS1.3 resumed-session group reporting",
+      "status": "OPEN",
+      "evidence": "Recorded finding (not a test): the client never constructs pre_shared_key/cookie (src/ssl/statem/extensions_clnt.rs:29-31; src/ssl/ssl_sess.rs:92-94), so no in-crate TLS1.3 resumed handshake exists to exercise. The handshake also never copies the negotiated group into session.kex_group (src/ssl/t1_lib.rs:1285-1288); only a caller-installed/deserialised session populates it, so a server-side resumed connection would report the current group, not the initial one. man 3 SSL_get_negotiated_group: TLS1.3 PSK-only resumption reports the previous connection's group; resumed TLS <=1.2 reports the initial handshake group.",
+      "next": "implement the client PSK offer, store the initial group in session.kex_group, then test SSL_get_negotiated_group / SSL_get0_group_name across resumption"
+    },
+    {
+      "id": "TLS13-HRR",
+      "area": "TLS",
+      "item": "Client-side HelloRetryRequest",
+      "status": "OPEN",
+      "evidence": "Assessment only, not started. Gaps: no client HRR parse (an HRR is treated as a malformed zero-group ServerHello, src/ssl/statem/statem_clnt.rs:1373); no cookie construction (src/ssl/statem/extensions_clnt.rs:29-31); no HRR key_share arm (src/ssl/statem/extensions_srvr.rs:20-25); no server cookie verification and nothing sets hello_retry_request (the SSL_HRR_PENDING arms at src/ssl/statem/statem_srvr.rs:343,564,575 are unreached); server selection fails closed when the client predicted no share for the selected group (src/ssl/statem/statem_srvr.rs:2360-2390). Estimated ~500-900 lines across extensions_clnt/srvr, statem_clnt/srvr and t1_lib (message_hash transcript), plus tests.",
+      "next": "start only as a bounded batch with a second-ClientHello transcript test"
+    },
+    {
+      "id": "PKI-PQ",
+      "area": "PKI",
+      "item": "PQ cert encoders present; composite/chain/policy absent",
+      "status": "OPEN",
+      "evidence": "Campaign C inventory",
+      "next": "implement per RFC"
+    },
+    {
+      "id": "DS-SAFECOMPAT-OPENSSH",
+      "area": "DOWNSTREAM",
+      "item": "SAFE_COMPATIBLE OpenSSH",
+      "status": "OPEN",
+      "evidence": "NOT MET at 0.0.54; no SAFE_COMPATIBLE claim. Courts restored: OpenSSH 10.5p1 rebuilt against libcrypto 836b3675, probe.sh 31 pass / 0 fail (ECDSA/RSA hostkeys, mlkem768x25519, 16/16 concurrent); loader calling init from artifacts/phase2/install. Section 7 still fails: FRC-5 0/99 DISCHARGED, 63 BLOCKED; closure-ssh-b88 REFUSED 247/288 (41 BLOCKED); FRC-6 187 NO_PATH, EXECUTED ABSENT; criterion-3 5/7 mechanisms NOT_ESTABLISHED. See evidence/build-window-2026-12-02/downstream-RESTORE.md. 0.0.58 rebind (2026-12-04): candidate libcrypto 0d5bdb7e / libssl b31be2f4; probe.sh (same harness, 791f8920) 31 pass / 0 fail on candidate and 31/31 on authority (611e511d), 16/16 concurrent, default kex mlkem768x25519-sha256; 0.0.57 pair retained as *.0.0.57. Negotiating the hybrid group does not prove OpenSSL-RS's ML-KEM implementation executed; full OpenSSH regression suite, key-format tests, kex probe, Wycheproof/ACVP and safety/CT evidence remain at earlier identities; no SAFE_COMPATIBLE advancement. Evidence evidence/release-0.0.58/openssh/. 0.0.60 rebind (2026-12-05): candidate libcrypto 4ce7a722 / libssl cf7eca43 (S = 1e107eaa7); tracked probe.sh (same harness) 31 pass / 0 fail on candidate and 31/31 on authority, 16/16 concurrent, default kex mlkem768x25519-sha256; previous prefix pair retained as *.0.0.58 (libcrypto 0d5bdb7e / libssl b31be2f4 — the prefix held 0.0.58, not 0.0.59); ldd resolves the rebound prefix. Evidence evidence/release-0.0.60/downstream-rebind/. 0.0.62 rebind (2026-12-05): candidate libcrypto 5d4cd0fd64b46ae9a3fad7f3257135d3061cf94353258fb2ffa332b754644caf / libssl ef254428a052db57b865089ec2759ecd9c73dde70722ff1848dd11cfe3667fe7 (S = c0afe56482a368307bec985eefb83b3b9505cc71, rebuilt in worktree .repro-0062); new export openssl_rs_err_raise_with@@OPENSSL_3.0.0; tracked probe.sh 31 pass / 0 fail on candidate and 31/31 on authority, 16/16 concurrent, default kex mlkem768x25519-sha256; previous prefix pair retained as *.0.0.60 (libcrypto 4ce7a722 / libssl cf7eca43); nm -D --undefined-only + ldd -r show no undefined symbol errors. Evidence evidence/release-0.0.62/downstream-rebind/. No SAFE_COMPATIBLE advancement. 0.0.63 rebind (2026-12-05): candidate libcrypto 745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219 / libssl f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a (S = f9c48c2988d8f9a1bad5af222e6d17495d02b981, worktree .repro-0063); probe.sh 31 pass / 0 fail, 16/16 concurrent, default kex mlkem768x25519-sha256, advertised kex 16; previous prefix pair retained as *.0.0.62 (libcrypto 5d4cd0fd / libssl ef254428); nm -D --undefined-only + ldd -r on libssl/libcrypto/sshd/ssh/keygen/agent/add/curl show no undefined symbol errors. The four declared internal symbols are exported by libcrypto (openssl_rs_thread_event_key/event_register/local_get_ex/local_set_ex) but libssl carries LOCAL copies and has no dynamic undefined references to them. Evidence evidence/release-0.0.63/downstream-rebind/. No SAFE_COMPATIBLE advancement.",
+      "next": "discharge the 63 FRC-5 sites and 41 closure obligations, and add an EXECUTED FRC-6 witness"
+    },
+    {
+      "id": "DS-SAFECOMPAT-CURL",
+      "area": "DOWNSTREAM",
+      "item": "SAFE_COMPATIBLE curl",
+      "status": "OPEN",
+      "evidence": "NOT MET at 0.0.54; no SAFE_COMPATIBLE claim. Court restored: curl 8.22.0 rebuilt against libssl 11ec3121 / libcrypto 836b3675, TLSv1.3 / TLS_AES_256_GCM_SHA384, HTTP 200 verify 0, unrelated CA exit 60/verify 20, 16/16. No current-candidate closure: closure-curl-049 is 0.0.49 (7/7 in its narrow scope, safe_compatible:false); FRC-6 historical 167 NO_PATH + 60 UNRESOLVED; whole-archive gap (handshake/verification crypto runs libssl embedded copy, not the DSO); 5/7 mechanisms NOT_ESTABLISHED. 0.0.60 rebind (2026-12-05): candidate libssl cf7eca43 / libcrypto 4ce7a722 placed in court/curl-hybrid/install (previous 0.0.58 pair 0d5bdb7e/b31be2f4 retained as *.0.0.58); hybrid_probe.sh 3/3 groups PASS (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024) + refusal control exit 35 / 0 bytes; live_tls_probe.sh 16/16 concurrent 200s, unrelated-CA rejected exit 60 / verify 20; ldd resolves the rebound prefix. Evidence evidence/release-0.0.60/downstream-rebind/. 0.0.62 rebind (2026-12-05): candidate libssl ef254428a052db57b865089ec2759ecd9c73dde70722ff1848dd11cfe3667fe7 / libcrypto 5d4cd0fd64b46ae9a3fad7f3257135d3061cf94353258fb2ffa332b754644caf (S = c0afe56482a368307bec985eefb83b3b9505cc71) placed in court/curl-hybrid/install (previous 0.0.60 pair 4ce7a722/cf7eca43 retained as *.0.0.60); hybrid_probe.sh 3/3 groups PASS + refusal control exit 35 / 0 bytes; live_tls_probe.sh HTTP 200 verify 0, unrelated-CA rejected exit 60 / verify 20, 16/16 concurrent 200s; nm -D --undefined-only + ldd -r show no undefined symbol errors. Evidence evidence/release-0.0.62/downstream-rebind/. No SAFE_COMPATIBLE advancement. 0.0.63 rebind (2026-12-05): candidate libssl f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a / libcrypto 745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219 (S = f9c48c2988d8f9a1bad5af222e6d17495d02b981) installed in court/curl-hybrid/install (previous 0.0.62 pair 5d4cd0fd/ef254428 retained as *.0.0.62); loader clean (nm -D --undefined-only + ldd -r, no undefined symbols). Functional regression: hybrid_probe.sh 0/3 groups (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024 all exit 60, ssl_verify 68 CA signature digest algorithm too weak) although each handshake's peer NamedGroup witness matches; refusal control PASS (exit 35, 0 bytes). live_tls_probe.sh FAIL (HTTP 000, verify 68, 0/16 concurrent); unrelated-CA control PASS (exit 60 / verify 20). The same certs verify OK with the candidate CLI and passed at 0.0.62, so this is a libssl-path regression at 0.0.63. Evidence evidence/release-0.0.63/downstream-rebind/. No SAFE_COMPATIBLE advancement.",
+      "next": "run consumer_closure.py at the current pair, bind the libssl embedded copy as its own FRC-5/6 subject, then re-adjudicate"
+    },
+    {
+      "id": "DS-CURL-HYBRID",
+      "area": "DOWNSTREAM",
+      "item": "Unmodified curl completes RFC 10024 hybrid TLS 1.3 against the candidate",
+      "status": "DONE",
+      "evidence": "PASS 2026-12-04 (rebound to 0.0.58): the tracked court forensics/downstream/curl-hybrid/hybrid_probe.sh re-run against artifacts/phase2 libssl b31be2f4 / libcrypto 0d5bdb7e placed in the curl RUNPATH prefix court/curl-hybrid/install (old 0.0.57 pair retained as *.0.0.57); curl 8.22.0 (unmodified, sha256 06e787f5) resolves those DSOs via ldd, no relink needed; peer OpenSSL 4.1.1 via the bundled loader. X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 each: exit 0, HTTP 200, verify 0, body intact (4874/4886/4890 bytes), curl reports the group and the peer ServerHello NamedGroup matches. Negative control (peer curveSM2MLKEM768 only, curl --curves X25519MLKEM768): exit 35, 0 bytes, no suitable key share. Functional live_tls_probe.sh was subsequently run against the same 0.0.58 prefix (2026-12-04): HTTP 200, verify 0, unrelated-CA control rejected (exit 60 / verify 20), 16/16 concurrent 200s, live_tls_probe.sh: OK; log evidence/release-0.0.58/curl-hybrid/functional.log. Earlier bindings 0.0.57 (4e2a0c14/3192f5f1), dc3011323 (80018665/75d1740c) and fefc23c26 (f70b032a/708eea8c) are superseded. Wire interop only: no safety/SAFE_COMPATIBLE/downgrade claim; DS-SAFECOMPAT-CURL unchanged. Evidence evidence/release-0.0.58/curl-hybrid/; historical receipt forensics/downstream/curl-hybrid/DS-CURL-HYBRID.md",
+      "next": "none for this item; SAFE_COMPATIBLE closure remains DS-SAFECOMPAT-CURL"
+    },
+    {
+      "id": "DS-COUNT-200",
+      "area": "DOWNSTREAM",
+      "item": "Move the downstream L7 count toward 200 (184/1000)",
+      "status": "OPEN",
+      "evidence": "Unchanged by the 2026-12-03 consumer restore. Frozen P1000: L7-functional 184/1000 (authority 185), DROP_IN_PASS 203/226 measurable (19 at L4-linked, 184 at L5+), 3 FAIL; seal open at 223/226. 203 is DROP_IN_PASS, not the L7 ladder; 167 was stale. 200 is not claimed",
+      "next": "after the seal adjudication, admit recipes to raise measurable/L7 coverage or restate the target over the measurable plane; update the atlas only from a re-measured P1000 plane"
+    },
+    {
+      "id": "DS-NGINX-HAPROXY-REDIS",
+      "area": "DOWNSTREAM",
+      "item": "Continue high-value consumers",
+      "status": "OPEN",
+      "evidence": "none",
+      "next": "after openssh/curl"
+    },
+    {
+      "id": "DIV-FRODOKEM",
+      "area": "DIVERSIFICATION",
+      "item": "FrodoKEM admission/implementation",
+      "status": "BLOCKED",
+      "evidence": "ISO Amd 2 HTTP 403",
+      "next": "obtain normative text"
+    },
+    {
+      "id": "DIV-HQC",
+      "area": "DIVERSIFICATION",
+      "item": "HQC admission/implementation",
+      "status": "BLOCKED",
+      "evidence": "final spec not issued",
+      "next": "pin spec"
+    },
+    {
+      "id": "FORMAL-LEAN",
+      "area": "FORMAL",
+      "item": "Lean/nanoda replay of the lattice result",
+      "status": "NOT_RUN",
+      "evidence": "paper PDF blocked; toolchain",
+      "next": "pinned venue"
+    },
+    {
+      "id": "MIRI-STORAGE",
+      "area": "VERIFICATION",
+      "item": "Miri on the storage/ownership abstractions",
+      "status": "DONE",
+      "evidence": "focused, not whole-library (forensics/miri/FIRST-RUN.md; repaired 2026-12-05): bn::barrett 8/8, runtime::bio::owned 26 default + 26 strict provenance, asn1::owned 3, bn::mont 20/22 with 0 leaks (etp4_mont_mul_one_limb_exhaustive NOT_RUN too slow/pure arithmetic; ctgrind_ test NOT_RUN inline asm unsupported); the former barrett assertion and 38 mont test-scope leaks are fixed; host nightly 1.102.0 because the court image has only 1.98.1 and no miri; gf2m blocked by pthread_once FFI",
+      "next": "—"
+    },
+    {
+      "id": "FORMAL-ARITH",
+      "area": "FORMAL",
+      "item": "Machine-checked arithmetic proofs",
+      "status": "OPEN",
+      "evidence": "reference models exist; proofs not",
+      "next": "small lemmas"
+    },
+    {
+      "id": "CBOM-SCHEMA",
+      "area": "CBOM",
+      "item": "Validate CBOM against official CycloneDX schema",
+      "status": "DONE",
+      "evidence": "2026-12-05: official CycloneDX 1.6 JSON Schema (cyclonedx.org/schema/bom-1.6.schema.json plus its spdx.schema.json and jsf-0.82.schema.json siblings) fetched and applied with forensics/tools/cbom_schema_check.py (self-contained draft-07 subset; the court has no jsonschema): PASS, 0 violations, format annotations unenforced. Committed BOM sha256 836f2cd3e36c73112b7c5ab9027b1d80052960a0ba13bafaa8240760988b27d8; structural cbom_check.py PASS. Schema is not vendored; fetch and command are in docs/CAMPAIGN-B/CBOM.md section 5.1. Note: the 29 mechanism components carry no version/purl because the schema requires only type+name; the root component carries both.",
+      "next": "—"
+    },
+    {
+      "id": "CBOM-DEPS",
+      "area": "CBOM",
+      "item": "Hybrid component dependsOn",
+      "status": "OPEN",
+      "evidence": "2026-12-05: the root component root:openssl-rs now dependsOn the 29 bundled in-tree mechanism components (generated from Cargo.toml plus each mechanism's graph source_refs); Cargo [dependencies] and [build-dependencies] are empty, so there is no external dependency edge. Hybrid-to-base edges remain explicitly empty: the graph's combiner names assumption ids (EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids, and X448 and P-384 ECDH are not BOM components, so populating hybrid edges would invent components. cbom_check.py enforces the root edges and the explicit empty mechanism edges. See docs/CAMPAIGN-B/CBOM.md section 3.",
+      "next": "Add X448 and P-384 ECDH mechanism components (source_refs plus graph records), then derive hybrid-to-base edges in cbom_export.py"
+    },
+    {
+      "id": "QUARANTINE-MLDSA-SIG",
+      "area": "QUARANTINE",
+      "item": "Validate quarantined ML-DSA signature model",
+      "status": "DONE",
+      "evidence": "model defect fixed (_Xof._pos reset on regrow); ACVP keyGen 3/3 and external sigGen 4/4 replayed by the model (test_mldsa_sig_ref.py); Rust differential src/ml_dsa/tests_acvp.rs 5/5; full lib 2725 passed; decision forensics/reference/QUARANTINE-MLDSA-SIG-DECISION.md",
+      "next": "internal ACVP case covered in Rust via msg_is_mu only; no constant-time or full-ACVP coverage claim"
+    },
+    {
+      "id": "ACC-51",
+      "area": "ACCEPTANCE",
+      "item": "Section 51 minimum criteria",
+      "status": "OPEN",
+      "evidence": "3 demonstrated / 3 partial / 4 not run",
+      "next": "close vertical chain"
+    },
+    {
+      "id": "ACC-52",
+      "area": "ACCEPTANCE",
+      "item": "Section 52 frontier criteria",
+      "status": "NOT_RUN",
+      "evidence": "0 demonstrated",
+      "next": "after 51"
+    },
+    {
+      "id": "RECEIPT",
+      "area": "ACCEPTANCE",
+      "item": "Assumption-aware receipt template",
+      "status": "DONE",
+      "evidence": "docs/CAMPAIGN-B/CRYPTO-RECEIPT-TEMPLATE.md",
+      "next": "none"
+    },
+    {
+      "id": "POLICY-DESIGN",
+      "area": "POLICY",
+      "item": "Provider policy design",
+      "status": "DONE",
+      "evidence": "docs/CAMPAIGN-C/POLICY-DESIGN.md",
+      "next": "implementation OPEN"
+    },
+    {
+      "id": "CT-DSA-NONCE-FIXEDSTORE",
+      "area": "CT",
+      "item": "DSA dsa_sign_setup's g^k mod p residue had its trimmed limb count read by reduce_wide_impl's window get; it is now stored fixed at the modulus' public width",
+      "status": "DONE",
+      "evidence": "Fixed 2026-12-04 (source 3b75680bb; receipt forensics/ct-dsa-nonce-fixedstore/RECEIPT.md). src/bn/mont.rs adds bn_mod_exp_mont_fixed_top, a pub(crate) forwarder to the existing fixed_top arm, selected only by dsa_sign_setup; the g^k mod p dividend is stored at the modulus' public limb count, so BarrettCtx::reduce_wide_fixed's x.get(base+j) bound is public geometry (value unchanged, leading zero limbs only). RSA/DH public result shape untouched. DSA ctgrind (d/nonce/blind tainted): 589 errors / 41 contexts -> 572 / 40; the single removed class is <usize as SliceIndex<[u64]>>::get (the window read, 17 errors / 1 context); the other 17 classes (40 contexts) are identical; control fires both sides (593/42 -> 576/41). Signature bytes identical (r=d75432715ae9e0f15f9dfb2c00ecc498bdade11de0cc544a6edfab49, s=8d4bfd9c6c70796bcef82afbfa8c4ed0dc40aeeab4ff150d0e932a1f); RT-DSA 342/342 identical; timing -0.8% (331.088 -> 328.390 us/sign); ct_release_gate.py PASS at libcrypto d7ee0468 / libssl 31f2c60c / canary 1d919706. 2776 passed / 0 failed / 56 ignored; fmt/clippy clean.",
+      "next": "none - the remaining 40 contexts are the recorded T8/arithmetic residue, unchanged by this item and not claimed clean"
+    },
+    {
+      "id": "CT-SM2-PRODUCT-B",
+      "area": "CT",
+      "item": "SM2's second signing product (1+dA)^-1*(k-r*dA) is division-free",
+      "status": "DONE",
+      "evidence": "CLOSED 2026-12-04 at b6cc3b23c (src fingerprint b2d4a30b; receipt forensics/ct-sm2-product-b/RECEIPT.md; evidence/ct-sm2-product-b). Product B is now division-free: limbs::mod_sub_fixed_top_in_place is exposed through a new bn::arith::mod_sub_reduced_ct_fixed (fixed-width store), so k-(r*dA) mod n is a non-negative [0,n) residue at the order width; the inverse uses a new per-call ossl_ec_group_do_inverse_ord_fixed_top + ec_field_inverse_mod_ord_impl(fixed_top) arm over the public exponent n-2 through bn_mod_exp_mont_public_exponent, storing (1+dA)^-1 at the order width (1+dA itself via mod_add_reduced_ct_fixed); both products then run through the order Montgomery domain (mont_scale_order) and the signed Barrett path is removed. ctgrind (same harness): dA-only 612 errors/120 contexts -> 348/61; CTGRIND_NONCE=1 104409/190 -> 104144/171. Removed top frames: barrett::fixed_mul 9, memmove 12 (dA), normalise_branchless 4, normalise 2, normalise_consttime 2, sub_fallible 2, cmp 2, BN_sub 1, pad_secret 1, run_mont_ladder 1 (plus their alloc/copy frames). In dA-only the only increase is bit_len next_back/rposition 1->2 inside encode_der_integer: what remains is the DER export of the tainted s at the authorised boundary. Annex A pinned nonce r/s byte-identical; new mod_sub_reduced_ct_fixed_matches_bn_mod_sub_over_boundary_shapes covers k<r*dA, equality, dA=n-1 and a 256-case sweep; fmt/clippy clean; 2777 passed/0 failed/56 ignored. Timing 707.357 -> 698.898 us/sign (-1.20%, 5 paired reps). ct_release_gate.py PASS at libcrypto 8af3786e/libssl a5f61a31/canary 1d919706 (0 carrier, 0 recombination, canary fired).",
+      "next": "none (scope: sm2_sig_gen on NID_sm2, valid dA in [1,n-1], builtin method table; NOT covered: a method-supplied field_inverse_mod_ord (staged, unmeasured), negative or >=n dA and even order (fallback), physical timing/dudect)"
+    },
+    {
+      "id": "CT-EC-FIELD-COORD-WIDTH",
+      "area": "CT",
+      "item": "EC field ladder fed normalised EC_POINT coordinates to BN_mod_mul_montgomery -> pad_to; the P-384/P-521 ladder step now keeps them at the field's public width",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-04 at e54ac3b92 for the ladder step only (src fingerprint cdf50b7b; receipt forensics/ct-ec-ladder-fixed-width/RECEIPT.md; evidence/ct-ec-ladder-fixed-width). P-384/P-521 take a ladder-local fixed-width state: ossl_ec_GFp_mont_ladder_step uses mod_mul_montgomery_fixed_width, mod_add_reduced_ct_fixed, mod_sub_reduced_ct_fixed, new mod_lshift_quick_fixed/mod_lshift1_quick_fixed and store_consttime_fixed; ec_point_cswap_fixed swaps exactly n limbs without limbs::normalise; stage_coordinate_fixed/stage_point_xz_fixed stage once after ladder_pre; ladder_post/affine export still normalise. Gated by p384::admits||p521::admits; EC_POINT's public representation and public BN_consttime_swap are unchanged. Step differential (7 edge shapes + 41 random per curve) bit-identical; PFP-11 PASS at libcrypto 1566cc3a (P-384/P-521 ECDSA and sign_ex 48 each, kG/kP 16 each, Ed25519 32, X25519 36); release gate PASS identity d96ed929 (libcrypto 1566cc3a, libssl 3d013be3, canary 9905dc99); RSA/P-256 same-digest gate rows PASS; SM2 source-level suite only (artifact-level SM2 NOT_RUN). ctgrind P-384 scalar 278404/113 -> 92663/102, sign 278305/128 -> 92743/111; ladder-step copy-class contexts 45 -> 0 (full-stack grouping; the earlier 18 was a top-frame count), all residual copy contexts are now under ladder_post; two new step-named contexts are the pre-existing debug-only solinas::mul_c branches. Timing -10.4%/-5.8%. 2780 passed/0 failed/56 ignored; fmt/clippy clean.",
+      "next": "the residual ladder_post copy contexts are tracked as CT-EC-LADDER-POST"
+    },
+    {
+      "id": "CT-EC-LADDER-POST",
+      "area": "CT",
+      "item": "ossl_ec_GFp_simple_ladder_post and affine export fed normalised coordinates to BN_mod_mul_montgomery; admitted P-384/P-521 Montgomery groups now run a fixed-width ladder_post",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-04 at 7f928e656 (src fingerprint 3f3b6643; receipt forensics/ct-ec-ladder-post/RECEIPT.md; evidence/ct-ec-ladder-post). Scope: admitted P-384/P-521 Montgomery groups only (p384::admits or p521::admits plus the mont field_mul); every other method keeps the authority body. ossl_ec_GFp_mont_ladder_post reproduces ecp_smpl.c:1648-1720 with mod_mul_montgomery_fixed_width, mod_add_reduced_ct_fixed, mod_sub_reduced_ct_fixed, mod_lshift1_quick_fixed, fixed decode/encode, ossl_ec_GFp_mont_field_inv_fixed and bn_mod_exp_mont_consttime_fixed_top; intermediates store_consttime_fixed, published x/y take one normalising store so EC_POINT stays canonical. Measured P-384 (num-callers=30, scalar tainted): ladder_post copy class ECDH 46 to 0, ECDSA sign 46 to 0, raw scalar mul 47 to 0; affine-export copy class 0 to 0 in all cases. ECDH differential vs 3.6.4: 64 cases plus the leading-zero case per curve, 0 mismatches, zero top byte reached at P-384 t=12 and P-521 t=1; PFP-11 PASS (ECDSA 48+48 with 96 cross, sign_ex 48+48, kG/kP 16+16, Ed25519 32, X25519 36, ECDH 65+65). Timing sign +2.1%/-0.5%, ECDH 1005/1674 us (2.66x/1.85x authority). Release gate PASS identity 7df391b1 (libcrypto 7c1de559, libssl c2814430, canary 9905dc99 fired). 2781 passed/0 failed/56 ignored; fmt/clippy clean.",
+      "next": "none for this item; the 40 ECDSA sign contexts it surfaced are CT-ECDSA-INV (DONE), the published-s boundary is CT-ECDSA-PUBLISHED-S (DONE)"
+    },
+    {
+      "id": "CT-ECDSA-INV",
+      "area": "CT",
+      "item": "generic ECDSA signing derived k^-1 through a normalising store, so sign_sig_impl's s=s*k^-1 read a value-dependent limb count",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-04 at 5c6fd99d0 (src fingerprint eb6fcd9e; receipt forensics/ct-ecdsa-inv/RECEIPT.md; evidence/ct-ecdsa-inv). Diagnosis: ecdsa_sign_setup's ossl_ec_group_do_inverse_ord published k^-1 through the normalising store, and BN_mod_mul_montgomery's parts_fallible/try_clone_slice plus pad_to read its d.len(). Fix: ecdsa_sign_setup calls ossl_ec_group_do_inverse_ord_fixed_top (the per-call fixed-store inverse from SM2 product-B, public exponent n-2), storing k^-1 at the order's public limb count; the shared normalising inverse stays for verify. P-384 ctgrind with d and derived k tainted: complete sign 79 to 35 contexts, copy class 40 to 0 (try_clone_slice 24, pad_to 16, copy_from_slice 12), zero new contexts; caller-supplied (kinv,r) arm 2 to 2. Recorded public-entry note: ECDSA_sign_setup now returns kinv at the order width, a limb-count change with an identical value. Remaining published-s normalising multiply and BN_is_zero are the authority's own boundary, tracked as CT-ECDSA-PUBLISHED-S. PFP-11 PASS (all rows incl ECDH leading-zero 65/65, sign_ex byte-identical); timing -2.24% P-384 / +0.24% P-521; release gate PASS identity 57a27a1c (libcrypto 0efd8547, libssl 32966f39, canary 4a31e079 fired); 2781 passed/0 failed/56 ignored; fmt/clippy clean.",
+      "next": "none; the published-s boundary is CT-ECDSA-PUBLISHED-S"
+    },
+    {
+      "id": "CT-ECDSA-PUBLISHED-S",
+      "area": "CT",
+      "item": "the published signature component s is finalised by a normalising BN_mod_mul_montgomery and tested by BN_is_zero",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-05 at 53c17d129 (no code change; argument only). Argument: forensics/ct-ecdsa-published-s/ARGUMENT.md. Boundary src/ec/ecdsa_ossl.rs:1358-1364 (BN_mod_mul_montgomery at :1360 writes the published (*ret).s; comment already names it), BN_is_zero at :1371, export i2d_ECDSA_SIG at :241/:395, encoding length at src/ec/asn1.rs:220. The normalising store observes only the result s (bignum.rs:757 via mont.rs:1408), whose operands s (fixed order width, :1353) and ckinv (order width after CT-ECDSA-INV, :813) are public geometry; d is consumed at :1319, k is not an operand. The DER cont_len bit_len(s)/8+1 is a coarsening of the value the recipient holds. DER-length caveat: benign for a clear-text signature, not for an encrypted private key.",
+      "next": "none; boundary argument recorded; no code change, so the ctgrind/PFP-11/timing re-run does not fire"
+    },
+    {
+      "id": "CT-EC-NONLADDER",
+      "area": "CT",
+      "item": "Variable-time work on secret EC operands outside the ladder",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-04 at 12669e4cf (src/bn/solinas.rs, src/ec/ecdh_ossl.rs). The P-384 Solinas reduction ran an overflow-checked add on a secret limb, so debug builds branched and asserted on secret data; it now uses wrapping_add with the provably-zero limb folded into the carry as the P-521 Mersenne kernel does. ECDH's shared x was exported through BN_num_bits/BN_bn2bin/leading-zero memset, a value-dependent length on the secret shared secret; it now stages at the modulus' public width and uses to_bytes_fixed. Measured P-384, scalar tainted: k*G 15 contexts/92,430 errors to 13/42; ECDH 46/92,992 to 14/43; the solinas class is 0 and about 25 export contexts left ECDH; the negative control fires. P-521's kernel was already branch-free and shares the export path, so the export class is removed by construction; its 9-bit top limb made the old leak rare, not absent. Timing ECDH +6.0% P-384 / +0.3% P-521, sign +5.8% / +0.4%, within 10%. Gate: fmt, clippy, 2788 passed / 0 failed / 56 ignored. Residuals named: scalar setup BN_num_bits(k); the one canonicalising trim in ladder_post that is secret for ECDH's shared x (CT-EC-LADDER-POST-TRIM); scalar blinding's normalising adds and swap (closed by CT-EC-SCALAR-BLIND); the infinity checks; custom-group fall-through to variable-time wNAF.",
+      "next": "none for the closed classes; residuals are CT-EC-LADDER-POST-TRIM and CT-EC-PUBLIC-WIDTH-SCALAR; infinity checks and custom-group wNAF remain unclosed"
+    },
+    {
+      "id": "CT-GATE-REBIND",
+      "area": "CT",
+      "item": "Release gate re-binds to a new build without loosening accepted witnesses",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-04 at 0c4f98f20 (receipt forensics/ct-release-gate/RECEIPT.md; run 6ba0f75e, libcrypto d90996fa). An inlined top frame is recorded as an exact-text-plus-file/line-plus-address marker with the full same-address inline prefix and outer caller chain; the category comes from the first registry symbol at that address. Acceptance still requires the DSO digest, exact top text, exact address and every recorded frame in order; the prefix is an additional requirement, not a relaxation. A new branch in the same inlined function is a different address and stays UNCLASSIFIED, proved by +1/+7 offset unit controls; the recorder refuses carrier or recombination frames anywhere in the stack. Controls: current PASS exit 0; one extra secret-dependent branch in an accepted region UNCLASSIFIED exit 3; pre-fix recombination DSO FAIL exit 1. bn-modexp 0 and ecdsa-sign 6 match baseline, so no new class appeared. Historical witnesses are unchanged.",
+      "next": "none"
+    },
+    {
+      "id": "CT-RESIDUE-RANKING",
+      "area": "CT",
+      "item": "Rank the accepted residue by mechanism and occurrence estimate",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-04 at 5148d8001 (forensics/ct-release-gate/RESIDUE-RANKING.md and .json; evidence/ct-residue-ranking/). Each accepted class now carries a mechanism, an occurrence estimate with its arithmetic, and a rank ordered by the highest-frequency supported configuration (P-521 for curve-generic classes; all three ML-KEM parameter sets). ML-KEM matrix expansion is rank 1 at roughly 59 per scalar (767 of 4096 draws, 256 draws per 3329) and is public because the matrix comes from the public seed; secret EC classes run from 2^-9 to 2^-255, e.g. 2^-9 at P-521 for a zero top limb, 2^-32 for a P-256 nonce redraw, 2^-64 or worse for the signature classes, and 2^-255 for the two nonce-setup redraw tests; the fixed-base class is zero on the measured branch with 2^-63 an explicit upper bound. None is UNESTIMATED. The gate is unchanged at d90996fa/6ba0f75e with an identical table, and historical run records are untouched. The ranking is explicitly not a severity claim: a rare event can still be decisive if repeatable, but it stops a frequent residue hiding beside an unreachable one.",
+      "next": "none"
+    },
+    {
+      "id": "CT-EC-SCALAR-BLIND",
+      "area": "CT",
+      "item": "Ladder-selected curves form and swap the blinded scalar at a fixed width",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-04 at d8e90df09 (receipt forensics/ct-ec-scalar-blinding/RECEIPT.md; raw evidence under forensics/ct-ec-scalar-blinding/raw/). add_fixed_width adds over the public width and stores fixed; scalar_cswap_fixed masks a swap of exactly that width without normalising; the public BN_consttime_swap is untouched and the legacy arm is test-only and env-gated, absent from release. The blinded scalar is fixed-width at group_top + 2. The whole blinding sequence matches the authority for zero, one, order-1, full-width all-ones and eight random values on P-384/P-521, and PFP-11 is bit-identical. Measured P-384, scalar tainted: k*G 13 to 11 contexts, sign 31 to 29, ECDH 14 to 12; value-normalising 6/15/7 to 2/11/3. Stated, not glossed: four new add_fixed_width contexts per case read the input scalar's normalising-copy length; that class is relocated, not eliminated, and the net is still two contexts and three errors fewer per case. Timing within 1%; release gate PASS at 012ccaa8 with witnesses recorded and controls firing. Gate: fmt, clippy, 2789 passed / 0 failed / 56 ignored.",
+      "next": "the input scalar's length read needs a public-width scalar type: CT-EC-PUBLIC-WIDTH-SCALAR"
+    },
+    {
+      "id": "CT-EC-PUBLIC-WIDTH-SCALAR",
+      "area": "CT",
+      "item": "The ladder input scalar's length read needs a public-width scalar type",
+      "status": "DONE",
+      "evidence": "Named by CT-EC-SCALAR-BLIND (d8e90df09): four add_fixed_width bounds-check contexts per case read the input scalar's normalising-copy length. The read is relocated, not eliminated, because the input scalar is still normalised before blinding, so its storage geometry remains a value property.",
+      "next": "SPLIT: the storage invariant is established by source (the input scalar is zero-extended to group_top + 2 on the ladder path, values unchanged), but the compiled information-flow obligation is NOT established. ctgrind reports 11/29/12 before and after because it taints magnitude limbs and not the stored-length word, so the reads this change removes are invisible to it. Reopen closed only when the harness taints the length word and the pre-fix control shows the removed reads."
+    },
+    {
+      "id": "CT-EC-LADDER-POST-TRIM",
+      "area": "CT",
+      "item": "The one canonicalising trim in ladder_post is secret for ECDH's shared x",
+      "status": "DONE",
+      "evidence": "Named by CT-EC-NONLADDER (12669e4cf): the single canonicalising trim left in ladder_post remains value-dependent for ECDH's secret shared x, although the P-384/P-521 ladder_post otherwise stores intermediates fixed-width and takes only the published x/y through a normalising store.",
+      "next": "make the shared-x storage/export fixed-width without a value-dependent trim, or record the authorised-boundary argument; re-measure ECDH with the scalar and shared x tainted"
+    },
+    {
+      "id": "CT-DER-PRIVKEY-LENGTH",
+      "area": "CT",
+      "item": "DER private-key integer encoding derives its length from the value",
+      "status": "CLOSED",
+      "evidence": "MEASURED 2026-12-04 at staging@4deccc14c (ctgrind binary sha256 678b50d9a12d4addc28f7c868469a08af58bf62d30c16a7e8b88207754cd48f3): 747 errors / 69 contexts, negative control 748/70. The top item is REFUTED AS LOCATED: src/asn1_dsa.rs:240 ossl_encode_der_integer is called only by ossl_encode_der_dsa_sig, itself reached only by i2d_DSA_SIG (src/dsa/sign.rs:391) and i2d_ECDSA_SIG (src/ec/asn1.rs:465) with public r/s. The real private-key read is the ASN.1 item path i2d_PrivateKey -> old_priv_encode -> i2d_RSAPrivateKey/i2d_DSAPrivateKey, whose CBIGNUM fields go through bn_i2c (src/asn1/x_bignum.rs:129-161, BN_num_bits :143/:55/:160, BN_bn2bin :157); first frames include limbs::bit_len, bn_i2c, bn_num_bytes, bignum::to_bytes, BN_bn2bin, ASN1_object_size/put_length/i2d_ex_primitive/item_ex_i2d and no frame at ossl_encode_der_integer. EC already writes the scalar at EC_GROUP_order_bits (src/ec/key.rs:1793-1805). DISPOSITION DECLASSIFICATION_BOUNDARY: the DER content length is the minimal encoding of the function's own output, the exported key; padding to a public width is non-minimal DER that is not byte-identical and that the authority's c2i_ibuf rejects as illegal padding, and bn_i2c has no modulus/order context. No production change; authority x_bignum.c::bn_i2c is identical. Residual NOT_RUN: BN_bn2binpad's internal padding count on the EC path. Evidence evidence/ct-der-privkey/. Survey forensics/ct-survey/LENGTH-READ-SURVEY.md.",
+      "next": "none; the read is inherent to minimal DER of the exported key and cannot be removed without breaking byte-identity/compatibility. Follow-up if wanted: measure the EC BN_bn2binpad padding count."
+    },
+    {
+      "id": "CT-DH-LENGTH-READ",
+      "area": "CT",
+      "item": "DH shared-secret and exponent paths not traced to an export",
+      "status": "OPEN",
+      "evidence": "Weakest part of the length-read survey: the DH private exponent and shared secret are BIGNUMs, the secret is exported at modulus width and the exponent goes through the constant-time ladder, but no exhaustive trace of the DH_compute_key/DH_generate_key export paths was done. CONFIRMED-BY-READING, not measured.",
+      "next": "ctgrind on DH_compute_key and DH_generate_key with the private exponent tainted; classify any length read as public geometry or secret-derived."
+    },
+    {
+      "id": "CT-HPKE-LENGTH-READ",
+      "area": "CT",
+      "item": "HPKE key schedule not traced for length-dependent exports",
+      "status": "CLOSED",
+      "evidence": "MEASURED 2026-12-04 at staging@435f88932 plus the test additions (debug test profile, ctgrind; binary sha256 57297f69d65a55f2337913b14ac756983b1b03ae8a48e234b0eb1c9a04ae6f6e). OSSL_HPKE_encap/decap traced through hpke_do_middle (src/hpke/mod.rs:2118-2376), hpke_labeled_extract/expand (:738-920), provider/ec_kem.rs:923-1282 and ecdh_ossl.rs:262-283. THE HPKE KEY SCHEDULE IS CLEAN: all KDF lengths (nh, nk, nn, caller secretlen) are public; the only key-schedule contexts are the two #[cfg(test)] SecretArray::drop nonzero counts (src/runtime/secret.rs:436), absent in release. decap with the recipient private scalar tainted: 4110 errors / 122 contexts; encap with the sender ikme seed tainted (encap never reads the recipient private key): 4878 / 172; section 16 canary 1 error / 1 context. Secret-derived sinks are inherited ECDH and already open: ladder scalar BN_num_bits (src/ec/mult.rs:520), P-256 ladder-post normalisation (src/ec/smpl.rs:2875-2899), blinding add_fixed_width length checks -> CT-EC-PUBLIC-WIDTH-SCALAR / CT-EC-LADDER-POST-TRIM, whose prescribed fix is a public-width scalar type, not an HPKE-local _fixed substitution. eckey_check BN_div(priv, order) (provider/ec_kem.rs:80-104) is the authority's validation boundary (public accept/reject); DeriveKeyPair BN_cmp rejection (:838) is inherent. point2oct padding / BN_bn2bin reads in encap are the returned enc (authorised output). No production change. Authority differential OpenSSL 3.6.4 byte-identical (hpke_p256_encap_decap_agrees_between_the_two_roles; evidence/ct-hpke-length-read/authority.out). Key-schedule timing smoke flat: medians 94.1/94.3/93.0 us for shared-secret patterns 00/ff/55 (not dudect). Gate: fmt, clippy -D warnings, 2797 passed / 0 failed / 57 ignored. Survey forensics/ct-survey/LENGTH-READ-SURVEY.md finding 6.",
+      "next": "none for HPKE; the inherited ECDH reads are tracked by CT-EC-PUBLIC-WIDTH-SCALAR and CT-EC-LADDER-POST-TRIM"
+    },
+    {
+      "id": "CT-LENGTH-TAINT-INSTRUMENT",
+      "area": "CT",
+      "item": "ctgrind does not taint the BigNum stored-length word",
+      "status": "DONE",
+      "evidence": "A length derived by control flow in normalise comes out defined, so pad_to, memmove sizes and BN_num_bits are invisible: the length-read class is under-counted by construction and a real fix can move the count by zero. Recorded in forensics/ct-survey/LENGTH-READ-SURVEY.md.",
+      "next": "Mark the stored-length word secret with the same mark_secret used on limbs, in the shared harness. Control: the pre-fix build of b73caaff2 must report the reads that commit removed; if it does not, the taint is not reaching them. Then re-measure P-384 k*G/sign/ECDH and decide whether CT-EC-PUBLIC-WIDTH-SCALAR is measured or only argued."
+    },
+    {
+      "id": "CT-IMPLICIT-FLOW-INSTRUMENT",
+      "area": "CT",
+      "item": "ctgrind cannot see a length produced by control flow (implicit flow), even with the BigNum stored-length word tainted",
+      "status": "DONE",
+      "evidence": "DONE as-recorded (a documented instrument limitation, not a measured discharge and not a constant-time result). Length-word taint reaches a length read from tainted data, not a length produced by control flow. The P-521 nonce is the worked example: after the mask the stored length was a function of the nonce with no tainted value flowing into it, so CTGRIND_TAINT=length reports 13/32/13 contexts before and after and cannot distinguish a real implicit-flow fix from no change. Therefore a count bounds explicit flows only; an implicit-flow fix needs a structural argument plus behavioural equivalence (as EC-NONCE-LENGTH-CHANNEL did with PFP-11 byte identity), and the Minerva-class leaks are implicit by nature and will not appear as context counts. This does not assert the absence of implicit flows. Survey forensics/ct-survey/LENGTH-READ-SURVEY.md, second instrument-limitation section. BUILT 2026-12-05 (staging@4db7f07cc plus working-tree change; receipt forensics/ct-implicit-flow/TRIPWIRE.md, registry src/bn/implicit_flow.sites.whitelist): a test-only tripwire now enumerates the sources structurally without taint analysis. Measured callers of bignum::store (when the destination carries BN_FLG_SECURE or BN_FLG_CONSTTIME), bignum::store_consttime (the constant-time store, unconditionally) and ec::smpl::store_coordinate_owned (when the coordinate is CONSTTIME) across RSA-1024 CRT sign/decrypt, P-256 ECDSA sign, P-256 ECDH, the pinned courts/phase17 DSA key, the SM2 Annex A vector and ffdhe2048 DH agreement: 16 distinct normalise-on-secret sites, 3 deliberate boundaries and 13 untraced latent sources; RSA CRT/decrypt and DH agreement recorded zero. The trim's own branch is visible to ctgrind while a downstream length read is not, so normalise-on-secret events are a lower bound on the implicit-flow class; the width of any leak is not measured. Gate: fmt, clippy -D warnings, full library suite (floor updated separately); docs_consistency exit 0.",
+      "next": "none as a record; source enumeration and the 13 open sources are CT-IMPLICIT-FLOW-SOURCES, and any future implicit-flow fix still needs behavioural equivalence (PFP-11 byte identity), not a length-taint context count."
+    },
+    {
+      "id": "CT-IMPLICIT-FLOW-SOURCES",
+      "area": "CT",
+      "item": "Normalising stores on secret-marked values: 11 sites recorded (16 -> 14 -> 11), all classified; mont.rs:1347 reclassified INERT on a public operand after the SM2 ECDH case; 0 channels remain",
+      "status": "DONE",
+      "evidence": "Traced 2026-12-05 on staging@d4657af2d plus the working-tree change; receipt forensics/ct-implicit-flow/TRIPWIRE.md, registry src/bn/implicit_flow.sites.whitelist. Built on the earlier probe (16 sources: 13 internal + 3 boundaries) and the earlier 14-site trace. This batch added one fixed-width plain-field product (BarrettCtx::mul_mod_fixed) and one fixed-width inverse (inv_mod_fixed), reused at the P-256 ladder_pre/ladder_post, the plain field inverse and DSA's blinding-factor inverse. The representative operations now record 11 sites, all classified in SITES.whitelist. FIXED EARLIER (2, no longer reached): src/bn/arith.rs:805 mod_add_reduced_ct -- the generic ossl_ec_GFp_simple_ladder_step and _ladder_post now call mod_add_reduced_ct_fixed (store_consttime_fixed) for all nine modular adds, so the SM2/E CDH ladder coordinates no longer normalise there; src/bn/mont.rs:1925 -- ossl_ec_GFp_mont_field_inv (the mont method field_inv used by ladder_post) now publishes through bn_mod_exp_mont_consttime_fixed_top (store_consttime_fixed), so SM2's nonce-derived inverse length is public geometry. Also removed the DSA nonce path at arith.rs:142 by replacing dsa_sign_setup's two BN_add calls with add_fixed_width(l/k, q, q_words+2). INERT (7, reached only from ossl_ec_GFp_simple_ladder_pre on the public base point -- peer public key for ECDH, generator for SM2 -- plus fresh BN_priv_rand_range blinding, never the private key or nonce): arith.rs:142 (BN_add, DSA path removed), :178 (BN_sub), :204 (BN_uadd), :295 (BN_usub), :1474 (BN_lshift), bignum.rs:1781 (BN_bin2bn inside BN_priv_rand_range_ex), mont.rs:1155 (BN_to_montgomery/field_encode on the fresh random y/z). CHANNEL UNRESOLVED (1, ledger stays OPEN): mont.rs:1347 (BN_mod_mul_montgomery) in SM2's mont ladder_step/ladder_post, read by the next mont field op; removing it needs mod_mul_montgomery_fixed_width with the group's mont context, which the generic step lacks (SM2 admission to the fixed-width Montgomery workspace). FIXED THIS BATCH (3): arith.rs:469 (BN_mul) and :649 (BN_nnmod) via field_mul in the P-256 ladder_pre/ladder_post now take mod_mul_fixed_width (BarrettCtx::mul_mod_fixed: k-limb padded operands, k x k fixed_mul, fixed 2k-limb Barrett reduction); arith.rs:1296 (mod_inverse_impl const-time store) is no longer reached because the plain field inverse and DSA's blinding-factor inverse take mod_inverse_fixed_width (a fixed-window w=4 exponentiation to the public exponent m-2, every schedule index public). None of the 11 trimmed on this input. Gate: cargo fmt --all -- --check exit 0; cargo clippy --all-targets -- -D warnings exit 0; cargo test --lib -- --test-threads=4 2809 passed / 0 failed / 56 ignored (floor 2808; +1 new barrett test). Byte identity against the authority: distribution DSO rebuilt by forensics/tools/build_phase2.sh (phase2 ABI courts all pass). PFP-11 10/10 groups PASS, 0 mismatches (ecdsa_p384/p521, ecdsa_p384/p521_ex, ed25519, mul_p384/p521, ecdh_p384/p521, x25519). RT-EC differential 2419/2419 observations, 0 residuals. PFP-2 P-256: 256/256 self-signatures, cross-verify 256/256 each direction, public keys byte-identical, mul-g and mul-p 4096/4096 points identical. pfp5_diff 161/161 lines byte-identical. Memory: before the full test available 29 GiB, cap min(4g, available-8g)=4g, court 4g/4g, cgroup oom/oom_kill 0. SM2 ADMISSION ATTEMPT 2026-12-05 (staging HEAD 5318f39b8 plus working tree; receipt forensics/ct-implicit-flow/TRIPWIRE.md): added ec::sm2::admits at BOTH gates -- src/ec/mult.rs (fixed step) and src/ec/smpl.rs group_is_admitted_mont (fixed post/decode). ec::sm2::tests::the_standard_sm2_group_is_admitted PASS; SM2 Annex A pinned-nonce byte identity and the internal sign/verify round trip PASS (sm2::sign::tests 6/6). The tripwire count DOES NOT DROP: stays 11 because bn/mont.rs:1347 is still reached by the generic ossl_ec_GFp_simple_ladder_pre and/or ossl_ec_GFp_simple_point_get_affine_coordinates (mont field_mul/field_sqr), which admission does not replace; the earlier step/post attribution is refuted and the site is NOT reclassified INERT to reach a count. Gate: fmt exit 0; clippy -D warnings exit 0; cargo test --lib 2810 passed / 0 failed / 56 ignored. DSO cand libcrypto sha256 a6d21fec; pfp5_diff 161/161 IDENTICAL; phase-2 ABI courts 12/12 pass; PFP-11 10/10 groups PASS, 0 mismatches. SM2 ECDH CLOSURE 2026-12-05 (staging@8d134e916 plus working tree; receipt forensics/ct-implicit-flow/TRIPWIRE.md, registry SITES.whitelist): added an sm2-ecdh case to src/bn/implicit_flow.rs -- two freshly generated NID_sm2 EC_KEYs, each side derives the shared secret from the other's public point via ECDH_compute_key, and both results are asserted equal. The fixture still records 11 distinct sites, all whitelisted, with NO new site; src/bn/mont.rs:1347 is recorded [no-trim, shared] sm2-ecdh,sm2-sign. Operand witness: both chains reach 1347 only through the generic mont field_sqr/field_mul in ossl_ec_GFp_simple_ladder_pre, whose operands are the input point (the peer public key for ECDH, the generator for signing) and the public curve constant, never the private scalar. The secret-scalar result comes from the admitted fixed step and fixed mont post; ossl_ec_GFp_mont_ladder_post sets r.z_is_one=1 (src/ec/smpl.rs:3286), so EC_POINT_get_affine_coordinates takes the BN_is_one fast path and fixed decode and does not call field_mul on the shared-secret coordinate. The sole CHANNEL is therefore reclassified INERT on a public operand and 0 channels remain, so CT-IMPLICIT-FLOW-SOURCES closes DONE. CLOSURE SCOPE: the source lower bound across the operations this fixture exercises (RSA-1024 CRT sign/decrypt, P-256 ECDSA sign, P-256 ECDH, DSA sign, SM2 sign, SM2 ECDH, ffdhe2048 DH agreement); it is not a statement about all callers and it measures no width. Gate: cargo fmt --all -- --check exit 0; cargo clippy --all-targets -- -D warnings exit 0; cargo test --lib -- --test-threads=4 2810 passed / 0 failed / 56 ignored.",
+      "next": "none as a record. This closure is a source-context lower bound across the fixture's operations, not a proof about every caller and not a width measurement. Any future implicit-flow fix still needs behavioural equivalence (PFP-11 byte identity), not a length-taint context count. Reopen if a new representative operation reaches a site not classified INERT/BOUNDARY, or if the 1347 operand witness is invalidated by a change to ladder_pre, the mont fixed post/decode, or ECDH affine export."
+    },
+    {
+      "id": "SPLIT-EXTERN-UNVERIFIED",
+      "area": "RUNTIME",
+      "item": "crypto_abi extern declarations are checked against their definitions at compile time",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-04 at staging@cae515a2d (working tree: src/crypto_abi.rs + this ledger). src/crypto_abi.rs now carries 28 `const _` coercion items (two per symbol: the extern declaration and the `crate::runtime::mem` definition) covering all 14 declared memory-ABI symbols (CRYPTO_malloc, CRYPTO_zalloc, CRYPTO_calloc, CRYPTO_malloc_array, CRYPTO_realloc, CRYPTO_clear_realloc, CRYPTO_realloc_array, CRYPTO_free, CRYPTO_clear_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_strndup, CRYPTO_memcmp, OPENSSL_cleanse). Each item assigns to one explicit `unsafe extern \"C\" fn(...) -> ...` type, so a drift in arity, argument type, return type or ABI is a compile error bound to the exact source identity, not UB at a call. The deliberate-failure proof changed the declared `CRYPTO_malloc` first argument usize -> u32 and `cargo check --lib` failed with `error[E0308]: mismatched types` at src/crypto_abi.rs:175: expected fn pointer `unsafe extern \"C\" fn(usize, _, _) -> _`, found fn item `unsafe extern \"C\" fn(u32, _, _) -> _ {crypto_abi::CRYPTO_malloc}`; reverted. Positive gate: all three configurations `cargo check --lib` exit 0 (default, `--cfg ossl_rs_artifact_crypto`, `--cfg ossl_rs_artifact_ssl`); `cargo fmt --all -- --check` clean; `cargo clippy --all-targets -- -D warnings` clean; `cargo test --lib -- --test-threads=4` 2800 passed / 0 failed / 56 ignored (floor 2800, no new ignores); release rebuild + relink, default libssl.so.3 defined dynsyms 608 = 608, defined-symbol diff 0 lines; Phase-2 courts 11/11. Court: host available 8 GiB, reused the running 4 GiB-capped openssl-rs-court under the section 24.4 reuse clause (deviation: cap = min(4g, available - 8g) = 0, below the 2g floor, so no new court; the debug test build used CARGO_PROFILE_TEST_DEBUG=0 and both it and the release build ran with memory.events oom 0 / oom_kill 0; cgroup memory.peak 4294967296 B is the historical high-water mark at the cap and is read-only in the container, memory.current before the test was 422137856 B). NOT covered: a declaration whose definition is not in this crate (it would be resolved only by the linker from another artifact, so there is no definition-side coercion); C symbol version/visibility (e.g. `@@OPENSSL_3.0.0`) and the external libcrypto implementation; and C type widths beyond Rust's `c_int`/`usize` on the target ABI. The `#[no_mangle]` name itself is not re-checked by the const (the definition is named by path), so renaming the definition surfaces as an unresolved path, which also fails to compile rather than being silently missed.",
+      "next": "none for the in-crate set; if a crypto_abi declaration is ever added with a definition outside this crate, add an explicit bridge (a wrapper definition is preferred over a bare linker assumption)."
+    },
+    {
+      "id": "EC-NONCE-LENGTH-CHANNEL",
+      "area": "CT",
+      "item": "Internal ECDSA nonce is normalised, leaking its top-limb length on P-521",
+      "status": "DONE",
+      "evidence": "CLOSED 2026-12-04 at 0c48b5203 (src/bn/bignum.rs, src/ec/ecdsa_ossl.rs, src/ec/mult.rs). ossl_bn_mask_bits_fixed_top now visits the whole public mask width ceil(n/64) (9 limbs for P-521, 5/7 for P-256/P-384) in a fixed loop and stores through store_consttime_fixed, so the stored length is public geometry instead of the 8-or-9 count the normalising mask produced; the setup guard uses bn_num_bits_consttime rather than BN_num_bits. The evidence is structural (fixed-width pre-mask mask plus fixed-top store) plus PFP-11 byte identity (10 groups, 0 mismatches: P-521 ECDSA 48, caller-supplied nonce 48, k*G 16, ECDH 65). It is NOT a ctgrind delta: CTGRIND_TAINT=length reports 13/32/13 contexts before and after on P-521, because the derived length is an implicit flow that ctgrind cannot see. Gate: fmt, clippy, 2804 passed / 0 failed / 56 ignored. Survey forensics/ct-survey/LENGTH-READ-SURVEY.md, second instrument-limitation section.",
+      "next": "none; the instrument limitation is recorded as CT-IMPLICIT-FLOW-INSTRUMENT."
+    },
+    {
+      "id": "CT-RSA-BLINDING-INVERT",
+      "area": "CT",
+      "item": "RSA blinding unblinding multiplied the secret-derived product through a value-dependent normalise",
+      "status": "DONE",
+      "evidence": "Fixed 2026-12-04 at staging@416ccd04c plus this change (receipt forensics/ct-rsa-blinding/README.md 'Fixed state'). BN_BLINDING_invert_ex's Montgomery arm called BN_mod_mul_montgomery, whose store -> limbs::normalise pops trailing zero limbs in a while v.last()==0 loop. New bn_mod_mul_montgomery_fixed_top (src/bn/mont.rs) reuses the existing fixed_mont_mul fixed-top multiply (SecretBuf scratch) and stores through store_consttime_fixed, so no limb value reaches a control-flow decision. Pre-fix DSO 0d5bdb7e vs post-fix DSO e52f6893, same harness ct_rsa.c and fixture: crt_blind 5->4, crt_dec_blind 2->1, crt_exp_blind 5->4; blind-off crt/crt_dec/crt_exp unchanged 4/1/4; all outputs e6333307e55a0325. Removed top frame is BN_mod_mul_montgomery; post-fix equals the blind-off baseline. Negative control: the preserved pre-fix DSO re-run still reports 5/2/5. pfp5_diff 161/161 lines and RSA 8/8 identical to OpenSSL 3.6.4. fmt/clippy clean, 2804 passed / 0 failed / 56 ignored. Recorded divergence: the result keeps the modulus' public limb count (fixed-top) rather than trimming like the authority's bn_correct_top_consttime; a literal branchless trim was measured first and gave crt_blind 10 contexts because the computed secret length reached BN_bn2binpad, so the leak was relocated rather than eliminated. ct_release_gate.py was not modified; no witness rebind. Repeated-operation follow-up 2026-12-04 (measured NEGATIVE, not a fix): new ct_rsa.c mode crt_blind_repeat runs 8 private operations on one RSA object (same BN_BLINDING), so BN_BLINDING_update runs 7 times (callgrind: update 7, convert 8, invert 8). At DSO 92d6d2543d2d753cbfa0c17bd8bf1877ad2cd1fd110ebc48803451a5a71b315a (HEAD 1136a2e8c plus harness/test), crt_blind and crt_blind_repeat both report 4 contexts with identical top frames and offsets; no context appears on BN_BLINDING_update or BN_BLINDING_convert_ex. The update/convert multiply operands are the DRBG-drawn blinding factor a/ai and the defined message, not the tainted key material, so the fixture's taint set does not reach them. No source change was made. Single-op word e6333307e55a0325 preserved; 2805 passed / 0 failed / 56 ignored; pfp5_diff 161/161, RSA 8/8. Regression test repeated_operations_on_one_blinded_key_match_a_fresh_blinding_each_time pins shared-context byte identity against fresh blinding per operation.",
+      "next": "none for this site; the repeated-op run shows no update/convert context under this taint set (a negative result, not a discharge), so those multiplies remain unclassified against a secret-derived operand. The noncrt residue is now classified in CT-RSA-NONCRT-BLIND-RESIDUE (forensics/ct-residue-ranking/RANKING.md): all current blind-only contexts match-authority-variable-time. Correction 2026-12-05: that verdict string is superseded by the repaired authority harness; RANKING.md A.5 now reads authority-variable-on-the-same-secret-derived-top; same-function counterpart not observed, and the old matches-authority-variable-time was source-only; see forensics/ct-authority-harness/AUDIT.md. statistical timing (dudect) is NOT_RUN, and gate re-binding is a separate human-reviewed step. 2026-12-05 blinding-factor taint request BLOCKED: the RSA-installed BN_BLINDING a/ai are not reachable from the external ct_rsa.c harness (no get0/set0 exported; RNG interposition inert per evidence/frc3/RECEIPT.md:370-378; direct BN_BLINDING_new yields a different factor), so no run was taken and update/convert remain unclassified against a secret-derived factor. See forensics/ct-rsa-blinding/README.md 'Blinding factor taint'. 2026-12-05 IN-CRATE RESULT (unblocked, not a fix): src/bn/blinding.rs's test-only factor_pair lets rsa::ossl::tests::ctgrind_rsa_blinding_factor and ctgrind_rsa_blinding_factor_repeated mark the installed BN_BLINDING's own a/ai limbs and run a CRT sign then decrypt (repeated: 4 ops, re-tainted each time). memcheck --error-limit=no reports 22 contexts / 1833 errors (sign+decrypt) and 13 contexts / 3668 errors (repeated). FINDING: BN_BLINDING_update's factor squaring stores through BN_mod_mul_montgomery -> bignum::store -> limbs::normalise, a value-dependent top-limb branch (src/bn/blinding.rs:727,736; src/bn/mont.rs:1288; src/bn/bignum.rs:752; src/bn/limbs.rs:41); it appears in 1/1 measurement update block and 3/3 repeated update blocks. BN_BLINDING_convert_ex appears in 0 contexts. Negative control ctgrind_rsa_blinding_factor_branch_control fires (1 context / 32 errors). Recorded in forensics/ct-rsa-blinding/README.md 'Blinding factor taint, in-crate'; the update leak is NOT fixed in this batch. **Update-site attempt 2026-12-05 (NOT DONE, relocated not eliminated):** `BN_BLINDING_update`'s two squares (`src/bn/blinding.rs:727,736`) were repointed to `bn_mod_mul_montgomery_fixed_top` (reduced residues, public modulus width, same `c_int` 0/1, fresh `TempBn` outputs so no aliasing; value unchanged). Measured, same harness and binary: `ctgrind_rsa_blinding_factor` **22 -> 22 contexts** (errors 1833 -> 1829), `_repeated` **13 -> 13** (3668 -> 3660), control **1 context / 32 errors still fires**. `BN_BLINDING_update` leaves every stack, but one `normalise -> store -> BN_mod_mul_montgomery` context relocates to `BN_BLINDING_convert_ex` (`src/bn/blinding.rs:831`) and `limbs::normalise` remains a top frame (4 and 3 contexts), so this is not a discharge. Gates: fmt exit 0, clippy `-D warnings` exit 0, **2813 passed / 0 failed / 56 ignored**. Remaining: the convert-site normalising multiply on the fixed-width factor; `pfp5_diff` NOT_RUN (DSO not rebuilt). **Convert-site closure 2026-12-05:** `BN_BLINDING_convert_ex`’s Montgomery multiply (`src/bn/blinding.rs:840`) now calls `bn_mod_mul_montgomery_fixed_top(n, n, (*bp).a, (*bp).m_ctx)`; the destination aliases the input, which the helper contract permits, and the helper derives the modulus width itself (no width fix-up, as at invert/update). The now-unused `BN_mod_mul_montgomery` import was removed. Same binary/harness/fixture: `ctgrind_rsa_blinding_factor` **22 -> 21 contexts (1829 -> 1827 errors)**, `_repeated` **13 -> 12 (3660 -> 3656)**, control **1 / 32 still fires**; `limbs::normalise` top frames 4 -> 3 and 3 -> 2, with `BN_BLINDING_convert_ex`, `BN_mod_mul_montgomery` and `bn_mod_mul_montgomery_fixed_top` in **0** contexts and no new frame, so **no relocation**. DSO rebuilt by `build_phase2.sh` (libcrypto sha256 `9434e81f1579d96475c3fc9ddfd6d50a4380aafc8e52f76ae45c08c620c9c190`); phase-2 ABI courts **11/11**; `pfp5_diff` **161/161** identical, RSA 8/8, DH 2. Gates: fmt exit 0, clippy `-D warnings` exit 0, **2813 passed / 0 failed / 56 ignored**. Memory: available 24-25 GiB, cap 4g; both courts 4294967296 B, oom/oom_kill 0. The blinding-path normalising-store residue is closed; dudect remains NOT_RUN and this is not statistical timing evidence."
+    },
+    {
+      "id": "CT-GATE-BLINDING-MATRIX",
+      "area": "CT",
+      "item": "The release gate matrix does not enable blinding, so the fixed unblinding site is outside gate coverage",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-04 (evidence evidence/release-0.0.59/gate-blinding/; control forensics/tools/ct_blinding_gate_control.py). forensics/tools/ct_release_gate.py now has mandatory rsa-crt-blind / rsa-crt-dec-blind entries wired to the existing ct_rsa.c modes crt_blind / crt_dec_blind (blinding on, same taint set), under a distinct rsa_blind profile; REQUIRED_ENTRIES cannot shrink past them. Pre-append at libcrypto a83bc089… / libssl 5aa91bf6…: the two entries appeared UNCLASSIFIED with exactly 4 and 1 contexts, the 40 baseline witness-bound contexts unchanged (0 added / 0 removed), and no BN_mod_mul_montgomery / limbs::normalise top frame. Five witnesses (3 BN_bn2binpad + 2 rsa_ossl_mod_exp; 3+1 for crt_blind, 1 for crt_dec_blind) were appended, insertions only. Post-append gate PASS exit 0: 0 entry carrier / 0 recombination / 0 unclassified; controls unchanged (cmpcmp silent, cmpnaive FIRED, length PASS, recomb SILENT, canary FIRED). Control: a separate invocation against the preserved pre-fix DSO 0d5bdb7e… reports crt_blind 5 / crt_dec_blind 2, each with exactly one extra BN_mod_mul_montgomery top frame; with every other context witnessed, the gate classifier leaves that context UNCLASSIFIED (the exit-3 class), so the new entries fire. It is a separate control, not a second-DSO requirement of a normal PASS.",
+      "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) plus courts/phase18/timing/ct_rsa.c modes crt_blind / crt_dec_blind.",
+      "next": "none; the control depends on the preserved pre-fix DSO 0d5bdb7e... (or its committed raw logs) and is not invoked by a normal gate run"
+    },
+    {
+      "id": "CT-GATE-NONCRT-BLIND-MATRIX",
+      "area": "CT",
+      "item": "The release gate does not cover the non-CRT blinded RSA path, whose contexts are not the export class and cannot be witnessed",
+      "status": "DONE",
+      "evidence": "2026-12-05 at staging@91e849722 (HEAD). Added mandatory rsa-noncrt-blind to forensics/tools/ct_release_gate.py, wired to the existing ct_rsa.c noncrt_blind mode (taint d, blinding on) under the rsa_blind profile; REQUIRED_ENTRIES is now 13. Rebuilt the distribution DSO at this HEAD with build_phase2.sh: libcrypto 9434e81f1579d96475c3fc9ddfd6d50a4380aafc8e52f76ae45c08c620c9c190, libssl df103ab3f1b5513b332972a9161ac59fd8d40c835479ebad2662e278be95c8a8, canary 290f39c273fb55c3b012d8e455a00e666e48435f8f640068be01323356ee13ef; phase-2 ABI courts 11/11. Pre-append gate exit 3 (UNCLASSIFIED). The 17 existing entries/controls all have identical context sets to the a83bc089 PASS baseline (0 added / 0 removed / 0 changed); the candidate rows are UNCLASSIFIED only because witnesses are DSO-digest bound and none binds to 9434e81f. The premise that noncrt_blind has 11 all-BN_bn2binpad contexts is false at this candidate: 11 contexts = 3 BN_bn2binpad (export class), 1 bn_mod_mul_montgomery_fixed_top (unblinding wrapper, unattributed), 1 fixed_mont_mul (CARRIER: src/bn/mont.rs:1075 branches on the secret-derived operand length; CARRIER_RE matches mont_mul), and 6 memmove (top in valgrind vgpreload, outside both measured images, so unwitnessable). No witness was appended: a carrier is fatal and never offered to a Witness, the six memmove tops cannot be normalised into a measured image, and the fixed_top symbol is not in the rsa_blind registry. Relaxing CARRIER_RE to pass would weaken the detector. The 13-entry matrix therefore cannot PASS at 9434e81f until the fixed_mont_mul branch and the memmove-visible path are addressed. Evidence evidence/release-0.0.59/gate-noncrt-blind/ (pre-append-report.json, delta-before-append.txt, contexts-rsa-noncrt-blind.txt, control-output.txt, dso-digest.txt). CLOSED 2026-12-05 (source-side): fixed_mont_mul now takes an explicit public width and uses width-defined operands directly through &a[..width] with no pad_to on that path; RSA non-CRT private encrypt/decrypt store the built-in BN_mod_exp_mont result width-defined at creation via bn_mod_exp_mont_fixed_top_secret (store_consttime_fixed_secret); BN_BLINDING_create_param stores a/ai width-defined (fixed-top modexp + store_consttime_fixed inverse) and converts them with to_montgomery_fixed_width_store. At DSO cdf26521a07ad1646d0e1dc97ac1448677c22a8241fe34606ebc2cf58f7834e5 the ct_rsa.c noncrt_blind run reports 3 contexts, all BN_bn2binpad (export class), down from 11 (3 bn2binpad + 1 fixed_top + 1 fixed_mont_mul carrier + 6 memmove); no fixed_mont_mul, no bn_mod_mul_montgomery_fixed_top, no memmove, and no residual at bignum.rs:864/grow_cleansed (removed, not relocated). In-crate control fires (1/32); measure/repeat 21/1827 and 12/3656 (CRT path, unchanged). Full suite 2813 passed/0 failed/56 ignored; pfp5_diff 161/161 identical (RSA 8, DH 2); phase-2 ABI 11/11; fmt/clippy clean. The release-gate matrix entry/witness for rsa-noncrt-blind was deliberately NOT added in this batch; the gate matrix still does not list the path, so adding/rebinding it is the remaining human-reviewed step. **CLOSED 2026-12-05:** adjudicated from source (`evidence/release-0.0.60/gate-noncrt-blind/ADJUDICATION.md`): the non-CRT result is stored at the public modulus limb width (src/rsa/ossl.rs:1197 -> src/bn/mont.rs:1708/1718 -> src/bn/mont.rs:1861-1867 `md.len()` -> src/bn/bignum.rs:859-882/928), so the `BN_bn2binpad` length/bounds sites (src/bn/bignum.rs:1807-1815,2020) become defined; the 3 survivors at 0x16ff59/0x16ff86/0x16ffa4 are value-dependent. Witness table re-bound for `cdf26521` (42 = 39 + 3 canary; six superseded recorded in `witnesses-superseded.json`, not deleted). Gate **PASS exit 0**, identity `f9e1809ce7e51a07`, 13/13 entries, 0 carrier / 0 recombination / 0 unclassified; controls PASS/FIRED/PASS/SILENT/FIRED. Supersedes the 2026-12-05 STOP, which refused a different (false) identity.",
+      "scope": "Release gate matrix (forensics/tools/ct_release_gate.py) and the non-CRT blinded RSA entry path (ct_rsa.c noncrt_blind; src/bn/mont.rs fixed_mont_mul / bn_mod_mul_montgomery_fixed_top; src/bn/blinding.rs BN_BLINDING_invert_ex).",
+      "next": "Decide whether fixed_mont_mul's operand-length branch is removed from the non-CRT unblinding path (pad before the precondition check) or explicitly adjudicated with evidence, and whether the six memmove-top contexts are eliminated at source or handled by a gate capability that symbolises valgrind interceptor frames (not by a witness). Re-binding the 9434e81f witnesses for the other entries is a separate human-reviewed step. dudect remains NOT_RUN. 2026-12-05: caller-side width slicing ruled out as unsound on this path - the BN_BLINDING_invert_ex operands are normalised, so d.len() is the secret-derived top; a &d[..width] slice would read past the Vec length into unproven spare capacity. Zero-above-top holds only for fixed-width storage (store_consttime_fixed/grow_cleansed, zero_extend_storage). Smallest sound design is producer-side width-defined storage; see forensics/ct-rsa-blinding/WIDTH-SLICE-FINDING-2026-12-05.md. No source or gate change in this batch; the fixed_mont_mul carrier and six memmove contexts remain. 2026-12-05 CLOSURE (measurement): the fixed_mont_mul carrier and six memmove contexts are gone at DSO cdf26521 (noncrt_blind: 3 BN_bn2binpad contexts; control fires), so the source-side blocker is closed. The matrix entry itself is still not added (explicit scope), so the human-reviewed witness append/rebind and dudect remain. **CLOSED 2026-12-05:** adjudicated from source (`evidence/release-0.0.60/gate-noncrt-blind/ADJUDICATION.md`): the non-CRT result is stored at the public modulus limb width (src/rsa/ossl.rs:1197 -> src/bn/mont.rs:1708/1718 -> src/bn/mont.rs:1861-1867 `md.len()` -> src/bn/bignum.rs:859-882/928), so the `BN_bn2binpad` length/bounds sites (src/bn/bignum.rs:1807-1815,2020) become defined; the 3 survivors at 0x16ff59/0x16ff86/0x16ffa4 are value-dependent. Witness table re-bound for `cdf26521` (42 = 39 + 3 canary; six superseded recorded in `witnesses-superseded.json`, not deleted). Gate **PASS exit 0**, identity `f9e1809ce7e51a07`, 13/13 entries, 0 carrier / 0 recombination / 0 unclassified; controls PASS/FIRED/PASS/SILENT/FIRED. Supersedes the 2026-12-05 STOP, which refused a different (false) identity. **REMAINING 2026-12-05:** dudect and physical timing `NOT_RUN`; surviving contexts are classified residue, not certified clean; the six superseded records are identified by class/count because the previous DSO is not retained for per-offset mapping."
+    },
+    {
+      "id": "CT-RSA-NONCRT-BLIND-RESIDUE",
+      "area": "CT",
+      "item": "Non-CRT RSA blinding residue classified against the authority",
+      "status": "DONE",
+      "evidence": "2026-12-04 at staging@0657c142f (ranking forensics/ct-residue-ranking/RANKING.md; raw logs forensics/ct-rsa-blinding/raw/noncrt.cur.log, noncrt_blind.cur.log). Same driver ct_rsa.c and fixture rsa2048.der against candidate DSO a83bc089…: noncrt 9 contexts (all BN_bn2binpad), noncrt_blind 11 (8 blind-path + 3 shared BN_bn2binpad); the blind-only 8 are bn_mod_mul_montgomery_fixed_top (1), fixed_mont_mul (1) and memmove (6), all observing the secret-derived operand top/length. The recorded 9->23 / 14 extra is pre-fix DSO 0d5bdb7e… only; fix 1136a2e8c removed 12 of the 14 net extras (current net +2). Verdict for all 8 blind-only contexts: matches-authority-variable-time, on pinned OpenSSL 3.6.4 source: BN_mod_exp_mont branches on secret exponent bits (crypto/bn/bn_exp.c:414,434); BN_BLINDING_invert_ex masks on n->dmax/r->top/ntop (crypto/bn/bn_blind.c:178-190); bn_mul_mont_fixed_top branches on a->top/b->top (crypto/bn/bn_mont.c:44,56). The authority binary differential is NOT_RUN and unusable: ct_rsa.c's bn_mirror (pad[8]) read top=0 on the authority (crate top=32), so mark_secret was a no-op and the 0-context run proves nothing. The pre-fix BN_mod_mul_montgomery normalise context was the only secret-dependent-without-authority counterpart and is already removed at 1136a2e8c. Authority binary repair 2026-12-05 (CT-AUTHORITY-TAINT-HARNESS): noncrt 2 / noncrt_blind 3 contexts; the binary shows the authority variable-time at bn_correct_top/bn2binpad but no same-function counterpart at BN_BLINDING_invert_ex/bn_mul_mont_fixed_top, and BN_FLG_CONSTTIME (rsa_ossl.c:404) selects BN_mod_exp_mont_consttime rather than the exponent-window path. RANKING A.4/A.5 narrows the verdict accordingly.",
+      "next": "none for the classification; dudect/statistical timing is NOT_RUN; the layout-independent authority harness now exists (CT-AUTHORITY-TAINT-HARNESS) and narrows the authority counterpart (RANKING A.4/A.5); rebinding ct_release_gate.py to a83bc089… is a separate human-reviewed step"
+    },
+    {
+      "id": "CT-AUTHORITY-TAINT-HARNESS",
+      "area": "CT",
+      "item": "The authority-side ctgrind harness marks nothing secret, so every authority taint result from it is void",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-05. courts/phase18/timing/ct_rsa.c now detects the BIGNUM header at run time: a two-limb probe locates the limb pointer (authority d_off=0/top_off=8/dmax_off=12; crate d_off=8/top_off=16), verifies the pointer is mapped and dereferences to the probe limbs, caches the result and prints ctrsa.bn_layout=...; there is no compile-time switch. Hard failure: ct_fail() aborts when detection finds no layout, when top<=0 for a non-zero BN_num_bits, when the limb pointer is NULL for a non-zero value, or when taint was requested but zero limbs were marked. Exercised: a test-only copy with an unmatchable probe prints ctrsa.FATAL: layout detection failed ... and exits 134. Positive control: new cmpnaive/cmpcmp modes; on the pinned authority binary 611e511d... cmpnaive fires (4096 errors / 1 context) and cmpcmp is silent (0/0). Authority re-runs (raw/auth.noncrt.repaired.log, auth.noncrt_blind.repaired.log): noncrt 0->2 contexts (bn_correct_top called by BN_mod_exp_mont_consttime; bn2binpad), noncrt_blind 0->3 (bn_correct_top + bn2binpad x2). The crate stays 9/11 with the repaired driver (raw/noncrt.repaired.log, noncrt_blind.repaired.log). RANKING.md A.4/A.5 corrected: rsa_ossl_private_encrypt sets BN_FLG_CONSTTIME, so BN_mod_exp_mont_consttime runs, not the variable-time exponent window; no authority context appears at bn_exp.c:414/434, BN_BLINDING_invert_ex or bn_mul_mont_fixed_top. The authority is variable-time on the result top at bn_correct_top/bn2binpad, so the crate's 8 blind-only frames are narrowed to authority-variable-on-the-same-secret-derived-top with no same-function counterpart observed. Receipt forensics/ct-authority-harness/README.md. forensics/tools/ct_release_gate.py and all gate witnesses were not modified.",
+      "scope": "courts/phase18/timing/ct_rsa.c taint setup; any receipt citing an authority ctgrind context count.",
+      "next": "none; dudect/statistical timing is NOT_RUN, and the authority binary cannot observe top-metadata branches under this limb-contents taint model."
+    },
+    {
+      "id": "CT-AUTHORITY-LAYOUT-PROBE-SOUNDNESS",
+      "area": "CT",
+      "item": "The repaired authority taint harness decides a BIGNUM header by mincore-probing a candidate pointer, which is not a sound object-validity test",
+      "status": "OPEN",
+      "evidence": "forensics/ct-authority-harness/AUDIT.md section 4. detect_bn_layout accepts a header word when it looks like a pointer, mincore reports its pages mapped, and the first two limbs equal the probe. mincore proves a page is mapped, not that the address is a live BN_ULONG[2] object: it ignores protection (a PROT_NONE page reports mapped) and object extent, so a false-positive header word could pass and the dereference could fault or read a foreign object. For the two audited layouts the candidate words are the real d, the crate Vec capacity (a small integer, rejected) and the authority's packed top|dmax (misaligned, rejected), so the empirical detection is correct; it is not proven sound and must not be claimed as a general oracle.",
+      "next": "Replace runtime probing with per-implementation adapters compiled against verified layout information (the authority's pinned bn_local.h, the crate's BigNum), each selecting fixed offsets and carrying a mandatory positive control that exercises the BIGNUM marking path, not only cmpnaive. Blocking for any claim that treats the current probe as a layout oracle."
+    },
+    {
+      "id": "CT-SYMMETRIC-TABLE-AUDIT",
+      "area": "CT",
+      "item": "Secret-dependent table indices, branches and loop bounds in the symmetric primitives (source audit, not a measurement)",
+      "status": "DONE",
+      "evidence": "2026-12-04 source audit at staging@ad62e369b; evidence forensics/ct-symmetric-audit/AUDIT.md. Every audited primitive is classified with file:line evidence: AES product path is the fixslice bitslice / AES-NI with a computed S-box and no T-tables (src/aes/portable.rs:99-146,1303-1310; src/aes.rs:246-256,388-398); GHASH is a fixed 128-iteration masked multiply / pclmul, no last4/rem_4bit (src/modes/gcm.rs:153-160,174-188); Poly1305 is u64 limbs with masked reduce/select (src/mac/poly1305.rs:194-251,280-285); ChaCha20 and scrypt Salsa20 are fixed ARX (src/chacha.rs:101-121; src/provider/kdf.rs:7576-7622); SHA-1/2/3 index only public round constants by public counters (src/digest/sha1.rs:67-96; src/digest/sha2.rs:247-248,413-416; src/digest/sha3.rs:99,109,138-180); HMAC/HKDF have no table; RSA PKCS#1 v1.5/OAEP/PSS and DSA/EC padding index no secret table (src/rsa/mod.rs:1843-1981). No secret-indexed access on the default path; no fix required, so no separate OPEN item is opened. The table AES in src/aes/reference.rs is cfg(test) only (src/aes.rs:39-45) and the table AES in forensics/authorities/src/openssl-3.6.4/crypto/aes/aes_core.c:706 is the pinned C authority corpus, not the product path. memcheck/ctgrind reports branches, not address patterns, so this class is invisible to it; dudect is NOT_RUN. Out of scope and recorded: DES/RC2/Blowfish/CAST/SEED in src/cipher_tables.rs are table-based legacy ciphers and are not claimed constant-time.",
+      "next": "none for the audited primitives; a separate batch may classify the legacy DES/RC2/Blowfish/CAST/SEED tables in src/cipher_tables.rs, and a dudect-style timing measurement remains NOT_RUN."
+    },
+    {
+      "id": "CT-PQC-CONTROL-FLOW-AUDIT",
+      "area": "CT",
+      "item": "PQC (ML-KEM/ML-DSA/SLH-DSA) secret-dependent control-flow source audit",
+      "status": "DONE",
+      "evidence": "forensics/ct-pqc-audit/AUDIT.md; ML-KEM decap CT select (key.rs:633-640); ML-DSA rejection predicate CT with inherent attempt-count leak (sign.rs:501-590); SLH-DSA rand public (dsa.rs:163-176); no non-CT rejection comparison, no secret-indexed sample, no divergence; docs_consistency exit 0",
+      "next": "none"
+    },
+    {
+      "id": "FLAKE-DH-ENCODING",
+      "area": "TEST",
+      "item": "A DH mutation test compared an unpadded shared secret to a padded one and failed about 1 run in 256",
+      "status": "DONE",
+      "evidence": "Found 2026-12-05 when it failed once during the EVP leaf batch. mutating_the_exponent_after_set0_key_cannot_change_the_resolved_schedule (src/dh/key.rs:1834) generated a random peer key and compared DH_compute_key output, which strips a leading zero per RFC 5246, against a BN_bn2binpad expectation, which does not. When the peer's top byte was 0x00 (~1/256) the assertion at :1905 failed. Not a product defect: zero-stripping is correct and documented. Fixed by computing with DH_compute_key_padded so both sides are padded. Verified 2000/2000 isolated and 200/200 parallel runs with 0 failures (about 7-8 leading-zero peers exercised), full suite 2814 passed / 0 failed / 56 ignored.",
+      "scope": "src/dh/key.rs test only; no product change."
+    },
+    {
+      "id": "SSL-ABI-SIGNATURE-PARITY",
+      "area": "RT",
+      "item": "The SSL artifact compiles crypto_abi declarations without the definition-binding coercions, so cross-artifact signature agreement is unchecked there",
+      "status": "OPEN",
+      "evidence": "Introduced 2026-12-05 when the 131 definition-side const _ coercions in src/crypto_abi.rs were gated to not(ossl_rs_artifact_ssl). The gate is necessary: an ungated coercion names the definition, so compiling the declarations also compiles every definition module into the SSL artifact -- the boundary pulled in what it keeps out. The cost is that the default and crypto configurations still check declaration<->definition binding, while the SSL configuration checks only that the declaration parses. Closing this needs a cross-artifact check: either a generated signature manifest compared between the two builds, or per-symbol type witnesses emitted by both configurations and diffed. Until then no claim of compiler-verified signature agreement exists for the split SSL artifact. 2026-12-05: forensics/tools/abi_signature_manifest.py now extracts both sides from source without a compiler: 233 agree, 1 disagree, 29 unresolved (macro-generated ERR_*/BIO_* re-exports). The single disagreement is EVP_PKEY_get0_EC_KEY, whose declaration returns *const c_void while its definition returns *const EcKey -- the deliberate erasure that avoided improper_ctypes. Because the two const _ coercions use different written types, that pair does not cross-check the symbol at all; each side is checked only against its own type. Pointer-compatible but not compiler-proven. Treat that as the concrete sub-obligation: either make the definition return *const c_void and cast at the sole caller, or add an explicit witness. The item stays OPEN: source-text parity is not compiled-layout or calling-convention parity. 2026-12-06: abi_signature_manifest.py reports 286 agree / 3 disagree / 29 unresolved; the two additional disagreements are EC_KEY_get0_group and EC_GROUP_get_curve_name, recorded in TYPED-RESTORATION §12 and tracked by RT-ABI-PARITY-EC-ERASURE.",
+      "scope": "src/crypto_abi.rs gating; forensics/tools; the two-configuration build."
+    },
+    {
+      "id": "SSL-EXECUTES-HMAC-DIGEST",
+      "area": "RT",
+      "item": "libssl executes HMAC and SHA-256 on handshake secrets itself, so gate evidence measured libcrypto's copy, not the code that ran",
+      "status": "DONE",
+      "evidence": "Found 2026-12-05 in forensics/rt-split/STATEFUL-PLAN.md. Of 277 ssl -> stateful references, 9 are COMPUTE: mac::hmac::HMAC and the HMAC path (4 refs) used by TLS1.2 P_hash in t1_enc.rs and TLS1.3 HKDF in tls13_enc.rs, both secret-reachable every handshake; digest::sha2::SHA256 (3 refs) on the session ticket at issuance/resumption; srp::srp_vfy::SRP_create_verifier_BN_ex (1 ref, secret when SRP is configured); and one test-only RFC-layout pin. Because the SSL artifact compiles these modules, libssl runs its own copy. The source is identical, so behaviour should match, but the CT gate measured the libcrypto copy and therefore does not describe by identity the code that executed on handshake secrets. Closing needs either routing these through exported EVP/MAC entry points, or an artifact-bound measurement of the SSL copy. Plan 2026-12-05 in forensics/rt-split/COMPUTE-ROUTING-PLAN.md: TLS1.2 PRF -> EVP_KDF \"TLS1-PRF\", extract -> \"HKDF\" EXTRACT_ONLY, label expand -> \"TLS13-KDF\", Finished/binder -> EVP_MAC \"HMAC\", ticket -> EVP_Q_digest. Provider rows already exist; the entry points are not yet declared in crypto_abi. Five batches, about -120..-180 lines in src/ssl plus 60..90 in crypto_abi. Blockers recorded: provider activation then gates handshakes, the caller SecretArray scrub is dropped and HMAC key cleansing must be verified, and the TLS13-KDF data/context naming must be exact or secrets silently differ. **Batch 2 (TLS1.2 PRF) ROUTED 2026-12-05 (working tree, not frozen/committed):** `tls12_prf` now routes through `EVP_KDF_fetch(NULL, TLS1-PRF, NULL)` plus `EVP_KDF_CTX_new`/`EVP_KDF_derive`/`EVP_KDF_CTX_free`/`EVP_KDF_free`, with `digest` (`SHA256`/`SHA384`), `secret`, and the already-concatenated `label` then `seed` (the local 255-byte bound is retained). The leaf `EvpKdf`/`EvpKdfCtx` and the `EVP_KDF_*`/`OSSL_PARAM_construct_*` declarations already exist in `crypto_abi`/`evp_leaf`, so there is no new export and no `ssl -> evp` edge. The fetch uses the default library context and default properties (the reduced `tls12_prf` signature carries no libctx/propq), so a connection on a bare custom libctx without a default provider would now fail the PRF where the direct call succeeded; the default provider is proven present on the handshake path by the 106 TLS1.2 tests and the authentic interop, and this consequence is recorded rather than papered over. `p_hash` and its `HMAC`/`SecretArray`/`EVP_MD_get_size` imports are retained behind `#[cfg(test)]` as the dual-run reference. `tls12_prf_matches_local_p_hash` proves byte identity to the local P_hash for SHA-256/384 at lengths {1,12,48,hash_len,2*hash_len,128} over the master-secret, key-expansion and Finished seed shapes; the NIST key-expansion vector still matches. Semantics conserved: hash selection SHA-256/384, label-then-seed order and the 255 bound, `A(1)=HMAC(secret,seed)`, `block=HMAC(secret,A(i) then seed)`, `A(i+1)=HMAC(secret,A(i))`, final block truncated. Provider `tls1_prf_ctx_derive` rejects keylen/seedlen 0, which no caller passes (outputs 48, 40 or 72, and 12; seeds 64, 64 and 32). Secret lifecycle: the provider P_hash cleanses its `A(i)` bounce buffer and the HMAC provider `CRYPTO_clear_free`s its key, so no buffer the local path scrubbed is left unscrubbed. Gates: 2818 passed / 0 failed / 56 ignored (the floor plus the new dual-run test); fmt/clippy -D warnings clean; `RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib` exit 0 with pre-existing dead-code warnings only. End-to-end: rebuilt pair libcrypto `49119f66...` / libssl `edd0be68...`, installed into `court/curl-hybrid/install`; `hybrid_probe.sh` 3/3 PASS with `ssl_verify=0` and control exit 35 / 0 bytes; an authentic `-tls1_2` client run against the distribution peer negotiated TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 with extended master secret (curl exit 0, HTTP 200, ssl_verify=0, 2788 bytes). `split_owner_deps.py` regenerated: `ssl -> STATEFUL` is 235 edges before and after -- the production COMPUTE refs drop 7 to 4 (the three `t1_enc.rs` `mac::hmac::HMAC` sites move behind `#[cfg(test)]`, but the occurrence scanner still counts those retained lines), leaving HKDF (`tls13_enc.rs`, 3 mac refs), the server-side ticket `SHA256` (`statem_srvr.rs:4519`) and the SRP verifier (`tls_srp.rs:398`). **Still OPEN:** Finished/binder HMAC (sites 8-9), HKDF (`src/ssl/tls13_enc.rs`), the server ticket mirror and SRP; no CT matrix row and no frozen candidate yet. **Batch 3 (TLS 1.3 HKDF) ROUTED 2026-12-05 (working tree, not frozen/committed):** `hkdf_extract` now fetches the `HKDF` KDF with `mode=EXTRACT_ONLY` (`digest`, `key`=IKM, `salt`) and `hkdf_expand_label` fetches the `TLS13-KDF` KDF with `mode=EXPAND_ONLY` (`digest`, `key`=secret, `prefix=tls13 `, `label`, `data`=context; the provider names its context parameter `data`), freeing ctx and kdf on every exit. The direct `hkdf_extract`, `hkdf_expand`, `encode_hkdf_label` and `hkdf_expand_label` bodies are `#[cfg(test)]` (`hkdf_extract_local`, `hkdf_expand_label_local`); `derive_secret` validates then calls the routed label expand. The direct encoder's guards are retained (u16 output length, u8 `tls13 `||label and context lengths, 255-block bound) and an unknown digest is refused rather than mapped. `provider_hkdf_matches_the_direct_reference` proves byte identity for SHA-256 and SHA-384: extract with non-empty and empty salt; expand-label at 1, hash_len, 2*hash_len and 255*hash_len; derive-secret. No new export and no `ssl -> evp` edge. Gates: 2819 passed / 0 failed / 56 ignored (floor + 1 new test); fmt/clippy `-D warnings` clean; `RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib` exit 0 (pre-existing dead-code warnings only); 96 TLS1.3 tests pass. End-to-end: rebuilt pair libcrypto `ad730854...` / libssl `0e5be3cf...`, installed into `court/curl-hybrid/install`; `hybrid_probe.sh` 3/3 PASS with `ssl_verify=0` and control exit 35 / 0 bytes. `split_owner_deps.py` regenerated: `ssl -> STATEFUL` 235 before and after (the scanner still counts the retained cfg(test) HMAC lines); `--check` exit 0. **Still OPEN:** Finished/binder HMAC (sites 8-9), the server-side ticket `SHA256` (`statem_srvr.rs:4517`) and SRP (`tls_srp.rs:398`) still execute libssl's copies; no CT matrix row and no frozen candidate yet. **Batch 4 (Finished/binder HMAC) ROUTED 2026-12-05 (working tree, not frozen/committed):** `tls13_psk_do_binder` and `tls13_finished_mac` now compute `HMAC(finished_key, transcript_hash)` through `EVP_MAC_fetch(NULL,\"HMAC\",NULL)` plus `EVP_MAC_CTX_new`/`EVP_MAC_init` (param `digest` = `SHA256`/`SHA384`)/`EVP_MAC_update`/`EVP_MAC_final`, freeing the ctx and fetched method on every path (including the `EVP_MAC_CTX_new` failure arm). Output length is the digest size in both sites (binder `binder.len()==hashsize`; Finished returns `hash_len`, and `evp_hmac` rejects any other `outl`); key/data order is unchanged (key=finished_key, data=transcript hash) and the binder's full-length constant-time compare is untouched. `crate::mac::hmac::HMAC` is now `#[cfg(test)]`-only in `tls13_enc.rs`, retained as the dual-run reference. Secret lifecycle: the provider HMAC copies the key into its own context and `CRYPTO_clear_free`s it on free (`provider/mac.rs` `hmac_free`), and the caller's `SecretArray` `finsecret`/`finishedkey` still cleanses on drop, so no buffer the direct path scrubbed is left unscrubbed (the failure-path cleanse test still passes). `provider_hmac_matches_the_direct_reference` proves byte identity for SHA-256 and SHA-384 over key=hash_len and data lengths {0,1,hash_len-1,hash_len,hash_len+1,4*hash_len}. Gates: **2820 passed / 0 failed / 56 ignored** (floor + the new dual-run test); `fmt --check` and `clippy --all-targets -D warnings` clean; `RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib` exit 0 (pre-existing dead-code warnings only); 97 `tls13` tests pass. End-to-end: rebuilt pair libcrypto `45425801...` / libssl `1e76645e...`, installed into `court/curl-hybrid/install`; `hybrid_probe.sh` 3/3 PASS with `ssl_verify=0` and control exit 35 / 0 bytes. `split_owner_deps.py` regenerated: `ssl -> STATEFUL` 235 before and after (the scanner still counts the retained cfg(test) HMAC import), production COMPUTE refs 4 -> 2 (binder + Finished gone; the server ticket `SHA256` at `statem_srvr.rs:4517` and SRP at `tls_srp.rs:398` remain), `--check` exit 0. **Still OPEN:** the server-side ticket `SHA256` (`statem_srvr.rs:4517`) and SRP (`tls_srp.rs:398`) still execute libssl's copies; no CT matrix row and no frozen candidate yet. **SOURCE-LEVEL CLOSURE 2026-12-05:** the last two COMPUTE sites are routed. `bd20cd278` routes the server session-ticket digest (`statem_srvr.rs`) through `EVP_Digest`; `68349282e` routes the SRP verifier through the crypto-ABI `SRP_create_verifier_BN_ex`. With the earlier batches, no libssl source site now executes HMAC, SHA-256/384, HKDF or PRF locally; the source-level COMPUTE set is zero. This closes the item at SOURCE LEVEL only: the emitted libssl artifact still carries local copies of `HMAC`, `SHA256`, `SHA384` and `SRP_create_verifier_BN_ex` (verified by `nm` on `artifacts/phase2/install/lib/libssl.a`: four `T` definitions), so gate evidence still does not by identity describe the code the split artifact runs. That artifact-level residual is tracked by SSL-EXECUTES-HMAC-DIGEST-ARTIFACT until the binary split removes those object files; it is not a reopened source defect.",
+      "scope": "src/ssl t1_enc.rs, tls13_enc.rs, ssl_lib.rs; the CT gate's HMAC/digest coverage.",
+      "next": "source-level done; artifact-level residual tracked by SSL-EXECUTES-HMAC-DIGEST-ARTIFACT"
+    },
+    {
+      "id": "SSL-EXECUTES-HMAC-DIGEST-ARTIFACT",
+      "area": "RT",
+      "item": "The emitted libssl artifact still contains local HMAC/digest/SRP definitions, so artifact-bound gate evidence does not describe the source-level routed path until the binary split removes them",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-05 alongside the source-level closure of SSL-EXECUTES-HMAC-DIGEST (commits bd20cd278 and 68349282e). Although no libssl source site computes HMAC/digest/HKDF/PRF directly, the single-crate build emits those definitions into libssl because the source modules are compiled into that artifact. Verified by nm on artifacts/phase2/install/lib/libssl.a: 0000000000000000 T HMAC, T SHA256, T SHA384 and T SRP_create_verifier_BN_ex (four local definitions); libssl.so.3 does not export them dynamically, consistent with local copies. Until the binary split stops compiling those modules into libssl, any CT or functional gate that measures the emitted libssl artifact is measuring these local copies, not the libcrypto entry points the source now calls. Closing requires the split to exclude the definitions (verified by nm showing the symbols absent from the libssl artifact) or an artifact-bound measurement of the remaining copies.",
+      "scope": "artifacts/phase2/install/lib/libssl.a and libssl.so.3; the shadow HMAC/digest/SRP code compiled into libssl; CT/differential gate identity.",
+      "next": "binary split removes the definitions from the libssl artifact; re-run nm and the CT/differential gates against the split artifact"
+    },
+    {
+      "id": "RT-RUNTIME-STATE-WITNESSES",
+      "area": "RT",
+      "item": "Emitted state duplication is not effective duplication: each of the 58 duplicated state classes needs a runtime witness before it is called a live cross-DSO defect",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-05 by forensics/rt-split/RUNTIME-WITNESS.md after BINARY-STATE-INVENTORY.md claimed 58 duplicated single-owner objects. The error queue is emitted twice but is one shared per-thread object at runtime: (E_C, E_C, E_S, E_S), and ERR_get_state() through either handle returns the same pointer. The mechanism is explicit, not accidental -- runtime::dso_shared::err_state_ptr resolves libcrypto's exported ERR_get_state when allocator().is_shared(). So the inventory's 'invisible to the other' claim is withdrawn for the error queue and stands only for the classes not yet witnessed. CLASS WITNESSED 2026-12-05: allocator hooks, forensics/rt-split/ALLOCATOR-WITNESS.md, on the same verified digests (libcrypto 605ae6c2..., libssl a281a757...). The hook objects MALLOC_FN/REALLOC_FN/FREE_FN are split storage: after a recording allocator is installed through libcrypto's exported CRYPTO_set_mem_functions, only libcrypto's slots change (MALLOC_FN==w_malloc, FREE_FN==w_free) while libssl's remain NULL. But the effective funnel is shared: libssl's LOCAL CRYPTO_malloc(0x3d8f10)/CRYPTO_free(0x3d8e30) fired the recorder installed in libcrypto, and a cross-DSO alloc(libcrypto)->free(libssl-local) also routed to the one table (mem.rs:284-294,337-340,520-529 route via dso_shared::shared_crypto_*). Cross-free under the shipped libc defaults succeeded both directions. allocator().is_shared() is true in this configuration (ERR cross-visibility inference). Verdict: shared (safe under this build), conditional on is_shared() -- sibling libcrypto present with non-interposed CRYPTO_malloc/realloc/free and no reentrant LOCAL fallback; if routing resolved LOCAL with a custom allocator installed in libcrypto, a cross-DSO block would be a real defect. The inventory's cross-allocator-defect prediction is therefore not realised for the allocator. CLASS WITNESSED 2026-12-05: OBJ/NID, forensics/rt-split/OBJ-WITNESS.md, on the same verified digests (libcrypto 605ae6c2..., libssl a281a757...). After OBJ_create(\"1.3.6.1.4.1.99999.1\",...) through libcrypto returned NID 1501, libcrypto's OBJ_txt2nid returned 1501 but libssl's LOCAL OBJ_txt2nid (st_value 0x361640, reached via dladdr(SSL_new)->dli_fbase) returned NID_undef (0); the built-in 1.2.840.113549.1.1.11=668 and commonName=13 resolved through both copies. Verdict: split. The local OBJ path does not route through dso_shared: disassembly of libssl LOCAL OBJ_txt2nid (0x361640) shows calls to local OBJ_txt2obj (0x3616e0) and OBJ_obj2nid (0x360560); LOCAL OBJ_create (0x35f4b0) calls local runtime::obj::{db_insert,parse_oid_text,static_data_to_nid,added_data_to_nid} and OBJ_ln2nid/OBJ_sn2nid; none of the 19 dso_shared FUNC symbols resolves OBJ/NID. Consumer-visible consequence: an application OID registered through libcrypto is NID_undef inside libssl's handshake/OBJ lookups. REMAINING classes still need their own digest-bound witness with recorded offsets: init/STOPPED, thread events, RNG/DRBG, provider store. INTERPOSITION WITNESSED 2026-12-05 (forensics/rt-split/INTERPOSITION-WITNESS.md, same digests libcrypto 605ae6c2... / libssl a281a757...). An LD_PRELOAD shim exporting CRYPTO_malloc/CRYPTO_realloc/CRYPTO_free/OPENSSL_cleanse and forwarding via dlsym(RTLD_NEXT,...) (rtl_next_missing=0) was entered for consumer calls and libssl SSL_CTX_new but bypassed by libcrypto BN_new/EVP_MD_CTX_new and by libssl LOCAL CRYPTO_malloc (0x3d8f10). Under it dlsym(RTLD_DEFAULT,CRYPTO_*) != dlsym(libcrypto_handle,CRYPTO_*) for all three (equal=0), so is_sibling_definition fails and allocator().is_shared() is false; BOTH witnessed classes flip from shared to split. Queue: a libssl-LOCAL raise 0x4000162e is read only by libssl (libcrypto ERR_peek_error sees 0; control sees 0x4000162e from both). Allocator: libssl LOCAL CRYPTO_malloc does not fire the recorder installed in libcrypto (0; control 1), and SSL_CTX_new routed 2327 allocations to libcrypto in control vs 48+9 under the shim. Verdict for both classes: conditional -- shared only while the exported allocator triple is NOT interposed; split under an LD_PRELOAD interposer. Consumer consequence tracked in RT-INTERPOSITION-SPLIT. CLASS WITNESSED 2026-12-05: RNG/DRBG, forensics/rt-split/RNG-WITNESS.md, on the CURRENT pair libcrypto 9d0a1a6c... / libssl 6a307d42... (libssl LOCAL RAND_get0_primary 0x2c49b0, public 0x2c4a10, private 0x2c49e0; libcrypto GLOBAL primary 0x30b9c0). RAND_get0_primary(NULL) was the SAME pointer through both copies (0x56480ccf4b00, stable) and the default libctx agreed (0x7f2081709e18), so the primary/seed is shared via the default-libctx bridge; RAND_get0_public(NULL)/RAND_get0_private(NULL) DIFFERED (public 0x56480cd22890 vs 0x56480cd245b0; private 0x56480cd25d80 vs 0x56480cd274a0), stable per path, because the secondary cache uses per-DSO thread-local storage (libssl LOCAL CRYPTO_THREAD_get_local_ex 0x520960) with no dso_shared bridge. Verdict: conditional (primary/seed shared; per-thread public/private secondaries split). Consumer consequence in RT-RNG-DRBG-SPLIT. CLASS WITNESSED 2026-12-05: provider store, forensics/rt-split/PROVIDER-WITNESS.md, on the CURRENT pair (libcrypto 9d0a1a6c..., libssl 6a307d42...). LOCAL offsets: libssl get_provider_store 0x388720, OSSL_PROVIDER_available 0x379e90, OSSL_PROVIDER_load 0x37a6f0, OSSL_PROVIDER_unload 0x37ad50, OSSL_LIB_CTX_get0_global_default 0x2c1c10; libcrypto get_provider_store 0x3cf730. get_provider_store(default) and get_provider_store(NULL) returned the SAME store pointer through libcrypto and libssl LOCAL (0x558c3ea5fb30), and OSSL_LIB_CTX_get0_global_default agreed (0x7fc0c8f09e18). OSSL_PROVIDER_load(NULL, legacy) through libcrypto made available(legacy) 1 through both copies; a second load through libssl LOCAL returned the SAME OSSL_PROVIDER pointer (0x558c3ea611b0); unloading through libcrypto made both report 0; a load through libssl LOCAL alone made both report 1. Disassembly: libssl LOCAL get_provider_store, OSSL_PROVIDER_available and load_ex call lib_ctx_get_data(ctx,1) (slot 1 = provider store), which calls OSSL_LIB_CTX_get_data and dso_shared::resolve_shared_symbol(OSSL_LIB_CTX_get_data). Verdict: shared -- one provider store across both DSOs via the dso_shared default-libctx bridge; no provider split. Consumer-visible: a provider loaded through libcrypto (e.g. legacy) is visible to and usable by libssl fetches/handshakes. REGISTRY_LOCK/REGISTRY_ONCE/PREDEFINED_PROVIDERS/EXPORTED_CIPHERS_INIT are still emitted twice but are not the store. **INIT/STOPPED now witnessed (2026-12-05, forensics/rt-split/INIT-THREAD-WITNESS.md)** on the current pair (libcrypto 9d0a1a6c.../libssl 6a307d42...): the bridged OPENSSL_init_ssl path writes only libcrypto's BASE_INITED/OPTSDONE (libssl stays 0) and both public inits refuse after cleanup, but libssl's LOCAL OPENSSL_init_crypto 0x3740f0 (reached by 33 internal call sites through GOT slot 0x8b2710) writes a private libssl state and returns 1 after cleanup -- verdict conditional, ledger RT-INIT-STATE-SPLIT. **THREAD EVENTS now witnessed (2026-12-05, same file)**: no dso_shared bridge; libcrypto and libssl each create their own GLOB_TEVENT_REG (0x...3390 vs 0x...3ad0, sk_num=1 each) and MASTER_KEY (2 vs 5) -- verdict split, ledger RT-THREAD-EVENT-SPLIT. All seven classes in BINARY-STATE-INVENTORY section 3 now have at least one runtime witness; the umbrella stays OPEN only because RNG's 15 module statics and direct OBJ_new_nid is now bridged together with OBJ_add_object (2026-12-05), so the only remaining unwitnessed sub-objects are the RNG statics. RT-INIT-STATE-SPLIT is now DONE: the exported OPENSSL_init_crypto and OPENSSL_cleanup are bridged through dso_shared (INIT-THREAD-WITNESS.md section 8), so after a real cleanup the libssl LOCAL init returns 0 and does not resurrect BASE_INITED.",
+      "scope": "forensics/rt-split/runtime-witness.c and one witness per state class; the two-DSO runtime pair."
+    },
+    {
+      "id": "RT-OBJ-NID-SPLIT",
+      "area": "RT",
+      "item": "An OID registered through libcrypto is NID_undef inside libssl, so handshake lookups miss application-registered OIDs",
+      "status": "DONE",
+      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/OBJ-WITNESS.md on libcrypto 605ae6c2 / libssl a281a757. OBJ_create(\"1.3.6.1.4.1.99999.1\") through libcrypto returns NID 1501; the same OID through libssl's LOCAL OBJ_txt2nid returns 0 (NID_undef), while built-in OIDs agree on both sides (668/668, commonName 13/13), so the control shows libssl's table works and merely lacks the runtime addition. Unlike ERR_*, the OBJ path has no dso_shared bridge: disassembly of the LOCAL OBJ_create/OBJ_txt2nid shows calls only to local obj helpers, and none of the 19 dso_shared FUNC symbols is an OBJ resolver. Consumer-visible consequence: an application that registers a custom OID through the exported OBJ_create can have it resolve to NID_undef inside a handshake (certificate extension or policy handling). This is a live duplication defect, the first witnessed one; the error queue and allocator were shown to be shared, this is not. **FIXED 2026-12-05 (working tree, not committed):** src/runtime/dso_shared.rs adds an OBJ/NID sibling bridge mirroring the error-queue bridge: OBJ_create/OBJ_txt2nid/OBJ_txt2obj/OBJ_sn2nid/OBJ_ln2nid/OBJ_nid2obj/OBJ_obj2nid/OBJ_nid2sn/OBJ_nid2ln route to libcrypto's exported copy only when allocator().is_shared() and the LazySymbol resolves to a non-local address (p == local falls back to the local body, so libcrypto's own definition stays local and there is no recursion); the standalone/interposed path still runs locally. Rebuilt pair libcrypto 9d0a1a6c... / libssl 6a307d42..., libssl LOCAL offsets OBJ_create 0x171620 / OBJ_txt2nid 0x173ed0. Re-run of forensics/rt-split/obj-witness.c: OBJ_create(\"1.3.6.1.4.1.99999.1\") via libcrypto returns NID 1501; OBJ_txt2nid via libcrypto = 1501 and via libssl LOCAL = 1501; controls 1.2.840.113549.1.1.11 = 668/668 and commonName = 13/13; VERDICT: shared. See OBJ-WITNESS.md §7. Gates: cargo check --lib ok; 2817 passed / 0 failed / 56 ignored; fmt clean; clippy -D warnings clean; RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib exit 0 (9 dead-code warnings). Residual closed 2026-12-05: OBJ_new_nid AND OBJ_add_object are now bridged together through the same shared_obj gate (registration follows the same registry and counter as allocation), because bridging the allocator alone would split the allocate/register pair. Rebuilt pair libcrypto ade00437... / libssl 6e7dc2ac...; extended obj-witness.c: OBJ_new_nid via libcrypto = 1502, via libssl LOCAL = 1503 (successor), shared counter. Phase-2 ABI courts 11/11. No residual for this item (see OBJ-WITNESS.md section 7).",
+      "scope": "src/runtime/obj.rs, the libssl OBJ/NID path, and any consumer that calls OBJ_create before a handshake.",
+      "next": "none"
+    },
+    {
+      "id": "RT-INTERPOSITION-SPLIT",
+      "area": "RT",
+      "item": "An LD_PRELOAD CRYPTO_* allocator interposer flips the shared allocator and error queue to split, so libssl bypasses the consumer's installed allocator and cross-DSO frees can mismatch",
+      "status": "DONE",
+      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/INTERPOSITION-WITNESS.md on libcrypto 605ae6c2... / libssl a281a757..., digests re-verified; offsets CRYPTO_malloc 0x3d8f10, CRYPTO_free 0x3d8e30, MALLOC_FN 0x8bb408 (libssl LOCAL) and MALLOC_FN 0x902418 (libcrypto LOCAL). An LD_PRELOAD shim exporting CRYPTO_malloc/CRYPTO_realloc/CRYPTO_free/OPENSSL_cleanse, forwarding via dlsym(RTLD_NEXT,...), made dlsym(RTLD_DEFAULT,CRYPTO_*) != dlsym(libcrypto_handle,CRYPTO_*) (equal=0 for all three); dso_shared::is_sibling_definition therefore fails, allocator().is_shared() is false, and both classes split. Observed: a libssl-LOCAL raise 0x4000162e read only by libssl (libcrypto peek 0); libssl LOCAL CRYPTO_malloc did not fire the libcrypto-installed recorder (0 vs control 1); SSL_CTX_new routed 2327 allocations to the recorder in control vs 48+9 under the shim. Configuration: LD_PRELOAD allocator interposer present while a custom table is installed via CRYPTO_set_mem_functions (jemalloc wrapper or leak checker). Consumer consequence: allocations inside libssl bypass the consumer table (blind spot), and a cross-DSO allocate/free names two tables (invalid free unless the allocator is libc-free-compatible); the error queue also splits. No UB provoked: the recorder delegates to libc. **FIXED 2026-12-05:** `src/runtime/dso_shared.rs` now obtains the sibling handle by SONAME through `dlopen(libcrypto.so.3, RTLD_LAZY|RTLD_NOLOAD)` (a plain `RTLD_LAZY` handle is a non-authoritative fallback) and takes `dlsym` from that handle; sharing is defined as the handle resolving and the symbol being non-null. A `dladdr` same-object guard (anchored on a private function) keeps libcrypto's own definition local even when its `CRYPTO_malloc` reference is GOT-interposed; the first version without it recursed and hung under the shim. Rebuilt DSOs: libcrypto `47af1d79...`, libssl `4071cace...`; phase-2 ABI courts 11/11. Re-run on the new pair: control and shim both `triple all-sibling=1`; under the shim `c2` libssl LOCAL `CRYPTO_malloc` recorder fired 1 (was 0), `queue shared` 1 (was 0), `SSL_CTX_new` recorder 2327 (was 48+9); shim counters `malloc=10 realloc=0 free=1 cleanse=0 rtl_next_missing=0`. Standalone is detected by the absence of an authoritative handle plus the on-demand identity mismatch, and stays local. Gates: fmt exit 0, clippy `-D warnings` exit 0, **2817 passed / 0 failed / 56 ignored**, `RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib` exit 0. Evidence: `forensics/rt-split/INTERPOSITION-WITNESS.md` sections 1-10.",
+      "scope": "src/runtime/dso_shared.rs is_sibling_definition/sibling_allocator, src/runtime/mem.rs funnel, and any consumer that LD_PRELOADs an allocator wrapper.",
+      "next": "none"
+    },
+    {
+      "id": "RT-RNG-DRBG-SPLIT",
+      "area": "RT",
+      "item": "RNG/DRBG: the primary DRBG and seed are shared, but the per-thread public/private secondary DRBGs are split across the two DSOs",
+      "status": "DONE",
+      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/RNG-WITNESS.md on the CURRENT pair libcrypto 9d0a1a6c970bf5d5d0e4fbdaabce77a008ad40c440661aca5c80ed1836860dc6 / libssl 6a307d42e55d387682e9209c9f4a1f9bdfa61e20f5d4ffa9a654299b7eae2921. Offsets: libssl LOCAL RAND_get0_primary 0x2c49b0, RAND_get0_public 0x2c4a10, RAND_get0_private 0x2c49e0, RAND_status 0x2c5b70; libcrypto GLOBAL RAND_get0_primary 0x30b9c0. RAND_get0_primary(NULL) returned the SAME pointer via libcrypto and via libssl LOCAL (0x56480ccf4b00), stable on re-read; OSSL_LIB_CTX_get0_global_default agreed (0x7f2081709e18). The default libctx, slot-5 RAND_GLOBAL, primary EVP_RAND_CTX and seed source are therefore one shared object through the dso_shared shared_default_lib_ctx/shared_lib_ctx_get_data bridge. RAND_get0_public(NULL) returned DIFFERENT pointers (0x56480cd22890 vs 0x56480cd245b0) and RAND_get0_private(NULL) DIFFERENT (0x56480cd25d80 vs 0x56480cd274a0), each stable per path. The secondary cache uses libssl own CRYPTO_THREAD_get_local_ex (0x520960), whose master_key pthread key is a per-DSO static (src/runtime/threads_common.rs); it is not routed through dso_shared. RAND_add/RAND_seed via libcrypto returned 1 and RAND_status agreed through both. Verdict: conditional -- primary/seed shared (conditional on the default-libctx bridge being active), per-thread public/private secondary DRBGs split (unconditional in this build). Consumer-visible: RAND_get0_public/private name different objects per DSO, and RAND_bytes plus handshake randomness draw from two distinct per-thread DRBG states; both are children of the one shared primary, so seed provenance is shared and streams are not duplicate-seeded. The 15 emitted statics (RAND_INIT, RAND_INIT_RET, RAND_ENGINE_LOCK, RAND_METH_LOCK, DEFAULT_RAND_METH, OSSL_RAND_METH, rand::unix::SEEDED, provider::seeding::C_*) remain unwitnessed; a custom RAND_METHOD installed via libcrypto is the likely second split.",
+      "scope": "forensics/rt-split/rng-witness.c; src/rand/rand_lib.rs; src/runtime/threads_common.rs; RAND_bytes and handshake randomness.",
+      "next": "none (residual: 15 RNG module statics and a custom RAND_METHOD remain unwitnessed)"
+    },
+    {
+      "id": "RT-INIT-STATE-SPLIT",
+      "area": "RT",
+      "item": "Initialisation state is shared on the bridged OPENSSL_init_ssl path but a private libssl copy is written by the LOCAL OPENSSL_init_crypto, allowing a second init cycle after cleanup",
+      "status": "DONE",
+      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/INIT-THREAD-WITNESS.md on the CURRENT pair libcrypto 9d0a1a6c... / libssl 6a307d42... Offsets: libssl LOCAL OPENSSL_init_crypto 0x3740f0, OPENSSL_cleanup 0x373970, ASYNC_init_thread 0x3f3e00; libcrypto GLOBAL OPENSSL_init_crypto 0x3bb100, OPENSSL_cleanup 0x3ba980, ASYNC_init_thread 0x43ae10; statics libcrypto BASE_INITED 0x90b2fc / ASYNC_INITED 0x90b304 / STOPPED 0x90b334 / OPTSDONE 0x90b338, libssl 0x8c42ec / 0x8c42f4 / 0x8c4324 / 0x8c4328. The exported OPENSSL_init_ssl (libssl 0x339680) is bridged: it calls dso_shared::resolve_shared_symbol('OPENSSL_init_crypto') (0x1496c0) and the resolved pointer, so after OPENSSL_init_ssl only libcrypto moved (BASE_INITED=1, OPTSDONE=76) while libssl stayed BASE_INITED=0 / OPTSDONE=0. Calling libssl's LOCAL 0x3740f0 directly returned 1 and set only libssl (BASE_INITED=1, ASYNC_INITED=1, OPTSDONE=256). It has no direct call caller, but GOT slot 0x8b2710 resolves at load time to sbase+0x3740f0 and 33 libssl call sites use it (ASYNC_init_thread, ASN1_STRING_TABLE_get, EVP_get_cipherbyname_ex / EVP_get_digestbyname_ex, EVP_default_properties_is_fips_enabled, EVP_get1_default_properties, ossl_ctx_global_properties, ossl_engine_table_select, and the dso_shared fallback). A real OPENSSL_cleanup after init(OPENSSL_INIT_ASYNC=0x100) set libcrypto STOPPED=1 / BASE_INITED=0, and both public inits then returned 0; but after that cleanup the LOCAL body returned 1 and set libssl BASE_INITED=1 / ASYNC_INITED=1. No refcount: a second init returns 1 without changing BASE_INITED (RUN_ONCE). There is no cleanup bridge and libssl's LOCAL OPENSSL_cleanup has no callers, so double-cleanup is not reachable. Verdict conditional: one state for the bridged OPENSSL_init_ssl/ERR path (conditional on resolve_shared_symbol finding libcrypto's own definition; absent standalone/interposed, where init_crypto_impl falls back to the local body), and a second private libssl state written by the 33 direct local-init callers. Consumer consequence: the public single-init/single-cleanup contract holds, but a libssl-internal direct-init call after OPENSSL_cleanup starts a second init cycle outside the authority's terminal-cleanup guarantee, re-initialising libssl while shared runtime state has been torn down. No fix attempted.",
+      "scope": "src/runtime/init.rs, src/runtime/dso_shared.rs, the 33 libssl GOT-slot callers of OPENSSL_init_crypto; OPENSSL_init_ssl and post-OPENSSL_cleanup reuse.",
+      "next": "none (FIXED 2026-12-05 working tree: the exported OPENSSL_init_crypto and OPENSSL_cleanup in src/runtime/init.rs now delegate to dso_shared::openssl_init_crypto/openssl_cleanup, whose resolve_shared_symbol same-object guard keeps libcrypto's own copy local; the bodies moved to local_init_crypto/local_openssl_cleanup. Rebuilt pair libcrypto e9cfdd13.../libssl ad4b2831...; after a real OPENSSL_cleanup the libssl LOCAL init returns 0 and libssl BASE_INITED stays 0, while ssl-local-init before cleanup writes only libcrypto (BASE_INITED=1, ASYNC_INITED=1, OPTSDONE=256) and leaves libssl 0. Cleanup is bridged too, guarded by libcrypto's BASE_INITED gate and STOPPED swap, so no double release. Gates: 2817 passed / 0 failed / 56 ignored; fmt/clippy clean; RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib 0. Residual: none for init/STOPPED)"
+    },
+    {
+      "id": "RT-THREAD-EVENT-SPLIT",
+      "area": "RT",
+      "item": "The thread-event guard register is per-DSO, so registration/deregistration/thread-stop is not shared across the pair",
+      "status": "DONE",
+      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/INIT-THREAD-WITNESS.md on the CURRENT pair libcrypto 9d0a1a6c... / libssl 6a307d42... Offsets: libssl LOCAL ASYNC_init_thread 0x3f3e00, GLOB_TEVENT_REG 0x8c4650, MASTER_KEY 0x8c4630; libcrypto GLOBAL ASYNC_init_thread 0x43ae10, GLOB_TEVENT_REG 0x90b660, MASTER_KEY 0x90b640. Disassembly: libssl's ossl_init_thread_start (0x56adb0) and create_global_tevent_register (0x56b130) call only dso_shared::allocator (0x149c80); none calls resolve_shared_symbol, so thread_events has no dso_shared bridge. Runtime: after libcrypto ASYNC_init_thread(0,0), libcrypto GLOB_TEVENT_REG=0x55b3d8133390 (skhands 0x55b3d81333b0, sk_num=1, lock 0x55b3d81333f0) and libssl=NULL. After libssl LOCAL ASYNC_init_thread(0,0), libssl GLOB_TEVENT_REG=0x55b3d8133ad0 (skhands 0x55b3d8133af0, sk_num=1, lock 0x55b3d8133b30), libcrypto unchanged. MASTER_KEY libcrypto=2 vs libssl=5; MASTER_ONCE 2/2; MASTER_KEY_INIT 1/1. Verdict split (unconditional): two registers, two pthread keys, no bridge. Consumer consequence: ossl_init_thread_start/deregister, OPENSSL_thread_stop and ossl_ctx_thread_stop drain only the calling DSO's register/list; a handler registered through libcrypto is invisible to libssl and vice versa. Each DSO's pthread-key destructor still drains its own list at thread exit, so normal-exit handlers run; the split bites on cross-DSO stop/deregister (an explicit OPENSSL_thread_stop through libcrypto does not run libssl-registered handlers; a provider freed through libcrypto does not deregister libssl handlers). This is the threads-common/thread-events residue behind the per-thread secondary DRBG split.  **FIXED 2026-12-05 (working tree, not committed):** `thread_events` resolves libcrypto's project-internal `openssl_rs_thread_event_key`/`openssl_rs_thread_event_register` through `dso_shared` (gated on `allocator().is_shared()`, same-object guard), caches the register in its own `GLOB_TEVENT_REG`, and `ossl_init_thread` creates no second key when shared; `ossl_cleanup_thread` skips a register it does not own. Rebuilt pair libcrypto `8e885cd8…`/libssl `1118e922…`; libssl LOCAL `GLOB_TEVENT_REG 0x8c7150`, `ASYNC_init_thread 0x543020`. Re-run `init-thread-witness.c`: after libssl LOCAL `ASYNC_init_thread`, **both** sides' `GLOB_TEVENT_REG` = `0x56323e8ce390`, same `skhands`/`lock`, `sk_num=1`; `MASTER_KEY` libcrypto=2, libssl=0. Verdict `shared` (`INIT-THREAD-WITNESS.md` §7). Gates: 2817 passed / 0 failed / 56 ignored; fmt/clippy clean; ssl-config check exit 0; phase-2 ABI courts 11/11.",
+      "scope": "src/runtime/thread_events.rs, src/runtime/threads_common.rs; OPENSSL_thread_stop, ossl_ctx_thread_stop, ossl_init_thread_deregister.",
+      "next": "none (remaining residual: fork and provider-thread-stop ordering not exercised)"
+    },
+    {
+      "id": "RT-INTERNAL-EXPORT-NODE",
+      "area": "RT",
+      "item": "Four crate-internal cross-DSO symbols are exported in the authority's OPENSSL_3.0.0 node instead of a separate internal node",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-05: forensics/tools/internal_exports.py sets INTERNAL_EXPORT_NODE = OPENSSL_RS_INTERNAL_1.0 and phase2_shell.generate_version_script emits the four names in that dedicated node (last, carrying local: *;). Rebuilt pair libcrypto 3a8250c2... / libssl 4978ccf4...: nm -D --with-symbol-versions shows openssl_rs_thread_local_get_ex/local_set_ex/event_key/event_register all at @@OPENSSL_RS_INTERNAL_1.0, and the count of openssl_rs* symbols at @@OPENSSL_3.0.0 is 0. ABI-SYMBOL now asserts authority parity over the OPENSSL_3.0.0 symbol set, requires the four internals as FUNC/GLOBAL in the new node, and still fails any undeclared extra; ABI-VERSION admits exactly that declared node (only when the library has internal exports), rejects any other unexpected node, and rejects an authority symbol whose version node moved. Phase-2 ABI courts 11/11. Gates: cargo check --lib, fmt --check, clippy -D warnings clean; 2817 passed / 0 failed / 56 ignored. C-identifier count unchanged at 512. Loader/behaviour: pair installed into court/curl-hybrid/install; ldd -r clean on both DSOs; hybrid_probe.sh 3/3 PASS with ssl_verify=0 (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024), negative control exit 35 / 0 bytes.",
+      "scope": "forensics/tools/internal_exports.py, phase2_shell.py, phase2_courts.py, the OPENSSL_RS_INTERNAL_1.0 version node."
+    },
+    {
+      "id": "REG-0.0.63-CURL-VERIFY",
+      "area": "DS",
+      "item": "0.0.63 regresses libssl-side certificate verification: curl hybrid fails with X509_V_ERR_CA_MD_TOO_WEAK where 0.0.62 passed",
+      "status": "DONE",
+      "evidence": "Found 2026-12-06 during the 0.0.63 downstream rebind, evidence/release-0.0.63/downstream-rebind/. Same harness, court, peer, certificates and consumer binary that passed at 0.0.62 (5d4cd0fd/ef254428) fail at 0.0.63 (745f72da/f34f6bf2). curl hybrid 0/3 groups, all exit 60 with ssl_verify=68 'CA signature digest algorithm too weak', HTTP 000; live TLS the same, 0/16 concurrent. The peer NamedGroup witness matched each group, so the handshake reached group negotiation. Controls behave: the refusal control still exits 35 with 0 bytes and the unrelated-CA control still exits 60/verify 20. Certificates are sha256WithRSAEncryption; the authority and the candidate CLI both verify OK, so the failure is on the libssl verification path. OpenSSH still passes 31/31 and 16/16, so it is not a linker or load failure; ldd -r is clean on every consumer. Not yet localized: candidates are the OBJ/NID bridge (signature-algorithm or digest strength lookup), the initialization bridge (libssl-side side effects skipped when init routes to libcrypto), or the thread-local bridge. 0.0.63 is published, so a 0.0.64 with the fix and a re-run of this court is required. **FIXED 2026-12-06 (source HEAD 00cae2a1d + local registration):** d46ea0151 routed libssl's OPENSSL_init_crypto to libcrypto, so libssl's ADD_ALL_DIGESTS registration never ran and its per-DSO OBJ_NAME MD table stayed empty. The routed path (runtime/dso_shared.rs::init_crypto_impl) now runs the registration-only side effects (runtime::init::local_registration, one Once per half over openssl_add_all_ciphers_int/openssl_add_all_digests_int) before forwarding the stateful init. Registration sets no BASE_INITED/OPTSDONE/STOPPED, so libssl still holds no init state of its own and a post-cleanup local init still returns 0 with libssl BASE_INITED=0. Pair rebuilt with forensics/tools/build_phase2.sh (all 11 Phase-2 courts pass): libcrypto.sha256 a21f8710efe4781d1afa60e2cb72f8046a2018679468f55a7fd47b956396b36d, libssl.sha256 49cebefbfe6a1d61b8c2b15822e9cbb8c2329dc36c314c4f2918dba1707ba127. curl hybrid court 3/3 PASS with ssl_verify=0 (X25519MLKEM768/SecP256r1MLKEM768/SecP384r1MLKEM1024), refusal control exit 35 / 0 bytes; init-thread-witness post-cleanup libssl local init=0 and libssl BASE_INITED=0 in every scenario; library suite 2817 passed / 0 failed / 56 ignored.",
+      "scope": "src/runtime/obj.rs, src/runtime/init.rs, src/runtime/dso_shared.rs, the X509 verify path; curl hybrid and live courts."
+    },
+    {
+      "id": "RT-ABI-PARITY-EC-ERASURE",
+      "area": "RT",
+      "item": "Two exported EC accessors are declared with `void *` pointees whose real types are gated and non-FFI-safe, so the ABI checker cannot cross-check them",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-06. The OSSL_PARAM/EC/ENGINE batch (789c6229c) declared EC_KEY_get0_group and EC_GROUP_get_curve_name at the crypto ABI boundary so the SSL artifact could name them without compiling the gated ec tree. Their declarations erase the pointees to void *: EC_KEY_get0_group is `*const c_void -> *const c_void` at src/crypto_abi.rs:4882 (defined src/ec/key.rs:1337 as `*const EcKey -> *const EcGroup`) and EC_GROUP_get_curve_name is `*const c_void -> c_int` at src/crypto_abi.rs:4888 (defined src/ec/lib.rs:1047 as `*const EcGroup -> c_int`). The erasure was forced: EcGroup/EcKey live in the gated src/ec tree and are not FFI-safe (EcGroup.mont_data reaches the Vec-backed, non-repr(C) MontCtx; EcKey.priv_key reaches *mut BigNum -> Vec), the same two reasons §10 gives for EVP_PKEY_get0_EC_KEY. abi_signature_manifest.py reported agree=281 at introduction; after the same-day BIO/COMP batch it reports agree=286, disagree=3, unresolved=29: EVP_PKEY_get0_EC_KEY (TYPED-RESTORATION §10) plus these two (§12). The signatures are ABI-identical but the source-level resolver cannot cross-check them, so they are ABI parity debt, not compiler-verified agreement. Minimal sound fix: leaf relocation of the EC layout types EcGroup/EcKey, blocked by the same MontCtx/BnCtx chain that blocks EcKey (§10) and Rsa (§11). Not hidden: recorded in forensics/rt-split/TYPED-RESTORATION.md §§10-12 and here. Until closed, no claim of compiler-verified signature agreement exists for these two symbols; the checker is not weakened and no #[allow(improper_ctypes)] hides them.",
+      "scope": "src/crypto_abi.rs EC group-accessor section; src/ec layout types; forensics/tools/abi_signature_manifest.py; TYPED-RESTORATION §§10-12."
+    },
+    {
+      "id": "SPLIT-ARTIFACT-LINKED",
+      "area": "RUNTIME",
+      "item": "A crypto-gated build produces a split libssl.so.3 that links against libcrypto.so.3",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: the split libssl.so.3 is 6,999,760 B with DT_NEEDED libcrypto.so.3, 0 unresolved symbols, 0 of the 14 previously-duplicated symbols (BIO_/ERR_/EVP_PKEY_Q_keygen/OSSL_STORE_), and no SHA256/HMAC/HKDF body. Gating is now committed source, not a one-off link: src/lib.rs excludes apps under the artifact cfgs and build.rs skips six C-variadic adapters under ossl_rs_artifact_ssl. Receipt forensics/rt-split/SPLIT-MILESTONE.md.",
+      "next": "none"
+    },
+    {
+      "id": "SPLIT-REPRODUCIBLE-FROM-SOURCE",
+      "area": "RUNTIME",
+      "item": "The split reproduces from a pristine source archive without rewriting module declarations",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: rebuilt from a pristine archive at snapshot 80e07388 without hand-editing module declarations, so the split is produced by committed build inputs rather than local source surgery. Read with forensics/rt-split/SPLIT-MILESTONE.md.",
+      "next": "none"
+    },
+    {
+      "id": "SPLIT-FUNCTIONAL-CURL",
+      "area": "RUNTIME",
+      "item": "Real curl hybrid TLS 1.3 handshakes complete through the split libssl (L7, one configuration)",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: unmodified curl 8.22.0 against a distribution OpenSSL 4.1.1 peer, through split libssl sha256 3dbc6e45...: PASS 4/4, SUMMARY failures=0 (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, refusal control). One curl configuration only; see SPLIT-FUNCTIONAL-COHORT. Receipt forensics/rt-split/SPLIT-L7.md.",
+      "next": "none for this configuration"
+    },
+    {
+      "id": "SPLIT-RUNTIME-OWNERSHIP",
+      "area": "RUNTIME",
+      "item": "The split libssl still shares the single owner's mutable runtime state",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: single owner 7/7 on the split pair (error queue, allocator funnel, OBJ/NID, provider store, init/STOPPED, thread events, RNG/DRBG), with the monolithic pair recorded for contrast. Receipt forensics/rt-split/SPLIT-OWNERSHIP.md.",
+      "next": "none for the witnessed classes"
+    },
+    {
+      "id": "SPLIT-PAIR-CONTRACT",
+      "area": "RUNTIME",
+      "item": "The split libssl requires a libcrypto exporting openssl_rs_init_crypto@OPENSSL_RS_INTERNAL_1.0; a mismatch fails at load, not at build",
+      "status": "OPEN",
+      "evidence": "The split libssl imports openssl_rs_init_crypto@OPENSSL_RS_INTERNAL_1.0 from libcrypto; a mismatched libcrypto fails at load with an undefined symbol rather than at build time. Observed instance: the 0.0.65 candidate libcrypto 012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250 lacks the export, so that pair does not load. The requirement is currently a probe-time discovery, not a build assertion.",
+      "next": "Encode the required libcrypto internal export as a link/build assertion (e.g. a required symbol-version reference) so a mismatched pair fails at build, and record the assertion in the split receipts."
+    },
+    {
+      "id": "SPLIT-EVIDENCE-REBIND",
+      "area": "RUNTIME",
+      "item": "Constant-time and runtime-ownership evidence is bound to monolithic digests, not the split artifact's execution identity",
+      "status": "OPEN",
+      "evidence": "The 13/13 constant-time matrix (evidence/release-0.0.65/CT-MATRIX.md) and the runtime witnesses are bound to default monolithic libcrypto/libssl digests; no constant-time or ownership evidence describes the split artifact's execution identity. Split functional results (SPLIT-L7.md, SPLIT-OWNERSHIP.md) do not substitute for CT evidence.",
+      "next": "Re-bind the CT matrix and the ownership witnesses to the split artifact digests, or record explicitly that they are not applicable to the split and why."
+    },
+    {
+      "id": "SPLIT-WITNESS-DIGEST-INDEPENDENCE",
+      "area": "RUNTIME",
+      "item": "Witnesses resolve symbols from .symtab/.dynsym instead of dereferencing stale offsets",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: the witness harness resolves symbols from .symtab/.dynsym and prints N/A by construction rather than dereferencing stale offsets; 0 signal deaths in 18 runs and 0 N/A on the monolithic pair. Harness forensics/rt-split/run-witnesses.sh with witness-sym.h.",
+      "next": "none"
+    },
+    {
+      "id": "SPLIT-FUNCTIONAL-COHORT",
+      "area": "RUNTIME",
+      "item": "One curl configuration is not a downstream cohort; OpenSSH and the rest are not yet run against a split pair",
+      "status": "OPEN",
+      "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. OpenSSH, nginx, HAProxy and Redis have not been run against the split pair, so no cohort-level functional claim exists.",
+      "next": "Run the downstream cohort against the split pair (OpenSSH first, then the remaining families) and record per-family L7 results with the split artifact digests."
+    },
+    {
+      "id": "SPLIT-ABI-SURFACE-FINGERPRINT",
+      "area": "RUNTIME",
+      "item": "The split pair's shared ABI-surface (private layout/ownership) fingerprint is recorded from source but not embedded in the built artifacts",
+      "status": "OPEN",
+      "evidence": "forensics/tools/abi_surface_fingerprint.py computes a SHA-256 over the 38 source files compiled into both artifacts (src/crypto_abi.rs plus the ungated shared leaves, derived from the one-sided cfg gates in src/lib.rs), records evidence/abi-surface/fingerprint.json (fingerprint 7169786f6689557a47797611fc715343e821f2d998edba185c5be1edd1d66b4e at source b7f29a8e5), and is wired into forensics/tools/docs_consistency.py as split-abi-surface-fingerprint (exit 0). pair_contract_check.py now accepts --fingerprint/--paired-fingerprint and refuses a disagreeing pair (exit 1), with a one-sided or absent manifest as NOT_RUN (exit 2). This binds the source tree, not the built pair: neither artifact records the fingerprint, so a pair built from a different source tree still loads until the build asserts it. See forensics/rt-split/SPLIT-L7.md (the 0.0.65 pairing failure) and RT-INTERNAL-EXPORT-NODE.",
+      "next": "At the next canonical build, embed the ABI-surface fingerprint in the internal version-node name (e.g. OPENSSL_RS_INTERNAL_1.0+surface.<12 hex>) so a mismatched libssl/libcrypto pair fails at load, and extend pair_contract_check.py to read and compare the recorded value from the two artifacts."
+    }
+  ]
+}

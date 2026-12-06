@@ -4,7 +4,7 @@
     "detail": "curl 8.22.0 (x86_64-pc-linux-gnu) libcurl/8.22.0 OpenSSL/3.6.4 zlib/1.2.13\nRelease-Date: 2026-09-02\nProtocols: file ftp ftps http https ipfs ipns ws wss\nFeatures: alt-svc HSTS HTTPS-proxy IPv6 Largefile libz SSL threadsafe UnixSockets",
     "ok": true
   },
-  "candidate": "0.0.46",
+  "candidate": "0.0.54",
   "concurrency": {
     "ok": 16,
     "total": 16
@@ -32,7 +32,7 @@
   ],
   "known_residuals": [],
   "link": {
-    "detail": "libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3",
+    "detail": "libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
     "libs": [
       "libssl.so.3",
       "libcrypto.so.3"

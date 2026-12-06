@@ -32,6 +32,7 @@ use crate::asn1::string::{
     ASN1_STRING_new, ASN1_STRING_set, ASN1_UTF8STRING_free, ASN1_UTF8STRING_new,
 };
 use crate::asn1::time::ASN1_GENERALIZEDTIME_set_string;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ess::ess_asn1::{
     i2d_ESS_SIGNING_CERT, i2d_ESS_SIGNING_CERT_V2, ESS_SIGNING_CERT_V2_free, ESS_SIGNING_CERT_free,
     EssSigningCert, EssSigningCertV2,
@@ -50,7 +51,6 @@ use crate::pkcs7::pk7_lib::{
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::sys::{gettimeofday, Timeval};
 use crate::runtime::bio::{BIO_free_all, Bio};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::obj::{
     Asn1Object, NID_id_smime_aa_signingCertificate, NID_id_smime_aa_signingCertificateV2,
     NID_id_smime_ct_TSTInfo, NID_pkcs7_signed, NID_pkcs9_contentType, OBJ_cmp, OBJ_dup,

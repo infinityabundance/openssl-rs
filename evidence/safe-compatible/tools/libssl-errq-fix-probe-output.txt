@@ -1,0 +1,64 @@
+### candidate libssl=b39683917b6f5fcf libcrypto=b240aa41430be975
+	libssl.so.3 => /work/artifacts/install-b240aa41-b3968391/lib/libssl.so.3 (0x00007fea41600000)
+	libcrypto.so.3 => /work/artifacts/install-b240aa41-b3968391/lib/libcrypto.so.3 (0x00007fea40c00000)
+BUILD: OpenSSL 3.6.4 25 Aug 2026
+MISSING_CTX: use_certificate_file=0 ctx=0x55a787bb2220
+  peek[missing_ctx] 0x80000002 lib=2 reason=(null)
+  drain[missing_ctx_ssl 0] 0x80000002 lib=2 reason=(null)
+  drain[missing_ctx_ssl 1] 0x10080002 lib=32 reason=system lib
+  drain[missing_ctx_ssl 2] 0xa080002 lib=20 reason=system lib
+MISSING_SSL: use_certificate_file=0 ssl=0x55a787c1d6e0
+  peek[missing_ssl] 0x80000002 lib=2 reason=(null)
+  drain[missing_ssl_ssl 0] 0x80000002 lib=2 reason=(null)
+  drain[missing_ssl_ssl 1] 0x10080002 lib=32 reason=system lib
+  drain[missing_ssl_ssl 2] 0xa080002 lib=20 reason=system lib
+REVERSE: bio=(nil) ctx=0x55a787c1b800 set_cipher=1
+  peek[reverse_after_ssl] 0x80000002 lib=2 reason=(null)
+  drain[reverse_after_ssl 0] 0x80000002 lib=2 reason=(null)
+  drain[reverse_after_ssl 1] 0x10000080 lib=32 reason=no such file
+HANDSHAKE_ALERT: SSL_connect=-1 ssl_err=1
+  peek[handshake_alert] 0xa000410 lib=20 reason=ssl/tls alert handshake failure
+  drain[handshake_alert_ssl 0] 0xa000410 lib=20 reason=ssl/tls alert handshake failure
+HANDSHAKE_PAIR: client ret=-1 err=1 | server ret=-1 err=1
+  client_min/max=772/772 server_min/max=771/771
+  peek[handshake_pair] 0xa000410 lib=20 reason=ssl/tls alert handshake failure
+  drain[handshake_pair_ssl 0] 0xa000410 lib=20 reason=ssl/tls alert handshake failure
+HANDSHAKE_EARLY_CERT: SSL_connect=-1 ssl_err=1
+  peek[handshake_early_cert] 0xa0000f4 lib=20 reason=unexpected message
+  drain[handshake_early_cert_ssl 0] 0xa0000f4 lib=20 reason=unexpected message
+RAISE_POS: use=0
+  peek[raise_pos] 0x4800064 lib=9 reason=bad base64 decode
+  drain[raise_pos_ssl 0] 0x4800064 lib=9 reason=bad base64 decode
+  drain[raise_pos_ssl 1] 0xa080009 lib=20 reason=PEM lib
+### authority libssl=c25b910e51116973 libcrypto=611e511db4273c4b
+	libssl.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 (0x00007fa86a479000)
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007fa869e00000)
+BUILD: OpenSSL 3.6.4 25 Aug 2026
+MISSING_CTX: use_certificate_file=0 ctx=0x560977ac27d0
+  peek[missing_ctx] 0x80000002 lib=2 reason=(null)
+  drain[missing_ctx_ssl 0] 0x80000002 lib=2 reason=(null)
+  drain[missing_ctx_ssl 1] 0x10080002 lib=32 reason=system lib
+  drain[missing_ctx_ssl 2] 0xa080002 lib=20 reason=system lib
+MISSING_SSL: use_certificate_file=0 ssl=0x560977b2f060
+  peek[missing_ssl] 0x80000002 lib=2 reason=(null)
+  drain[missing_ssl_ssl 0] 0x80000002 lib=2 reason=(null)
+  drain[missing_ssl_ssl 1] 0x10080002 lib=32 reason=system lib
+  drain[missing_ssl_ssl 2] 0xa080002 lib=20 reason=system lib
+REVERSE: bio=(nil) ctx=0x560977ac27d0 set_cipher=1
+  peek[reverse_after_ssl] 0x80000002 lib=2 reason=(null)
+  drain[reverse_after_ssl 0] 0x80000002 lib=2 reason=(null)
+  drain[reverse_after_ssl 1] 0x10000080 lib=32 reason=no such file
+HANDSHAKE_ALERT: SSL_connect=-1 ssl_err=1
+  peek[handshake_alert] 0xa000410 lib=20 reason=ssl/tls alert handshake failure
+  drain[handshake_alert_ssl 0] 0xa000410 lib=20 reason=ssl/tls alert handshake failure
+HANDSHAKE_PAIR: client ret=-1 err=1 | server ret=-1 err=1
+  client_min/max=772/772 server_min/max=771/771
+  peek[handshake_pair] 0xa00042e lib=20 reason=tlsv1 alert protocol version
+  drain[handshake_pair_ssl 0] 0xa00042e lib=20 reason=tlsv1 alert protocol version
+HANDSHAKE_EARLY_CERT: SSL_connect=-1 ssl_err=1
+  peek[handshake_early_cert] 0xa0000f4 lib=20 reason=unexpected message
+  drain[handshake_early_cert_ssl 0] 0xa0000f4 lib=20 reason=unexpected message
+RAISE_POS: use=0
+  peek[raise_pos] 0x4800064 lib=9 reason=bad base64 decode
+  drain[raise_pos_ssl 0] 0x4800064 lib=9 reason=bad base64 decode
+  drain[raise_pos_ssl 1] 0xa080009 lib=20 reason=PEM lib

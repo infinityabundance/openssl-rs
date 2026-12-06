@@ -174,9 +174,9 @@ const OPENSSL_INIT_NO_LOAD_CRYPTO_STRINGS: u64 = 0x0000_0001;
 /// set of library reason tables.
 const OPENSSL_INIT_LOAD_CRYPTO_STRINGS: u64 = 0x0000_0002;
 /// `OPENSSL_INIT_ADD_ALL_CIPHERS`
-pub(crate) const OPENSSL_INIT_ADD_ALL_CIPHERS: u64 = 0x0000_0004;
+pub(crate) use crate::init_leaf::OPENSSL_INIT_ADD_ALL_CIPHERS;
 /// `OPENSSL_INIT_ADD_ALL_DIGESTS`
-pub(crate) const OPENSSL_INIT_ADD_ALL_DIGESTS: u64 = 0x0000_0008;
+pub(crate) use crate::init_leaf::OPENSSL_INIT_ADD_ALL_DIGESTS;
 /// `OPENSSL_INIT_NO_ADD_ALL_CIPHERS` — accepted no-op.
 #[allow(dead_code)]
 const OPENSSL_INIT_NO_ADD_ALL_CIPHERS: u64 = 0x0000_0010;
@@ -184,7 +184,7 @@ const OPENSSL_INIT_NO_ADD_ALL_CIPHERS: u64 = 0x0000_0010;
 #[allow(dead_code)]
 const OPENSSL_INIT_NO_ADD_ALL_DIGESTS: u64 = 0x0000_0020;
 /// `OPENSSL_INIT_LOAD_CONFIG`
-pub(crate) const OPENSSL_INIT_LOAD_CONFIG: u64 = 0x0000_0040;
+pub(crate) use crate::init_leaf::OPENSSL_INIT_LOAD_CONFIG;
 /// `OPENSSL_INIT_NO_LOAD_CONFIG`
 const OPENSSL_INIT_NO_LOAD_CONFIG: u64 = 0x0000_0080;
 /// `OPENSSL_INIT_ASYNC`
@@ -258,6 +258,33 @@ fn add_all_legacy_methods(opts: u64) {
     }
     if opts & OPENSSL_INIT_ADD_ALL_DIGESTS != 0 {
         crate::evp::c_alld::openssl_add_all_digests_int();
+    }
+}
+
+/// The **registration-only** part of the legacy-adder step, for a DSO whose stateful
+/// initialisation is routed to a sibling (`runtime::dso_shared`).
+///
+/// `add_all_legacy_methods` populates *this DSO's* `OBJ_NAME` tables with the deprecated
+/// `EVP_CIPHER`/`EVP_MD` statics. It sets no init state -- not `BASE_INITED`, `OPTSDONE`,
+/// `STOPPED` or the configuration slot -- and neither adder can fail in this profile.
+///
+/// When `OPENSSL_init_crypto` is routed, the sibling runs the adders in *its own* registry,
+/// so this DSO's registry would otherwise stay empty. That is the 0.0.63 regression: libssl's
+/// verify path reads its local MD table through `EVP_get_digestbyname` (`x509_set.rs`), which
+/// therefore returned NULL. Running this before forwarding makes the local registry complete
+/// while the DSO still holds no init state of its own.
+///
+/// Idempotent per half: each adder is guarded by its own `Once`, mirroring the authority's two
+/// `RUN_ONCE` objects, so a repeated call -- or one that requests only the other bit -- is
+/// harmless. The adders also replace rather than append a repeated name in the registry.
+pub(crate) fn local_registration(opts: u64) {
+    static CIPHERS: Once = Once::new();
+    static DIGESTS: Once = Once::new();
+    if opts & OPENSSL_INIT_ADD_ALL_CIPHERS != 0 {
+        CIPHERS.call_once(crate::evp::c_allc::openssl_add_all_ciphers_int);
+    }
+    if opts & OPENSSL_INIT_ADD_ALL_DIGESTS != 0 {
+        DIGESTS.call_once(crate::evp::c_alld::openssl_add_all_digests_int);
     }
 }
 
@@ -741,6 +768,26 @@ pub unsafe extern "C" fn OPENSSL_init_crypto(
     settings: *const OpenSslInitSettings,
 ) -> c_int {
     guard_ffi(0, || {
+        // Route through the sibling artifact's exported owner when one is genuinely
+        // resolved. The `dso_shared` same-object guard answers null in libcrypto's own
+        // copy (so it runs the local body) and in any standalone build; in the paired
+        // configuration libssl's internal callers therefore reach libcrypto's one
+        // `BASE_INITED`/`OPTSDONE`/`STOPPED` state instead of setting a private copy.
+        // The return value is unchanged on every path: the sibling runs the same body.
+        // SAFETY: `settings` is forwarded unchanged to the sibling or to
+        // `local_init_crypto`, each of which imposes exactly this function's contract.
+        unsafe { crate::runtime::dso_shared::openssl_init_crypto(opts, settings) }
+    })
+}
+
+/// The local `OPENSSL_init_crypto` body, run by whichever DSO owns the one init
+/// state (libcrypto in the paired build, or the sole copy in a standalone build).
+///
+/// # Safety
+/// As documented on [`OPENSSL_init_crypto`]: `settings` NULL is total; otherwise it
+/// must be a live, aligned `OPENSSL_INIT_SETTINGS` valid for the whole call.
+pub(crate) unsafe fn local_init_crypto(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
+    guard_ffi(0, || {
         // Terminal after cleanup. `BASE_ONLY` is the authority's one silent case.
         if STOPPED.load(Ordering::Acquire) {
             if opts & OPENSSL_INIT_BASE_ONLY == 0 {
@@ -1103,6 +1150,20 @@ fn run_atexit_handlers() {
 /// reachable.
 #[no_mangle]
 pub extern "C" fn OPENSSL_cleanup() {
+    guard_ffi((), || {
+        // Route teardown through the sibling artifact's exported owner when one is
+        // genuinely resolved. In the paired configuration any libssl-side caller of
+        // the LOCAL copy therefore runs libcrypto's single terminal cleanup (whose
+        // `BASE_INITED` gate and `STOPPED` swap admit it exactly once) instead of
+        // touching a private libssl flag; libcrypto's own copy and standalone builds
+        // run `local_openssl_cleanup`, because the same-object guard answers null.
+        crate::runtime::dso_shared::openssl_cleanup();
+    })
+}
+
+/// The local `OPENSSL_cleanup` body, run by whichever DSO owns the one terminal
+/// state.
+pub(crate) fn local_openssl_cleanup() {
     guard_ffi((), || {
         // Not inited: nothing to do, and `stopped` must stay clear so a later
         // init can still succeed (the authority checks `base_inited` first too).

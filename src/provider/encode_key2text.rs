@@ -53,6 +53,7 @@ use core::ptr;
 use crate::bn::bignum::{BN_num_bits, BigNum};
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::CRYPTO_clear_free;
 use crate::dh::object::{
     ossl_dh_get0_params, DH_get0_p, DH_get0_priv_key, DH_get0_pub_key, DH_get_length,
 };
@@ -114,7 +115,6 @@ use crate::runtime::bio::core_bio::ossl_bio_new_from_core_bio;
 use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::{BIO_free, Bio};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::CRYPTO_clear_free;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_X9_62_characteristic_two_field, NID_mgf1, NID_sha1, NID_undef, OBJ_nid2sn,

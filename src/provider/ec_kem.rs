@@ -42,6 +42,7 @@ use crate::bn::arith::{BN_cmp, BN_div};
 use crate::bn::bignum::{BN_bin2bn, BN_free, BN_is_zero, BN_new, BigNum};
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_new_ex};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{cleanse, CRYPTO_clear_free};
 use crate::ec::curve::EC_curve_nid2nist;
 use crate::ec::key::{
     ossl_ec_generate_key_dhkem, ossl_ec_key_get0_propq, ossl_ec_key_get_libctx,
@@ -78,7 +79,6 @@ use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::err::raise_site_data;
-use crate::runtime::mem::{cleanse, CRYPTO_clear_free};
 
 /// `LABEL_KEM` — `ec_kem.c.in:70`, `"KEM"`.
 const LABEL_KEM: &[u8] = b"KEM";

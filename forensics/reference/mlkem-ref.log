@@ -1,0 +1,18 @@
+test_compress_edges_and_parameter_widths (forensics.reference.test_mlkem_ref.TestCompression.test_compress_edges_and_parameter_widths) ... ok
+test_compress_roundtrip_bounds (forensics.reference.test_mlkem_ref.TestCompression.test_compress_roundtrip_bounds) ... ok
+test_ntt_inverse_roundtrip (forensics.reference.test_mlkem_ref.TestNTT.test_ntt_inverse_roundtrip) ... ok
+test_ntt_is_linear_additive (forensics.reference.test_mlkem_ref.TestNTT.test_ntt_is_linear_additive) ... ok
+test_barrett_exhaustive (forensics.reference.test_mlkem_ref.TestReductions.test_barrett_exhaustive) ... ok
+test_barrett_full_domain (forensics.reference.test_mlkem_ref.TestReductions.test_barrett_full_domain) ... ok
+test_montgomery_reduce (forensics.reference.test_mlkem_ref.TestReductions.test_montgomery_reduce) ... ok
+test_bitrev7 (forensics.reference.test_mlkem_ref.TestRoots.test_bitrev7) ... ok
+test_root_order (forensics.reference.test_mlkem_ref.TestRoots.test_root_order) ... ok
+test_use_order_is_permutation (forensics.reference.test_mlkem_ref.TestRoots.test_use_order_is_permutation) ... ok
+test_source_constants (forensics.reference.test_mlkem_ref.TestSourceConstants.test_source_constants) ... ok
+test_zeta_mutation_control (forensics.reference.test_mlkem_ref.TestZetaTableIdentity.test_zeta_mutation_control) ... ok
+test_zeta_table_matches_rust (forensics.reference.test_mlkem_ref.TestZetaTableIdentity.test_zeta_table_matches_rust) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.784s
+
+OK

@@ -18,8 +18,8 @@
 
 use core::ffi::c_int;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::packet::{Packet, WPACKET_get_curr, Wpacket};
-use crate::runtime::mem::OPENSSL_cleanse;
 
 use super::adrs::SlhAdrs;
 use super::xmss::{ossl_slh_xmss_pk_from_sig, ossl_slh_xmss_sign};

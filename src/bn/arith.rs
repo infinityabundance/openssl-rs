@@ -87,14 +87,18 @@
 
 use core::ffi::{c_int, c_ulong};
 
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
     as_mut, as_ref, magnitude, new_owned, new_owned_consttime, parts, parts_borrowed,
-    parts_fallible, store, store_consttime, BN_copy, BN_get_flags, BigNum, BN_FLG_CONSTTIME,
+    parts_fallible, store, store_consttime, store_consttime_fixed, store_consttime_fixed_secret,
+    BN_copy, BN_get_flags, BigNum, BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::BnCtx;
 use crate::bn::limbs::{self, Limb};
 use crate::ffi::guard_ffi;
-use crate::runtime::constant_time::{constant_time_eq_s, constant_time_lt_s, constant_time_select};
+use crate::runtime::constant_time::{
+    constant_time_eq_s, constant_time_lt_s, constant_time_select, value_barrier,
+};
 use crate::runtime::err::err_sites::{
     BN_ADD_142, BN_DIV_217, BN_EXP_1324, BN_GCD_532, BN_MOD_194, BN_MOD_22, BN_MOD_307,
     BN_SQRT_352, BN_SQRT_43,
@@ -199,6 +203,59 @@ pub unsafe extern "C" fn BN_uadd(r: *mut BigNum, a: *const BigNum, b: *const Big
         // shared reads above have ended, so an aliased `r` is not borrowed twice.
         c_int::from(store(unsafe { as_mut(r) }, mag, false))
     })
+}
+
+/// `r = a + b` at a public fixed `width`, with no normalising trim.
+///
+/// [`BN_add`] stores through [`store`], whose `normalise` makes `r.d.len()` a
+/// function of the (secret) sum. The EC ladder forms its blinded scalar with
+/// two `BN_add`s and selects one with `BN_consttime_swap`; both trim, and the
+/// ladder's per-bit `BN_is_bit_set` then reads the resulting length. This entry
+/// keeps the destination at the caller's public `width` through
+/// [`store_consttime_fixed`], so the value is identical and the recorded length
+/// is constant.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// `a` and `b` are non-negative, their stored lengths are public geometry no
+/// greater than `width`, and `a + b < 2^(64*width)`. The loop below runs over
+/// `width` and never tests the sum's magnitude, so the carry out of the top limb
+/// is dropped only where the caller established it cannot occur.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `b` must each be
+/// null or live.
+pub(crate) unsafe fn add_fixed_width(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    width: usize,
+) -> bool {
+    // SAFETY: `a` and `b` are null-or-live per this function's `# Safety`
+    // section; the shared borrows end before `r` is borrowed for the store.
+    let x = unsafe { as_ref(a) };
+    let (ad, _) = parts_borrowed(x);
+    // SAFETY: as above for `b`.
+    let y = unsafe { as_ref(b) };
+    let (bd, _) = parts_borrowed(y);
+    if width == 0 || ad.len() > width || bd.len() > width {
+        return false;
+    }
+    let Some(mut out) = crate::bn::alloc::try_zeroed(width, 0u64) else {
+        return false;
+    };
+    let mut carry: u64 = 0;
+    for (i, slot) in out.iter_mut().enumerate() {
+        let s = (ad.get(i).copied().unwrap_or(0) as u128)
+            + (bd.get(i).copied().unwrap_or(0) as u128)
+            + (carry as u128);
+        *slot = s as Limb;
+        carry = (s >> 64) as u64;
+    }
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and
+    // every shared borrow above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, out, false, width)
 }
 
 /// `int BN_usub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b)` — magnitudes
@@ -665,7 +722,10 @@ pub(crate) fn mod_add_reduced_ct_limbs(ad: &[Limb], bd: &[Limb], md: &[Limb]) ->
     let underflow = ((top >> 127) & 1) as u64;
 
     // `underflow == 1` means `a + b < md`, so the unreduced sum is the answer.
-    let mask = underflow.wrapping_neg();
+    // The barrier stops LLVM from collapsing the mask select into a branch on
+    // `underflow` (the `js` ctgrind found after the top-limb subtraction).
+    let mask =
+        crate::runtime::constant_time::value_barrier(underflow.wrapping_neg() as usize) as u64;
     for i in 0..=n {
         sum[i] = (sum[i] & mask) | (reduced[i] & !mask);
     }
@@ -717,6 +777,10 @@ pub(crate) fn mod_add_reduced_ct_limbs(ad: &[Limb], bd: &[Limb], md: &[Limb]) ->
 /// be null or live. `r` may alias `a` or `b`: every shared read of the operands
 /// ends before `r` is borrowed for the store, which is the aliasing the signing
 /// path uses for its in-place add.
+///
+/// Production now uses [`mod_add_reduced_ct_fixed`]; this normalising form is
+/// retained only as the reference the differential tests compare against.
+#[cfg(test)]
 pub(crate) unsafe fn mod_add_reduced_ct(
     r: *mut BigNum,
     a: *const BigNum,
@@ -744,6 +808,302 @@ pub(crate) unsafe fn mod_add_reduced_ct(
     // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
     // shared borrow above has ended.
     store_consttime(unsafe { as_mut(r) }, sum, false, width)
+}
+
+/// [`mod_add_reduced_ct`], but the result is left at the modulus' public width.
+///
+/// The authority's `bn_mod_add_fixed_top` sets `r->top = m->top` and marks the
+/// result fixed-top; the normalising `BN_mod_add_quick` trim only happens on the
+/// public-facing wrapper. This variant writes through [`store_consttime_fixed`],
+/// so the destination keeps `m.len()` limbs and records no value-dependent
+/// length. It exists for the ECDSA signing chain, where the sum feeds another
+/// fixed-width Montgomery product and a trimmed length would become the next
+/// call's `pad_to` copy count.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// As [`mod_add_reduced_ct`]: `a` and `b` are each in `[0, m)`.
+///
+/// # Safety
+///
+/// As [`mod_add_reduced_ct`].
+pub(crate) unsafe fn mod_add_reduced_ct_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: `a`, `b` and `m` are null-or-live per this function's `# Safety`
+    // section. The three shared reads end at the limb operation below, before `r`
+    // is borrowed for the store, so an `r` aliasing `a` or `b` is never borrowed
+    // twice.
+    let (ad, bd, md) = unsafe {
+        (
+            magnitude(as_ref(a)),
+            magnitude(as_ref(b)),
+            magnitude(as_ref(m)),
+        )
+    };
+    let width = md.len();
+    if width == 0 {
+        return false;
+    }
+    let Some(sum) = mod_add_reduced_ct_limbs(ad, bd, md) else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
+    // shared borrow above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, sum, false, width)
+}
+
+/// `r = a * b mod m` at the prepared modulus' public limb width, in a fixed
+/// pattern.
+///
+/// Composes [`BarrettCtx::mul_mod_fixed`] — operand padding, a schoolbook product
+/// over exactly `k` limbs, and the fixed-width Barrett reduction — and stores the
+/// result through [`store_consttime_fixed_secret`] at `k`. Every loop bound is the
+/// public modulus width, so no length or branch follows a secret value.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `b` must each be
+/// null or live. `a` and `b` must each represent a value below `B^k` for `bar`'s
+/// modulus (a reduced residue).
+pub(crate) unsafe fn mod_mul_fixed_width(
+    bar: &BarrettCtx,
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+) -> bool {
+    // SAFETY: `a` and `b` are null-or-live per this function's `# Safety`
+    // section; both borrows end before `r` is borrowed for the store.
+    let (x, y) = unsafe { (as_ref(a), as_ref(b)) };
+    let (Some(x), Some(y)) = (x, y) else {
+        return false;
+    };
+    let Some(out) = bar.mul_mod_fixed(&x.d, &y.d) else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and the
+    // shared reads above have ended.
+    store_consttime_fixed_secret(unsafe { as_mut(r) }, out, false, bar.width())
+}
+
+/// `r = a^-1 mod m` for a prime modulus, by the fixed-window exponentiation of
+/// [`BarrettCtx::inv_mod_fixed`], stored at the modulus' public width.
+///
+/// # Safety
+///
+/// As [`mod_mul_fixed_width`]. `bar`'s modulus must be prime, and `a` must be a
+/// non-zero residue below `B^k` for it.
+pub(crate) unsafe fn mod_inverse_fixed_width(
+    bar: &BarrettCtx,
+    r: *mut BigNum,
+    a: *const BigNum,
+) -> bool {
+    // SAFETY: `a` is null-or-live per this function's `# Safety` section, and the
+    // borrow ends before `r` is borrowed for the store.
+    let x = unsafe { as_ref(a) };
+    let Some(x) = x else {
+        return false;
+    };
+    let Some(out) = bar.inv_mod_fixed(&x.d) else {
+        return false;
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and the
+    // shared read above has ended.
+    store_consttime_fixed_secret(unsafe { as_mut(r) }, out, false, bar.width())
+}
+
+/// [`mod_inverse_fixed_width`] preparing the modulus context from `n`.
+///
+/// Used where the modulus is available only as a `BIGNUM` (DSA's blinding-factor
+/// inverse). The modulus' width and parity are public geometry, so preparing the
+/// [`BarrettCtx`] from it is not a secret-dependent branch.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `n` must each be
+/// null or live. `n` must be an odd prime, and `a` a non-zero residue below it.
+pub(crate) unsafe fn bn_mod_inverse_fixed_width(
+    r: *mut BigNum,
+    a: *const BigNum,
+    n: *const BigNum,
+) -> bool {
+    // SAFETY: `n` is null-or-live per this function's `# Safety` section; the
+    // borrow ends once the context has copied the modulus.
+    let m = unsafe { as_ref(n) };
+    let Some(m) = m else {
+        return false;
+    };
+    let Some(bar) = BarrettCtx::new(&m.d) else {
+        return false;
+    };
+    // SAFETY: this function's contract covers `a`, `r` and the prepared modulus.
+    unsafe { mod_inverse_fixed_width(&bar, r, a) }
+}
+
+/// `r = (a - b) mod m` for operands reduced in `[0, m)`, at the modulus'
+/// public width `m.len()`, in a constant pattern.
+///
+/// This is the fixed-width counterpart of [`BN_mod_sub`]'s `BN_sub` +
+/// `BN_nnmod`, whose reduction follows the signed difference's value. The borrow
+/// is a value, the two conditional additions of the modulus are masked, and
+/// every loop bound is the public width; [`store_consttime_fixed`] keeps the
+/// result at that width, so a caller that feeds it to a fixed-width product
+/// reads a public limb count instead of a trimmed one.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// `a` and `b` are each in `[0, m)`. Testing that here would compare secrets;
+/// the one wired caller establishes it because both operands are already
+/// reduced residues.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a`, `b` and `m` must
+/// each be null or live. `r` may alias `a` or `b`: every shared read of the
+/// operands ends before `r` is borrowed for the store.
+pub(crate) unsafe fn mod_sub_reduced_ct_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    b: *const BigNum,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: `a`, `b` and `m` are null-or-live per this function's `# Safety`
+    // section. The three shared reads end at the limb operation below, before `r`
+    // is borrowed for the store.
+    let (ad, bd, md) = unsafe {
+        (
+            magnitude(as_ref(a)),
+            magnitude(as_ref(b)),
+            magnitude(as_ref(m)),
+        )
+    };
+    let width = md.len();
+    if width == 0 {
+        return false;
+    }
+    let Some(mut diff) = crate::runtime::alloc::try_zeroed(width, 0u64) else {
+        return false;
+    };
+    if !limbs::mod_sub_fixed_top_into(&mut diff, ad, bd, md) {
+        return false;
+    }
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section, and every
+    // shared borrow above has ended.
+    store_consttime_fixed(unsafe { as_mut(r) }, diff, false, width)
+}
+
+/// The arithmetic behind [`mod_lshift_quick_fixed`], on limb slices.
+///
+/// `ad` is a residue in `[0, md)` and `k` is public, so the loop bound is public
+/// geometry. Each doubling is a masked conditional subtraction over the modulus'
+/// width: the borrow select is a value, never a branch. The result is exactly
+/// `md.len()` limbs.
+pub(crate) fn mod_lshift_quick_fixed_limbs(
+    ad: &[Limb],
+    k: usize,
+    md: &[Limb],
+) -> Option<Vec<Limb>> {
+    let n = md.len();
+    if n == 0 || ad.len() > n {
+        return None;
+    }
+    let mut cur = crate::runtime::alloc::try_zeroed(n.checked_add(1)?, 0u64)?;
+    let mut diff = crate::runtime::secret::SecretBuf::<u64>::try_zeroed(n.checked_add(1)?)?;
+    for (i, slot) in cur.iter_mut().enumerate().take(n) {
+        *slot = ad.get(i).copied().unwrap_or(0);
+    }
+    for _ in 0..k {
+        // Double into `n + 1` limbs; the carry is the public high limb.
+        let mut carry = 0u64;
+        for slot in cur.iter_mut().take(n) {
+            let v = *slot;
+            *slot = (v << 1) | carry;
+            carry = v >> 63;
+        }
+        cur[n] = carry;
+        // Conditional subtraction of the modulus, as a masked select.
+        let mut borrow = 0u64;
+        for i in 0..n {
+            let d = (cur[i] as u128)
+                .wrapping_sub(md[i] as u128)
+                .wrapping_sub(borrow as u128);
+            diff[i] = d as u64;
+            borrow = ((d >> 127) & 1) as u64;
+        }
+        let top = (cur[n] as u128).wrapping_sub(borrow as u128);
+        diff[n] = top as u64;
+        let underflow = ((top >> 127) & 1) as u64;
+        let mask =
+            crate::runtime::constant_time::value_barrier(underflow.wrapping_neg() as usize) as u64;
+        for i in 0..=n {
+            cur[i] = (cur[i] & mask) | (diff[i] & !mask);
+        }
+    }
+    // Both selected candidates are below `md`, so the high limb is zero: dropping
+    // it is a fixed length change, not a value test.
+    cur.truncate(n);
+    Some(cur)
+}
+
+/// `r = a * 2^k mod m` for `a` in `[0, m)` and a public `k`, at the modulus'
+/// public width.
+///
+/// The constant-time counterpart of [`BN_mod_lshift_quick`] for the ladder's
+/// fixed-width state. `BN_mod_lshift_quick` shifts by a value-dependent window
+/// and compares the shifted value with the modulus; this form doubles one bit at
+/// a time and masks the conditional subtraction, and [`store_consttime_fixed`]
+/// keeps `r->d.len()` at `m.len()` so the next product's `pad_to` copies a public
+/// limb count.
+///
+/// # Precondition (arithmetic, not memory safety)
+///
+/// `a` is in `[0, m)`. Testing that here would compare a secret.
+///
+/// # Safety
+///
+/// `r` must be null or a live, uniquely-owned `BIGNUM`; `a` and `m` must each be
+/// null or live. `r` may alias `a`: every shared read of the operand ends before
+/// `r` is borrowed for the store.
+pub(crate) unsafe fn mod_lshift_quick_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    k: usize,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: `a` and `m` are null-or-live per this function's `# Safety`
+    // section; the shared borrows end before `r` is borrowed for the store.
+    let (out, width) = unsafe {
+        let ad = magnitude(as_ref(a));
+        let md = magnitude(as_ref(m));
+        let width = md.len();
+        if width == 0 {
+            return false;
+        }
+        match mod_lshift_quick_fixed_limbs(ad, k, md) {
+            Some(v) => (v, width),
+            None => return false,
+        }
+    };
+    // SAFETY: `r` is null-or-live per this function's `# Safety` section.
+    store_consttime_fixed(unsafe { as_mut(r) }, out, false, width)
+}
+
+/// `r = 2 * a mod m` at the modulus' public width. The one-bit form of
+/// [`mod_lshift_quick_fixed`], with the same contract.
+///
+/// # Safety
+///
+/// As [`mod_lshift_quick_fixed`].
+pub(crate) unsafe fn mod_lshift1_quick_fixed(
+    r: *mut BigNum,
+    a: *const BigNum,
+    m: *const BigNum,
+) -> bool {
+    // SAFETY: the contract is `mod_lshift_quick_fixed`'s.
+    unsafe { mod_lshift_quick_fixed(r, a, 1, m) }
 }
 
 /// `int BN_mod_sub(BIGNUM *r, const BIGNUM *a, const BIGNUM *b, const BIGNUM *m, BN_CTX *ctx)`
@@ -2525,6 +2885,38 @@ pub(crate) fn mod_exp_core_consttime_from_parts_prepared(
     }
 }
 
+/// Constant-pattern exponentiation for a modulus whose public geometry was
+/// admitted at key ingestion.
+///
+/// The caller has established, off the private-operation path, that `md` is a
+/// normalised odd modulus greater than one whose value width is exactly
+/// `width` limbs, and that `prepared` is the domain prepared from that same
+/// modulus. This function therefore skips [`ladder_geometry`] entirely: no
+/// `significant_len`, parity or modulus-word read selects a branch. The only
+/// length it consults is the exponent's normalised limb count, for the
+/// out-of-contract refusal that the generic entry point makes, and the ladder's
+/// work is fixed by the public `width`.
+///
+/// `width == 0` or a modulus whose stored length is not `width` is refused
+/// rather than truncated.
+pub(crate) fn mod_exp_core_consttime_admitted(
+    ad: &[Limb],
+    pd: &[Limb],
+    md: &[Limb],
+    width: usize,
+    prepared: &PreparedMontParams<'_>,
+) -> Option<Vec<Limb>> {
+    if width == 0 || md.len() != width || prepared.rr.len() != width || prepared.one.len() != width
+    {
+        return None;
+    }
+    if pd.len() > width {
+        return None;
+    }
+    let exponent = fixed_width_exponent(pd, width)?;
+    mod_exp_core_consttime_prepared(ad, &exponent, md, width, prepared)
+}
+
 /// The ladder with `R^2`, `R` and `n0` recomputed from the modulus.
 ///
 /// `exponent.len() == width`, and `width` is public. Splitting this from
@@ -2919,17 +3311,25 @@ fn run_mont_ladder_window(
 /// addresses and combining them with bitwise AND/OR is the intent, but this
 /// project has observed the optimiser lower a comparison-derived mask or a
 /// masked select into a branch (PFP-2's REDC borrow, PFP-31's ML-KEM rejection
-/// mask). What was established for `digit` is artefact-level: at DSO
-/// `842efa27` (rustc 1.98.1, x86-64, release) the binary branch audit found no
-/// secret-derived transfer in `run_mont_ladder`, and ctgrind with the secret
-/// exponent tainted reported 0 contexts. A source, toolchain or target change
-/// invalidates that result and requires the audit to be re-run.
+/// mask). The mask is therefore derived through [`value_barrier`]: at DSO
+/// `708eea8c` the optimiser proved `v & mask == 0` for `j != digit`, sank the
+/// load and OR into the equality arm and emitted `cmp %rcx,%rbx; jne` on the
+/// secret digit (DSO ctgrind: 1 context / 1024 errors). With the barrier the
+/// loop compiles branch-free (`cmp; sete; neg`) and DSO-bound ctgrind with the
+/// exponent tainted reports 0 contexts; the exact digest and output are recorded
+/// in `forensics/ct-current-digest/RECEIPT.md`. A source, toolchain or target
+/// change invalidates that result and requires the audit to be re-run.
 fn select_window_digit(table: &[Limb], n: usize, entries: usize, digit: u64, out: &mut [Limb]) {
     for slot in out.iter_mut() {
         *slot = 0;
     }
     for j in 0..entries {
-        let mask = constant_time_eq_s(digit as usize, j) as Limb;
+        // The barrier is load-bearing, exactly as in `constant_time_select`: without
+        // it the optimiser proves `v & mask == 0` for `j != digit`, sinks the load
+        // and OR into the equality arm and emits `cmp/jne` on the secret digit
+        // (measured at DSO `708eea8c…`). A source/toolchain/target change still
+        // invalidates the reading that the barrier holds.
+        let mask = value_barrier(constant_time_eq_s(digit as usize, j)) as Limb;
         let row = &table[j * n..j * n + n];
         for (slot, &v) in out.iter_mut().zip(row.iter()) {
             *slot |= v & mask;
@@ -3208,6 +3608,141 @@ mod tests {
     fn mod_add_reduced_ct_refuses_when_an_operand_is_wider_than_the_modulus() {
         assert!(mod_add_reduced_ct_limbs(&[1, 2, 3], &[1], &[5, 6]).is_none());
         assert!(mod_add_reduced_ct_limbs(&[1], &[1], &[]).is_none());
+    }
+
+    /// One differential case for the SM2 signing subtraction: reduce both operands
+    /// into `[0, q)`, run [`mod_sub_reduced_ct_fixed`], and compare with the generic
+    /// `BN_mod_sub`, which is exactly `BN_sub` + `BN_nnmod`. The result must also
+    /// stay below the order and keep the order's public limb width, because that
+    /// width is what the receiving Montgomery product reads.
+    fn assert_wired_sub_matches_generic(
+        a: *const BigNum,
+        b: *const BigNum,
+        q: *mut BigNum,
+        label: &str,
+    ) {
+        // SAFETY: every object is created and released here; the pointers are live.
+        unsafe {
+            let a_red = BN_new();
+            let b_red = BN_new();
+            let got = BN_new();
+            let want = BN_new();
+            assert!(!a_red.is_null() && !b_red.is_null());
+            assert!(!got.is_null() && !want.is_null());
+            assert_eq!(BN_nnmod(a_red, a, q, core::ptr::null_mut()), 1, "{label}");
+            assert_eq!(BN_nnmod(b_red, b, q, core::ptr::null_mut()), 1, "{label}");
+            assert!(BN_ucmp(a_red, q) < 0, "{label}: minuend is below q");
+            assert!(BN_ucmp(b_red, q) < 0, "{label}: subtrahend is below q");
+
+            assert!(
+                mod_sub_reduced_ct_fixed(got, a_red, b_red, q),
+                "{label}: the fixed-width subtraction accepts reduced operands"
+            );
+            assert_eq!(
+                BN_mod_sub(want, a_red, b_red, q, core::ptr::null_mut()),
+                1,
+                "{label}: BN_mod_sub accepts the operands"
+            );
+            assert_eq!(
+                BN_ucmp(got, want),
+                0,
+                "{label}: the fixed-width subtraction disagrees with BN_mod_sub"
+            );
+            assert!(BN_ucmp(got, q) < 0, "{label}: the result is below q");
+            assert_eq!(
+                magnitude(as_ref(got)).len(),
+                magnitude(as_ref(q)).len(),
+                "{label}: the result keeps the order's public width"
+            );
+
+            BN_free(a_red);
+            BN_free(b_red);
+            BN_free(got);
+            BN_free(want);
+        }
+    }
+
+    /// The named SM2 boundary cases — `k < r*dA` (a borrow), equality, and
+    /// `dA = n-1` with its negated partner — plus the same deterministic sweep as
+    /// the add differential, against `BN_sub` + `BN_nnmod` (`BN_mod_sub`).
+    #[test]
+    fn mod_sub_reduced_ct_fixed_matches_bn_mod_sub_over_boundary_shapes() {
+        // The SM2 order n:
+        // FFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFF7203DF6B21C6052B53BBF40939D54123.
+        const N: [u8; 32] = [
+            0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+            0xff, 0xff, 0x72, 0x03, 0xdf, 0x6b, 0x21, 0xc6, 0x05, 0x2b, 0x53, 0xbb, 0xf4, 0x09,
+            0x39, 0xd5, 0x41, 0x23,
+        ];
+
+        // SAFETY: every object is created, used and released in this function.
+        unsafe {
+            let q = BN_bin2bn(N.as_ptr(), N.len() as c_int, core::ptr::null_mut());
+            assert!(!q.is_null());
+
+            let zero = word(0);
+            let one = word(1);
+            let two = word(2);
+            let three = word(3);
+            let four = word(4);
+            let five = word(5);
+            let q_minus_1 = BN_new();
+            let q_minus_2 = BN_new();
+            let q_plus_1 = BN_new();
+            let twice_q_minus_1 = BN_new();
+            assert!(!q_minus_1.is_null() && !q_minus_2.is_null());
+            assert!(!q_plus_1.is_null() && !twice_q_minus_1.is_null());
+            assert_eq!(BN_sub(q_minus_1, q, one), 1);
+            assert_eq!(BN_sub(q_minus_2, q, two), 1);
+            assert_eq!(BN_add(q_plus_1, q, one), 1);
+            assert_eq!(BN_add(twice_q_minus_1, q, q_minus_1), 1);
+
+            let shapes = [
+                zero,
+                one,
+                three,
+                four,
+                five,
+                q_minus_2,
+                q_minus_1,
+                q,
+                q_plus_1,
+                twice_q_minus_1,
+            ];
+            for (ai, &a) in shapes.iter().enumerate() {
+                for (bi, &b) in shapes.iter().enumerate() {
+                    assert_wired_sub_matches_generic(a, b, q, &format!("shapes {ai}/{bi}"));
+                }
+            }
+
+            // The three cases named by the task, at the order boundary: a borrow
+            // (`k < r*dA`), equality, and `dA = n-1` with `k` below it.
+            assert_wired_sub_matches_generic(three, four, q, "k < r*dA");
+            assert_wired_sub_matches_generic(five, five, q, "equality");
+            assert_wired_sub_matches_generic(zero, q_minus_1, q, "k < dA=n-1");
+            assert_wired_sub_matches_generic(one, q_minus_1, q, "k=1, dA=n-1");
+            assert_wired_sub_matches_generic(q_minus_1, q_minus_1, q, "dA=n-1 equality");
+
+            let mut state: u64 = 0x0bad_f00d_5eed_5eed;
+            for case in 0..256usize {
+                let alen = 1 + (next_limb(&mut state) % 4) as usize;
+                let blen = 1 + (next_limb(&mut state) % 4) as usize;
+                let al: Vec<Limb> = (0..alen).map(|_| next_limb(&mut state)).collect();
+                let bl: Vec<Limb> = (0..blen).map(|_| next_limb(&mut state)).collect();
+                // The helper reduces each operand into `[0, q)` before the call;
+                // the raw widths here exercise the shorter-than-the-order shape.
+                let a = new_owned(al, 0);
+                let b = new_owned(bl, 0);
+                assert_wired_sub_matches_generic(a, b, q, &format!("sweep {case}"));
+                BN_free(a);
+                BN_free(b);
+            }
+
+            // `q` is one of the shapes, so this releases every object exactly once.
+            for shape in shapes {
+                BN_free(shape);
+            }
+        }
     }
 
     /// One differential case for the wired signing sequence: reduce each operand
@@ -3583,7 +4118,7 @@ mod tests {
                 return "<null>".to_string();
             }
             let s = std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned();
-            crate::runtime::mem::CRYPTO_free(p.cast(), core::ptr::null(), 0);
+            crate::crypto_abi::CRYPTO_free(p.cast(), core::ptr::null(), 0);
             s
         }
     }

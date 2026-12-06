@@ -41,6 +41,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ec::ecdh_ossl::ossl_ecdh_compute_key;
 use crate::ec::ecdsa_ossl::{
     ossl_ecdsa_sign, ossl_ecdsa_sign_setup, ossl_ecdsa_sign_sig, ossl_ecdsa_verify,
@@ -56,7 +57,6 @@ use crate::engine::eng_lib::Engine;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::ex_data::{CRYPTO_new_ex_data, CRYPTO_EX_INDEX_EC_KEY};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 
 /// The translation-unit coordinate the `OPENSSL_zalloc`/`OPENSSL_strdup`/`OPENSSL_free` sites in
 /// this unit are attributed to, as the allocator reports it. `crypto/ec/ec_kmeth.c` is a

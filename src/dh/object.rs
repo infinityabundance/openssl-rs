@@ -140,7 +140,7 @@ pub(crate) fn priv_limb_count(priv_key: &BigNum) -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn DH_set_method(dh: *mut Dh, meth: *const DhMethod) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let mtmp = unsafe { (*dh).meth };
+    let mtmp = unsafe { (*dh).meth() };
     // SAFETY: `mtmp` is the object's own table and is live.
     if let Some(finish) = unsafe { (*mtmp).finish } {
         // SAFETY: `finish` is that table's own destructor for this object.
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn DH_set_method(dh: *mut Dh, meth: *const DhMethod) -> c_
     // SAFETY: `dh` is live per the contract.
     unsafe { (*dh).engine = ptr::null_mut() };
     // SAFETY: `dh` is live per the contract.
-    unsafe { (*dh).meth = meth };
+    unsafe { (*dh).set_meth(meth) };
     // SAFETY: `meth` is live per the contract.
     if let Some(init) = unsafe { (*meth).init } {
         // SAFETY: `init` is that table's own initialiser for this object.
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn DH_set_method(dh: *mut Dh, meth: *const DhMethod) -> c_
 #[allow(dead_code)] // read by `crypto/dh/dh_backend.c`, which is a later slice
 pub(crate) unsafe fn ossl_dh_get_method(dh: *const Dh) -> *const DhMethod {
     // SAFETY: `dh` is live per the contract.
-    unsafe { (*dh).meth }
+    unsafe { (*dh).meth() }
 }
 
 /// `DH *DH_new(void)` — `dh_lib.c:57-60`. `dh_new_intern(NULL, NULL)`: no engine, and the library
@@ -247,7 +247,7 @@ unsafe fn dh_new_intern(engine: *mut Engine, libctx: *mut c_void) -> *mut Dh {
     let lock = CRYPTO_THREAD_lock_new();
     // SAFETY: `ret` is this call's own allocation.
     unsafe {
-        (*ret).lock = lock;
+        (*ret).lock = lock.cast::<crate::evp_leaf::CryptoRwlockHandle>();
         // PFP-39: `OPENSSL_zalloc` already zeroes this cache, but the constructor states its
         // postcondition explicitly: a fresh object has no private key, so the stored limb count is 0.
         (*ret).priv_limbs = 0;
@@ -276,7 +276,7 @@ unsafe fn dh_new_intern(engine: *mut Engine, libctx: *mut c_void) -> *mut Dh {
         // SAFETY: `DH_get_default_method` takes no pointers.
         let meth = DH_get_default_method();
         // SAFETY: `ret` is this call's own allocation.
-        unsafe { (*ret).meth = meth };
+        unsafe { (*ret).set_meth(meth) };
 
         // `#if !defined(FIPS_MODULE) && !defined(OPENSSL_NO_ENGINE)` — compiled here. The
         // `ret->flags = ret->meth->flags;` the authority writes first is the "early default init".
@@ -312,12 +312,12 @@ unsafe fn dh_new_intern(engine: *mut Engine, libctx: *mut c_void) -> *mut Dh {
                 break 'build false;
             }
             // SAFETY: `ret` is this call's own allocation.
-            unsafe { (*ret).meth = engine_meth };
+            unsafe { (*ret).set_meth(engine_meth) };
         }
 
         // The second assignment, and the one that matters when an engine replaced the table.
         // SAFETY: `ret` is this call's own allocation and `meth` its own member.
-        unsafe { (*ret).flags = (*(*ret).meth).flags };
+        unsafe { (*ret).flags = (*(*ret).meth()).flags };
 
         // SAFETY: `ret` is this call's own allocation and `ex_data` is a field of it.
         if unsafe {
@@ -335,7 +335,7 @@ unsafe fn dh_new_intern(engine: *mut Engine, libctx: *mut c_void) -> *mut Dh {
         unsafe { ossl_ffc_params_init(ptr::addr_of_mut!((*ret).params)) };
 
         // SAFETY: `ret` is this call's own allocation and `meth` is a member of it.
-        if let Some(init) = unsafe { (*(*ret).meth).init } {
+        if let Some(init) = unsafe { (*(*ret).meth()).init } {
             // SAFETY: the table's own initialiser, handed this object as the authority hands it.
             if unsafe { init(ret) } == 0 {
                 // SAFETY: a compile-time-constant site.
@@ -372,7 +372,7 @@ unsafe impl CtxDestroy for Dh {
     unsafe fn destroy_body(ptr: *mut Dh) {
         // The authority's `if (r->meth != NULL && r->meth->finish != NULL)`.
         // SAFETY: `ptr` is live per the trait contract.
-        let meth = unsafe { (*ptr).meth };
+        let meth = unsafe { (*ptr).meth() };
         if !meth.is_null() {
             // SAFETY: `meth` is the object's own table, alive until this statement.
             if let Some(finish) = unsafe { (*meth).finish } {
@@ -395,7 +395,9 @@ unsafe impl CtxDestroy for Dh {
             )
         };
         // SAFETY: `ptr` is live and `lock` is the lock the constructor created.
-        unsafe { CRYPTO_THREAD_lock_free((*ptr).lock) };
+        unsafe {
+            CRYPTO_THREAD_lock_free((*ptr).lock.cast::<crate::runtime::thread::CryptoRwlock>())
+        };
 
         // SAFETY: `params` is the object's own embedded parameters, whose four `BIGNUM`s and seed
         // are each NULL or owned by it.

@@ -39,6 +39,7 @@ use crate::bn::bignum::{
     BN_bin2bn, BN_bn2bin, BN_clear_free, BN_dup, BN_free, BN_new, BN_num_bits, BigNum,
 };
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_new_ex};
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::evp::digest::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EVP_MD_fetch, EVP_MD_free, EvpMd,
@@ -55,7 +56,6 @@ use crate::runtime::bio::{
 };
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_insert, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop_free,
@@ -722,10 +722,10 @@ pub unsafe extern "C" fn SRP_VBASE_init(vb: *mut SrpVbase, verifier_file: *mut c
                 }
                 // SAFETY: `gn` is live; `vb->gN_cache` is live; the field is NUL-terminated.
                 unsafe {
-                    (*gn).N = SRP_gN_place_bn((*vb).gN_cache, *pp.add(DB_SRPVERIFIER as usize));
+                    (*gn).n = SRP_gN_place_bn((*vb).gN_cache, *pp.add(DB_SRPVERIFIER as usize));
                 }
                 // SAFETY: `gn` is live; `N` was just written.
-                if unsafe { (*gn).N }.is_null() {
+                if unsafe { (*gn).n }.is_null() {
                     break 'err;
                 }
                 // SAFETY: as above, for the salt field.
@@ -761,7 +761,7 @@ pub unsafe extern "C" fn SRP_VBASE_init(vb: *mut SrpVbase, verifier_file: *mut c
                     }
 
                     // SAFETY: `user_pwd` is live; `lgn`'s `g`/`N` outlive it.
-                    unsafe { SRP_user_pwd_set_gN(user_pwd, (*lgn).g, (*lgn).N) };
+                    unsafe { SRP_user_pwd_set_gN(user_pwd, (*lgn).g, (*lgn).n) };
                     // SAFETY: `user_pwd` is live; the id and info fields are NUL-terminated.
                     if unsafe {
                         SRP_user_pwd_set1_ids(
@@ -809,7 +809,7 @@ pub unsafe extern "C" fn SRP_VBASE_init(vb: *mut SrpVbase, verifier_file: *mut c
             // SAFETY: `vb` is live and `lgn`'s `g`/`N` are borrowed from `vb->gN_cache`.
             unsafe {
                 (*vb).default_g = (*lgn).g;
-                (*vb).default_N = (*lgn).N;
+                (*vb).default_N = (*lgn).n;
             }
         }
         error_code = SRP_NO_ERROR;
@@ -1210,7 +1210,7 @@ pub unsafe extern "C" fn SRP_create_verifier_ex(
             }
             // SAFETY: `gN` is a live row of the process-lifetime table.
             unsafe {
-                N_bn = (*gN).N;
+                N_bn = (*gN).n;
                 g_bn = (*gN).g;
                 defgNid = (*gN).id;
             }

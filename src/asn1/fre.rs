@@ -40,7 +40,7 @@ use crate::asn1::layout::*;
 use crate::asn1::prim::ASN1_OBJECT_free;
 use crate::asn1::string::string_embed_free;
 use crate::asn1::utl;
-use crate::runtime::mem::CRYPTO_free;
+use crate::crypto_abi::CRYPTO_free;
 use crate::runtime::obj::Asn1Object;
 
 /// The authority translation unit for the free path.

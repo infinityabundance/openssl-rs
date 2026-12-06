@@ -443,7 +443,7 @@ pub(crate) unsafe fn bn_set_words(a: *mut BigNum, words: *const Limb, num_words:
 mod tests {
     use super::*;
     use crate::bn::bignum::{new_owned, BN_free};
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::crypto_abi::CRYPTO_free;
 
     /// The digits of a wNAF buffer, copied out of the caller-owned allocation so the test
     /// can release it.

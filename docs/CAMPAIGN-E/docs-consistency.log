@@ -1,0 +1,9 @@
+[docs-consistency] EXEMPT: docs/PHASE-7-EVP-SEAL.md: 'phase7_claim_candidate_version' is exempt -- the Phase-7 seal's claim and its measurements are bound to the 0.0.27 candidate (e4f60d8b) at which the FRF store was generated. The seal records that past moment, not the current crate version, so it legitimately contradicts Cargo.toml. Re-created when the 0.0.44/0.0.45 releases advanced the crate version; the same exemption existed before the 0.0.18 FRF regeneration made it unnecessary.
+[docs-consistency] DECLARED: 5 kernel artefact-subject non-pass(es); these are not passes
+  DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/2/assurance/2/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
+  DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/4/assurance/2/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
+  DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/5/assurance/1/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
+  DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/8/assurance/1/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
+  DECLARED: KV_SUBJECT_UNAVAILABLE_DECLARED /kernels/9/assurance/2/subject/artefact/retrieval/kind: the subject bytes are declared unavailable; the audit is inventory-only and this is not a validation
+[docs-consistency] artefact-audited subjects: 0 VALIDATED, 0 REPRODUCIBLE_NOT_RETRIEVED, 5 UNAVAILABLE_DECLARED
+[docs-consistency] ok: 20 hand-written claim(s) agree with their generated sources; the earned-trust constitution, the kernel register, the release-state checker and the campaign-b-assumption-graph check are wired

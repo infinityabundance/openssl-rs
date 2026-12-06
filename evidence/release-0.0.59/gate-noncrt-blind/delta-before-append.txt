@@ -1,0 +1,34 @@
+Pre-append context-set delta, BEFORE any witness append
+baseline PASS run: evidence/release-0.0.59/gate-blinding/gate-runs-post/efeeeaeea3223b88  libcrypto=a83bc08931748a6351f64daa209b3412419d365f695af6ac4eadc2040d5d4f0d  verdict=PASS
+new run:           evidence/release-0.0.59/gate-noncrt-blind/gate-runs-pre/fc26ab1afa94bc16  libcrypto=9434e81f1579d96475c3fc9ddfd6d50a4380aafc8e52f76ae45c08c620c9c190  verdict=UNCLASSIFIED exit=3
+
+Baseline witness file evidence/release-0.0.59/witnesses-8ab3a0a3f0939937.json = 40 records (37 candidate a83bc089 + 3 canary 290f39).
+Current WITNESSES table for a83bc089 = 45 records (42 candidate a83bc089 + 3 canary 290f39).
+Neither binds to the rebuilt DSO 9434e81f (witnesses are DSO-digest bound), so every candidate-digest
+entry is UNCLASSIFIED on the digest, not because its context set changed.
+
+EXISTING entries/controls compared: 17 unchanged, 0 changed
+  SAME     bn-modexp                contexts=0
+  SAME     control-bn-cmpcmp        contexts=0
+  SAME     control-bn-cmpnaive      contexts=1
+  SAME     control-canary-B         contexts=5
+  SAME     control-length-taint     contexts=5
+  SAME     control-recomb           contexts=1
+  SAME     ecdsa-sign               contexts=6
+  SAME     mlkem-decap-1024         contexts=3
+  SAME     mlkem-decap-512          contexts=3
+  SAME     mlkem-decap-768          contexts=3
+  SAME     rsa-crt                  contexts=4
+  SAME     rsa-crt-blind            contexts=4
+  SAME     rsa-crt-dec              contexts=1
+  SAME     rsa-crt-dec-blind        contexts=1
+  SAME     rsa-crt-exp              contexts=4
+  SAME     rsa-crt-primes           contexts=4
+  SAME     rsa-noncrt               contexts=9
+
+NEW row(s):
+  rsa-noncrt-blind: 11 contexts
+    1 x openssl_rs::bn::mont::bn_mod_mul_montgomery_fixed_top
+    1 x openssl_rs::bn::mont::fixed_mont_mul
+    6 x memmove
+    3 x BN_bn2binpad

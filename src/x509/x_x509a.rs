@@ -235,12 +235,12 @@ unsafe fn aux_get(x: *mut X509) -> *mut X509CertAux {
     // SAFETY: `x` is live per the contract, and `aux` is its own field.
     unsafe {
         if (*x).aux.is_null() {
-            (*x).aux = X509_CERT_AUX_new().cast::<c_void>();
+            (*x).set_aux(X509_CERT_AUX_new());
             if (*x).aux.is_null() {
                 return ptr::null_mut();
             }
         }
-        (*x).aux.cast::<X509CertAux>()
+        (*x).aux()
     }
 }
 
@@ -279,7 +279,7 @@ pub unsafe extern "C" fn X509_alias_set1(x: *mut X509, name: *const c_uchar, len
             if x.is_null() || (*x).aux.is_null() {
                 return 1;
             }
-            let aux = (*x).aux.cast::<X509CertAux>();
+            let aux = (*x).aux();
             if (*aux).alias.is_null() {
                 return 1;
             }
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn X509_keyid_set1(x: *mut X509, id: *const c_uchar, len: 
             if x.is_null() || (*x).aux.is_null() {
                 return 1;
             }
-            let aux = (*x).aux.cast::<X509CertAux>();
+            let aux = (*x).aux();
             if (*aux).keyid.is_null() {
                 return 1;
             }
@@ -357,7 +357,7 @@ pub unsafe extern "C" fn X509_alias_get0(x: *mut X509, len: *mut c_int) -> *mut 
         if (*x).aux.is_null() {
             return ptr::null_mut();
         }
-        let aux = (*x).aux.cast::<X509CertAux>();
+        let aux = (*x).aux();
         if (*aux).alias.is_null() {
             return ptr::null_mut();
         }
@@ -380,7 +380,7 @@ pub unsafe extern "C" fn X509_keyid_get0(x: *mut X509, len: *mut c_int) -> *mut 
         if (*x).aux.is_null() {
             return ptr::null_mut();
         }
-        let aux = (*x).aux.cast::<X509CertAux>();
+        let aux = (*x).aux();
         if (*aux).keyid.is_null() {
             return ptr::null_mut();
         }
@@ -483,7 +483,7 @@ pub unsafe extern "C" fn X509_trust_clear(x: *mut X509) {
     // SAFETY: `x` is live and `aux`/`trust` are its own fields.
     unsafe {
         if !(*x).aux.is_null() {
-            let aux = (*x).aux.cast::<X509CertAux>();
+            let aux = (*x).aux();
             OPENSSL_sk_pop_free((*aux).trust, Some(free_object));
             (*aux).trust = ptr::null_mut();
         }
@@ -500,7 +500,7 @@ pub unsafe extern "C" fn X509_reject_clear(x: *mut X509) {
     // SAFETY: `x` is live and `aux`/`reject` are its own fields.
     unsafe {
         if !(*x).aux.is_null() {
-            let aux = (*x).aux.cast::<X509CertAux>();
+            let aux = (*x).aux();
             OPENSSL_sk_pop_free((*aux).reject, Some(free_object));
             (*aux).reject = ptr::null_mut();
         }
@@ -520,7 +520,7 @@ pub unsafe extern "C" fn X509_get0_trust_objects(x: *mut X509) -> *mut OpenSslSt
         if (*x).aux.is_null() {
             return ptr::null_mut();
         }
-        (*(*x).aux.cast::<X509CertAux>()).trust
+        (*(*x).aux()).trust
     }
 }
 
@@ -537,6 +537,6 @@ pub unsafe extern "C" fn X509_get0_reject_objects(x: *mut X509) -> *mut OpenSslS
         if (*x).aux.is_null() {
             return ptr::null_mut();
         }
-        (*(*x).aux.cast::<X509CertAux>()).reject
+        (*(*x).aux()).reject
     }
 }

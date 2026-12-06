@@ -18,18 +18,18 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
-use crate::evp::pkey::{EVP_PKEY_assign, EVP_PKEY_new, EvpPkey};
-use crate::ffi::guard_ffi;
-use crate::pem::key_legacy::PEM_read_bio_RSAPrivateKey;
-use crate::rsa::object::{RSA_free, RSA_up_ref};
-use crate::rsa::Rsa;
-use crate::runtime::bio::bss_file::BIO_s_file;
-use crate::runtime::bio::iolib::BIO_ctrl;
-use crate::runtime::bio::{BIO_free, BIO_new, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
-use crate::runtime::err::raise_with;
+use crate::bio_leaf::{BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
+use crate::crypto_abi::d2i_RSAPrivateKey_bio;
+use crate::crypto_abi::PEM_read_bio_RSAPrivateKey;
+use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
+use crate::crypto_abi::{BIO_free, BIO_new};
+use crate::crypto_abi::{EVP_PKEY_assign, EVP_PKEY_new};
+use crate::crypto_abi::{RSA_free, RSA_up_ref};
+use crate::err_shim::raise_with;
+use crate::evp_leaf::{EvpPkey, RsaHandle};
+use crate::ffi_guard::guard_ffi;
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
 use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_use_PrivateKey};
-use crate::x509::x_all::d2i_RSAPrivateKey_bio;
 
 /// `OPENSSL_FILE` of this translation unit.
 const FILE: *const c_char = c"ssl/ssl_rsa_legacy.c".as_ptr();
@@ -69,7 +69,7 @@ fn raise_ssl(reason: c_int, line: c_int) {
 ///
 /// # Safety
 /// `rsa` must be NULL or a live key.
-unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
+unsafe fn use_rsa_private_key(rsa: *mut RsaHandle) -> Option<*mut EvpPkey> {
     if rsa.is_null() {
         raise_ssl(ERR_R_PASSED_NULL_PARAMETER, 42);
         return None;
@@ -83,15 +83,15 @@ unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
     // SAFETY: `rsa` is live per the contract.
     if unsafe { RSA_up_ref(rsa) } == 0 {
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         return None;
     }
     // SAFETY: `EVP_PKEY_assign` takes ownership of `rsa`.
-    if unsafe { EVP_PKEY_assign(pkey, crate::evp::pkey_ctx::EVP_PKEY_RSA, rsa.cast()) } <= 0 {
+    if unsafe { EVP_PKEY_assign(pkey, crate::evp_leaf::EVP_PKEY_RSA, rsa.cast()) } <= 0 {
         // SAFETY: `rsa` is owned here on failure.
         unsafe { RSA_free(rsa) };
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         return None;
     }
     Some(pkey)
@@ -102,7 +102,7 @@ unsafe fn use_rsa_private_key(rsa: *mut Rsa) -> Option<*mut EvpPkey> {
 /// # Safety
 /// `ssl` must be live; `rsa` NULL or a live key.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut Rsa) -> c_int {
+pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut RsaHandle) -> c_int {
     guard_ffi(0, || {
         // SAFETY: the helper validates and raises.
         let Some(pkey) = (unsafe { use_rsa_private_key(rsa) }) else {
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut Rsa) -> 
         // SAFETY: `ssl` is live per the caller's contract.
         let ret = unsafe { SSL_use_PrivateKey(ssl, pkey) };
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         ret
     })
 }
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey(ssl: *mut Ssl, rsa: *mut Rsa) -> 
 /// # Safety
 /// `ctx` must be live; `rsa` NULL or a live key.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey(ctx: *mut SslCtx, rsa: *mut Rsa) -> c_int {
+pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey(ctx: *mut SslCtx, rsa: *mut RsaHandle) -> c_int {
     guard_ffi(0, || {
         // SAFETY: the helper validates and raises.
         let Some(pkey) = (unsafe { use_rsa_private_key(rsa) }) else {
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey(ctx: *mut SslCtx, rsa: *mut R
         // SAFETY: `ctx` is live per the caller's contract.
         let ret = unsafe { SSL_CTX_use_PrivateKey(ctx, pkey) };
         // SAFETY: `pkey` is owned here.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(pkey) };
+        unsafe { crate::crypto_abi::EVP_PKEY_free(pkey) };
         ret
     })
 }
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey_ASN1(
     guard_ffi(0, || {
         let mut p = d;
         // SAFETY: `d` is readable for `len` bytes; the RPK decoder allocates.
-        let rsa = unsafe { crate::rsa::asn1::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
+        let rsa = unsafe { crate::crypto_abi::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
         if rsa.is_null() {
             raise_ssl(ERR_R_ASN1_LIB, 99);
             return 0;
@@ -177,7 +177,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey_ASN1(
         // SAFETY: `d` is readable for `len` bytes.
         let mut p = d;
         // SAFETY: the RPK decoder allocates.
-        let rsa = unsafe { crate::rsa::asn1::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
+        let rsa = unsafe { crate::crypto_abi::d2i_RSAPrivateKey(ptr::null_mut(), &mut p, len) };
         if rsa.is_null() {
             raise_ssl(ERR_R_ASN1_LIB, 190);
             return 0;
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey_ASN1(
 ///
 /// # Safety
 /// `file` must be NUL-terminated.
-unsafe fn open_file(file: *const c_char) -> *mut crate::runtime::bio::Bio {
+unsafe fn open_file(file: *const c_char) -> *mut crate::evp_leaf::Bio {
     // SAFETY: `BIO_s_file` is a static method table.
     let in_ = unsafe { BIO_new(BIO_s_file()) };
     if in_.is_null() {
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn SSL_use_RSAPrivateKey_file(
             return 0;
         }
         let j;
-        let rsa: *mut Rsa;
+        let rsa: *mut RsaHandle;
         // SAFETY: `in_` is a live readable BIO; `ssl` is the caller's.
         unsafe {
             if type_ == SSL_FILETYPE_ASN1 {
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn SSL_CTX_use_RSAPrivateKey_file(
             return 0;
         }
         let j;
-        let rsa: *mut Rsa;
+        let rsa: *mut RsaHandle;
         // SAFETY: `in_` is a live readable BIO; `ctx` is the caller's.
         unsafe {
             if type_ == SSL_FILETYPE_ASN1 {

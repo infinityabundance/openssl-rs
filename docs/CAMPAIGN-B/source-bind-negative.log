@@ -1,0 +1,37 @@
+mechanism           status   detail
+------------------  -------  ----------------------------------------
+MLKEM_512           FAILED   symbol 'THIS_SYMBOL_DOES_NOT_EXIST_GBCANARY' not found in 'src/ml_kem/mod.rs' (ref 'src/ml_kem/mod.rs::THIS_SYMBOL_DOES_NOT_EXIST_GBCANARY')
+MLKEM_768           BOUND    3 ref(s)
+MLKEM_1024          BOUND    3 ref(s)
+MLDSA_44            BOUND    4 ref(s)
+MLDSA_65            BOUND    4 ref(s)
+MLDSA_87            BOUND    4 ref(s)
+SLHDSA_SHA2_128S    BOUND    3 ref(s)
+SLHDSA_SHA2_128F    BOUND    3 ref(s)
+SLHDSA_SHA2_192S    BOUND    3 ref(s)
+SLHDSA_SHA2_192F    BOUND    3 ref(s)
+SLHDSA_SHA2_256S    BOUND    3 ref(s)
+SLHDSA_SHA2_256F    BOUND    3 ref(s)
+SLHDSA_SHAKE_128S   BOUND    3 ref(s)
+SLHDSA_SHAKE_128F   BOUND    3 ref(s)
+SLHDSA_SHAKE_192S   BOUND    3 ref(s)
+SLHDSA_SHAKE_192F   BOUND    3 ref(s)
+SLHDSA_SHAKE_256S   BOUND    3 ref(s)
+SLHDSA_SHAKE_256F   BOUND    3 ref(s)
+AES_128_GCM         BOUND    3 ref(s)
+AES_256_GCM         BOUND    3 ref(s)
+X25519              BOUND    4 ref(s)
+P256_ECDH           BOUND    3 ref(s)
+P256_ECDSA          BOUND    4 ref(s)
+RSA_2048            BOUND    5 ref(s)
+RSA_3072            BOUND    5 ref(s)
+X25519MLKEM768      BOUND    5 ref(s) (ABSENT layer noted: 1)
+X448MLKEM1024       BOUND    4 ref(s) (ABSENT layer noted: 1)
+SecP256r1MLKEM768   BOUND    4 ref(s) (ABSENT layer noted: 1)
+SecP384r1MLKEM1024  BOUND    4 ref(s) (ABSENT layer noted: 1)
+
+FAILED BINDINGS:
+  MLKEM_512: symbol 'THIS_SYMBOL_DOES_NOT_EXIST_GBCANARY' not found in 'src/ml_kem/mod.rs' (ref 'src/ml_kem/mod.rs::THIS_SYMBOL_DOES_NOT_EXIST_GBCANARY')
+
+SUMMARY bound=28 unbound=0 failed=1 absence_notes=4
+RESULT: FAIL

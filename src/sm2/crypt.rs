@@ -61,6 +61,9 @@ use crate::asn1::x_bignum::BIGNUM_it;
 use crate::bn::bignum::{BN_bn2binpad, BN_num_bits, BigNum};
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::rand::BN_priv_rand_range_ex;
+use crate::crypto_abi::{
+    CRYPTO_calloc, CRYPTO_clear_free, CRYPTO_free, CRYPTO_memcmp, CRYPTO_zalloc,
+};
 use crate::ec::kdf::ossl_ecdh_kdf_X9_63;
 use crate::ec::key::{
     ossl_ec_key_get0_propq, ossl_ec_key_get_libctx, EC_KEY_get0_group, EC_KEY_get0_private_key,
@@ -76,9 +79,6 @@ use crate::evp::digest::{
     EVP_MD_fetch, EVP_MD_free, EVP_MD_get0_name, EVP_MD_get_size, EvpMd, EvpMdCtx,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{
-    CRYPTO_calloc, CRYPTO_clear_free, CRYPTO_free, CRYPTO_memcmp, CRYPTO_zalloc,
-};
 
 /// The unit's own `__FILE__`. `sm2_crypt.c` is a source-tree file, so the compiler records the
 /// admitted build record's prefix.

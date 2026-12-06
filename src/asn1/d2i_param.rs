@@ -71,7 +71,7 @@ pub unsafe extern "C" fn d2i_KeyParams(
         }
 
         // SAFETY: `ret` is live.
-        let ameth = unsafe { (*ret).ameth };
+        let ameth = unsafe { (*ret).ameth() };
         let param_decode = if ameth.is_null() {
             None
         } else {

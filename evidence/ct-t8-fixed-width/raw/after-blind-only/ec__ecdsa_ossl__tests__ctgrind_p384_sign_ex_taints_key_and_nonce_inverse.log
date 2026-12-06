@@ -1,0 +1,51 @@
+==17177== Memcheck, a memory error detector
+==17177== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==17177== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==17177== Command: /work/target/debug/deps/openssl_rs-be77582b7196c902 ec::ecdsa_ossl::tests::ctgrind_p384_sign_ex_taints_key_and_nonce_inverse --exact --nocapture
+==17177== Parent PID: 17158
+==17177== 
+==17177== Thread 2 ec::ecdsa_ossl::
+==17177== Conditional jump or move depends on uninitialised value(s)
+==17177==    at 0x15B8426: openssl_rs::bn::limbs::normalise (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x182E0EA: openssl_rs::bn::bignum::store (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x156F0EB: openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0} (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x2058010: <core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}> as core::ops::function::FnOnce<()>>::call_once (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1907204: std::panicking::catch_unwind::do_call::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}>, i32> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1CF4E7A: __rust_try (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1C1DEB0: std::panic::catch_unwind::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}>, i32> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1B6D0E4: openssl_rs::ffi::guard_ffi::<i32, openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x15352DB: BN_mod_mul_montgomery (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x12B9E8B: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x13731B9: ossl_ecdsa_simple_sign_sig (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x13730F0: ossl_ecdsa_sign_sig (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177== 
+==17177== Conditional jump or move depends on uninitialised value(s)
+==17177==    at 0x173DAE2: <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x15B817C: openssl_rs::bn::limbs::is_zero (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1816F81: openssl_rs::bn::bignum::BN_is_zero::{closure#0} (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x2058945: <core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure#0}> as core::ops::function::FnOnce<()>>::call_once (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1907DDC: std::panicking::catch_unwind::do_call::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure#0}>, i32> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1CF4E7A: __rust_try (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1C20B19: std::panic::catch_unwind::<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::bignum::BN_is_zero::{closure#0}>, i32> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x1B719CB: openssl_rs::ffi::guard_ffi::<i32, openssl_rs::bn::bignum::BN_is_zero::{closure#0}> (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x18053E7: BN_is_zero (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x12BA18C: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x13731B9: ossl_ecdsa_simple_sign_sig (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177==    by 0x13730F0: ossl_ecdsa_sign_sig (in /work/target/debug/deps/openssl_rs-be77582b7196c902)
+==17177== 
+==17177== 
+==17177== HEAP SUMMARY:
+==17177==     in use at exit: 226,066 bytes in 2,656 blocks
+==17177==   total heap usage: 163,220 allocs, 160,564 frees, 9,526,970 bytes allocated
+==17177== 
+==17177== LEAK SUMMARY:
+==17177==    definitely lost: 32 bytes in 1 blocks
+==17177==    indirectly lost: 8 bytes in 1 blocks
+==17177==      possibly lost: 22,240 bytes in 380 blocks
+==17177==    still reachable: 203,786 bytes in 2,274 blocks
+==17177==         suppressed: 0 bytes in 0 blocks
+==17177== Rerun with --leak-check=full to see details of leaked memory
+==17177== 
+==17177== Use --track-origins=yes to see where uninitialised values come from
+==17177== For lists of detected and suppressed errors, rerun with: -s
+==17177== ERROR SUMMARY: 2 errors from 2 contexts (suppressed: 0 from 0)

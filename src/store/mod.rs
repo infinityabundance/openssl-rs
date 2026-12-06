@@ -76,23 +76,13 @@ pub(crate) mod store_meth;
 pub(crate) mod store_register;
 pub(crate) mod store_result;
 pub(crate) mod store_strings;
-
-// ---------------------------------------------------------------------------
-// The public `OSSL_STORE_INFO_*` type numbers — `include/openssl/store.h:157-162`
-// ---------------------------------------------------------------------------
-
-/// `#define OSSL_STORE_INFO_NAME 1` — `store.h:157`.
-pub const OSSL_STORE_INFO_NAME: c_int = 1;
-/// `#define OSSL_STORE_INFO_PARAMS 2` — `store.h:158`.
-pub const OSSL_STORE_INFO_PARAMS: c_int = 2;
-/// `#define OSSL_STORE_INFO_PUBKEY 3` — `store.h:159`.
-pub const OSSL_STORE_INFO_PUBKEY: c_int = 3;
-/// `#define OSSL_STORE_INFO_PKEY 4` — `store.h:160`.
-pub const OSSL_STORE_INFO_PKEY: c_int = 4;
-/// `#define OSSL_STORE_INFO_CERT 5` — `store.h:161`.
-pub const OSSL_STORE_INFO_CERT: c_int = 5;
-/// `#define OSSL_STORE_INFO_CRL 6` — `store.h:162`.
-pub const OSSL_STORE_INFO_CRL: c_int = 6;
+// The `OSSL_STORE_INFO_*` type numbers are leaf constants (`store_leaf`): they
+// are pure values with no `static`/`thread_local!`/`OnceLock` reach, so the SSL
+// artifact can test them without compiling the store tree.
+pub use crate::store_leaf::{
+    OSSL_STORE_INFO_CERT, OSSL_STORE_INFO_CRL, OSSL_STORE_INFO_NAME, OSSL_STORE_INFO_PARAMS,
+    OSSL_STORE_INFO_PKEY, OSSL_STORE_INFO_PUBKEY,
+};
 
 // ---------------------------------------------------------------------------
 // The `OSSL_FUNC_STORE_*` identities — `include/openssl/core_dispatch.h:1025-1034`

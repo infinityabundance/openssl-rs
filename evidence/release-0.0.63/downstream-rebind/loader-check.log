@@ -1,0 +1,36 @@
+=== four internal symbols ===
+-- defined in libcrypto --
+00000000003e8de0 T openssl_rs_thread_event_key@@OPENSSL_3.0.0
+00000000003e8f20 T openssl_rs_thread_event_register@@OPENSSL_3.0.0
+0000000000497520 T openssl_rs_thread_local_get_ex@@OPENSSL_3.0.0
+0000000000497530 T openssl_rs_thread_local_set_ex@@OPENSSL_3.0.0
+-- undefined in libssl --
+-- libssl DT_NEEDED --
+ 0x0000000000000001 (NEEDED)             Shared library: [libcrypto.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]
+=== direct openssl_rs refs in consumers (expect none) ===
+sshd-none
+ssh-none
+keygen-none
+agent-none
+add-none
+curl-none
+=== ldd -r ===
+-- libcrypto --
+libcrypto-clean
+-- libssl --
+libssl-clean
+-- sshd --
+sshd-clean
+-- ssh --
+ssh-clean
+-- ssh-keygen --
+keygen-clean
+-- ssh-agent --
+agent-clean
+-- ssh-add --
+add-clean
+-- curl --
+curl-clean

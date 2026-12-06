@@ -1,0 +1,40 @@
+owner	verdict	ssl_edges	deciding_file	deciding_line	evidence
+asn1	STATEFUL	0	src/asn1/a_strex.rs	118	static
+asn1_flags	STATELESS	1	src/asn1_flags.rs	-	no state token
+asn1_leaf	STATELESS	9	src/asn1_leaf.rs	-	no state token
+bn	STATEFUL	0	src/bn/bn_srp.rs	542	static
+cms	STATEFUL	0	src/cms/cms_asn1.rs	896	static
+context	STATEFUL	0	src/context/core_bio.rs	308	static
+crypto_abi	STATELESS	478	src/crypto_abi.rs	-	no state token
+crypto_async	STATEFUL	0	src/async/arch/async_posix.rs	85	static
+ct	STATEFUL	0	src/ct/ct_x509v3.rs	254	static
+dh	STATEFUL	0	src/dh/ameth.rs	1099	static
+digest	STATEFUL	2	src/digest/md4.rs	221	static
+dsa	STATEFUL	0	src/dsa/ameth.rs	934	static
+ec	STATEFUL	2	src/ec/ameth.rs	1169	static
+engine	STATEFUL	0	src/engine/eng_cnf.rs	63	static
+evp	STATEFUL	0	src/evp/bio_enc.rs	319	static
+ffi	STATEFUL	0	src/ffi/mod.rs	31	static
+ffi_guard	STATELESS	19	src/ffi_guard.rs	-	no state token
+mac	STATEFUL	2	src/mac/hmac.rs	59	static
+mem_coords	STATELESS	17	src/mem_coords.rs	-	no state token
+ml_dsa	STATEFUL	0	src/ml_dsa/mod.rs	249	static
+ml_kem	STATEFUL	6	src/ml_kem/mod.rs	303	static
+modes	STATEFUL	0	src/modes/gcm.rs	569	OnceLock
+ocsp	STATEFUL	0	src/ocsp/ocsp_asn.rs	384	static
+owned_leaf	STATELESS	31	src/owned_leaf/mod.rs	-	no state token
+packet	STATELESS	0	src/packet.rs	-	no state token
+params	STATELESS	2	src/params/build.rs	-	no state token
+pem	STATEFUL	0	src/pem/pem_pkey.rs	960	thread_local!
+pkcs12	STATEFUL	0	src/pkcs12/p12_asn.rs	125	static
+pkcs7	STATEFUL	0	src/pkcs7/pk7_asn1.rs	391	static
+provider	STATEFUL	2	src/provider/asymcipher.rs	29	static
+rand	STATEFUL	0	src/rand/rand_lib.rs	277	static
+refcount	STATELESS	4	src/refcount.rs	-	no state token
+rsa	STATEFUL	0	src/rsa/ameth.rs	1708	static
+runtime	STATEFUL	17	src/runtime/alloc.rs	39	thread_local!
+sm2	STATEFUL	0	src/sm2/crypt.rs	107	static
+srp	STATEFUL	1	src/srp/srp_lib.rs	28	OnceLock
+store	STATEFUL	0	src/store/store_register.rs	139	static
+ts	STATEFUL	0	src/ts/ts_asn1.rs	159	static
+x509	STATEFUL	0	src/x509/by_dir.rs	935	static

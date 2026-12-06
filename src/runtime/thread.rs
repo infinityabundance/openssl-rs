@@ -166,11 +166,7 @@ extern "C" {
     fn clock_gettime(clk: c_int, tp: *mut Timespec) -> c_int;
 }
 
-/// Opaque handle matching the C `CRYPTO_RWLOCK *` (`typedef void CRYPTO_RWLOCK`).
-#[repr(C)]
-pub struct CryptoRwlock {
-    _private: [u8; 0],
-}
+pub use crate::thread_leaf::CryptoRwlock;
 
 /// `pthread_once_t`-shaped `CRYPTO_ONCE`. On glibc this is `int`, so
 /// `CRYPTO_ONCE_STATIC_INIT` is the zero-initialised value the C caller already

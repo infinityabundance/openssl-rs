@@ -1,0 +1,31 @@
+Blinding-matrix witness delta, measured before any witness was appended
+source candidate: libcrypto a83bc089... / libssl 5aa91bf6...
+baseline witness table: 40 records (37 candidate + 3 canary)
+existing matrix entries unchanged vs committed baseline report: YES
+witness records added/removed in the baseline table before append: 0 / 0 (no table edit yet)
+
+rsa-crt-blind: contexts=4, unclassified=4 (of which carrier=0, recomb=0)
+   top: 0x35128f: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+   top: 0x4f2d49: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+   top: 0x4f2d76: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+   top: 0x4f2d94: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+rsa-crt-dec-blind: contexts=1, unclassified=1 (of which carrier=0, recomb=0)
+   top: 0x35128f: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+
+normalise/Montgomery top frame present in either new entry: NO
+expected post-fix counts: rsa-crt-blind 4, rsa-crt-dec-blind 1 -> MATCH
+
+post-append gate: verdict=PASS exit=0 required_entries=12
+post-append unclassified contexts across all rows: 0
+post-append carrier/recombination contexts: 2 / 0
+post-append controls: control-bn-cmpcmp=PASS, control-bn-cmpnaive=FIRED, control-length-taint=PASS, control-recomb=SILENT, control-canary-B=FIRED
+
+ct_witness_record delta (pre-append run vs baseline table):
+witness delta: 45 now, 40 in the baseline
+  unchanged: 12
+  added:     2
+  removed:   0
+  chains:    0 (caller chain changed -- review these)
+  moved:     0 (address ranges shifted -- expected on a new build)
+  ADDED   rsa_blind/authorised-boundary \bBN_bn2binpad\b 0x4f2d94..0x4f2d94
+  ADDED   rsa_blind/inherent-fault-decision rsa_ossl::rsa_ossl_mod_exp\b|rsa_ossl_mod_exp\b 0x35128f..0x35128f

@@ -1,0 +1,44 @@
+{
+  "schema": "openssl-rs.tls-hybrid-interop/v1",
+  "date": "2026-12-03",
+  "source_commit": "b44f915441cfaace2ff25155f63c1c7ae969a723",
+  "peer": {
+    "implementation": "OpenSSL",
+    "version": "4.1.1",
+    "binary_sha256": "e999531cdf47ccc3ff0b690626dada1ce7db55aebea304f4e70fa3cdb4c47cb1",
+    "libssl_sha256": "e5f2c573776d3edb5a5315a8aba58b5f6a940da7e7d21089848d5f0627ddecab",
+    "libcrypto_sha256": "0948ce82b3096e9eaa070d02db18a306844c520e96f90d6d269bc9cf1d5c12df",
+    "independence": "host distro package openssl 4.1.1-1.1 resolves /usr/lib/libssl.so.4 and /usr/lib/libcrypto.so.4; not this repository; LD_LIBRARY_PATH unset",
+    "ran_in_court": "full glibc-2.44 closure bundled; invoked via bundled ld.so; no system openssl in court"
+  },
+  "candidate": {
+    "libssl_sha256": "3f7dddff829c4da490645eaf863a21ce615e06ce3bf534df5040ec029affc7ba",
+    "libcrypto_sha256": "ae1b7152db5e406c979e952c92d0f9442fdc0cf3be1590a234c961ff5d3ab004",
+    "harness_sha256": "0c2cb970c62520f4b8104603f29469eef378e8d285a0f87ac6b81d69cf890d21",
+    "cli_s_server_s_client_landed": false,
+    "build": "bash forensics/tools/build_phase2.sh in openssl-rs-court:1, 8 GiB cap, CARGO_BUILD_JOBS=4"
+  },
+  "runs": [
+    {"group": "X25519MLKEM768", "group_id": 4588, "direction": "candidate-client-vs-peer-server", "handshake_ret": 1, "cipher": "TLS_AES_256_GCM_SHA384", "app_match": true, "app_bytes": 15, "peer_group": ["X25519MLKEM768", 4588], "peer_witness": "s_server -trace ServerHello NamedGroup", "result": "PASS"},
+    {"group": "X25519MLKEM768", "group_id": 4588, "direction": "candidate-server-vs-peer-client", "handshake_ret": 1, "cipher": "TLS_AES_256_GCM_SHA384", "app_match": true, "app_bytes": 15, "peer_group": ["X25519MLKEM768", 4588], "peer_witness": "s_client 'Negotiated TLS1.3 group'", "result": "PASS"},
+    {"group": "SecP256r1MLKEM768", "group_id": 4587, "direction": "candidate-client-vs-peer-server", "handshake_ret": 1, "cipher": "TLS_AES_256_GCM_SHA384", "app_match": true, "app_bytes": 15, "peer_group": ["SecP256r1MLKEM768", 4587], "peer_witness": "s_server -trace ServerHello NamedGroup", "result": "PASS"},
+    {"group": "SecP256r1MLKEM768", "group_id": 4587, "direction": "candidate-server-vs-peer-client", "handshake_ret": 1, "cipher": "TLS_AES_256_GCM_SHA384", "app_match": true, "app_bytes": 15, "peer_group": ["SecP256r1MLKEM768", 4587], "peer_witness": "s_client 'Negotiated TLS1.3 group'", "result": "PASS"},
+    {"group": "SecP384r1MLKEM1024", "group_id": 4589, "direction": "candidate-client-vs-peer-server", "handshake_ret": 1, "cipher": "TLS_AES_256_GCM_SHA384", "app_match": true, "app_bytes": 15, "peer_group": ["SecP384r1MLKEM1024", 4589], "peer_witness": "s_server -trace ServerHello NamedGroup", "result": "PASS"},
+    {"group": "SecP384r1MLKEM1024", "group_id": 4589, "direction": "candidate-server-vs-peer-client", "handshake_ret": 1, "cipher": "TLS_AES_256_GCM_SHA384", "app_match": true, "app_bytes": 15, "peer_group": ["SecP384r1MLKEM1024", 4589], "peer_witness": "s_client 'Negotiated TLS1.3 group'", "result": "PASS"}
+  ],
+  "negative_control": {
+    "peer_offers": "curveSM2MLKEM768",
+    "candidate_server_groups": "X25519MLKEM768",
+    "candidate_error": "error:0A000065:SSL routines::no suitable key share",
+    "candidate_handshake_ret": -1,
+    "candidate_app_exchanged": 0,
+    "peer_alert": "handshake failure (40)",
+    "result": "PASS"
+  },
+  "summary": "interop 6/6 PASS, negative control 1/1 PASS",
+  "residuals": [
+    "R1: SSL_get_negotiated_group and SSL_get0_group_name return 0/NULL (no SSL_CTRL_GET_NEGOTIATED_GROUP arm; SSL_get0_group_name passes group id 0); broad, pre-existing, does not affect the handshake",
+    "R2: downgrade/resumption tests still OPEN; single-group configuration removes the negotiation choice",
+    "Scope: one peer (OpenSSL 4.1.1), one topology, RSA-2048 cert, one cipher, 15-byte record, no client auth, no timing/safety claims"
+  ]
+}

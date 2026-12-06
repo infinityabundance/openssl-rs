@@ -62,9 +62,9 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::bn::arith::{BN_cmp, BN_sub_word};
 use crate::bn::bignum::{
-    BN_bin2bn, BN_bn2binpad, BN_clear, BN_clear_bit, BN_clear_free, BN_copy, BN_free,
-    BN_is_bit_set, BN_is_word, BN_new, BN_num_bits, BN_secure_new, BN_set_flags, BN_value_one,
-    BN_with_flags, BigNum,
+    magnitude, to_bytes_fixed, zero_extend_storage, BN_bin2bn, BN_bn2binpad, BN_clear,
+    BN_clear_bit, BN_clear_free, BN_copy, BN_free, BN_is_bit_set, BN_is_word, BN_new, BN_num_bits,
+    BN_secure_new, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{bn_mod_exp_mont_policy, BN_MONT_CTX_free, BN_MONT_CTX_set_locked, MontCtx};
@@ -110,6 +110,24 @@ const FILE_DH_KEY_SEAM: SeamFile = SeamFile::new(c"../../src/openssl-3.6.4/crypt
 
 /// `__LINE__`, inert under `OPENSSL_NO_CRYPTO_MDEBUG`.
 const LINE: c_int = 0;
+
+/// The producer's proof that the agreement result fits `nbytes = DH_size(dh)`
+/// bytes, which is what makes the fixed-width export byte-identical to
+/// [`BN_bn2binpad`].
+///
+/// The proof is a *public* fact about the arithmetic that produced the value, never
+/// a comparison against the secret magnitude: a value test here would branch on
+/// secret content, which is exactly the dependence this fast path exists to remove.
+#[derive(Clone, Copy)]
+enum DhExportBound {
+    /// The builtin `dh_bn_mod_exp_impl` leaves a residue reduced modulo the public
+    /// modulus `p`, so `z < p < 2^(8*nbytes)` because `nbytes = ceil(bits(p) / 8)`.
+    ReducedBelowPublicModulus,
+    /// An externally installed `bn_mod_exp` is an arbitrary in-process producer that
+    /// proves nothing about the range. Its fast path is then allowed only when the
+    /// top limb is fully used (`nbytes % 8 == 0`), where every width-limb value fits.
+    Unproven,
+}
 
 /// `int ossl_dh_compute_key(unsigned char *key, const BIGNUM *pub_key, DH *dh)` —
 /// `dh_key.c:40-108`.
@@ -171,8 +189,8 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
 
         if ((*dh).flags & DH_FLAG_CACHE_MONT_P) != 0 {
             mont = BN_MONT_CTX_set_locked(
-                ptr::addr_of_mut!((*dh).method_mont_p),
-                (*dh).lock,
+                (*dh).method_mont_p_addr().cast(),
+                (*dh).lock.cast::<crate::runtime::thread::CryptoRwlock>(),
                 (*dh).params.p,
                 ctx,
             );
@@ -183,15 +201,34 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
         }
 
         /* (Step 1) Z = pub_key^priv_key mod p */
-        let meth = (*dh).meth;
+        let meth = (*dh).meth();
         let exp = if meth.is_null() {
             None
         } else {
             (*meth).bn_mod_exp
         };
+        // Which producer will fill `z`, as a *public* fact of the installed method
+        // pointer. The builtin entry reduces modulo `p` and stores at its width; any
+        // other callback is an arbitrary in-process producer that proves no bound.
+        let bound = match exp {
+            Some(f) if core::ptr::eq(f as *const (), dh_bn_mod_exp as *const ()) => {
+                DhExportBound::ReducedBelowPublicModulus
+            }
+            _ => DhExportBound::Unproven,
+        };
         match exp {
             Some(f) => {
-                if f(dh, z, pub_key, (*dh).priv_key, (*dh).params.p, ctx, mont) == 0 {
+                // Our own method stores the residue at the modulus' public limb count, so
+                // the export below can take the fixed-width path. An externally installed
+                // method keeps the authority's normalised result, which
+                // `zero_extend_storage` still stages correctly. The comparison is on a
+                // public function pointer.
+                let ok = if core::ptr::eq(f as *const (), dh_bn_mod_exp as *const ()) {
+                    dh_bn_mod_exp_impl(dh, z, pub_key, (*dh).priv_key, (*dh).params.p, mont, true)
+                } else {
+                    f(dh, z, pub_key, (*dh).priv_key, (*dh).params.p, ctx, mont)
+                };
+                if ok == 0 {
                     raise_site(&err_sites::DH_KEY_88);
                     ret = -1;
                 } else {
@@ -204,8 +241,23 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
                         raise_site(&err_sites::DH_KEY_97);
                         ret = -1;
                     } else {
-                        /* return the padded key, i.e. same number of bytes as the modulus */
-                        ret = BN_bn2binpad(z, key, (BN_num_bits((*dh).params.p) + 7) / 8);
+                        /*
+                         * Return the padded key, i.e. same number of bytes as the modulus.
+                         *
+                         * The builtin producer leaves `z` reduced below the public modulus,
+                         * so `export_shared_secret` takes the fixed-width path: it indexes
+                         * only the public width and zero-pads the leading bytes, exactly as
+                         * `BN_bn2binpad` did, and never scans the shared secret for its
+                         * normalised length (the unpadded `DH_compute_key` wrapper still
+                         * returns the stripped length as its documented output). An external
+                         * producer carries no range proof, so a partial top limb defers to
+                         * the authority's rejecting conversion instead of truncating.
+                         */
+                        let nbytes = (BN_num_bits((*dh).params.p) + 7) / 8;
+                        let width = magnitude(Some(&*(*dh).params.p)).len();
+                        // SAFETY: `z` is the context's live scratch and `key` is writable
+                        // for `nbytes` bytes, per this function's contract.
+                        ret = export_shared_secret(z, key, nbytes, width, bound);
                     }
                 }
             }
@@ -216,6 +268,62 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
 
         err_exit(z, ctx, ret)
     }
+}
+
+/// Export the agreement result at exactly `nbytes = DH_size(dh)` bytes.
+///
+/// The builtin producer leaves a residue reduced modulo the public modulus `p`, so
+/// `z < p < 2^(8*nbytes)` and a fixed-width copy emits the same bytes as
+/// [`BN_bn2binpad`] without that function's value-dependent leading-zero scan. A
+/// normalised producer's result is staged by [`zero_extend_storage`], which refuses
+/// a magnitude already wider than the modulus' limb count.
+///
+/// **The width test alone does not prove the value fits.** When `nbytes` is not a
+/// multiple of 8 the top limb carries bits above byte `nbytes`, so a value stored at
+/// the modulus' limb count can still overflow the buffer. Only
+/// [`DhExportBound::ReducedBelowPublicModulus`] proves it cannot; an
+/// [`DhExportBound::Unproven`] producer defers to `BN_bn2binpad`, which rejects the
+/// overflow (answering -1) rather than truncating and writes nothing to `key` on
+/// that path. The selection reads only public geometry and the method pointer.
+///
+/// # Safety
+///
+/// `z` must be null or live; `key` must be writable for `nbytes` bytes when
+/// `nbytes > 0`.
+unsafe fn export_shared_secret(
+    z: *mut BigNum,
+    key: *mut c_uchar,
+    nbytes: c_int,
+    width: usize,
+    bound: DhExportBound,
+) -> c_int {
+    if nbytes < 0 {
+        return -1;
+    }
+    // Public geometry only: `nbytes`, `width` and the producer bound. A partial top
+    // limb without a producer bound is the authority's rejecting conversion, which
+    // leaves `key` untouched when the value does not fit.
+    if nbytes % 8 != 0 && matches!(bound, DhExportBound::Unproven) {
+        // SAFETY: `z` is null-or-live and `key` is writable for `nbytes` bytes, per
+        // this function's `# Safety` section.
+        return unsafe { BN_bn2binpad(z, key, nbytes) };
+    }
+    if nbytes > 0 && key.is_null() {
+        return -1;
+    }
+    // SAFETY: `z` is null-or-live per the contract. A magnitude already wider than
+    // `width` is refused here, matching the rejecting conversion.
+    if unsafe { zero_extend_storage(z.as_mut(), width) }.is_none() {
+        return -1;
+    }
+    if nbytes > 0 {
+        // SAFETY: `key` is writable for `nbytes` bytes and `nbytes > 0` per the
+        // contract and the check above; `z` is live and now spans `width` limbs.
+        let out = unsafe { core::slice::from_raw_parts_mut(key, nbytes as usize) };
+        // SAFETY: `z` is live; `zero_extend_storage` succeeded above.
+        unsafe { to_bytes_fixed(&(*z).d, out, false) };
+    }
+    nbytes
 }
 
 /// The authority's `err:` label of [`ossl_dh_compute_key`]: `BN_clear(z)`, then the context's end
@@ -251,7 +359,7 @@ pub unsafe extern "C" fn DH_compute_key(
     dh: *mut Dh,
 ) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let meth = unsafe { (*dh).meth };
+    let meth = unsafe { (*dh).meth() };
     // SAFETY: `meth` is the object's own table; the header marks `compute_key` nullable and the
     // authority calls it without a test. An absent member answers 0, the failure answer below.
     let ret = match unsafe { (*meth).compute_key } {
@@ -305,7 +413,7 @@ pub unsafe extern "C" fn DH_compute_key_padded(
     dh: *mut Dh,
 ) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let meth = unsafe { (*dh).meth };
+    let meth = unsafe { (*dh).meth() };
     // SAFETY: as `DH_compute_key`'s; an absent member answers 0.
     let rv = match unsafe { (*meth).compute_key } {
         // SAFETY: as `DH_compute_key`'s arm: the table's own entry point, its own arguments.
@@ -417,6 +525,30 @@ unsafe extern "C" fn dh_bn_mod_exp(
     _ctx: *mut BnCtx,
     m_ctx: *mut MontCtx,
 ) -> c_int {
+    // The method-table entry keeps the authority's normalised result: it serves the
+    // public-key derivation and any external caller.
+    // SAFETY: forwarded under this function's contract.
+    unsafe { dh_bn_mod_exp_impl(dh, r, a, p, m, m_ctx, false) }
+}
+
+/// The body shared by the method entry and the agreement's fixed-top call.
+///
+/// `fixed_top` selects the result storage width only: the computed residue is
+/// identical. The agreement asks for the modulus' public limb count so the shared
+/// secret can be exported by [`to_bytes_fixed`] without a length scan.
+///
+/// # Safety
+///
+/// As [`dh_bn_mod_exp`]; every pointer follows `BN_mod_exp_mont`'s contract.
+unsafe fn dh_bn_mod_exp_impl(
+    dh: *const Dh,
+    r: *mut BigNum,
+    a: *const BigNum,
+    p: *const BigNum,
+    m: *const BigNum,
+    m_ctx: *mut MontCtx,
+    fixed_top: bool,
+) -> c_int {
     // PFP-39: the exponent here is the object's private key, whose normalised limb count was
     // captured once at ingestion. The policy and the stored count are read together in the one
     // existing unsafe window; no per-operation limb-length read of `p` fixes the width.
@@ -435,7 +567,7 @@ unsafe extern "C" fn dh_bn_mod_exp(
     let stored_priv_limbs = stored_priv_limbs as usize;
     // SAFETY: forwarded under this function's contract. `ctx` is unused by the Montgomery
     // entry point here, exactly as it is in the authority's body.
-    unsafe { bn_mod_exp_mont_policy(r, a, p, m, m_ctx, policy, stored_priv_limbs) }
+    unsafe { bn_mod_exp_mont_policy(r, a, p, m, m_ctx, policy, stored_priv_limbs, fixed_top) }
 }
 
 /// The group's declared maximum private-key length, in 64-bit limbs.
@@ -506,8 +638,8 @@ unsafe extern "C" fn dh_init(dh: *mut Dh) -> c_int {
 unsafe extern "C" fn dh_finish(dh: *mut Dh) -> c_int {
     // SAFETY: `dh` is live and `method_mont_p` is NULL or the object's own context.
     unsafe {
-        BN_MONT_CTX_free((*dh).method_mont_p);
-        (*dh).method_mont_p = ptr::null_mut();
+        BN_MONT_CTX_free((*dh).method_mont_p());
+        (*dh).set_method_mont_p(ptr::null_mut());
     }
     1
 }
@@ -536,7 +668,7 @@ pub unsafe extern "C" fn DH_set_default_method(meth: *const DhMethod) {
 #[no_mangle]
 pub unsafe extern "C" fn DH_generate_key(dh: *mut Dh) -> c_int {
     // SAFETY: `dh` is live per the contract.
-    let meth = unsafe { (*dh).meth };
+    let meth = unsafe { (*dh).meth() };
     // SAFETY: `meth` is the object's own table; the header marks `generate_key` nullable and the
     // authority calls it without a test. An absent member answers 0, the failure answer.
     match unsafe { (*meth).generate_key } {
@@ -578,8 +710,8 @@ pub(crate) unsafe fn ossl_dh_generate_public_key(
     unsafe {
         if ((*dh).flags & DH_FLAG_CACHE_MONT_P) != 0 {
             mont = BN_MONT_CTX_set_locked(
-                ptr::addr_of_mut!((*dh.cast_mut()).method_mont_p),
-                (*dh).lock,
+                (*dh.cast_mut()).method_mont_p_addr().cast(),
+                (*dh).lock.cast::<crate::runtime::thread::CryptoRwlock>(),
                 (*dh).params.p,
                 ctx,
             );
@@ -591,7 +723,7 @@ pub(crate) unsafe fn ossl_dh_generate_public_key(
         BN_with_flags(prk, priv_key, BN_FLG_CONSTTIME);
 
         /* pub_key = g^priv_key mod p */
-        let meth = (*dh).meth;
+        let meth = (*dh).meth();
         let exp = if meth.is_null() {
             None
         } else {
@@ -1010,16 +1142,138 @@ mod tests {
         unsafe {
             let dh = DH_new();
             assert!(!dh.is_null());
-            (*dh).method_mont_p = BN_MONT_CTX_new();
-            assert!(!(*dh).method_mont_p.is_null());
+            (*dh).set_method_mont_p(BN_MONT_CTX_new());
+            assert!(!(*dh).method_mont_p().is_null());
             assert_eq!(DH_set_method(dh, DH_OpenSSL()), 1);
             assert!(
-                (*dh).method_mont_p.is_null(),
+                (*dh).method_mont_p().is_null(),
                 "the finished cache must not remain installed"
             );
             // The negative control: before the repair this second call released the same block.
             DH_free(dh);
         }
+    }
+
+    /// A callback result wider than the modulus width must be refused, not truncated.
+    ///
+    /// `DH_compute_key` reaches `ossl_dh_compute_key` through a caller-installed
+    /// method. The modulus has 521 bits (`nbytes = 66`, a partial top limb) while the
+    /// callback returns `2^528`, which fits the modulus' nine limbs but needs 67
+    /// bytes. The fixed-width copy would silently drop the high bit; the authority's
+    /// rejecting conversion answers -1 and leaves the output untouched.
+    #[test]
+    fn an_external_method_result_wider_than_the_modulus_is_refused() {
+        use crate::dh::object::{DH_set0_key, DH_set0_pqg, DH_size};
+
+        unsafe extern "C" fn too_wide(
+            _dh: *const Dh,
+            r: *mut BigNum,
+            _a: *const BigNum,
+            _p: *const BigNum,
+            _m: *const BigNum,
+            _ctx: *mut BnCtx,
+            _m_ctx: *mut MontCtx,
+        ) -> c_int {
+            // 2^528: nine limbs (the modulus' width) but 67 significant bytes.
+            let mut bytes = [0u8; 67];
+            bytes[0] = 1;
+            // SAFETY: `r` is the context's live scratch and `bytes` is live.
+            if unsafe { BN_bin2bn(bytes.as_ptr(), bytes.len() as c_int, r) }.is_null() {
+                return 0;
+            }
+            1
+        }
+
+        // SAFETY: every object and buffer below is this test's own and live.
+        unsafe {
+            let dh = DH_new();
+            assert!(!dh.is_null());
+
+            // p = 2^520 + 3: 521 bits => nbytes = 66 (66 % 8 == 2), width = 9 limbs.
+            let mut p_bytes = [0u8; 66];
+            p_bytes[0] = 0x01; // big-endian: index 0 is the most significant byte
+            p_bytes[65] = 0x03;
+            let p = BN_bin2bn(p_bytes.as_ptr(), p_bytes.len() as c_int, ptr::null_mut());
+            let g = BN_bin2bn([2u8].as_ptr(), 1, ptr::null_mut());
+            assert!(!p.is_null() && !g.is_null());
+            assert_eq!(DH_set0_pqg(dh, p, ptr::null_mut(), g), 1);
+            let pub_key = BN_bin2bn([2u8].as_ptr(), 1, ptr::null_mut());
+            let priv_key = BN_bin2bn([5u8].as_ptr(), 1, ptr::null_mut());
+            assert!(!pub_key.is_null() && !priv_key.is_null());
+            assert_eq!(DH_set0_key(dh, pub_key, priv_key), 1);
+
+            // No cached Montgomery context: this exercises the callback directly.
+            (*dh).flags &= !DH_FLAG_CACHE_MONT_P;
+
+            // A copy of the default table whose exponentiation is the wide producer.
+            let mut meth = core::ptr::read(DH_OpenSSL());
+            meth.bn_mod_exp = Some(too_wide);
+            (*dh).set_meth(&meth);
+
+            let len = DH_size(dh) as usize;
+            assert_eq!(len, 66, "the modulus width is a partial top limb");
+            let mut out = vec![0xAAu8; len];
+            let ret = DH_compute_key(out.as_mut_ptr(), pub_key, dh);
+            assert_eq!(ret, -1, "a truncated shared secret must be refused");
+            assert!(
+                out.iter().all(|&b| b == 0xAA),
+                "the output buffer must be left untouched on refusal"
+            );
+
+            DH_free(dh);
+        }
+    }
+
+    /// The helper's partial-top-limb rule. A 13-byte modulus has two limbs, so the
+    /// top limb is partial: an unproven producer whose value reaches bit 104 fits the
+    /// limb count but overflows the byte count, and must be rejected without writing.
+    /// The builtin bound admits the same geometry on the fixed path, which agrees
+    /// with the authority's encoder for a value that fits.
+    #[test]
+    fn the_export_helper_refuses_an_unproven_partial_top_limb() {
+        let width = 2usize;
+        let nbytes = 13i32;
+        let mut z = BigNum {
+            d: vec![0, 1u64 << 40], // 2^104: byte 13, one past the buffer
+            neg: 0,
+            flags: 0,
+        };
+        let mut out = [0xAAu8; 13];
+        // SAFETY: `z` is live and `out` is writable for 13 bytes.
+        let refused = unsafe {
+            export_shared_secret(
+                &mut z,
+                out.as_mut_ptr(),
+                nbytes,
+                width,
+                DhExportBound::Unproven,
+            )
+        };
+        assert_eq!(refused, -1, "an unbounded overflow must be refused");
+        assert!(out.iter().all(|&b| b == 0xAA), "no partial write");
+
+        let mut fits = BigNum {
+            d: vec![0x0123_4567_89ab_cdef, 0x0000_0000_0000_00a5],
+            neg: 0,
+            flags: 0,
+        };
+        let mut fixed = [0u8; 13];
+        let mut reference = [0u8; 13];
+        // SAFETY: `fits` is live; both buffers are writable for 13 bytes.
+        let ok = unsafe {
+            export_shared_secret(
+                &mut fits,
+                fixed.as_mut_ptr(),
+                nbytes,
+                width,
+                DhExportBound::ReducedBelowPublicModulus,
+            )
+        };
+        assert_eq!(ok, nbytes);
+        // SAFETY: `fits` is live and `reference` is writable.
+        let rc = unsafe { BN_bn2binpad(&fits, reference.as_mut_ptr(), nbytes) };
+        assert_eq!(rc, nbytes);
+        assert_eq!(fixed, reference, "the fixed path agrees with the authority");
     }
 
     /// Sweep every seam-visible allocation in a full finite-field DH agreement
@@ -1092,7 +1346,7 @@ mod tests {
             // Warm the object and publish the cached Montgomery context.
             assert!(ossl_dh_compute_key(out.as_mut_ptr(), pub_key, dh) > 0);
             assert!(
-                !(*dh).method_mont_p.is_null(),
+                !(*dh).method_mont_p().is_null(),
                 "the warm-up must leave a cached context"
             );
 
@@ -1105,8 +1359,8 @@ mod tests {
             // Disable reuse on the same object: remove the flag and release the
             // cached context. The key, parameters, pool and method stay as they are.
             (*dh).flags &= !DH_FLAG_CACHE_MONT_P;
-            BN_MONT_CTX_free((*dh).method_mont_p);
-            (*dh).method_mont_p = ptr::null_mut();
+            BN_MONT_CTX_free((*dh).method_mont_p());
+            (*dh).set_method_mont_p(ptr::null_mut());
 
             let rebuilt = {
                 let _count = test_fail::count_start();
@@ -1629,7 +1883,16 @@ mod tests {
 
             let mut after = vec![0u8; len];
             ladder_probe::reset();
-            assert!(DH_compute_key(after.as_mut_ptr(), peer_pub, dh) > 0);
+            // The padding matters: `DH_compute_key` strips leading zero bytes (its
+            // documented RFC 5246 behaviour), while `expected` below is the fixed
+            // modulus-width encoding. The random `peer_pub` has a zero top byte about
+            // one time in 256, so choosing the padded export keeps this an exact-value
+            // assertion for every peer rather than one that depends on that byte.
+            assert_eq!(
+                DH_compute_key_padded(after.as_mut_ptr(), peer_pub, dh),
+                len as c_int,
+                "the padded export fills the modulus width"
+            );
             assert_eq!(
                 ladder_probe::ladder_bits(),
                 vec![2048],
@@ -1700,6 +1963,322 @@ mod tests {
 
             DH_free(dh);
             DH_free(peer);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // CT-DH-LENGTH-READ: fixed-width shared-secret export, authority
+    // differential (including a leading-zero secret), and the two ctgrind
+    // measurement cases.
+    // ---------------------------------------------------------------------
+
+    /// ffdhe2048, g = 2. Owner exponent and a peer exponent whose product gives
+    /// a shared secret at the full modulus width (ordinary), and one with a
+    /// leading zero byte (255-byte minimal encoding). The expected bytes are the
+    /// OpenSSL 3.6.4 authority's `DH_compute_key_padded` output (artefact
+    /// `artifacts/phase2/install`, harness `target/ct-dh/authority_dh.c`).
+    const DH_A_HEX: &str = "1234567890abcdef";
+    const DH_ORDINARY_B_HEX: &str = "03";
+    const DH_LEADING_B_HEX: &str = "0119";
+    const DH_ORDINARY_SHARED: &str = "990266c2cdbe6527176b8d902807dbf1abcfbba624881b3ad3ae7ff5e22eaf05e30770f0fb923b03e1264ce95db969317aee1fdccb782a8e25c951ff33a8251df45f927e72b59bd3b42b64b387328b86a765d7dc95125da7d948de81a1c41449ddb0ce0936417c0a7b5403428c78090a69204f75eeb0fc1895c2cec8f3fbcde152f53757260d4ffc8b1795f0a479ca8601af9068018fba8d6539508e2c1f010ae0da2866c3fa15caae92cdafafaeb2b6fe38fa3a83573289b79a39e3a063374a700ac8f96c6d77dc7c746363c3e013763b0429d1dbc1ddb637dc51ba03227d54d097daa46c2a6d34d0aa9b4cab94147f09cf14d1620b342d91ef59680ae609a8";
+    const DH_LEADING_SHARED: &str = "00b1d498df2d2627309bbe983c3c657bcac5de3fc12f48db8aee1ab72bc42b54b4f40f4d71699031ff14f4df176309944ba98c40f657fcd8f20d9db5cabbe7597c9fc156f8c72989a43770d52256293e7495c3e7deb01f686e1025e7c02c0ac2f2b247adc84273adfdc8bd78f9573e201f81377fa7cc479007261f904488488b7e6f779a26aa145a34404bdf12120f5d52f8a191d40f2bbbb0509aefbabd0535bd95678526043434739c8c31405a1c3f6bea91f7cfd4d777b48e1bff4c7e379bd70bc4922c62a4d9f2b04289103f6413c9565abe184371bad0a91496f500d963428a1a3a4e843a9dde207a1b3452d48c9f17e365b2ae39f4673682a6f3b11b97";
+
+    fn hex_bytes_checked(hex: &str) -> Vec<u8> {
+        assert!(
+            hex.len().is_multiple_of(2)
+                && hex
+                    .bytes()
+                    .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)),
+            "the fixture is even-length lowercase hexadecimal"
+        );
+        let nibble = |c: u8| match c {
+            b'0'..=b'9' => c - b'0',
+            _ => c - b'a' + 10,
+        };
+        let raw = hex.as_bytes();
+        (0..raw.len())
+            .step_by(2)
+            .map(|i| (nibble(raw[i]) << 4) | nibble(raw[i + 1]))
+            .collect()
+    }
+
+    /// `BN_hex2bn`-equivalent through the public constructor.
+    unsafe fn hex_bn(hex: &str) -> *mut BigNum {
+        let bytes = hex_bytes_checked(hex);
+        // SAFETY: `bytes` is live for the call and `BN_bin2bn` copies it.
+        unsafe { BN_bin2bn(bytes.as_ptr(), bytes.len() as c_int, ptr::null_mut()) }
+    }
+
+    /// The authority's shared secret, at the modulus width, for a caller-supplied
+    /// owner exponent and peer exponent; also the RFC 5246 unpadded export and
+    /// its length. The leading-zero fixture is the case a value-dependent
+    /// length read would expose and a fixed-width export must reproduce.
+    #[test]
+    fn the_fixed_width_export_agrees_with_the_authority() {
+        use crate::dh::group_params::DH_new_by_nid;
+        use crate::dh::object::{DH_free, DH_get0_key, DH_set0_key, DH_size};
+        use crate::runtime::obj::NID_ffdhe2048;
+
+        let cases = [
+            (DH_ORDINARY_B_HEX, DH_ORDINARY_SHARED, 256usize),
+            (DH_LEADING_B_HEX, DH_LEADING_SHARED, 255usize),
+        ];
+        // SAFETY: every object and buffer below is this test's own and live.
+        unsafe {
+            for (b_hex, expected_hex, unpadded_len) in cases {
+                let dh = DH_new_by_nid(NID_ffdhe2048);
+                let peer = DH_new_by_nid(NID_ffdhe2048);
+                assert!(!dh.is_null() && !peer.is_null());
+                assert_eq!(DH_set0_key(dh, ptr::null_mut(), hex_bn(DH_A_HEX)), 1);
+                assert_eq!(DH_set0_key(peer, ptr::null_mut(), hex_bn(b_hex)), 1);
+                assert_eq!(DH_generate_key(peer), 1);
+                let mut peer_pub: *const BigNum = ptr::null();
+                DH_get0_key(peer, &mut peer_pub, ptr::null_mut());
+                assert!(!peer_pub.is_null());
+
+                let expected = hex_bytes_checked(expected_hex);
+                assert_eq!(expected.len(), DH_size(dh) as usize);
+                let len = expected.len();
+
+                let mut padded = vec![0u8; len];
+                assert_eq!(
+                    DH_compute_key_padded(padded.as_mut_ptr(), peer_pub, dh),
+                    len as c_int,
+                    "padded export length is the modulus width"
+                );
+                assert_eq!(padded, expected, "padded secret equals the authority's");
+
+                let mut unpadded = vec![0u8; len];
+                let n = DH_compute_key(unpadded.as_mut_ptr(), peer_pub, dh);
+                assert_eq!(n as usize, unpadded_len, "unpadded length");
+                assert_eq!(
+                    &unpadded[..n as usize],
+                    &expected[len - n as usize..],
+                    "unpadded secret is the stripped padded export"
+                );
+
+                DH_free(dh);
+                DH_free(peer);
+            }
+        }
+    }
+
+    // --- valgrind client requests (amd64), as in `ec::ecdsa_ossl` ---
+
+    /// `VALGRIND_MAKE_MEM_UNDEFINED`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_undefined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: the documented client-request sequence; `args` is only read.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3", "rol rdi, 13", "rol rdi, 61", "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// `VALGRIND_MAKE_MEM_DEFINED` — the authorised declassification point.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_defined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0002, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: as `valgrind_make_mem_undefined`.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3", "rol rdi, 13", "rol rdi, 61", "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// Taint the initialised limb storage of a live `BIGNUM`'s magnitude.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live `BIGNUM` this test owns.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn taint_magnitude(b: *const BigNum) {
+        // SAFETY: `b` is live; only the initialised limbs are marked.
+        unsafe {
+            let d = &(*b).d;
+            valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+        }
+    }
+
+    /// Declassify a `BIGNUM` that is an authorised public output: both its
+    /// initialised limbs and the `Vec` metadata, whose recorded length a
+    /// constant-time store derived from the (now public) value.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live `BIGNUM` this test owns.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn declassify_magnitude(b: *const BigNum) {
+        // SAFETY: `b` is live; the Vec header and its initialised limbs are the
+        // authorised output being marked defined.
+        unsafe {
+            valgrind_make_mem_defined(
+                (&(*b).d) as *const Vec<u64> as *mut u8,
+                core::mem::size_of::<Vec<u64>>(),
+            );
+            let d = &(*b).d;
+            valgrind_make_mem_defined(d.as_ptr() as *mut u8, d.len() * 8);
+        }
+    }
+
+    /// ctgrind, agreement path: only the owner's private exponent is tainted.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// dh::key::tests::ctgrind_dh_compute_key_taints_private_exponent
+    /// --test-threads=1 --nocapture`. `CTGRIND_CONTROL=1` branches on a marked
+    /// exponent limb.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_dh_compute_key_taints_private_exponent() {
+        use crate::dh::group_params::DH_new_by_nid;
+        use crate::dh::object::{DH_free, DH_get0_key, DH_set0_key};
+        use crate::runtime::obj::NID_ffdhe2048;
+
+        // SAFETY: every object and buffer below is this test's own and live.
+        unsafe {
+            let dh = DH_new_by_nid(NID_ffdhe2048);
+            let peer = DH_new_by_nid(NID_ffdhe2048);
+            assert!(!dh.is_null() && !peer.is_null());
+            assert_eq!(DH_set0_key(dh, ptr::null_mut(), hex_bn(DH_A_HEX)), 1);
+            assert_eq!(
+                DH_set0_key(peer, ptr::null_mut(), hex_bn(DH_ORDINARY_B_HEX)),
+                1
+            );
+            assert_eq!(DH_generate_key(peer), 1);
+            let mut peer_pub: *const BigNum = ptr::null();
+            DH_get0_key(peer, &mut peer_pub, ptr::null_mut());
+            assert!(!peer_pub.is_null());
+
+            let expected = hex_bytes_checked(DH_ORDINARY_SHARED);
+            let len = expected.len();
+            let mut reference = vec![0u8; len];
+            assert_eq!(
+                DH_compute_key_padded(reference.as_mut_ptr(), peer_pub, dh),
+                len as c_int
+            );
+            assert_eq!(reference, expected, "defined run matches the authority");
+
+            let mut priv_key: *const BigNum = ptr::null();
+            DH_get0_key(dh, ptr::null_mut(), &mut priv_key);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: memcheck must flag this branch on a marked limb.
+                let mut acc = 0u64;
+                for &limb in &(*priv_key).d {
+                    if limb != 0 {
+                        acc = acc.wrapping_add(1);
+                    }
+                }
+                assert!(acc > 0);
+            }
+
+            let mut produced = vec![0u8; len];
+            assert_eq!(
+                DH_compute_key_padded(produced.as_mut_ptr(), peer_pub, dh),
+                len as c_int,
+                "agreement over a tainted exponent must succeed"
+            );
+
+            // Declassify the exponent and the produced secret (both are this
+            // case's authorised outputs) before comparing.
+            valgrind_make_mem_defined((*priv_key).d.as_ptr() as *mut u8, (*priv_key).d.len() * 8);
+            valgrind_make_mem_defined(produced.as_mut_ptr(), produced.len());
+            assert_eq!(
+                produced, expected,
+                "tainted-exponent secret is the authority's"
+            );
+
+            DH_free(dh);
+            DH_free(peer);
+        }
+    }
+
+    /// ctgrind, key generation: only the caller-supplied private exponent is
+    /// tainted; the derived public key is the public output.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// dh::key::tests::ctgrind_dh_generate_key_taints_private_exponent
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_dh_generate_key_taints_private_exponent() {
+        use crate::dh::group_params::DH_new_by_nid;
+        use crate::dh::object::{DH_free, DH_get0_key, DH_set0_key, DH_size};
+        use crate::runtime::obj::NID_ffdhe2048;
+
+        // SAFETY: every object and buffer below is this test's own and live.
+        unsafe {
+            // Defined reference: the same exponent on a second object.
+            let reference_dh = DH_new_by_nid(NID_ffdhe2048);
+            assert!(!reference_dh.is_null());
+            assert_eq!(
+                DH_set0_key(reference_dh, ptr::null_mut(), hex_bn(DH_A_HEX)),
+                1
+            );
+            assert_eq!(DH_generate_key(reference_dh), 1);
+            let mut ref_pub: *const BigNum = ptr::null();
+            DH_get0_key(reference_dh, &mut ref_pub, ptr::null_mut());
+            assert!(!ref_pub.is_null());
+            let len = DH_size(reference_dh) as usize;
+            let mut expected = vec![0u8; len];
+            assert_eq!(
+                BN_bn2binpad(ref_pub, expected.as_mut_ptr(), len as c_int),
+                len as c_int
+            );
+
+            let dh = DH_new_by_nid(NID_ffdhe2048);
+            assert!(!dh.is_null());
+            assert_eq!(DH_set0_key(dh, ptr::null_mut(), hex_bn(DH_A_HEX)), 1);
+            let mut priv_key: *const BigNum = ptr::null();
+            DH_get0_key(dh, ptr::null_mut(), &mut priv_key);
+            assert!(!priv_key.is_null());
+            taint_magnitude(priv_key);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                let mut acc = 0u64;
+                for &limb in &(*priv_key).d {
+                    if limb != 0 {
+                        acc = acc.wrapping_add(1);
+                    }
+                }
+                assert!(acc > 0);
+            }
+
+            assert_eq!(DH_generate_key(dh), 1, "generation over a tainted exponent");
+            let mut pub_key: *const BigNum = ptr::null();
+            DH_get0_key(dh, &mut pub_key, ptr::null_mut());
+            assert!(!pub_key.is_null());
+            // The public key — value and recorded length — is the function's
+            // authorised public output.
+            declassify_magnitude(pub_key);
+            let mut produced = vec![0u8; len];
+            assert_eq!(
+                BN_bn2binpad(pub_key, produced.as_mut_ptr(), len as c_int),
+                len as c_int
+            );
+            assert_eq!(
+                produced, expected,
+                "tainted-exponent public key is g^priv mod p"
+            );
+
+            valgrind_make_mem_defined((*priv_key).d.as_ptr() as *mut u8, (*priv_key).d.len() * 8);
+            DH_free(dh);
+            DH_free(reference_dh);
         }
     }
 }

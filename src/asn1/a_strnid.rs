@@ -45,11 +45,11 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_ulong, c_void};
 
 use crate::asn1::a_mbstr::{ASN1_mbstring_copy, ASN1_mbstring_ncopy};
 use crate::asn1::layout::*;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_LOAD_CONFIG};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::obj::OBJ_bsearch_;
 use crate::runtime::stack::{
     OPENSSL_sk_find, OPENSSL_sk_new, OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_sort,

@@ -45,6 +45,7 @@ use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_memcmp};
 use crate::ec::curve25519::{ossl_ed25519_public_from_private, ossl_x25519_public_from_private};
 use crate::ec::curve448::{ossl_ed448_public_from_private, ossl_x448_public_from_private};
 use crate::ec::ecx_backend::{ossl_ecx_key_dup, ossl_ecx_key_fromdata};
@@ -78,7 +79,6 @@ use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_memcmp};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::str::OPENSSL_strcasecmp;

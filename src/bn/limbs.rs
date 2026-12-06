@@ -33,7 +33,11 @@
 //! authority's C.
 
 /// A limb. 64-bit because the crate has one build profile, `x86_64-linux`.
-pub(crate) type Limb = u64;
+///
+/// The alias lives in the shared [`crate::evp_leaf`] leaf (with `BigNum`, whose
+/// `d: Vec<Limb>` it types) so the SSL artifact can name it without this tree;
+/// it is re-exported here for the existing crypto-tree paths.
+pub(crate) use crate::evp_leaf::Limb;
 
 use crate::runtime::secret::SecretLimbs;
 
@@ -44,23 +48,14 @@ pub(crate) fn normalise(v: &mut Vec<Limb>) {
     }
 }
 
-/// Drop trailing zero limbs without a branch on a limb's value.
+/// The branchless highest-nonzero-limb length of `v`.
 ///
-/// The result is byte-identical to [`normalise`] for every input: the retained
-/// length is the index of the highest nonzero limb plus one (zero for an
-/// all-zero value) and every retained limb is unchanged. The difference is that
-/// the length is formed by arithmetic over `v.len()` — the caller's **public**
-/// width — instead of a `while v.last() == &0 { pop }` loop whose trip count is
-/// a function of the value. This is the trim the EC write-back uses so that a
-/// secret-derived coordinate's highest-limb position never reaches a conditional
-/// jump (PFP-20).
-///
-/// `v.len()` must be public geometry (the fixed width the caller wrote), not a
-/// secret-derived length; a fixed-width slot satisfies this. The loop count is
-/// `v.len()`; its body reads a limb only to form a `setne`-style `nonzero` value
-/// and never branches on it. Release builds compile `Vec::set_len`'s
-/// `debug_assert!` out, so the length store has no value-dependent control flow.
-pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
+/// The result is the index of the highest nonzero limb plus one (zero for an
+/// all-zero value), formed by arithmetic over `v.len()` — the caller's **public**
+/// width — so no limb value reaches a conditional jump. It is the length half of
+/// [`normalise_branchless`], split out so a secret-owning buffer can trim without
+/// taking the `Vec` out of its owner.
+pub(crate) fn highest_nonzero_len(v: &[Limb]) -> usize {
     let mut keep = 0usize;
     for (i, &limb) in v.iter().enumerate() {
         // `0` for a zero limb, `1` otherwise, without a comparison: the top bit
@@ -69,6 +64,25 @@ pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
         let nonzero = ((limb | limb.wrapping_neg()) >> 63) as usize;
         keep = nonzero * (i + 1) + (1 - nonzero) * keep;
     }
+    keep
+}
+
+/// Drop trailing zero limbs without a branch on a limb's value.
+///
+/// The result is byte-identical to [`normalise`] for every input: the retained
+/// length is [`highest_nonzero_len`] and every retained limb is unchanged. The
+/// difference is that the length is formed by arithmetic over `v.len()` — the
+/// caller's **public** width — instead of a `while v.last() == &0 { pop }` loop
+/// whose trip count is a function of the value. This is the trim the EC
+/// write-back uses so that a secret-derived coordinate's highest-limb position
+/// never reaches a conditional jump (PFP-20).
+///
+/// `v.len()` must be public geometry (the fixed width the caller wrote), not a
+/// secret-derived length; a fixed-width slot satisfies this. Release builds
+/// compile `Vec::set_len`'s `debug_assert!` out, so the length store has no
+/// value-dependent control flow.
+pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
+    let keep = highest_nonzero_len(v);
     // SAFETY: `keep` is at most `v.len()` (the highest nonzero index plus one,
     // or zero). Every element below `v.len()` was initialised before this call,
     // so the retained prefix is initialised, and `Limb` is `u64`, which is
@@ -86,7 +100,7 @@ pub(crate) fn normalise_branchless(v: &mut Vec<Limb>) {
 /// `truncate` and `normalise` discard the length without writing the storage.
 /// Volatile writes plus the fence are what stop the optimiser eliding the wipe.
 ///
-/// The loop mirrors `runtime::mem::cleanse` element-wise rather than asking it to wipe
+/// The loop mirrors `crate::crypto_abi::cleanse` element-wise rather than asking it to wipe
 /// `capacity() * size_of::<Limb>()` bytes, so no size multiplication has to be trusted
 /// not to overflow (§3).
 pub(crate) fn cleanse_storage(d: &mut Vec<Limb>) {
@@ -595,6 +609,130 @@ pub(crate) fn sub_fallible(a: &[Limb], b: &[Limb]) -> Option<Vec<Limb>> {
     }
     normalise(&mut out);
     Some(out)
+}
+
+/// Fixed-width modular subtraction `(a - b) mod m` for the RSA CRT recombination.
+///
+/// `out`, `m` and the result width are all `m.len()` limbs; `a` and `b` are
+/// zero-extended to that width. The arithmetic precondition is the authority's
+/// `bn_mod_sub_fixed_top` contract: `0 <= a < m`, `0 <= b < 2^w < 2*m`.
+///
+/// The routine is branch-free in the limb values: the borrow is a value, the two
+/// conditional additions are masked by it, and every loop bound is the public
+/// width. No limb is trimmed, so the output keeps the fixed width even when its
+/// high limbs are zero; normalisation is the caller's separate decision.
+///
+/// Answers `false` only for a geometry violation — an empty modulus, a narrower
+/// output, or an operand wider than the modulus — which is a caller error rather
+/// than a runtime outcome.
+pub(crate) fn mod_sub_fixed_top_into(
+    out: &mut [Limb],
+    ad: &[Limb],
+    bd: &[Limb],
+    md: &[Limb],
+) -> bool {
+    let n = md.len();
+    if n == 0 || out.len() != n || ad.len() > n || bd.len() > n {
+        return false;
+    }
+    // Stage the minuend zero-extended at the fixed width, then reduce in place.
+    // The copy and fill lengths are public geometry; no limb value is read until
+    // the branch-free subtraction below.
+    out[..ad.len()].copy_from_slice(ad);
+    out[ad.len()..].fill(0);
+    mod_sub_fixed_top_in_place(out, bd, md)
+}
+
+/// `out = (out - bd) mod m` at the fixed width `m.len()`.
+///
+/// `out` initially holds the minuend zero-extended to that width; this is the
+/// form for a caller that already has the minuend in the destination storage, so
+/// it needs no second buffer and performs no copy. The contract, precondition and
+/// constant-time discipline are exactly [`mod_sub_fixed_top_into`]'s: `out` is
+/// `m.len()` limbs, `0 <= out < m`, `0 <= bd < 2^w < 2*m`, the borrow is a value,
+/// both conditional additions are masked, and every loop bound is the public
+/// width. No limb is trimmed, so the result keeps the fixed width.
+///
+/// Answers `false` only for a geometry violation — an empty modulus, a narrower
+/// output, or a subtrahend wider than the modulus.
+pub(crate) fn mod_sub_fixed_top_in_place(out: &mut [Limb], bd: &[Limb], md: &[Limb]) -> bool {
+    let n = md.len();
+    if n == 0 || out.len() != n || bd.len() > n {
+        return false;
+    }
+    // `out = a - b` at the fixed width, with the final borrow left in `borrow`
+    // (0 or 1) rather than in control position.
+    let mut borrow = 0u64;
+    for (i, slot) in out.iter_mut().enumerate() {
+        let tb = bd.get(i).copied().unwrap_or(0);
+        let (d1, b1) = (*slot).overflowing_sub(tb);
+        let (d2, b2) = d1.overflowing_sub(borrow);
+        *slot = d2;
+        borrow = u64::from(b1) | u64::from(b2);
+    }
+    // The authority's two conditional additions. `borrow` is 1 exactly while the
+    // running difference is negative; each round adds `m` under an all-ones mask
+    // and folds the carry back into `borrow`. At most two rounds are needed
+    // because `-2*m < a - b < m` under the precondition above.
+    for _ in 0..2 {
+        // The barrier stops LLVM from proving the mask is zero on the common
+        // path and lowering the second round to a branch on the borrow (the
+        // branch ctgrind found at `+0xaa` before it was added).
+        let mask =
+            crate::runtime::constant_time::value_barrier(borrow.wrapping_neg() as usize) as u64;
+        let mut carry = 0u64;
+        for (slot, &m) in out.iter_mut().zip(md.iter()) {
+            let add = m & mask;
+            // `overflowing_add` rather than a `u128` sum: the debug profile's
+            // overflow check is a conditional jump on the operands' values, which
+            // is exactly the branch this routine exists to keep off a secret.
+            let (low, carry_a) = (*slot).overflowing_add(add);
+            let (value, carry_b) = low.overflowing_add(carry);
+            *slot = value;
+            carry = u64::from(carry_a) | u64::from(carry_b);
+        }
+        borrow = borrow.wrapping_sub(carry);
+    }
+    true
+}
+
+/// Fixed-width `a * b` into `out`, which must be exactly `a.len() + b.len()`
+/// limbs.
+///
+/// This is the fixed-pattern counterpart of [`mul_fallible`]: every limb of both
+/// operands is visited, the carry is propagated over the public remaining width
+/// instead of a `while carry != 0` loop, and the product is never trimmed. The
+/// schoolbook bound is the same, so the result is exact and the output length is
+/// public geometry. Answers `false` for a geometry mismatch; no allocation is
+/// performed and no limb value selects a branch.
+pub(crate) fn mul_fixed_top_into(out: &mut [Limb], ad: &[Limb], bd: &[Limb]) -> bool {
+    let Some(len) = ad.len().checked_add(bd.len()) else {
+        return false;
+    };
+    if out.len() != len {
+        return false;
+    }
+    // The zero fill's length is public geometry; it is not a value-dependent copy.
+    out.fill(0);
+    for i in 0..ad.len() {
+        let x = ad[i];
+        let mut carry = 0u64;
+        for j in 0..bd.len() {
+            let t = (x as u128) * (bd[j] as u128) + (out[i + j] as u128) + (carry as u128);
+            out[i + j] = t as u64;
+            carry = (t >> 64) as u64;
+        }
+        // Fixed-count carry propagation: the bound is the output width, and a
+        // zero carry is added harmlessly. No limb value controls the trip count.
+        let mut k = i + bd.len();
+        while k < len {
+            let t = (out[k] as u128) + (carry as u128);
+            out[k] = t as u64;
+            carry = (t >> 64) as u64;
+            k += 1;
+        }
+    }
+    true
 }
 
 /// `a + w` for a single limb.
@@ -1537,6 +1675,209 @@ mod tests {
             "121fa00ad77d7422236d88fe5618cf"
         );
         assert!(mul(&Vec::new(), &[7]).is_empty());
+    }
+
+    /// The fixed-width modular subtraction agrees with the mathematical
+    /// `(a - b) mod m` for the authority's `bn_mod_sub_fixed_top` domain, and it
+    /// keeps the modulus' width even when the top limbs are zero.
+    #[test]
+    fn mod_sub_fixed_top_is_the_reduced_difference_at_a_fixed_width() {
+        let m = 0x8000_0000_0000_0001u64;
+        let b_values = [0u64, 1, 5, m - 1, m, m + 7, u64::MAX];
+        for &a in &[0u64, 1, 5, m - 1] {
+            for &b in &b_values {
+                let mut out = [0u64; 1];
+                assert!(mod_sub_fixed_top_into(&mut out, &[a], &[b], &[m]));
+                let want = ((a as i128) - (b as i128)).rem_euclid(m as i128) as u64;
+                assert_eq!(out, [want], "a={a:#x} b={b:#x}");
+            }
+        }
+
+        // Two limbs, with the modulus' top limb's high bit set. The subtrahend
+        // is wider than the modulus' value but still below `2^w`, which is the
+        // case the authority's comment singles out (`q > p`); two conditional
+        // additions resolve it and the result keeps both limbs.
+        let m2 = [0x0000_0000_0000_0001u64, 0x8000_0000_0000_0000];
+        let b2 = [7u64, 0x8000_0000_0000_0000];
+        let mut out = [0u64; 2];
+        assert!(mod_sub_fixed_top_into(&mut out, &[5, 0], &b2, &m2));
+        assert_eq!(out, [0, 0x8000_0000_0000_0000]);
+        assert!(!mod_sub_fixed_top_into(&mut [0u64; 1], &[5], &[1], &m2));
+        assert!(!mod_sub_fixed_top_into(
+            &mut [0u64; 2],
+            &[5, 0, 0],
+            &[],
+            &m2
+        ));
+    }
+
+    /// The in-place form is the same fixed-width reduction as
+    /// [`mod_sub_fixed_top_into`], with the minuend already in the output. It is
+    /// the form the RSA tail uses to avoid a second buffer, so the two must agree
+    /// over the whole authority domain and refuse the same geometry.
+    #[test]
+    fn mod_sub_fixed_top_in_place_matches_the_copying_form() {
+        let m = 0x8000_0000_0000_0001u64;
+        for &a in &[0u64, 1, 5, m - 1] {
+            for &b in &[0u64, 1, 5, m - 1, m, m + 7, u64::MAX] {
+                let mut copied = [0u64; 1];
+                let mut in_place = [a];
+                assert!(mod_sub_fixed_top_into(&mut copied, &[a], &[b], &[m]));
+                assert!(mod_sub_fixed_top_in_place(&mut in_place, &[b], &[m]));
+                assert_eq!(in_place, copied, "a={a:#x} b={b:#x}");
+            }
+        }
+
+        // A shorter minuend is zero-extended, as the copying form does.
+        let m2 = [0x0000_0000_0000_0001u64, 0x8000_0000_0000_0000];
+        let mut copied = [0u64; 2];
+        let mut in_place = [5u64, 0];
+        assert!(mod_sub_fixed_top_into(
+            &mut copied,
+            &[5],
+            &[7, 0x8000_0000_0000_0000],
+            &m2
+        ));
+        assert!(mod_sub_fixed_top_in_place(
+            &mut in_place,
+            &[7, 0x8000_0000_0000_0000],
+            &m2
+        ));
+        assert_eq!(in_place, copied);
+
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 1], &[1], &m2));
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[1, 2, 3], &m2));
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[], &[]));
+    }
+
+    /// One deterministic xorshift64 step for the modular-subtraction property.
+    fn mod_sub_next(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// `a < b` as magnitudes, with missing high limbs read as zero.
+    fn mod_sub_less(a: &[u64], b: &[u64]) -> bool {
+        for i in (0..a.len().max(b.len())).rev() {
+            let x = a.get(i).copied().unwrap_or(0);
+            let y = b.get(i).copied().unwrap_or(0);
+            if x != y {
+                return x < y;
+            }
+        }
+        false
+    }
+
+    /// `a + b` at `width + 1` limbs, so the final carry cannot be lost.
+    fn mod_sub_add(a: &[u64], b: &[u64], width: usize) -> Vec<u64> {
+        let mut out = vec![0u64; width + 1];
+        let mut carry = 0u128;
+        for (i, slot) in out.iter_mut().enumerate().take(width) {
+            let s = a.get(i).copied().unwrap_or(0) as u128
+                + b.get(i).copied().unwrap_or(0) as u128
+                + carry;
+            *slot = s as u64;
+            carry = s >> 64;
+        }
+        out[width] = carry as u64;
+        normalise(&mut out);
+        out
+    }
+
+    /// Property: over the authority's domain (`0 <= a < m`, `0 <= b < 2^w < 2*m`)
+    /// the in-place form produces a fixed-width result that is reduced and
+    /// congruent to `a - b` modulo `m`. The congruence is checked independently
+    /// by division (`rem_fallible`), not by re-running the same subtraction, and
+    /// the copying form must agree limb for limb.
+    #[test]
+    fn mod_sub_fixed_top_in_place_satisfies_the_modular_contract() {
+        let mut state = 0x5eed_1234_9abc_def1u64;
+        let mut checked = 0usize;
+        for n in 1..=4usize {
+            for case in 0..16usize {
+                // Odd modulus with the top bit set, so 2^w < 2*m strictly.
+                let mut m: Vec<u64> = (0..n).map(|_| mod_sub_next(&mut state)).collect();
+                m[0] |= 1;
+                m[n - 1] |= 1 << 63;
+                let raw: Vec<u64> = (0..n).map(|_| mod_sub_next(&mut state)).collect();
+                let mut a = rem_fallible(&raw, &m)
+                    .unwrap_or_else(|| unreachable!("a remainder over an odd modulus succeeds"));
+                a.resize(n, 0);
+                let mut b: Vec<u64> = (0..n).map(|_| mod_sub_next(&mut state)).collect();
+                match case % 4 {
+                    0 if n > 1 => b.truncate(n - 1),
+                    1 => b.clear(),
+                    _ => {}
+                }
+
+                let mut out = a.clone();
+                assert!(mod_sub_fixed_top_in_place(&mut out, &b, &m));
+                assert_eq!(out.len(), n, "the fixed width is kept");
+                let mut reduced = out.clone();
+                normalise(&mut reduced);
+                assert!(mod_sub_less(&reduced, &m), "n={n} case={case} not reduced");
+
+                // Independent congruence check: (result + b) mod m == a mod m.
+                let sum = mod_sub_add(&out, &b, n);
+                let mut got = rem_fallible(&sum, &m)
+                    .unwrap_or_else(|| unreachable!("a remainder over an odd modulus succeeds"));
+                normalise(&mut got);
+                assert_eq!(got, reduced_a(&a), "n={n} case={case}");
+
+                let mut copied = vec![0u64; n];
+                assert!(mod_sub_fixed_top_into(&mut copied, &a, &b, &m));
+                assert_eq!(out, copied, "the copying form must agree");
+                checked += 1;
+            }
+        }
+        assert!(checked >= 64, "the sweep must cover every limb width");
+
+        // The same geometry violations the copying form refuses.
+        assert!(!mod_sub_fixed_top_in_place(&mut [], &[], &[]));
+        assert!(!mod_sub_fixed_top_in_place(&mut [0u64; 2], &[1], &[1u64]));
+        assert!(!mod_sub_fixed_top_in_place(
+            &mut [0u64; 2],
+            &[1, 2, 3],
+            &[1, 2]
+        ));
+    }
+
+    /// A normalised copy of `a` for comparison with the reduced remainder.
+    fn reduced_a(a: &[u64]) -> Vec<u64> {
+        let mut v = a.to_vec();
+        normalise(&mut v);
+        v
+    }
+
+    /// The fixed-width product is the same value as [`mul`] at the public
+    /// `a.len() + b.len()` width, and it keeps that width with zero high limbs.
+    #[test]
+    fn mul_fixed_top_is_the_product_at_the_public_width() {
+        let cases: &[(&[u64], &[u64])] = &[
+            (&[0], &[0]),
+            (&[1], &[1]),
+            (&[u64::MAX], &[u64::MAX]),
+            (&[0x0123_4567_89ab_cdef, 0x0fed_cba9_8765_4321], &[0]),
+            (
+                &[0x0123_4567_89ab_cdef, 0x0fed_cba9_8765_4321],
+                &[0x1111_2222_3333_4444, 0x5555_6666_7777_8888],
+            ),
+        ];
+        for (a, b) in cases {
+            let mut out = vec![0u64; a.len() + b.len()];
+            assert!(mul_fixed_top_into(&mut out, a, b));
+            let mut want = match mul_fallible(a, b) {
+                Some(v) => v,
+                None => unreachable!("the test values multiply"),
+            };
+            want.resize(a.len() + b.len(), 0);
+            assert_eq!(out, want, "a={a:x?} b={b:x?}");
+        }
+        assert!(!mul_fixed_top_into(&mut [0u64; 2], &[1, 2], &[3]));
     }
 
     /// `significant_len` answers the value's limb count regardless of stored

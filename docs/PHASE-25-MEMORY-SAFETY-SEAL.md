@@ -5,7 +5,7 @@ committed Phase-25 evidence planes; it is not hand-written, so it cannot drift f
 `forensics/tools/evidence_determinism.py` re-runs `ms_seal.py` and byte-compares this file.
 The stratum's obligation ledger is
 `forensics/phase25-obligations.json` — `owned` 22, `implemented`
-15, `open_in_this_stratum` 7; the
+22, `open_in_this_stratum` 0; the
 seal is the last of its twenty-two contract units and the `MS-SEAL` court row is the last of
 `artifacts/phase25/COURTS.json`.
 
@@ -19,24 +19,24 @@ atlas carries open residuals, and the seal records those residuals, the withheld
 and the non-claims as findings, so a green seal is never read as the property it does not
 carry (docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md section 3.8). This seal records
 `passed = false` because
-183 externally reachable site(s) carry tool state
+196 externally reachable site(s) carry tool state
 `UNSUPPORTED`, and a tool state of `UNSUPPORTED` is never `PASS` (section 3.6).
 
 - Authority: the admitted venue `openssl-rs-court:1`; the frozen
   candidate is `openssl-rs 0.0.27 (reconstructing openssl-3.6.4-production)`, not live HEAD.
 - Court results: this seal re-derives **21** non-`MS-SEAL` Phase-25 courts
-  from their committed planes: **18 pass, 3 fail**.
-  The failing courts are `MS-SOURCE-CENSUS`, `MS-NON-RUST-TCB`, `MS-MIRI`.
+  from their committed planes: **20 pass, 1 fail**.
+  The failing courts are `MS-SOURCE-CENSUS`.
   The runner's registry `artifacts/phase25/COURTS.json` records **22 court
-  rows, 18 pass and 4 fail**; it is not this seal's
+  rows, 22 pass and 0 fail**; it is not this seal's
   input (the runner deletes and rewrites it), so the two records disagree and this seal
   records the disagreement rather than adopting the registry's verdicts. **The seal therefore
   records `passed = false`.** No court is FRF-declarable: each reads
   committed evidence and stages no
   `artifacts/phase25/probes/<probe>.{authority,candidate}` pair.
 - Obligation ledger: `forensics/phase25-obligations.json` — `owned` 22,
-  `implemented` 15, `open_in_this_stratum`
-  7. Its unit is `memory-safety contract`, a non-export unit.
+  `implemented` 22, `open_in_this_stratum`
+  0. Its unit is `memory-safety contract`, a non-export unit.
 - Derived state: `forensics/phase-state.json`, phase 25, from artefact existence. It owns no
   exported symbol, so its `atlas_owned` count is 0 and it registers no provider row.
 
@@ -62,7 +62,7 @@ reproduce.
  `docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md` |
 | `MS-SOURCE-CENSUS` | `source-census` | fail | 3 | NOT-honest |
  `artifacts/phase25/source-census.json` |
-| `MS-NON-RUST-TCB` | `non-rust-tcb` | fail | 3 | NOT-honest |
+| `MS-NON-RUST-TCB` | `non-rust-tcb` | pass | 3 | honest |
  `artifacts/phase25/non-rust-tcb.json` |
 | `MS-SAFETY-OBLIGATIONS` | `safety-obligations` | pass | 3 | honest |
  `artifacts/phase25/safety-obligations.json` |
@@ -76,11 +76,11 @@ reproduce.
  `artifacts/phase25/exposure.json` |
 | `MS-UNSAFE-REDUCTION` | `unsafe-reduction` | pass | 3 | honest |
  `artifacts/phase25/unsafe-reduction.json` |
-| `MS-MIRI` | `miri` | fail | 4 | NOT-honest |
+| `MS-MIRI` | `miri` | pass | 4 | honest |
  `artifacts/phase25/miri.json` |
-| `MS-ASAN-MSMAN` | `asan-msan` | pass | 0 | honest |
+| `MS-ASAN-MSMAN` | `asan-msan` | pass | 1 | honest |
  `artifacts/phase25/asan-msan.json` |
-| `MS-TSAN` | `tsan` | pass | 0 | honest |
+| `MS-TSAN` | `tsan` | pass | 4 | honest |
  `artifacts/phase25/tsan.json` |
 | `MS-KANI` | `kani` | pass | 0 | honest |
  `artifacts/phase25/kani.json` |
@@ -106,40 +106,41 @@ reproduce.
 Every residual the committed planes carry, classified from
 `memory_safety_schemas.RESIDUAL_CLASSES` and disposed from `RESIDUAL_DISPOSITIONS`:
 
-- total 709 residual(s): 698 schema record(s) plus
+- total 671 residual(s): 660 schema record(s) plus
   11 light cross-check leftover(s);
-- 698 disposed, 664 open, 0
+- 660 disposed, 625 open, 0
   undisposed.
 
 By class:
 
-- `evidence_missing`: 389
+- `evidence_missing`: 417
 - `evidence_not_reproducible`: 1
 - `historical_cve_unreplayed`: 4
-- `join_evidence_missing`: 280
-- `mechanism_unreconciled`: 4
-- `out_of_scope`: 20
+- `join_evidence_missing`: 213
+- `mechanism_unreconciled`: 3
+- `out_of_scope`: 21
 - `tool_not_reachable`: 4
 - `tool_unsupported`: 6
-- `unexplained_reachable_unsafe`: 1
+- `unexplained_reachable_unsafe`: 2
 
 By disposition:
 
 - `classified`: 1
-- `open`: 664
-- `preserved`: 33
+- `open`: 625
+- `preserved`: 34
 
 ## 3. The open items
 
 The leftovers the seal does not resolve, named rather than smoothed to a zero:
 
 - **census-geiger-unavailable** (`tool_unsupported`, open): the cargo-geiger cross-check is unavailable
-- **census-unresolved-reachability** (`evidence_missing`, open): 18756 census site(s) have no resolved Phase-22 authority mapping and 17747 site(s) are UNKNOWN_REACHABILITY
+- **census-unresolved-reachability** (`evidence_missing`, open): 22322 census site(s) have no resolved Phase-22 authority mapping and 21298 site(s) are UNKNOWN_REACHABILITY
 - **cve-replay-unknown** (`cve_replay_unknown`, open): 4 historical CVE(s) the public ABI cannot express
-- **externally-reachable-fail** (`unexplained_reachable_unsafe`, classified): 5 externally reachable site(s) carry tool state FAIL (each dispositioned in its plane)
-- **externally-reachable-unsupported** (`tool_unsupported`, open): 183 externally reachable site(s) carry tool state UNSUPPORTED
-- **mechanism-reconciliation-open** (`mechanism_unreconciled`, open): 3 HIDDEN and 1 UNRESOLVED mechanism(s)
-- **rt-phase22-unwitnessed-external** (`red_team_inconclusive`, open): an inconclusive attack over 1009 site(s); an inconclusive attack is not a pass
+- **externally-reachable-fail** (`unexplained_reachable_unsafe`, classified): 9 externally reachable site(s) carry tool state FAIL (each dispositioned in its plane)
+- **externally-reachable-unsupported** (`tool_unsupported`, open): 196 externally reachable site(s) carry tool state UNSUPPORTED
+- **mechanism-reconciliation-open** (`mechanism_unreconciled`, open): 2 HIDDEN and 1 UNRESOLVED mechanism(s)
+- **res-tsan-default-libctx-race** (`product_residual`, open): a TSan data race on the default OSSL_LIB_CTX namemap counter
+- **rt-phase22-unwitnessed-external** (`red_team_inconclusive`, open): an inconclusive attack over 1024 site(s); an inconclusive attack is not a pass
 
 ## 4. Parity
 

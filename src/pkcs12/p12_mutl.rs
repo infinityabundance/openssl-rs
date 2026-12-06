@@ -52,6 +52,7 @@ use crate::asn1::x_algor::{
     X509Algor, X509_ALGOR_free, X509_ALGOR_get0, X509_ALGOR_new, X509_ALGOR_set0,
 };
 use crate::asn1::x_sig::{X509_SIG_get0, X509_SIG_getm};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::evp::digest::{
     ossl_hmac2mdnid, ossl_md2hmacnid, EVP_MD_fetch, EVP_MD_free, EVP_MD_get_size, EVP_MD_get_type,
     EvpMd,
@@ -71,7 +72,6 @@ use crate::runtime::err::{
     err_sites, raise_site, raise_site_data, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
 use crate::runtime::getenv::ossl_safe_getenv;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_memcmp, OPENSSL_cleanse};
 use crate::runtime::obj::{
     Asn1Object, NID_hmacWithSHA1, NID_id_GostR3411_2012_256, NID_id_GostR3411_2012_512,
     NID_id_GostR3411_94, NID_id_pbkdf2, NID_pbmac1, NID_undef, OBJ_nid2obj, OBJ_nid2sn,

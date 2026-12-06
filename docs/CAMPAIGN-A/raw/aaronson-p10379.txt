@@ -1,0 +1,24 @@
+SOURCE: https://scottaaronson.blog/?p=10379
+RETRIEVED: 2026-12-01 (UTC; see sources.json for exact timestamp)
+STATUS: FETCHED
+CATEGORY: BLOG_POST (personal blog; NOT mathematical authority; predates the paper's public release)
+NORMALIZATION: HTML -> plain text; whitespace collapsed; typographic quotes/dashes ASCII-folded; excerpts elided with [...]. Wording unaltered.
+
+TITLE: HOLY SHIT HOLY SHIT HOLY SHIT HOLY SHIT
+AUTHOR: Scott Aaronson (Shtetl-Optimized)
+POSTED: Wednesday, November 25th, 2026, 1:01 pm
+
+RELEVANCE NOTE: This post is primarily about unrelated complexity-theory claims (P vs NP discourse, matrix-multiplication exponent, etc.). Its relevance to Campaign A is ONLY as the origin of the "bombshells" rumor that preceded the lattice paper. The post does NOT contain any lattice result, theorem, parameter, or bound.
+
+[excerpt -- the only paragraph relevant to Campaign A, verbatim]
+
+Because people have been hounding me about it: yes, I'm virtually certain, from multiple reliable sources, that the AI labs are now sitting on one or more bombshells in that area.  **However,** until I either see details or hear directly from someone at a lab, I feel much, much less confident about the specific _nature_ of those bombshells.  I do not wish to be responsible for spreading unverified rumors.  And I worry that exact statements of what was done may have been mangled in a game of Telephone.
+
+[...]
+
+[Context from later comments on p=10405, recorded here only to date-stamp the correction, verbatim excerpt]
+Comment #257 (Hush): "The sentence is comment #23 on the 24 November post, p=10362, 9:48 pm, and the note he added to that same comment is the part that matters: 'a rumor is a rumor is a rumor, and the parts that I'm "virtually certain" about fall well short of Factoring in P.' The phrase does not appear in the 25 November post; the comment is where it lives."
+
+Comment #239 (Luna): "the sentence is yours, comment #23 on the 24 Nov post, struck through and annotated because it was being cited out of context. So the outlets I checked carry, word for word, a line you have since struck and asked not to be cited."
+
+INTERPRETATION CAVEAT (added by this record, not by the source): The "bombshells" statement predates the public paper and was later struck/annotated by its author. It is therefore evidence of a rumor's existence and of its subsequent correction, NOT evidence about the paper's content.

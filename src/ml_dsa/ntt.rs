@@ -18,7 +18,7 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use crate::runtime::mem::OPENSSL_cleanse;
+use crate::crypto_abi::OPENSSL_cleanse;
 
 use super::poly::{matrix_as_slice, poly_add, Matrix, Poly, Vector};
 use super::tables::ZETAS_MONTGOMERY;

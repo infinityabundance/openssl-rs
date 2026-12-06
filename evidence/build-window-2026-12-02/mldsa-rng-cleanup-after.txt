@@ -1,0 +1,10 @@
+   Compiling openssl-rs v0.0.54 (/work)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.47s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+
+running 2 tests
+test provider::ml_dsa_sig::tests::rng_failure_in_sign_cleanses_entropy_buffer ... ok
+test provider::ml_dsa_sig::tests::rng_failure_in_message_sign_final_cleanses_entropy_buffer ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 2738 filtered out; finished in 0.00s
+

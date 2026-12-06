@@ -1,0 +1,17 @@
+test_aes_inv_sbox_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_aes_inv_sbox_match) ... ok
+test_aes_rcon_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_aes_rcon_match) ... ok
+test_aes_sbox_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_aes_sbox_match) ... ok
+test_mutation_controls (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_mutation_controls)
+Each independently generated table must be detected when perturbed. ... ok
+test_sha256_h0_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha256_h0_match) ... ok
+test_sha256_k_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha256_k_match) ... ok
+test_sha2_known_answer (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha2_known_answer) ... ok
+test_sha3_rcon_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha3_rcon_match) ... ok
+test_sha3_rhotates_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha3_rhotates_match) ... ok
+test_sha512_h0_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha512_h0_match) ... ok
+test_sha512_k_match (forensics.reference.test_primitive_constants.PrimitiveConstantsTest.test_sha512_k_match) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.011s
+
+OK
