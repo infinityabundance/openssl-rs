@@ -1,0 +1,41 @@
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_free
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+shim entered: CRYPTO_malloc
+== interposition-probe mode=shim ==
+shim present: yes (rt-split CRYPTO_* interposer v1)
+libssl   base = 0x7f9951800000
+libcrypto base = 0x7f9952200000
+-- allocator routing precondition (dso_shared::resolve_shared_symbol) --
+  CRYPTO_malloc: sibling-handle=0x7f99525b7ec0 global=0x7f9952dc6381 nonnull=1
+  CRYPTO_realloc: sibling-handle=0x7f99525b8090 global=0x7f9952dc63e8 nonnull=1
+  CRYPTO_free: sibling-handle=0x7f99525b7de0 global=0x7f9952dc645b nonnull=1
+  triple all-sibling: 1 (1 => is_shared() would be true)
+hook slots before install: libcrypto MALLOC_FN=(nil) FREE_FN=(nil) ; libssl MALLOC_FN=(nil) FREE_FN=(nil)
+install recorder via libcrypto CRYPTO_set_mem_functions: rc=1
+hook slots after install:  libcrypto MALLOC_FN=0x5587a1f89219 FREE_FN=0x5587a1f8928a ; libssl MALLOC_FN=(nil) FREE_FN=(nil)
+-- (a) shim entry --
+dlsym(RTLD_DEFAULT,CRYPTO_malloc) = 0x7f9952dc6381
+dlsym(libcrypto_handle,CRYPTO_malloc) = 0x7f99525b7ec0
+global == libcrypto-own: 0 (0 => interposed)
+a1 direct RTLD_DEFAULT CRYPTO_malloc: shim 0->1 entered=1 ; recorder fired=1
+a2 libcrypto BN_new: shim 2->2 entered=0 ; recorder fired=0 (bn=0x5587bd6fe420)
+a3 libcrypto EVP_MD_CTX_new: shim 2->2 entered=0 ; recorder fired=1 (md=0x5587bd6fe3d0)
+a4 libssl SSL_CTX_new: shim 2->11 entered=1 ; recorder fired=2271 (ctx=0x5587bd701740)
+-- (c) allocator funnel --
+c1 libcrypto CRYPTO_malloc via handle: recorder malloc fired=1 (a=0x5587bd701740)
+c2 libssl LOCAL CRYPTO_malloc: recorder malloc fired=1 ; shim 11->11 entered=0 (b=0x5587bd701740)
+note: the recorder delegates to libc, so no invalid free is provoked
+-- (b) error queue --
+ssl-LOCAL raise: libcrypto sees 0x4000162e, libssl-LOCAL sees 0x4000162e (expect 0x4000162e)
+queue shared: 1 (1 => libcrypto's peek sees libssl's local raise)
+-- shim counters (final) --
+malloc=10 realloc=0 free=1 cleanse=0 rtl_next_missing=0
+== end mode shim ==

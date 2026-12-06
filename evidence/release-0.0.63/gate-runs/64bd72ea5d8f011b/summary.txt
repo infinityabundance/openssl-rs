@@ -1,0 +1,41 @@
+ct-release-gate summary
+verdict PASS
+exit_code 0
+started 2026-12-06T03:11:01Z
+finished 2026-12-06T03:11:11Z
+libcrypto 745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219
+libssl f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a
+canary 83c9d750097ca837902f7c8ca27b92d595f1e103751934ee41630ec49a21b51d
+source_commit 175fb0d96885c10c9fdf85113e6e34c906d8b6b1
+src_fingerprint f4bbbf417e89e5420961a9ecca6cc6d6f62f1a4be5800e790752329a48eee0a4
+libcrypto_sha256 745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219
+libssl_sha256 f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a
+canary_sha256 83c9d750097ca837902f7c8ca27b92d595f1e103751934ee41630ec49a21b51d
+rsa_fixture_sha256 e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+gate_sha256 47510296c0e92895f5a7e745f8c5ee6f3392d283921216cda99f50481c32308b
+witness_table_sha256 9881a9ab19ae6c1e66bbe3abd2059768d58bf8e679b1f5b3a05a2b180a0f17b3
+ld_preload none
+gate_identity 64bd72ea5d8f011b
+retain_dir court/tmp/ct-release-gate/runs/64bd72ea5d8f011b
+
+
+entry point              kind     mode       tainted                                          errors   ctx carrier recomb unclass decap residue  verdict
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+bn-modexp                entry    modexp     BN_mod_exp_mont_consttime, exponent contents          0     0       0      0       0     0       0  PASS
+rsa-crt                  entry    crt        RSA_private_encrypt CRT, p,q,d,dmp1,dmq1              4     4       0      0       0     0       4  PASS
+rsa-crt-exp              entry    crt_exp    RSA CRT, d,dmp1,dmq1                                  4     4       0      0       0     0       4  PASS
+rsa-crt-primes           entry    crt_primes RSA CRT, p,q                                          4     4       0      0       0     0       4  PASS
+rsa-crt-dec              entry    crt_dec    RSA_private_decrypt CRT, p,q,d,dmp1,dmq1              1     1       0      0       0     0       1  PASS
+rsa-crt-blind            entry    crt_blind  RSA_private_encrypt CRT with blinding, p,q,d,dmp1,dmq1        4     4       0      0       0     0       4  PASS
+rsa-crt-dec-blind        entry    crt_dec_blind RSA_private_decrypt CRT with blinding, p,q,d,dmp1,dmq1        1     1       0      0       0     0       1  PASS
+rsa-noncrt               entry    noncrt     RSA non-CRT, d                                        3     3       0      0       0     0       3  PASS
+rsa-noncrt-blind         entry    noncrt_blind RSA non-CRT with blinding, d                          3     3       0      0       0     0       3  PASS
+ecdsa-sign               entry    ecdsa      ECDSA_do_sign, message digest                         9     6       0      0       0     0       6  PASS
+mlkem-decap-512          entry    taint      ML-KEM decapsulation, FIPS 203 seed                1271     3       0      0       0     0       3  PASS
+mlkem-decap-768          entry    taint      ML-KEM decapsulation, FIPS 203 seed                2895     3       0      0       0     0       3  PASS
+mlkem-decap-1024         entry    taint      ML-KEM decapsulation, FIPS 203 seed                4990     3       0      0       0     0       3  PASS
+control-bn-cmpcmp        control  cmpcmp     negative control: CRYPTO_memcmp                       0     0       0      0       0     0       0  PASS
+control-bn-cmpnaive      control  cmpnaive   positive control: deliberately leaky comparator     4096     1       0      0       0     0       1  FIRED
+control-length-taint     control  modexp_len length-taint sensitivity: exponent length             5     5       0      0       0     0       5  PASS
+control-recomb           control  crt_dec    recombination sensitivity: BN_sub/BN_mul must be absent        1     1       0      0       0     0       1  SILENT
+control-canary-B         control  taint      memory-borne canary (must fire)                    1273     5       2      0       0     2       3  FIRED

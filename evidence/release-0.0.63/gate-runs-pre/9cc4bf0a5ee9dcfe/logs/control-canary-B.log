@@ -1,0 +1,55 @@
+==11362== Memcheck, a memory error detector
+==11362== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==11362== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==11362== Command: /work/court/tmp/ct-release-gate/work/bin/pfp31_mlkem --lib /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3 --mode taint --param 512
+==11362== Parent PID: 11303
+==11362== 
+==11362== Conditional jump or move depends on uninitialised value(s)
+==11362==    at 0x520CC69: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x513DDC7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x5237ACA: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x4FB6297: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==11362==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==11362== 
+==11362== Conditional jump or move depends on uninitialised value(s)
+==11362==    at 0x520CC94: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x513DDC7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x5237ACA: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x4FB6297: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==11362==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==11362== 
+==11362== Conditional jump or move depends on uninitialised value(s)
+==11362==    at 0x514065F: openssl_rs::ml_kem::key::decap (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x513DA54: openssl_rs::ml_kem::key::ossl_ml_kem_decap (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x5238D12: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x5237B32: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x4FB6297: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==11362==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==11362== 
+==11362== Conditional jump or move depends on uninitialised value(s)
+==11362==    at 0x5238D3F: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x5237B32: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x4FB6297: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==11362==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==11362== 
+==11362== Conditional jump or move depends on uninitialised value(s)
+==11362==    at 0x514065F: openssl_rs::ml_kem::key::decap (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x513DA54: openssl_rs::ml_kem::key::ossl_ml_kem_decap (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x5235BF4: openssl_rs::provider::ml_kem_kem::ml_kem_decapsulate (in /work/court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3)
+==11362==    by 0x109347: decapsulate (pfp31_mlkem.c:275)
+==11362==    by 0x109F35: main (pfp31_mlkem.c:464)
+==11362== 
+==11362== 
+==11362== HEAP SUMMARY:
+==11362==     in use at exit: 345,765 bytes in 3,714 blocks
+==11362==   total heap usage: 11,139 allocs, 7,425 frees, 573,610 bytes allocated
+==11362== 
+==11362== For a detailed leak analysis, rerun with: --leak-check=full
+==11362== 
+==11362== Use --track-origins=yes to see where uninitialised values come from
+==11362== For lists of detected and suppressed errors, rerun with: -s
+==11362== ERROR SUMMARY: 1273 errors from 5 contexts (suppressed: 0 from 0)
