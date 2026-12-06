@@ -840,6 +840,258 @@ def parse_declaration_coercion_types(
     return fallback
 
 
+def _mask_strings(text: str) -> str:
+    """Blank the contents of ``"..."`` literals, preserving offsets.
+
+    Structural scanning (macro bodies and invocations) must not be confused by
+    braces, commas or ``macro!``-looking text inside a string.  The mask keeps
+    the same length so indices still address the original text.
+    """
+    out = list(text)
+    i = 0
+    n = len(text)
+    while i < n:
+        if text[i] != '"':
+            i += 1
+            continue
+        out[i] = " "
+        i += 1
+        while i < n:
+            if text[i] == "\\" and i + 1 < n:
+                out[i] = out[i + 1] = " "
+                i += 2
+                continue
+            ch = text[i]
+            out[i] = " "
+            i += 1
+            if ch == '"':
+                break
+    return "".join(out)
+
+
+_MACRO_PARAM = re.compile(
+    r"\$([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)"
+)
+
+
+def _parse_macro_arms(clean_body: str, masked_body: str) -> List[Tuple[List[str], str]]:
+    """Parse ``(pattern) => { expansion }`` arms of one ``macro_rules!``.
+
+    Returns ``(parameter names, expansion text)`` per arm.  An arm containing a
+    repetition (``$(...)``) or any shape this parser does not understand makes
+    the whole macro ineligible, so an unproven expansion is never guessed.
+    """
+    arms: List[Tuple[List[str], str]] = []
+    i = 0
+    n = len(masked_body)
+    while i < n:
+        while i < n and masked_body[i] in " \t\r\n;":
+            i += 1
+        if i >= n:
+            break
+        if masked_body[i] != "(":
+            return []
+        close = find_matching(masked_body, i, "(", ")")
+        if close < 0:
+            return []
+        pattern = clean_body[i + 1 : close]
+        j = close + 1
+        while j < n and masked_body[j].isspace():
+            j += 1
+        if not masked_body.startswith("=>", j):
+            return []
+        j += 2
+        while j < n and masked_body[j].isspace():
+            j += 1
+        if j >= n or masked_body[j] not in "{([":
+            return []
+        open_ch = masked_body[j]
+        close_ch = {"{": "}", "(": ")", "[": "]"}[open_ch]
+        end = find_matching(masked_body, j, open_ch, close_ch)
+        if end < 0:
+            return []
+        expansion = clean_body[j + 1 : end]
+        if "$(" in pattern or "$(" in expansion or "$[" in expansion:
+            return []
+        params = [param for param, _kind in _MACRO_PARAM.findall(pattern)]
+        arms.append((params, expansion))
+        i = end + 1
+    return arms
+
+
+def _parse_macro_defs(text: str) -> Dict[str, List[Tuple[List[str], str]]]:
+    """Return ``macro_name -> arms`` for the ``macro_rules!`` in one file."""
+    clean = strip_comments(text)
+    masked = _mask_strings(clean)
+    defs: Dict[str, List[Tuple[List[str], str]]] = {}
+    for match in re.finditer(
+        r"\bmacro_rules!\s*([A-Za-z_][A-Za-z0-9_]*)\s*\{", masked
+    ):
+        name = match.group(1)
+        brace = masked.find("{", match.end() - 1)
+        end = find_matching(masked, brace, "{", "}")
+        if end < 0:
+            continue
+        arms = _parse_macro_arms(clean[brace + 1 : end], masked[brace + 1 : end])
+        if arms:
+            defs[name] = arms
+    return defs
+
+
+def _substitute_macro(
+    expansion: str, bindings: Dict[str, str]
+) -> Optional[str]:
+    """Textually substitute metavariables, or return ``None`` if unsure.
+
+    A metavariable left unbound (``$crate``, an omitted arm parameter) or any
+    residual repetition sigil means the true expansion is not established by
+    this simple template rule, so the caller must decline.
+    """
+    if re.search(r"\$\(|\$\[|\$\{", expansion):
+        return None
+
+    def replace(match: "re.Match[str]") -> str:
+        name = match.group(1)
+        return bindings.get(name, match.group(0))
+
+    substituted = re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", replace, expansion)
+    if re.search(r"\$(?:[A-Za-z_]|\(|\[|\{)", substituted):
+        return None
+    return substituted
+
+
+def _find_fn_signature(
+    clean: str,
+    symbol: str,
+    aliases: Dict[str, str],
+    scope: Scope,
+) -> Optional[Signature]:
+    """Score every ``fn SYMBOL(...)`` in already comment-stripped text."""
+    pattern = re.compile(r"\bfn\s+" + re.escape(symbol) + r"\s*\(")
+    best: Optional[Signature] = None
+    best_score = -1
+    for match in pattern.finditer(clean):
+        parsed = parse_fn_at(clean, match.start())
+        if not parsed:
+            continue
+        name, params_raw, ret_raw = parsed
+        if name != symbol:
+            continue
+        prefix = clean[max(0, match.start() - 200) : match.start()]
+        score = 0
+        if re.search(r'extern\s+"C"', prefix):
+            score += 2
+        if re.search(r"\bpub\b", prefix):
+            score += 1
+        if score > best_score:
+            best_score = score
+            best = _signature_from_params(params_raw, ret_raw, aliases, scope)
+    return best
+
+
+def _macro_definitions(
+    clean: str, scope: Scope
+) -> Dict[str, List[Tuple[List[str], str]]]:
+    """Collect macros defined here and those imported by name into this module."""
+    defs = _parse_macro_defs(clean)
+    canon = scope.canon
+    if canon is None:
+        return defs
+    for name, path in scope.imports.items():
+        if name in defs:
+            continue
+        parts = path.split("::")
+        if parts[0] != "crate" or len(parts) < 3 or parts[-1] != name:
+            continue
+        found = _parse_macro_defs(canon._module_text(tuple(parts[1:-1])))
+        if name in found:
+            defs[name] = found[name]
+    return defs
+
+
+def _split_macro_args(clean: str, masked: str) -> List[str]:
+    """Split macro arguments on top-level commas, ignoring string contents.
+
+    ``masked`` must be ``_mask_strings(clean)``; the split points come from
+    ``masked`` so a comma inside a doc string is not a separator, but the
+    returned slices are taken from ``clean`` so arguments keep their text.
+    """
+    parts: List[str] = []
+    start = 0
+    depth = 0
+    i = 0
+    while i < len(masked):
+        ch = masked[i]
+        if ch in "(<[":
+            depth += 1
+        elif ch in ")>]":
+            if ch == ">" and i > 0 and masked[i - 1] in "-=":
+                pass
+            else:
+                depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(clean[start:i])
+            start = i + 1
+        i += 1
+    parts.append(clean[start:])
+    return parts
+
+
+def _expand_macro_definitions(
+    clean: str,
+    symbol: str,
+    aliases: Dict[str, str],
+    scope: Scope,
+) -> Optional[Signature]:
+    """Resolve ``symbol`` from a deterministic macro invocation.
+
+    Only single-arm (or uniquely arity-matched) templates without repetition
+    are expanded.  The substituted body is parsed by the same signature code
+    as a literal definition, so type identity is enforced exactly as before.
+    """
+    masked = _mask_strings(clean)
+    defs = _macro_definitions(clean, scope)
+    signatures: List[Signature] = []
+    for name, arms in defs.items():
+        for inv in re.finditer(r"\b" + re.escape(name) + r"\s*!", masked):
+            j = inv.end()
+            while j < len(masked) and masked[j].isspace():
+                j += 1
+            if j >= len(masked) or masked[j] not in "([{":
+                continue
+            open_ch = masked[j]
+            close_ch = {"(": ")", "[": "]", "{": "}"}[open_ch]
+            end = find_matching(masked, j, open_ch, close_ch)
+            if end < 0:
+                continue
+            args = _split_macro_args(
+                clean[j + 1 : end], masked[j + 1 : end]
+            )
+            matching = [arm for arm in arms if len(arm[0]) == len(args)]
+            if len(matching) != 1:
+                # No arm (wrong arity) or several indistinguishable arms: the
+                # expansion is not determined, so decline rather than guess.
+                continue
+            params, expansion = matching[0]
+            expanded = _substitute_macro(
+                expansion, dict(zip(params, args))
+            )
+            if expanded is None:
+                continue
+            signature = _find_fn_signature(
+                strip_comments(expanded), symbol, aliases, scope
+            )
+            if signature is not None:
+                signatures.append(signature)
+    if not signatures:
+        return None
+    if len({sig.key() for sig in signatures}) != 1:
+        # Two invocations in the same module disagree about the same symbol;
+        # no single expansion can be attributed, so decline.
+        return None
+    return signatures[0]
+
+
 def parse_definition(
     text: str,
     symbol: str,
@@ -869,26 +1121,10 @@ def parse_definition(
         canon=canon,
         aliases=resolver,
     )
-    pattern = re.compile(r"\bfn\s+" + re.escape(symbol) + r"\s*\(")
-    best: Optional[Signature] = None
-    best_score = -1
-    for match in pattern.finditer(clean):
-        parsed = parse_fn_at(clean, match.start())
-        if not parsed:
-            continue
-        name, params_raw, ret_raw = parsed
-        if name != symbol:
-            continue
-        prefix = clean[max(0, match.start() - 200) : match.start()]
-        score = 0
-        if re.search(r'extern\s+"C"', prefix):
-            score += 2
-        if re.search(r"\bpub\b", prefix):
-            score += 1
-        if score > best_score:
-            best_score = score
-            best = _signature_from_params(params_raw, ret_raw, aliases, scope)
-    return best
+    signature = _find_fn_signature(clean, symbol, aliases, scope)
+    if signature is not None:
+        return signature
+    return _expand_macro_definitions(clean, symbol, aliases, scope)
 
 
 def resolve_definition(

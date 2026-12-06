@@ -339,6 +339,86 @@ class UniformImportTests(Fixture):
         self.assertEqual(manifest["DEMO_uniform"]["status"], "disagree")
 
 
+class MacroExpansionTests(Fixture):
+    """Deterministic ``macro_rules!`` expansion must not manufacture agreement.
+
+    The expander is generic: it reads the macro arm, matches the invocation's
+    arity, substitutes the arguments and parses the resulting ``fn`` with the
+    ordinary signature code.  A different type argument therefore stays a
+    disagreement, and a template that cannot be expanded deterministically
+    stays unresolved rather than becoming a guessed ``agree``.
+    """
+
+    def write_getter(self, invoked_type: str) -> None:
+        self.write(
+            "src/crypto_abi.rs",
+            'unsafe extern "C" {\n'
+            "    pub(crate) fn DEMO_macro() -> *const crate::module_a::Context;\n"
+            "    pub(crate) fn DEMO_macro_ok() -> *const crate::module_a::Context;\n"
+            "}\n"
+            'const _: unsafe extern "C" fn() -> *const crate::module_a::Context =\n'
+            "    crate::demo::DEMO_macro;\n"
+            'const _: unsafe extern "C" fn() -> *const crate::module_a::Context =\n'
+            "    crate::demo::DEMO_macro_ok;\n",
+        )
+        self.write(
+            "src/macros.rs",
+            "macro_rules! make_getter {\n"
+            "    ($name:ident, $t:ty) => {\n"
+            "        pub extern \"C\" fn $name() -> *const $t {\n"
+            "            core::ptr::null()\n"
+            "        }\n"
+            "    };\n"
+            "}\n"
+            "pub(crate) use make_getter;\n",
+        )
+        self.write(
+            "src/demo.rs",
+            "use crate::macros::make_getter;\n"
+            f"make_getter!(DEMO_macro, {invoked_type});\n"
+            "make_getter!(DEMO_macro_ok, crate::module_a::Context);\n",
+        )
+
+    def test_expanded_signature_resolves_to_the_invoked_type(self) -> None:
+        self.write_getter("crate::module_a::Context")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_macro"]["status"], "agree")
+        self.assertEqual(manifest["DEMO_macro_ok"]["status"], "agree")
+
+    def test_different_invoked_type_never_agrees(self) -> None:
+        # Declaration says module_a; the macro is invoked with module_b.  The
+        # expansion is genuine, so this is a disagreement, never an agreement.
+        self.write_getter("crate::module_b::Context")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertNotEqual(manifest["DEMO_macro"]["status"], "agree")
+        self.assertEqual(manifest["DEMO_macro"]["status"], "disagree")
+        # The same macro still agrees where the type really matches.
+        self.assertEqual(manifest["DEMO_macro_ok"]["status"], "agree")
+
+    def test_repetition_template_is_not_guessed(self) -> None:
+        # A repetition body cannot be expanded by the simple template rule, so
+        # the symbol must stay unresolved instead of being guessed as equal.
+        self.write(
+            "src/crypto_abi.rs",
+            'unsafe extern "C" {\n'
+            "    pub(crate) fn DEMO_rep() -> ();\n"
+            "}\n"
+            'const _: unsafe extern "C" fn() -> () = crate::demo::DEMO_rep;\n',
+        )
+        self.write(
+            "src/demo.rs",
+            "macro_rules! repeat_fn {\n"
+            "    ($($name:ident),*) => {\n"
+            "        $(pub extern \"C\" fn $name() {})*\n"
+            "    };\n"
+            "}\n"
+            "repeat_fn!(DEMO_rep);\n",
+        )
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertNotEqual(manifest["DEMO_rep"]["status"], "agree")
+        self.assertEqual(manifest["DEMO_rep"]["status"], "unresolved")
+
+
 class CheckModeTests(Fixture):
     def test_check_fails_only_on_disagreement(self) -> None:
         self.write("src/crypto_abi.rs", ABI)
