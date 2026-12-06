@@ -54,6 +54,8 @@ from atlas_common import (  # noqa: E402
     REPO_ROOT,
 )
 
+from internal_exports import INTERNAL_EXPORTS  # noqa: E402
+
 PHASE2 = REPO_ROOT / "artifacts" / "phase2"
 COURT_DIR = PHASE2 / "courts"
 LIBS = {"libcrypto": "libcrypto.so.3", "libssl": "libssl.so.3"}
@@ -114,6 +116,11 @@ def court_abi_symbol(auth, atlas: dict) -> dict:
     linker binding a function are not interchangeable. The shell generates every
     scaffold as `extern "C" fn`, so this court is specifically what proves that
     choice did not silently change any symbol's ELF type.
+
+    Project-internal cross-DSO symbols (`internal_exports.INTERNAL_EXPORTS`) are
+    a separate, declared surface: they are required to be present as
+    `FUNC/GLOBAL`, and any exported symbol that is neither the authority's nor
+    declared there is still an `extra` and still fails.
     """
     result = {"court": "ABI-SYMBOL", "libraries": {}}
     for lib, soname in sorted(LIBS.items()):
@@ -128,9 +135,16 @@ def court_abi_symbol(auth, atlas: dict) -> dict:
             for r in doc["body"]["records"] if (r.get("dso") or {}).get("present")
         }
         actual = candidate_export(PHASE2 / soname)
+        internal_declared = sorted(INTERNAL_EXPORTS.get(lib, ()))
+        internal_missing = sorted(s for s in internal_declared if s not in actual)
+        internal_wrong = sorted(
+            s for s in internal_declared if s in actual
+            and (actual[s]["type"] != "FUNC" or actual[s]["bind"] != "GLOBAL")
+        )
         common = set(expected) & set(actual)
         missing = sorted(set(expected) - set(actual))
-        extra = sorted(set(actual) - set(expected))
+        extra = sorted(s for s in (set(actual) - set(expected))
+                       if s not in internal_declared)
 
         def mismatch(field: str) -> list[dict]:
             return [
@@ -148,12 +162,16 @@ def court_abi_symbol(auth, atlas: dict) -> dict:
             "authority_exported": len(expected),
             "candidate_exported": len(actual),
             "missing": missing, "extra": extra,
+            "internal_declared": internal_declared,
+            "internal_missing": internal_missing,
+            "internal_wrong_type": internal_wrong,
             "version_mismatch": version_mismatch,
             "type_mismatch": type_mismatch,
             "bind_mismatch": bind_mismatch,
             "visibility_mismatch": visibility_mismatch,
             "fields_compared": ["name", "version", "type", "bind", "visibility"],
-            "verdict": "pass" if not (missing or extra or version_mismatch
+            "verdict": "pass" if not (missing or extra or internal_missing
+                                      or internal_wrong or version_mismatch
                                       or type_mismatch or bind_mismatch
                                       or visibility_mismatch) else "fail",
         }

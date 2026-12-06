@@ -257,3 +257,44 @@ It dlopens both DSOs, derives each base with `dladdr`, reads the named statics a
 `base+st_value` through both copies, calls the exported vs LOCAL init/cleanup/async
 entry points in forked children, reads the ASYNC→init GOT slots, and (for the thread
 register) follows `GLOB_TEVENT_REG -> {skhands, lock}` and calls `OPENSSL_sk_num`.
+
+## 7. After-state — the per-thread key bridge (2026-12-05)
+
+Rebuilt pair: `libcrypto.so.3` `8e885cd88f9885bdab6ab1528d2ca556589033ee06c827945e126549a91586cd`,
+`libssl.so.3` `1118e922ca7fad0fad155efec74f8b7913cce12683a55658539748fadafa8249`.
+Fresh `st_value`s used by `init-thread-witness.c`: libcrypto `OPENSSL_init_crypto 0x30ddb0`,
+`OPENSSL_cleanup 0x30d680`, `ASYNC_init_thread 0x58a030`, `BASE_INITED 0x90cc84`,
+`ASYNC_INITED 0x90cc8c`, `STOPPED 0x90ccbc`, `OPTSDONE 0x90ccc0`, `MASTER_KEY 0x90e178`,
+`GLOB_TEVENT_REG 0x90e160`, `DESTRUCTOR_VALUE 0x90e168`, `DESTRUCTOR_SANE 0x9093d0`,
+GOT slot `0x8fc610`; libssl LOCAL `OPENSSL_init_crypto 0x2c6da0`, `OPENSSL_cleanup 0x2c6670`,
+`ASYNC_init_thread 0x543020`, `BASE_INITED 0x8c5c74`, `ASYNC_INITED 0x8c5c7c`,
+`STOPPED 0x8c5cac`, `OPTSDONE 0x8c5cb0`, `MASTER_KEY 0x8c7168`, `GLOB_TEVENT_REG 0x8c7150`,
+`DESTRUCTOR_VALUE 0x8c7158`, `DESTRUCTOR_SANE 0x8c23c0`, GOT slot `0x8b56f0`.
+
+**Mechanism.** `threads_common::CRYPTO_THREAD_get_local_ex`/`set_local_ex` now resolve
+libcrypto's project-internal `openssl_rs_thread_local_get_ex`/`_set_ex` through `dso_shared`
+when `allocator().is_shared()`; libcrypto's own resolve is its own definition, so the
+same-object guard keeps it local, and standalone/interposed builds stay local.
+`thread_events` resolves libcrypto's `openssl_rs_thread_event_key` and
+`openssl_rs_thread_event_register`, caches the register pointer in its own `GLOB_TEVENT_REG`
+static, and `ossl_init_thread` returns 1 without creating a second key when shared;
+`ossl_cleanup_thread` does not free a register it does not own (`GLOB_TEVENT_REG_SHARED`).
+The four accessors are declared in `forensics/tools/internal_exports.py`, not as authority
+symbols; ABI-SYMBOL passes with them declared.
+
+**Observed (one run, key lines).**
+```
+after libcrypto async  libcrypto: GLOB_TEVENT_REG=0x56323e8ce390 ; libssl: NULL
+after libssl async     libcrypto: GLOB_TEVENT_REG=0x56323e8ce390
+                       libssl   : GLOB_TEVENT_REG=0x56323e8ce390 TEVENT_REG=0 INIT_THREAD_RUNONCE=0
+libcrypto tevent register=0x56323e8ce390 skhands=0x56323e8ce3b0 (sk_num=1) lock=0x56323e8ce3f0
+libssl   tevent register=0x56323e8ce390 skhands=0x56323e8ce3b0 (sk_num=1) lock=0x56323e8ce3f0
+MASTER_KEY: libcrypto=2 libssl=0 ; MASTER_ONCE: libcrypto=2 libssl=0 ; MASTER_KEY_INIT: libcrypto=1 libssl=0
+```
+
+**Verdict.** Thread events are **`shared`**: one `GLOB_TEVENT_REG` pointer, one
+`skhands`/`lock`, one per-thread key (`MASTER_KEY` is libcrypto's 2; libssl creates none).
+`RT-THREAD-EVENT-SPLIT` is `DONE`. Initialisation is **unchanged** — still `conditional`
+(`RT-INIT-STATE-SPLIT` stays `OPEN`); the post-cleanup LOCAL init returns 1 and writes
+libssl's private flags exactly as in §3. Not established: fork behaviour, provider-thread-stop
+ordering, or the RNG module statics and direct `OBJ_new_nid` callers.

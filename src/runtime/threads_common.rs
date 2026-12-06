@@ -93,6 +93,7 @@ use core::ptr;
 use core::ptr::NonNull;
 use core::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
+use crate::runtime::dso_shared;
 use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free};
 use crate::runtime::sparse_array::{
     ossl_sa_free, ossl_sa_get, ossl_sa_new, ossl_sa_set, OpenSslSa,
@@ -353,6 +354,24 @@ fn resolve_ctx(ctx: *mut c_void) -> *mut c_void {
     crate::context::lib_ctx_get_concrete(ctx)
 }
 
+/// `void *openssl_rs_thread_local_get_ex(int id, void *ctx)` — the project-internal accessor that
+/// lets libssl read libcrypto's per-thread registry through [`CRYPTO_THREAD_get_local_ex`].
+///
+/// This is not an authority symbol; it is declared in `forensics/tools/internal_exports.py` so
+/// the version script exports it from libcrypto. libssl's own copy is local, so the bridge's
+/// same-object guard keeps libcrypto from calling itself.
+///
+/// # Safety
+/// `ctx` NULL, the sentinel, or live.
+#[no_mangle]
+pub unsafe extern "C" fn openssl_rs_thread_local_get_ex(
+    id: c_int,
+    ctx: *mut c_void,
+) -> *mut c_void {
+    // SAFETY: the caller's contract is this function's contract.
+    unsafe { CRYPTO_THREAD_get_local_ex(id, ctx) }
+}
+
 /// `void *CRYPTO_THREAD_get_local_ex(CRYPTO_THREAD_LOCAL_KEY_ID id, OSSL_LIB_CTX *ctx)`.
 ///
 /// Answers NULL for every way there is nothing to answer: no key yet, an out-of-range id, no
@@ -368,6 +387,17 @@ pub(crate) unsafe fn CRYPTO_THREAD_get_local_ex(
     id: ThreadLocalKeyId,
     ctx: *mut c_void,
 ) -> *mut c_void {
+    // The authority has one registry for both DSOs. When this DSO is libssl and sharing is
+    // active, read libcrypto's registry instead of this DSO's private copy; libcrypto's own
+    // resolve is its own definition, so the same-object guard leaves it local.
+    if let Some(v) = dso_shared::shared_thread_local_get_ex(
+        id,
+        ctx,
+        openssl_rs_thread_local_get_ex as *const () as *mut c_void,
+    ) {
+        return v;
+    }
+
     let ctx = resolve_ctx(ctx);
 
     // SAFETY: `init_master_key` is a valid `extern "C"` initialiser, and `MASTER_ONCE` is this
@@ -393,6 +423,21 @@ pub(crate) unsafe fn CRYPTO_THREAD_get_local_ex(
     unsafe { ossl_sa_get(table, ctx as usize as u64) }
 }
 
+/// `int openssl_rs_thread_local_set_ex(int id, void *ctx, void *data)` — the project-internal
+/// write half of [`CRYPTO_THREAD_set_local_ex`]'s cross-DSO bridge.
+///
+/// # Safety
+/// `ctx` NULL, the sentinel, or live. `data` is borrowed and the caller owns it.
+#[no_mangle]
+pub unsafe extern "C" fn openssl_rs_thread_local_set_ex(
+    id: c_int,
+    ctx: *mut c_void,
+    data: *mut c_void,
+) -> c_int {
+    // SAFETY: the caller's contract is this function's contract.
+    unsafe { CRYPTO_THREAD_set_local_ex(id, ctx, data) }
+}
+
 /// `int CRYPTO_THREAD_set_local_ex(CRYPTO_THREAD_LOCAL_KEY_ID id, OSSL_LIB_CTX *ctx,
 /// void *data)`.
 ///
@@ -413,6 +458,16 @@ pub(crate) unsafe fn CRYPTO_THREAD_set_local_ex(
     ctx: *mut c_void,
     data: *mut c_void,
 ) -> c_int {
+    // As in `CRYPTO_THREAD_get_local_ex`: write libcrypto's registry when this DSO is libssl.
+    if let Some(r) = dso_shared::shared_thread_local_set_ex(
+        id,
+        ctx,
+        data,
+        openssl_rs_thread_local_set_ex as *const () as *mut c_void,
+    ) {
+        return r;
+    }
+
     let ctx = resolve_ctx(ctx);
 
     // SAFETY: as in `CRYPTO_THREAD_get_local_ex`.

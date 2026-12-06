@@ -1246,6 +1246,109 @@ pub(crate) fn shared_obj_nid2ln(local: *mut c_void) -> *mut c_void {
     shared_obj(&OBJ_NID2LN, c"OBJ_nid2ln", local)
 }
 
+// ---------------------------------------------------------------------------
+// The per-thread key and thread-event register bridge
+// ---------------------------------------------------------------------------
+//
+// `threads_common` keeps each thread's registry under a process-global pthread key, and
+// `thread_events` keeps each thread's handler list plus the process-global register the same
+// way. Both are statics in this crate, so the whole-archive pair gives each DSO a **different**
+// key and register (`RT-RNG-DRBG-SPLIT`, `RT-THREAD-EVENT-SPLIT`). The authority has one
+// libcrypto and libssl imports it, so there is one key and one register.
+//
+// The four accessors below are project-internal exports (`forensics/tools/internal_exports.py`,
+// not authority symbols): libssl resolves libcrypto's copy, calls it, and therefore reads and
+// writes the same per-thread slot and the same register. libcrypto's resolve answers its own
+// definition, and the same-object guard keeps that local, so there is no recursion. The gate is
+// `allocator().is_shared()`, exactly as the error-queue and OBJ bridges; a standalone or
+// interposed build answers `None` and the caller runs its local body. This is the same shape
+// the error queue already uses, applied to the state that has no authority-exported accessor.
+
+type ThreadGetLocalExFn = unsafe extern "C" fn(c_int, *mut c_void) -> *mut c_void;
+type ThreadSetLocalExFn = unsafe extern "C" fn(c_int, *mut c_void, *mut c_void) -> c_int;
+type ThreadEventAccessorFn = extern "C" fn() -> *mut c_void;
+
+static THREAD_GET_LOCAL_EX: LazySymbol = LazySymbol::new();
+static THREAD_SET_LOCAL_EX: LazySymbol = LazySymbol::new();
+static THREAD_EVENT_KEY: LazySymbol = LazySymbol::new();
+static THREAD_EVENT_REGISTER: LazySymbol = LazySymbol::new();
+
+/// The sibling's declared `name`, or `None` when sharing is inactive or the resolve is this
+/// DSO's own definition (the same-object guard).
+fn shared_thread_symbol(
+    sym: &LazySymbol,
+    name: &core::ffi::CStr,
+    local: *mut c_void,
+) -> Option<*mut c_void> {
+    if !allocator().is_shared() {
+        return None;
+    }
+    let p = sym.resolve(name);
+    if p.is_null() || p == local {
+        None
+    } else {
+        Some(p)
+    }
+}
+
+/// libcrypto's `openssl_rs_thread_local_get_ex`, or `None` when this DSO owns the definition.
+pub(crate) fn shared_thread_local_get_ex(
+    id: c_int,
+    ctx: *mut c_void,
+    local: *mut c_void,
+) -> Option<*mut c_void> {
+    let p = shared_thread_symbol(
+        &THREAD_GET_LOCAL_EX,
+        c"openssl_rs_thread_local_get_ex",
+        local,
+    )?;
+    // SAFETY: `p` is the sibling's definition of this project-internal function, whose
+    // prototype `ThreadGetLocalExFn` restates exactly; `ctx` is NULL, the sentinel, or live
+    // per the caller's contract, which is the same contract the authority's function has.
+    let f: ThreadGetLocalExFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: as above.
+    Some(unsafe { f(id, ctx) })
+}
+
+/// libcrypto's `openssl_rs_thread_local_set_ex`, or `None` when this DSO owns the definition.
+pub(crate) fn shared_thread_local_set_ex(
+    id: c_int,
+    ctx: *mut c_void,
+    data: *mut c_void,
+    local: *mut c_void,
+) -> Option<c_int> {
+    let p = shared_thread_symbol(
+        &THREAD_SET_LOCAL_EX,
+        c"openssl_rs_thread_local_set_ex",
+        local,
+    )?;
+    // SAFETY: as `shared_thread_local_get_ex`; `data` is borrowed and the caller owns it.
+    let f: ThreadSetLocalExFn = unsafe { core::mem::transmute(p) };
+    // SAFETY: as above.
+    Some(unsafe { f(id, ctx, data) })
+}
+
+/// libcrypto's thread-event key accessor, after ensuring libcrypto's key exists.
+pub(crate) fn shared_thread_event_key(local: *mut c_void) -> Option<*mut c_void> {
+    let p = shared_thread_symbol(&THREAD_EVENT_KEY, c"openssl_rs_thread_event_key", local)?;
+    // SAFETY: `p` is the sibling's no-argument accessor for its own key; the prototype is
+    // restated exactly and the call has no arguments that could be invalid.
+    let f: ThreadEventAccessorFn = unsafe { core::mem::transmute(p) };
+    Some(f())
+}
+
+/// libcrypto's thread-event register accessor, after ensuring libcrypto's register exists.
+pub(crate) fn shared_thread_event_register(local: *mut c_void) -> Option<*mut c_void> {
+    let p = shared_thread_symbol(
+        &THREAD_EVENT_REGISTER,
+        c"openssl_rs_thread_event_register",
+        local,
+    )?;
+    // SAFETY: as `shared_thread_event_key`.
+    let f: ThreadEventAccessorFn = unsafe { core::mem::transmute(p) };
+    Some(f())
+}
+
 // Test-only observation of the seam the error ring uses, for the regression test that the
 // slot buffers are allocated **and** released through these wrappers (the property that made
 // an installed allocator invalid-free before). Thread-local so concurrent tests cannot

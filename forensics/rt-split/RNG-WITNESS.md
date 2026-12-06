@@ -261,3 +261,37 @@ dlopens both DSOs, resolves libcrypto's exported RNG entry points with `dlsym`, 
 libssl's LOCAL copies from `dladdr(SSL_new)->dli_fbase + st_value`, compares the
 default-context and primary/public/private pointers, and exercises
 `RAND_status`/`RAND_add`/`RAND_seed`/`RAND_bytes` through both copies.
+
+## 7. After-state — the per-thread key bridge (2026-12-05)
+
+Rebuilt pair: `libcrypto.so.3` `8e885cd88f9885bdab6ab1528d2ca556589033ee06c827945e126549a91586cd`,
+`libssl.so.3` `1118e922ca7fad0fad155efec74f8b7913cce12683a55658539748fadafa8249`.
+Fresh libssl LOCAL `st_value`s: `RAND_get0_primary 0x39ba10`, `RAND_get0_private 0x39ba40`,
+`RAND_get0_public 0x39ba70`, `RAND_status 0x39ce60`, `RAND_seed 0x39c500`,
+`RAND_add 0x39b6e0`, `RAND_bytes 0x39b7b0`, `OSSL_LIB_CTX_get0_global_default 0x399780`.
+
+**Mechanism.** The secondary cache is reached through
+`CRYPTO_THREAD_get_local_ex`/`set_local_ex`, which now route to libcrypto's project-internal
+`openssl_rs_thread_local_get_ex`/`_set_ex` when `allocator().is_shared()`. libssl therefore
+reads and writes libcrypto's `master_key` registry, and the per-thread public/private
+secondaries are libcrypto's objects. The same-object guard keeps libcrypto local; standalone
+and interposed builds stay local. The accessors are declared in
+`forensics/tools/internal_exports.py`, not as authority symbols.
+
+**Observed (one run, key lines).**
+```
+primary  via libcrypto = 0x55ab66f68f70   primary  via libssl LOCAL = 0x55ab66f68f70   EQUAL
+public   via libcrypto = 0x55ab66f96d00   public   via libssl LOCAL = 0x55ab66f96d00   EQUAL
+private  via libcrypto = 0x55ab66f984f0   private  via libssl LOCAL = 0x55ab66f984f0   EQUAL
+default_ctx_equal=1 primary_equal=1 public_equal=1 private_equal=1 status_agree=1
+VERDICT: shared -- the DRBG contexts are one object through both copies
+```
+All three pointers are stable on re-read, and `RAND_add`/`RAND_seed`/`RAND_status` agree.
+
+**Verdict.** RNG/DRBG is **`shared`** for the primary, the seed source and the per-thread
+public/private secondaries; `RT-RNG-DRBG-SPLIT` is `DONE`. Consumer effect: `RAND_bytes` and
+`RAND_priv_bytes` through libssl's LOCAL copy now draw from the same per-thread secondary as
+libcrypto's, and a thread-stop issued through either DSO clears that one object. Residuals
+unchanged: the 15 module statics (`RAND_INIT`, `DEFAULT_RAND_METH`, `SEEDED`, the eight
+`seeding::C_*` slots, …) are still unwitnessed, and a custom `RAND_METHOD` installed through
+libcrypto remains the likely second split; fork is not exercised.
