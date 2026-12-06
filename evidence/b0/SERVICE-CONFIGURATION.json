@@ -207,12 +207,12 @@
    "module": "forensics/tools/harden.py",
    "observed": [
     {
-     "equals": 331,
+     "equals": 1106,
      "path": "evidence/a11/SCAN.json",
      "pointer": "summary/strictOk"
     },
     {
-     "equals": 506,
+     "equals": 1285,
      "path": "evidence/a11/SCAN.json",
      "pointer": "summary/files"
     },
