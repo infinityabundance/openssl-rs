@@ -78,8 +78,8 @@ use crate::evp_leaf::{EvpMd, OsslParam};
 #[cfg(test)]
 use crate::mac::hmac::HMAC;
 use crate::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::secret::SecretArray;
+use crate::owned_leaf::OwnedBuf;
+use crate::owned_leaf::SecretArray;
 use crate::ssl::ssl_lib::{Ssl, TLS13_HS_BUF_LEN};
 
 // --- `ssl3.h` change-cipher-state selectors ------------------------------------------------
@@ -154,7 +154,7 @@ const HKDF_EXPAND_INPUT_MAX: usize = HASH_MAX + HKDF_LABEL_MAX + 1;
 // failure-path test can therefore attribute the events to itself.
 #[cfg(test)]
 fn cleanse_events() -> (usize, usize) {
-    let events = crate::runtime::secret::cleanse_hooks::events();
+    let events = crate::owned_leaf::secret::cleanse_hooks::events();
     let non_zero = events.iter().filter(|e| e.nonzero_before > 0).count();
     (events.len(), non_zero)
 }
@@ -3146,7 +3146,7 @@ mod tests {
     /// drops on this test thread, not freed memory.
     #[test]
     fn tls13_enc_failure_path_cleanses_intermediate_secrets() {
-        crate::runtime::secret::cleanse_hooks::reset();
+        crate::owned_leaf::secret::cleanse_hooks::reset();
         let secret = [0xA5u8; 32];
         let mut out = [0u8; HASH_MAX];
         // SAFETY: `s` is a live zeroed connection owned here; `hs_md_ctx` stays NULL so
@@ -3170,7 +3170,7 @@ mod tests {
             "an intermediate secret was non-zero when it was cleansed"
         );
         assert!(
-            crate::runtime::secret::cleanse_hooks::events()
+            crate::owned_leaf::secret::cleanse_hooks::events()
                 .iter()
                 .all(|e| e.zero_after),
             "every observed stack wipe actually zeroed its block"

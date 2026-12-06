@@ -35,8 +35,8 @@ use core::ffi::c_int;
 use core::ptr;
 
 use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
 use crate::packet::{WPACKET_memcpy, Wpacket};
-use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_lib::Ssl;
 use crate::ssl::statem::statem_srvr::BytesWriter;
 #[cfg(test)]
@@ -153,7 +153,7 @@ pub(crate) unsafe fn tls_construct_extensions(s: *mut Ssl, pkt: *mut Wpacket) ->
                 return 0;
             }
             let mut share = [0u8; MAX_KEY_SHARE];
-            let mut secret = crate::runtime::secret::SecretArray::<
+            let mut secret = crate::owned_leaf::SecretArray::<
                 { crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET },
             >::new();
             let Some((share_len, secret_len)) = crate::ssl::tls13_enc::tls13_server_encapsulate(

@@ -63,6 +63,7 @@ OWNER_TREES = (
     'asn1_leaf',
     'crypto_abi',
     'mem_coords',
+    'owned_leaf',
     'refcount',
     'provider',
     'packet',

@@ -36,8 +36,8 @@ use core::ffi::{c_int, CStr};
 use core::ptr;
 
 use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
 use crate::packet::{WPACKET_memcpy, Wpacket};
-use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_lib::{Ssl, TLS1_3_VERSION, TLSEXT_STATUSTYPE_OCSP};
 use crate::ssl::statem::statem_lib::ssl_get_min_max_version;
 use crate::ssl::statem::statem_srvr::BytesWriter;

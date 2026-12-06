@@ -1107,3 +1107,140 @@ this file.
 Scratch `court/rt-split-scratch-f/`, `court/pristine-head/`, `court/ld-out/`,
 the gate/symbol helpers and the per-command logs are working artefacts and were
 removed; no tracked source is affected by removing them.
+
+---
+
+## Allocator-seam owner leaf: `OwnedBuf`, `OwnedCStr`, `SecretArray` (2026-12-06, HEAD `536cf1a3a`)
+
+This batch tests the observation that the remaining `src/ssl` Rust owner types
+reach the allocator through the *exported* `CRYPTO_*` symbols, so they can be
+driven to a stateless shared leaf by declaring at the ABI boundary instead of
+the implementing `runtime` module — exactly how upstream libssl reaches the
+allocator. **A gated-compile count is a source-coupling metric, not evidence of
+a working split artifact.** It measures how much of the SSL tree names a gated
+module; it says nothing about link, load or runtime behaviour.
+
+### Why redirection is not a behaviour change
+
+`runtime::mem`'s `CRYPTO_malloc`/`CRYPTO_free`/`CRYPTO_zalloc`/… and
+`runtime::secure`'s `CRYPTO_secure_malloc`/`_zalloc`/`_clear_free` are
+`#[no_mangle] pub unsafe extern "C"` definitions. The `crypto_abi` declarations
+name the same symbols, so in the monolithic build the declaration and the
+definition are one function and call redirection changes nothing. In a split
+build the symbol is the single owner's (the crypto artifact's), which is the
+intended one-allocator model. Cleansing is likewise unchanged: `SecretArray`'s
+`Drop` calls the same volatile `cleanse` body, moved verbatim.
+
+### Part A — reachability assessment
+
+| type | non-core item reached | authority-exported? | already in `crypto_abi`? | verdict |
+|---|---|---|---|---|
+| `OwnedBuf` (15 sites) | `runtime::mem::{CRYPTO_malloc,_zalloc,_malloc_array,_memdup,_free,_clear_free,_strdup,_strndup}`; `runtime::secure::{CRYPTO_secure_malloc,_zalloc,_clear_free}`; `runtime::mem_coords::SeamFile` | yes (all in the `OPENSSL_3.0.0` symbol set); `SeamFile` is the existing `crate::mem_coords` leaf | malloc set yes; the three `secure` entries **absent → added** | LEAFABLE |
+| `OwnedCStr` (5 sites) | `runtime::mem::{CRYPTO_malloc,_zalloc,_strdup,_strndup,_free}`; `SeamFile` | yes | yes | LEAFABLE |
+| `SecretArray` (6 sites) | `runtime::mem::cleanse`; cfg(test) `cleanse_hooks` | `cleanse` is **not** an export — it is the crate's volatile primitive. `OPENSSL_cleanse` *is* an export but wraps `cleanse` in `guard_ffi`, so mapping to it would change the `Drop` path (verified, not assumed) | — | LEAFABLE via a leaf-moved `cleanse` |
+| `SecretBuf` (1 non-test ssl import) | `runtime::alloc::try_zeroed` (thread-local instrumentation state) | — | — | **NOT** leafable this batch — left as residual |
+
+### Gated measurement (`--cfg ossl_rs_artifact_ssl`, 71 modules gated)
+
+| quantity | before (`536cf1a3a`) | after |
+|---|---:|---:|
+| total errors | 746 | **721** (−25) |
+| `E0433` | 713 | 688 |
+| `E0432` | 33 | 33 |
+| `src/apps` sites | 615 | 615 |
+| `src/ssl` sites | 107 | **82** (−25) |
+| shared-internal | 24 | 24 |
+| **libssl-artifact residual** | **131** | **106** (−25) |
+
+No new error codes. Per-cluster `src/ssl` attribution by source line:
+`owned_buf` 15→0, `owned_str` 5→0, `secret` 6→1 (the surviving `SecretBuf`
+import), `bio` 17, `stack` 8, `obj` 9, `packet` 15, runtime-other 13 and
+non-`runtime` other 19 all unchanged.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **129 → 100** (−29); `ssl → STATELESS`: 537 → **567**
+  (+30); `ssl` total edges 666 → 667; owners 38 → 39 (`owned_leaf` STATELESS).
+- The +1 total is the grouped `statem_clnt.rs` import
+  (`secret::{SecretArray, SecretBuf}`) split into a leaf `SecretArray` line and
+  a runtime `SecretBuf` line: one owner occurrence became two, while the
+  `STATEFUL` edge for that construct stayed.
+
+### ABI manifest (`abi_signature_manifest.py`)
+
+- Before: `agree=287 disagree=3 unresolved=29`. After: `agree=290` (+3, the three
+  secure declarations) `disagree=3 unresolved=29`. **`disagree` stayed 3** — the
+  recorded `EVP_PKEY_get0_EC_KEY`, `EC_KEY_get0_group`,
+  `EC_GROUP_get_curve_name`. `--check` exits 1 on those three, unchanged.
+
+### `internal_export_check.py`
+
+`6538 exported definitions, 246 non-authority, 7 declared internal, 267
+crypto_abi foreign declarations` — **ok**. The three secure entries live in the
+plain `extern "C"` allocator block and are authority symbols, so the
+foreign-declaration count (which scans only `unsafe extern "C"` blocks) is
+unchanged.
+
+### `CRYPTO_*` seam (hard constraint)
+
+No `#[no_mangle]` `CRYPTO_*` / `OPENSSL_cleanse` definition moved. Line numbers
+are identical to `HEAD`: `CRYPTO_malloc` 662, `CRYPTO_zalloc` 679,
+`CRYPTO_realloc` 874, `CRYPTO_free` 998, `CRYPTO_clear_free` 1014,
+`CRYPTO_memdup` 1043, `CRYPTO_strdup` 1070, `CRYPTO_strndup` 1101,
+`OPENSSL_cleanse` 1172. The `cleanse` re-export sits after the last seam
+definition.
+
+### Layout
+
+The moved types are opaque `pub(crate)` Rust types (not `#[repr(C)]`, never named
+in an exported signature or `#[no_mangle]` item). `src/owned_leaf/mod.rs` pins
+their size/align to the verbatim pre-move values: `OwnedBuf` 32/8, `OwnedStr`
+24/8, `OwnedCStr` 24/8, `SecretArray<32>` 32/1, `SecretRef<'_, u8>` 16/8.
+
+### What changed
+
+- New stateless root leaf `src/owned_leaf/` (`mod.rs`, `owned_buf.rs`,
+  `owned_str.rs`, `secret.rs`). `owned_buf.rs`/`owned_str.rs` moved verbatim from
+  `src/runtime/` — only the allocator imports and the model-test `#[path]`
+  changed. `secret.rs` receives the moved `cleanse`, `SecretRef`, `SecretArray`
+  and cfg(test) `cleanse_hooks`.
+- Shims preserve every crypto-tree path: `runtime::owned_buf` and
+  `runtime::owned_str` re-export the leaf; `runtime::secret` keeps
+  `SecretBuf`/`SecretElement`/`SecretLimbs`/tests and re-exports
+  `SecretArray`/`SecretRef`/`cleanse_hooks`; `runtime::mem` re-exports `cleanse`.
+- `crypto_abi` gains `CRYPTO_secure_malloc`/`_zalloc`/`_clear_free` with the
+  established ungated declaration-side / `#[cfg(not(ossl_rs_artifact_ssl))]`
+  definition-side coercion pair.
+- The 17 affected `src/ssl` files name `crate::owned_leaf::…`; the grouped
+  `SecretBuf` import was split and stays on `runtime::secret`.
+- `split_owner_deps.py` registers `owned_leaf`; TSVs regenerated.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 warnings.
+- Focused `cargo test --lib owned`: **88 passed; 0 failed**;
+  `cargo test --lib secret`: **46 passed; 0 failed**.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/split_owner_deps.py --check`: exit 0.
+- `python3 forensics/tools/abi_signature_manifest.py --check`: exit 1
+  (`agree=290 disagree=3 unresolved=29`, the three recorded disagreements).
+- `python3 forensics/tools/internal_export_check.py`: exit 0.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before the heavy commands: **available 24–25 GiB**; cap =
+  `min(4g, available − 8) = 4g`; floor 2g met; one heavy command at a time;
+  `CARGO_BUILD_JOBS=4`, `CARGO_PROFILE_TEST_DEBUG=0`, `--test-threads=4`. The
+  existing 4 GiB court was reused. No cgroup OOM and no `RLIMIT_DATA` abort.
+
+### Residual (not done here)
+
+- `SecretBuf` stays in `runtime::secret` because `alloc::try_zeroed` carries
+  state; `statem_clnt.rs` keeps one `crate::runtime::secret::SecretBuf` import.
+- `bio` (17), `stack` (8), `obj` (9), `packet` (15), runtime-other (13) and the
+  non-`runtime` other (19) clusters are unchanged.
+- This claims a source-coupling reduction only; it makes no link/load/runtime
+  claim about a two-DSO product.

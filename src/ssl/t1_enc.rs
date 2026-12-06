@@ -53,9 +53,9 @@ use crate::evp_leaf::OsslParam;
 #[cfg(test)]
 use crate::mac::hmac::HMAC;
 use crate::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
+use crate::owned_leaf::OwnedBuf;
 #[cfg(test)]
-use crate::runtime::secret::SecretArray;
+use crate::owned_leaf::SecretArray;
 use crate::ssl::ssl_lib::{Ssl, SSL_MAX_MASTER_KEY_LENGTH};
 use crate::ssl::tls13_enc::{tls13_init_transcript, transcript_hash};
 

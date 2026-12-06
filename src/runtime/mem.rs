@@ -1293,16 +1293,10 @@ pub(crate) const WORD: usize = size_of::<c_ulong>();
 
 /// Shared cleansing primitive, reused by the ERR subsystem for error data.
 ///
-/// # Safety
-/// `p` must be valid for writes of `len` bytes.
-pub(crate) unsafe fn cleanse(p: *mut u8, len: usize) {
-    for i in 0..len {
-        // SAFETY: `p` is valid for writes of `len` bytes, so `i < len` is in
-        // bounds.
-        unsafe { ptr::write_volatile(p.add(i), 0) };
-    }
-    core::sync::atomic::compiler_fence(Ordering::SeqCst);
-}
+/// The implementation lives in the stateless [`crate::owned_leaf::secret`] leaf,
+/// so the owner types can call it without naming the `runtime` tree; this
+/// re-export preserves the `crate::runtime::mem::cleanse` path.
+pub(crate) use crate::owned_leaf::secret::cleanse;
 
 /// # Safety
 /// `s` must be a NUL-terminated C string.

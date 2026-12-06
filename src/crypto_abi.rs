@@ -186,6 +186,33 @@ extern "C" {
     /// # Safety
     /// `ptr` must be NULL or writable for `len` bytes.
     pub(crate) fn OPENSSL_cleanse(ptr: *mut c_void, len: usize);
+
+    /// `void *CRYPTO_secure_malloc(size_t num, const char *file, int line)`
+    ///
+    /// # Safety
+    /// `file` must be NULL or a NUL-terminated C string valid for the call; the
+    /// failure path reads it as a C string.
+    pub(crate) fn CRYPTO_secure_malloc(num: usize, file: *const c_char, line: c_int)
+        -> *mut c_void;
+
+    /// `void *CRYPTO_secure_zalloc(size_t num, const char *file, int line)`
+    ///
+    /// # Safety
+    /// As for [`CRYPTO_secure_malloc`].
+    pub(crate) fn CRYPTO_secure_zalloc(num: usize, file: *const c_char, line: c_int)
+        -> *mut c_void;
+
+    /// `void CRYPTO_secure_clear_free(void *ptr, size_t num, const char *file, int line)`
+    ///
+    /// # Safety
+    /// `ptr` must be NULL or a block of at least `num` bytes that has not been
+    /// freed; `file` must be NULL or a NUL-terminated C string valid for the call.
+    pub(crate) fn CRYPTO_secure_clear_free(
+        ptr: *mut c_void,
+        num: usize,
+        file: *const c_char,
+        line: c_int,
+    );
 }
 
 // --- Exported error ABI -----------------------------------------------------
@@ -301,6 +328,22 @@ const _: unsafe extern "C" fn(*const c_void, *const c_void, usize) -> c_int =
 const _: unsafe extern "C" fn(*mut c_void, usize) = OPENSSL_cleanse;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize) = crate::runtime::mem::OPENSSL_cleanse;
+
+// The secure-heap entries the owner types reach. Their definitions live in
+// `runtime::secure`, so the definition side is coerced there and gated out of
+// the SSL artifact, which resolves the symbol from the crypto artifact.
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void = CRYPTO_secure_malloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::secure::CRYPTO_secure_malloc;
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void = CRYPTO_secure_zalloc;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void =
+    crate::runtime::secure::CRYPTO_secure_zalloc;
+const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) = CRYPTO_secure_clear_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) =
+    crate::runtime::secure::CRYPTO_secure_clear_free;
 
 // The same agreement for the exported error ABI: each declaration above is
 // coerced, alongside its `#[no_mangle]` definition in the error module, to

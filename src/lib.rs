@@ -213,6 +213,12 @@ pub mod hpke;
 pub mod http;
 pub mod idea;
 pub mod mac;
+// The shared allocator-seam owner leaf: `OwnedBuf`, `OwnedStr`/`OwnedCStr` and
+// `SecretArray` reach the exported `CRYPTO_*`/cleanse ABI through `crypto_abi`,
+// so both artifacts can compile the owner logic without the `runtime` tree. The
+// `runtime` modules re-export these items for the existing crypto-tree paths.
+// See `src/owned_leaf/mod.rs`.
+pub(crate) mod owned_leaf;
 // The shared allocator-coordinate leaf: `SeamFile` is a `*const c_char` newtype
 // with `const` constructors and no state, so both artifacts name it without
 // pulling in the `runtime` tree. `runtime::mem_coords` re-exports it for the

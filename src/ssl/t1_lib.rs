@@ -80,6 +80,7 @@ use crate::evp_leaf::{
 
 use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, OBJ_nid2ln};
 use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
 use crate::runtime::obj::{
     NID_dsaWithSHA1, NID_dsa_with_SHA256, NID_ecdsa_with_SHA1, NID_ecdsa_with_SHA224,
     NID_ecdsa_with_SHA256, NID_ecdsa_with_SHA384, NID_ecdsa_with_SHA512, NID_sha1,
@@ -87,7 +88,6 @@ use crate::runtime::obj::{
     NID_sha256WithRSAEncryption, NID_sha384, NID_sha384WithRSAEncryption, NID_sha512,
     NID_sha512WithRSAEncryption, NID_undef, NID_ML_DSA_44, NID_ML_DSA_65, NID_ML_DSA_87,
 };
-use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_cert::ssl_security;
 use crate::ssl::ssl_ciph_table::{
     SSL_aDSS, SSL_aECDSA, SSL_aPSK, SSL_aRSA, SSL_aSRP, SSL_kDHEPSK, SSL_kECDHE, SSL_kECDHEPSK,

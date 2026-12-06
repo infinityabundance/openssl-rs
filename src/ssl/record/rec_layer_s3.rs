@@ -54,8 +54,8 @@ use crate::err_reasons::{
     SSL_R_TOO_MANY_WARN_ALERTS, SSL_R_UNEXPECTED_EOF_WHILE_READING, SSL_R_UNKNOWN_ALERT_TYPE,
 };
 use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
 use crate::runtime::bio::{Bio, BIO_CTRL_FLUSH, BIO_FLAGS_IN_EOF, BIO_FLAGS_READ, BIO_FLAGS_WRITE};
-use crate::runtime::owned_buf::OwnedBuf;
 use crate::ssl::ssl_ciph_table::SSL_OP_IGNORE_UNEXPECTED_EOF;
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
 use crate::ssl::statem::statem::{ossl_statem_fatal, ossl_statem_send_fatal};

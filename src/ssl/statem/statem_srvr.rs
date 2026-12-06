@@ -65,10 +65,10 @@ use core::ptr;
 use core::sync::atomic::Ordering;
 
 use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
+use crate::owned_leaf::OwnedCStr;
 use crate::packet::Wpacket;
 use crate::runtime::foreign::OwnedCtx;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::owned_str::OwnedCStr;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_lib::Ssl;
 use crate::ssl::statem::statem::{ossl_statem_fatal, ossl_statem_in_error};
@@ -3468,7 +3468,7 @@ unsafe fn tls13_server_post_server_hello(s: *mut Ssl) -> c_int {
     let Some(info) = tls13_group_info(group) else {
         return 0;
     };
-    let mut pms = crate::runtime::secret::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+    let mut pms = crate::owned_leaf::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
     let mut pmslen = 0usize;
     if info.hybrid.is_some() {
         // The responder already encapsulated while building the ServerHello; the secret is the
@@ -5133,7 +5133,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
     let mkey = unsafe { (*(*s).pending_cipher).algorithm_mkey as u64 };
     // The premaster is a secret stack copy; the guard wipes it on every return path, not only on
     // success. 80 bytes covers an X25519/X448 secret and a P-521 x-coordinate (66).
-    let mut pms = crate::runtime::secret::SecretArray::<80>::new();
+    let mut pms = crate::owned_leaf::SecretArray::<80>::new();
     let pmslen = if (mkey & ct::SSL_kRSA) != 0 && (mkey & ct::SSL_kECDHE) == 0 {
         // `tls_process_cke_rsa` (`statem_srvr.c:3157-3250`). TLS1.2 prefixes the encrypted
         // pre-master with its two-byte length; the reduced state machine never negotiates SSLv3.

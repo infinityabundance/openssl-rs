@@ -138,12 +138,12 @@ use crate::crypto_abi::{
 use crate::err_shim::raise_with;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedCStr;
 use crate::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::ex_data::{
     CRYPTO_get_ex_data, CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
 };
-use crate::runtime::owned_str::OwnedCStr;
 use crate::runtime::thread::{
     CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
 };
