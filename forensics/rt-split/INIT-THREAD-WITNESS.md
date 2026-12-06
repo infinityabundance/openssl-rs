@@ -298,3 +298,60 @@ MASTER_KEY: libcrypto=2 libssl=0 ; MASTER_ONCE: libcrypto=2 libssl=0 ; MASTER_KE
 (`RT-INIT-STATE-SPLIT` stays `OPEN`); the post-cleanup LOCAL init returns 1 and writes
 libssl's private flags exactly as in §3. Not established: fork behaviour, provider-thread-stop
 ordering, or the RNG module statics and direct `OBJ_new_nid` callers.
+
+## 8. After-state — the init/cleanup bridge (2026-12-05)
+
+§7's init statement is superseded: the LOCAL init split is now bridged too.
+`RT-INIT-STATE-SPLIT` is `DONE`.
+
+Rebuilt pair: `libcrypto.so.3`
+`e9cfdd1386fb486ef68b0be3af45bc8ea3182f87353cd0f588f1ac6088ab5814`,
+`libssl.so.3` `ad4b2831474ec92c9e503b93a985e014a71b1013d7090532024a8667512b2762`.
+Fresh `st_value`s used by `init-thread-witness.c`: libcrypto `OPENSSL_init_crypto 0x3f4370`,
+`OPENSSL_cleanup 0x3f3db0`, `ASYNC_init_thread 0x16e0d0`, `BASE_INITED 0x90e0d0`,
+`ASYNC_INITED 0x90e0d8`, `STOPPED 0x90e104`, `OPTSDONE 0x90e108`, `CONF_SETTINGS 0x90e0e0`,
+`STOP_HANDLERS 0x90e0e8`, `MASTER_KEY 0x90e020`, `GLOB_TEVENT_REG 0x90e248`,
+`DESTRUCTOR_VALUE 0x90e250`, `DESTRUCTOR_SANE 0x9061f8`, GOT slot `0x8fd620`; libssl LOCAL
+`OPENSSL_init_crypto 0x3ad360`, `OPENSSL_cleanup 0x3acda0`, `ASYNC_init_thread 0x1270c0`,
+`BASE_INITED 0x8c70c0`, `ASYNC_INITED 0x8c70c8`, `STOPPED 0x8c70f4`, `OPTSDONE 0x8c70f8`,
+`CONF_SETTINGS 0x8c70d0`, `STOP_HANDLERS 0x8c70d8`, `MASTER_KEY 0x8c7010`,
+`GLOB_TEVENT_REG 0x8c7238`, `DESTRUCTOR_VALUE 0x8c7240`, `DESTRUCTOR_SANE 0x8bf1e8`,
+GOT slot `0x8b6700` (the `R_X86_64_RELATIVE` entry whose addend is `0x3ad360`, loaded by the
+indirect call in libssl `ASYNC_init_thread`).
+
+**Mechanism.** `runtime::init::OPENSSL_init_crypto` is now the exported wrapper: it forwards to
+`dso_shared::openssl_init_crypto`, whose `OPENSSL_INIT_CRYPTO` lazy symbol resolves the
+sibling's exported `OPENSSL_init_crypto` through `resolve_shared_symbol` (the same provenance
+and same-object gate the allocator/ERR/OBJ bridges use). The old body moved to
+`local_init_crypto`, which `dso_shared` runs when the resolver answers null. Thus libssl's 33
+GOT-slot callers execute libcrypto's body and move libcrypto's one
+`BASE_INITED`/`ASYNC_INITED`/`OPTSDONE`/`STOPPED`; in libcrypto's own copy the same-object guard
+(`is_this_object`) keeps the resolver null so it runs locally, and a standalone build (no
+confirmed sibling) does too. `OPENSSL_cleanup` is bridged identically through
+`dso_shared::openssl_cleanup` to `local_openssl_cleanup`: any libssl-side reach of the LOCAL
+cleanup runs libcrypto's single terminal cleanup, whose `BASE_INITED` gate and `STOPPED` swap
+admit it exactly once, so there is no path that can release global state twice. The return
+value of `OPENSSL_init_crypto` is unchanged on every path: the sibling runs the same body.
+
+**Observed (one run, key lines).**
+```
+-- libssl LOCAL OPENSSL_init_crypto (0x3ad360) --
+  after local init #1    libcrypto: BASE_INITED=1 ASYNC_INITED=1 STOPPED=0 OPTSDONE=256
+  after local init #1    libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0
+  return values: local#1=1 local#2=1
+
+-- after libcrypto cleanup, libssl LOCAL init --
+  after libcrypto cleanup libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=1 OPTSDONE=256
+  after libcrypto cleanup libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0
+  after libssl local init libcrypto: BASE_INITED=0 ASYNC_INITED=0 STOPPED=1 OPTSDONE=256
+  after libssl local init libssl   : BASE_INITED=0 ASYNC_INITED=0 STOPPED=0 OPTSDONE=0
+  libssl LOCAL OPENSSL_init_crypto after cleanup = 0
+```
+The cleanup-then-reuse scenario is unchanged: both public inits still return 0 after
+`OPENSSL_cleanup`, and the local init no longer resurrects libssl's `BASE_INITED`.
+
+**Verdict.** Initialisation is **`shared`** on every paired path, and local only where no
+sibling is confirmed (standalone / interposed), which is the intended fallback. A second init
+cycle after terminal cleanup is no longer reachable through the LOCAL symbol. Not established:
+fork behaviour, provider-thread-stop ordering, or the RNG module statics and direct
+`OBJ_new_nid` callers.

@@ -7,8 +7,8 @@
  *   LD_LIBRARY_PATH=/work/artifacts/phase2/install/lib /tmp/rngw
  *
  * The pair this is bound to:
- *   libcrypto.so.3 sha256 9d0a1a6c970bf5d5d0e4fbdaabce77a008ad40c440661aca5c80ed1836860dc6
- *   libssl.so.3    sha256 6a307d42e55d387682e9209c9f4a1f9bdfa61e20f5d4ffa9a654299b7eae2921
+ *   libcrypto.so.3 sha256 8e885cd88f9885bdab6ab1528d2ca556589033ee06c827945e126549a91586cd
+ *   libssl.so.3    sha256 1118e922ca7fad0fad155efec74f8b7913cce12683a55658539748fadafa8249
  *
  * libssl.so.3 does NOT export RAND_get0_primary/_public/_private (readelf -sW
  * shows them LOCAL), while libcrypto.so.3 exports the same names GLOBAL. So
@@ -31,14 +31,14 @@ typedef int   (*rand_bytes_t)(unsigned char *buf, int num);
 typedef void *(*get0_global_t)(void);
 
 /* LOCAL symbol offsets in libssl.so.3 (sha256 6a307d42...), readelf -sW. */
-#define SSL_OFF_RAND_GET0_PRIMARY  0x2c49b0UL
-#define SSL_OFF_RAND_GET0_PRIVATE  0x2c49e0UL
-#define SSL_OFF_RAND_GET0_PUBLIC   0x2c4a10UL
-#define SSL_OFF_RAND_STATUS        0x2c5b70UL
-#define SSL_OFF_RAND_SEED          0x2c5330UL
-#define SSL_OFF_RAND_ADD           0x2c46e0UL
-#define SSL_OFF_RAND_BYTES         0x2c47b0UL
-#define SSL_OFF_GET0_GLOBAL_DEFAULT 0x2c1c10UL
+#define SSL_OFF_RAND_GET0_PRIMARY  0x39ba10UL
+#define SSL_OFF_RAND_GET0_PRIVATE  0x39ba40UL
+#define SSL_OFF_RAND_GET0_PUBLIC   0x39ba70UL
+#define SSL_OFF_RAND_STATUS        0x39ce60UL
+#define SSL_OFF_RAND_SEED          0x39c500UL
+#define SSL_OFF_RAND_ADD           0x39b6e0UL
+#define SSL_OFF_RAND_BYTES         0x39b7b0UL
+#define SSL_OFF_GET0_GLOBAL_DEFAULT 0x399780UL
 
 static void *must_dlopen(const char *path)
 {

@@ -53,10 +53,14 @@
 //! check is what keeps libcrypto's own funnel local instead of calling itself.
 //!
 //! The same principle covers the init/`stopped` state. `OPENSSL_init_crypto` below is called by
-//! libssl's `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and `ERR_load_SSL_strings`
-//! (`ssl/ssl_err_legacy.rs`), so after libcrypto's `OPENSSL_cleanup` both observe the shared
-//! `stopped` flag and refuse, rather than consulting (and resurrecting through) this DSO's
-//! private copy.
+//! libssl's exported init entry points — `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and
+//! `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) — **and by libssl's own exported
+//! `OPENSSL_init_crypto` body** (`runtime::init::local_init_crypto` is the same-object
+//! fallback), which is the copy its 33 internal GOT-slot callers reach. So after libcrypto's
+//! `OPENSSL_cleanup` every such caller observes the shared `stopped` flag and refuses instead
+//! of consulting (and resurrecting through) this DSO's private copy. `OPENSSL_cleanup` below
+//! does the same for the terminal state, so a libssl-side cleanup caller runs the one global
+//! teardown rather than a private copy.
 //!
 //! It covers the default library context too, and with it the two state families the allocator
 //! and `stopped` repairs left behind. The authority has one `static OSSL_LIB_CTX
@@ -464,6 +468,8 @@ type GetFn = unsafe extern "C" fn(usize, *mut *const c_char, *mut usize) -> *con
 type GetCmdFn = unsafe extern "C" fn(*const SslConfCmd, usize, *mut *mut c_char, *mut *mut c_char);
 /// `int (*)(uint64_t, const OPENSSL_INIT_SETTINGS *)` — `OPENSSL_init_crypto`.
 type InitCryptoFn = extern "C" fn(u64, *const OpenSslInitSettings) -> c_int;
+/// `void (*)(void)` — `OPENSSL_cleanup`.
+type CleanupFn = extern "C" fn();
 /// `OSSL_LIB_CTX *(*)(void)` — the authority's `OSSL_LIB_CTX_get0_global_default`.
 type LibCtxGet0GlobalDefaultFn = extern "C" fn() -> *mut c_void;
 /// `void *(*)(OSSL_LIB_CTX *, int)` — the authority's `OSSL_LIB_CTX_get_data`.
@@ -485,6 +491,7 @@ static CONF_SSL_NAME_FIND: LazySymbol = LazySymbol::new();
 static CONF_SSL_GET: LazySymbol = LazySymbol::new();
 static CONF_SSL_GET_CMD: LazySymbol = LazySymbol::new();
 static OPENSSL_INIT_CRYPTO: LazySymbol = LazySymbol::new();
+static OPENSSL_CLEANUP: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET_DATA: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET_CONF_DIAG: LazySymbol = LazySymbol::new();
@@ -533,12 +540,15 @@ pub(crate) fn err_state_ptr() -> *mut ErrState {
 // ---------------------------------------------------------------------------
 //
 // Both libssl init entry points — `OPENSSL_init_ssl` (`ssl/ssl_init.rs`) and
-// `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) — reach the *authority's*
-// `OPENSSL_init_crypto` only through the two entries below, so after libcrypto's
-// `OPENSSL_cleanup` they observe the same `stopped` flag and refuse instead of
-// consulting (and resurrecting through) this DSO's private copy. The raw
-// `dlsym`/fallback is the private `init_crypto_impl`; the two documented entries
-// are the whole dependency the SSL side has on the runtime.
+// `ERR_load_SSL_strings` (`ssl/ssl_err_legacy.rs`) — and the exported
+// `OPENSSL_init_crypto` body itself (which libssl's 33 internal GOT-slot callers
+// reach) come here, so after libcrypto's `OPENSSL_cleanup` every one of those
+// callers observes the same `stopped` flag and refuses instead of consulting (and
+// resurrecting through) this DSO's private copy. The raw `dlsym`/fallback is the
+// private `init_crypto_impl`, whose local fallback is `local_init_crypto` (not the
+// exported wrapper, to avoid re-entering this resolver). The same-object guard in
+// `resolve_shared_symbol` is what keeps libcrypto's own copy local. `openssl_cleanup`
+// closes the matching terminal-state split.
 
 /// `int OPENSSL_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`,
 /// routed through libcrypto's exported owner.
@@ -596,12 +606,34 @@ unsafe fn init_crypto_impl(opts: u64, settings: *const OpenSslInitSettings) -> c
     let p = OPENSSL_INIT_CRYPTO.resolve(c"OPENSSL_init_crypto");
     if p.is_null() {
         // SAFETY: forwarded per this function's contract.
-        unsafe { crate::runtime::init::OPENSSL_init_crypto(opts, settings) }
+        unsafe { crate::runtime::init::local_init_crypto(opts, settings) }
     } else {
         // SAFETY: the symbol is the authority's `OPENSSL_init_crypto`; `opts` is a plain value
         // and `settings` is forwarded per this function's contract.
         let f: InitCryptoFn = unsafe { core::mem::transmute(p) };
         f(opts, settings)
+    }
+}
+
+/// `void OPENSSL_cleanup(void)`, routed through libcrypto's exported owner.
+///
+/// This keeps the terminal state one object too. In the authority the LOCAL `OPENSSL_cleanup`
+/// bodies of libssl have no callers, but making this structural rather than a measured
+/// accident means that if a libssl-side caller ever reaches the local copy it runs libcrypto's
+/// single terminal cleanup (whose `BASE_INITED` gate and `STOPPED` swap admit it exactly
+/// once) instead of cleaning a private copy. In libcrypto's own copy and in a standalone build
+/// the same-object guard answers null, so [`crate::runtime::init::local_openssl_cleanup`] runs:
+/// exactly one cleanup path, and no way to release global state twice.
+pub(crate) fn openssl_cleanup() {
+    let p = OPENSSL_CLEANUP.resolve(c"OPENSSL_cleanup");
+    if p.is_null() {
+        crate::runtime::init::local_openssl_cleanup();
+    } else {
+        // SAFETY: the symbol is libcrypto's exported `OPENSSL_cleanup`, confirmed by the
+        // provenance gate; recovering the `extern "C"` function pointer from the `dlsym`
+        // answer is the authority's own cast. The function takes no arguments.
+        let f: CleanupFn = unsafe { core::mem::transmute(p) };
+        f()
     }
 }
 

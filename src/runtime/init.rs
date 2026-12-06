@@ -741,6 +741,26 @@ pub unsafe extern "C" fn OPENSSL_init_crypto(
     settings: *const OpenSslInitSettings,
 ) -> c_int {
     guard_ffi(0, || {
+        // Route through the sibling artifact's exported owner when one is genuinely
+        // resolved. The `dso_shared` same-object guard answers null in libcrypto's own
+        // copy (so it runs the local body) and in any standalone build; in the paired
+        // configuration libssl's internal callers therefore reach libcrypto's one
+        // `BASE_INITED`/`OPTSDONE`/`STOPPED` state instead of setting a private copy.
+        // The return value is unchanged on every path: the sibling runs the same body.
+        // SAFETY: `settings` is forwarded unchanged to the sibling or to
+        // `local_init_crypto`, each of which imposes exactly this function's contract.
+        unsafe { crate::runtime::dso_shared::openssl_init_crypto(opts, settings) }
+    })
+}
+
+/// The local `OPENSSL_init_crypto` body, run by whichever DSO owns the one init
+/// state (libcrypto in the paired build, or the sole copy in a standalone build).
+///
+/// # Safety
+/// As documented on [`OPENSSL_init_crypto`]: `settings` NULL is total; otherwise it
+/// must be a live, aligned `OPENSSL_INIT_SETTINGS` valid for the whole call.
+pub(crate) unsafe fn local_init_crypto(opts: u64, settings: *const OpenSslInitSettings) -> c_int {
+    guard_ffi(0, || {
         // Terminal after cleanup. `BASE_ONLY` is the authority's one silent case.
         if STOPPED.load(Ordering::Acquire) {
             if opts & OPENSSL_INIT_BASE_ONLY == 0 {
@@ -1103,6 +1123,20 @@ fn run_atexit_handlers() {
 /// reachable.
 #[no_mangle]
 pub extern "C" fn OPENSSL_cleanup() {
+    guard_ffi((), || {
+        // Route teardown through the sibling artifact's exported owner when one is
+        // genuinely resolved. In the paired configuration any libssl-side caller of
+        // the LOCAL copy therefore runs libcrypto's single terminal cleanup (whose
+        // `BASE_INITED` gate and `STOPPED` swap admit it exactly once) instead of
+        // touching a private libssl flag; libcrypto's own copy and standalone builds
+        // run `local_openssl_cleanup`, because the same-object guard answers null.
+        crate::runtime::dso_shared::openssl_cleanup();
+    })
+}
+
+/// The local `OPENSSL_cleanup` body, run by whichever DSO owns the one terminal
+/// state.
+pub(crate) fn local_openssl_cleanup() {
     guard_ffi((), || {
         // Not inited: nothing to do, and `stopped` must stay clear so a later
         // init can still succeed (the authority checks `base_inited` first too).

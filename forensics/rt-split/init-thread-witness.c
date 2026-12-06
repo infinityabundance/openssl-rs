@@ -9,8 +9,8 @@
  *   named BSS/data statics directly at base+st_value through each copy.
  *
  * Pair this is bound to:
- *   libcrypto.so.3 sha256 9d0a1a6c970bf5d5d0e4fbdaabce77a008ad40c440661aca5c80ed1836860dc6
- *   libssl.so.3    sha256 6a307d42e55d387682e9209c9f4a1f9bdfa61e20f5d4ffa9a654299b7eae2921
+ *   libcrypto.so.3 sha256 8e885cd88f9885bdab6ab1528d2ca556589033ee06c827945e126549a91586cd
+ *   libssl.so.3    sha256 1118e922ca7fad0fad155efec74f8b7913cce12683a55658539748fadafa8249
  *
  * Build/run (inside the court, no Rust build):
  *   gcc -O0 -g -o /tmp/itw /work/forensics/rt-split/init-thread-witness.c -ldl
@@ -38,49 +38,49 @@ typedef int  (*sk_num_t)(const void *);
 #define OPENSSL_INIT_ASYNC 0x00000100ULL
 
 /* ------------------------------------------------------------------ */
-/* libcrypto.so.3 st_values (sha256 9d0a1a6c...), from nm -C -S.        */
+/* libcrypto.so.3 st_values (sha256 e9cfdd13...), from nm -C -S.        */
 /* ------------------------------------------------------------------ */
-#define C_INIT                  0x3bb100UL  /* GLOBAL OPENSSL_init_crypto */
-#define C_CLEANUP               0x3ba980UL  /* GLOBAL OPENSSL_cleanup */
-#define C_BASE_INITED           0x90b2fcUL
-#define C_ASYNC_INITED          0x90b304UL
-#define C_STOPPED               0x90b334UL
-#define C_OPTSDONE              0x90b338UL
-#define C_CONF_SETTINGS         0x90b310UL
-#define C_STOP_HANDLERS         0x90b318UL
-#define C_MASTER_KEY            0x90b640UL
-#define C_MASTER_ONCE           0x90b644UL
-#define C_MASTER_KEY_INIT       0x90b648UL
-#define C_GLOB_TEVENT_REG       0x90b660UL
-#define C_DESTRUCTOR_VALUE      0x90b668UL
-#define C_DESTRUCTOR_SANE       0x907cf8UL
-#define C_INIT_THREAD_RUNONCE   0x90b66cUL
-#define C_TEVENT_REGISTER_RUNONCE 0x90b670UL
+#define C_INIT                  0x3f4370UL  /* GLOBAL OPENSSL_init_crypto */
+#define C_CLEANUP               0x3f3db0UL  /* GLOBAL OPENSSL_cleanup */
+#define C_BASE_INITED           0x90e0d0UL
+#define C_ASYNC_INITED          0x90e0d8UL
+#define C_STOPPED               0x90e104UL
+#define C_OPTSDONE              0x90e108UL
+#define C_CONF_SETTINGS         0x90e0e0UL
+#define C_STOP_HANDLERS         0x90e0e8UL
+#define C_MASTER_KEY            0x90e020UL
+#define C_MASTER_ONCE           0x90e024UL
+#define C_MASTER_KEY_INIT       0x90e028UL
+#define C_GLOB_TEVENT_REG       0x90e248UL
+#define C_DESTRUCTOR_VALUE      0x90e250UL
+#define C_DESTRUCTOR_SANE       0x9061f8UL
+#define C_INIT_THREAD_RUNONCE   0x90e254UL
+#define C_TEVENT_REGISTER_RUNONCE 0x90e25cUL
 /* GOT slot libcrypto's ASYNC_init_thread uses for OPENSSL_init_crypto. */
-#define C_GOT_INIT_CALL         0x8f9638UL
+#define C_GOT_INIT_CALL         0x8fd620UL
 
 /* ------------------------------------------------------------------ */
-/* libssl.so.3 st_values (sha256 6a307d42...), from nm -C -S.          */
+/* libssl.so.3 st_values (sha256 ad4b2831...), from nm -C -S.          */
 /* ------------------------------------------------------------------ */
-#define S_INIT                  0x3740f0UL  /* LOCAL OPENSSL_init_crypto body */
-#define S_CLEANUP               0x373970UL  /* LOCAL OPENSSL_cleanup body */
-#define S_ASYNC_INIT_THREAD     0x3f3e00UL  /* LOCAL ASYNC_init_thread */
-#define S_BASE_INITED           0x8c42ecUL
-#define S_ASYNC_INITED          0x8c42f4UL
-#define S_STOPPED               0x8c4324UL
-#define S_OPTSDONE              0x8c4328UL
-#define S_CONF_SETTINGS         0x8c4300UL
-#define S_STOP_HANDLERS         0x8c4308UL
-#define S_MASTER_KEY            0x8c4630UL
-#define S_MASTER_ONCE           0x8c4634UL
-#define S_MASTER_KEY_INIT       0x8c4638UL
-#define S_GLOB_TEVENT_REG       0x8c4650UL
-#define S_DESTRUCTOR_VALUE      0x8c4658UL
-#define S_DESTRUCTOR_SANE       0x8c0ce8UL
-#define S_INIT_THREAD_RUNONCE   0x8c465cUL
-#define S_TEVENT_REGISTER_RUNONCE 0x8c4660UL
+#define S_INIT                  0x3ad360UL  /* LOCAL OPENSSL_init_crypto body */
+#define S_CLEANUP               0x3acda0UL  /* LOCAL OPENSSL_cleanup body */
+#define S_ASYNC_INIT_THREAD     0x1270c0UL  /* LOCAL ASYNC_init_thread */
+#define S_BASE_INITED           0x8c70c0UL
+#define S_ASYNC_INITED          0x8c70c8UL
+#define S_STOPPED               0x8c70f4UL
+#define S_OPTSDONE              0x8c70f8UL
+#define S_CONF_SETTINGS         0x8c70d0UL
+#define S_STOP_HANDLERS         0x8c70d8UL
+#define S_MASTER_KEY            0x8c7010UL
+#define S_MASTER_ONCE           0x8c7014UL
+#define S_MASTER_KEY_INIT       0x8c7018UL
+#define S_GLOB_TEVENT_REG       0x8c7238UL
+#define S_DESTRUCTOR_VALUE      0x8c7240UL
+#define S_DESTRUCTOR_SANE       0x8bf1e8UL
+#define S_INIT_THREAD_RUNONCE   0x8c7244UL
+#define S_TEVENT_REGISTER_RUNONCE 0x8c724cUL
 /* GOT slot libssl LOCAL ASYNC_init_thread uses for OPENSSL_init_crypto. */
-#define S_GOT_INIT_CALL         0x8b2710UL
+#define S_GOT_INIT_CALL         0x8b6700UL
 
 static uintptr_t cbase, sbase;
 static init_crypto_t c_init, s_init_local;
