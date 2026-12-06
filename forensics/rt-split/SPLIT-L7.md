@@ -25,7 +25,7 @@ installation.
 
 These are real RFC 10024 hybrid TLS 1.3 handshakes between an unmodified curl
 and a distribution OpenSSL server, completed through a `libssl.so.3` that
-defines no `SHA256`, `HMAC` or `HKDF` body and none of the 14 symbols that used
+defines no `SHA256`, `HMAC` or `HKDF` body and none of the 11 symbols that used
 to be duplicated in it.
 
 ## Pairing finding — recorded because it constrains the claim

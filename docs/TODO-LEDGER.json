@@ -844,7 +844,7 @@
       "area": "RUNTIME",
       "item": "A crypto-gated build produces a split libssl.so.3 that links against libcrypto.so.3",
       "status": "DONE",
-      "evidence": "DONE 2026-12-06: the split libssl.so.3 is 6,999,760 B with DT_NEEDED libcrypto.so.3, 0 unresolved symbols, 0 of the 14 previously-duplicated symbols (BIO_/ERR_/EVP_PKEY_Q_keygen/OSSL_STORE_), and no SHA256/HMAC/HKDF body. Gating is now committed source, not a one-off link: src/lib.rs excludes apps under the artifact cfgs and build.rs skips six C-variadic adapters under ossl_rs_artifact_ssl. Receipt forensics/rt-split/SPLIT-MILESTONE.md.",
+      "evidence": "DONE 2026-12-06: the split libssl.so.3 is 6,999,760 B with DT_NEEDED libcrypto.so.3, 0 unresolved symbols, 0 of the 11 previously-duplicated symbols (BIO_/ERR_/EVP_PKEY_Q_keygen/OSSL_STORE_), and no SHA256/HMAC/HKDF body. Gating is now committed source, not a one-off link: src/lib.rs excludes apps under the artifact cfgs and build.rs skips six C-variadic adapters under ossl_rs_artifact_ssl. Receipt forensics/rt-split/SPLIT-MILESTONE.md.",
       "next": "none"
     },
     {

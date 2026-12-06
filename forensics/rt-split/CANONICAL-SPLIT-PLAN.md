@@ -18,7 +18,7 @@ Later steps assume the earlier pair exists.
 ### Step 2 — split link inside the canonical build
 
 **Files.** `forensics/tools/frc_canonical_build.sh` and `forensics/tools/frc_candidate_receipt.py`; `forensics/tools/build_phase2.sh` stays the ABI-court build. Build the ssl-gated archive for libssl and the full archive for libcrypto in the same invocation, not as a separate recipe.
-**Verification.** Clean-archive reproduction (the property `SPLIT-REPRODUCIBLE-FROM-SOURCE` already shows); both digests in the canonical receipt; `DT_NEEDED libcrypto.so.3`; 0 unresolved; 0 of the 14 formerly duplicated symbols; Phase-2 ABI courts. Cites `SPLIT-ARTIFACT-LINKED`, `SPLIT-REPRODUCIBLE-FROM-SOURCE`, and the new `CANONICAL-SPLIT-LINK`.
+**Verification.** Clean-archive reproduction (the property `SPLIT-REPRODUCIBLE-FROM-SOURCE` already shows); both digests in the canonical receipt; `DT_NEEDED libcrypto.so.3`; 0 unresolved; 0 of the 11 formerly duplicated symbols; Phase-2 ABI courts. Cites `SPLIT-ARTIFACT-LINKED`, `SPLIT-REPRODUCIBLE-FROM-SOURCE`, and the new `CANONICAL-SPLIT-LINK`.
 
 ### Step 3 — embed the ABI-surface fingerprint in the internal node
 

@@ -11,7 +11,7 @@ Source `795f7586f` plus the two committed build changes described below.
 | size | **6,999,760 B** | 17,065,872 B |
 | `DT_NEEDED` | **`libcrypto.so.3`**, libgcc_s, libc, ld-linux | (same pair) |
 | undefined symbols | 519; 334 resolve against libcrypto; 185 libc/system; **0 unresolved** | n/a |
-| previously-duplicated symbols still defined | **0 of 14** (`BIO_{printf,snprintf,vprintf,vsnprintf}`, `ERR_{add_error_data,add_error_vdata,set_error,vset_error}`, `EVP_PKEY_Q_keygen`, `OSSL_STORE_{ctrl,vctrl}`) | 14 |
+| previously-duplicated symbols still defined | **0 of 11** (`BIO_{printf,snprintf,vprintf,vsnprintf}`, `ERR_{add_error_data,add_error_vdata,set_error,vset_error}`, `EVP_PKEY_Q_keygen`, `OSSL_STORE_{ctrl,vctrl}`) | 11 |
 | cryptographic implementations defined | **0** — no `SHA256`, `HMAC`, `HKDF` body | present |
 | `RTLD_NOW` load | **OK** | n/a |
 | `dlsym` `TLS_method`, `SSL_CTX_new`, `SSL_new`, `SSL_free` | **all OK** | n/a |
@@ -94,7 +94,7 @@ Observed from that build (authority `openssl-3.6.4-production`):
 | size | **6,999,760 B** | 6,999,760 B | **match** |
 | `DT_NEEDED` | `libcrypto.so.3`, libgcc_s, libc, ld-linux | same | **match** |
 | undefined | 519; 334 libcrypto; 185 libc/system; **0 unresolved** | same | **match** |
-| 14 watched symbols still defined | **0** | 0 | **match** |
+| 11 watched symbols still defined | **0** | 0 | **match** |
 | `SHA256` / `HMAC` / `HKDF` bodies | **none** | none | **match** |
 | `RTLD_NOW` load | **OK** | OK | **match** |
 | `dlsym` `TLS_method`, `SSL_CTX_new`, `SSL_new`, `SSL_free` | **all OK** | all OK | **match** |
