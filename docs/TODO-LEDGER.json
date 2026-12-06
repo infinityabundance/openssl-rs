@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 111,
+    "total": 113,
     "DONE": 75,
     "IN_PROGRESS": 0,
-    "OPEN": 27,
+    "OPEN": 29,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -870,6 +870,22 @@
       "status": "DONE",
       "evidence": "DONE 2026-12-06: single owner 7/7 on the split pair (error queue, allocator funnel, OBJ/NID, provider store, init/STOPPED, thread events, RNG/DRBG), with the monolithic pair recorded for contrast. Receipt forensics/rt-split/SPLIT-OWNERSHIP.md.",
       "next": "none for the witnessed classes"
+    },
+    {
+      "id": "RT-BRIDGE-RETIREMENT",
+      "area": "RUNTIME",
+      "item": "Cross-DSO bridge machinery in src/runtime/dso_shared.rs may now be redundant in the split configuration",
+      "status": "OPEN",
+      "evidence": "Static inventory 2026-12-06 at HEAD 08656c9ff (nm/readelf/strings only; no build): forensics/rt-split/BRIDGE-INVENTORY.md enumerates 28 bridged symbols in classes OBJ/NID 11, thread events 4, initialisation 2, error queue 1, default lib ctx 4 (RNG slot 5 + provider slot 1), conf_ssl 3, allocator 3. Split libssl sha256 3dbc6e45...1b2b... compiles no dso_shared (src/lib.rs:451 gates runtime on cfg(not(ossl_rs_artifact_ssl))); nm/strings show no ERR_get_state, conf_ssl_name_find, openssl_rs_thread_event_key, OSSL_LIB_CTX_get0_global_default or OBJ_create, and it imports OBJ_txt2nid/nid2sn/nid2ln, CRYPTO_*, OSSL_LIB_CTX_get_data/get_conf_diagnostics, ERR_*, openssl_rs_conf_ssl_* and openssl_rs_init_crypto(_default) directly. Monolithic artifacts/phase2/libssl.so.3 defines exactly those 28 as local t symbols, so no bridge is removable for both configurations. OBJ/thread-event bridges are already absent from the split by construction. Retirement of the resolver in the ossl_rs_artifact_crypto build is ranked candidate #2 but its inertness is a property of the verified pair (a single libcrypto.so.3 present), not proven from source. No code removed.",
+      "next": "Rebuild both configurations and re-run the runtime witnesses before any deletion; start with the structural guard for the OBJ bridge. Build NOT_RUN at this memory level."
+    },
+    {
+      "id": "SPLIT-LINK-NO-MULTIPLE-DEFINITION",
+      "area": "RUNTIME",
+      "item": "The split libssl link still needs -Wl,--allow-multiple-definition to mask one duplicate",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-06 by static inspection. forensics/tools/build_phase2.sh links libssl with ldflags=-Wl,--allow-multiple-definition and compiles its shell via rustc -C panic=abort from a no_std scaffold (forensics/tools/phase2_shell.py SCAFFOLD_PRELUDE_NOSTD), whose #[panic_handler] emits rust_begin_unwind; the std runtime carried by the crate archive defines the same symbol. nm court/phase2/libssl.shell.o shows T _RNvCs1njKG4L9aB3_7___rustc17rust_begin_unwind, so the flag masks exactly that one duplicate. libcrypto's shell is built in std mode with ldflags=\"\". Smallest fix: generate the libssl shell in std mode like libcrypto (no -C panic=abort, no no_std prelude) and drop --allow-multiple-definition; keep --no-as-needed -lcrypto so DT_NEEDED libcrypto.so.3 is still created. Verification requires a link and is NOT_RUN here.",
+      "next": "Generate the libssl shell in std mode and remove the flag; relink, then confirm no multiple-definition diagnostics, DT_NEEDED libcrypto.so.3 present, and no rust_begin_unwind collision."
     },
     {
       "id": "SPLIT-PAIR-CONTRACT",
