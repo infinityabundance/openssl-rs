@@ -1,0 +1,34 @@
+==12961== Memcheck, a memory error detector
+==12961== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==12961== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==12961== Command: /work/court/tmp/ct-release-gate-nax7_yzt/bin/ct_rsa noncrt_blind /work/courts/phase18/timing/fixtures/rsa2048.der
+==12961== Parent PID: 12900
+==12961== 
+==12961== Conditional jump or move depends on uninitialised value(s)
+==12961==    at 0x4AECE19: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==12961==    by 0x4D2BE97: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12961==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==12961==    by 0x10BD82: main (ct_rsa.c:655)
+==12961== 
+==12961== Conditional jump or move depends on uninitialised value(s)
+==12961==    at 0x4AECE46: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==12961==    by 0x4D2BE97: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12961==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==12961==    by 0x10BD82: main (ct_rsa.c:655)
+==12961== 
+==12961== Conditional jump or move depends on uninitialised value(s)
+==12961==    at 0x4AECE64: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==12961==    by 0x4D2BE97: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12961==    by 0x10B1BA: run_noncrt (ct_rsa.c:535)
+==12961==    by 0x10BD82: main (ct_rsa.c:655)
+==12961== 
+==12961== 
+==12961== HEAP SUMMARY:
+==12961==     in use at exit: 225,370 bytes in 2,650 blocks
+==12961==   total heap usage: 9,842 allocs, 7,192 frees, 438,088 bytes allocated
+==12961== 
+==12961== For a detailed leak analysis, rerun with: --leak-check=full
+==12961== 
+==12961== Use --track-origins=yes to see where uninitialised values come from
+==12961== For lists of detected and suppressed errors, rerun with: -s
+==12961== ERROR SUMMARY: 3 errors from 3 contexts (suppressed: 0 from 0)

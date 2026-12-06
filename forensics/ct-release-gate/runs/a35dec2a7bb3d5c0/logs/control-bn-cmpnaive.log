@@ -1,0 +1,20 @@
+==12819== Memcheck, a memory error detector
+==12819== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==12819== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==12819== Command: /work/court/tmp/ct-release-gate-q03sr2xg/bin/ct_bn cmpnaive
+==12819== Parent PID: 12739
+==12819== 
+==12819== Conditional jump or move depends on uninitialised value(s)
+==12819==    at 0x109B48: do_cmpnaive (ct_bn.c:179)
+==12819==    by 0x109B48: main (ct_bn.c:222)
+==12819== 
+==12819== 
+==12819== HEAP SUMMARY:
+==12819==     in use at exit: 0 bytes in 0 blocks
+==12819==   total heap usage: 2 allocs, 2 frees, 8,192 bytes allocated
+==12819== 
+==12819== For a detailed leak analysis, rerun with: --leak-check=full
+==12819== 
+==12819== Use --track-origins=yes to see where uninitialised values come from
+==12819== For lists of detected and suppressed errors, rerun with: -s
+==12819== ERROR SUMMARY: 4096 errors from 1 contexts (suppressed: 0 from 0)
