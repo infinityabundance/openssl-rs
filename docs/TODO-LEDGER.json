@@ -11,8 +11,8 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 115,
-    "DONE": 75,
+    "total": 116,
+    "DONE": 76,
     "IN_PROGRESS": 0,
     "OPEN": 30,
     "BLOCKED": 3,
@@ -904,12 +904,20 @@
       "next": "Encode the required libcrypto internal export as a link/build assertion (e.g. a required symbol-version reference) so a mismatched pair fails at build, and record the assertion in the split receipts."
     },
     {
-      "id": "SPLIT-EVIDENCE-REBIND",
+      "id": "SPLIT-EVIDENCE-REBIND-CT",
       "area": "RUNTIME",
-      "item": "Constant-time and runtime-ownership evidence is bound to monolithic digests, not the split artifact's execution identity",
+      "item": "Constant-time evidence is bound to the libcrypto both configurations share",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06 (constant-time half of the former SPLIT-EVIDENCE-REBIND): evidence/release-split/CT-MATRIX.md, retained run 2029c25a6ad2fc85 (forensics/ct-release-gate/runs/2029c25a6ad2fc85/), exit 0, 13/13 PASS: 39 subject contexts with carrier 0, recombination 0, unclassified 0, and all five sensitivity controls behaving (cmpcmp PASS, cmpnaive FIRED, length-taint PASS, recomb SILENT, canary-B FIRED); bound to libcrypto 147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4. One run covers both configurations under two conditions recorded in forensics/rt-split/CANONICAL-SPLIT-PLAN.md §5: (1) both configurations pair the identical libcrypto 147b7b72… and the split libssl defines no cryptographic implementation (SPLIT-ABI.md 603/603 authority symbols, 0 crypto-implementation extras; SPLIT-OWNERSHIP.md archive gate SHA256/OBJ_create/ERR_new definitions 0; all 13 entries call libcrypto primitives, no driver references SSL_*, and libssl's digest is identity metadata absent from the witness key), so the split libssl executes none of the measured code; (2) no future change moves crypto execution back into libssl, re-checked with internal_export_check.py and the archive gate after any edit to the src/lib.rs cfg gates or dso_shared.rs. Non-claims: a PASS is not a whole-library constant-time proof (13 entries and declared controls only) and residue is reported, not certified clean.",
+      "next": "none for the 13 entries; re-run the matrix if condition 2 breaks"
+    },
+    {
+      "id": "SPLIT-EVIDENCE-REBIND-OWNERSHIP",
+      "area": "RUNTIME",
+      "item": "No LOCAL-offset ownership assertion has executed against the split libssl",
       "status": "OPEN",
-      "evidence": "The 13/13 constant-time matrix (evidence/release-0.0.65/CT-MATRIX.md) and the runtime witnesses are bound to default monolithic libcrypto/libssl digests; no constant-time or ownership evidence describes the split artifact's execution identity. Split functional results (SPLIT-L7.md, SPLIT-OWNERSHIP.md) do not substitute for CT evidence.",
-      "next": "Re-bind the CT matrix and the ownership witnesses to the split artifact digests, or record explicitly that they are not applicable to the split and why. Consolidated under EVIDENCE-REBASE-DECISION (2026-12-06)."
+      "evidence": "The split-pair witness run (libssl 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a, libcrypto 147b7b72…) used the digest-independent witness rebuild (SPLIT-WITNESS-DIGEST-INDEPENDENCE) and executed the dlsym-through-DT_NEEDED identity, interposition-recorder and readelf/link-level halves, but every LOCAL-offset assertion was N/A by construction because the split libssl defines none of the probed LOCAL symbols (that is the defining property of the split). The N/A values are printed, not skipped silently (SPLIT-OWNERSHIP.md §Limitation and §Repair), and the recorded verdicts rest on the executed halves, so no LOCAL-offset ownership assertion has executed against the split libssl. This may be inherent rather than a gap: the split is exactly the configuration in which those symbols are undefined, so the probed LOCAL copies may not exist to assert about. Deciding which it is is part of this item.",
+      "next": "Decide whether LOCAL-offset ownership assertions are inapplicable by construction to the split (record the non-applicability with its argument and the exact digests) or require a witness design that asserts split ownership without probing undefined LOCAL symbols; then execute it against libssl 3dbc6e45… / libcrypto 147b7b72… and record the result."
     },
     {
       "id": "SPLIT-WITNESS-DIGEST-INDEPENDENCE",
