@@ -188,6 +188,60 @@ pub unsafe extern "C" fn DEMO_qualified_vs_bare() -> *const Context {
             self.manifest()["DEMO_qualified_vs_bare"]["status"], "disagree"
         )
 
+    def test_cross_module_alias_matches_expansion(self) -> None:
+        # A declaration that names a callback through an imported alias must
+        # agree with a definition that spells the alias's expansion inline.
+        self.write(
+            "src/callback.rs",
+            'pub type Cb = unsafe extern "C" fn(*mut c_void) -> c_int;\n',
+        )
+        self.write(
+            "src/crypto_abi.rs",
+            "use crate::callback::Cb;\n"
+            'unsafe extern "C" {\n'
+            "    pub(crate) fn DEMO_alias(f: Option<Cb>) -> c_int;\n"
+            "}\n"
+            'const _: unsafe extern "C" fn(Option<Cb>) -> c_int =\n'
+            "    crate::demo::DEMO_alias;\n",
+        )
+        self.write(
+            "src/demo.rs",
+            'pub unsafe extern "C" fn DEMO_alias(\n'
+            '    f: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,\n'
+            ") -> c_int {\n    0\n}\n",
+        )
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_alias"]["status"], "agree")
+
+    def test_alias_expansion_does_not_hide_a_different_type(self) -> None:
+        # Negative control: side A names the callback through an alias that
+        # expands to `fn(*mut c_void)`, side B spells a *different* callback
+        # type (`fn(*mut c_char)`).  Comparing expansions must keep this a
+        # disagreement rather than absorbing it as equal.
+        self.write(
+            "src/callback.rs",
+            'pub type Cb = unsafe extern "C" fn(*mut c_void) -> c_int;\n',
+        )
+        self.write(
+            "src/crypto_abi.rs",
+            "use crate::callback::Cb;\n"
+            'unsafe extern "C" {\n'
+            "    pub(crate) fn DEMO_alias_mismatch(f: Option<Cb>) -> c_int;\n"
+            "}\n"
+            'const _: unsafe extern "C" fn(Option<Cb>) -> c_int =\n'
+            "    crate::demo::DEMO_alias_mismatch;\n",
+        )
+        self.write(
+            "src/demo.rs",
+            'pub unsafe extern "C" fn DEMO_alias_mismatch(\n'
+            '    f: Option<unsafe extern "C" fn(*mut c_char) -> c_int>,\n'
+            ") -> c_int {\n    0\n}\n",
+        )
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(
+            manifest["DEMO_alias_mismatch"]["status"], "disagree"
+        )
+
 
 class CheckModeTests(Fixture):
     def test_check_fails_only_on_disagreement(self) -> None:

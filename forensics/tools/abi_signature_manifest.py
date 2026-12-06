@@ -363,6 +363,7 @@ class Scope:
     defined: frozenset = field(default_factory=frozenset)
     globs: Tuple[Tuple[str, ...], ...] = ()
     canon: Optional[Canonicalizer] = None
+    aliases: Optional["AliasResolver"] = None
 
 
 _QUALIFIED_TOKEN = re.compile(
@@ -487,6 +488,111 @@ def expand_aliases(
     return _canon_type(result) if changed else text
 
 
+class AliasResolver:
+    """Expand fully-qualified references to ``type`` aliases defined elsewhere.
+
+    A signature may name a type through an imported alias
+    (``use crate::asn1::layout::D2iOfVoid;``).  ``_qualify`` resolves that name
+    to the alias's defining path, but a path is still the alias, not its
+    expansion.  This resolver follows such a path into its defining module and
+    returns the expansion qualified in that module's own scope, so a caller and
+    a definition that spell the same underlying type differently compare equal.
+    """
+
+    def __init__(self, canon: Canonicalizer) -> None:
+        self.canon = canon
+        self._aliases: Dict[Tuple[str, ...], Dict[str, str]] = {}
+        self._scopes: Dict[Tuple[str, ...], Scope] = {}
+
+    def _text(self, module: Tuple[str, ...]) -> str:
+        if module:
+            return self.canon._module_text(module)
+        path = self.canon.root / "src" / "lib.rs"
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+    def _aliases_for(self, module: Tuple[str, ...]) -> Dict[str, str]:
+        if module not in self._aliases:
+            self._aliases[module] = parse_type_aliases(self._text(module))
+        return self._aliases[module]
+
+    def _scope_for(self, module: Tuple[str, ...]) -> Scope:
+        if module not in self._scopes:
+            clean = strip_comments(self._text(module))
+            self._scopes[module] = Scope(
+                module=module,
+                imports=parse_local_imports(clean, module),
+                defined=frozenset(
+                    re.findall(
+                        r"\b(?:struct|enum|union|trait)\s+"
+                        r"([A-Za-z_][A-Za-z0-9_]*)",
+                        clean,
+                    )
+                ),
+                globs=parse_glob_imports(clean, module),
+                canon=self.canon,
+                aliases=self,
+            )
+        return self._scopes[module]
+
+    def expand(
+        self,
+        path: str,
+        depth: int = 0,
+        seen: frozenset = frozenset(),
+    ) -> Optional[str]:
+        """Return the expansion of ``path`` if it names a visible alias.
+
+        ``seen`` carries the alias paths on the current expansion chain: a
+alias that expands to itself (directly or through others) stops at the
+        repeated path instead of recursing forever.
+        """
+        parts = path.split("::")
+        if len(parts) < 2 or parts[0] != "crate":
+            return None
+        module = tuple(parts[1:-1])
+        leaf = parts[-1]
+        aliases = self._aliases_for(module)
+        if leaf not in aliases:
+            return None
+        if depth >= _ALIAS_DEPTH or path in seen:
+            return None
+        scope = self._scope_for(module)
+        expansion = expand_aliases(_canon_type(aliases[leaf]), aliases)
+        expansion = _qualify(expansion, scope)
+        return _expand_qualified_aliases(
+            expansion, self, depth + 1, seen | {path}
+        )
+
+
+_QUALIFIED_ALIAS = re.compile(
+    r"(?<![A-Za-z0-9_])crate(?:::[A-Za-z_][A-Za-z0-9_]*)+"
+)
+
+
+def _expand_qualified_aliases(
+    text: str,
+    resolver: Optional[AliasResolver],
+    depth: int = 0,
+    seen: frozenset = frozenset(),
+) -> str:
+    """Expand fully-qualified ``type`` aliases already present in ``text``."""
+    if resolver is None or depth >= _ALIAS_DEPTH:
+        return text
+
+    changed = False
+
+    def replace(match: "re.Match[str]") -> str:
+        nonlocal changed
+        expansion = resolver.expand(match.group(0), depth, seen)
+        if expansion is None:
+            return match.group(0)
+        changed = True
+        return expansion
+
+    result = _QUALIFIED_ALIAS.sub(replace, text)
+    return _canon_type(result) if changed else text
+
+
 @dataclass(frozen=True)
 class Signature:
     params: Tuple[str, ...]
@@ -518,11 +624,15 @@ def _signature_from_params(
             params.append("...")
         else:
             canon = expand_aliases(_canon_type(_param_type(part)), aliases)
-            params.append(_qualify(canon, scope) if scope is not None else canon)
+            if scope is not None:
+                canon = _qualify(canon, scope)
+                canon = _expand_qualified_aliases(canon, scope.aliases)
+            params.append(canon)
     ret = _canon_type(ret_raw) if ret_raw.strip() else "()"
     ret = expand_aliases(ret, aliases)
     if scope is not None:
         ret = _qualify(ret, scope)
+        ret = _expand_qualified_aliases(ret, scope.aliases)
     return Signature(tuple(params), ret)
 
 
@@ -693,10 +803,13 @@ def parse_definition(
     symbol: str,
     module: Iterable[str] = (),
     canon: Optional[Canonicalizer] = None,
+    resolver: Optional[AliasResolver] = None,
 ) -> Optional[Signature]:
     """Find the exported ``fn SYMBOL`` in a module's source text."""
     clean = strip_comments(text)
     aliases = parse_type_aliases(clean)
+    if resolver is None and canon is not None:
+        resolver = AliasResolver(canon)
     scope = Scope(
         module=tuple(module),
         imports=parse_local_imports(clean, tuple(module)),
@@ -708,6 +821,7 @@ def parse_definition(
         ),
         globs=parse_glob_imports(clean, tuple(module)),
         canon=canon,
+        aliases=resolver,
     )
     pattern = re.compile(r"\bfn\s+" + re.escape(symbol) + r"\s*\(")
     best: Optional[Signature] = None
@@ -736,6 +850,7 @@ def resolve_definition(
     module_parts: List[str],
     symbol: str,
     canon: Optional[Canonicalizer] = None,
+    resolver: Optional[AliasResolver] = None,
 ) -> Optional[Signature]:
     """Resolve ``crate::a::b::SYMBOL`` to ``src/a/b.rs`` or ``src/a/b/mod.rs``."""
     base = root / "src"
@@ -752,6 +867,7 @@ def resolve_definition(
             symbol,
             module_parts,
             canon,
+            resolver,
         )
         if signature is not None:
             return signature
@@ -766,6 +882,7 @@ def resolve_definition(
 def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str, dict]:
     text = (root / abi_path).read_text(encoding="utf-8")
     canon = Canonicalizer(root)
+    resolver = AliasResolver(canon)
     aliases = parse_type_aliases(text)
     declaration_scope = Scope(
         module=(),
@@ -778,6 +895,7 @@ def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str,
         ),
         globs=parse_glob_imports(text),
         canon=canon,
+        aliases=resolver,
     )
     declarations = parse_declarations(text, aliases, declaration_scope)
     coercions = parse_coercions(text)
@@ -793,7 +911,7 @@ def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str,
         definition: Optional[Signature] = None
         if symbol in definition_refs:
             definition = resolve_definition(
-                root, definition_refs[symbol], symbol, canon
+                root, definition_refs[symbol], symbol, canon, resolver
             )
         if declared is None or definition is None:
             status = "unresolved"
