@@ -176,3 +176,87 @@ fixes), `raw/final-*` (final), `raw/sm2nonce-*` (nonce tainted), `gate/`
 (release-gate report, identity and logs), `pfp11/` (differential record and raw
 transcripts). The PFP-11 differential and gate are bound to libcrypto
 `7563c2b0…`; the ctgrind runs are bound to the test binary `3c1669b6…`.
+
+## 10. `trim_secret` information-flow analysis (2026-12-06)
+
+Scope: the open obligation that the `trim_secret` paths deserved separate
+information-flow analysis, beyond the cleansing-ownership result. Identity:
+source HEAD `5288a8857` (`staging`). This is a source- and unit-test-bound
+analysis: **no timing instrument (dudect/ctgrind) was run**, so none of the
+findings below is a constant-time measurement.
+
+### 10.1 Enumerated secret-trimming / width-reducing helpers
+
+| site | length source | downstream use | verdict |
+|---|---|---|---|
+| `src/bn/limbs.rs:45 normalise` | value, branchy loop | `Vec::len` | public-width: production callers pass public `mu`/exponent |
+| `src/bn/limbs.rs:58 highest_nonzero_len` | secret limbs, masked | returned length | value-dependent: the computation itself |
+| `src/bn/limbs.rs:84 normalise_branchless` | `highest_nonzero_len` | `Vec::set_len` | value-dependent `len`; allocation stays at public width |
+| `src/bn/limbs.rs:255 normalise_consttime` | secret limbs, scanned at declared public width | `Vec::set_len` | value-dependent `len`, fixed scan cost |
+| `src/bn/barrett.rs:493 trim_secret` | `highest_nonzero_len` | `SecretBuf::try_zeroed(keep)` + `copy_from_slice(..keep)` | value-dependent allocation size **and** copy extent |
+| `src/bn/bignum.rs:745 store` | branchy trim | stored `BigNum.d.len()` | value-dependent; enumerated by the `implicit_flow` whitelist |
+| `src/bn/bignum.rs:795 store_consttime` | fixed scan at public width | recorded length | value-dependent recorded length (T8 §1) |
+| `src/bn/bignum.rs:197 new_owned_consttime` | fixed scan at public width | recorded length | value-dependent recorded length (T8 §1) |
+| `src/bn/bignum.rs:852/903 store_consttime_fixed[_secret]` | public `width` | fixed-width buffer; copy bounded by `width` | public-width |
+| `src/ec/smpl.rs:2949 store_coordinate_owned` (via `declassify_coordinate`) | `normalise_branchless` | exported `BIGNUM.d.len()` | authorised declassification boundary |
+| `src/ec/sm2.rs:47 trimmed` | test comparison | comparison only | public-width / not a store |
+
+Count: **11 sites**. Verdicts: `public-width` 3, `value-dependent` 7,
+`authorised boundary` 1, `cannot-determine` 0.
+
+The allocation-vs-length distinction matters: `trim_secret` allocates exactly
+`keep`, so an allocator observer could distinguish its size classes from the
+value. `normalise_branchless`/`normalise_consttime` change only `len`; the
+allocation remains the caller's public width, so the allocation-size channel is
+absent and the residual is the recorded length (T8).
+
+### 10.2 Disposition of the value-dependent sites
+
+* **`trim_secret` (new)** — length from secret limbs used as an allocation size
+  and a copy count. **Not a release channel today.** Its only callers are
+  `BarrettCtx::reduce` and the test-only `mul_mod_signed`; `reduce` is reached
+  only by the test-only differential oracle `reduce_wide` and by tests. Production
+  uses `reduce_fixed_secret`/`reduce_wide_fixed`/`mul_mod_fixed`, which keep the
+  residue at the public `k`-limb width. Disposition: **(ii) accepted residue for
+  this candidate**, contingent on that reachability; a production caller would
+  make it **(i) a real allocation-size/copy-length channel**. It is **not**
+  recorded as repaired.
+* **`store_consttime` / `new_owned_consttime` / `normalise_consttime`** — the
+  recorded-length residual T8, already OPEN at §8 items 1–3; unchanged here.
+* **`store_coordinate_owned` / `declassify_coordinate`** — **(iii) authorised
+  declassification**: the branch is removed and only the encoded length is
+  observable, at the documented coordinate-export boundary.
+* **`store` / `normalise`** — classified by
+  `src/bn/implicit_flow.sites.whitelist` (`BOUNDARY`/`INERT`); no new channel.
+
+### 10.3 Tripwire extension (test-only)
+
+`src/bn/implicit_flow.rs` gains `length_probe`, a `#[cfg(test)]` thread-local
+ledger of value-dependent lengths used as an allocation or copy extent
+(`arm`/`disarm`/`record(file, line, shortened)`). `barrett::trim_secret` records
+into it. New tests in `src/bn/barrett.rs`:
+
+1. `trim_secret_length_is_value_dependent_and_enumerated` — top-limb-zero vs
+   full-width inputs of the **same** public width. Asserts the same helper site
+   is recorded in both, `shortened` only for the short input, and that the
+   produced lengths differ (1 vs 4) as an explicit, expected divergence.
+2. `fixed_reduction_keeps_the_public_width_for_both_shapes` — same declared
+   width, residues `3` and `B`; `reduce_wide_fixed` returns exactly `k` limbs in
+   both cases, i.e. the path that claims public width honours it.
+
+The ledger is compiled out of every non-test build and offers no public API.
+
+### 10.4 Gates (this batch)
+
+`cargo fmt --all -- --check` 0; `cargo clippy --all-targets -- -D warnings` 0
+errors; focused tests 1 + 1 passed; `cargo test --lib -- --test-threads=4`:
+**2833 passed, 0 failed, 56 ignored** (floor 2831/0/56, ignored unchanged);
+`python3 forensics/tools/docs_consistency.py` exit 0.
+
+### 10.5 Finding
+
+No **release-reachable** value-dependent allocation/copy length was found on the
+`trim_secret` path: its only callers are the test-only differential oracle. That
+is a reachability result, not a constant-time result — no timing instrument was
+run. The existing T8 recorded-length residuals (§8) remain OPEN; this section
+adds no new open channel and closes none.

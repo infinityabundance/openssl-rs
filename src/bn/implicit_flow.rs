@@ -76,6 +76,81 @@ pub(crate) mod probe {
     }
 }
 
+/// Test-only tripwire for **value-dependent lengths** read out of secret data.
+///
+/// The normalising-store ledger above enumerates *where* a store turns a
+/// magnitude into a length. A helper that computes the length and hands it
+/// straight back as a new allocation or copy extent does not pass through such
+/// a store: [`crate::bn::barrett::trim_secret`] is the example — it takes
+/// `highest_nonzero_len` of secret limbs and uses the result as
+/// `SecretBuf::try_zeroed`'s size and `copy_from_slice`'s count. This ledger
+/// records every such site, so a test can require the set to equal an explicit
+/// list. A site that appears and is not listed fails that test; so does a listed
+/// site the exercised paths no longer reach.
+///
+/// `shortened` distinguishes "the computed length happened to equal the source's
+/// public width" from "it was shorter". Both are value-dependent: the length is
+/// computed from secret limbs in either case, so the site is recorded either
+/// way.
+///
+/// `#[cfg(test)]`-only: no production path, no runtime cost, no public API.
+#[cfg(test)]
+pub(crate) mod length_probe {
+    use core::cell::{Cell, RefCell};
+
+    /// One length computed from secret limbs and used as an allocation or copy
+    /// extent.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) struct LengthSite {
+        /// The source file, as `Location::file` reports it.
+        pub(crate) file: &'static str,
+        /// The source line of the computation.
+        pub(crate) line: u32,
+        /// Whether the computed length was shorter than the source's public
+        /// width for at least one recorded event.
+        pub(crate) shortened: bool,
+    }
+
+    thread_local! {
+        static ARMED: Cell<bool> = const { Cell::new(false) };
+        static SITES: RefCell<Vec<LengthSite>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Start a fresh observation on this thread.
+    pub(crate) fn arm() {
+        ARMED.with(|a| a.set(true));
+        SITES.with(|s| s.borrow_mut().clear());
+    }
+
+    /// Stop observing and return every distinct site recorded, in first-seen order.
+    pub(crate) fn disarm() -> Vec<LengthSite> {
+        ARMED.with(|a| a.set(false));
+        SITES.with(|s| s.borrow().clone())
+    }
+
+    /// Record one value-dependent length. A no-op unless this thread is armed.
+    pub(crate) fn record(location: &'static core::panic::Location<'static>, shortened: bool) {
+        if !ARMED.with(Cell::get) {
+            return;
+        }
+        SITES.with(|s| {
+            let mut sites = s.borrow_mut();
+            if let Some(existing) = sites
+                .iter_mut()
+                .find(|site| site.file == location.file() && site.line == location.line())
+            {
+                existing.shortened |= shortened;
+            } else {
+                sites.push(LengthSite {
+                    file: location.file(),
+                    line: location.line(),
+                    shortened,
+                });
+            }
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::probe;

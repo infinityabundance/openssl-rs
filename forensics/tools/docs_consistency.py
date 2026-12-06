@@ -698,7 +698,8 @@ def generated_obj_table() -> list[str]:
     """Regenerate every generated source and compare it byte-for-byte.
 
     Implementation lives in `forensics/tools/generated_obj_table_check.py`; this
-    function only wires it in. It covers `src/runtime/obj_table.rs`,
+    function only wires it in. It covers `src/nid_leaf.rs` and
+    `src/runtime/obj_table.rs` (one generator, two outputs),
     `src/apps/tables.rs`, `src/compat/layout_generated.rs`, `src/bn/dh_data.rs`,
     `src/ml_dsa/tables.rs` and `src/ml_kem/tables.rs`. A missing checker, a
     failure to start the subprocess, or a nonzero exit are each a finding. Exit
@@ -763,7 +764,7 @@ def main(argv: list[str]) -> int:
               f"    expect from {SOURCE_BINDER} (run as a subprocess)")
         print(f"forensics/tools/internal_exports.py: {INTERNAL_EXPORT_CHECK}\n"
               f"    expect from {INTERNAL_EXPORT_CHECKER} (run as a subprocess)")
-        print(f"src/runtime/obj_table.rs: {GENERATED_OBJ_TABLE_CHECK}\n"
+        print(f"src/runtime/obj_table.rs + src/nid_leaf.rs: {GENERATED_OBJ_TABLE_CHECK}\n"
               f"    expect from {GENERATED_OBJ_TABLE_CHECKER} (run as a subprocess)")
         return 0
 

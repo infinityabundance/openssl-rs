@@ -478,10 +478,29 @@ fn within_bound(x: &[Limb], width: usize) -> bool {
 /// Return `v` trimmed to its highest non-zero limb, still in a [`SecretBuf`].
 ///
 /// The trimmed length is value-dependent (the recorded T8 residual) and is used
-/// only as the new allocation's size. The source `v` is wiped by its own `Drop`
-/// after the copy, so the residue is never held by an ordinary vector.
+/// as this buffer's allocation size **and** its `copy_from_slice` extent: both
+/// are derived from the secret limbs by `highest_nonzero_len`. The source `v` is
+/// wiped by its own `Drop` after the copy, so the residue is never held by an
+/// ordinary vector.
+///
+/// Reachability: the only callers are [`BarrettCtx::reduce`] and the test-only
+/// [`BarrettCtx::mul_mod_signed`]; `reduce` is in turn reached only by the
+/// test-only differential oracle [`BarrettCtx::reduce_wide`] and by tests, while
+/// production callers use [`BarrettCtx::reduce_fixed_secret`],
+/// [`BarrettCtx::reduce_wide_fixed`] and [`BarrettCtx::mul_mod_fixed`], which
+/// keep the residue at the public `k`-limb width. The length below is therefore
+/// not on a release path today; a production caller would make it one.
 fn trim_secret(v: &SecretBuf<Limb>) -> Option<SecretBuf<Limb>> {
     let keep = limbs::highest_nonzero_len(v);
+    // Test-only: this length is computed from secret limbs and used as the new
+    // allocation's size and the copy count. Record it so the value-dependent-
+    // length tripwire enumerates the site. `shortened` is false when the value
+    // happened to fill the public width; the length is still value-derived.
+    #[cfg(test)]
+    crate::bn::implicit_flow::length_probe::record(
+        core::panic::Location::caller(),
+        keep != v.len(),
+    );
     let mut out = SecretBuf::<Limb>::try_zeroed(keep)?;
     out.copy_from_slice(&v[..keep]);
     Some(out)
@@ -1010,6 +1029,131 @@ mod tests {
         assert_eq!(
             observed.nonzero_bytes, 0,
             "the residue was released uncleansed"
+        );
+    }
+
+    /// `trim_secret` computes its allocation size and copy extent from secret
+    /// limbs, so its **produced** length is value-dependent. This test does not
+    /// claim that length is public: it enumerates the one site where a
+    /// value-dependent length is used as an allocation/copy extent, and records
+    /// the divergence as an explicit, expected residual.
+    ///
+    /// Both inputs have the same public width. The full-width value produces a
+    /// four-limb buffer; the top-limb-zero value produces a one-limb buffer. The
+    /// tripwire must record the same site for both, and must report `shortened`
+    /// only for the second — that flag is what separates "the length equalled
+    /// the width" from "the length was shorter", not "public" from "secret".
+    #[test]
+    fn trim_secret_length_is_value_dependent_and_enumerated() {
+        use crate::bn::implicit_flow::length_probe;
+
+        const WIDTH: usize = 4;
+        let Some(mut full) = SecretBuf::<Limb>::try_zeroed(WIDTH) else {
+            unreachable!("a tiny allocation succeeds")
+        };
+        full[0] = 0x0123_4567_89ab_cdef;
+        full[WIDTH - 1] = 0x8000_0000_0000_0000;
+        let Some(mut top_zero) = SecretBuf::<Limb>::try_zeroed(WIDTH) else {
+            unreachable!("a tiny allocation succeeds")
+        };
+        top_zero[0] = 0x0123_4567_89ab_cdef;
+
+        assert_eq!(
+            full.len(),
+            top_zero.len(),
+            "the inputs have one public width"
+        );
+
+        length_probe::arm();
+        let Some(full_out) = trim_secret(&full) else {
+            unreachable!("a tiny allocation succeeds")
+        };
+        let full_sites = length_probe::disarm();
+        length_probe::arm();
+        let Some(short_out) = trim_secret(&top_zero) else {
+            unreachable!("a tiny allocation succeeds")
+        };
+        let short_sites = length_probe::disarm();
+
+        assert_eq!(
+            full_sites.len(),
+            1,
+            "a full-width value still produces a value-derived length: {full_sites:?}"
+        );
+        assert_eq!(
+            short_sites.len(),
+            1,
+            "a top-zero value produces a value-derived length: {short_sites:?}"
+        );
+        assert!(
+            full_sites[0].file.ends_with("bn/barrett.rs"),
+            "the recorded site is the trim helper: {full_sites:?}"
+        );
+        assert_eq!(
+            (full_sites[0].file, full_sites[0].line),
+            (short_sites[0].file, short_sites[0].line),
+            "the same helper site is recorded for both shapes"
+        );
+        assert!(
+            !full_sites[0].shortened,
+            "a full-width value is not shortened"
+        );
+        assert!(short_sites[0].shortened, "a top-zero value is shortened");
+
+        // EXPECTED DIVERGENCE (recorded T8 residual): the produced length is a
+        // function of the secret value. It is used as an allocation size and a
+        // copy count. `trim_secret` is reached only from the test-only
+        // differential oracle (`reduce_wide`, `mul_mod_signed`); a production
+        // caller would turn this into a real allocation-size/copy-length
+        // channel, which is why the site stays enumerated.
+        assert_eq!(full_out.len(), WIDTH, "full-width input keeps four limbs");
+        assert_eq!(short_out.len(), 1, "top-zero input keeps one limb");
+        assert_ne!(
+            full_out.len(),
+            short_out.len(),
+            "trim_secret's output length is value-dependent"
+        );
+    }
+
+    /// The reduction path that *claims* a public width honours it: two dividends
+    /// of the same declared width whose residues have different top-limb
+    /// positions still come back at exactly `k` limbs. This is the fixed form the
+    /// production callers use, so no value-dependent allocation length or copy
+    /// extent is produced on that path.
+    #[test]
+    fn fixed_reduction_keeps_the_public_width_for_both_shapes() {
+        // m = B + 1, so k = 2 and the declared dividend width is 2k = 4.
+        let Some(bar) = BarrettCtx::new(&[1, 1]) else {
+            unreachable!("a public modulus prepares")
+        };
+        let width = 2 * bar.k;
+
+        // Residue 3: top limb zero. Residue B = m - 1: top limb non-zero.
+        let small = vec![3u64, 0, 0, 0];
+        let large = vec![0u64, 1, 0, 0];
+        let Some(small_out) = bar.reduce_wide_fixed(&small, width) else {
+            unreachable!("a small allocation succeeds")
+        };
+        let Some(large_out) = bar.reduce_wide_fixed(&large, width) else {
+            unreachable!("a small allocation succeeds")
+        };
+
+        assert_eq!(small_out.len(), bar.k, "the fixed form keeps k limbs");
+        assert_eq!(large_out.len(), bar.k, "the fixed form keeps k limbs");
+        assert_eq!(
+            small_out.len(),
+            large_out.len(),
+            "the public width does not depend on the residue's top limb"
+        );
+        assert_eq!(
+            small_out[bar.k - 1],
+            0,
+            "the small residue's top limb is zero"
+        );
+        assert_ne!(
+            large_out[bar.k - 1],
+            0,
+            "the large residue's top limb is non-zero"
         );
     }
 }
