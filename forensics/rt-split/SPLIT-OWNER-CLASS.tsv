@@ -31,7 +31,7 @@ pkcs7	STATEFUL	0	src/pkcs7/pk7_asn1.rs	391	static
 provider	STATEFUL	3	src/provider/asymcipher.rs	29	static
 rand	STATEFUL	0	src/rand/rand_lib.rs	277	static
 refcount	STATELESS	4	src/refcount.rs	-	no state token
-rsa	STATEFUL	1	src/rsa/ameth.rs	1708	static
+rsa	STATEFUL	0	src/rsa/ameth.rs	1708	static
 runtime	STATEFUL	58	src/runtime/alloc.rs	39	thread_local!
 sm2	STATEFUL	0	src/sm2/crypt.rs	107	static
 srp	STATEFUL	2	src/srp/srp_lib.rs	28	OnceLock
