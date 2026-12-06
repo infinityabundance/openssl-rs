@@ -19,9 +19,13 @@ For every symbol that carries a definition-side coercion
 
 ``status`` is ``agree``, ``disagree`` or ``unresolved``.  ``unresolved`` means
 the resolver could not locate the definition (a tool limitation, not a pass).
-Types are normalised textually: whitespace is collapsed and module qualifiers
-are reduced to the final path segment, so ``crate::evp_leaf::EvpCipher`` in the
-declaration matches ``EvpCipher`` in the definition.
+Types are normalised to a **fully qualified** identity: whitespace is collapsed,
+every inline ``crate::a::b::T`` path is canonicalised through ``pub use``
+re-export chains, and every bare name is resolved through the defining file's
+``use`` graph (or its own local ``struct``/``enum``/``type`` declarations).  A
+name that cannot be resolved stays bare.  Two types that share a final segment
+but resolve to different paths therefore **do not** match: they are reported as
+a disagreement, never silently absorbed as equal.
 
 What it does not do
 -------------------
@@ -39,7 +43,7 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -158,20 +162,9 @@ def _param_type(part: str) -> str:
     return part
 
 
-_PATH_RE = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_]*::)+([A-Za-z_][A-Za-z0-9_]*)")
-
-
-def _strip_paths(text: str) -> str:
-    """Reduce every qualified path to its final segment."""
-    previous = None
-    while text != previous:
-        previous = text
-        text = _PATH_RE.sub(r"\1", text)
-    return text
-
-
 def _canon_type(raw: str) -> str:
-    text = re.sub(r"\s+", " ", _strip_paths(raw)).strip()
+    # Whitespace is not significant; path qualification is (see ``_qualify``).
+    text = re.sub(r"\s+", " ", raw).strip()
     # Formatting inside expanded fn-pointer types is not significant.
     text = re.sub(r"\(\s+", "(", text)
     text = re.sub(r"\s+\)", ")", text)
@@ -183,6 +176,250 @@ def _canon_type(raw: str) -> str:
 def _type_key(raw: str) -> str:
     key = re.sub(r"\s+", "", raw)
     return re.sub(r",(?=[)>])", "", key)
+
+
+# --------------------------------------------------------------------------
+# Fully qualified type identity (import / re-export aware)
+# --------------------------------------------------------------------------
+
+
+def _expand_use(expr: str) -> List[Tuple[str, str]]:
+    """Expand one ``use`` target into ``(local_name, crate_path)`` pairs."""
+    expr = expr.strip()
+    if expr.endswith("*") or expr == "*":
+        return []
+    brace = expr.find("{")
+    if brace >= 0:
+        prefix = expr[:brace].strip()
+        body = expr[brace + 1 : expr.rfind("}")]
+        out: List[Tuple[str, str]] = []
+        for item in split_top_level(body):
+            item = item.strip()
+            if not item or item == "*":
+                continue
+            joiner = "" if prefix.endswith("::") else "::"
+            out.extend(_expand_use(prefix + joiner + item))
+        return out
+    alias = re.match(r"^(.*?)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)$", expr)
+    if alias:
+        return [(alias.group(2), re.sub(r"\s+", "", alias.group(1)))]
+    path = re.sub(r"\s+", "", expr)
+    return [(path.rsplit("::", 1)[-1], path)]
+
+
+def _resolve_relative(path: str, module: Tuple[str, ...]) -> Optional[str]:
+    """Turn a ``crate::``/``self::``/``super::`` path into a crate path."""
+    parts = path.split("::")
+    if not parts:
+        return None
+    if parts[0] == "crate":
+        resolved: List[str] = list(parts[1:])
+    elif parts[0] == "self":
+        resolved = [*module, *parts[1:]]
+    elif parts[0] == "super":
+        base = list(module)
+        i = 0
+        while i < len(parts) and parts[i] == "super":
+            if base:
+                base.pop()
+            i += 1
+        resolved = [*base, *parts[i:]]
+    else:
+        return None
+    return "crate::" + "::".join(resolved)
+
+
+def _parse_uses(
+    text: str, require_pub: bool, module: Tuple[str, ...] = ()
+) -> Dict[str, str]:
+    """Map local names to crate paths from a file's ``use`` statements."""
+    clean = strip_comments(text)
+    visibility = (
+        r"pub(?:\s*\([^)]*\))?\s+"
+        if require_pub
+        else r"(?:pub(?:\s*\([^)]*\))?\s+)?"
+    )
+    pattern = re.compile(
+        r"\b" + visibility + r"use\s+((?:crate|self|super)::[^;]+?)\s*;",
+        re.DOTALL,
+    )
+    imports: Dict[str, str] = {}
+    for match in pattern.finditer(clean):
+        for local, path in _expand_use(match.group(1)):
+            resolved = _resolve_relative(path, module)
+            if resolved is not None:
+                imports.setdefault(local, resolved)
+    return imports
+
+
+def parse_local_imports(
+    text: str, module: Tuple[str, ...] = ()
+) -> Dict[str, str]:
+    """Map names imported into a file (``use`` or ``pub use``)."""
+    return _parse_uses(text, require_pub=False, module=module)
+
+
+def parse_reexports(
+    text: str, module: Tuple[str, ...] = ()
+) -> Dict[str, str]:
+    """Map names a module re-exports with ``pub use``."""
+    return _parse_uses(text, require_pub=True, module=module)
+
+
+def parse_glob_imports(text: str, module: Tuple[str, ...] = ()) -> Tuple[Tuple[str, ...], ...]:
+    """Return the module paths named by ``use ...::*;`` glob imports."""
+    clean = strip_comments(text)
+    pattern = re.compile(
+        r"\b(?:pub(?:\s*\([^)]*\))?\s+)?use\s+((?:crate|self|super)::[^;]*?\*)\s*;",
+        re.DOTALL,
+    )
+    modules: List[Tuple[str, ...]] = []
+    for match in pattern.finditer(clean):
+        stem = re.sub(r"\s+", "", match.group(1))[:-1].rstrip(":")
+        resolved = _resolve_relative(stem, module)
+        if resolved is None:
+            continue
+        parts = tuple(resolved.split("::")[1:])
+        if parts not in modules:
+            modules.append(parts)
+    return tuple(modules)
+
+
+class Canonicalizer:
+    """Follow ``pub use`` chains to a type's defining crate path."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._reexports: Dict[Tuple[str, ...], Dict[str, str]] = {}
+        self._texts: Dict[Tuple[str, ...], str] = {}
+
+    def _module_file(self, module: Tuple[str, ...]) -> Optional[Path]:
+        if not module:
+            return None
+        target = (self.root / "src").joinpath(*module)
+        for candidate in (target.with_suffix(".rs"), target / "mod.rs"):
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def _module_text(self, module: Tuple[str, ...]) -> str:
+        if module not in self._texts:
+            path = self._module_file(module)
+            self._texts[module] = (
+                path.read_text(encoding="utf-8") if path else ""
+            )
+        return self._texts[module]
+
+    def _module_reexports(self, module: Tuple[str, ...]) -> Dict[str, str]:
+        if module not in self._reexports:
+            self._reexports[module] = parse_reexports(
+                self._module_text(module), module
+            )
+        return self._reexports[module]
+
+    def exports(self, name: str, module: Tuple[str, ...]) -> Optional[str]:
+        """Return the canonical path of ``name`` if ``module`` exports it."""
+        reexported = self._module_reexports(module).get(name)
+        if reexported is not None:
+            return self.canonical_path(reexported)
+        text = strip_comments(self._module_text(module))
+        if re.search(
+            r"\bpub\s+(?:struct|enum|union|trait|type)\s+"
+            + re.escape(name)
+            + r"\b",
+            text,
+        ):
+            return self.canonical_path(
+                "crate::" + "::".join([*module, name])
+            )
+        return None
+
+    def canonical_path(self, path: str) -> str:
+        parts = path.split("::")
+        if not parts or parts[0] != "crate":
+            return path
+        seen = set()
+        module = tuple(parts[1:-1])
+        leaf = parts[-1]
+        full = "crate::" + "::".join([*module, leaf])
+        while full not in seen:
+            seen.add(full)
+            target = self._module_reexports(module).get(leaf)
+            if target is None:
+                break
+            full = target
+            parts = full.split("::")
+            module = tuple(parts[1:-1])
+            leaf = parts[-1]
+        return full
+
+
+@dataclass(frozen=True)
+class Scope:
+    """The module a type text appears in, used to resolve bare type names."""
+
+    module: Tuple[str, ...] = ()
+    imports: Dict[str, str] = field(default_factory=dict)
+    defined: frozenset = field(default_factory=frozenset)
+    globs: Tuple[Tuple[str, ...], ...] = ()
+    canon: Optional[Canonicalizer] = None
+
+
+_QUALIFIED_TOKEN = re.compile(
+    r"(?:[A-Za-z_][A-Za-z0-9_]*::)+[A-Za-z_][A-Za-z0-9_]*"
+)
+
+
+def _qualify(text: str, scope: Scope) -> str:
+    """Resolve every type name in ``text`` to a fully qualified crate path."""
+    canon = scope.canon
+
+    def canonical(path: str) -> str:
+        return canon.canonical_path(path) if canon is not None else path
+
+    def replace_path(match: "re.Match[str]") -> str:
+        path = match.group(0)
+        parts = path.split("::")
+        if parts[0] == "crate":
+            return canonical(path)
+        if parts[0] == "self":
+            return canonical("::".join(["crate", *scope.module, *parts[1:]]))
+        return path
+
+    text = _QUALIFIED_TOKEN.sub(replace_path, text)
+
+    def replace_bare(name: str, base: str) -> str:
+        return re.sub(
+            r"(?<![A-Za-z0-9_:])" + re.escape(name) + r"(?![A-Za-z0-9_:])",
+            base,
+            text,
+        )
+
+    for local, target in scope.imports.items():
+        text = replace_bare(local, canonical(target))
+    for name in scope.defined:
+        if name in scope.imports:
+            continue
+        local_path = "crate::" + "::".join([*scope.module, name])
+        text = replace_bare(name, canonical(local_path))
+    if scope.globs and canon is not None:
+        bare = sorted(
+            set(
+                re.findall(
+                    r"(?<![A-Za-z0-9_:])[A-Za-z_][A-Za-z0-9_]*(?![A-Za-z0-9_:])",
+                    text,
+                )
+            )
+        )
+        for token in bare:
+            if token in scope.imports or token in scope.defined:
+                continue
+            for module in scope.globs:
+                resolved = canon.exports(token, module)
+                if resolved is not None:
+                    text = replace_bare(token, resolved)
+                    break
+    return text
 
 
 _ALIAS_DEPTH = 8
@@ -269,6 +506,7 @@ def _signature_from_params(
     params_raw: str,
     ret_raw: str,
     aliases: Optional[Dict[str, str]] = None,
+    scope: Optional[Scope] = None,
 ) -> Signature:
     aliases = aliases or {}
     params: List[str] = []
@@ -279,9 +517,12 @@ def _signature_from_params(
         if part == "...":
             params.append("...")
         else:
-            params.append(expand_aliases(_canon_type(_param_type(part)), aliases))
+            canon = expand_aliases(_canon_type(_param_type(part)), aliases)
+            params.append(_qualify(canon, scope) if scope is not None else canon)
     ret = _canon_type(ret_raw) if ret_raw.strip() else "()"
     ret = expand_aliases(ret, aliases)
+    if scope is not None:
+        ret = _qualify(ret, scope)
     return Signature(tuple(params), ret)
 
 
@@ -332,7 +573,9 @@ def parse_fn_at(
 
 
 def _signature_from_fn_type(
-    fn_type: str, aliases: Optional[Dict[str, str]] = None
+    fn_type: str,
+    aliases: Optional[Dict[str, str]] = None,
+    scope: Optional[Scope] = None,
 ) -> Optional[Signature]:
     match = re.search(r"\bfn\b", fn_type)
     if not match:
@@ -341,7 +584,7 @@ def _signature_from_fn_type(
     if not parsed:
         return None
     _, params_raw, ret_raw = parsed
-    return _signature_from_params(params_raw, ret_raw, aliases)
+    return _signature_from_params(params_raw, ret_raw, aliases, scope)
 
 
 # --------------------------------------------------------------------------
@@ -353,7 +596,9 @@ _EXTERN_BLOCK = re.compile(r'(?:unsafe\s+)?extern\s+"C"\s*\{')
 
 
 def parse_declarations(
-    text: str, aliases: Optional[Dict[str, str]] = None
+    text: str,
+    aliases: Optional[Dict[str, str]] = None,
+    scope: Optional[Scope] = None,
 ) -> Dict[str, Signature]:
     """Return every symbol declared in an ``extern "C"`` block."""
     clean = strip_comments(text)
@@ -374,7 +619,7 @@ def parse_declarations(
                 # A function-pointer type inside a parameter, not a declaration.
                 continue
             declarations[name] = _signature_from_params(
-                params_raw, ret_raw, aliases
+                params_raw, ret_raw, aliases, scope
             )
     return declarations
 
@@ -426,6 +671,7 @@ def parse_definition_refs(coercions: Iterable[Coercion]) -> Dict[str, List[str]]
 def parse_declaration_coercion_types(
     coercions: Iterable[Coercion],
     aliases: Optional[Dict[str, str]] = None,
+    scope: Optional[Scope] = None,
 ) -> Dict[str, Signature]:
     """Fallback declaration types taken from bare-symbol coercions."""
     aliases = aliases or {}
@@ -436,16 +682,33 @@ def parse_declaration_coercion_types(
             r"[A-Za-z_][A-Za-z0-9_]*", rhs
         ):
             continue
-        signature = _signature_from_fn_type(coercion.declared_type, aliases)
+        signature = _signature_from_fn_type(coercion.declared_type, aliases, scope)
         if signature is not None:
             fallback.setdefault(rhs, signature)
     return fallback
 
 
-def parse_definition(text: str, symbol: str) -> Optional[Signature]:
+def parse_definition(
+    text: str,
+    symbol: str,
+    module: Iterable[str] = (),
+    canon: Optional[Canonicalizer] = None,
+) -> Optional[Signature]:
     """Find the exported ``fn SYMBOL`` in a module's source text."""
     clean = strip_comments(text)
     aliases = parse_type_aliases(clean)
+    scope = Scope(
+        module=tuple(module),
+        imports=parse_local_imports(clean, tuple(module)),
+        defined=frozenset(
+            re.findall(
+                r"\b(?:struct|enum|union|trait)\s+([A-Za-z_][A-Za-z0-9_]*)",
+                clean,
+            )
+        ),
+        globs=parse_glob_imports(clean, tuple(module)),
+        canon=canon,
+    )
     pattern = re.compile(r"\bfn\s+" + re.escape(symbol) + r"\s*\(")
     best: Optional[Signature] = None
     best_score = -1
@@ -464,12 +727,15 @@ def parse_definition(text: str, symbol: str) -> Optional[Signature]:
             score += 1
         if score > best_score:
             best_score = score
-            best = _signature_from_params(params_raw, ret_raw, aliases)
+            best = _signature_from_params(params_raw, ret_raw, aliases, scope)
     return best
 
 
 def resolve_definition(
-    root: Path, module_parts: List[str], symbol: str
+    root: Path,
+    module_parts: List[str],
+    symbol: str,
+    canon: Optional[Canonicalizer] = None,
 ) -> Optional[Signature]:
     """Resolve ``crate::a::b::SYMBOL`` to ``src/a/b.rs`` or ``src/a/b/mod.rs``."""
     base = root / "src"
@@ -482,7 +748,10 @@ def resolve_definition(
         if not candidate.is_file():
             continue
         signature = parse_definition(
-            candidate.read_text(encoding="utf-8"), symbol
+            candidate.read_text(encoding="utf-8"),
+            symbol,
+            module_parts,
+            canon,
         )
         if signature is not None:
             return signature
@@ -496,11 +765,26 @@ def resolve_definition(
 
 def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str, dict]:
     text = (root / abi_path).read_text(encoding="utf-8")
+    canon = Canonicalizer(root)
     aliases = parse_type_aliases(text)
-    declarations = parse_declarations(text, aliases)
+    declaration_scope = Scope(
+        module=(),
+        imports=parse_local_imports(text),
+        defined=frozenset(
+            re.findall(
+                r"\b(?:struct|enum|union|trait)\s+([A-Za-z_][A-Za-z0-9_]*)",
+                strip_comments(text),
+            )
+        ),
+        globs=parse_glob_imports(text),
+        canon=canon,
+    )
+    declarations = parse_declarations(text, aliases, declaration_scope)
     coercions = parse_coercions(text)
     definition_refs = parse_definition_refs(coercions)
-    fallback = parse_declaration_coercion_types(coercions, aliases)
+    fallback = parse_declaration_coercion_types(
+        coercions, aliases, declaration_scope
+    )
 
     symbols = set(declarations) | set(definition_refs) | set(fallback)
     manifest: Dict[str, dict] = {}
@@ -509,7 +793,7 @@ def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str,
         definition: Optional[Signature] = None
         if symbol in definition_refs:
             definition = resolve_definition(
-                root, definition_refs[symbol], symbol
+                root, definition_refs[symbol], symbol, canon
             )
         if declared is None or definition is None:
             status = "unresolved"

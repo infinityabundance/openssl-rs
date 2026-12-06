@@ -130,6 +130,65 @@ class StatusTests(Fixture):
         self.assertEqual(manifest["DEMO_cb"]["status"], "agree")
 
 
+class QualifiedIdentityTests(Fixture):
+    """Negative controls for full-path type identity.
+
+    Two types that share a final path segment but resolve to different paths
+    must never be absorbed as equal; a genuinely equal pair must still agree.
+    This is the regression guard for the old final-segment normalisation.
+    """
+
+    ABI = '''\
+unsafe extern "C" {
+    pub(crate) fn DEMO_diff() -> *const module_a::Context;
+    pub(crate) fn DEMO_same() -> *const module_a::Context;
+    pub(crate) fn DEMO_qualified_vs_bare() -> *const module_a::Context;
+}
+
+const _: unsafe extern "C" fn() -> *const module_a::Context =
+    crate::demo::DEMO_diff;
+const _: unsafe extern "C" fn() -> *const module_a::Context =
+    crate::demo::DEMO_same;
+const _: unsafe extern "C" fn() -> *const module_a::Context =
+    crate::demo::DEMO_qualified_vs_bare;
+'''
+
+    DEFINITION = '''\
+pub unsafe extern "C" fn DEMO_diff() -> *const module_b::Context {
+    core::ptr::null()
+}
+
+pub unsafe extern "C" fn DEMO_same() -> *const module_a::Context {
+    core::ptr::null()
+}
+
+pub unsafe extern "C" fn DEMO_qualified_vs_bare() -> *const Context {
+    core::ptr::null()
+}
+'''
+
+    def manifest(self) -> dict:
+        self.write("src/crypto_abi.rs", self.ABI)
+        self.write("src/demo.rs", self.DEFINITION)
+        return abi_signature_manifest.build_manifest(self.root)
+
+    def test_same_final_name_different_path_disagrees(self) -> None:
+        # module_a::Context vs module_b::Context: same leaf, different path.
+        self.assertNotEqual(
+            self.manifest()["DEMO_diff"]["status"], "agree"
+        )
+        self.assertEqual(self.manifest()["DEMO_diff"]["status"], "disagree")
+
+    def test_identical_qualified_path_agrees(self) -> None:
+        self.assertEqual(self.manifest()["DEMO_same"]["status"], "agree")
+
+    def test_qualified_path_is_not_reduced_to_final_segment(self) -> None:
+        # module_a::Context vs bare Context must not agree on the leaf alone.
+        self.assertEqual(
+            self.manifest()["DEMO_qualified_vs_bare"]["status"], "disagree"
+        )
+
+
 class CheckModeTests(Fixture):
     def test_check_fails_only_on_disagreement(self) -> None:
         self.write("src/crypto_abi.rs", ABI)
