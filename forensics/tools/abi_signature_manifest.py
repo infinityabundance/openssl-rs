@@ -45,7 +45,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 
 # --------------------------------------------------------------------------
@@ -207,8 +207,19 @@ def _expand_use(expr: str) -> List[Tuple[str, str]]:
     return [(path.rsplit("::", 1)[-1], path)]
 
 
-def _resolve_relative(path: str, module: Tuple[str, ...]) -> Optional[str]:
-    """Turn a ``crate::``/``self::``/``super::`` path into a crate path."""
+def _resolve_relative(
+    path: str,
+    module: Tuple[str, ...],
+    local_module: Optional[Callable[[Tuple[str, ...]], bool]] = None,
+) -> Optional[str]:
+    """Turn a ``use`` path into a crate path.
+
+    ``crate::``/``self::``/``super::`` are resolved lexically.  A path that
+    begins with a bare identifier is an *edition-2018 uniform path*: it names
+    either an extern crate or a module local to the current one.  Only the
+    latter is a crate path, so the caller supplies ``local_module`` to ask the
+    filesystem.  Without it a bare path stays unresolved, as before.
+    """
     parts = path.split("::")
     if not parts:
         return None
@@ -224,13 +235,22 @@ def _resolve_relative(path: str, module: Tuple[str, ...]) -> Optional[str]:
                 base.pop()
             i += 1
         resolved = [*base, *parts[i:]]
+    elif (
+        local_module is not None
+        and len(parts) >= 2
+        and local_module(tuple([*module, *parts[:-1]]))
+    ):
+        resolved = [*module, *parts]
     else:
         return None
     return "crate::" + "::".join(resolved)
 
 
 def _parse_uses(
-    text: str, require_pub: bool, module: Tuple[str, ...] = ()
+    text: str,
+    require_pub: bool,
+    module: Tuple[str, ...] = (),
+    local_module: Optional[Callable[[Tuple[str, ...]], bool]] = None,
 ) -> Dict[str, str]:
     """Map local names to crate paths from a file's ``use`` statements."""
     clean = strip_comments(text)
@@ -240,30 +260,38 @@ def _parse_uses(
         else r"(?:pub(?:\s*\([^)]*\))?\s+)?"
     )
     pattern = re.compile(
-        r"\b" + visibility + r"use\s+((?:crate|self|super)::[^;]+?)\s*;",
+        r"\b" + visibility + r"use\s+([^;]+?)\s*;",
         re.DOTALL,
     )
     imports: Dict[str, str] = {}
     for match in pattern.finditer(clean):
         for local, path in _expand_use(match.group(1)):
-            resolved = _resolve_relative(path, module)
+            resolved = _resolve_relative(path, module, local_module)
             if resolved is not None:
                 imports.setdefault(local, resolved)
     return imports
 
 
 def parse_local_imports(
-    text: str, module: Tuple[str, ...] = ()
+    text: str,
+    module: Tuple[str, ...] = (),
+    local_module: Optional[Callable[[Tuple[str, ...]], bool]] = None,
 ) -> Dict[str, str]:
     """Map names imported into a file (``use`` or ``pub use``)."""
-    return _parse_uses(text, require_pub=False, module=module)
+    return _parse_uses(
+        text, require_pub=False, module=module, local_module=local_module
+    )
 
 
 def parse_reexports(
-    text: str, module: Tuple[str, ...] = ()
+    text: str,
+    module: Tuple[str, ...] = (),
+    local_module: Optional[Callable[[Tuple[str, ...]], bool]] = None,
 ) -> Dict[str, str]:
     """Map names a module re-exports with ``pub use``."""
-    return _parse_uses(text, require_pub=True, module=module)
+    return _parse_uses(
+        text, require_pub=True, module=module, local_module=local_module
+    )
 
 
 def parse_glob_imports(text: str, module: Tuple[str, ...] = ()) -> Tuple[Tuple[str, ...], ...]:
@@ -313,9 +341,13 @@ class Canonicalizer:
     def _module_reexports(self, module: Tuple[str, ...]) -> Dict[str, str]:
         if module not in self._reexports:
             self._reexports[module] = parse_reexports(
-                self._module_text(module), module
+                self._module_text(module), module, self.module_exists
             )
         return self._reexports[module]
+
+    def module_exists(self, module: Tuple[str, ...]) -> bool:
+        """Whether ``crate::<module>`` names a real source module."""
+        return self._module_file(module) is not None
 
     def exports(self, name: str, module: Tuple[str, ...]) -> Optional[str]:
         """Return the canonical path of ``name`` if ``module`` exports it."""
@@ -385,6 +417,16 @@ def _qualify(text: str, scope: Scope) -> str:
             return canonical(path)
         if parts[0] == "self":
             return canonical("::".join(["crate", *scope.module, *parts[1:]]))
+        if parts[0] == "super":
+            # ``super::`` climbs out of the module the text appears in; without
+            # this a definition-side ``super::T`` never meets its absolute path.
+            base = list(scope.module)
+            i = 0
+            while i < len(parts) and parts[i] == "super":
+                if base:
+                    base.pop()
+                i += 1
+            return canonical("::".join(["crate", *base, *parts[i:]]))
         return path
 
     text = _QUALIFIED_TOKEN.sub(replace_path, text)
@@ -520,7 +562,7 @@ class AliasResolver:
             clean = strip_comments(self._text(module))
             self._scopes[module] = Scope(
                 module=module,
-                imports=parse_local_imports(clean, module),
+                imports=parse_local_imports(clean, module, self.canon.module_exists),
                 defined=frozenset(
                     re.findall(
                         r"\b(?:struct|enum|union|trait)\s+"
@@ -812,7 +854,11 @@ def parse_definition(
         resolver = AliasResolver(canon)
     scope = Scope(
         module=tuple(module),
-        imports=parse_local_imports(clean, tuple(module)),
+        imports=parse_local_imports(
+            clean,
+            tuple(module),
+            canon.module_exists if canon is not None else None,
+        ),
         defined=frozenset(
             re.findall(
                 r"\b(?:struct|enum|union|trait)\s+([A-Za-z_][A-Za-z0-9_]*)",
@@ -852,26 +898,45 @@ def resolve_definition(
     canon: Optional[Canonicalizer] = None,
     resolver: Optional[AliasResolver] = None,
 ) -> Optional[Signature]:
-    """Resolve ``crate::a::b::SYMBOL`` to ``src/a/b.rs`` or ``src/a/b/mod.rs``."""
+    """Resolve ``crate::a::b::SYMBOL`` to ``src/a/b.rs`` or ``src/a/b/mod.rs``.
+
+    A module may only re-export ``SYMBOL`` (``pub use sub::SYMBOL;``); the
+    definition then lives in the re-export target, not in the named module's
+    file.  Follow the same ``pub use`` chain the type canonicaliser uses, so a
+    re-exported definition is located instead of being reported unresolved.
+    """
     base = root / "src"
-    if not module_parts:
-        candidates = [base / "lib.rs"]
-    else:
-        module = base.joinpath(*module_parts)
-        candidates = [module.with_suffix(".rs"), module / "mod.rs"]
-    for candidate in candidates:
-        if not candidate.is_file():
-            continue
-        signature = parse_definition(
-            candidate.read_text(encoding="utf-8"),
-            symbol,
-            module_parts,
-            canon,
-            resolver,
-        )
-        if signature is not None:
-            return signature
-    return None
+    current = list(module_parts)
+    seen = set()
+    while True:
+        key = tuple(current)
+        if key in seen:
+            return None
+        seen.add(key)
+        if not current:
+            candidates = [base / "lib.rs"]
+        else:
+            module = base.joinpath(*current)
+            candidates = [module.with_suffix(".rs"), module / "mod.rs"]
+        for candidate in candidates:
+            if not candidate.is_file():
+                continue
+            signature = parse_definition(
+                candidate.read_text(encoding="utf-8"),
+                symbol,
+                current,
+                canon,
+                resolver,
+            )
+            if signature is not None:
+                return signature
+        if canon is None:
+            return None
+        target = canon.canonical_path("crate::" + "::".join([*current, symbol]))
+        parts = target.split("::")
+        if parts[0] != "crate" or len(parts) < 2:
+            return None
+        current = parts[1:-1]
 
 
 # --------------------------------------------------------------------------
@@ -886,7 +951,7 @@ def build_manifest(root: Path, abi_path: str = "src/crypto_abi.rs") -> Dict[str,
     aliases = parse_type_aliases(text)
     declaration_scope = Scope(
         module=(),
-        imports=parse_local_imports(text),
+        imports=parse_local_imports(text, (), canon.module_exists),
         defined=frozenset(
             re.findall(
                 r"\b(?:struct|enum|union|trait)\s+([A-Za-z_][A-Za-z0-9_]*)",

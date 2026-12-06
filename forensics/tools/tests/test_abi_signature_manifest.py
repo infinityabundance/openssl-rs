@@ -243,6 +243,102 @@ pub unsafe extern "C" fn DEMO_qualified_vs_bare() -> *const Context {
         )
 
 
+class ReexportHopTests(Fixture):
+    """Definitions reachable only through ``pub use sub::SYMBOL;``.
+
+    Following the re-export must locate the definition (positive control) while
+    keeping a genuinely different type a disagreement (negative control).
+    """
+
+    def write_hop(self, inner_param: str) -> None:
+        self.write(
+            "src/crypto_abi.rs",
+            'unsafe extern "C" {\n'
+            "    pub(crate) fn DEMO_hop(a: *mut crate::module_a::Handle) -> c_int;\n"
+            "}\n"
+            'const _: unsafe extern "C" fn(*mut crate::module_a::Handle) -> c_int =\n'
+            "    crate::demo::DEMO_hop;\n",
+        )
+        self.write("src/demo/mod.rs", "pub use inner::DEMO_hop;\n")
+        self.write(
+            "src/demo/inner.rs",
+            'pub unsafe extern "C" fn DEMO_hop(\n'
+            f"    a: {inner_param},\n"
+            ") -> c_int {\n    0\n}\n",
+        )
+
+    def test_reexported_definition_is_located(self) -> None:
+        self.write_hop("*mut crate::module_a::Handle")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_hop"]["status"], "agree")
+
+    def test_reexport_hop_does_not_absorb_a_different_type(self) -> None:
+        self.write_hop("*mut crate::module_b::Handle")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_hop"]["status"], "disagree")
+
+
+class SuperPathTests(Fixture):
+    """``super::T`` in a definition must qualify, not stay textually bare."""
+
+    def write_super(self, super_path: str) -> None:
+        self.write(
+            "src/crypto_abi.rs",
+            'unsafe extern "C" {\n'
+            "    pub(crate) fn DEMO_super(a: *mut crate::top::Handle) -> c_int;\n"
+            "}\n"
+            'const _: unsafe extern "C" fn(*mut crate::top::Handle) -> c_int =\n'
+            "    crate::demo::DEMO_super;\n",
+        )
+        self.write(
+            "src/demo.rs",
+            'pub unsafe extern "C" fn DEMO_super(\n'
+            f"    a: {super_path},\n"
+            ") -> c_int {\n    0\n}\n",
+        )
+
+    def test_super_qualified_type_agrees(self) -> None:
+        self.write_super("*mut super::top::Handle")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_super"]["status"], "agree")
+
+    def test_super_qualified_path_keeps_a_different_type_apart(self) -> None:
+        self.write_super("*mut super::other::Handle")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_super"]["status"], "disagree")
+
+
+class UniformImportTests(Fixture):
+    """A bare ``use alias::Thing;`` resolves to the local module, not ``Thing``."""
+
+    def write_uniform(self, declared: str) -> None:
+        self.write(
+            "src/crypto_abi.rs",
+            'unsafe extern "C" {\n'
+            f"    pub(crate) fn DEMO_uniform(a: *mut {declared}) -> c_int;\n"
+            "}\n"
+            f'const _: unsafe extern "C" fn(*mut {declared}) -> c_int =\n'
+            "    crate::demo::DEMO_uniform;\n",
+        )
+        self.write(
+            "src/demo/mod.rs",
+            "use alias::Thing;\n"
+            'pub unsafe extern "C" fn DEMO_uniform(a: *mut Thing) -> c_int {\n'
+            "    0\n}\n",
+        )
+        self.write("src/demo/alias.rs", "pub struct Thing;\n")
+
+    def test_uniform_import_resolves_to_the_local_module(self) -> None:
+        self.write_uniform("crate::demo::alias::Thing")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_uniform"]["status"], "agree")
+
+    def test_uniform_import_does_not_absorb_a_different_type(self) -> None:
+        self.write_uniform("crate::demo::Thing")
+        manifest = abi_signature_manifest.build_manifest(self.root)
+        self.assertEqual(manifest["DEMO_uniform"]["status"], "disagree")
+
+
 class CheckModeTests(Fixture):
     def test_check_fails_only_on_disagreement(self) -> None:
         self.write("src/crypto_abi.rs", ABI)
