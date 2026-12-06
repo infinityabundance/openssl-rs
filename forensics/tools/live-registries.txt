@@ -1,0 +1,30 @@
+# Declared live registries for `registry_paths_check.py --live-only`.
+#
+# A file listed here is read as a CURRENT assertion: every repository-relative
+# path it names must exist today, and a missing path is a defect. One path per
+# line; blank lines and `#` comments are ignored. Only `.json` files belong here.
+#
+# Historical registries are excluded deliberately. An evidence registry records
+# the dependency closure at the commit named by its `recorded_at_commit`; a path
+# that is missing now may have existed then, and rewriting it would falsify the
+# record (AGENTS.md §22; docs/EARNED-TRUST.md article 10). `evidence/etp-t9/
+# DEPENDENCIES.json` is such a registry (recorded at 26c1272, not an ancestor of
+# the current HEAD), and it even records `"present": false` for citations it
+# observed absent. A missing-path finding against it is a misreading, not a
+# defect.
+#
+# Label registries are excluded too. `forensics/phase7-obligations.json`'s
+# `module_prefixes` rows are documented module LABELS, not claims that a file
+# exists: D196 (docs/DECISIONS.md, docs/PHASE-7-SUBPHASES.md 7.7) records that
+# `src/evp/legacy_cipher.rs` and `src/evp/legacy_digest.rs` were handed to Phase
+# 13 and never created, and that the labels stay. `src/evp/namemap_names.rs` is
+# the same class of never-created label. The tool cannot distinguish a label
+# from a path, so this registry is not declared live.
+#
+# Add a line only after establishing that the registry asserts current
+# existence. Prefer a small honest list over a large guessed one.
+forensics/atlas/implemented-surface.json
+forensics/atlas/phase1-completeness.json
+docs/CAMPAIGN-B/assumptions.json
+docs/CAMPAIGN-B/cbom.cdx.json
+evidence/etp-t14/ARTICLES.json

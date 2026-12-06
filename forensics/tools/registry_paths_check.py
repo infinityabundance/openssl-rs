@@ -28,6 +28,7 @@ Modes
 -----
     python3 forensics/tools/registry_paths_check.py              # summary
     python3 forensics/tools/registry_paths_check.py --check       # exit 1 on missing
+    python3 forensics/tools/registry_paths_check.py --live-only   # declared live list only
     python3 forensics/tools/registry_paths_check.py --list        # per-registry inventory
     python3 forensics/tools/registry_paths_check.py --receipt P   # write JSON receipt
     python3 forensics/tools/registry_paths_check.py --negative-control
@@ -56,6 +57,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Registry roots to walk. Add a root here when a new committed registry family
 # starts naming source paths.
 DEFAULT_ROOTS: tuple[str, ...] = ("evidence", "forensics")
+
+# `--live-only` reads this reviewed list instead of walking the roots. A registry
+# belongs there only when it asserts that its paths exist *today*; historical and
+# label registries are excluded deliberately (see the file's own header).
+LIVE_REGISTRIES_FILE = "forensics/tools/live-registries.txt"
 
 # A value is a repository-relative source path when its leading token starts
 # with one of these directory prefixes, or equals one of these root files.
@@ -125,11 +131,51 @@ def _within_repo(token: str) -> bool:
     return norm != ".." and not norm.startswith(".." + os.sep)
 
 
-def scan(roots: list[Path]) -> dict:
-    """Walk `roots`, parse JSON registries, and return counts and missing paths.
+def load_live_registries() -> list[Path]:
+    """Read the reviewed list of registries that must name existing paths today.
+
+    A declared entry that is not a repo-relative JSON file is `_CannotRun` (exit
+    2): a malformed declaration must not pass vacuously.
+    """
+    listing = REPO_ROOT / LIVE_REGISTRIES_FILE
+    try:
+        text = listing.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise _CannotRun(
+            f"cannot read the declared live-registry list {LIVE_REGISTRIES_FILE}: {exc}"
+        ) from exc
+    declared: list[Path] = []
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if not line.endswith(".json"):
+            raise _CannotRun(
+                f"{LIVE_REGISTRIES_FILE}:{lineno}: declared live registry is not a "
+                f"JSON file: {line}"
+            )
+        if not _within_repo(line):
+            raise _CannotRun(
+                f"{LIVE_REGISTRIES_FILE}:{lineno}: declared live registry is outside "
+                f"the repository: {line}"
+            )
+        declared.append(REPO_ROOT / line)
+    if not declared:
+        raise _CannotRun(
+            f"the declared live-registry list {LIVE_REGISTRIES_FILE} is empty; an "
+            "empty declaration would pass vacuously"
+        )
+    return declared
+
+
+def scan(roots: list[Path], files: list[Path] | None = None) -> dict:
+    """Walk `roots` (or read the declared `files`), parse JSON registries, and
+    return counts and missing paths.
 
     Raises `_CannotRun` (exit 2) for an unreadable root or a registry that cannot
-    be parsed: a registry this tool cannot read is not silently skipped.
+    be parsed: a registry this tool cannot read is not silently skipped. When
+    `files` is given the walk is skipped, so `--live-only` checks exactly the
+    declared registries and nothing else.
     """
     files_scanned = 0
     values_checked = 0
@@ -180,31 +226,45 @@ def scan(roots: list[Path]) -> dict:
             else:
                 entry["occurrences"] += 1
 
-    for root in roots:
-        root_str = str(root)
-        if not os.path.isdir(root_str):
-            raise _CannotRun(f"registry root is not a readable directory: {root_str}")
-        for dirpath, _dirnames, filenames in os.walk(root_str, onerror=onerror):
-            for filename in filenames:
-                if not filename.endswith(".json"):
-                    continue
-                full = os.path.join(dirpath, filename)
-                try:
-                    with open(full, encoding="utf-8") as handle:
-                        data = json.load(handle)
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise _CannotRun(f"cannot parse registry {full}: {exc}") from exc
-                files_scanned += 1
-                registry = os.path.relpath(full, str(REPO_ROOT))
-                try:
-                    visit(data, [], registry)
-                except RecursionError as exc:
-                    raise _CannotRun(
-                        f"registry nesting too deep to walk: {full}"
-                    ) from exc
+    registry_files: list[str] = []
+    if files is not None:
+        for declared in files:
+            full = str(declared)
+            if not os.path.isfile(full):
+                raise _CannotRun(
+                    f"declared live registry is not a readable file: {full}"
+                )
+            registry_files.append(full)
+    else:
+        for root in roots:
+            root_str = str(root)
+            if not os.path.isdir(root_str):
+                raise _CannotRun(
+                    f"registry root is not a readable directory: {root_str}"
+                )
+            for dirpath, _dirnames, filenames in os.walk(root_str, onerror=onerror):
+                for filename in filenames:
+                    if filename.endswith(".json"):
+                        registry_files.append(os.path.join(dirpath, filename))
+        if walk_errors:
+            raise _CannotRun(
+                "unreadable registry tree: " + "; ".join(walk_errors[:5])
+            )
 
-    if walk_errors:
-        raise _CannotRun("unreadable registry tree: " + "; ".join(walk_errors[:5]))
+    for full in registry_files:
+        try:
+            with open(full, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise _CannotRun(f"cannot parse registry {full}: {exc}") from exc
+        files_scanned += 1
+        registry = os.path.relpath(full, str(REPO_ROOT))
+        try:
+            visit(data, [], registry)
+        except RecursionError as exc:
+            raise _CannotRun(
+                f"registry nesting too deep to walk: {full}"
+            ) from exc
 
     ordered = sorted(missing.values(), key=lambda m: (m["registry"], m["path"]))
     return {
@@ -234,10 +294,22 @@ def _print_result(result: dict, max_findings: int) -> None:
         )
 
 
-def _write_receipt(path: Path, roots: list[Path], result: dict) -> None:
+def _write_receipt(
+    path: Path, roots: list[Path], result: dict, files: list[Path] | None = None
+) -> None:
     receipt = {
         "tool": "forensics/tools/registry_paths_check.py",
-        "roots": [str(r.relative_to(REPO_ROOT)) if _is_under(r) else str(r) for r in roots],
+        "mode": "live-only" if files is not None else "walk",
+        "roots": (
+            [str(r.relative_to(REPO_ROOT)) if _is_under(r) else str(r) for r in roots]
+            if files is None
+            else []
+        ),
+        "declared_live": (
+            [os.path.relpath(str(f), str(REPO_ROOT)) for f in files]
+            if files is not None
+            else []
+        ),
         "registries_scanned": result["files_scanned"],
         "path_like_values": result["values_checked"],
         "distinct_paths": result["distinct_paths"],
@@ -291,6 +363,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="exit 1 if any declared path is missing")
+    parser.add_argument("--live-only", action="store_true",
+                        help="check only the declared live registries (implies --check)")
     parser.add_argument("--list", action="store_true",
                         help="print each registry and how many path-like values it holds")
     parser.add_argument("--receipt", metavar="PATH",
@@ -306,30 +380,48 @@ def main(argv: list[str]) -> int:
     if args.negative_control:
         return negative_control()
 
-    roots = [Path(r) for r in (args.root or DEFAULT_ROOTS)]
-    # Accept repo-relative roots as written on the command line.
-    roots = [r if r.is_absolute() else REPO_ROOT / r for r in roots]
+    if args.live_only and args.root:
+        parser.error("--live-only cannot be combined with --root")
+
+    files: list[Path] | None = None
+    if args.live_only:
+        try:
+            files = load_live_registries()
+        except _CannotRun as exc:
+            print(f"registry-paths-check: NOT_RUN: {exc}")
+            return 2
+        roots: list[Path] = []
+    else:
+        roots = [Path(r) for r in (args.root or DEFAULT_ROOTS)]
+        # Accept repo-relative roots as written on the command line.
+        roots = [r if r.is_absolute() else REPO_ROOT / r for r in roots]
 
     try:
-        result = scan(roots)
+        result = scan(roots, files)
     except _CannotRun as exc:
         print(f"registry-paths-check: NOT_RUN: {exc}")
         return 2
 
     if args.list:
         per_registry: dict[str, int] = {}
-        for entry in result["missing"]:
-            per_registry.setdefault(entry["registry"], 0)
-        # Re-walk lightly to report per-registry totals without storing them.
-        for root in roots:
-            for dirpath, _dirnames, filenames in os.walk(str(root)):
-                for filename in sorted(filenames):
-                    if not filename.endswith(".json"):
-                        continue
-                    full = os.path.join(dirpath, filename)
-                    registry = os.path.relpath(full, str(REPO_ROOT))
-                    count = _count_in_file(full)
-                    per_registry[registry] = per_registry.get(registry, 0) + count
+        if files is not None:
+            scanned = [
+                (str(f), os.path.relpath(str(f), str(REPO_ROOT))) for f in files
+            ]
+        else:
+            scanned = []
+            # Re-walk lightly to report per-registry totals without storing them.
+            for root in roots:
+                for dirpath, _dirnames, filenames in os.walk(str(root)):
+                    for filename in sorted(filenames):
+                        if not filename.endswith(".json"):
+                            continue
+                        full = os.path.join(dirpath, filename)
+                        scanned.append(
+                            (full, os.path.relpath(full, str(REPO_ROOT)))
+                        )
+        for full, registry in scanned:
+            per_registry[registry] = per_registry.get(registry, 0) + _count_in_file(full)
         for registry in sorted(per_registry):
             print(f"registry-paths-check: {per_registry[registry]:>7}  {registry}")
 
@@ -342,9 +434,9 @@ def main(argv: list[str]) -> int:
     )
 
     if args.receipt:
-        _write_receipt(Path(args.receipt), roots, result)
+        _write_receipt(Path(args.receipt), roots, result, files)
 
-    if result["missing"] and args.check:
+    if result["missing"] and (args.check or args.live_only):
         return 1
     return 0
 

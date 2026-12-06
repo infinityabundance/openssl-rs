@@ -60,7 +60,7 @@
         "stratum": "Distribution / ABI shell"
       },
       {
-        "blocking": "Phase 3's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 3's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [
           "ASYNC_WAIT_CTX_clear_fd -> phase 13 (the async job framework; its in-tree callers are the async engines (engines/e_dasync.c, engines/e_afalg.c) and the SSL async API, and the engines are Phase 13)",
           "ASYNC_WAIT_CTX_free -> phase 13 (the async job framework; its in-tree callers are the async engines (engines/e_dasync.c, engines/e_afalg.c) and the SSL async API, and the engines are Phase 13)",
@@ -158,7 +158,7 @@
         "stratum": "Core runtime: allocation, threads, ERR, refcounts, ex_data, stacks, objects"
       },
       {
-        "blocking": "Phase 4's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 17 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 4's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 17 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -166,7 +166,7 @@
           "src/runtime/bio/mod.rs",
           "src/runtime/bio/iolib.rs",
           "src/runtime/bio/method.rs",
-          "src/runtime/bio/sys.rs",
+          "src/bio_sys_leaf.rs",
           "src/runtime/bio/print.rs",
           "src/runtime/bio/dump.rs",
           "src/runtime/bio/retry.rs",
@@ -246,7 +246,7 @@
         "stratum": "BIO + CONF + object database"
       },
       {
-        "blocking": "Phase 5's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 9 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 5's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 9 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -274,7 +274,7 @@
         "stratum": "BN + ASN.1 + DER/PEM"
       },
       {
-        "blocking": "Phase 6's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 9 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 6's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 9 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -342,7 +342,7 @@
         "stratum": "OSSL_LIB_CTX + provider core"
       },
       {
-        "blocking": "Phase 7's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 18 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 7's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 18 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -399,7 +399,7 @@
         "stratum": "EVP framework"
       },
       {
-        "blocking": "Phase 8's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 15 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 8's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 15 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -426,7 +426,7 @@
         "stratum": "Native cryptographic primitives"
       },
       {
-        "blocking": "Phase 9's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 4 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 9's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 4 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -458,7 +458,7 @@
         "stratum": "RAND / DRBG + entropy"
       },
       {
-        "blocking": "Phase 10's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 4 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 10's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 4 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -483,7 +483,7 @@
         "stratum": "Key formats + PKCS + STORE"
       },
       {
-        "blocking": "Phase 11's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 8 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 11's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 8 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -503,7 +503,7 @@
         "stratum": "X.509 + verification"
       },
       {
-        "blocking": "Phase 12's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 12's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -523,7 +523,7 @@
         "stratum": "CMS / OCSP / CMP / CT / TS and remaining libcrypto families"
       },
       {
-        "blocking": "Phase 13's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 8 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 13's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 8 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -543,7 +543,7 @@
         "stratum": "Legacy / deprecated compatibility"
       },
       {
-        "blocking": "Phase 14's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 14's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 10 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -563,7 +563,7 @@
         "stratum": "TLS / DTLS (libssl)"
       },
       {
-        "blocking": "Phase 15's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 1 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 15's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 1 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -583,7 +583,7 @@
         "stratum": "QUIC / ECH and modern SSL surface"
       },
       {
-        "blocking": "Phase 16's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 6 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 16's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 6 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -607,7 +607,7 @@
         "stratum": "CLI / config / filesystem contract"
       },
       {
-        "blocking": "Phase 17's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 5 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 17's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 5 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -627,7 +627,7 @@
         "stratum": "Downstream replacement court"
       },
       {
-        "blocking": "Phase 18's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 3 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 18's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 3 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -647,7 +647,7 @@
         "stratum": "Hostile fuzz / security / side-channel hardening"
       },
       {
-        "blocking": "Phase 19's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 3 required court(s) but none records the current candidate identity (version_or_commit='0.0.54', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
+        "blocking": "Phase 19's FRF chain entry is incomplete: 1 `sensitivity-backed` claim(s) with zero blockers in .frf/claims cover every one of the 3 required court(s) but none records the current candidate identity (version_or_commit='0.0.65', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'): d12f64cf251cef4a6a62ab88e5de919942cc9a7c7f14d3546c35c0e7cb1f977b records candidate version_or_commit='0.0.46', identity_hash='e4f60d8b9d69ce277f0fe3463b61f26e3afd4ad9422867a2a062efe2c17d5685'",
         "deferred": [],
         "evidence_absent": [],
         "evidence_present": [
@@ -773,7 +773,7 @@
         "name": "downstream-1000",
         "phase": 24,
         "provider_rows": null,
-        "seal_sha256": "c2241f39b38e95d372ca63ee56e67ded0daad4785bbf92ed2f09c94f11eb1952",
+        "seal_sha256": "b100c6a2c525ef34f5ae2f00b292df5698457854c54fd183021a5f66ee2526f3",
         "state": "in-progress",
         "stratum": "Downstream-1000 replacement atlas and empirical drop-in corpus"
       },
@@ -808,7 +808,7 @@
       "not_started": 0
     }
   },
-  "body_hash": "b10cd244442b8a1f6a2da5d1803550ddeca10747b7f352431b16fc96edc9a84f",
+  "body_hash": "9286d498651c92efb01f87390d15824fd357a9aa9dc542ab9e84b03a46621313",
   "generator": "forensics/tools/phase_state.py",
   "inputs": [],
   "kind": "phase-state",

@@ -176,6 +176,12 @@ PAIR_CONTRACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
 GENERATED_OBJ_TABLE_CHECK = "generated-obj-table"
 GENERATED_OBJ_TABLE_CHECKER = "forensics/tools/generated_obj_table_check.py"
 
+# Checks only the registries declared current in forensics/tools/live-registries.txt.
+# Historical evidence registries and documented label registries are excluded there
+# deliberately; an unreadable declaration is `NOT_RUN`, never a pass.
+REGISTRY_PATHS_CHECK = "registry-paths-live"
+REGISTRY_PATHS_CHECKER = "forensics/tools/registry_paths_check.py"
+
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -708,6 +714,39 @@ def internal_export_seam() -> list[str]:
     return []
 
 
+def live_registry_paths() -> list[str]:
+    """Run `registry_paths_check.py --live-only`, fail closed on any refusal.
+
+    Implementation lives in `forensics/tools/registry_paths_check.py`; this
+    function only wires it in. Exit 1 means a declared live registry names a path
+    that does not exist. Exit 2 means the declaration or a registry could not be
+    read: that is `NOT_RUN` and is still a refusal, never a silent pass.
+    """
+    checker = REPO_ROOT / REGISTRY_PATHS_CHECKER
+    if not checker.is_file():
+        return [f"{REGISTRY_PATHS_CHECKER}: the checker is missing, so a declared "
+                "live registry may name a path that no longer exists"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(checker), "--live-only"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{REGISTRY_PATHS_CHECKER}: the checker could not be started: {exc}"]
+    if completed.returncode != 0:
+        detail = (completed.stdout + completed.stderr).strip()
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        if completed.returncode == 2:
+            return [f"{REGISTRY_PATHS_CHECK}: NOT_RUN: {summary}"]
+        return [f"{REGISTRY_PATHS_CHECKER} exited {completed.returncode}; a declared "
+                f"live registry names a path that does not exist: {summary}"]
+    return []
+
+
 def pair_contract_seam() -> list[str]:
     """Run the split-pair symbol-contract check, fail closed on any refusal.
 
@@ -826,6 +865,8 @@ def main(argv: list[str]) -> int:
               f"    expect from {PAIR_CONTRACT_CHECKER} (run as a subprocess)")
         print(f"src/runtime/obj_table.rs + src/nid_leaf.rs: {GENERATED_OBJ_TABLE_CHECK}\n"
               f"    expect from {GENERATED_OBJ_TABLE_CHECKER} (run as a subprocess)")
+        print(f"forensics/tools/live-registries.txt: {REGISTRY_PATHS_CHECK}\n"
+              f"    expect from {REGISTRY_PATHS_CHECKER} (run as a subprocess)")
         return 0
 
     problems: list[str] = []
@@ -990,6 +1031,17 @@ def main(argv: list[str]) -> int:
               "(see forensics/tools/generated_obj_table_check.py); do not "
               "hand-edit a generated file.")
 
+    registry_paths_problems = live_registry_paths()
+    if registry_paths_problems:
+        print(f"[docs-consistency] FAIL: {len(registry_paths_problems)} "
+              f"{REGISTRY_PATHS_CHECK} problem(s)")
+        for line in registry_paths_problems:
+            print(f"  STALE: {line}")
+        print("  A registry declared live in forensics/tools/live-registries.txt "
+              "must name paths that exist today. Fix the registry, or move a "
+              "candidate-bound registry out of the declared live list; do not "
+              "weaken this check.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -1011,15 +1063,15 @@ def main(argv: list[str]) -> int:
     if (problems or constitution or kernel_problems or release_problems
             or campaign_b_problems or cbom_problems or source_bind_problems
             or internal_export_problems or pair_contract_problems
-            or generated_obj_table_problems):
+            or generated_obj_table_problems or registry_paths_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
           f"their generated sources; the earned-trust constitution, the kernel "
           f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check, "
           f"the {CBOM_CHECK} check, the {SOURCE_BIND_CHECK} check, the "
-          f"{INTERNAL_EXPORT_CHECK} check, the {PAIR_CONTRACT_CHECK} check and the "
-          f"{GENERATED_OBJ_TABLE_CHECK} check "
+          f"{INTERNAL_EXPORT_CHECK} check, the {PAIR_CONTRACT_CHECK} check, the "
+          f"{GENERATED_OBJ_TABLE_CHECK} check and the {REGISTRY_PATHS_CHECK} check "
           f"are wired")
     return 0
 
