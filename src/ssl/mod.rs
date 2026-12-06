@@ -563,9 +563,10 @@
 //!   `SSL_dane_tlsa_add`, `SSL_get0_dane`, `SSL_get0_dane_authority`, `SSL_get0_dane_tlsa` and
 //!   `SSL_add_expected_rpk` — with the `ssl_lib.c` internals they reach (`dane_ctx_enable`/`_final`,
 //!   the `dane_mds` table, `tlsa_free`/`dane_final`, `ssl_dane_dup`, `dane_mtype_set`, `tlsa_md_get`,
-//!   `dane_tlsa_add`). The `SSL_DANE`/`dane_ctx_st`/`danetls_record` records are `crate::x509::dane`'s
-//!   (Phase 11's verifier shares them); `SslCtx.dane` becomes the authority's inline `dane_ctx_st`,
-//!   which it had not been. `SSL_dane_enable`'s `SSL_CTRL_SET_TLSEXT_HOSTNAME` command lands as
+//!   `dane_tlsa_add`). The `SSL_DANE`/`dane_ctx_st`/`danetls_record` records are the DANE leaf's
+//!   (`crate::x509_leaf`, which Phase 11's verifier shares); `SslCtx.dane` becomes the authority's
+//!   inline `dane_ctx_st`, which it had not been. `SSL_dane_enable`'s
+//!   `SSL_CTRL_SET_TLSEXT_HOSTNAME` command lands as
 //!   `ssl3_ctrl`'s body in `src/ssl/s3_lib.rs` and is reached from `SSL_ctrl`.
 //! * **`SSL_dup` and `SSL_set_SSL_CTX`** — with `ssl_cert_dup` (`ssl_cert.c:95`'s per-slot up-ref
 //!   duplication), `dup_ca_names`, and `custom_exts_copy`/`_copy_conn`/`_copy_flags`

@@ -215,3 +215,22 @@ runs `evp::cipher::` 8, `evp::cipher_ctx::` 15, `evp::digest::` 35,
 `evp::pkey_ctx::` 14, `evp::exchange::` 4, `evp::signature::` 5,
 `evp::p_lib::` 1, `cms::` 54 passed/10 ignored, `rsa::ctrl::` 2;
 `forensics/tools/docs_consistency.py` exit 0.
+
+## 10. UNRESOLVED — `EVP_PKEY_get0_EC_KEY` return type (checker `disagree=1`)
+
+`abi_signature_manifest.py` reports one deliberate `disagree`: `EVP_PKEY_get0_EC_KEY`
+declares `*const c_void` in `crypto_abi.rs:3610` but the definition
+(`evp/p_legacy_assign.rs:159`) returns `*const EcKey`. It stays UNRESOLVED — not closable
+as a bounded change — for two independent reasons:
+
+1. **Stateful pointee.** `EcKey`'s fields (`meth: *mut EcKeyMethod`, `group: *mut EcGroup`,
+   `pub_key: *mut EcPoint`, `priv_key: *mut BigNum`) are defined in `src/ec/mod.rs`, whose
+   tree carries 455 `static`/`thread_local!`/`OnceLock` hits. Moving `EcKey` into a leaf so
+   the declaration can name it would import stateful code — the `evp_leaf` mistake.
+2. **`improper_ctypes` recursion.** Even a leaf `EcKey` trips `improper_ctypes`: the lint
+   recurses through raw-pointer pointees, and `priv_key: *mut BigNum` reaches a `Vec`.
+
+Minimal sound fix: erase `meth`/`group`/`pub_key`/`priv_key` to `*mut c_void` across
+`src/ec` (~370 call sites) so the type is `improper_ctypes`-clean and leaf-movable — not a
+bounded batch. Until then the checker reports `disagree=1`; the checker is not weakened and
+no `#[allow(improper_ctypes)]` is added to hide it.

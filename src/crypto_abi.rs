@@ -600,6 +600,15 @@ unsafe extern "C" {
         x509: *mut *mut crate::x509_leaf::X509,
     ) -> *mut crate::x509_leaf::X509;
 
+    /// `RSA *d2i_RSAPrivateKey_bio(BIO *bp, RSA **rsa)` — `crypto/x509/x_all.c:370-373`.
+    ///
+    /// # Safety
+    /// `bp` is live; `rsa` is NULL or a writable slot.
+    pub(crate) unsafe fn d2i_RSAPrivateKey_bio(
+        bp: *mut crate::evp_leaf::Bio,
+        rsa: *mut *mut crate::rsa::Rsa,
+    ) -> *mut crate::rsa::Rsa;
+
     /// `EVP_PKEY *d2i_PrivateKey_ex_bio(BIO *bp, EVP_PKEY **a, OSSL_LIB_CTX *libctx,
     /// const char *propq)`
     ///
@@ -1491,6 +1500,16 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,
     *mut *mut crate::x509_leaf::X509,
 ) -> *mut crate::x509_leaf::X509 = crate::x509::x_all::d2i_X509_bio;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::rsa::Rsa,
+) -> *mut crate::rsa::Rsa = d2i_RSAPrivateKey_bio;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut *mut crate::rsa::Rsa,
+) -> *mut crate::rsa::Rsa = crate::x509::x_all::d2i_RSAPrivateKey_bio;
 
 const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Bio,

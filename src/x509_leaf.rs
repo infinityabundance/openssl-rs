@@ -30,9 +30,10 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::sync::atomic::AtomicI32;
 
 use crate::asn1_leaf::{Asn1String, Asn1Type};
-use crate::evp_leaf::{CryptoExData, EvpPkey, OpenSslStack};
+use crate::evp_leaf::{CryptoExData, EvpMd, EvpPkey, OpenSslStack};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
+use crate::runtime::stack::OPENSSL_sk_num;
 use crate::runtime::thread::CryptoRwlock;
 use crate::runtime::time::TimeT;
 
@@ -799,5 +800,261 @@ impl<'a> StoreCtxPropqSlot<'a> {
     pub(crate) unsafe fn assume_empty(self) -> EmptyCStrSlot<'a> {
         // SAFETY: the caller establishes the field is NULL.
         unsafe { self.0.assume_empty() }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// DANE — the `danetls_record` / `dane_ctx_st` / `ssl_dane_st` representation and macro family
+// (`include/internal/dane.h`).
+//
+// The SSL artifact owns `ssl_lib.c`'s DANE surface (`dane_tlsa_add` and the `SSL_CTX_dane_*`
+// accessors), so it must name these records and read the two macros. They live here, in the
+// dependency-light X.509 leaf, so `src/ssl/` can reach them without naming the `x509`
+// implementation tree; the `x509` verifier module's `dane` re-exports them for its verifier, which shares them.
+// ---------------------------------------------------------------------------------------------
+
+/// `DANETLS_USAGE_PKIX_TA` — `include/internal/dane.h:20`, `0`.
+pub(crate) const DANETLS_USAGE_PKIX_TA: u8 = 0;
+/// `DANETLS_USAGE_PKIX_EE` — `include/internal/dane.h:21`, `1`.
+pub(crate) const DANETLS_USAGE_PKIX_EE: u8 = 1;
+/// `DANETLS_USAGE_DANE_TA` — `include/internal/dane.h:22`, `2`.
+pub(crate) const DANETLS_USAGE_DANE_TA: u8 = 2;
+/// `DANETLS_USAGE_DANE_EE` — `include/internal/dane.h:23`, `3`.
+pub(crate) const DANETLS_USAGE_DANE_EE: u8 = 3;
+/// `DANETLS_USAGE_LAST` — `include/internal/dane.h:24`, `DANETLS_USAGE_DANE_EE`.
+#[allow(dead_code)] // used by the SSL layer's `dane_tlsa_add`, reached from `src/ssl/`
+pub(crate) const DANETLS_USAGE_LAST: u8 = DANETLS_USAGE_DANE_EE;
+
+/// `DANETLS_SELECTOR_CERT` — `include/internal/dane.h:30`, `0`.
+pub(crate) const DANETLS_SELECTOR_CERT: u8 = 0;
+/// `DANETLS_SELECTOR_SPKI` — `include/internal/dane.h:31`, `1`.
+pub(crate) const DANETLS_SELECTOR_SPKI: u8 = 1;
+/// `DANETLS_SELECTOR_LAST` — `include/internal/dane.h:32`, `DANETLS_SELECTOR_SPKI`.
+#[allow(dead_code)] // used by the SSL layer's `dane_tlsa_add`, reached from `src/ssl/`
+pub(crate) const DANETLS_SELECTOR_LAST: u8 = DANETLS_SELECTOR_SPKI;
+
+/// `DANETLS_MATCHING_FULL` — `include/internal/dane.h:38`, `0`.
+pub(crate) const DANETLS_MATCHING_FULL: u8 = 0;
+/// `DANETLS_MATCHING_2256` — `include/internal/dane.h:39`, `1`.
+#[allow(dead_code)] // used by the SSL layer's `dane_tlsa_add`, reached from `src/ssl/`
+pub(crate) const DANETLS_MATCHING_2256: u8 = 1;
+/// `DANETLS_MATCHING_2512` — `include/internal/dane.h:40`, `2`.
+#[allow(dead_code)] // used by the SSL layer's `dane_tlsa_add`, reached from `src/ssl/`
+pub(crate) const DANETLS_MATCHING_2512: u8 = 2;
+/// `DANETLS_MATCHING_LAST` — `include/internal/dane.h:41`, `DANETLS_MATCHING_2512`.
+#[allow(dead_code)] // used by the SSL layer's `dane_tlsa_add`, reached from `src/ssl/`
+pub(crate) const DANETLS_MATCHING_LAST: u8 = DANETLS_MATCHING_2512;
+
+/// `DANETLS_USAGE_BIT(u)` — `include/internal/dane.h:82`, `(((uint32_t)1) << u)`.
+///
+/// Callers pass `t->usage`, which `dane_tlsa_add` has already bounded by `DANETLS_USAGE_LAST`
+/// (`ssl/ssl_lib.c:296`), so `u` is in `0..=3` at every reachable call.
+pub(crate) const fn danetls_usage_bit(u: u32) -> u32 {
+    (1u32) << u
+}
+
+/// `DANETLS_PKIX_TA_MASK` — `include/internal/dane.h:84`, `DANETLS_USAGE_BIT(DANETLS_USAGE_PKIX_TA)`.
+pub(crate) const DANETLS_PKIX_TA_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_PKIX_TA as u32);
+/// `DANETLS_PKIX_EE_MASK` — `include/internal/dane.h:85`, `DANETLS_USAGE_BIT(DANETLS_USAGE_PKIX_EE)`.
+pub(crate) const DANETLS_PKIX_EE_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_PKIX_EE as u32);
+/// `DANETLS_DANE_TA_MASK` — `include/internal/dane.h:86`, `DANETLS_USAGE_BIT(DANETLS_USAGE_DANE_TA)`.
+pub(crate) const DANETLS_DANE_TA_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_DANE_TA as u32);
+/// `DANETLS_DANE_EE_MASK` — `include/internal/dane.h:87`, `DANETLS_USAGE_BIT(DANETLS_USAGE_DANE_EE)`.
+pub(crate) const DANETLS_DANE_EE_MASK: u32 = danetls_usage_bit(DANETLS_USAGE_DANE_EE as u32);
+
+/// `DANETLS_PKIX_MASK` — `include/internal/dane.h:89`.
+pub(crate) const DANETLS_PKIX_MASK: u32 = DANETLS_PKIX_TA_MASK | DANETLS_PKIX_EE_MASK;
+/// `DANETLS_DANE_MASK` — `include/internal/dane.h:90`.
+pub(crate) const DANETLS_DANE_MASK: u32 = DANETLS_DANE_TA_MASK | DANETLS_DANE_EE_MASK;
+/// `DANETLS_TA_MASK` — `include/internal/dane.h:91`.
+pub(crate) const DANETLS_TA_MASK: u32 = DANETLS_PKIX_TA_MASK | DANETLS_DANE_TA_MASK;
+/// `DANETLS_EE_MASK` — `include/internal/dane.h:92`.
+pub(crate) const DANETLS_EE_MASK: u32 = DANETLS_PKIX_EE_MASK | DANETLS_DANE_EE_MASK;
+
+/// `danetls_record` — `include/internal/dane.h:43-50`.
+///
+/// One parsed TLSA record. `data`/`dlen` hold the association data and `spki`, when non-NULL,
+/// holds the decoded trust-anchor public key a DANE-TA(2) SPKI record matched.
+#[repr(C)]
+pub(crate) struct DanetlsRecord {
+    /// `uint8_t usage` — one of `DANETLS_USAGE_*`.
+    pub(crate) usage: u8,
+    /// `uint8_t selector` — one of `DANETLS_SELECTOR_*`.
+    pub(crate) selector: u8,
+    /// `uint8_t mtype` — one of `DANETLS_MATCHING_*`.
+    pub(crate) mtype: u8,
+    /// `unsigned char *data` — the association data.
+    pub(crate) data: *mut c_uchar,
+    /// `size_t dlen` — the association data length.
+    pub(crate) dlen: usize,
+    /// `EVP_PKEY *spki` — the decoded public key, for a DANE-TA(2) SPKI(1) Full(0) record.
+    pub(crate) spki: *mut EvpPkey,
+}
+
+const _: () = {
+    assert!(core::mem::size_of::<DanetlsRecord>() == 32);
+    assert!(core::mem::offset_of!(DanetlsRecord, usage) == 0);
+    assert!(core::mem::offset_of!(DanetlsRecord, selector) == 1);
+    assert!(core::mem::offset_of!(DanetlsRecord, mtype) == 2);
+    assert!(core::mem::offset_of!(DanetlsRecord, data) == 8);
+    assert!(core::mem::offset_of!(DanetlsRecord, dlen) == 16);
+    assert!(core::mem::offset_of!(DanetlsRecord, spki) == 24);
+};
+
+/// `struct dane_ctx_st` — `include/internal/dane.h:57-62`.
+///
+/// The shared, per-application DANE context: the digest table indexed by matching type, the
+/// preference order that drives digest agility, the highest supported matching type and the
+/// feature bits.
+#[repr(C)]
+pub(crate) struct DaneCtx {
+    /// `const EVP_MD **mdevp` — `mtype -> digest`.
+    pub(crate) mdevp: *mut *const EvpMd,
+    /// `uint8_t *mdord` — `mtype -> preference`.
+    pub(crate) mdord: *mut u8,
+    /// `uint8_t mdmax` — the highest supported `mtype`.
+    pub(crate) mdmax: u8,
+    /// `unsigned long flags` — the feature bitmask.
+    pub(crate) flags: c_ulong,
+}
+
+const _: () = {
+    assert!(core::mem::size_of::<DaneCtx>() == 32);
+    assert!(core::mem::offset_of!(DaneCtx, mdevp) == 0);
+    assert!(core::mem::offset_of!(DaneCtx, mdord) == 8);
+    assert!(core::mem::offset_of!(DaneCtx, mdmax) == 16);
+    assert!(core::mem::offset_of!(DaneCtx, flags) == 24);
+};
+
+/// `struct ssl_dane_st` — `include/internal/dane.h:67-77`.
+///
+/// The per-connection DANE state, installed on an `X509_STORE_CTX` by the verify engine's
+/// `X509_STORE_CTX_set0_dane` (see `src/x509/x509_vfy.rs`) and read here.
+#[repr(C)]
+pub struct SslDane {
+    /// `struct dane_ctx_st *dctx` — the shared context.
+    pub(crate) dctx: *mut DaneCtx,
+    /// `STACK_OF(danetls_record) *trecs` — the TLSA records.
+    pub(crate) trecs: *mut OpenSslStack,
+    /// `STACK_OF(X509) *certs` — the DANE-TA(2) Cert(0) Full(0) certificates.
+    pub(crate) certs: *mut OpenSslStack,
+    /// `danetls_record *mtlsa` — the matching TLSA record.
+    pub(crate) mtlsa: *mut DanetlsRecord,
+    /// `X509 *mcert` — the DANE-matched certificate.
+    pub(crate) mcert: *mut X509,
+    /// `uint32_t umask` — the usages present.
+    pub(crate) umask: u32,
+    /// `int mdpth` — the depth of the matched certificate.
+    pub(crate) mdpth: c_int,
+    /// `int pdpth` — the depth of the PKIX trust anchor.
+    pub(crate) pdpth: c_int,
+    /// `unsigned long flags` — the feature bitmask.
+    pub(crate) flags: c_ulong,
+}
+
+const _: () = {
+    assert!(core::mem::size_of::<SslDane>() == 64);
+    assert!(core::mem::offset_of!(SslDane, dctx) == 0);
+    assert!(core::mem::offset_of!(SslDane, trecs) == 8);
+    assert!(core::mem::offset_of!(SslDane, certs) == 16);
+    assert!(core::mem::offset_of!(SslDane, mtlsa) == 24);
+    assert!(core::mem::offset_of!(SslDane, mcert) == 32);
+    assert!(core::mem::offset_of!(SslDane, umask) == 40);
+    assert!(core::mem::offset_of!(SslDane, mdpth) == 44);
+    assert!(core::mem::offset_of!(SslDane, pdpth) == 48);
+    assert!(core::mem::offset_of!(SslDane, flags) == 56);
+};
+
+/// `DANETLS_ENABLED(dane)` — `include/internal/dane.h:79-80`.
+///
+/// `((dane) != NULL && sk_danetls_record_num((dane)->trecs) > 0)`. The authority returns an `int`;
+/// this answers the predicate, since every caller uses it in a truth test.
+///
+/// # Safety
+///
+/// `dane` must be NULL or a live [`SslDane`], and when non-NULL its `trecs` must be a live stack.
+pub(crate) unsafe fn danetls_enabled(dane: *mut SslDane) -> bool {
+    !dane.is_null()
+        // SAFETY: `dane` is non-NULL and live per the contract, so `trecs` is a live stack.
+        && unsafe { OPENSSL_sk_num((*dane).trecs) } > 0
+}
+
+#[cfg(test)]
+mod dane_tests {
+    use core::ffi::c_void;
+    use core::ptr;
+
+    use super::{
+        danetls_enabled, danetls_usage_bit, SslDane, DANETLS_DANE_EE_MASK, DANETLS_DANE_MASK,
+        DANETLS_DANE_TA_MASK, DANETLS_EE_MASK, DANETLS_MATCHING_LAST, DANETLS_PKIX_EE_MASK,
+        DANETLS_PKIX_MASK, DANETLS_PKIX_TA_MASK, DANETLS_SELECTOR_LAST, DANETLS_TA_MASK,
+        DANETLS_USAGE_DANE_EE, DANETLS_USAGE_LAST, DANETLS_USAGE_PKIX_TA,
+    };
+    use crate::runtime::stack::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
+
+    /// The moved macro family still carries the header's values and derivations.
+    #[test]
+    fn the_macro_family_values_match_the_header() {
+        assert_eq!(DANETLS_USAGE_LAST, 3);
+        assert_eq!(DANETLS_SELECTOR_LAST, 1);
+        assert_eq!(DANETLS_MATCHING_LAST, 2);
+        assert_eq!(
+            danetls_usage_bit(DANETLS_USAGE_PKIX_TA as u32),
+            DANETLS_PKIX_TA_MASK
+        );
+        assert_eq!(
+            danetls_usage_bit(DANETLS_USAGE_DANE_EE as u32),
+            DANETLS_DANE_EE_MASK
+        );
+        assert_eq!(
+            DANETLS_PKIX_MASK,
+            DANETLS_PKIX_TA_MASK | DANETLS_PKIX_EE_MASK
+        );
+        assert_eq!(
+            DANETLS_DANE_MASK,
+            DANETLS_DANE_TA_MASK | DANETLS_DANE_EE_MASK
+        );
+        assert_eq!(DANETLS_TA_MASK, DANETLS_PKIX_TA_MASK | DANETLS_DANE_TA_MASK);
+        assert_eq!(DANETLS_EE_MASK, DANETLS_PKIX_EE_MASK | DANETLS_DANE_EE_MASK);
+    }
+
+    fn zeroed_dane(trecs: *mut crate::evp_leaf::OpenSslStack) -> SslDane {
+        SslDane {
+            dctx: ptr::null_mut(),
+            trecs,
+            certs: ptr::null_mut(),
+            mtlsa: ptr::null_mut(),
+            mcert: ptr::null_mut(),
+            umask: 0,
+            mdpth: 0,
+            pdpth: 0,
+            flags: 0,
+        }
+    }
+
+    /// Negative control: the predicate must not fire on NULL or on an empty record set.
+    #[test]
+    fn danetls_enabled_is_false_for_null_and_empty_trecs() {
+        // SAFETY: NULL is the documented no-DANE case.
+        assert!(!unsafe { danetls_enabled(ptr::null_mut()) });
+        let mut dane = zeroed_dane(ptr::null_mut());
+        // `trecs` is NULL, so `sk_num` answers -1 and the predicate is false.
+        // SAFETY: `dane` is a live zeroed struct whose `trecs` is NULL.
+        assert!(!unsafe { danetls_enabled(&mut dane) });
+    }
+
+    /// The predicate fires once a record is present.
+    #[test]
+    fn danetls_enabled_is_true_once_a_record_is_present() {
+        let st = OPENSSL_sk_new_null();
+        assert!(!st.is_null());
+        // SAFETY: `st` is a live empty stack; the pushed element is a NULL placeholder.
+        let pushed = unsafe { OPENSSL_sk_push(st, ptr::null::<c_void>()) };
+        assert_eq!(pushed, 1);
+        let mut dane = zeroed_dane(st);
+        // SAFETY: `dane` is live and its `trecs` is the live stack above.
+        assert!(unsafe { danetls_enabled(&mut dane) });
+        // SAFETY: `st` is live and no longer referenced through `dane`.
+        unsafe { OPENSSL_sk_free(st) };
     }
 }

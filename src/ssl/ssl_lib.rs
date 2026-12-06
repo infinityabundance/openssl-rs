@@ -143,16 +143,16 @@ use crate::ssl::statem::statem::{
     ossl_statem_set_in_init, SSL_in_before, SSL_in_init, SSL_is_init_finished,
 };
 use crate::ssl::t1_lib::{ssl_cipher_disabled, ssl_set_client_disabled, SigalgsSlot};
-use crate::x509::dane::{
+use crate::x509_leaf::X509Name;
+use crate::x509_leaf::X509Store;
+use crate::x509_leaf::X509VerifyParam;
+use crate::x509_leaf::X509;
+use crate::x509_leaf::{
     danetls_enabled, danetls_usage_bit, DaneCtx, DanetlsRecord, SslDane, DANETLS_MATCHING_2256,
     DANETLS_MATCHING_2512, DANETLS_MATCHING_FULL, DANETLS_MATCHING_LAST, DANETLS_SELECTOR_CERT,
     DANETLS_SELECTOR_LAST, DANETLS_SELECTOR_SPKI, DANETLS_TA_MASK, DANETLS_USAGE_DANE_EE,
     DANETLS_USAGE_DANE_TA, DANETLS_USAGE_LAST,
 };
-use crate::x509_leaf::X509Name;
-use crate::x509_leaf::X509Store;
-use crate::x509_leaf::X509VerifyParam;
-use crate::x509_leaf::X509;
 
 /// `OPENSSL_FILE` of this translation unit, used on allocation and `ERR_raise` sites.
 const FILE: *const c_char = c"ssl/ssl_lib.c".as_ptr();
@@ -11944,8 +11944,8 @@ pub unsafe extern "C" fn SSL_get0_peer_rpk(s: *const Ssl) -> *mut c_void {
 // The twelve DANE/RPK exports 14.1 withheld, and the internal helpers `ssl_lib.c`'s own body
 // reaches: `dane_ctx_enable`/`dane_ctx_final`, the `dane_mds` table, `tlsa_free`/`dane_final`,
 // `ssl_dane_dup`, `dane_mtype_set`, `tlsa_md_get` and `dane_tlsa_add`. The public `SSL_DANE`
-// record itself is `crate::x509::dane`'s, modelled from `include/internal/dane.h`, because
-// Phase 11's verification engine shares it; this section is the `ssl_lib.c` half that fills and
+// record itself is the DANE leaf's (`crate::x509_leaf`), modelled from `include/internal/dane.h`,
+// because Phase 11's verification engine shares it; this section is the `ssl_lib.c` half that fills and
 // reads it. `SSL_dane_enable` reaches the `SSL_CTRL_SET_TLSEXT_HOSTNAME` arm of `ssl3_ctrl`
 // (`src/ssl/s3_lib.rs`) through `SSL_ctrl`.
 // -------------------------------------------------------------------------------------------
