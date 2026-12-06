@@ -480,3 +480,40 @@ explicitly conditional and would move if a fact changes:
 - This plan derives from the current tree. Any commit that touches `src/`,
   `Cargo.toml`, `Cargo.lock`, or `forensics/tools/` invalidates the
   `MECHANICAL`/`NEEDS-BUILD` split and requires a fresh derivation.
+
+---
+
+## 7. Atomic freeze, 2026-12-06
+
+**Identity:** `249a97c7923dbafd9117903a6e51706464230799` (`staging`), clean
+working tree at the start of the pass.
+
+| record | command | outcome |
+|---|---|---|
+| A11 | `build_evidence.py --source-commit 249a97c79 --freeze-population 249a97c79` | **re-pinned, 1285 members** (1106 examined, 179 `SKIPPED_SIZE`, 0 refused); `harden.py scan --frozen` exit 0 |
+| A16 | `build_evidence.py --source-commit 249a97c79 --freeze-population 249a97c79` | **refused before writing, 0 re-pinned**: `PH_REFUSED_POPULATION_DRIFT` on the certificate members |
+
+A16's refusal is a genuine tooling defect, not drift. The old candidate
+`e946294ff` carried **0** certificate files; this tree carries **42** (13 `.pem`,
+29 `.der`). `sigstore_bundle.growth_report` hands the *whole* multi-suffix member
+list to `population_growth` once per glob, so each glob reports the other
+suffixes' members as "removed since the record". The mechanism has therefore
+not yet accepted a clean tree with a non-empty multi-suffix certificate
+population. No tool was edited: doing so would make the working tree differ from
+the declared candidate and void the freeze.
+
+**Modules green: none of the nine.** `test_harden` 69 (6F);
+`test_sigstore_bundle` 58 (4F, 2E); `test_finding_identity` 47 (1F);
+`test_location_fidelity` 58 (1F, 1E); `test_code_scanning_export` 28 (5F);
+`test_intoto` 59 (8F, 4E); `test_baseline` 47 (6F, 3E); `test_traceability` 31
+(1F); `test_unsafe_obligations` 18 (1F). All exit 1. The failures divide into
+(a) test pins still naming the old identities (`ceef3c6f`, `e946294f`, and the
+pre-retirement `a1` digest `5c0cfee`), and (b) derived records not regenerated
+after the AES/SM4 retirement (`4245` vs `4243`). Both are `DECISION` items under
+this plan; neither is repaired by this pass.
+
+**Binding rule.** Any subsequent change to a population member invalidates the
+freeze and requires a new atomic freeze at a single committed identity. Scoped
+re-pins are hereby recorded as an approach that does not converge: they leave
+the population bound to one identity and the verification re-bound to another,
+and every downstream record regenerated in between re-opens the gap.
