@@ -1905,13 +1905,15 @@ unsafe fn check_sig_alg_match(issuer_key: *const EvpPkey, subject: *const X509) 
 #[no_mangle]
 pub unsafe extern "C" fn ossl_x509v3_cache_extensions(x: *mut X509) -> c_int {
     // SAFETY: `x` is live per the contract; its lock field is NULL or live.
-    if unsafe { CRYPTO_THREAD_write_lock((*x).lock) } == 0 {
+    if unsafe { CRYPTO_THREAD_write_lock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
+        == 0
+    {
         return 0;
     }
     // SAFETY: `x` is live and now write-locked.
     if (unsafe { (*x).ex_flags } & EXFLAG_SET) != 0 {
         // SAFETY: the lock is held.
-        unsafe { CRYPTO_THREAD_unlock((*x).lock) };
+        unsafe { CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) };
         // SAFETY: `x` is live.
         return c_int::from(unsafe { ((*x).ex_flags & EXFLAG_INVALID) == 0 });
     }
@@ -1944,7 +1946,7 @@ pub unsafe extern "C" fn ossl_x509v3_cache_extensions(x: *mut X509) -> c_int {
     // SAFETY: `x` is live and write-locked.
     let invalid = (unsafe { (*x).ex_flags } & EXFLAG_INVALID) != 0;
     // SAFETY: the lock is held.
-    unsafe { CRYPTO_THREAD_unlock((*x).lock) };
+    unsafe { CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) };
     if invalid {
         // SAFETY: the site is a compiled-in constant.
         unsafe { raise_site(&V3_PURP_677) };
@@ -2082,11 +2084,13 @@ unsafe fn check_ca(x: *const X509) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn X509_set_proxy_flag(x: *mut X509) {
     // SAFETY: `x` is live; its lock is live per the contract.
-    if unsafe { CRYPTO_THREAD_write_lock((*x).lock) } != 0 {
+    if unsafe { CRYPTO_THREAD_write_lock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
+        != 0
+    {
         // SAFETY: `x` is live and now write-locked.
         unsafe { (*x).ex_flags |= EXFLAG_PROXY };
         // SAFETY: the lock is held.
-        unsafe { CRYPTO_THREAD_unlock((*x).lock) };
+        unsafe { CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) };
     }
 }
 

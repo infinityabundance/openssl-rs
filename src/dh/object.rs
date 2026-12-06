@@ -247,7 +247,7 @@ unsafe fn dh_new_intern(engine: *mut Engine, libctx: *mut c_void) -> *mut Dh {
     let lock = CRYPTO_THREAD_lock_new();
     // SAFETY: `ret` is this call's own allocation.
     unsafe {
-        (*ret).lock = lock;
+        (*ret).lock = lock.cast::<crate::evp_leaf::CryptoRwlockHandle>();
         // PFP-39: `OPENSSL_zalloc` already zeroes this cache, but the constructor states its
         // postcondition explicitly: a fresh object has no private key, so the stored limb count is 0.
         (*ret).priv_limbs = 0;
@@ -395,7 +395,9 @@ unsafe impl CtxDestroy for Dh {
             )
         };
         // SAFETY: `ptr` is live and `lock` is the lock the constructor created.
-        unsafe { CRYPTO_THREAD_lock_free((*ptr).lock) };
+        unsafe {
+            CRYPTO_THREAD_lock_free((*ptr).lock.cast::<crate::runtime::thread::CryptoRwlock>())
+        };
 
         // SAFETY: `params` is the object's own embedded parameters, whose four `BIGNUM`s and seed
         // are each NULL or owned by it.

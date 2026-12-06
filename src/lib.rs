@@ -239,6 +239,17 @@ pub(crate) mod owned_leaf;
 // pulling in the `runtime` tree. `runtime::mem_coords` re-exports it for the
 // existing crypto-tree paths. See `src/mem_coords.rs`.
 pub(crate) mod mem_coords;
+// The shared scalar leaf for `time_t`: `TimeT` is a pure alias for `long`, with
+// no state, so the X.509 leaf names its `check_time` field without the `runtime`
+// tree. `runtime::time` re-exports it for the existing crypto-tree paths. See
+// `src/time_leaf.rs`.
+pub(crate) mod time_leaf;
+// The shared member-buffer borrowing handle: `CStrSlot`/`EmptyCStrSlot` enforce
+// the one-writer invariant over an object-owned C-string member, reaching the
+// allocator ABI through `crypto_abi` and the owner proof through `owned_leaf`, so
+// both artifacts can compile it. `runtime::member_slot` re-exports it for the
+// existing crypto-tree paths. See `src/member_slot.rs`.
+pub(crate) mod member_slot;
 // Phase 8's `crypto/ml_kem/` (FIPS 203): the single translation unit the six keymgmt and KEM rows
 // are built on. The module is new here; no provider row is published by it yet, so it is
 // `pub(crate)` like `crypto/slh_dsa/` was, and reached only by its own tests.

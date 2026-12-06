@@ -37,7 +37,10 @@
 use core::ffi::{c_char, c_int, c_long};
 
 /// `time_t` on the admitted profile — `long`, 64-bit on x86-64.
-pub type TimeT = c_long;
+///
+/// The alias lives in the shared [`crate::time_leaf`] leaf so the X.509 leaf can
+/// name it without this tree; it is re-exported here for the existing paths.
+pub use crate::time_leaf::TimeT;
 
 /// `struct tm` from `<time.h>`, as glibc lays it out on the admitted platform.
 ///

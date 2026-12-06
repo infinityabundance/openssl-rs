@@ -47,9 +47,9 @@
 use core::ffi::{c_char, c_int};
 use core::ptr;
 
-use crate::runtime::mem::CRYPTO_free;
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_str::OwnedCStr;
+use crate::crypto_abi::CRYPTO_free;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedCStr;
 
 /// A validated handle over one object-owned C-string member field.
 ///
@@ -171,7 +171,7 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
     use super::*;
-    use crate::runtime::mem_coords::SeamFile;
+    use crate::mem_coords::SeamFile;
     use core::ffi::CStr;
 
     /// Static storage, so `SeamFile::new` (which demands `&'static CStr`) accepts it.

@@ -33,7 +33,11 @@
 //! authority's C.
 
 /// A limb. 64-bit because the crate has one build profile, `x86_64-linux`.
-pub(crate) type Limb = u64;
+///
+/// The alias lives in the shared [`crate::evp_leaf`] leaf (with `BigNum`, whose
+/// `d: Vec<Limb>` it types) so the SSL artifact can name it without this tree;
+/// it is re-exported here for the existing crypto-tree paths.
+pub(crate) use crate::evp_leaf::Limb;
 
 use crate::runtime::secret::SecretLimbs;
 

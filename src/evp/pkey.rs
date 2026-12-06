@@ -368,7 +368,7 @@ unsafe impl CtxDestroy for EvpPkey {
                 ptr.cast(),
                 ptr::addr_of_mut!((*ptr).ex_data),
             );
-            CRYPTO_THREAD_lock_free((*ptr).lock);
+            CRYPTO_THREAD_lock_free((*ptr).lock.cast::<crate::runtime::thread::CryptoRwlock>());
             /* The authority's `sk_X509_ATTRIBUTE_pop_free(x->attributes,
              * X509_ATTRIBUTE_free)` (p_lib.c:1849), after the reference count and before the
              * block release `Drop` performs. */
@@ -461,7 +461,7 @@ pub unsafe extern "C" fn EVP_PKEY_new() -> *mut EvpPkey {
         return ptr::null_mut();
     }
     // SAFETY: `p` is live.
-    unsafe { (*p).lock = lock };
+    unsafe { (*p).lock = lock.cast::<crate::evp_leaf::CryptoRwlockHandle>() };
 
     /* The authority sets this immediately before the ex-data block, on the legacy half's behalf:
      * a `d2i` of a key with parameters saves them unless told otherwise. */
@@ -1928,7 +1928,7 @@ unsafe fn evp_pkey_export_legacy(
     // SAFETY: `pk` is live.
     if unsafe { dirty_cnt(pk) } == unsafe { (*pk).dirty_cnt_copy } {
         // SAFETY: `pk` is live.
-        let lock = unsafe { (*pk).lock };
+        let lock = unsafe { (*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>() };
         // SAFETY: `lock` is the key's own lock.
         if unsafe { CRYPTO_THREAD_read_lock(lock) } == 0 {
             return keydata;
@@ -1975,7 +1975,7 @@ unsafe fn evp_pkey_export_legacy(
     }
 
     // SAFETY: `pk` is live.
-    let lock = unsafe { (*pk).lock };
+    let lock = unsafe { (*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>() };
     // SAFETY: `lock` is the key's own lock.
     if unsafe { CRYPTO_THREAD_write_lock(lock) } == 0 {
         /* No cache entry was made, so the new keydata has no owner and the `up_ref` above would be
@@ -4335,11 +4335,11 @@ pub(crate) unsafe fn evp_pkey_get_legacy(pk: *mut EvpPkey) -> *mut c_void {
             return (*pk).pkey;
         }
 
-        if CRYPTO_THREAD_read_lock((*pk).lock) == 0 {
+        if CRYPTO_THREAD_read_lock((*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>()) == 0 {
             return ptr::null_mut();
         }
         let mut ret = (*pk).legacy_cache_pkey;
-        if CRYPTO_THREAD_unlock((*pk).lock) == 0 {
+        if CRYPTO_THREAD_unlock((*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>()) == 0 {
             return ptr::null_mut();
         }
         if !ret.is_null() {
@@ -4351,7 +4351,8 @@ pub(crate) unsafe fn evp_pkey_get_legacy(pk: *mut EvpPkey) -> *mut c_void {
             return ptr::null_mut();
         }
 
-        if CRYPTO_THREAD_write_lock((*pk).lock) == 0 {
+        if CRYPTO_THREAD_write_lock((*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>()) == 0
+        {
             EVP_PKEY_free(tmp_copy);
             return ptr::null_mut();
         }
@@ -4365,7 +4366,7 @@ pub(crate) unsafe fn evp_pkey_get_legacy(pk: *mut EvpPkey) -> *mut c_void {
             (*tmp_copy).pkey = ptr::null_mut();
         }
 
-        if CRYPTO_THREAD_unlock((*pk).lock) == 0 {
+        if CRYPTO_THREAD_unlock((*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>()) == 0 {
             ret = ptr::null_mut();
         }
         EVP_PKEY_free(tmp_copy);
@@ -5718,7 +5719,7 @@ mod tests {
             assert!(!lock.is_null());
             let mut pk: EvpPkey = core::mem::zeroed();
             pk.type_ = nid;
-            pk.lock = lock;
+            pk.lock = lock.cast::<crate::evp_leaf::CryptoRwlockHandle>();
             pk.set_ameth(ptr::addr_of_mut!(ameth));
 
             EXPORT_TO_CALLS.store(0, Ordering::SeqCst);

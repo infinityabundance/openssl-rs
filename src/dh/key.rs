@@ -190,7 +190,7 @@ pub(crate) unsafe extern "C" fn ossl_dh_compute_key(
         if ((*dh).flags & DH_FLAG_CACHE_MONT_P) != 0 {
             mont = BN_MONT_CTX_set_locked(
                 (*dh).method_mont_p_addr().cast(),
-                (*dh).lock,
+                (*dh).lock.cast::<crate::runtime::thread::CryptoRwlock>(),
                 (*dh).params.p,
                 ctx,
             );
@@ -711,7 +711,7 @@ pub(crate) unsafe fn ossl_dh_generate_public_key(
         if ((*dh).flags & DH_FLAG_CACHE_MONT_P) != 0 {
             mont = BN_MONT_CTX_set_locked(
                 (*dh.cast_mut()).method_mont_p_addr().cast(),
-                (*dh).lock,
+                (*dh).lock.cast::<crate::runtime::thread::CryptoRwlock>(),
                 (*dh).params.p,
                 ctx,
             );

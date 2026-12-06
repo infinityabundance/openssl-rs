@@ -447,7 +447,7 @@ pub(crate) unsafe fn evp_keymgmt_util_export_to_provider(
     }
 
     // SAFETY: `pk` is live.
-    let lock = unsafe { (*pk).lock };
+    let lock = unsafe { (*pk).lock.cast::<crate::runtime::thread::CryptoRwlock>() };
     // SAFETY: `lock` is the key's own lock, live for as long as the key is.
     if unsafe { CRYPTO_THREAD_read_lock(lock) } == 0 {
         return ptr::null_mut();

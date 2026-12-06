@@ -385,7 +385,11 @@ impl Drop for RawStore {
             X509_VERIFY_PARAM_free((*self.ptr.as_ptr()).param);
             OPENSSL_sk_free((*self.ptr.as_ptr()).objs);
             OPENSSL_sk_free((*self.ptr.as_ptr()).get_cert_methods);
-            CRYPTO_THREAD_lock_free((*self.ptr.as_ptr()).lock);
+            CRYPTO_THREAD_lock_free(
+                (*self.ptr.as_ptr())
+                    .lock
+                    .cast::<crate::runtime::thread::CryptoRwlock>(),
+            );
             CRYPTO_free(
                 self.ptr.as_ptr().cast::<c_void>(),
                 FILE.as_ptr(),
@@ -454,7 +458,7 @@ unsafe impl CtxDestroy for X509Store {
                 ptr::addr_of_mut!((*ptr).ex_data),
             );
             X509_VERIFY_PARAM_free((*ptr).param);
-            CRYPTO_THREAD_lock_free((*ptr).lock);
+            CRYPTO_THREAD_lock_free((*ptr).lock.cast::<crate::runtime::thread::CryptoRwlock>());
         }
     }
 }
@@ -1305,7 +1309,7 @@ pub unsafe extern "C" fn X509_STORE_new() -> *mut X509Store {
     // SAFETY: the constructor takes no arguments.
     let lock = CRYPTO_THREAD_lock_new();
     // SAFETY: `ret` is this call's own allocation.
-    unsafe { (*ret.as_ptr()).lock = lock };
+    unsafe { (*ret.as_ptr()).lock = lock.cast::<crate::evp_leaf::CryptoRwlockHandle>() };
     if lock.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&X509_LU_209) };
@@ -1364,7 +1368,7 @@ pub unsafe extern "C" fn X509_STORE_free(xs: *mut X509Store) {
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_lock(xs: *mut X509Store) -> c_int {
     // SAFETY: `xs` is live with a live lock per the contract.
-    unsafe { CRYPTO_THREAD_write_lock((*xs).lock) }
+    unsafe { CRYPTO_THREAD_write_lock((*xs).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
 }
 
 /// `int ossl_x509_store_read_lock(X509_STORE *xs)` — `crypto/x509/x509_lu.c:47-50`.
@@ -1377,7 +1381,7 @@ pub unsafe extern "C" fn X509_STORE_lock(xs: *mut X509Store) -> c_int {
 /// `xs` must be a live `X509_STORE` with a live `lock`.
 pub unsafe extern "C" fn ossl_x509_store_read_lock(xs: *mut X509Store) -> c_int {
     // SAFETY: `xs` is live with a live lock per the contract.
-    unsafe { CRYPTO_THREAD_read_lock((*xs).lock) }
+    unsafe { CRYPTO_THREAD_read_lock((*xs).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
 }
 
 /// `int X509_STORE_unlock(X509_STORE *xs)` — `crypto/x509/x509_lu.c:52-55`.
@@ -1390,7 +1394,7 @@ pub unsafe extern "C" fn ossl_x509_store_read_lock(xs: *mut X509Store) -> c_int 
 #[no_mangle]
 pub unsafe extern "C" fn X509_STORE_unlock(xs: *mut X509Store) -> c_int {
     // SAFETY: `xs` is live with a live lock per the contract.
-    unsafe { CRYPTO_THREAD_unlock((*xs).lock) }
+    unsafe { CRYPTO_THREAD_unlock((*xs).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
 }
 
 /// `int X509_STORE_up_ref(X509_STORE *xs)` — `crypto/x509/x509_lu.c:256-266`.

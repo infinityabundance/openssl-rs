@@ -464,11 +464,13 @@ pub(crate) unsafe fn ossl_policy_cache_set(x: *mut X509) -> *const X509PolicyCac
     // SAFETY: `x` is NULL or live per the contract.
     unsafe {
         if (*x).policy_cache.is_null() {
-            if CRYPTO_THREAD_write_lock((*x).lock) == 0 {
+            if CRYPTO_THREAD_write_lock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>())
+                == 0
+            {
                 return core::ptr::null();
             }
             policy_cache_new(x);
-            CRYPTO_THREAD_unlock((*x).lock);
+            CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>());
         }
         (*x).policy_cache()
     }

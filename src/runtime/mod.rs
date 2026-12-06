@@ -68,8 +68,10 @@ pub mod mem;
 // leaf `crate::mem_coords` (no state, compiled into both artifacts); this
 // re-export preserves `crate::runtime::mem_coords` for the crypto tree.
 pub(crate) use crate::mem_coords;
-// The one shared validated handle over an object-owned C-string member buffer.
-pub(crate) mod member_slot;
+// The shared validated handle over an object-owned C-string member buffer. It
+// lives in the shared leaf `crate::member_slot` (no state, both artifacts); this
+// re-export preserves `crate::runtime::member_slot` for the crypto tree.
+pub(crate) use crate::member_slot;
 // Test-only exhaustive lifecycle model for the member-buffer slots (OB-4).
 #[cfg(test)]
 pub(crate) mod member_slot_model;

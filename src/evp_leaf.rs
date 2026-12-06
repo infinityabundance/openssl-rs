@@ -21,8 +21,16 @@
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::sync::atomic::AtomicI32;
 
-use crate::bn::limbs::Limb;
-use crate::runtime::thread::CryptoRwlock;
+/// The `bn` limb storage word: an unsigned machine word.
+///
+/// [`BigNum`] below stores its magnitude as `Vec<Limb>`, so the alias lives with
+/// the representation it types; `bn::limbs` re-exports it for the crypto tree.
+/// It is a pure alias with no invariant of its own.
+pub(crate) type Limb = u64;
+const _: () = {
+    assert!(core::mem::size_of::<Limb>() == core::mem::size_of::<u64>());
+    assert!(core::mem::align_of::<Limb>() == core::mem::align_of::<u64>());
+};
 
 /// `EVP_MAX_IV_LENGTH`.
 const EVP_MAX_IV_LENGTH: usize = 16;
@@ -550,8 +558,8 @@ pub struct EvpPkey {
     pub(crate) legacy_cache_pkey: *mut c_void,
     /// `CRYPTO_REF_COUNT references`.
     pub(crate) references: AtomicI32,
-    /// `CRYPTO_RWLOCK *lock`.
-    pub(crate) lock: *mut CryptoRwlock,
+    /// `CRYPTO_RWLOCK *lock` — opaque; see [`CryptoRwlockHandle`].
+    pub(crate) lock: *mut CryptoRwlockHandle,
     /// `STACK_OF(X509_ATTRIBUTE) *attributes`.
     pub(crate) attributes: *mut OpenSslStack,
     /// `int save_parameters`.
@@ -736,6 +744,22 @@ pub struct RsaHandle {
 const _: () = {
     assert!(core::mem::size_of::<RsaHandle>() == 0);
     assert!(core::mem::align_of::<RsaHandle>() == 1);
+};
+
+/// Opaque handle matching the C `CRYPTO_RWLOCK *`.
+///
+/// The leaf structs store `*mut CryptoRwlockHandle`; the modules that own the
+/// lock cast to `crate::runtime::thread::CryptoRwlock` at the lock/unlock
+/// boundary. Only the pointer crosses, and a pointer-to-pointer cast asserts
+/// nothing about `CryptoRwlock`'s layout, which stays private to the gated
+/// `runtime` tree.
+#[repr(C)]
+pub struct CryptoRwlockHandle {
+    _opaque: [u8; 0],
+}
+const _: () = {
+    assert!(core::mem::size_of::<CryptoRwlockHandle>() == 0);
+    assert!(core::mem::align_of::<CryptoRwlockHandle>() == 1);
 };
 
 /// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
@@ -1234,8 +1258,8 @@ pub struct Dh {
     pub(crate) libctx: *mut c_void,
     /// `const DH_METHOD *meth` — erased; see `crate::dh::Dh::meth`.
     pub(crate) meth: *const c_void,
-    /// `CRYPTO_RWLOCK *lock` — guards `method_mont_p`.
-    pub(crate) lock: *mut CryptoRwlock,
+    /// `CRYPTO_RWLOCK *lock` — guards `method_mont_p`; opaque, see [`CryptoRwlockHandle`].
+    pub(crate) lock: *mut CryptoRwlockHandle,
     /// `size_t dirty_cnt` — bumped by every mutator so provider caches are discarded.
     pub(crate) dirty_cnt: usize,
 }

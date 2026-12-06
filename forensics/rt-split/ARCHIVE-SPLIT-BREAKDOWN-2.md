@@ -1386,3 +1386,133 @@ No `#[no_mangle]` `CRYPTO_*` / `OPENSSL_sk_*` / `ERR_*` / `OBJ_*` /
   non-`runtime` other (34).
 - This claims a source-coupling reduction only; it makes no link/load/runtime
   claim about a two-DSO product.
+
+---
+
+## Shared-leaf purity: the seven remaining leaf errors removed (2026-12-06, HEAD `e19e18fdf`)
+
+A leaf-only repair. The six shared boundary modules (`crypto_abi`, `evp_leaf`,
+`asn1_leaf`, `asn1_flags`, `err_shim`, `err_reasons`) are deliberately built into
+both artifacts, so none of them may name a gated implementation module. The
+`x509_leaf` leaf (also shared) is measured here because five of the seven leaf
+references were in it. Candidate: `e19e18fdf` + this change. **A gated-compile
+error count is a source-coupling metric, not evidence of a working split
+artifact.**
+
+### Gate used
+
+Scratch `court/rt-split-scratch-e/` (`git archive HEAD | tar -x`, then the
+working `src/` overlaid so the tree under repair is measured; `forensics/`
+copied from the archive so `build.rs` resolves). `#[cfg(not(ossl_rs_artifact_ssl))]`
+added to the same 71 crypto-only modules; the six shared modules were not gated.
+Command, inside the court: `RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo check
+--lib --manifest-path court/rt-split-scratch-e/Cargo.toml --message-format=short`.
+
+### The seven errors, verbatim (before)
+
+```
+src/evp_leaf.rs:24:12: error[E0433]: cannot find `bn` in `crate`: could not find `bn` in the crate root
+src/evp_leaf.rs:25:12: error[E0433]: cannot find `runtime` in `crate`: could not find `runtime` in the crate root
+src/x509_leaf.rs:34:12: error[E0433]: cannot find `runtime` in `crate`: could not find `runtime` in the crate root
+src/x509_leaf.rs:35:12: error[E0433]: cannot find `runtime` in `crate`: could not find `runtime` in the crate root
+src/x509_leaf.rs:36:12: error[E0433]: cannot find `runtime` in `crate`: could not find `runtime` in the crate root
+src/x509_leaf.rs:37:12: error[E0433]: cannot find `runtime` in `crate`: could not find `runtime` in the crate root
+src/x509_leaf.rs:38:12: error[E0433]: cannot find `runtime` in `crate`: could not find `runtime` in the crate root
+```
+
+### Per-item disposition
+
+| error | gated item | why it was there | disposition |
+|---|---|---|---|
+| `evp_leaf.rs:24` | `crate::bn::limbs::Limb` | pure alias `type Limb = u64`, used as the element type of `BigNum.d: Vec<Limb>` | **moved to a leaf**: the alias now lives in `evp_leaf` (where `BigNum` is defined) with `size_of`/`align_of` pins; `bn::limbs` re-exports it. |
+| `evp_leaf.rs:25` | `crate::runtime::thread::CryptoRwlock` | pointer-only fields `lock: *mut CryptoRwlock` in `EvpPkey` and `Dh` | **opaque handle**: `CryptoRwlockHandle { _opaque: [u8; 0] }` in `evp_leaf` (size/align pinned); owners cast to `runtime::thread::CryptoRwlock` at the lock/unlock boundary. |
+| `x509_leaf.rs:34` | `crate::runtime::mem_coords::SeamFile` | parameter type of `PropqSlot::clear`/`StoreCtxPropqSlot::clear` | **repointed**: `SeamFile` already lives in the shared leaf `crate::mem_coords`; the import now names it directly. |
+| `x509_leaf.rs:35` | `crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot}` | field/return types of the `PropqSlot`/`StoreCtxPropqSlot` wrappers | **moved to a leaf**: `member_slot` is stateless, so it became `crate::member_slot`, reaching `CRYPTO_free` through `crypto_abi` and `OwnedCStr` through `owned_leaf`; `runtime::member_slot` re-exports it, and the private-`propq` compile-time one-writer invariant is preserved. |
+| `x509_leaf.rs:36` | `crate::runtime::stack::OPENSSL_sk_num` | call in the `danetls_enabled` predicate | **repointed**: the symbol is already declared at the shared boundary as `crypto_abi::OPENSSL_sk_num`; the import (and the `#[cfg(test)]` `OPENSSL_sk_{free,new_null,push}` helpers) now name `crypto_abi`. |
+| `x509_leaf.rs:37` | `crate::runtime::thread::CryptoRwlock` | pointer-only fields `lock` in `X509` and `X509Store` | **opaque handle**: same `CryptoRwlockHandle`; owners cast at the boundary. |
+| `x509_leaf.rs:38` | `crate::runtime::time::TimeT` | field type `check_time: TimeT` in `X509VerifyParam` | **moved to a leaf**: the pure alias `type TimeT = c_long` now lives in the new shared leaf `crate::time_leaf` with size/align pins; `runtime::time` re-exports it. |
+
+No `#[allow(...)]` was added, no shared module was gated, and no state was
+moved into a leaf. `CryptoRwlockHandle`, `Limb` and `TimeT` are pure
+layout/alias types; the four `lock` fields are pointer-only, so casting at the
+lock boundary asserts nothing about `CryptoRwlock`'s layout. The existing
+`size_of`/`offset_of` pins on `EvpPkey`, `Dh`, `X509`, `X509Store` and
+`X509VerifyParam` still hold (the pointer-width field type is unchanged in
+extent and alignment).
+
+### Leaf purity (six shared modules + `x509_leaf`)
+
+Counts are code occurrences, excluding comment lines (the `static` /
+`thread_local!` / `OnceLock` hits in `err_shim`, `evp_leaf`, `asn1_leaf` and
+`crypto_abi` are doc comments that *state the absence* of such state). The
+modules are single files; there are no direct submodules.
+
+| module | file | `static` | `thread_local!` | `OnceLock`/`OnceCell` | gated `use crate::<gated>` |
+|---|---|---:|---:|---:|---:|
+| `crypto_abi` | `src/crypto_abi.rs` | 0 | 0 | 0 | **1** (`pub(crate) use crate::evp::pkey::evp_pkey_keygen` — recorded deliberate remainder) |
+| `evp_leaf` | `src/evp_leaf.rs` | 0 | 0 | 0 | 0 |
+| `asn1_leaf` | `src/asn1_leaf.rs` | 0 | 0 | 0 | 0 |
+| `asn1_flags` | `src/asn1_flags.rs` | 0 | 0 | 0 | 0 |
+| `err_shim` | `src/err_shim.rs` | 0 | 0 | 0 | 0 (`use crate::crypto_abi` is shared) |
+| `err_reasons` | `src/runtime/err_reasons.rs` | 0 | 0 | 0 | 0 |
+| `x509_leaf` | `src/x509_leaf.rs` | 0 | 0 | 0 | 0 |
+
+No shared leaf reaches real state. The single remaining gated reference in the
+six is `crypto_abi`'s recorded `evp_pkey_keygen` re-export, which is not touched
+here.
+
+### Gated measurement (before → after)
+
+| quantity | before | after |
+|---|---:|---:|
+| raw whole-check | 696 | **689** (−7) |
+| `E0433` | 664 | 657 |
+| `E0432` | 32 | 32 |
+| `src/apps` | 615 | 615 |
+| `src/ssl` | 73 | 73 |
+| `shared-internal` | 8 (`crypto_abi` 1, `x509_leaf` 5, `evp_leaf` 2) | **1** (`crypto_abi` 1) |
+| **libssl-artifact residual** | **81** | **74** (−7) |
+
+Per-file attribution of the removed seven: `x509_leaf` 5→0, `evp_leaf` 2→0.
+`crypto_abi` stays at 1 (`evp_pkey_keygen`, recorded deliberate remainder). No
+new error codes (still only `E0432`/`E0433`); the rustc cap is absent.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors.
+- Focused: `member_slot` 22, `x509_leaf` 3, `pkey` 70, `dh` 102 (2 ignored),
+  `x509_lu` 6, `v3_purp` 8, `pcy_cache` 4 — all 0 failed; `evp_leaf`/`time_leaf`
+  have no tests.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+- `forensics/tools/abi_signature_manifest.py --check`: exit 0,
+  `agree=312 disagree=0 unresolved=10`.
+- `forensics/tools/internal_export_check.py`: exit 0, `6538 exported definitions,
+  246 non-authority, 7 declared internal, 267 crypto_abi foreign declarations`.
+- `forensics/tools/docs_consistency.py`: exit 0.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g`: **available 36 GiB** at admission, 37 GiB before the full
+  suite. Running court `openssl-rs-court` cap `10737418240` B (10 GiB),
+  `--memory-swap` equal; `OPENSSL_RS_COURT_DATA=16 GiB` per exec; one heavy
+  command at a time; `CARGO_BUILD_JOBS=4`, `--test-threads=4`. No cgroup OOM, no
+  `RLIMIT_DATA` abort (the gated check's exit 101 is the expected resolution
+  failure).
+
+### Files changed
+
+- `src/evp_leaf.rs` — `Limb` alias + pins, `CryptoRwlockHandle`; two `lock`
+  fields.
+- `src/x509_leaf.rs` — imports repointed (`crypto_abi`, `mem_coords`,
+  `member_slot`, `time_leaf`, `CryptoRwlockHandle`); two `lock` fields; test-only
+  sk helpers repointed.
+- `src/bn/limbs.rs` — re-export `crate::evp_leaf::Limb`.
+- `src/time_leaf.rs` (new) — `TimeT` alias + pins; `src/lib.rs` declares it;
+  `src/runtime/time.rs` re-exports it.
+- `src/member_slot.rs` (moved from `src/runtime/`), `src/runtime/mod.rs`
+  re-exports it; its imports now name `crypto_abi`/`mem_coords`/`owned_leaf`.
+- `src/evp/{pkey,keymgmt_lib}.rs`, `src/dh/{key,object}.rs`,
+  `src/x509/{pcy_cache,v3_purp,x509_lu}.rs` — cast the four `lock` fields to the
+  concrete `CryptoRwlock` at the lock/unlock boundary.

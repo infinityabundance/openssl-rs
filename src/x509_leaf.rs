@@ -30,12 +30,11 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::sync::atomic::AtomicI32;
 
 use crate::asn1_leaf::{Asn1String, Asn1Type};
-use crate::evp_leaf::{CryptoExData, EvpMd, EvpPkey, OpenSslStack};
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
-use crate::runtime::stack::OPENSSL_sk_num;
-use crate::runtime::thread::CryptoRwlock;
-use crate::runtime::time::TimeT;
+use crate::crypto_abi::OPENSSL_sk_num;
+use crate::evp_leaf::{CryptoExData, CryptoRwlockHandle, EvpMd, EvpPkey, OpenSslStack};
+use crate::mem_coords::SeamFile;
+use crate::member_slot::{CStrSlot, EmptyCStrSlot};
+use crate::time_leaf::TimeT;
 
 /// The C `BUF_MEM` structure (`openssl/buffer.h`).
 ///
@@ -251,8 +250,8 @@ pub struct X509 {
     pub(crate) sha1_hash: [c_uchar; 20],
     /// `X509_CERT_AUX *aux` — the trust/alias/reject suffix (type withheld).
     pub(crate) aux: *mut c_void,
-    /// `CRYPTO_RWLOCK *lock` — the lock guarding the extension cache.
-    pub(crate) lock: *mut CryptoRwlock,
+    /// `CRYPTO_RWLOCK *lock` — the lock guarding the extension cache; opaque.
+    pub(crate) lock: *mut CryptoRwlockHandle,
     /// `volatile int ex_cached` — non-zero once the cache is built.
     pub(crate) ex_cached: c_int,
     /// `ASN1_OCTET_STRING *distinguishing_id` — the authentication id, or NULL.
@@ -615,8 +614,8 @@ pub struct X509Store {
     pub(crate) ex_data: CryptoExData,
     /// `CRYPTO_REF_COUNT references`.
     pub(crate) references: AtomicI32,
-    /// `CRYPTO_RWLOCK *lock`.
-    pub(crate) lock: *mut CryptoRwlock,
+    /// `CRYPTO_RWLOCK *lock` — opaque; see [`CryptoRwlockHandle`].
+    pub(crate) lock: *mut CryptoRwlockHandle,
 }
 
 const _: () = {
@@ -990,7 +989,7 @@ mod dane_tests {
         DANETLS_PKIX_MASK, DANETLS_PKIX_TA_MASK, DANETLS_SELECTOR_LAST, DANETLS_TA_MASK,
         DANETLS_USAGE_DANE_EE, DANETLS_USAGE_LAST, DANETLS_USAGE_PKIX_TA,
     };
-    use crate::runtime::stack::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
+    use crate::crypto_abi::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
 
     /// The moved macro family still carries the header's values and derivations.
     #[test]
