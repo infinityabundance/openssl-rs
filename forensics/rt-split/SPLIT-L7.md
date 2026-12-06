@@ -69,11 +69,15 @@ cryptographic implementation.
   libssl has **no** constant-time or ownership evidence of its own yet.
 
 > **Superseding note 2026-12-06.** The ownership half of the non-claim above is
-> now false: `SPLIT-OWNERSHIP.md` records a single owner across 7/7 witness
-> classes on this split pair (runtime, allocator, obj, rng, provider,
-> init-thread). The constant-time half stands — the CT matrix remains
-> `NOT_RUN` on the split digests. This L7 receipt still establishes only
-> functional behaviour, and nothing about safety.
+> now false: `SPLIT-OWNERSHIP.md` finds no independent owner in any of the seven
+> witness classes on this split pair (error queue/runtime, allocator, OBJ/NID,
+> RNG/DRBG, provider store, init-thread, allocator interposition). Six are
+> shared; init-thread is bridged, and 25 assertions are `N/A by construction`.
+> The constant-time half stands for the split artifact: no run has been made
+> with the split libssl (the recorded run bound the shared libcrypto but paired
+> the monolithic libssl), so split-configuration applicability remains inferred
+> pending the split-pair run queued at `CANONICAL-SPLIT-PLAN.md` step 4. This L7
+> receipt still establishes only functional behaviour, and nothing about safety.
 - **Nothing about other consumers.** One curl configuration is not a cohort.
 - **Nothing about safety.** Zero unresolved symbols and a passing handshake say
   nothing about whether any remaining unsafe operation has a valid contract.

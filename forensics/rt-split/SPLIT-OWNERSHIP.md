@@ -23,7 +23,7 @@ Read with `SPLIT-MILESTONE.md` and `SPLIT-L7.md`.
 libcrypto.so.3` resolving in-prefix. Archive gate check: `SHA256`,
 `OBJ_create`, `ERR_new` definitions **0**, `SSL_new` **1**.
 
-## Result — single owner on split, 7/7
+## Result — no independent owner found in any of the seven witness classes
 
 | witness | probes | split-pair verdict | monolithic (recorded) |
 |---|---|---|---|

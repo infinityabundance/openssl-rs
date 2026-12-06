@@ -35,7 +35,7 @@ Later steps assume the earlier pair exists.
 ### Step 5 — re-run the runtime witnesses at the split digests
 
 **Files.** `forensics/rt-split/run-witnesses.sh`, `witness-sym.h`, and the witness sources. The harness already resolves symbols from `.symtab`/`.dynsym` and prints N/A rather than dereferencing stale offsets (`SPLIT-WITNESS-DIGEST-INDEPENDENCE`); the re-run is still required because artifact identity and load offsets change.
-**Verification.** 0 signal deaths, 0 N/A, a recorded verdict for each of the seven classes (error queue, allocator funnel, OBJ/NID, provider store, init/STOPPED, thread events, RNG/DRBG), as in `SPLIT-RUNTIME-OWNERSHIP`. Cites `RT-RUNTIME-STATE-WITNESSES`, `SPLIT-WITNESS-DIGEST-INDEPENDENCE`, `SPLIT-EVIDENCE-REBIND`.
+**Verification.** 0 signal deaths, 0 N/A, a recorded verdict for each of the seven witness classes (error queue/runtime, allocator funnel, OBJ/NID, RNG/DRBG, provider store, init-thread, allocator interposition), as in `SPLIT-RUNTIME-OWNERSHIP`. Cites `RT-RUNTIME-STATE-WITNESSES`, `SPLIT-WITNESS-DIGEST-INDEPENDENCE`, `SPLIT-EVIDENCE-REBIND`.
 
 ### Step 6 — rebind curl and OpenSSH to the split pair
 
