@@ -79,13 +79,25 @@ use crate::runtime::conf::conf_ssl::SslConfCmd;
 use crate::runtime::conf::init_settings::OpenSslInitSettings;
 use crate::runtime::err::ErrState;
 
+/// `Dl_info` from `<dlfcn.h>` (glibc/musl layout).
+#[repr(C)]
+struct DlInfo {
+    dli_fname: *const c_char,
+    dli_fbase: *mut c_void,
+    dli_sname: *const c_char,
+    dli_saddr: *mut c_void,
+}
+
 extern "C" {
     /// `void *dlsym(void *handle, const char *symbol)`, with `RTLD_DEFAULT` (a null handle)
     /// selecting the search of the global scope.
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-    /// `void *dlopen(const char *filename, int flags)`. Used **only** with `RTLD_NOLOAD` below,
-    /// to obtain the already-loaded sibling's handle; it never loads a new object.
+    /// `void *dlopen(const char *filename, int flags)`. `RTLD_NOLOAD` obtains the already-loaded
+    /// sibling's handle without loading anything; a plain `RTLD_LAZY` call is the last-resort
+    /// fallback whose answer is never treated as authoritative (see [`shared_definition`]).
     fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+    /// `int dladdr(const void *addr, Dl_info *info)` — which loaded object contains `addr`.
+    fn dladdr(addr: *const c_void, info: *mut DlInfo) -> c_int;
 }
 
 /// `RTLD_DEFAULT` — the null handle that makes `dlsym` walk the global symbol scope.
@@ -105,18 +117,24 @@ const LIBCRYPTO_SONAME: &core::ffi::CStr = c"libcrypto.so.3";
 //
 // `dlsym(RTLD_DEFAULT, name)` answers whatever the global scope binds first, which under
 // `LD_PRELOAD`, a shim, or an embedding application may not be the intended `libcrypto.so.3`.
-// The sibling's *own* handle answers its own definition, so equality identifies the artifact
-// without trusting the caller-controlled global scope. Both answers are obtained once per
-// symbol and the verdict is cached with the symbol; nothing here runs on the allocation path.
+// The sibling's *own* handle, obtained by SONAME with `RTLD_NOLOAD`, answers its own definition,
+// so that answer identifies the artifact without trusting the caller-controlled global scope.
+// The lookup is obtained once and the verdict cached; nothing here runs on the allocation path.
 
 /// The sibling handle has not been looked up yet.
 const SIBLING_UNRESOLVED: u8 = 0;
 /// A thread is inside `dlopen` for the sibling; a concurrent lookup must not recurse.
 const SIBLING_RESOLVING: u8 = 1;
-/// The sibling is loaded; [`LIBCRYPTO_HANDLE`] holds its `dlopen` handle.
-const SIBLING_PRESENT: u8 = 2;
-/// No sibling with that SONAME is loaded (a static link, or a single-DSO build).
-const SIBLING_ABSENT: u8 = 3;
+/// An object with the sibling's SONAME was already loaded, so `RTLD_NOLOAD` returned it without
+/// loading anything. Its own definitions are authoritative: the global scope — and any interposer
+/// in it — cannot change which object that handle names.
+const SIBLING_LOADED: u8 = 2;
+/// The object was obtained by a plain `dlopen` because `RTLD_NOLOAD` found nothing. It may be a
+/// genuine sibling where `RTLD_NOLOAD` is unavailable, or a foreign host `libcrypto.so.3` when the
+/// crate is used standalone; its answers are admitted only when the global scope agrees.
+const SIBLING_ON_DEMAND: u8 = 3;
+/// No object with that SONAME could be obtained (a static link, or a single-DSO build).
+const SIBLING_ABSENT: u8 = 4;
 
 static LIBCRYPTO_HANDLE: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
 static LIBCRYPTO_HANDLE_STATE: AtomicU8 = AtomicU8::new(SIBLING_UNRESOLVED);
@@ -129,7 +147,9 @@ static LIBCRYPTO_HANDLE_STATE: AtomicU8 = AtomicU8::new(SIBLING_UNRESOLVED);
 fn libcrypto_handle() -> *mut c_void {
     loop {
         match LIBCRYPTO_HANDLE_STATE.load(Ordering::Acquire) {
-            SIBLING_PRESENT => return LIBCRYPTO_HANDLE.load(Ordering::Acquire),
+            SIBLING_LOADED | SIBLING_ON_DEMAND => {
+                return LIBCRYPTO_HANDLE.load(Ordering::Acquire);
+            }
             SIBLING_ABSENT => return ptr::null_mut(),
             SIBLING_UNRESOLVED => {
                 if LIBCRYPTO_HANDLE_STATE
@@ -141,16 +161,31 @@ fn libcrypto_handle() -> *mut c_void {
                     )
                     .is_ok()
                 {
+                    // Prefer an object already in the process: `RTLD_NOLOAD` never loads one,
+                    // and the global scope (an `LD_PRELOAD` shim included) cannot change which
+                    // object the returned handle names. This is the authoritative path.
                     // SAFETY: `LIBCRYPTO_SONAME` is a NUL-terminated static string and the
                     // flags only ask for an existing handle, never a load.
-                    let h = unsafe { dlopen(LIBCRYPTO_SONAME.as_ptr(), RTLD_LAZY | RTLD_NOLOAD) };
-                    if h.is_null() {
-                        LIBCRYPTO_HANDLE_STATE.store(SIBLING_ABSENT, Ordering::Release);
+                    let loaded =
+                        unsafe { dlopen(LIBCRYPTO_SONAME.as_ptr(), RTLD_LAZY | RTLD_NOLOAD) };
+                    let (handle, next) = if loaded.is_null() {
+                        // Nothing with that SONAME is loaded. A plain `dlopen` is the only way to
+                        // obtain a handle where `RTLD_NOLOAD` is unavailable, but what it returns
+                        // is not authoritative — it may be a foreign host libcrypto — so each
+                        // answer must still agree with the global scope.
+                        // SAFETY: as above; `RTLD_LAZY` alone may load a new object.
+                        let on_demand = unsafe { dlopen(LIBCRYPTO_SONAME.as_ptr(), RTLD_LAZY) };
+                        if on_demand.is_null() {
+                            (ptr::null_mut(), SIBLING_ABSENT)
+                        } else {
+                            (on_demand, SIBLING_ON_DEMAND)
+                        }
                     } else {
-                        LIBCRYPTO_HANDLE.store(h, Ordering::Release);
-                        LIBCRYPTO_HANDLE_STATE.store(SIBLING_PRESENT, Ordering::Release);
-                    }
-                    return h;
+                        (loaded, SIBLING_LOADED)
+                    };
+                    LIBCRYPTO_HANDLE.store(handle, Ordering::Release);
+                    LIBCRYPTO_HANDLE_STATE.store(next, Ordering::Release);
+                    return handle;
                 }
             }
             _ => return ptr::null_mut(),
@@ -158,19 +193,92 @@ fn libcrypto_handle() -> *mut c_void {
     }
 }
 
-/// True when `p` — the answer `dlsym(RTLD_DEFAULT, name)` gave — is exactly the definition the
-/// sibling `libcrypto.so.3` exports under `name`.
+/// The provenance decision for one symbol, factored out of the `dlsym` calls so it can be
+/// unit-tested without an interposer.
 ///
-/// A null sibling, a null answer, an interposed symbol, or this process's own copy all answer
-/// `false`, which makes the caller run its local body (the memory-safe "no shared owner" path).
-fn is_sibling_definition(name: &core::ffi::CStr, p: *mut c_void) -> bool {
-    let handle = libcrypto_handle();
-    if handle.is_null() {
+/// `authoritative` is true when the handle came from `RTLD_NOLOAD` (an object already in the
+/// process); `local_definition` is true when the symbol is this DSO's own definition rather than
+/// a sibling's; `sibling` is `dlsym(sibling_handle, name)`; `global` is `dlsym(RTLD_DEFAULT,
+/// name)`. A null sibling, or this DSO's own definition, always means local routing. An
+/// authoritative sibling wins even when the global scope names a different (interposed) symbol;
+/// an on-demand sibling is admitted only when the global scope names the same definition, which a
+/// standalone build's unlisted host `libcrypto.so.3` cannot satisfy.
+fn shared_definition(
+    authoritative: bool,
+    local_definition: bool,
+    sibling: *mut c_void,
+    global: *mut c_void,
+) -> *mut c_void {
+    if sibling.is_null() || local_definition {
+        return ptr::null_mut();
+    }
+    if authoritative || sibling == global {
+        sibling
+    } else {
+        ptr::null_mut()
+    }
+}
+
+/// True when `symbol` is defined in the same loaded object as this DSO.
+///
+/// This is compared by `dladdr`'s containing object, never by the address of an exported symbol:
+/// under `LD_PRELOAD` a reference to this DSO's own `CRYPTO_malloc` is resolved through the GOT
+/// to the interposer, so address identity would misclassify the object's own definition as a
+/// sibling and route the allocator back into itself. The anchor is a private function of this
+/// DSO, which no `CRYPTO_*` interposer can name.
+fn is_this_object(symbol: *mut c_void) -> bool {
+    if symbol.is_null() {
         return false;
     }
+    let mut theirs = DlInfo {
+        dli_fname: ptr::null(),
+        dli_fbase: ptr::null_mut(),
+        dli_sname: ptr::null(),
+        dli_saddr: ptr::null_mut(),
+    };
+    let mut ours = DlInfo {
+        dli_fname: ptr::null(),
+        dli_fbase: ptr::null_mut(),
+        dli_sname: ptr::null(),
+        dli_saddr: ptr::null_mut(),
+    };
+    let anchor = is_this_object as *const () as *const c_void;
+    // SAFETY: `dladdr` only consults the load map for the address and writes the out-parameter
+    // when it returns non-zero; both addresses are live code in this process.
+    let found_theirs = unsafe { dladdr(symbol.cast_const(), &mut theirs) };
+    // SAFETY: as above.
+    let found_ours = unsafe { dladdr(anchor, &mut ours) };
+    found_theirs != 0 && found_ours != 0 && theirs.dli_fbase == ours.dli_fbase
+}
+
+/// True when the resolved handle came from `RTLD_NOLOAD`, so its own definitions are
+/// authoritative and the global scope cannot redirect them.
+fn sibling_is_authoritative() -> bool {
+    LIBCRYPTO_HANDLE_STATE.load(Ordering::Acquire) == SIBLING_LOADED
+}
+
+/// The sibling's own definition of `name`, or null when there is no genuine sibling (absent, this
+/// DSO's own definition, an on-demand handle whose answer the global scope does not confirm).
+fn resolve_shared_symbol(name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    let handle = libcrypto_handle();
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
     // SAFETY: `handle` is a live `dlopen` handle and `name` is NUL-terminated.
-    let q = unsafe { dlsym(handle, name.as_ptr()) };
-    q == p
+    let sibling = unsafe { dlsym(handle, name.as_ptr()) };
+    // Same-object detection is the interposition-proof test; the address identity is retained as
+    // a fallback for a toolchain that materialises `local` directly.
+    let local_definition = is_this_object(sibling) || sibling == local;
+    let authoritative = sibling_is_authoritative();
+    // The global answer is consulted only for a non-authoritative, non-local handle; an
+    // authoritative handle must not consult it at all, because that is the interposer's scope.
+    let global = if authoritative || local_definition {
+        ptr::null_mut()
+    } else {
+        // SAFETY: `name` is NUL-terminated.
+        unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) }
+    };
+    shared_definition(authoritative, local_definition, sibling, global)
 }
 
 // ---------------------------------------------------------------------------
@@ -232,8 +340,11 @@ fn verify_foreign_layout(ctx: *mut c_void) -> bool {
         return BRIDGE_LAYOUT.load(Ordering::Acquire) == LAYOUT_TRUSTED;
     }
     let handle = libcrypto_handle();
+    // Only an authoritative (`RTLD_NOLOAD`) handle is the genuine sibling. An on-demand handle may
+    // be a foreign host libcrypto, and calling it with this DSO's `ctx` would read a foreign
+    // object through a layout that is not ours, so it is treated as absent here.
     // SAFETY: when non-null, `handle` is a live `dlopen` handle and the name is NUL-terminated.
-    let get_data = if handle.is_null() {
+    let get_data = if handle.is_null() || !sibling_is_authoritative() {
         ptr::null_mut()
     } else {
         // SAFETY: `handle` is a live `dlopen` handle and the name is NUL-terminated.
@@ -298,13 +409,15 @@ impl LazySymbol {
         }
     }
 
-    /// The address of `name` in the global scope, or null when it is absent, is being resolved
-    /// by a re-entrant caller, or is **not the sibling artifact's own definition**.
+    /// The sibling's own definition of `name`, or null when it is absent, is being resolved by a
+    /// re-entrant caller, or is **not the sibling artifact's own definition**.
     ///
-    /// The last case is the provenance gate: an interposed symbol, or this DSO's own copy, is
-    /// treated exactly like an absent symbol so the caller runs its local body. The verdict is
-    /// computed once, with the resolution, and cached in `state`/`value`; the hot path is the
-    /// same two atomic loads as before.
+    /// The last case is the provenance gate: an interposed symbol, an unconfirmed on-demand
+    /// handle, or this DSO's own copy is treated exactly like an absent symbol so the caller runs
+    /// its local body. With an authoritative `RTLD_NOLOAD` handle the definition comes from the
+    /// sibling itself, so a shim in the global scope cannot flip it. The verdict is computed once,
+    /// with the resolution, and cached in `state`/`value`; the hot path is the same two atomic
+    /// loads as before.
     fn resolve(&self, name: &core::ffi::CStr) -> *mut c_void {
         loop {
             match self.state.load(Ordering::Acquire) {
@@ -321,11 +434,12 @@ impl LazySymbol {
                         )
                         .is_ok()
                     {
-                        // SAFETY: `name` is a NUL-terminated static string.
-                        let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
-                        // Provenance: only the sibling artifact's own definition is admitted.
-                        // Anything else (interposed, local, absent) fails closed to ABSENT.
-                        if p.is_null() || !is_sibling_definition(name, p) {
+                        // Provenance: use the sibling handle's own definition. An authoritative
+                        // (`RTLD_NOLOAD`) handle is not redirected by an interposer in the
+                        // global scope; an on-demand handle must still agree with that scope.
+                        // Anything else (absent, interposed, local) fails closed to ABSENT.
+                        let p = resolve_shared_symbol(name, ptr::null_mut());
+                        if p.is_null() {
                             self.state.store(ABSENT, Ordering::Release);
                             return ptr::null_mut();
                         }
@@ -903,16 +1017,7 @@ static ALLOC_ROUTING: AllocatorRouting = AllocatorRouting::new();
 /// The sibling artifact's own definition of `name`, or null when it is absent, is this DSO's own
 /// definition, or is not the sibling's definition.
 fn sibling_allocator(name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
-    // SAFETY: `name` is a NUL-terminated static string.
-    let p = unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) };
-    if p.is_null() || p == local {
-        return ptr::null_mut();
-    }
-    if is_sibling_definition(name, p) {
-        p
-    } else {
-        ptr::null_mut()
-    }
+    resolve_shared_symbol(name, local)
 }
 
 /// Resolve the allocator triple from the sibling artifact, all-or-nothing.
@@ -1204,15 +1309,18 @@ mod provenance_tests {
     use super::*;
     use core::sync::atomic::AtomicUsize;
 
-    /// The library-test binary links this crate statically: no `libcrypto.so.3` is mapped, so the
-    /// provenance gate must fail closed and every routing helper must answer "no shared owner"
-    /// (NULL), which callers read as "run my local body". This pins the safe failure direction:
-    /// a missing or unexpected artifact can never make the bridge return an unverified pointer.
+    /// The library-test binary links this crate statically: no authoritative `libcrypto.so.3` is
+    /// loaded, so the provenance gate must fail closed and every routing helper must answer "no
+    /// shared owner" (NULL), which callers read as "run my local body". This pins the safe
+    /// failure direction: a missing or unexpected artifact can never make the bridge return an
+    /// unverified pointer. A plain `dlopen` fallback may obtain a non-authoritative handle for a
+    /// host `libcrypto.so.3`; it is admitted only when the global scope confirms it, which it does
+    /// not here, so routing still stays local.
     #[test]
     fn the_bridge_is_inert_without_a_sibling_libcrypto() {
         assert!(
-            libcrypto_handle().is_null(),
-            "the test binary must not have libcrypto.so.3 mapped"
+            !sibling_is_authoritative(),
+            "the test binary must not have an authoritative libcrypto.so.3"
         );
         let local = crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void;
         assert!(shared_crypto_malloc(local).is_null());
@@ -1224,6 +1332,26 @@ mod provenance_tests {
             !bridge_poisoned(),
             "an absent sibling is local-body, not a poison"
         );
+    }
+
+    /// The resolver prefers an authoritative (`RTLD_NOLOAD`) sibling answer even when the global
+    /// scope names a different symbol: that is exactly the `LD_PRELOAD` case, where the shim is
+    /// what `dlsym(RTLD_DEFAULT, …)` returns. A null handle (or a null symbol) must always fall
+    /// back to local routing. No interposer is needed; the decision is a pure function of the
+    /// three addresses.
+    #[test]
+    fn the_sibling_handle_path_is_preferred_over_the_global_scope() {
+        let sibling = 0x10_usize as *mut c_void;
+        let interposed = 0x20_usize as *mut c_void;
+        // Authoritative: the sibling's own answer wins even though the global scope disagrees.
+        assert_eq!(shared_definition(true, false, sibling, interposed), sibling);
+        // On-demand: admitted only when the global scope names the same definition.
+        assert_eq!(shared_definition(false, false, sibling, sibling), sibling);
+        assert!(shared_definition(false, false, sibling, interposed).is_null());
+        // No handle / no symbol / this DSO's own definition: local routing.
+        assert!(shared_definition(true, false, ptr::null_mut(), interposed).is_null());
+        assert!(shared_definition(false, false, ptr::null_mut(), ptr::null_mut()).is_null());
+        assert!(shared_definition(true, true, sibling, interposed).is_null());
     }
 
     /// A triple is usable only as a whole. If any one of `malloc`/`realloc`/`free` fails to

@@ -12,14 +12,14 @@
   ],
   "summary": {
     "total": 94,
-    "DONE": 62,
+    "DONE": 63,
     "IN_PROGRESS": 0,
-    "OPEN": 23,
+    "OPEN": 22,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
   },
-  "current_test_floor": 2814,
+  "current_test_floor": 2817,
   "items": [
     {
       "id": "CI-CALLBACK",
@@ -772,9 +772,10 @@
       "id": "RT-INTERPOSITION-SPLIT",
       "area": "RT",
       "item": "An LD_PRELOAD CRYPTO_* allocator interposer flips the shared allocator and error queue to split, so libssl bypasses the consumer's installed allocator and cross-DSO frees can mismatch",
-      "status": "OPEN",
-      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/INTERPOSITION-WITNESS.md on libcrypto 605ae6c2... / libssl a281a757..., digests re-verified; offsets CRYPTO_malloc 0x3d8f10, CRYPTO_free 0x3d8e30, MALLOC_FN 0x8bb408 (libssl LOCAL) and MALLOC_FN 0x902418 (libcrypto LOCAL). An LD_PRELOAD shim exporting CRYPTO_malloc/CRYPTO_realloc/CRYPTO_free/OPENSSL_cleanse, forwarding via dlsym(RTLD_NEXT,...), made dlsym(RTLD_DEFAULT,CRYPTO_*) != dlsym(libcrypto_handle,CRYPTO_*) (equal=0 for all three); dso_shared::is_sibling_definition therefore fails, allocator().is_shared() is false, and both classes split. Observed: a libssl-LOCAL raise 0x4000162e read only by libssl (libcrypto peek 0); libssl LOCAL CRYPTO_malloc did not fire the libcrypto-installed recorder (0 vs control 1); SSL_CTX_new routed 2327 allocations to the recorder in control vs 48+9 under the shim. Configuration: LD_PRELOAD allocator interposer present while a custom table is installed via CRYPTO_set_mem_functions (jemalloc wrapper or leak checker). Consumer consequence: allocations inside libssl bypass the consumer table (blind spot), and a cross-DSO allocate/free names two tables (invalid free unless the allocator is libc-free-compatible); the error queue also splits. No UB provoked: the recorder delegates to libc. Not fixed in this batch.",
-      "scope": "src/runtime/dso_shared.rs is_sibling_definition/sibling_allocator, src/runtime/mem.rs funnel, and any consumer that LD_PRELOADs an allocator wrapper."
+      "status": "DONE",
+      "evidence": "Witnessed 2026-12-05 in forensics/rt-split/INTERPOSITION-WITNESS.md on libcrypto 605ae6c2... / libssl a281a757..., digests re-verified; offsets CRYPTO_malloc 0x3d8f10, CRYPTO_free 0x3d8e30, MALLOC_FN 0x8bb408 (libssl LOCAL) and MALLOC_FN 0x902418 (libcrypto LOCAL). An LD_PRELOAD shim exporting CRYPTO_malloc/CRYPTO_realloc/CRYPTO_free/OPENSSL_cleanse, forwarding via dlsym(RTLD_NEXT,...), made dlsym(RTLD_DEFAULT,CRYPTO_*) != dlsym(libcrypto_handle,CRYPTO_*) (equal=0 for all three); dso_shared::is_sibling_definition therefore fails, allocator().is_shared() is false, and both classes split. Observed: a libssl-LOCAL raise 0x4000162e read only by libssl (libcrypto peek 0); libssl LOCAL CRYPTO_malloc did not fire the libcrypto-installed recorder (0 vs control 1); SSL_CTX_new routed 2327 allocations to the recorder in control vs 48+9 under the shim. Configuration: LD_PRELOAD allocator interposer present while a custom table is installed via CRYPTO_set_mem_functions (jemalloc wrapper or leak checker). Consumer consequence: allocations inside libssl bypass the consumer table (blind spot), and a cross-DSO allocate/free names two tables (invalid free unless the allocator is libc-free-compatible); the error queue also splits. No UB provoked: the recorder delegates to libc. **FIXED 2026-12-05:** `src/runtime/dso_shared.rs` now obtains the sibling handle by SONAME through `dlopen(libcrypto.so.3, RTLD_LAZY|RTLD_NOLOAD)` (a plain `RTLD_LAZY` handle is a non-authoritative fallback) and takes `dlsym` from that handle; sharing is defined as the handle resolving and the symbol being non-null. A `dladdr` same-object guard (anchored on a private function) keeps libcrypto's own definition local even when its `CRYPTO_malloc` reference is GOT-interposed; the first version without it recursed and hung under the shim. Rebuilt DSOs: libcrypto `47af1d79...`, libssl `4071cace...`; phase-2 ABI courts 11/11. Re-run on the new pair: control and shim both `triple all-sibling=1`; under the shim `c2` libssl LOCAL `CRYPTO_malloc` recorder fired 1 (was 0), `queue shared` 1 (was 0), `SSL_CTX_new` recorder 2327 (was 48+9); shim counters `malloc=10 realloc=0 free=1 cleanse=0 rtl_next_missing=0`. Standalone is detected by the absence of an authoritative handle plus the on-demand identity mismatch, and stays local. Gates: fmt exit 0, clippy `-D warnings` exit 0, **2817 passed / 0 failed / 56 ignored**, `RUSTFLAGS=--cfg ossl_rs_artifact_ssl cargo check --lib` exit 0. Evidence: `forensics/rt-split/INTERPOSITION-WITNESS.md` sections 1-10.",
+      "scope": "src/runtime/dso_shared.rs is_sibling_definition/sibling_allocator, src/runtime/mem.rs funnel, and any consumer that LD_PRELOADs an allocator wrapper.",
+      "next": "none"
     }
   ]
 }
