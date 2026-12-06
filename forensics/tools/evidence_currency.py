@@ -23,9 +23,15 @@ that declared base (``git show <base>:<path>``) and classifies the record:
 ``drifted-at-head``
     Every recorded digest matches at the declared base, but at least one differs
     from the working tree.  Expected whenever ``HEAD`` is not the declared base.
+``base-predates-record``
+    The record did not exist at its declared base: ``git log --diff-filter=A``
+    shows the record was added later, so the declared field is a **pre-work HEAD
+    marker** for that record, not the commit it describes.  Comparing digests at
+    that base is meaningless.  Reported separately and **excluded** from
+    ``inconsistent-at-base`` (and therefore from ``--check``).
 ``inconsistent-at-base``
-    At least one recorded digest does not match at the declared base.  **This is
-    the defect class**, not drift.
+    The record existed at the declared base, but at least one recorded digest
+    does not match there.  **This is the defect class**, not drift.
 ``no-recorded-digests``
     The record declares an identity but carries no ``{path, sha256}`` pair that
     git can check.  Reported, never counted as a pass.
@@ -61,6 +67,10 @@ Exit status
 ``0`` the classification completed; ``--check`` found no ``inconsistent-at-base``.
 ``1`` ``--check`` found at least one ``inconsistent-at-base`` record, or the
 ``--negative-control`` could not detect its perturbation.
+
+``base-predates-record`` never fails ``--check``: a base that predates the
+record cannot be used to verify it, so that outcome is "not applicable", not
+"reproduced" and not "defective".
 ``2`` the tool cannot run (not a git repository, no evidence directory, a
 declared base does not resolve, or git failed).  Fail closed: an unclassifiable
 record is never reported as a pass.
@@ -69,13 +79,16 @@ record is never reported as a pass.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from typing import Any, Iterable, Iterator
 
@@ -132,6 +145,7 @@ class RecordResult:
     identity_field: str
     declared_base: str
     resolved_base: str | None
+    first_added: str | None
     classification: str
     digests_recorded: int
     digests_verified_at_base: int
@@ -146,6 +160,7 @@ class RecordResult:
             "identity_field": self.identity_field,
             "declared_base": self.declared_base,
             "resolved_base": self.resolved_base,
+            "first_added": self.first_added,
             "classification": self.classification,
             "digests_recorded": self.digests_recorded,
             "digests_verified_at_base": self.digests_verified_at_base,
@@ -197,6 +212,36 @@ class Repo:
         if proc.returncode != 0:
             return None
         return proc.stdout.decode().strip()
+
+    def first_added(self, relpath: str) -> str | None:
+        """Return the oldest commit that added ``relpath``, or None."""
+        proc = subprocess.run(
+            ["git", "log", "--diff-filter=A", "--format=%H", "--", relpath],
+            cwd=self.root,
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise ToolError(f"git log for {relpath!r} failed")
+        commits = proc.stdout.decode().split()
+        return commits[-1] if commits else None
+
+    def is_ancestor(self, ancestor: str, descendant: str) -> bool:
+        """True when ``ancestor`` is reachable from ``descendant``."""
+        proc = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+            cwd=self.root,
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return True
+        if proc.returncode == 1:
+            return False
+        raise ToolError(
+            "git merge-base --is-ancestor failed: "
+            + proc.stderr.decode("utf-8", "replace").strip()
+        )
 
     def is_clean(self) -> bool:
         # Untracked files (e.g. the tool itself) are not a working-tree change to
@@ -521,6 +566,24 @@ def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
         if observed != recorded:
             head_mismatch[(relpath, path)] = observed or "missing"
 
+    # The declared base is only a usable identity if the record existed there.
+    # A record added after its base was written under a pre-work HEAD marker;
+    # comparing digests at that base would measure the wrong identity.
+    first_added_by_record: dict[str, str | None] = {}
+    predates_by_record: dict[str, bool] = {}
+    for relpath, _field, resolved, _refs, _checkable, _skipped in per_record_refs:
+        if resolved is None:
+            first_added_by_record[relpath] = None
+            predates_by_record[relpath] = False
+            continue
+        first = repo.first_added(relpath)
+        first_added_by_record[relpath] = first
+        # No add commit means we cannot prove the record postdates the base;
+        # fall through to the digest comparison rather than hiding a defect.
+        predates_by_record[relpath] = (
+            first is not None and not repo.is_ancestor(first, resolved)
+        )
+
     results: list[RecordResult] = []
     for relpath, field, resolved, refs, checkable, skipped in per_record_refs:
         declarations = declarations_by_record[relpath]
@@ -534,6 +597,8 @@ def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
         verified = 0
         if resolved is None:
             classification = "unresolvable-base"
+        elif predates_by_record[relpath]:
+            classification = "base-predates-record"
         elif not refs:
             classification = "no-recorded-digests"
         else:
@@ -577,6 +642,7 @@ def classify(root: str) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
                 identity_field=field,
                 declared_base=chosen_base,
                 resolved_base=resolved,
+                first_added=first_added_by_record.get(relpath),
                 classification=classification,
                 digests_recorded=len(refs),
                 digests_verified_at_base=verified,
@@ -607,6 +673,7 @@ def summarise(results: list[RecordResult]) -> dict[str, int]:
     order = (
         "current-at-base",
         "drifted-at-head",
+        "base-predates-record",
         "inconsistent-at-base",
         "no-recorded-digests",
         "unverifiable",
@@ -631,6 +698,21 @@ def _print_summary(results: list[RecordResult], metadata: dict[str, Any]) -> dic
     producer = metadata["producer_constants"]
     print("producer constants: " + ", ".join(f"{k}={v}" for k, v in producer.items()))
     print("classifications: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+    predates = [r for r in results if r.classification == "base-predates-record"]
+    if predates:
+        print(
+            f"base-predates-record ({len(predates)}): declared base is a pre-work "
+            "HEAD marker for these records (they did not exist there), so they "
+            "are excluded from inconsistent-at-base"
+        )
+        for result in predates[:20]:
+            first = result.first_added[:9] if result.first_added else "unknown"
+            print(
+                f"  {result.path} | base={result.declared_base[:9]} "
+                f"first_added={first}"
+            )
+        if len(predates) > 20:
+            print(f"  ... and {len(predates) - 20} more")
     inconsistent = [r for r in results if r.classification == "inconsistent-at-base"]
     if inconsistent:
         print("first inconsistent-at-base:")
@@ -668,10 +750,15 @@ def _write_receipt(
         "inconsistent_at_base": [
             r.path for r in results if r.classification == "inconsistent-at-base"
         ],
+        "base_predates_record": [
+            r.path for r in results if r.classification == "base-predates-record"
+        ],
         "records": [r.to_json() for r in results],
         "does_not_establish": [
             "that a drifted-at-head record should be re-pinned; drift is expected "
             "when HEAD is not the declared base",
+            "that a base-predates-record record reproduces anywhere; for it the "
+            "declared base is a pre-work marker, so its identity is unverified",
             "which identity the evidence is supposed to describe; the base-vs-"
             "single-identity question is undecided",
         ],
@@ -679,6 +766,92 @@ def _write_receipt(
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2, sort_keys=True)
         handle.write("\n")
+
+
+def _negative_control_identity() -> tuple[bool, str]:
+    """Prove the pre-dates gate does not hide a genuine defect.
+
+    Builds a throwaway git repository whose records declare the same base:
+    one record existed at that base and records a wrong digest (must stay
+    ``inconsistent-at-base`` and fail ``--check``), and one was added after the
+    base (must classify ``base-predates-record`` and pass ``--check``).
+    """
+    wrong = hashlib.sha256(b"not the base content").hexdigest()
+
+    def git(cwd: str, *args: str) -> str:
+        proc = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, check=False
+        )
+        if proc.returncode != 0:
+            raise ToolError(
+                f"negative control git {args[0]} failed: "
+                + proc.stderr.decode("utf-8", "replace").strip()
+            )
+        return proc.stdout.decode().strip()
+
+    with tempfile.TemporaryDirectory(prefix="evidence-currency-nc-") as tmp:
+        os.makedirs(os.path.join(tmp, "evidence", "demo"), exist_ok=True)
+        with open(os.path.join(tmp, "data.txt"), "wb") as handle:
+            handle.write(b"original\n")
+        # Commit A: data.txt plus a record that already exists at this base.  A
+        # placeholder base is filled in by commit B, after A's hash is known.
+        placeholder = {
+            "sourceIdentity": {"baseCommit": "0" * 40},
+            "files": [{"path": "data.txt", "sha256": wrong}],
+        }
+        with open(os.path.join(tmp, "evidence", "demo", "record.json"), "w") as handle:
+            json.dump(placeholder, handle)
+        git(tmp, "init", "-q")
+        git(tmp, "config", "user.email", "negative-control@example.invalid")
+        git(tmp, "config", "user.name", "negative control")
+        git(tmp, "add", "-A")
+        git(tmp, "commit", "-q", "-m", "base")
+        base = git(tmp, "rev-parse", "HEAD")
+
+        def write_record(name: str, declared: str) -> None:
+            with open(os.path.join(tmp, "evidence", "demo", name), "w") as handle:
+                json.dump(
+                    {
+                        "sourceIdentity": {"baseCommit": declared},
+                        "files": [{"path": "data.txt", "sha256": wrong}],
+                    },
+                    handle,
+                )
+
+        # Commit B: bind record.json to A, and add late.json after A.
+        write_record("record.json", base)
+        write_record("late.json", base)
+        git(tmp, "add", "-A")
+        git(tmp, "commit", "-q", "-m", "records")
+        with contextlib.redirect_stdout(io.StringIO()):
+            _repo, results, _meta = classify(tmp)
+            counts_b = summarise(results)
+            check_b = main(["--root", tmp, "--check"])
+        ok_b = (
+            counts_b.get("inconsistent-at-base") == 1
+            and counts_b.get("base-predates-record") == 1
+            and check_b == 1
+        )
+
+        # Commit C: drop the genuine defect; only the predates record remains.
+        git(tmp, "rm", "-q", "evidence/demo/record.json")
+        git(tmp, "commit", "-q", "-m", "drop the defective record")
+        with contextlib.redirect_stdout(io.StringIO()):
+            _repo, results, _meta = classify(tmp)
+            counts_c = summarise(results)
+            check_c = main(["--root", tmp, "--check"])
+        ok_c = (
+            counts_c.get("inconsistent-at-base") == 0
+            and counts_c.get("base-predates-record") == 1
+            and check_c == 0
+        )
+
+    detail = (
+        "identity control: existed-at-base defect -> inconsistent-at-base, "
+        f"--check {check_b}; post-base record -> base-predates-record, "
+        f"--check {check_c}"
+    )
+    return ok_b and ok_c, detail
 
 
 def negative_control(root: str) -> int:
@@ -752,8 +925,14 @@ def negative_control(root: str) -> int:
     print(f"negative control: classification={classification}")
     print(f"negative control: check_would_fail={detected}")
     if detected:
-        print("NEGATIVE-CONTROL: PASS")
-        return 0
+        identity_ok, detail = _negative_control_identity()
+        print(f"negative control: {detail}")
+        print(f"negative control: identity_check_ok={identity_ok}")
+        if identity_ok:
+            print("NEGATIVE-CONTROL: PASS")
+            return 0
+        print("NEGATIVE-CONTROL: FAIL (identity control did not hold)")
+        return 1
     print("NEGATIVE-CONTROL: FAIL (perturbation not detected)")
     return 1
 
@@ -762,7 +941,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=None, help="repository root (default: cwd)")
     parser.add_argument("--check", action="store_true",
-                        help="exit 1 only if a record is inconsistent-at-base")
+                        help="exit 1 only if a record that existed at its base "
+                             "fails to reproduce (inconsistent-at-base)")
     parser.add_argument("--list", action="store_true",
                         help="list every record with identity and classification")
     parser.add_argument("--receipt", metavar="PATH",

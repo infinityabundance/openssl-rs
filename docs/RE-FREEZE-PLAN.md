@@ -670,3 +670,50 @@ drifted-at-head, **29** inconsistent-at-base, **32** no-recorded-digests and
 created by this session's own early regenerations, so the item is not
 blame-free. Tracked as `EVIDENCE-REBASE-DECISION` in `docs/TODO-LEDGER.json`;
 the affected per-module sections above carry a cross-reference.
+
+## Executed base-reproduction experiment — 2026-12-06
+
+The identity question was tested rather than argued: each producer was run in a
+git worktree checked out at its record's **declared base commit**, and the
+result compared with the record. This changes the option analysis.
+
+| record | result at its declared base |
+|---|---|
+| `a15` | neither the record nor its producer exists at the base; the base predates the whole work |
+| `a17` | same: record and producer absent at the base |
+| `b8` | same: record and producer absent at the base |
+| `a19` | runs at its base but does **not** reproduce; it also hardcodes a third commit, `ed2143d5a` |
+| `a22` | unknown: its producer invokes `cc`, so the experiment could not be concluded |
+
+For `a15`/`a17`/`b8` the declared `baseCommit` is therefore a **pre-work HEAD
+marker**, not the identity the record describes: there is nothing at that
+commit to reproduce, and comparing digests there measures the wrong identity.
+`a19` is a genuine identity defect — a record that exists at its base but does
+not reproduce, under a hardcoded third commit. `a22` remains unknown because
+its producer compiles.
+
+**Consequence for the options.** Option B as written — "verify at the declared
+base" — is **not viable**: for `a15`/`a17`/`b8` there is no record at the base
+to verify, so a harness that compares there reports a defect that does not
+exist. The viable options are:
+
+- **A — re-base onto one identity.** Re-earn each record at the identity it is
+  re-based to.
+- **C — verify at the record's own introducing commit.** Use the commit from
+  `git log --diff-filter=A --format=%H -- <record path>`, and rename/document
+  `baseCommit` so it states what it means (a pre-work marker) rather than
+  implying the record was written there.
+
+`forensics/tools/evidence_currency.py` now applies the same distinction: a
+record that did not exist at its declared base is `base-predates-record`,
+reported separately and excluded from `inconsistent-at-base` (and from
+`--check`). At this HEAD that is **2** current-at-base, **3** drifted-at-head,
+**63** base-predates-record, **5** inconsistent-at-base, **1**
+no-recorded-digests, **0** unverifiable (`--check` exit 1). Of the previous 29
+`inconsistent-at-base`, 24 moved to `base-predates-record`; the 5 that remain
+are `evidence/a16/INVENTORY.json`, `evidence/a19/EVENTS.json` and
+`evidence/a22/{CONTROLS,EXPERIMENTS,RESULTS}.json`. A negative control builds a
+throwaway repository in which one record existed at its base with a wrong
+digest and one was added later: the first still classifies
+`inconsistent-at-base` and still fails `--check`, the second classifies
+`base-predates-record` and does not.
