@@ -66,11 +66,16 @@ use crate::crypto_abi::{
     EVP_KDF_CTX_free, EVP_KDF_CTX_new, EVP_KDF_derive, EVP_KDF_fetch, EVP_KDF_free,
     OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OSSL_PARAM_construct_utf8_string,
 };
+use crate::crypto_abi::{
+    EVP_MAC_CTX_free, EVP_MAC_CTX_new, EVP_MAC_fetch, EVP_MAC_final, EVP_MAC_free, EVP_MAC_init,
+    EVP_MAC_update,
+};
 use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
 use crate::crypto_abi::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
 use crate::crypto_abi::{EVP_sha256, EVP_sha384};
 use crate::evp_leaf::EvpPkey;
 use crate::evp_leaf::{EvpMd, OsslParam};
+#[cfg(test)]
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -236,6 +241,82 @@ fn hkdf_digest_name(md: *const EvpMd) -> Option<&'static core::ffi::CStr> {
     } else {
         None
     }
+}
+
+/// One-shot `HMAC` through the provider `EVP_MAC` `"HMAC"` implementation.
+///
+/// The finished/binder sites (`COMPUTE-ROUTING-PLAN.md` sites 8–9) compute
+/// `HMAC(key = finished_key, data = transcript_hash)`; `md` selects the digest.
+/// The provider copies the key into its own context and cleanses that copy with
+/// `CRYPTO_clear_free` on free (`provider/mac.rs` `hmac_free`), so routing adds
+/// no uncleansed key storage; the caller's `SecretArray` is still cleansed. The
+/// fetched method and the context are freed on every path.
+///
+/// # Safety
+/// `md` is live; `out` does not overlap `key` or `data`.
+unsafe fn evp_hmac(md: *const EvpMd, key: &[u8], data: &[u8], out: &mut [u8]) -> c_int {
+    // SAFETY: `md` is live per this function's contract.
+    let sz = unsafe { EVP_MD_get_size(md) };
+    if sz <= 0 {
+        return 0;
+    }
+    let hash_len = sz as usize;
+    if hash_len > HASH_MAX || out.len() < hash_len {
+        return 0;
+    }
+    let Some(name) = hkdf_digest_name(md) else {
+        return 0;
+    };
+    // The direct `HMAC` writes exactly `hash_len` bytes; ask the provider for that.
+    let out = &mut out[..hash_len];
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let mac = unsafe { EVP_MAC_fetch(ptr::null_mut(), c"HMAC".as_ptr(), ptr::null()) };
+    if mac.is_null() {
+        return 0;
+    }
+    // SAFETY: `mac` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_MAC_CTX_new(mac) };
+    if ctx.is_null() {
+        // SAFETY: `mac` is owned here and not freed again.
+        unsafe { EVP_MAC_free(mac) };
+        return 0;
+    }
+    let mut params: [OsslParam; 2] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name` is a static NUL-terminated string; `key`/`data` stay live across the calls
+    // below; the constructor only writes a descriptor.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+    }
+    let mut outl: usize = 0;
+    // SAFETY: `ctx` is live; `key`/`data` are the caller's slices; `params` is an
+    // `OSSL_PARAM_END`-terminated array of live descriptors; `out` is writable for `out.len()`.
+    let r = unsafe {
+        let mut r = EVP_MAC_init(ctx, key.as_ptr(), key.len(), params.as_ptr());
+        if r > 0 && !data.is_empty() {
+            r = EVP_MAC_update(ctx, data.as_ptr(), data.len());
+        }
+        if r > 0 {
+            r = EVP_MAC_final(ctx, out.as_mut_ptr(), &mut outl, out.len());
+        }
+        r
+    };
+    // SAFETY: `ctx` and `mac` are owned here and not freed again.
+    unsafe {
+        EVP_MAC_CTX_free(ctx);
+        EVP_MAC_free(mac);
+    }
+    if r <= 0 {
+        return 0;
+    }
+    // HMAC's output is exactly the digest size; anything else would be a truncated or
+    // over-long MAC and is refused rather than reported as success.
+    c_int::from(outl == hash_len)
 }
 
 /// `int HKDF_Extract(...)` — `hkdf.c:1044-1057`: `PRK = HMAC-Hash(salt, IKM)`.
@@ -1249,21 +1330,20 @@ pub(crate) unsafe fn tls13_psk_do_binder(
     if !ok {
         return 0;
     }
-    // `binder = HMAC(finishedkey, hash)` (`extensions.c:1610-1627`). `binder.len() == hashsize`
-    // was established above, so the HMAC output cannot leave the caller's slice.
-    // SAFETY: `md`/`finishedkey`/`th` are live for the hash length; `binder` is writable for it.
-    let ret = unsafe {
-        HMAC(
+    // `binder = HMAC(finishedkey, hash)` (`extensions.c:1610-1627`), routed through the
+    // provider `EVP_MAC` `"HMAC"`. `binder.len() == hashsize` was established above, so the
+    // MAC cannot leave the caller's slice.
+    // SAFETY: `md` is live; `finishedkey`/`th` are live for `hashsize`; `binder` is disjoint
+    // from both and writable for `hashsize`.
+    if unsafe {
+        evp_hmac(
             md,
-            finishedkey.as_ptr().cast(),
-            hashsize as c_int,
-            th.as_ptr(),
-            hashsize,
-            binder.as_mut_ptr(),
-            ptr::null_mut(),
+            &finishedkey.as_slice()[..hashsize],
+            &th.as_slice()[..hashsize],
+            binder,
         )
-    };
-    if ret.is_null() {
+    } == 0
+    {
         return 0;
     }
     if !sign {
@@ -1392,26 +1472,21 @@ pub(crate) unsafe fn tls13_finished_mac(s: *mut Ssl, secret: &[u8], out: &mut [u
         if transcript_hash(s, hash.as_mut_ptr(), ptr::null_mut()) == 0 {
             return 0;
         }
-        let mut l: c_uint = 0;
-        // SAFETY: `md` is live; `finsecret`/`hash` are the digest-sized prefixes; `out` is writable
-        // for at least `hash_len` bytes (checked above).
-        let r = HMAC(
+        // `verify_data = HMAC(finishedkey, transcript_hash)`, routed through the provider
+        // `EVP_MAC` `"HMAC"`; `evp_hmac` writes exactly `hash_len` bytes and refuses any other
+        // length. The direct call's output length was `l`, always `hash_len`.
+        // SAFETY: `md` is live; `finsecret`/`hash` are live for `hash_len`; `out` is writable
+        // for at least `hash_len` bytes (checked above) and disjoint from both.
+        if evp_hmac(
             md,
-            finsecret.as_ptr().cast(),
-            hash_len as c_int,
-            hash.as_ptr(),
-            hash_len,
-            out.as_mut_ptr().cast(),
-            &mut l,
-        );
-        if r.is_null() {
+            &finsecret.as_slice()[..hash_len],
+            &hash.as_slice()[..hash_len],
+            out,
+        ) == 0
+        {
             return 0;
         }
-        let n = l as usize;
-        if n > out.len() {
-            return 0;
-        }
-        n
+        hash_len
     }
 }
 
@@ -2610,6 +2685,58 @@ mod tests {
             let rw = unsafe { hkdf_expand_label_local(md, &secret, b"derived", &hash, &mut want) };
             assert_eq!((rg, rw), (1, 1), "derive-secret success");
             assert_eq!(got, want, "derive-secret parity");
+        }
+    }
+
+    /// The provider `EVP_MAC` `"HMAC"` path used for Finished verify_data and the PSK
+    /// binder must be byte-identical to the direct `HMAC` reference for both SHA-256 and
+    /// SHA-384. The key is the digest-sized finished/binder key and the data is the
+    /// transcript hash (tested across several transcript lengths).
+    #[test]
+    fn provider_hmac_matches_the_direct_reference() {
+        let (sha256, sha384) = (EVP_sha256(), EVP_sha384());
+        for (md, hash_len) in [(sha256, 32usize), (sha384, 48usize)] {
+            let key = vec![0x9cu8; hash_len];
+            for data_len in [
+                0usize,
+                1,
+                hash_len - 1,
+                hash_len,
+                hash_len + 1,
+                4 * hash_len,
+            ] {
+                let data = vec![0x3cu8; data_len];
+                let mut got = vec![0u8; hash_len];
+                let mut want = vec![0u8; hash_len];
+                // SAFETY: `md` is a live method table; the buffers are this frame's slices.
+                let rg = unsafe { evp_hmac(md, &key, &data, &mut got) };
+                let mut l: c_uint = 0;
+                // SAFETY: `md` is live; key/data/want are this frame's slices.
+                let rw = unsafe {
+                    HMAC(
+                        md,
+                        key.as_ptr().cast(),
+                        key.len() as c_int,
+                        data.as_ptr(),
+                        data.len(),
+                        want.as_mut_ptr().cast(),
+                        &mut l,
+                    )
+                };
+                assert!(
+                    !rw.is_null(),
+                    "direct HMAC succeeded (hash_len {hash_len}, data {data_len})"
+                );
+                assert_eq!(l as usize, hash_len, "direct output length");
+                assert_eq!(
+                    rg, 1,
+                    "provider HMAC succeeded (hash_len {hash_len}, data {data_len})"
+                );
+                assert_eq!(
+                    got, want,
+                    "HMAC parity (hash_len {hash_len}, data {data_len})"
+                );
+            }
         }
     }
 
