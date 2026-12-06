@@ -257,6 +257,9 @@ Its current failure is `digestMismatch: 5` against A15, so A15 must land first.
 `check|rules|self-test` — no writer. Re-pinning the reference is a judgment about
 which workload definition the register admits.
 
+> **Re-pinning is blocked on `PERF-WORKLOAD-TIMED-OPS-DECLARATION`** — see
+> "Timed-operation declaration before any re-pin" below.
+
 ### `performance_classification` — D (2)
 | test | class |
 |---|---|
@@ -264,6 +267,40 @@ which workload definition the register admits.
 | `test_the_committed_records_pass_the_cli` | D |
 
 Same shape (`PF_REFERENCE_DIGEST_MISMATCH`), same absence of a writer.
+
+> **Re-pinning is blocked on `PERF-WORKLOAD-TIMED-OPS-DECLARATION`** — see the
+> subsection immediately below.
+
+### Timed-operation declaration before any re-pin — `PERF-WORKLOAD-TIMED-OPS-DECLARATION`
+
+Verified 2026-12-06 against `courts/performance-frontier/pfp5/bench_pfp5.c`: 8
+of 9 registry workloads match the harness timed region (`mx_step` L391-395
+`BN_mod_exp_mont_consttime`; `dh_step` L468-471 `DH_compute_key`; `rsa_step`
+L771-775 `RSA_private_encrypt`). `ecdsa256` declares `["ECDSA_do_sign"]`, but
+`ec_step` L927-935 also calls `api.ECDSA_SIG_free(s)` at L933, an exported
+symbol loaded at L225; the registry's rule is "exported operations whose calls
+are inside the timed region". PFP-11 declares
+`["ECDSA_do_sign", "ECDSA_do_verify"]` from `phase2-three-arm`
+(`bench_p256.c:104-121`), while `bench_pfp5.c` verifies nothing inside the timed
+region (`ECDSA_do_verify` appears only at L1031/L1137).
+
+Two honest resolutions: correct the registry to the harness's actual timed
+region, or document result disposal as a deliberate, explicit exclusion. Which
+is right is a measurement-semantics decision, not a mechanical edit.
+
+The five reference pins must not be advanced until the declaration is settled
+(all currently `1d33143a…`; the file is `2b933c3f…`):
+
+- `evidence/performance-frontier/admission/ARMS.json` → `producer.inputs[5].sha256`
+- `evidence/performance-frontier/claims/PFP-0.claim.json` → `producer.inputs[3].sha256`
+- `evidence/performance-frontier/claims/PFP-0-refreeze-2e9c4c5cf.claim.json` → `producer.inputs[3].sha256`
+- `evidence/performance-frontier/claims/PFP-1.claim.json` → `producer.inputs[3].sha256`
+- `evidence/performance-frontier/claims/PFP-2.claim.json` → `producer.inputs[7].sha256`
+
+Never replace `ARMS.json` `arms[6].measurement.identity.population` or
+`arms[6].measurement.population.digest`: they are PFP-5's measurement-time
+identity. Correcting the registry changes its digest again, so any pins must be
+generated from the final file.
 
 ### `protocol_audit` — A (2) + D (1)
 | test | class |

@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-06. Integration head: `staging` @ `52b1a2530`. Summary (counted from the JSON, not by hand): **DONE 76 / OPEN 30 / CLOSED 4 / NOT_RUN 3 / BLOCKED 3** (116 items)
+Last updated: 2026-12-06. Integration head: `staging` @ `52b1a2530`. Summary (counted from the JSON, not by hand): **DONE 76 / OPEN 31 / CLOSED 4 / NOT_RUN 3 / BLOCKED 3** (117 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -172,6 +172,12 @@ below are the gate at each item's own commit, not the current floor.
 | ACC-52 | §52 frontier criteria | NOT_DEMONSTRATED (0) |
 | RECEIPT | Assumption-aware receipt template | DONE |
 | POLICY-DESIGN | Provider policy design | DONE (implementation OPEN) |
+
+## J. Performance frontier
+
+| ID | Item | Status | Evidence / blocker | Next action |
+|---|---|---|---|---|
+| PERF-WORKLOAD-TIMED-OPS-DECLARATION | PFP `timed_operations` declaration: `ecdsa256` omits the timed `ECDSA_SIG_free` call; five reference pins contingent | OPEN | Verified 2026-12-06 against `courts/performance-frontier/pfp5/bench_pfp5.c`: **8 of 9** workloads agree with the harness timed region (`mx_step` L391-395 `BN_mod_exp_mont_consttime`; `dh_step` L468-471 `DH_compute_key`; `rsa_step` L771-775 `RSA_private_encrypt`). `ecdsa256` declares `["ECDSA_do_sign"]`, but `ec_step` L927-935 calls `ECDSA_do_sign` (L929) **and** `api.ECDSA_SIG_free(s)` (L933), loaded as an exported symbol (L225), so the declaration is incomplete under the registry's own rule. PFP-11 declares `["ECDSA_do_sign","ECDSA_do_verify"]` from `phase2-three-arm` (`bench_p256.c:104-121`), yet `bench_pfp5.c` verifies nothing inside the timed region (`ECDSA_do_verify` only at L1031/L1137). Two honest resolutions: correct the registry to the actual timed region, or document result disposal as a deliberate exclusion — a measurement-semantics decision, not a mechanical edit. | Do not advance the five stale pins until settled: `ARMS.json` `producer.inputs[5].sha256`; `PFP-0.claim.json` `producer.inputs[3].sha256`; `PFP-0-refreeze-2e9c4c5cf.claim.json` `producer.inputs[3].sha256`; `PFP-1.claim.json` `producer.inputs[3].sha256`; `PFP-2.claim.json` `producer.inputs[7].sha256` (now `1d33143a…`; file is `2b933c3f…`). Never replace `ARMS.json` `arms[6].measurement.identity.population` / `arms[6].measurement.population.digest` (PFP-5's measurement-time identity). Re-pin only from the final file. See `docs/RE-FREEZE-PLAN.md`, “Timed-operation declaration before any re-pin” (under the performance items). |
 
 ## Update 2026-12-04 — the length-word taint and the control that failed
 
