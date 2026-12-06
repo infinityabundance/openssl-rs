@@ -26,11 +26,21 @@ artifacts, calls it on the panic path; libcrypto owns the counter in `ffi`, so
 the SSL artifact records a caught panic in libcrypto's one counter rather than
 defining a second copy. See `ARCHIVE-SPLIT-BREAKDOWN-2.md` (2026-12-06).
 
+`openssl_rs_err_set_error` (defined in `runtime::err`) and
+`openssl_rs_evp_pkey_q_keygen` (defined in `evp::pkey`) are the crate's own
+entry points, not authority names. Both are declared as foreign calls in
+`crate::crypto_abi` and called from `src/ssl/`, so both must be exported or the
+linker makes them LOCAL and the two-DSO link leaves libssl unresolved. They were
+found LOCAL by `readelf` on 2026-12-06; `internal_export_check.py` is the gate
+that makes that omission detectable without a manual `readelf` audit.
+
 SPDX-License-Identifier: Apache-2.0
 """
 
 INTERNAL_EXPORTS = {
     "libcrypto": (
+        "openssl_rs_err_set_error",
+        "openssl_rs_evp_pkey_q_keygen",
         "openssl_rs_ffi_panic_recorded",
         "openssl_rs_thread_local_get_ex",
         "openssl_rs_thread_local_set_ex",

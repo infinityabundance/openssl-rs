@@ -2,8 +2,9 @@
 # Export map for libcrypto.so.3, derived from the built authority DSO.
 #
 # Every symbol the authority actually exports, bound to the same ELF
-# version node. Nothing is added and nothing is dropped: the ABI-SYMBOL
-# court compares this script's effect against the authority exactly.
+# version node. The ABI-SYMBOL court compares this script's effect
+# against the authority exactly, plus the declared project-internal
+# cross-DSO symbols in forensics/tools/internal_exports.py.
 
 OPENSSL_3.0.0 {
     global:
@@ -5939,6 +5940,17 @@ OPENSSL_3.6.0 {
         X509_CRL_get0_tbs_sigalg;
         X509_STORE_CTX_set_ocsp_resp;
         i2d_PKCS8PrivateKey;
+};
+
+OPENSSL_RS_INTERNAL_1.0 {
+    global:
+        openssl_rs_err_set_error;
+        openssl_rs_evp_pkey_q_keygen;
+        openssl_rs_ffi_panic_recorded;
+        openssl_rs_thread_event_key;
+        openssl_rs_thread_event_register;
+        openssl_rs_thread_local_get_ex;
+        openssl_rs_thread_local_set_ex;
     local: *;
 };
 

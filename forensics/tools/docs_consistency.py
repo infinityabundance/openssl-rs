@@ -140,6 +140,17 @@ CBOM_GRAPH = "docs/CAMPAIGN-B/assumptions.json"
 SOURCE_BIND_CHECK = "campaign-b-source-bind"
 SOURCE_BINDER = "forensics/tools/graph_source_bind.py"
 
+# A crate-internal symbol defined in one artifact and called from the other must
+# be listed in `internal_exports.INTERNAL_EXPORTS`, or the generated version
+# script's `local: *` makes it LOCAL and the two-DSO link leaves the caller
+# unresolved. ABI-SYMBOL cannot catch the omission: a LOCAL symbol is absent from
+# the candidate's dynamic table, so it is in neither the expected nor the extra
+# set. The static check (forensics/tools/internal_export_check.py) needs no build
+# and is run here as a subprocess, fail-closed; a missing atlas input is reported
+# as NOT_RUN rather than passed.
+INTERNAL_EXPORT_CHECK = "internal-export-seam"
+INTERNAL_EXPORT_CHECKER = "forensics/tools/internal_export_check.py"
+
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -636,6 +647,42 @@ def self_test() -> int:
     return 0
 
 
+def internal_export_seam() -> list[str]:
+    """Run the cross-DSO internal-export check, fail closed on any refusal.
+
+    Implementation lives in `forensics/tools/internal_export_check.py`; this
+    function only wires it in. A missing checker, a failure to start the
+    subprocess, or a nonzero exit are each a finding. Exit 2 means the static
+    inputs (the authority atlas) are missing, so the check could not run: that
+    is reported as `NOT_RUN` and is still a refusal, never a silent pass.
+    """
+    checker = REPO_ROOT / INTERNAL_EXPORT_CHECKER
+    if not checker.is_file():
+        return [f"{INTERNAL_EXPORT_CHECKER}: the checker is missing, so a "
+                "cross-DSO symbol omitted from the internal export node cannot be "
+                "detected"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(checker), "--static-only"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{INTERNAL_EXPORT_CHECKER}: the checker could not be started: {exc}"]
+    if completed.returncode != 0:
+        detail = (completed.stdout + completed.stderr).strip()
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        if completed.returncode == 2:
+            return [f"{INTERNAL_EXPORT_CHECK}: NOT_RUN: {summary}"]
+        return [f"{INTERNAL_EXPORT_CHECKER} exited {completed.returncode}; a "
+                f"cross-DSO symbol is missing from the internal export node or a "
+                f"declared export is invalid: {summary}"]
+    return []
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true",
@@ -664,6 +711,8 @@ def main(argv: list[str]) -> int:
               f"    expect from {CBOM_CHECKER} (run as a subprocess)")
         print(f"{CAMPAIGN_B_GRAPH}: {SOURCE_BIND_CHECK}\n"
               f"    expect from {SOURCE_BINDER} (run as a subprocess)")
+        print(f"forensics/tools/internal_exports.py: {INTERNAL_EXPORT_CHECK}\n"
+              f"    expect from {INTERNAL_EXPORT_CHECKER} (run as a subprocess)")
         return 0
 
     problems: list[str] = []
@@ -797,6 +846,16 @@ def main(argv: list[str]) -> int:
               "existing file and a present symbol. Fix the binding or the graph; "
               "do not bypass this check.")
 
+    internal_export_problems = internal_export_seam()
+    if internal_export_problems:
+        print(f"[docs-consistency] FAIL: {len(internal_export_problems)} "
+              f"{INTERNAL_EXPORT_CHECK} problem(s)")
+        for line in internal_export_problems:
+            print(f"  STALE: {line}")
+        print("  Every symbol a module of one artifact calls from the other must be "
+              "in forensics/tools/internal_exports.py, or the linker makes it LOCAL. "
+              "Add it and regenerate the version script; do not bypass this check.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -816,13 +875,15 @@ def main(argv: list[str]) -> int:
               "than imply an enforcement that does not exist.")
 
     if (problems or constitution or kernel_problems or release_problems
-            or campaign_b_problems or cbom_problems or source_bind_problems):
+            or campaign_b_problems or cbom_problems or source_bind_problems
+            or internal_export_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
           f"their generated sources; the earned-trust constitution, the kernel "
           f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check, "
-          f"the {CBOM_CHECK} check and the {SOURCE_BIND_CHECK} check are wired")
+          f"the {CBOM_CHECK} check, the {SOURCE_BIND_CHECK} check and the "
+          f"{INTERNAL_EXPORT_CHECK} check are wired")
     return 0
 
 
