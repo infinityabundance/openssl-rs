@@ -178,3 +178,111 @@ their exit status is machine-readable. A witness verdict remains a
 **runtime-state observation** for one exact artifact pair — it is not a safety
 result, not a `SAFETY_DISCHARGED` judgement, and not evidence that the `NOT_RUN`
 LOCAL-offset assertions would pass if the symbols were present.
+
+---
+
+## Addendum 2026-12-06 (2) — assertion-class analysis: the limitation is inherent, not a gap
+
+This answers `SPLIT-EVIDENCE-REBIND-OWNERSHIP`. It is a **source classification**
+of the seven witnesses (`witness-sym.h` + the `.c` programs at HEAD `2f3fd3f05`),
+read against the already-recorded split-pair re-run above. Nothing was executed
+for this section; the counts below are `witness_check` *sites* in source, not
+observations.
+
+### Assertion classes
+
+Each `witness_check` site is one assertion. Four mechanisms are distinguished:
+
+- **SI** — symbol-identity: two pointers obtained by `dlsym` from the two handles
+  (or the same handle twice) are compared. Works on any pair.
+- **BEH** — behavioural: a function is called and its effect/return is observed.
+  Works on any pair.
+- **BEH†** — behavioural, but only reachable because a function pointer or
+  address was first obtained by **offset-dereference against libssl**; on the
+  split pair that setup is `N/A`, so the assertion is `NOT_RUN`.
+- **OD** — offset-dereference: an address is formed from a symbol's `st_value`
+  in a specific DSO (and a field/static/GOT slot there is read). Split into
+  `OD(c)` when the target is libcrypto (still defined, so applicable) and
+  `OD(s)` when the target is the split libssl (undefined by construction).
+- **OW** — ownership/`readelf`: `witness_lookup` reports whether the symbol is
+  defined in a DSO. The witnesses *branch* on this (printing `N/A by
+  construction`) but never wrap it in a `witness_check`; it is an observation,
+  not a counted assertion.
+
+| witness | SI | BEH | BEH† | OD(c) | OD(s) | checks |
+|---|---:|---:|---:|---:|---:|---:|
+| runtime | 3 | 3 | 4 | 0 | 0 | 10 |
+| allocator | 4 | 2 | 5 | 1 | 2 | 14 |
+| obj | 3 | 3 | 1 | 0 | 0 | 7 |
+| rng | 4 | 3 | 5 | 0 | 0 | 12 |
+| provider | 3 | 3 | 2 | 1 | 0 | 9 |
+| init-thread | 0 | 5 | 3 | 3 | 1 | 12 |
+| interposition | 0 | 5 | 2 | 2 | 0 | 9 |
+| **total** | **17** | **24** | **22** | **7** | **3** | **73** |
+
+On the split pair the 22 `BEH†` and 3 `OD(s)` assertions are the posted `N/A`
+lines. The 7 `OD(c)` assertions still execute: they target libcrypto, which the
+split pair shares in full. In particular the provider store accessor
+(`provider18get_provider_store`, `provider-witness.c:168`) and the allocator
+`FREE_FN` slot (`allocator-witness.c:322`) are read at a libcrypto `st_value`
+and assert successfully on the split pair.
+
+### Per state class: can the proof stand on SI + BEH + OW alone?
+
+| state class | surviving evidence on the split pair | proof lost if OD is forbidden? |
+|---|---|---|
+| error queue | SI: `ERR_new` and `ERR_get_state` resolve to one address through both handles (`runtime-witness.c:181–185`). BEH: `SSL_new(NULL)==NULL` and the raise it performs is visible via libcrypto's `ERR_peek_error` (`:243–244`). OW: 0 `ERR_*` definitions in libssl. | No. The four-value cross-copy read (`:238–241`) is lost, but that only re-observes the one queue from the other side. |
+| allocator | SI: `CRYPTO_malloc/realloc/free` and `OPENSSL_cleanse` identical through both handles (`allocator-witness.c:255–257`). BEH: `get_mem_functions` reports non-NULL (`:265`), `set_mem_functions` returns 1 (`:300`), and the recorder fires through libssl's `SSL_CTX_new` (`interposition-probe.c:316`). OW: 0 allocator definitions in libssl. | No. The libssl-LOCAL funnel counters and LOCAL cross-free (`allocator-witness.c:333–344,364`) are lost; they have no subject because libssl defines no funnel. |
+| OBJ/NID | SI: `OBJ_create`/`OBJ_txt2nid` identical through both handles (`obj-witness.c:137–138`). BEH: an OID created through libcrypto is resolved by libcrypto; built-in and short-name lookups succeed (`:198–200`). OW: 0 `OBJ_*` definitions in libssl. | No. `s_created`'s cross-copy lookup (`:202`) is lost; it tests a second NID table that readelf says is absent. |
+| RNG | SI: `RAND_get0_{primary,public,private}` identical through both handles (`rng-witness.c:166–168`). BEH: the three contexts are non-NULL (`:180`), `RAND_bytes/status/seed` succeed (`:255,235–236`). OW: 0 `RAND_*` definitions in libssl. | No. `sp==cp` object identity (`:214`) is lost; it compares against a libssl DRBG that readelf says does not exist. |
+| provider store | SI: `OSSL_PROVIDER_{available,load}` identical through both handles (`provider-witness.c:166–167`). BEH: load/available/unload through libcrypto succeed and are ordered (`:197`). OW: 0 provider definitions in libssl. | No. `cs==ss` (`:251–252`) is lost; and `have_c_store` (`:168`) is an applicable OD(c) assertion that survives anyway. |
+| thread events | BEH: `OPENSSL_init_crypto` and `ASYNC_init_thread` return 1 and re-init is idempotent (`init-thread-witness.c:210,342`). OW: 0 `thread_events*` statics in libssl; libssl imports `CRYPTO_THREAD_lock_new`. OD(c): the three libcrypto static reads (`:212,272,311`) still execute. | Ownership: no. The split holds one registration site, proven by readelf. Caveat: the *count* of registrations is only directly read from libcrypto statics, so without OD the claim weakens from "registered once" to "one site, and it initialises". |
+| init | BEH: init/re-init return 1, `OPENSSL_init_ssl` returns 1, post-cleanup reuse returns 0 (`init-thread-witness.c:210,228,270,273`). OW: libssl defines no init body and imports `openssl_rs_init_crypto@OPENSSL_RS_INTERNAL_1.0`. | No. The libssl LOCAL-init scenarios (`:246,293,352`) are lost; they exercise a body readelf says libssl does not carry. |
+
+### Verdict: **inherent** (all seven classes)
+
+The distinction the item asks for is whether the artifact *cannot support* the
+assertion or whether the assertion is merely *redundant*. On this pair both hold,
+and the first is decisive:
+
+1. **Cannot support.** The archive gate records 0 definitions of `SHA256`,
+   `OBJ_create` and `ERR_new` in the split libssl; the re-run lists every probed
+   LOCAL symbol as `undefined`/`absent` there. A libssl-targeted offset-deref
+   assertion has no `st_value` to form an address from. This is not a witness
+   defect that a better witness could avoid on the same artifact.
+2. **Also redundant.** The state exists once, in libcrypto (readelf), so a
+   cross-copy identity comparison has no second copy to compare against. The
+   property "single owner" is fully carried by SI (both handles resolve to the
+   one owner), BEH (the owner's behaviour is observed through the real entry
+   points, including `SSL_CTX_new` reaching the installed recorder), and OW (no
+   second definition in libssl).
+
+Therefore the item should be closed with this rationale. The **surviving
+assertion set** to name is: the 17 SI, 24 BEH and 7 applicable OD(c) assertions
+in the table, plus the OW status observations already printed by `witness-sym.h`.
+The 22 BEH† and 3 OD(s) assertions are retained as `N/A by construction` and are
+correctly not applicable to a split libssl.
+
+### Smallest hardening (not a gap-filler)
+
+The only thing missing is that the readelf result is printed, not counted. The
+smallest assertion that would make the split ownership evidence
+self-certifying is, per probed symbol on the split side:
+
+    witness_check(&ws, witness_lookup(path, needle, &s) != WITNESS_SYM_DEFINED);
+
+This passes on the split pair and fails on a monolithic libssl. It must therefore
+run only in a **split-only mode**, because the uniform exit-status contract
+requires an assertion to hold on any pair and § `Limitation` forbids converting a
+verdict into an instrument failure. That condition is why the harness prints the
+status today; adding the counted form is optional hardening, not a missing
+mechanism, and it would not establish anything the SI/BEH/OW set does not
+already establish.
+
+### Non-claims
+
+These counts are source-structural, not executed. This addendum does not run the
+witnesses, does not re-measure the pair, and does not revise the re-run table or
+any verdict above. It resolves only the classification question: the split
+configuration can carry ownership evidence, and the LOCAL-offset assertions
+against libssl are inapplicable by construction rather than lost by design.
