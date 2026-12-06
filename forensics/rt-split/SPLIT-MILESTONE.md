@@ -46,7 +46,10 @@ cross-artifact — the split link confirms 0 unresolved.
 (14 declared internal), `build_phase2.sh` → `all_pass=True`, libcrypto
 17,352,848 B / libssl 17,065,872 B — the same sizes as before the change.
 
-## The gap that must close before this is evidence
+## The gap that must close before this is evidence (superseded 2026-12-06)
+
+> **Superseded by the resolution below. Retained as history; the gap it records
+> is closed.**
 
 **The 71 module gates are still a scratch-only transformation.** They are
 applied by rewriting module declarations in a throwaway copy of the tree
@@ -59,6 +62,63 @@ Until the gating is a committed, declarative build mode — for example
 demonstration, not evidence. The next dispatch must close that gap and then
 re-run this measurement from a clean tree.
 
+## Resolution — 2026-12-06: the gates are committed source
+
+**The gap is closed.** The 71 crypto-only module declarations in `src/lib.rs`
+now carry `#[cfg(not(ossl_rs_artifact_ssl))]` **in the committed tree**: 71 new
+attributes, 77 gate lines in total including the six pre-existing `*_abi` gates
+(one further textual occurrence is the explanatory comment, not a gate).
+Nothing inside those modules changed. The gates are inert in every default
+build, which sets neither artifact cfg. The list is the same 71-name set used by
+the scratch transformation (`court/rt-split-gate.py`,
+`court/rt_split_link_gate.py`); the two `build.rs` adapter gates and the `apps`
+gate described above are unchanged.
+
+The split was then rebuilt from a **pristine `git archive` of the working tree**
+(snapshot commit `80e07388917d`; no source rewriting, no scratch tree):
+
+```
+RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo build --release       # in the archive
+cc -shared -o libssl.so.3 \
+  -Wl,--whole-archive target/release/libopenssl_rs.a -Wl,--no-whole-archive \
+  court/phase2/libssl.shell.o \
+  -Wl,--version-script=artifacts/phase2/libssl.ld -Wl,-soname,libssl.so.3 \
+  -Wl,--allow-multiple-definition -Wl,--no-as-needed \
+  -Lartifacts/phase2 -lcrypto -Wl,--as-needed -lpthread -ldl -lm -lrt -lutil
+```
+
+Observed from that build (authority `openssl-3.6.4-production`):
+
+| measurement | clean-archive split | milestone | verdict |
+|---|---|---|---|
+| size | **6,999,760 B** | 6,999,760 B | **match** |
+| `DT_NEEDED` | `libcrypto.so.3`, libgcc_s, libc, ld-linux | same | **match** |
+| undefined | 519; 334 libcrypto; 185 libc/system; **0 unresolved** | same | **match** |
+| 14 watched symbols still defined | **0** | 0 | **match** |
+| `SHA256` / `HMAC` / `HKDF` bodies | **none** | none | **match** |
+| `RTLD_NOW` load | **OK** | OK | **match** |
+| `dlsym` `TLS_method`, `SSL_CTX_new`, `SSL_new`, `SSL_free` | **all OK** | all OK | **match** |
+| TLS object smoke | **`TLS_method`→`SSL_CTX_new`→`SSL_new`→`SSL_free` OK** | OK | **match** |
+| `openssl version` with the split DSO preloaded | **OK**; `LD_DEBUG` confirms `libssl.so.3` init | OK | **match** |
+
+### Default build: behaviour unchanged; byte size is not source-invariant
+
+`cargo fmt --check`, `clippy --all-targets -- -D warnings`, `cargo test --lib`
+(**2833 passed / 0 failed / 56 ignored**), `docs_consistency.py`,
+`internal_export_check.py` (14 declared internal) and `phase2_courts.py`
+(`all_pass=True`) all pass on the gated source.
+
+The default pair rebuilds at **17,358,200 B** (libcrypto) and **17,071,224 B**
+(libssl), i.e. **+5,352 B each** against the 17,352,848 / 17,065,872 recorded
+above. This is **not** a misplaced gate: every ELF section size and the symbol
+count are identical between the unmodified-HEAD and gated builds; only
+`.strtab` differs, because Rust symbol names carry a hash that changes with the
+crate source. A one-line no-op comment on unmodified HEAD produces the same
+class of delta (+3,672 B each), so byte size was never a source-invariant
+property. The default build's exports, code/data layout and courts are
+unchanged. Recorded here rather than "fixed": no gate placement can make a
+hash-derived string table source-invariant.
+
 ## What this does not establish
 
 - **Not a functional product.** `openssl version` and TLS object construction
@@ -69,3 +129,7 @@ re-run this measurement from a clean tree.
   to the split artifact's execution identity.
 - **Not `SAFE_COMPATIBLE`.** Two consumers being functionally rebound to the
   monolithic 0.0.65 pair says nothing about a split pair.
+
+Closing the reproducibility gap changes none of the three non-claims above: a
+reproducible link and a successful dynamic load are still not functional,
+memory-safety, constant-time or `SAFE_COMPATIBLE` results.
