@@ -80,3 +80,35 @@ A Python tool that shells out to `cargo` or `readelf` on a built artefact is
 Per §24.7 nothing here is `PASS`. The three downstream results above were
 observed and are recorded as observed, but no further heavy verification is
 claimed until the new floor is measured and met.
+
+## Addendum — the debug test profile now exceeds 4 GiB (measured 2026-12-06)
+
+Recorded because it falsifies a figure this campaign has been citing.
+
+With `available` at 35–38 GiB, a `cargo test --lib` run at the court's 4 GiB
+cgroup cap aborted with `rustc-LLVM ERROR: out of memory`. That is an
+`RLIMIT_DATA` abort, **not** a cgroup OOM (`memory.events oom=0 oom_kill=0`
+throughout), which is the distinction §6.1 requires be reported separately.
+
+The run then succeeded at a 10 GiB cgroup cap with `OPENSSL_RS_COURT_DATA` at
+16 GiB (`RLIMIT_DATA` is clamped through `OPENSSL_RS_COURT_DATA`, not through
+the cgroup memory setting). Observed cgroup `memory.peak` = 4,420,993,024 B
+(4.12 GiB), host reserve ~33 GiB, no OOM kill.
+
+The previously recorded debug-test peak was 4.0 GiB at a 4 GiB cap
+(`a8676158f` era). The measured peak is now **4.12 GiB**, i.e. above the 4 GiB
+figure. Consequences for future dispatches:
+
+- A `cargo test --lib` build/test must be admitted at a **6 GiB minimum**
+  cgroup cap (8 GiB preferred) with `OPENSSL_RS_COURT_DATA` at least 16 GiB.
+  A 4 GiB cap is now known-insufficient for the full library suite and must
+  not be used for it, however small the delta looks.
+- A `cargo check` / gated-clippy style command is much lighter and may stay at
+  4 GiB.
+- Report four quantities every time: observed peak RSS, cgroup `memory.peak`,
+  the cap applied, and host reserve. An `RLIMIT_DATA` abort is not an OOM and
+  must not be recorded as one.
+
+This addendum amends the calibration rather than the arithmetic: the
+`min(4g, available-8g)` ceiling in §24.4 is an upper bound on the *host
+reserve* calculation, not a statement that 4g is sufficient for every profile.
