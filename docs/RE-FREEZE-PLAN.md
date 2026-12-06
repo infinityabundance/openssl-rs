@@ -647,7 +647,13 @@ identity — exactly the `inconsistent-at-base` class. Earlier attempts had the
 same shape: A15/A17/A5/CBOM were regenerated at HEAD with the declared identity
 left behind (`5d0b41066`), and A16/A11 have frozen populations keyed on a
 different base. The backlog is therefore **one decision**, not a list of
-independent repairs.
+independent repairs. Two further instances were found and refused on
+2026-12-06: `evidence/b2` (hardcoded `BASE_COMMIT = ebc539869` while counting the
+working tree, and `git cat-file -e ebc539869:evidence/b2/TOKENS.json` reports the
+path absent at the declared base, so its declared identity cannot be the one it
+was written at) and `docs/CI-QUARANTINE.json` (no producer exists at all, only a
+read-only `quarantine.py report`, and two of its entries are stale because the
+quarantined courts have since resolved).
 
 **Option A — re-base every record onto one identity.** Each record then claims
 to describe that commit, and whatever the earlier base was evidence for must be
