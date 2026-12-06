@@ -59,10 +59,12 @@ release). Itemised by mechanism:
    resolution (`d74dc51fd`); `unresolved` **29 -> 10**, `disagree` **3 -> 0**.
 9. **`OpenSslStack` and other shared-leaf repointing** (`c9f1ecf4d`,
    `d4adaa4e9`).
-10. **Source-coupling metrics.** `ssl -> STATEFUL` **237 -> 91** at the last
-    recorded receipt (`70aaed1dc`; baseline 237 per `STATEFUL-PLAN.md` at
-    `623a7dd2a`), and **90** as derived from the exact `0.0.65` tree by
-    `split_owner_deps.py` in this dispatch. Gated libssl-artifact residual
+10. **Source-coupling metrics.** The census is **clean at this tree**:
+    `split_owner_deps.py --check` exits 0 and derives **15491** edges with
+    `ssl -> STATEFUL` **90**. **237** is the recorded baseline
+    (`STATEFUL-PLAN.md` at `623a7dd2a`); the earlier **91** figure was the last
+    recorded receipt (`70aaed1dc`) before the committed TSVs were regenerated.
+    Gated libssl-artifact residual
     **195 -> 74** (171 `src/ssl` + 24 shared-internal, then the seven
     shared-leaf errors removed; `ARCHIVE-SPLIT-BREAKDOWN-2.md`, section
     "Shared-leaf purity", `e19e18fdf` + `d4adaa4e9` change). **Both are
@@ -97,6 +99,11 @@ Specific to this candidate:
   exports; their presence is a divergence from the authority's dynamic symbol
   table.
 - dudect, BINSEC and physical channels remain `NOT_RUN`.
+- The CT matrix covers **13 named configurations** and is **not a whole-library
+  constant-time claim**; its context counts are not timing evidence.
+- The **12 known-and-attributed residues are not certified clean**.
+- The downstream curl and OpenSSH results are **not a `SAFE_COMPATIBLE`
+  graduation**.
 - The local gate is development feedback (`AGENTS.md` §6), not a safety
   certificate.
 
@@ -114,20 +121,54 @@ removes those object files; this is tracked by
 |---|---|
 | `cargo fmt --all -- --check` | exit **0**, clean |
 | `cargo clippy --all-targets -- -D warnings` | exit **0**, 0 errors |
-| `cargo test --lib -- --test-threads=4` (`CARGO_PROFILE_TEST_DEBUG=0`) | **2831 passed; 0 failed; 56 ignored**, 175.92 s |
+| `cargo test --lib -- --test-threads=4` (`CARGO_PROFILE_TEST_DEBUG=0`) | **2831 passed; 0 failed; 56 ignored**, 137.34 s |
 | `python3 forensics/tools/docs_consistency.py` | exit **0** |
 | `python3 forensics/tools/abi_signature_manifest.py --check` | exit **0**, `agree=312 disagree=0 unresolved=10` |
 | `python3 forensics/tools/internal_export_check.py` | exit **0**: `6538 exported definitions, 246 non-authority, 7 declared internal, 267 crypto_abi foreign declarations` |
-| `python3 forensics/tools/split_owner_deps.py --check` | exit **1**: `SPLIT-OWNER-DEPS.tsv` and `SPLIT-OWNER-CLASS.tsv` "drift from derived table". The derived table at `d4adaa4e9` is 15491 edges (`ssl -> STATEFUL` 90); the committed TSVs were last written at `70aaed1dc` and were **not regenerated** by `d4adaa4e9`. |
-| `python3 forensics/tools/ct_release_gate.py` | **NOT_RUN**: requires a built `libcrypto`/`libssl` pair bound to this candidate, the canary DSO, and valgrind; no `0.0.65` pair was built in this dispatch, and the pre-existing `artifacts/phase2/install` is not bound to this candidate. |
+| `python3 forensics/tools/split_owner_deps.py --check` | exit **0**: `SPLIT-OWNER-DEPS.tsv` and `SPLIT-OWNER-CLASS.tsv` both report "matches derived table"; **15491** edges, `ssl -> STATEFUL` **90**. The census is regenerated and clean at this tree. |
+| `python3 forensics/tools/ct_release_gate.py` | **PASS 13/13**, exit 0, retained run `ea4b20ad4ed1b2a0`, recorded against the `0.0.65` pair in `evidence/release-0.0.65/CT-MATRIX.md`; not re-run in this dispatch. |
 
 Floor `2831 / 0 / 56` is met exactly (no newly ignored tests). The
-`split_owner_deps.py --check` drift is recorded as an open evidence item, not
-as a pass.
+`split_owner_deps.py --check` census is now clean at this tree (see above).
+
+## Evidence (release 0.0.65)
+
+### Build identity and reproducibility — `evidence/release-0.0.65/BUILD.md`
+
+Two canonical builds from `b36977a69` in separate fresh directories produced
+byte-identical artifacts: **REPRODUCIBLE 8/8**, 0 differing artifacts.
+
+- `libcrypto.so.3` `012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250`
+- `libssl.so.3` `4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af`
+
+This is **same-environment determinism by one operator on one host, not
+independent third-party reproduction**. The canonical target emits **no static
+archives, no `legacy.so` and no `bin/openssl`**.
+
+### Constant-time matrix — `evidence/release-0.0.65/CT-MATRIX.md`
+
+**PASS 13/13**, exit 0, retained run `ea4b20ad4ed1b2a0`. Zero unclassified,
+zero subject carrier, zero recombination. Classification: **24
+authorised-boundary, 10 inherent-fault-decision, 12
+known-and-attributed residue**. The residues are ECDSA nonce variable-time
+handling (PFP-7) and ML-KEM rejection sampling at key import, and they are
+**not certified clean**. Controls: `cmpcmp` silent, `cmpnaive` FIRED,
+`length-taint` PASS, `recomb` SILENT, `canary-B` FIRED.
+
+### Downstream — `evidence/release-0.0.65/DOWNSTREAM.md`
+
+curl **PASS** (3/3 hybrid groups + refusal control, `failures=0`); OpenSSH
+**PASS** (31/31, 16/16 concurrent). Identical to the 0.0.64 figures. Libraries
+resolved from the candidate prefix by `ldd` before each probe.
+
+### Census
+
+Regenerated at this tree: `ssl -> STATEFUL` **90** edges, total **15491**;
+`split_owner_deps.py --check` exit 0.
 
 ## Memory record (`AGENTS.md` §6.1, §24)
 
-- Host `free -g`: **available 36 GiB** at admission, **35 GiB** before the full
+- Host `free -g`: **available 35 GiB** at admission, **35 GiB** before the full
   suite. Running court `openssl-rs-court` cap `10737418240` B (10 GiB),
   `OPENSSL_RS_COURT_DATA=16 GiB` per exec, one heavy command at a time,
   `CARGO_BUILD_JOBS=4`, `--test-threads=4`. No cgroup OOM, no `RLIMIT_DATA`
