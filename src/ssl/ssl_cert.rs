@@ -45,16 +45,17 @@ use crate::crypto_abi::X509_get_subject_name;
 use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
 use crate::crypto_abi::{BIO_free, BIO_new};
+use crate::crypto_abi::{OPENSSL_DIR_end, OPENSSL_DIR_read, X509_NAME_dup, X509_NAME_free};
 use crate::crypto_abi::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num,
     OPENSSL_sk_pop_free, OPENSSL_sk_push, OPENSSL_sk_value,
 };
-use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
+use crate::dir_leaf::OpenSslDirCtx;
 use crate::err_shim::raise_with;
 use crate::evp_leaf::OpenSslStack;
 use crate::evp_leaf::CRYPTO_EX_INDEX_X509_STORE_CTX;
 use crate::ffi_guard::guard_ffi;
-use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
+
 use crate::ssl::ssl_lib::{SSL_is_quic, Ssl, SslCtx};
 use crate::x509_leaf::X509Name;
 use crate::x509_leaf::X509;
@@ -725,12 +726,12 @@ pub unsafe extern "C" fn SSL_add_store_cert_subjects_to_stack(
 /// # Safety
 /// `stack` a live stack; `uri` NUL-terminated.
 unsafe fn add_uris_recursive(stack: *mut OpenSslStack, uri: *const c_char, depth: c_int) -> c_int {
-    use crate::store::store_lib::{
+    use crate::crypto_abi::{
         OSSL_STORE_INFO_free, OSSL_STORE_INFO_get0_CERT, OSSL_STORE_INFO_get0_NAME,
         OSSL_STORE_INFO_get_type, OSSL_STORE_close, OSSL_STORE_eof, OSSL_STORE_error,
         OSSL_STORE_load, OSSL_STORE_open,
     };
-    use crate::store::{OSSL_STORE_INFO_CERT, OSSL_STORE_INFO_NAME};
+    use crate::store_leaf::{OSSL_STORE_INFO_CERT, OSSL_STORE_INFO_NAME};
 
     // SAFETY: `OSSL_STORE_open` builds a context from the caller's URI and NULL callbacks.
     let ctx = unsafe { OSSL_STORE_open(uri, ptr::null(), ptr::null_mut(), None, ptr::null_mut()) };

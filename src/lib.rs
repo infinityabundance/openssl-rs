@@ -205,6 +205,25 @@ pub(crate) mod ec_abi;
 // `src/rsa_abi.rs`.
 #[cfg(not(ossl_rs_artifact_ssl))]
 pub(crate) mod rsa_abi;
+// Handle-typed exported definitions of the `OSSL_PARAM_BLD_*` ABI: the symbols
+// `crypto_abi` declares with the opaque `params_leaf` handle, cast to the
+// concrete builder inside the boundary. Crypto-only, so the SSL artifact never
+// references the gated `params::build` tree. See `src/params_bld_abi.rs`.
+#[cfg(not(ossl_rs_artifact_ssl))]
+pub(crate) mod params_bld_abi;
+// Handle-typed exported definitions of the `ASYNC_WAIT_CTX_*` and
+// `CTLOG_STORE_*` ABIs the SSL tree calls. Crypto-only, so the SSL artifact never
+// references the gated `async`/`ct` trees. See `src/async_abi.rs` and
+// `src/ct_abi.rs`.
+#[cfg(not(ossl_rs_artifact_ssl))]
+pub(crate) mod async_abi;
+#[cfg(not(ossl_rs_artifact_ssl))]
+pub(crate) mod ct_abi;
+// Handle-typed exported definitions of the `OSSL_STORE_*` ABI the SSL
+// certificate/URI loaders call. Crypto-only, so the SSL artifact never
+// references the gated `store` tree. See `src/store_abi.rs`.
+#[cfg(not(ossl_rs_artifact_ssl))]
+pub(crate) mod store_abi;
 // Dependency-free `OPENSSL_INIT_SETTINGS` layout leaf: the type an artifact names
 // without pulling in the `runtime::conf` tree.
 pub mod init_leaf;
@@ -276,6 +295,34 @@ pub(crate) mod nid_leaf;
 // `dispatch_leaf`: the `OSSL_DISPATCH` type, terminator and id-checked accessors
 // (pure; `context::dispatch` re-exports them for the existing paths).
 pub(crate) mod dispatch_leaf;
+// `mac_leaf`: the `HmacCtx` layout and its `CtxDestroy` member body. The
+// `static mut STATIC_MD` and the `HMAC_*` exports stay in the crypto-only
+// `mac::hmac`, which re-exports the type from here.
+pub(crate) mod mac_leaf;
+// `dir_leaf`: the opaque `OpenSslDirCtx` handle whose directory state stays in
+// the crypto-only `runtime::dir`.
+pub(crate) mod dir_leaf;
+// `srp_leaf`: the authority's `SrpGN` row layout; the group table itself stays in
+// the gated `srp` tree.
+pub(crate) mod srp_leaf;
+// `keygen_leaf`: the `evp_pkey_keygen` short-circuit chain, expressed only through
+// `crypto_abi` declarations so the SSL tree can call it.
+pub(crate) mod keygen_leaf;
+// `dso_leaf`: the opaque `SSL_CONF_CMD` handle the `dso_shared` accessors pass
+// through without ever dereferencing.
+pub(crate) mod dso_leaf;
+// `dh_leaf`: the opaque `DH` handle named by the legacy temp-DH callback type;
+// the concrete `dh::Dh` stays in the crypto-only `dh` tree.
+pub(crate) mod dh_leaf;
+// `params_leaf`: the opaque `OSSL_PARAM_BLD` handle the exported wrappers in
+// `params_bld_abi` cast at the boundary.
+pub(crate) mod params_leaf;
+// `async_leaf` / `ct_leaf`: opaque handles for the stateful async-wait and
+// log-store trees.
+pub(crate) mod async_leaf;
+pub(crate) mod ct_leaf;
+// `store_leaf`: the opaque store handles and the `OSSL_STORE_INFO_*` numbers.
+pub(crate) mod store_leaf;
 // Phase 8's `crypto/ml_kem/` (FIPS 203): the single translation unit the six keymgmt and KEM rows
 // are built on. The module is new here; no provider row is published by it yet, so it is
 // `pub(crate)` like `crypto/slh_dsa/` was, and reached only by its own tests.

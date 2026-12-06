@@ -4581,7 +4581,7 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
     use crate::crypto_abi::{
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_EncryptFinal_ex, EVP_EncryptUpdate,
     };
-    use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
+    use crate::crypto_abi::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
     use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::ssl_asn1::i2d_SSL_SESSION;
     // SAFETY: `s` is live.
@@ -4622,7 +4622,7 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
         // SAFETY: `HMAC_CTX_new` is the matching constructor: it answered the whole, aligned
         // `HMAC_CTX` block (or NULL, which yields `None`), live and owned solely by this handle,
         // whose `Drop` runs `HMAC_CTX_free` -- its single release.
-        let hctx = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new())?;
+        let hctx = OwnedCtx::<crate::mac_leaf::HmacCtx>::new(HMAC_CTX_new())?;
         let mut key_name = [0u8; TLSEXT_KEYNAME_LENGTH];
         let mut iv = [0u8; EVP_MAX_IV_LENGTH];
         let cb = match (*tctx).ticket_key_cb {
@@ -4713,7 +4713,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
     use crate::crypto_abi::{
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex, EVP_DecryptUpdate,
     };
-    use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
+    use crate::crypto_abi::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
     use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::ssl_asn1::d2i_SSL_SESSION;
     // SAFETY: `s` is live.
@@ -4736,7 +4736,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
         // SAFETY: `HMAC_CTX_new` is the matching constructor: it answered the whole, aligned
         // `HMAC_CTX` block (or NULL, which yields `None`), live and owned solely by this handle,
         // whose `Drop` runs `HMAC_CTX_free` -- its single release.
-        let Some(hctx) = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new()) else {
+        let Some(hctx) = OwnedCtx::<crate::mac_leaf::HmacCtx>::new(HMAC_CTX_new()) else {
             return core::ptr::null_mut();
         };
         let cb = match (*tctx).ticket_key_cb {
@@ -4762,7 +4762,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
             return core::ptr::null_mut();
         }
         let ivlen = ivlen as usize;
-        let mlen = crate::mac::hmac::HMAC_size(hctx.as_ptr());
+        let mlen = crate::crypto_abi::HMAC_size(hctx.as_ptr());
         if mlen == 0
             || mlen > crate::ssl::ssl_lib::EVP_MAX_MD_SIZE
             || etick.len() <= TLSEXT_KEYNAME_LENGTH + ivlen + mlen

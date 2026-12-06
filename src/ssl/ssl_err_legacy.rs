@@ -9,7 +9,7 @@
 
 use core::ffi::c_int;
 
-use crate::runtime::dso_shared;
+use crate::crypto_abi::openssl_rs_init_crypto_default;
 
 /// `OPENSSL_INIT_LOAD_SSL_STRINGS` — `ssl.h:2827`.
 const OPENSSL_INIT_LOAD_SSL_STRINGS: u64 = 0x0020_0000;
@@ -22,11 +22,12 @@ const OPENSSL_INIT_LOAD_SSL_STRINGS: u64 = 0x0020_0000;
 /// The call is routed through libcrypto's exported `OPENSSL_init_crypto` so it observes the
 /// same init/`stopped` state as `OPENSSL_init_ssl` after `OPENSSL_cleanup`.
 ///
-/// The dependency is the documented boundary `dso_shared::openssl_init_crypto_default`, whose
+/// The dependency is the documented boundary `openssl_rs_init_crypto_default` (the
+/// internal-ABI accessor for `dso_shared::openssl_init_crypto_default`), whose
 /// null-settings case carries no precondition; this site therefore holds no `unsafe` obligation.
 #[no_mangle]
 pub extern "C" fn ERR_load_SSL_strings() -> c_int {
-    dso_shared::openssl_init_crypto_default(OPENSSL_INIT_LOAD_SSL_STRINGS)
+    openssl_rs_init_crypto_default(OPENSSL_INIT_LOAD_SSL_STRINGS)
 }
 
 #[cfg(test)]

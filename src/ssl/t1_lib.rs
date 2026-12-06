@@ -1259,10 +1259,10 @@ pub(crate) fn tls1_group_id2nid(group_id: u16, include_unknown: bool) -> c_int {
 /// capability rows ([`crate::provider::capabilities::tls_group_tls_name`]) that would populate one.
 /// An id the provider does not publish answers NULL, as the authority's failed lookup does.
 pub(crate) fn tls1_group_id2name(group_id: u16) -> *const c_char {
-    match crate::provider::capabilities::tls_group_tls_name(group_id) {
-        Some(name) => name.as_ptr(),
-        None => ptr::null(),
-    }
+    // The provider's static rows stay in libcrypto; the safe internal-ABI
+    // accessor answers the same `'static` name (NULL when the id is not
+    // published) and carries the lifetime promise in its own contract.
+    crate::crypto_abi::openssl_rs_tls_group_tls_name(group_id)
 }
 
 /// The group the current connection negotiated for its key exchange, or `None` when there is none.

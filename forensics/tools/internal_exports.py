@@ -26,6 +26,11 @@ artifacts, calls it on the panic path; libcrypto owns the counter in `ffi`, so
 the SSL artifact records a caught panic in libcrypto's one counter rather than
 defining a second copy. See `ARCHIVE-SPLIT-BREAKDOWN-2.md` (2026-12-06).
 
+`openssl_rs_tls_group_tls_name` (defined in `provider::capabilities`) is the
+stateless accessor for the provider's `tls_group_tls_name` lookup; the SSL
+tree calls it through `crypto_abi` so the `PARAM_GROUP_LIST`/`GROUP_LIST` tables
+stay in libcrypto (see `ARCHIVE-SPLIT-BREAKDOWN-2.md`, 2026-12-06).
+
 `openssl_rs_err_set_error` (defined in `runtime::err`) and
 `openssl_rs_evp_pkey_q_keygen` (defined in `evp::pkey`) are the crate's own
 entry points, not authority names. Both are declared as foreign calls in
@@ -46,6 +51,13 @@ INTERNAL_EXPORTS = {
         "openssl_rs_thread_local_set_ex",
         "openssl_rs_thread_event_key",
         "openssl_rs_thread_event_register",
+        "openssl_rs_tls_group_tls_name",
+        "openssl_rs_init_crypto",
+        "openssl_rs_init_crypto_default",
+        "openssl_rs_conf_ssl_name_find",
+        "openssl_rs_conf_ssl_get",
+        "openssl_rs_conf_ssl_get_cmd",
+        "openssl_rs_alloc_report_refused",
     ),
     "libssl": (),
 }

@@ -22,7 +22,7 @@
 use core::ffi::c_int;
 
 use crate::crypto_abi::{ENGINE_finish, ENGINE_get_ssl_client_cert_function, ENGINE_init};
-use crate::dh::Dh;
+use crate::dh_leaf::DhHandle;
 use crate::err_shim::raise_with;
 use crate::evp_leaf::Engine;
 use crate::ffi_guard::guard_ffi;
@@ -36,7 +36,7 @@ const ERR_R_ENGINE_LIB: c_int = 38 | (2 << 18);
 const SSL_R_NO_CLIENT_CERT_METHOD: c_int = 331;
 
 /// The deprecated `DH *(*)(SSL *, int, int)` temporary-key callback.
-pub type TmpDhCb = unsafe extern "C" fn(*mut Ssl, c_int, c_int) -> *mut Dh;
+pub type TmpDhCb = unsafe extern "C" fn(*mut Ssl, c_int, c_int) -> *mut DhHandle;
 
 /// Raise `ERR_raise(ERR_LIB_SSL, reason)` at `ssl/tls_depr.c:line`.
 ///

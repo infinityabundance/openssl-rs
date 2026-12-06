@@ -513,6 +513,21 @@ pub(crate) fn tls_group_tls_name(group_id: u16) -> Option<&'static CStr> {
     None
 }
 
+/// `const char *openssl_rs_tls_group_tls_name(uint16_t group_id)` — the stateless
+/// internal-ABI accessor for [`tls_group_tls_name`].
+///
+/// The SSL artifact calls this instead of naming `provider::capabilities`, whose
+/// `PARAM_GROUP_LIST`/`GROUP_LIST` tables stay in libcrypto. The answer is NULL or
+/// a pointer to a `'static` NUL-terminated name, exactly the Rust
+/// function's `Option<&'static CStr>` result.
+#[no_mangle]
+pub(crate) extern "C" fn openssl_rs_tls_group_tls_name(group_id: u16) -> *const c_char {
+    match tls_group_tls_name(group_id) {
+        Some(name) => name.as_ptr(),
+        None => core::ptr::null(),
+    }
+}
+
 /// `static int tls_group_capability(OSSL_CALLBACK *cb, void *arg)` — `capabilities.c:260-271`.
 ///
 /// One callback per [`PARAM_GROUP_LIST`] row, in row order, stopping at the first refusal: the

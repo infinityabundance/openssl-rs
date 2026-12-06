@@ -92,14 +92,7 @@ pub(crate) struct SrpVbase {
     pub(crate) default_N: *const BigNum,
 }
 
-/// `struct SRP_gN_st` — `include/openssl/srp.h.in:99-103`. One known RFC 5054 group: its
-/// id string and the generator and modulus it borrows.
-#[repr(C)]
-pub(crate) struct SrpGN {
-    /// `char *id` — the group's id, a process-lifetime string constant.
-    pub(crate) id: *mut c_char,
-    /// `const BIGNUM *g` — the generator, borrowed from [`crate::bn::bn_srp`].
-    pub(crate) g: *const BigNum,
-    /// `const BIGNUM *N` — the modulus, borrowed from [`crate::bn::bn_srp`].
-    pub(crate) N: *const BigNum,
-}
+// The row layout is a leaf definition (`srp_leaf`): it reaches no
+// `static`/`thread_local!`/`OnceLock`, so the SSL artifact can name it while the
+// RFC 5054 table and the exports stay in this gated tree.
+pub(crate) use crate::srp_leaf::SrpGN;

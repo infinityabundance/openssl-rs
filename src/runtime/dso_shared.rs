@@ -79,6 +79,7 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
+use crate::dso_leaf::SslConfCmdHandle;
 use crate::runtime::conf::conf_ssl::SslConfCmd;
 use crate::runtime::conf::init_settings::OpenSslInitSettings;
 use crate::runtime::err::ErrState;
@@ -598,6 +599,33 @@ pub(crate) fn openssl_init_crypto_default(opts: u64) -> c_int {
     unsafe { init_crypto_impl(opts, ptr::null()) }
 }
 
+/// `int openssl_rs_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)` —
+/// the internal-ABI accessor for [`openssl_init_crypto`].
+///
+/// The SSL artifact calls this rather than naming `runtime::dso_shared`, whose
+/// sibling-handle state and gated `conf`/`err` reach stay in libcrypto. The
+/// settings type is `init_leaf`'s, so the signature is leaf-clean.
+///
+/// # Safety
+/// Exactly [`openssl_init_crypto`]'s contract: `settings` is NULL or a live
+/// settings object valid for the call, and a non-NULL call precedes any other
+/// thread's use of the library.
+#[no_mangle]
+pub(crate) unsafe extern "C" fn openssl_rs_init_crypto(
+    opts: u64,
+    settings: *const OpenSslInitSettings,
+) -> c_int {
+    // SAFETY: forwarded per this accessor's contract.
+    unsafe { openssl_init_crypto(opts, settings) }
+}
+
+/// `int openssl_rs_init_crypto_default(uint64_t opts)` — the null-settings case
+/// of [`openssl_init_crypto`], which carries no caller obligation.
+#[no_mangle]
+pub(crate) extern "C" fn openssl_rs_init_crypto_default(opts: u64) -> c_int {
+    openssl_init_crypto_default(opts)
+}
+
 /// Resolve libcrypto's exported `OPENSSL_init_crypto` and call it, or call this DSO's local
 /// owner when no sibling exports it. The one raw mechanism both entries above share.
 ///
@@ -833,6 +861,62 @@ pub(crate) unsafe fn conf_ssl_get_cmd(
         // SAFETY: forwarded per the caller's contract.
         unsafe { f(cmd, idx, cmdstr, arg) }
     }
+}
+
+/// `int openssl_rs_conf_ssl_name_find(const char *name, size_t *idx)` — the
+/// internal-ABI accessor for [`conf_ssl_name_find`].
+///
+/// # Safety
+/// Exactly [`conf_ssl_name_find`]'s contract: `name` is NULL or NUL-terminated
+/// and `idx` is writable when a match is possible.
+#[no_mangle]
+pub(crate) unsafe extern "C" fn openssl_rs_conf_ssl_name_find(
+    name: *const c_char,
+    idx: *mut usize,
+) -> c_int {
+    // SAFETY: forwarded per this accessor's contract.
+    unsafe { conf_ssl_name_find(name, idx) }
+}
+
+/// `const openssl_rs_ssl_conf_cmd *openssl_rs_conf_ssl_get(size_t idx,
+/// const char **name, size_t *cnt)` — the internal-ABI accessor for
+/// [`conf_ssl_get`].
+///
+/// The answer is an opaque [`SslConfCmdHandle`]: the SSL artifact never
+/// dereferences a stored command and hands it straight to
+/// [`openssl_rs_conf_ssl_get_cmd`].
+///
+/// # Safety
+/// Exactly [`conf_ssl_get`]'s contract: `idx` is in range for the live store,
+/// and both out-parameters are writable.
+#[no_mangle]
+pub(crate) unsafe extern "C" fn openssl_rs_conf_ssl_get(
+    idx: usize,
+    name: *mut *const c_char,
+    cnt: *mut usize,
+) -> *const SslConfCmdHandle {
+    // SAFETY: forwarded per this accessor's contract; the pointer-to-pointer
+    // cast asserts no pointee layout.
+    unsafe { conf_ssl_get(idx, name, cnt) }.cast::<SslConfCmdHandle>()
+}
+
+/// `void openssl_rs_conf_ssl_get_cmd(const openssl_rs_ssl_conf_cmd *cmd,
+/// size_t idx, char **cmdstr, char **arg)` — the internal-ABI accessor for
+/// [`conf_ssl_get_cmd`].
+///
+/// # Safety
+/// Exactly [`conf_ssl_get_cmd`]'s contract: `cmd` points at a set whose count
+/// exceeds `idx`, and both out-parameters are writable.
+#[no_mangle]
+pub(crate) unsafe extern "C" fn openssl_rs_conf_ssl_get_cmd(
+    cmd: *const SslConfCmdHandle,
+    idx: usize,
+    cmdstr: *mut *mut c_char,
+    arg: *mut *mut c_char,
+) {
+    // SAFETY: forwarded per this accessor's contract; the pointer cast asserts no
+    // pointee layout.
+    unsafe { conf_ssl_get_cmd(cmd.cast::<SslConfCmd>(), idx, cmdstr, arg) }
 }
 
 /// The process-global definition of `name`, or NULL when it is absent **or is this DSO's own

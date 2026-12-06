@@ -32,10 +32,10 @@ use core::ptr;
 use crate::crypto_abi::RAND_priv_bytes_ex;
 use crate::crypto_abi::SRP_create_verifier_BN_ex;
 use crate::crypto_abi::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
+use crate::crypto_abi::{SRP_Calc_A, SRP_Calc_B_ex, SRP_get_default_gN};
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::srp::srp_lib::{SRP_Calc_A, SRP_Calc_B_ex, SRP_get_default_gN};
 #[cfg(test)]
 use crate::srp::srp_vfy::SRP_create_verifier_BN_ex as SRP_create_verifier_BN_ex_local;
 use crate::ssl::crypto_abi::{CRYPTO_strdup, OPENSSL_cleanse};
@@ -380,7 +380,7 @@ pub unsafe extern "C" fn SSL_set_srp_server_param_pw(
         }
         // SAFETY: `s` is live; `gn` is a process-lifetime constant row.
         unsafe {
-            (*s).srp_ctx.n = BN_dup((*gn).N);
+            (*s).srp_ctx.n = BN_dup((*gn).n);
             (*s).srp_ctx.g = BN_dup((*gn).g);
             BN_clear_free((*s).srp_ctx.v);
             (*s).srp_ctx.v = ptr::null_mut();
@@ -944,7 +944,7 @@ mod tests {
         unsafe {
             let gn = SRP_get_default_gN(ptr::null());
             assert!(!gn.is_null());
-            let n = (*gn).N;
+            let n = (*gn).n;
             let g = (*gn).g;
             assert!(!n.is_null() && !g.is_null());
 

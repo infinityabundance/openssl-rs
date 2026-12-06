@@ -94,13 +94,11 @@ use crate::evp::keymgmt_lib::{
 use crate::evp::pkey_asn1::{EVP_PKEY_type, Engine, EvpPkeyAsn1Method};
 use crate::evp::pkey_ctx::{
     evp_pkey_get_params_to_ctrl, EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name,
-    EVP_PKEY_CTX_new_from_pkey, EVP_PKEY_CTX_set_params, EvpPkeyCtx, EVP_PKEY_DH, EVP_PKEY_DHX,
-    EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519, EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS,
-    EVP_PKEY_SM2, EVP_PKEY_X25519, EVP_PKEY_X448,
+    EVP_PKEY_CTX_new_from_pkey, EvpPkeyCtx, EVP_PKEY_DH, EVP_PKEY_DHX, EVP_PKEY_DSA, EVP_PKEY_EC,
+    EVP_PKEY_ED25519, EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS, EVP_PKEY_SM2,
+    EVP_PKEY_X25519, EVP_PKEY_X448,
 };
-use crate::evp::pmeth_gn::{
-    EVP_PKEY_fromdata, EVP_PKEY_fromdata_init, EVP_PKEY_generate, EVP_PKEY_keygen_init,
-};
+use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
 use crate::evp::signature::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free, OSSL_OP_SIGNATURE};
 use crate::params::{
     OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OSSL_PARAM_construct_utf8_string,
@@ -3925,42 +3923,10 @@ pub unsafe extern "C" fn EVP_PKEY_get1_encoded_public_key(
     rv as usize
 }
 
-/// `static EVP_PKEY *evp_pkey_keygen(OSSL_LIB_CTX *libctx, const char *name, const char *propq,
-/// const OSSL_PARAM *params)` — `crypto/evp/evp_lib.c:1204`.
-///
-/// The `EVP_PKEY_CTX` dance folded into one call, and its **short-circuit chain is the contract**:
-/// a context that cannot be built, an init that refuses and a parameter array the provider rejects
-/// all skip the generation, and all three still return the NULL `pkey`. The `(void)` around the
-/// generate is the authority's: a generation that fails inside the context is reported through the
-/// error queue and not through this function's answer.
-///
-/// # Safety
-/// `libctx` NULL or live; `name` NUL-terminated; `propq` NULL or NUL-terminated; `params` NULL or a
-/// terminated array.
-pub(crate) unsafe fn evp_pkey_keygen(
-    libctx: *mut c_void,
-    name: *const c_char,
-    propq: *const c_char,
-    params: *const OsslParam,
-) -> *mut EvpPkey {
-    let mut pkey: *mut EvpPkey = ptr::null_mut();
-
-    // SAFETY: `name` and `propq` are NUL-terminated or NULL.
-    let ctx = unsafe { EVP_PKEY_CTX_new_from_name(libctx, name, propq) };
-    if !ctx.is_null()
-        // SAFETY: `ctx` is live.
-        && unsafe { EVP_PKEY_keygen_init(ctx) } > 0
-        // SAFETY: `ctx` is live and `params` is a terminated array.
-        && unsafe { EVP_PKEY_CTX_set_params(ctx, params) } != 0
-    {
-        // SAFETY: `ctx` is live and `pkey` is this frame's writable local.
-        unsafe { EVP_PKEY_generate(ctx, ptr::addr_of_mut!(pkey)) };
-    }
-
-    // SAFETY: `ctx` is NULL or live.
-    unsafe { EVP_PKEY_CTX_free(ctx) };
-    pkey
-}
+// `evp_pkey_keygen` is a leaf definition: it names only `crypto_abi` declarations
+// and the `evp_leaf` handle types, so the SSL tree can call it without pulling in
+// this crypto-only module. The doc contract stays with the definition.
+pub(crate) use crate::keygen_leaf::evp_pkey_keygen;
 
 /// The Rust half of `EVP_PKEY_Q_keygen` — `crypto/evp/evp_lib.c:1219`.
 ///

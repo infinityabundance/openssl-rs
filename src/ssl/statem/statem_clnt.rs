@@ -2829,7 +2829,7 @@ unsafe fn tls12_peer_dh_key(
     use crate::crypto_abi::{BN_bin2bn, BN_free};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
-    use crate::params::build::{
+    use crate::crypto_abi::{
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
     };
     // `EVP_PKEY_KEYPAIR` — `include/openssl/evp.h:112`: `PUBLIC_KEY | PRIVATE_KEY` plus the two
@@ -3243,8 +3243,8 @@ pub(crate) unsafe fn tls12_process_cert_verify(s: *mut Ssl, msg: &[u8], _is_serv
 /// `s` is live.
 unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
     use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key, EVP_PKEY_get_size};
+    use crate::owned_leaf::secret::SecretBuf;
     use crate::owned_leaf::SecretArray;
-    use crate::runtime::secret::SecretBuf;
     use crate::ssl::ssl_ciph_table as ct;
     use crate::ssl::statem::statem_srvr::TLS12_MAX_RSA_BYTES;
     use crate::ssl::tls13_enc::write_handshake_message;
@@ -6303,15 +6303,15 @@ mod dhe_tests {
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::crypto_abi::{
+        OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
+    };
     use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
     use crate::crypto_abi::{
         X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
     use crate::evp_leaf::EvpPkey;
     use crate::evp_leaf::EvpPkeyCtx;
-    use crate::params::build::{
-        OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
-    };
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{

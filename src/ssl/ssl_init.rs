@@ -71,12 +71,13 @@ pub unsafe extern "C" fn OPENSSL_init_ssl(
             opts |= OPENSSL_INIT_LOAD_CONFIG;
         }
         // SAFETY: this function's contract is the non-NULL-settings case of the boundary
-        // `dso_shared::openssl_init_crypto`: `settings` is NULL or a live `OPENSSL_INIT_SETTINGS`
+        // `openssl_rs_init_crypto`: `settings` is NULL or a live `OPENSSL_INIT_SETTINGS`
         // whose `filename`/`appname` are NUL or NUL-terminated C strings that stay live for this
         // call and are not concurrently written, and a non-NULL call precedes any other thread's
-        // use of the library. The pointer is forwarded unchanged. Routing through `dso_shared`
-        // makes the `stopped` refusal libcrypto's, so both DSOs observe one init state.
-        if unsafe { crate::runtime::dso_shared::openssl_init_crypto(opts, settings) } == 0 {
+        // use of the library. The pointer is forwarded unchanged. Routing through the
+        // `dso_shared` accessor makes the `stopped` refusal libcrypto's, so both DSOs
+        // observe one init state.
+        if unsafe { crate::crypto_abi::openssl_rs_init_crypto(opts, settings) } == 0 {
             return 0;
         }
         // `RUN_ONCE(&ssl_base, ossl_init_ssl_base)` (`ssl_init.c:73`); the step cannot fail here.

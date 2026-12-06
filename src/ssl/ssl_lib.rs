@@ -40,6 +40,7 @@ use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
+use crate::async_leaf::{AsyncWaitCtx, OsslAsyncFd};
 use crate::bio_leaf::{
     Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE, BIO_TYPE_DESCRIPTOR,
 };
@@ -57,6 +58,9 @@ use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{d2i_PUBKEY, i2d_PUBKEY};
 use crate::crypto_abi::{d2i_X509, X509_free};
 use crate::crypto_abi::{
+    ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
+};
+use crate::crypto_abi::{
     BIO_ctrl, BIO_find_type, BIO_free_all, BIO_int_ctrl, BIO_method_type, BIO_next, BIO_pop,
     BIO_push, BIO_up_ref,
 };
@@ -64,6 +68,9 @@ use crate::crypto_abi::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
 use crate::crypto_abi::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
+use crate::crypto_abi::{
+    CTLOG_STORE_free, CTLOG_STORE_load_default_file, CTLOG_STORE_load_file, CTLOG_STORE_new_ex,
+};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
 use crate::crypto_abi::{
@@ -88,14 +95,7 @@ use crate::crypto_abi::{
     X509_VERIFY_PARAM_set_hostflags, X509_VERIFY_PARAM_set_purpose, X509_VERIFY_PARAM_set_trust,
 };
 use crate::crypto_abi::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
-use crate::crypto_async::async_wait::{
-    ASYNC_WAIT_CTX_get_all_fds, ASYNC_WAIT_CTX_get_changed_fds, ASYNC_WAIT_CTX_get_status,
-    AsyncWaitCtx, OsslAsyncFd,
-};
-use crate::ct::ct_log::{
-    CTLOG_STORE_free, CTLOG_STORE_load_default_file, CTLOG_STORE_load_file, CTLOG_STORE_new_ex,
-    CtlogStore,
-};
+use crate::ct_leaf::CtlogStoreHandle;
 use crate::err_reasons::{
     SSL_R_CONTEXT_NOT_DANE_ENABLED, SSL_R_DANE_ALREADY_ENABLED,
     SSL_R_DANE_CANNOT_OVERRIDE_MTYPE_FULL, SSL_R_DANE_NOT_ENABLED, SSL_R_DANE_TLSA_BAD_CERTIFICATE,
@@ -1592,7 +1592,7 @@ pub struct SslCtx {
     /// `void *ct_validation_callback_arg`.
     pub ct_validation_callback_arg: *mut c_void,
     /// `CTLOG_STORE *ctlog_store` — allocated by `SSL_CTX_new_ex` (`ssl_lib.c:4067`).
-    pub ctlog_store: *mut CtlogStore,
+    pub ctlog_store: *mut CtlogStoreHandle,
     /// `unsigned char *client_cert_type` (the `SSL_set1_client_cert_type` list) — an object-owned
     /// `(ptr, len)` **member buffer** ([`MemberBufSlot`]); mediated by
     /// [`SslCtx::client_cert_type`]/[`SslCtx::client_cert_type_slot`]; **private**.
@@ -9024,7 +9024,7 @@ pub unsafe extern "C" fn SSL_CTX_set_default_ctlog_list_file(ctx: *mut SslCtx) -
 /// `ctx` must point to a live context; `logs` must be NULL or a live store whose reference is
 /// transferred.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_CTX_set0_ctlog_store(ctx: *mut SslCtx, logs: *mut CtlogStore) {
+pub unsafe extern "C" fn SSL_CTX_set0_ctlog_store(ctx: *mut SslCtx, logs: *mut CtlogStoreHandle) {
     guard_ffi((), || {
         // As for `SSL_CTX_set_cert_store`: a self-assignment must not free the slot and then
         // re-publish the released pointer.
@@ -9045,7 +9045,7 @@ pub unsafe extern "C" fn SSL_CTX_set0_ctlog_store(ctx: *mut SslCtx, logs: *mut C
 /// # Safety
 /// `ctx` must point to a live context.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_CTX_get0_ctlog_store(ctx: *const SslCtx) -> *const CtlogStore {
+pub unsafe extern "C" fn SSL_CTX_get0_ctlog_store(ctx: *const SslCtx) -> *const CtlogStoreHandle {
     guard_ffi(ptr::null(), || {
         // SAFETY: the caller guarantees `ctx` is live.
         unsafe { (*ctx).ctlog_store }

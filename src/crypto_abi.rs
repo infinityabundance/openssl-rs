@@ -2119,6 +2119,52 @@ unsafe extern "C" {
     /// `(BN_num_bits(a) + 7) / 8` writable bytes when that count is non-zero,
     /// and may be NULL when it is zero.
     pub(crate) unsafe fn BN_bn2bin(a: *const BigNum, to: *mut u8) -> c_int;
+
+    // The SRP group computations and the parameter-builder BIGNUM push take
+    // `BIGNUM`s, so they share this block's documented `improper_ctypes`
+    // exemption (the C ABI sees only an opaque `BIGNUM *`).
+
+    /// `BIGNUM *SRP_Calc_A(const BIGNUM *a, const BIGNUM *N, const BIGNUM *g)`
+    ///
+    /// # Safety
+    /// `a`, `N` and `g` are NULL or live `BIGNUM`s.
+    pub(crate) unsafe fn SRP_Calc_A(
+        a: *const BigNum,
+        N: *const BigNum,
+        g: *const BigNum,
+    ) -> *mut BigNum;
+
+    /// `BIGNUM *SRP_Calc_B_ex(const BIGNUM *b, const BIGNUM *N, const BIGNUM *g,
+    /// const BIGNUM *v, OSSL_LIB_CTX *libctx, const char *propq)`
+    ///
+    /// # Safety
+    /// `b`, `N`, `g` and `v` are NULL or live `BIGNUM`s; `libctx` is NULL or a live
+    /// library context; `propq` is NULL or NUL-terminated.
+    pub(crate) unsafe fn SRP_Calc_B_ex(
+        b: *const BigNum,
+        N: *const BigNum,
+        g: *const BigNum,
+        v: *const BigNum,
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut BigNum;
+
+    /// `SRP_gN *SRP_get_default_gN(const char *id)`
+    ///
+    /// # Safety
+    /// `id` is NULL or NUL-terminated.
+    pub(crate) unsafe fn SRP_get_default_gN(id: *const c_char) -> *mut crate::srp_leaf::SrpGN;
+
+    /// `int OSSL_PARAM_BLD_push_BN(OSSL_PARAM_BLD *bld, const char *key,
+    /// const BIGNUM *bn)`
+    ///
+    /// # Safety
+    /// `bld` is live; `key` is NUL-terminated; `bn` is live.
+    pub(crate) unsafe fn OSSL_PARAM_BLD_push_BN(
+        bld: *mut crate::params_leaf::ParamBldHandle,
+        key: *const c_char,
+        bn: *const BigNum,
+    ) -> c_int;
 }
 
 const _: unsafe extern "C" fn(*mut BigNum) = BN_free;
@@ -3242,6 +3288,598 @@ const _: unsafe extern "C" fn(u64, *const crate::init_leaf::OpenSslInitSettings)
 const _: unsafe extern "C" fn(u64, *const crate::init_leaf::OpenSslInitSettings) -> c_int =
     crate::runtime::init::OPENSSL_init_crypto;
 
+// --- Exported HMAC ABI ------------------------------------------------------
+//
+// The legacy HMAC entry points the SSL tree calls. `HmacCtx` is a leaf definition
+// (`mac_leaf`): it reaches no `static`/`thread_local!`/`OnceLock`, so a declaration
+// here does not pull in `mac::hmac`'s `static mut STATIC_MD` or its other exports.
+// The implementations stay in the gated `mac::hmac`.
+unsafe extern "C" {
+    /// `HMAC_CTX *HMAC_CTX_new(void)`
+    pub(crate) safe fn HMAC_CTX_new() -> *mut crate::mac_leaf::HmacCtx;
+
+    /// `void HMAC_CTX_free(HMAC_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or a live context this library allocated.
+    pub(crate) unsafe fn HMAC_CTX_free(ctx: *mut crate::mac_leaf::HmacCtx);
+
+    /// `int HMAC_Update(HMAC_CTX *ctx, const unsigned char *data, size_t len)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `data` is readable for `len` bytes.
+    pub(crate) unsafe fn HMAC_Update(
+        ctx: *mut crate::mac_leaf::HmacCtx,
+        data: *const c_uchar,
+        len: usize,
+    ) -> c_int;
+
+    /// `int HMAC_Final(HMAC_CTX *ctx, unsigned char *md, unsigned int *len)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `md` is writable for the method's size; `len` is NULL or writable.
+    pub(crate) unsafe fn HMAC_Final(
+        ctx: *mut crate::mac_leaf::HmacCtx,
+        md: *mut c_uchar,
+        len: *mut c_uint,
+    ) -> c_int;
+
+    /// `size_t HMAC_size(const HMAC_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is live.
+    pub(crate) unsafe fn HMAC_size(ctx: *const crate::mac_leaf::HmacCtx) -> usize;
+}
+
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx) -> c_int = EVP_MD_CTX_reset;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpMdCtx) -> c_int =
+    crate::evp::digest::EVP_MD_CTX_reset;
+const _: unsafe extern "C" fn(*mut crate::mac_leaf::HmacCtx) = HMAC_CTX_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::mac_leaf::HmacCtx) = crate::mac::hmac::HMAC_CTX_free;
+const _: extern "C" fn() -> *mut crate::mac_leaf::HmacCtx = HMAC_CTX_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::mac_leaf::HmacCtx = crate::mac::hmac::HMAC_CTX_new;
+const _: unsafe extern "C" fn(*mut crate::mac_leaf::HmacCtx, *const c_uchar, usize) -> c_int =
+    HMAC_Update;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::mac_leaf::HmacCtx, *const c_uchar, usize) -> c_int =
+    crate::mac::hmac::HMAC_Update;
+const _: unsafe extern "C" fn(*mut crate::mac_leaf::HmacCtx, *mut c_uchar, *mut c_uint) -> c_int =
+    HMAC_Final;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::mac_leaf::HmacCtx, *mut c_uchar, *mut c_uint) -> c_int =
+    crate::mac::hmac::HMAC_Final;
+const _: unsafe extern "C" fn(*const crate::mac_leaf::HmacCtx) -> usize = HMAC_size;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::mac_leaf::HmacCtx) -> usize =
+    crate::mac::hmac::HMAC_size;
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *mut *mut crate::evp_leaf::EvpPkey,
+) -> c_int = EVP_PKEY_generate;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::EvpPkeyCtx,
+    *mut *mut crate::evp_leaf::EvpPkey,
+) -> c_int = crate::evp::pmeth_gn::EVP_PKEY_generate;
+
+// --- Exported directory-walk ABI --------------------------------------------
+//
+// The two `OPENSSL_DIR_*` entry points the SSL certificate-directory walk calls.
+// `OpenSslDirCtx` is a leaf definition (`dir_leaf`) so the declaration does not
+// name the crypto-only `runtime::dir` module, which owns the allocation and the
+// `errno` handling.
+unsafe extern "C" {
+    /// `const char *OPENSSL_DIR_read(OPENSSL_DIR_CTX **ctx, const char *directory)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or points to a NULL-or-live context slot; `directory` is NULL
+    /// or a NUL-terminated path.
+    pub(crate) unsafe fn OPENSSL_DIR_read(
+        ctx: *mut *mut crate::dir_leaf::OpenSslDirCtx,
+        directory: *const c_char,
+    ) -> *const c_char;
+
+    /// `int OPENSSL_DIR_end(OPENSSL_DIR_CTX **ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or points to a NULL-or-live context slot.
+    pub(crate) unsafe fn OPENSSL_DIR_end(ctx: *mut *mut crate::dir_leaf::OpenSslDirCtx) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *mut *mut crate::dir_leaf::OpenSslDirCtx,
+    *const c_char,
+) -> *const c_char = OPENSSL_DIR_read;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut *mut crate::dir_leaf::OpenSslDirCtx,
+    *const c_char,
+) -> *const c_char = crate::runtime::dir::OPENSSL_DIR_read;
+const _: unsafe extern "C" fn(*mut *mut crate::dir_leaf::OpenSslDirCtx) -> c_int = OPENSSL_DIR_end;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut *mut crate::dir_leaf::OpenSslDirCtx) -> c_int =
+    crate::runtime::dir::OPENSSL_DIR_end;
+
+// --- Exported OSSL_PARAM_BLD ABI --------------------------------------------
+//
+// The four builder entry points the SSL tree calls. The builder is an opaque
+// `params_leaf` handle: the SSL artifact never inspects it, and the concrete
+// layout stays in the gated `params::build` tree, which `params_bld_abi` wraps.
+unsafe extern "C" {
+    /// `OSSL_PARAM_BLD *OSSL_PARAM_BLD_new(void)`
+    pub(crate) safe fn OSSL_PARAM_BLD_new() -> *mut crate::params_leaf::ParamBldHandle;
+
+    /// `void OSSL_PARAM_BLD_free(OSSL_PARAM_BLD *bld)`
+    ///
+    /// # Safety
+    /// `bld` is NULL or a live builder this library allocated.
+    pub(crate) unsafe fn OSSL_PARAM_BLD_free(bld: *mut crate::params_leaf::ParamBldHandle);
+
+    /// `OSSL_PARAM *OSSL_PARAM_BLD_to_param(OSSL_PARAM_BLD *bld)`
+    ///
+    /// # Safety
+    /// `bld` is live.
+    pub(crate) unsafe fn OSSL_PARAM_BLD_to_param(
+        bld: *mut crate::params_leaf::ParamBldHandle,
+    ) -> *mut crate::evp_leaf::OsslParam;
+}
+
+const _: extern "C" fn() -> *mut crate::params_leaf::ParamBldHandle = OSSL_PARAM_BLD_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::params_leaf::ParamBldHandle =
+    crate::params_bld_abi::OSSL_PARAM_BLD_new;
+const _: unsafe extern "C" fn(*mut crate::params_leaf::ParamBldHandle) = OSSL_PARAM_BLD_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::params_leaf::ParamBldHandle) =
+    crate::params_bld_abi::OSSL_PARAM_BLD_free;
+const _: unsafe extern "C" fn(
+    *mut crate::params_leaf::ParamBldHandle,
+    *const c_char,
+    *const crate::evp_leaf::BigNum,
+) -> c_int = OSSL_PARAM_BLD_push_BN;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::params_leaf::ParamBldHandle,
+    *const c_char,
+    *const crate::evp_leaf::BigNum,
+) -> c_int = crate::params_bld_abi::OSSL_PARAM_BLD_push_BN;
+const _: unsafe extern "C" fn(
+    *mut crate::params_leaf::ParamBldHandle,
+) -> *mut crate::evp_leaf::OsslParam = OSSL_PARAM_BLD_to_param;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::params_leaf::ParamBldHandle,
+) -> *mut crate::evp_leaf::OsslParam = crate::params_bld_abi::OSSL_PARAM_BLD_to_param;
+
+// --- Exported SRP group accessor --------------------------------------------
+//
+// `SRP_get_default_gN` reads the crypto-only RFC 5054 table but answers a
+// `*mut SrpGN`; the row layout is a leaf definition (`srp_leaf`), so the
+// declaration does not name the gated `srp` tree.
+
+const _: unsafe extern "C" fn(*const c_char) -> *mut crate::srp_leaf::SrpGN = SRP_get_default_gN;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char) -> *mut crate::srp_leaf::SrpGN =
+    crate::srp::srp_lib::SRP_get_default_gN;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+) -> *mut crate::evp_leaf::BigNum = SRP_Calc_A;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+) -> *mut crate::evp_leaf::BigNum = crate::srp::srp_lib::SRP_Calc_A;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::BigNum = SRP_Calc_B_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *const crate::evp_leaf::BigNum,
+    *mut c_void,
+    *const c_char,
+) -> *mut crate::evp_leaf::BigNum = crate::srp::srp_lib::SRP_Calc_B_ex;
+
+// --- Exported allocator-refusal record --------------------------------------
+//
+// The stateless `owned_leaf::secret` heap owner lives in both artifacts and
+// allocates through Rust's allocator. Its refusal is reported by libcrypto,
+// which owns the quiet-refusal scope and the error queue. See
+// `forensics/tools/internal_exports.py`.
+unsafe extern "C" {
+    /// `void openssl_rs_alloc_report_refused(void)`
+    pub(crate) safe fn openssl_rs_alloc_report_refused();
+}
+
+const _: extern "C" fn() = openssl_rs_alloc_report_refused;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() = crate::runtime::alloc::openssl_rs_alloc_report_refused;
+
+// --- Exported provider group-name accessor ----------------------------------
+//
+// `tls_group_tls_name` is a safe lookup over the provider's static capability
+// rows. The rows stay in the crypto artifact; this internal-ABI accessor answers
+// the same `'static` name. See `forensics/tools/internal_exports.py`.
+unsafe extern "C" {
+    /// `const char *openssl_rs_tls_group_tls_name(uint16_t group_id)`
+    pub(crate) safe fn openssl_rs_tls_group_tls_name(group_id: u16) -> *const c_char;
+}
+
+const _: extern "C" fn(u16) -> *const c_char = openssl_rs_tls_group_tls_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn(u16) -> *const c_char =
+    crate::provider::capabilities::openssl_rs_tls_group_tls_name;
+
+// --- Exported dso_shared accessors ------------------------------------------
+//
+// `runtime::dso_shared` owns the sibling-libcrypto handle and reaches the gated
+// `conf`/`err` trees, so it stays in libcrypto. These stateless accessors are its
+// internal ABI to the SSL artifact; the stored-command answer is the opaque
+// `dso_leaf` handle the SSL tree never dereferences. See
+// `forensics/tools/internal_exports.py`.
+unsafe extern "C" {
+    /// `int openssl_rs_init_crypto(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)`
+    ///
+    /// # Safety
+    /// `settings` is NULL or a live settings object valid for the call, and a
+    /// non-NULL call precedes any other thread's use of the library.
+    pub(crate) unsafe fn openssl_rs_init_crypto(
+        opts: u64,
+        settings: *const crate::init_leaf::OpenSslInitSettings,
+    ) -> c_int;
+
+    /// `int openssl_rs_init_crypto_default(uint64_t opts)`
+    pub(crate) safe fn openssl_rs_init_crypto_default(opts: u64) -> c_int;
+
+    /// `int openssl_rs_conf_ssl_name_find(const char *name, size_t *idx)`
+    ///
+    /// # Safety
+    /// `name` is NULL or NUL-terminated; `idx` is writable when a match is possible.
+    pub(crate) unsafe fn openssl_rs_conf_ssl_name_find(
+        name: *const c_char,
+        idx: *mut usize,
+    ) -> c_int;
+
+    /// `const openssl_rs_ssl_conf_cmd *openssl_rs_conf_ssl_get(size_t idx,
+    /// const char **name, size_t *cnt)`
+    ///
+    /// # Safety
+    /// `idx` is in range for the live store; both out-parameters are writable.
+    pub(crate) unsafe fn openssl_rs_conf_ssl_get(
+        idx: usize,
+        name: *mut *const c_char,
+        cnt: *mut usize,
+    ) -> *const crate::dso_leaf::SslConfCmdHandle;
+
+    /// `void openssl_rs_conf_ssl_get_cmd(const openssl_rs_ssl_conf_cmd *cmd,
+    /// size_t idx, char **cmdstr, char **arg)`
+    ///
+    /// # Safety
+    /// `cmd` points at a set whose count exceeds `idx`; both out-parameters are writable.
+    pub(crate) unsafe fn openssl_rs_conf_ssl_get_cmd(
+        cmd: *const crate::dso_leaf::SslConfCmdHandle,
+        idx: usize,
+        cmdstr: *mut *mut c_char,
+        arg: *mut *mut c_char,
+    );
+}
+
+const _: unsafe extern "C" fn(u64, *const crate::init_leaf::OpenSslInitSettings) -> c_int =
+    openssl_rs_init_crypto;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(u64, *const crate::init_leaf::OpenSslInitSettings) -> c_int =
+    crate::runtime::dso_shared::openssl_rs_init_crypto;
+const _: extern "C" fn(u64) -> c_int = openssl_rs_init_crypto_default;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn(u64) -> c_int = crate::runtime::dso_shared::openssl_rs_init_crypto_default;
+const _: unsafe extern "C" fn(*const c_char, *mut usize) -> c_int = openssl_rs_conf_ssl_name_find;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char, *mut usize) -> c_int =
+    crate::runtime::dso_shared::openssl_rs_conf_ssl_name_find;
+const _: unsafe extern "C" fn(
+    usize,
+    *mut *const c_char,
+    *mut usize,
+) -> *const crate::dso_leaf::SslConfCmdHandle = openssl_rs_conf_ssl_get;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    usize,
+    *mut *const c_char,
+    *mut usize,
+) -> *const crate::dso_leaf::SslConfCmdHandle = crate::runtime::dso_shared::openssl_rs_conf_ssl_get;
+const _: unsafe extern "C" fn(
+    *const crate::dso_leaf::SslConfCmdHandle,
+    usize,
+    *mut *mut c_char,
+    *mut *mut c_char,
+) = openssl_rs_conf_ssl_get_cmd;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::dso_leaf::SslConfCmdHandle,
+    usize,
+    *mut *mut c_char,
+    *mut *mut c_char,
+) = crate::runtime::dso_shared::openssl_rs_conf_ssl_get_cmd;
+
+// --- Exported ASYNC_WAIT_CTX ABI --------------------------------------------
+//
+// The three wait-context accessors the SSL tree calls. `ASYNC_WAIT_CTX` is an
+// opaque `async_leaf` handle and `OSSL_ASYNC_FD` is `int`; the concrete state
+// stays in the gated `async::async_wait` tree, which `async_abi` wraps.
+unsafe extern "C" {
+    /// `int ASYNC_WAIT_CTX_get_all_fds(ASYNC_WAIT_CTX *ctx, OSSL_ASYNC_FD *fd,
+    /// size_t *numfds)`
+    ///
+    /// # Safety
+    /// `ctx` is live; `numfds` is writable; `fd` is NULL or a buffer with room
+    /// for every live entry.
+    pub(crate) unsafe fn ASYNC_WAIT_CTX_get_all_fds(
+        ctx: *mut crate::async_leaf::AsyncWaitCtx,
+        fd: *mut crate::async_leaf::OsslAsyncFd,
+        numfds: *mut usize,
+    ) -> c_int;
+
+    /// `int ASYNC_WAIT_CTX_get_changed_fds(ASYNC_WAIT_CTX *ctx, OSSL_ASYNC_FD *addfd,
+    /// size_t *numaddfds, OSSL_ASYNC_FD *delfd, size_t *numdelfds)`
+    ///
+    /// # Safety
+    /// `ctx` is live; both counts are writable; both buffers are NULL or have
+    /// room for every changed entry.
+    pub(crate) unsafe fn ASYNC_WAIT_CTX_get_changed_fds(
+        ctx: *mut crate::async_leaf::AsyncWaitCtx,
+        addfd: *mut crate::async_leaf::OsslAsyncFd,
+        numaddfds: *mut usize,
+        delfd: *mut crate::async_leaf::OsslAsyncFd,
+        numdelfds: *mut usize,
+    ) -> c_int;
+
+    /// `int ASYNC_WAIT_CTX_get_status(ASYNC_WAIT_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is live.
+    pub(crate) unsafe fn ASYNC_WAIT_CTX_get_status(
+        ctx: *mut crate::async_leaf::AsyncWaitCtx,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *mut crate::async_leaf::AsyncWaitCtx,
+    *mut crate::async_leaf::OsslAsyncFd,
+    *mut usize,
+) -> c_int = ASYNC_WAIT_CTX_get_all_fds;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::async_leaf::AsyncWaitCtx,
+    *mut crate::async_leaf::OsslAsyncFd,
+    *mut usize,
+) -> c_int = crate::async_abi::ASYNC_WAIT_CTX_get_all_fds;
+const _: unsafe extern "C" fn(
+    *mut crate::async_leaf::AsyncWaitCtx,
+    *mut crate::async_leaf::OsslAsyncFd,
+    *mut usize,
+    *mut crate::async_leaf::OsslAsyncFd,
+    *mut usize,
+) -> c_int = ASYNC_WAIT_CTX_get_changed_fds;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::async_leaf::AsyncWaitCtx,
+    *mut crate::async_leaf::OsslAsyncFd,
+    *mut usize,
+    *mut crate::async_leaf::OsslAsyncFd,
+    *mut usize,
+) -> c_int = crate::async_abi::ASYNC_WAIT_CTX_get_changed_fds;
+const _: unsafe extern "C" fn(*mut crate::async_leaf::AsyncWaitCtx) -> c_int =
+    ASYNC_WAIT_CTX_get_status;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::async_leaf::AsyncWaitCtx) -> c_int =
+    crate::async_abi::ASYNC_WAIT_CTX_get_status;
+
+// --- Exported CTLOG_STORE ABI -----------------------------------------------
+//
+// The four log-store entry points the SSL tree calls. `CTLOG_STORE` is an opaque
+// `ct_leaf` handle; the concrete state stays in the gated `ct::ct_log` tree,
+// which `ct_abi` wraps.
+unsafe extern "C" {
+    /// `CTLOG_STORE *CTLOG_STORE_new_ex(OSSL_LIB_CTX *libctx, const char *propq)`
+    ///
+    /// # Safety
+    /// `libctx` is NULL or a live library context; `propq` is NULL or
+    /// NUL-terminated.
+    pub(crate) unsafe fn CTLOG_STORE_new_ex(
+        libctx: *mut c_void,
+        propq: *const c_char,
+    ) -> *mut crate::ct_leaf::CtlogStoreHandle;
+
+    /// `void CTLOG_STORE_free(CTLOG_STORE *store)`
+    ///
+    /// # Safety
+    /// `store` is NULL or a live store this library allocated.
+    pub(crate) unsafe fn CTLOG_STORE_free(store: *mut crate::ct_leaf::CtlogStoreHandle);
+
+    /// `int CTLOG_STORE_load_file(CTLOG_STORE *store, const char *file)`
+    ///
+    /// # Safety
+    /// `store` is live; `file` is NUL-terminated.
+    pub(crate) unsafe fn CTLOG_STORE_load_file(
+        store: *mut crate::ct_leaf::CtlogStoreHandle,
+        file: *const c_char,
+    ) -> c_int;
+
+    /// `int CTLOG_STORE_load_default_file(CTLOG_STORE *store)`
+    ///
+    /// # Safety
+    /// `store` is live.
+    pub(crate) unsafe fn CTLOG_STORE_load_default_file(
+        store: *mut crate::ct_leaf::CtlogStoreHandle,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut crate::ct_leaf::CtlogStoreHandle =
+    CTLOG_STORE_new_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut crate::ct_leaf::CtlogStoreHandle =
+    crate::ct_abi::CTLOG_STORE_new_ex;
+const _: unsafe extern "C" fn(*mut crate::ct_leaf::CtlogStoreHandle) = CTLOG_STORE_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::ct_leaf::CtlogStoreHandle) =
+    crate::ct_abi::CTLOG_STORE_free;
+const _: unsafe extern "C" fn(*mut crate::ct_leaf::CtlogStoreHandle, *const c_char) -> c_int =
+    CTLOG_STORE_load_file;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::ct_leaf::CtlogStoreHandle, *const c_char) -> c_int =
+    crate::ct_abi::CTLOG_STORE_load_file;
+const _: unsafe extern "C" fn(*mut crate::ct_leaf::CtlogStoreHandle) -> c_int =
+    CTLOG_STORE_load_default_file;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::ct_leaf::CtlogStoreHandle) -> c_int =
+    crate::ct_abi::CTLOG_STORE_load_default_file;
+
+// --- Exported OSSL_STORE ABI ------------------------------------------------
+//
+// The nine store entry points the SSL directory/URI loaders call. Both context
+// and record are opaque `store_leaf` handles and `UI_METHOD` is too; the
+// concrete layouts stay in the gated `store` tree, which `store_abi` wraps.
+unsafe extern "C" {
+    /// `OSSL_STORE_CTX *OSSL_STORE_open(const char *uri, const UI_METHOD *ui_method,
+    /// void *ui_data, OSSL_STORE_post_process_info_fn post_process,
+    /// void *post_process_data)`
+    ///
+    /// # Safety
+    /// `uri` is NUL-terminated; `ui_method` is NULL or a live UI method;
+    /// `post_process` is NULL (`None`) or obeys the authority's contract.
+    pub(crate) unsafe fn OSSL_STORE_open(
+        uri: *const c_char,
+        ui_method: *const crate::store_leaf::UiMethodHandle,
+        ui_data: *mut c_void,
+        post_process: Option<crate::store_leaf::StorePostProcessInfoFn>,
+        post_process_data: *mut c_void,
+    ) -> *mut crate::store_leaf::OsslStoreCtx;
+
+    /// `OSSL_STORE_INFO *OSSL_STORE_load(OSSL_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is live.
+    pub(crate) unsafe fn OSSL_STORE_load(
+        ctx: *mut crate::store_leaf::OsslStoreCtx,
+    ) -> *mut crate::store_leaf::OsslStoreInfo;
+
+    /// `int OSSL_STORE_eof(OSSL_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is live.
+    pub(crate) unsafe fn OSSL_STORE_eof(ctx: *mut crate::store_leaf::OsslStoreCtx) -> c_int;
+
+    /// `int OSSL_STORE_error(OSSL_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is live.
+    pub(crate) unsafe fn OSSL_STORE_error(ctx: *mut crate::store_leaf::OsslStoreCtx) -> c_int;
+
+    /// `int OSSL_STORE_close(OSSL_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or a live store this library allocated.
+    pub(crate) unsafe fn OSSL_STORE_close(ctx: *mut crate::store_leaf::OsslStoreCtx) -> c_int;
+
+    /// `void OSSL_STORE_INFO_free(OSSL_STORE_INFO *info)`
+    ///
+    /// # Safety
+    /// `info` is NULL or a live record this library allocated.
+    pub(crate) unsafe fn OSSL_STORE_INFO_free(info: *mut crate::store_leaf::OsslStoreInfo);
+
+    /// `X509 *OSSL_STORE_INFO_get0_CERT(const OSSL_STORE_INFO *info)`
+    ///
+    /// # Safety
+    /// `info` is live and of type `OSSL_STORE_INFO_CERT`.
+    pub(crate) unsafe fn OSSL_STORE_INFO_get0_CERT(
+        info: *const crate::store_leaf::OsslStoreInfo,
+    ) -> *mut c_void;
+
+    /// `char *OSSL_STORE_INFO_get0_NAME(const OSSL_STORE_INFO *info)`
+    ///
+    /// # Safety
+    /// `info` is live and of type `OSSL_STORE_INFO_NAME`.
+    pub(crate) unsafe fn OSSL_STORE_INFO_get0_NAME(
+        info: *const crate::store_leaf::OsslStoreInfo,
+    ) -> *const c_char;
+
+    /// `int OSSL_STORE_INFO_get_type(const OSSL_STORE_INFO *info)`
+    ///
+    /// # Safety
+    /// `info` is live.
+    pub(crate) unsafe fn OSSL_STORE_INFO_get_type(
+        info: *const crate::store_leaf::OsslStoreInfo,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *const c_char,
+    *const crate::store_leaf::UiMethodHandle,
+    *mut c_void,
+    Option<crate::store_leaf::StorePostProcessInfoFn>,
+    *mut c_void,
+) -> *mut crate::store_leaf::OsslStoreCtx = OSSL_STORE_open;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const c_char,
+    *const crate::store_leaf::UiMethodHandle,
+    *mut c_void,
+    Option<crate::store_leaf::StorePostProcessInfoFn>,
+    *mut c_void,
+) -> *mut crate::store_leaf::OsslStoreCtx = crate::store_abi::OSSL_STORE_open;
+const _: unsafe extern "C" fn(
+    *mut crate::store_leaf::OsslStoreCtx,
+) -> *mut crate::store_leaf::OsslStoreInfo = OSSL_STORE_load;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::store_leaf::OsslStoreCtx,
+) -> *mut crate::store_leaf::OsslStoreInfo = crate::store_abi::OSSL_STORE_load;
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreCtx) -> c_int = OSSL_STORE_eof;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreCtx) -> c_int =
+    crate::store_abi::OSSL_STORE_eof;
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreCtx) -> c_int = OSSL_STORE_error;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreCtx) -> c_int =
+    crate::store_abi::OSSL_STORE_error;
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreCtx) -> c_int = OSSL_STORE_close;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreCtx) -> c_int =
+    crate::store_abi::OSSL_STORE_close;
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreInfo) = OSSL_STORE_INFO_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::store_leaf::OsslStoreInfo) =
+    crate::store_abi::OSSL_STORE_INFO_free;
+const _: unsafe extern "C" fn(*const crate::store_leaf::OsslStoreInfo) -> *mut c_void =
+    OSSL_STORE_INFO_get0_CERT;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::store_leaf::OsslStoreInfo) -> *mut c_void =
+    crate::store_abi::OSSL_STORE_INFO_get0_CERT;
+const _: unsafe extern "C" fn(*const crate::store_leaf::OsslStoreInfo) -> *const c_char =
+    OSSL_STORE_INFO_get0_NAME;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::store_leaf::OsslStoreInfo) -> *const c_char =
+    crate::store_abi::OSSL_STORE_INFO_get0_NAME;
+const _: unsafe extern "C" fn(*const crate::store_leaf::OsslStoreInfo) -> c_int =
+    OSSL_STORE_INFO_get_type;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::store_leaf::OsslStoreInfo) -> c_int =
+    crate::store_abi::OSSL_STORE_INFO_get_type;
+
 // --- Exported cipher ABI ----------------------------------------------------
 //
 // The `EVP_CIPHER_*` and `EVP_CIPHER_CTX_*` entry points the cipher family
@@ -3611,6 +4249,12 @@ unsafe extern "C" {
     /// `ctx` is NULL or a live context this crate allocated.
     pub(crate) unsafe fn EVP_MD_CTX_free(ctx: *mut crate::evp_leaf::EvpMdCtx);
 
+    /// `int EVP_MD_CTX_reset(EVP_MD_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or a live context.
+    pub(crate) unsafe fn EVP_MD_CTX_reset(ctx: *mut crate::evp_leaf::EvpMdCtx) -> c_int;
+
     /// `int EVP_MD_CTX_copy_ex(EVP_MD_CTX *out, const EVP_MD_CTX *in)`
     ///
     /// # Safety
@@ -3771,7 +4415,7 @@ const _: unsafe extern "C" fn(
 // `EVP_PKEY_set1_DH` and `EVP_PKEY_print_public` are declared below: `Dh`, `Asn1Pctx`
 // and `Bio` are now leaf definitions in `crate::evp_leaf`, so their signatures are
 // leaf-clean. `evp_pkey_keygen` is a crate-internal Rust-ABI helper, re-exported below.
-pub(crate) use crate::evp::pkey::evp_pkey_keygen;
+pub(crate) use crate::keygen_leaf::evp_pkey_keygen;
 
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(
@@ -4394,6 +5038,16 @@ unsafe extern "C" {
     /// # Safety
     /// `ctx` must be live.
     pub(crate) unsafe fn EVP_PKEY_keygen_init(ctx: *mut crate::evp_leaf::EvpPkeyCtx) -> c_int;
+
+    /// `int EVP_PKEY_generate(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey)` — the
+    /// provider-aware generation the crate's `evp_pkey_keygen` helper calls.
+    ///
+    /// # Safety
+    /// `ctx` is NULL or live; `ppkey` is NULL or writable.
+    pub(crate) unsafe fn EVP_PKEY_generate(
+        ctx: *mut crate::evp_leaf::EvpPkeyCtx,
+        ppkey: *mut *mut crate::evp_leaf::EvpPkey,
+    ) -> c_int;
 
     /// `int EVP_PKEY_keygen(EVP_PKEY_CTX *ctx, EVP_PKEY **ppkey)`.
     ///

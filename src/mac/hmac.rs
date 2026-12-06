@@ -30,17 +30,17 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_int, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 
 use crate::crypto_abi::cleanse;
 use crate::evp::digest::{
-    EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
-    EVP_MD_CTX_new, EVP_MD_CTX_reset, EVP_MD_CTX_set_flags, EVP_MD_get0_name,
-    EVP_MD_get_block_size, EVP_MD_get_size, EVP_MD_xof, EvpMd, EvpMdCtx,
+    EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_new,
+    EVP_MD_CTX_reset, EVP_MD_CTX_set_flags, EVP_MD_get0_name, EVP_MD_get_block_size,
+    EVP_MD_get_size, EVP_MD_xof, EvpMd,
 };
 use crate::evp::mac::EVP_Q_mac;
-use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
+use crate::runtime::bio::owned::OwnedCtx;
 
 /// `HMAC_MAX_MD_CBLOCK_SIZE` — `crypto/hmac/hmac_local.h:18`, "the current largest case is for
 /// SHA3-224". The two stack buffers `HMAC_Init_ex` keys into are exactly this long.
@@ -58,64 +58,10 @@ const EVP_MAX_MD_SIZE: usize = 64;
 /// lint away from a transcription that cannot be a shared reference in the first place.
 static mut STATIC_MD: [c_uchar; EVP_MAX_MD_SIZE] = [0; EVP_MAX_MD_SIZE];
 
-/// `crypto/hmac/hmac.c` — the translation unit the crate's allocations and frees are attributed
-/// to. The file raises nothing, so there are no `err_sites` coordinates; the allocator's own
-/// records name it.
-const FILE: *const c_char = c"../../src/openssl-3.6.4/crypto/hmac/hmac.c".as_ptr();
-
-/// `HMAC_CTX_new`'s `OPENSSL_zalloc(sizeof(HMAC_CTX))` (line 166).
-const LINE_ZALLOC_CTX: c_int = 166;
-/// `HMAC_CTX_free`'s `OPENSSL_free(ctx)` (line 196).
-const LINE_FREE_CTX: c_int = 196;
-
-/// `struct hmac_ctx_st` — `crypto/hmac/hmac_local.h:20`.
-///
-/// `pub` for the reason every internal type in an exported signature is: the twelve exports take
-/// an `HMAC_CTX *`, and the authority keeps the struct in an uninstalled header. Every field is
-/// `pub(crate)`, so nothing outside the crate can name or reach one.
-#[repr(C)]
-pub struct HmacCtx {
-    /// `const EVP_MD *md` — what the caller last initialised with, and what `_get_md` answers.
-    pub(crate) md: *const EvpMd,
-    /// `EVP_MD_CTX *md_ctx` — the running context, a copy of `i_ctx` between calls.
-    pub(crate) md_ctx: *mut EvpMdCtx,
-    /// `EVP_MD_CTX *i_ctx` — the ipad-keyed context, copied into `md_ctx` on each init.
-    pub(crate) i_ctx: *mut EvpMdCtx,
-    /// `EVP_MD_CTX *o_ctx` — the opad-keyed context, copied into `md_ctx` by `HMAC_Final`.
-    pub(crate) o_ctx: *mut EvpMdCtx,
-    /// `union { int dummy; ... } plat` — the s390x scratch, an `int` on this profile.
-    pub(crate) plat: c_int,
-}
-
-/// A second name for [`FILE`] for the [`CtxDestroy`] implementation below, whose associated
-/// `FILE` would otherwise shadow the module constant inside its own definition.
-const CTX_FILE: *const c_char = FILE;
-
-// SAFETY: (a) `destroy_body` is the authority's `HMAC_CTX_free` body without the block release:
-// it runs `hmac_ctx_cleanup` and releases exactly the three `EVP_MD_CTX` members, each of which is
-// NULL or exclusively owned, and it never releases the enclosing block, which `OwnedCtx` owns.
-// `EVP_MD_CTX_reset`/`EVP_MD_CTX_free` accept NULL. (b) an all-zero block is a valid empty
-// context (`md` and all three contexts NULL, `plat` zero), which is exactly the state
-// `OPENSSL_zalloc` leaves, and both `destroy_body` and the operations on it are sound for it.
-unsafe impl CtxDestroy for HmacCtx {
-    const FILE: *const c_char = CTX_FILE;
-    const LINE_ALLOC: c_int = LINE_ZALLOC_CTX;
-    const LINE_FREE: c_int = LINE_FREE_CTX;
-
-    /// `HMAC_CTX_free`'s member body: reset the three contexts, forget the method, then release
-    /// the three contexts. The block itself is released by [`OwnedCtx`]'s `Drop` at `LINE_FREE_CTX`.
-    unsafe fn destroy_body(ptr: *mut HmacCtx) {
-        // SAFETY: `ptr` is a live context per the owner's contract.
-        unsafe { hmac_ctx_cleanup(ptr) };
-        // SAFETY: each pointer is NULL or a live context this object owns; this is their single
-        // release, and the enclosing block is released separately by `OwnedCtx`.
-        unsafe {
-            EVP_MD_CTX_free((*ptr).i_ctx);
-            EVP_MD_CTX_free((*ptr).o_ctx);
-            EVP_MD_CTX_free((*ptr).md_ctx);
-        }
-    }
-}
+// The type and its `CtxDestroy` member body are leaf definitions: they reach no
+// `static`/`thread_local!`/`OnceLock`, so the SSL artifact can name the handle type
+// and own it through `OwnedCtx` while `STATIC_MD` and the exports below stay here.
+pub use crate::mac_leaf::HmacCtx;
 
 /// `HMAC_Init_ex(ctx, key, len, md, impl)` — `crypto/hmac/hmac.c:25`.
 ///

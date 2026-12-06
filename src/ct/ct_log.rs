@@ -294,7 +294,7 @@ unsafe fn ct_v1_log_id_from_pkey(log: *mut Ctlog, pkey: *mut EvpPkey) -> c_int {
 /// # Safety
 ///
 /// `libctx` is NULL or a live library context; `propq` is NULL or NUL-terminated.
-#[no_mangle]
+// Exported by `ct_abi` with the opaque `ct_leaf` handle.
 pub unsafe extern "C" fn CTLOG_STORE_new_ex(
     libctx: *mut c_void,
     propq: *const c_char,
@@ -344,7 +344,7 @@ pub extern "C" fn CTLOG_STORE_new() -> *mut CtlogStore {
 /// # Safety
 ///
 /// `store` is NULL or a live `CTLOG_STORE` this crate owns and that is not used afterwards.
-#[no_mangle]
+// Exported by `ct_abi` with the opaque `ct_leaf` handle.
 pub unsafe extern "C" fn CTLOG_STORE_free(store: *mut CtlogStore) {
     // SAFETY: `store` is NULL or a live `CTLOG_STORE` this crate owns and that is not used
     // afterwards; `from_raw` reclaims it and `Drop` runs the authority's own free body and block
@@ -463,7 +463,7 @@ unsafe extern "C" fn ctlog_store_load_log(
 /// # Safety
 ///
 /// `store` is a live `CTLOG_STORE`; `file` is NUL-terminated.
-#[no_mangle]
+// Exported by `ct_abi` with the opaque `ct_leaf` handle.
 pub unsafe extern "C" fn CTLOG_STORE_load_file(
     store: *mut CtlogStore,
     file: *const c_char,
@@ -536,7 +536,7 @@ pub unsafe extern "C" fn CTLOG_STORE_load_file(
 /// # Safety
 ///
 /// `store` is a live `CTLOG_STORE`.
-#[no_mangle]
+// Exported by `ct_abi` with the opaque `ct_leaf` handle.
 pub unsafe extern "C" fn CTLOG_STORE_load_default_file(store: *mut CtlogStore) -> c_int {
     // SAFETY: the literal is NUL-terminated.
     let mut fpath: *const c_char = unsafe { ossl_safe_getenv(CTLOG_FILE_EVP.as_ptr()) };

@@ -149,14 +149,12 @@ unsafe impl FreeOnDrop for crate::ssl::ssl_lib::SslSession {
 // SAFETY: release holds: `free_on_drop` runs `HMAC_CTX_free`, the `*_free` matching the
 // `HMAC_CTX` constructor, exactly once on a live context this frame owns; it is the
 // object's single release. No zero-validity claim: the handle wraps a constructor answer.
-// RT-SPLIT: `HmacCtx` is part of the gated `mac` tree; the SSL artifact must
-// not carry its release, and the `ssl` HMAC use is still blocked on that tree.
-#[cfg(not(ossl_rs_artifact_ssl))]
-unsafe impl FreeOnDrop for crate::mac::hmac::HmacCtx {
+// `HmacCtx` is a leaf definition, so this release is valid in both artifacts.
+unsafe impl FreeOnDrop for crate::mac_leaf::HmacCtx {
     /// # Safety
     /// `ptr` is a live `HMAC_CTX` this frame owns and has not released.
     unsafe fn free_on_drop(ptr: *mut Self) {
         // SAFETY: `ptr` is live per the contract and `HMAC_CTX_free` is its release.
-        unsafe { crate::mac::hmac::HMAC_CTX_free(ptr) }
+        unsafe { crate::crypto_abi::HMAC_CTX_free(ptr) }
     }
 }

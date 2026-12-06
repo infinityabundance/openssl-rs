@@ -722,10 +722,10 @@ pub unsafe extern "C" fn SRP_VBASE_init(vb: *mut SrpVbase, verifier_file: *mut c
                 }
                 // SAFETY: `gn` is live; `vb->gN_cache` is live; the field is NUL-terminated.
                 unsafe {
-                    (*gn).N = SRP_gN_place_bn((*vb).gN_cache, *pp.add(DB_SRPVERIFIER as usize));
+                    (*gn).n = SRP_gN_place_bn((*vb).gN_cache, *pp.add(DB_SRPVERIFIER as usize));
                 }
                 // SAFETY: `gn` is live; `N` was just written.
-                if unsafe { (*gn).N }.is_null() {
+                if unsafe { (*gn).n }.is_null() {
                     break 'err;
                 }
                 // SAFETY: as above, for the salt field.
@@ -761,7 +761,7 @@ pub unsafe extern "C" fn SRP_VBASE_init(vb: *mut SrpVbase, verifier_file: *mut c
                     }
 
                     // SAFETY: `user_pwd` is live; `lgn`'s `g`/`N` outlive it.
-                    unsafe { SRP_user_pwd_set_gN(user_pwd, (*lgn).g, (*lgn).N) };
+                    unsafe { SRP_user_pwd_set_gN(user_pwd, (*lgn).g, (*lgn).n) };
                     // SAFETY: `user_pwd` is live; the id and info fields are NUL-terminated.
                     if unsafe {
                         SRP_user_pwd_set1_ids(
@@ -809,7 +809,7 @@ pub unsafe extern "C" fn SRP_VBASE_init(vb: *mut SrpVbase, verifier_file: *mut c
             // SAFETY: `vb` is live and `lgn`'s `g`/`N` are borrowed from `vb->gN_cache`.
             unsafe {
                 (*vb).default_g = (*lgn).g;
-                (*vb).default_N = (*lgn).N;
+                (*vb).default_N = (*lgn).n;
             }
         }
         error_code = SRP_NO_ERROR;
@@ -1210,7 +1210,7 @@ pub unsafe extern "C" fn SRP_create_verifier_ex(
             }
             // SAFETY: `gN` is a live row of the process-lifetime table.
             unsafe {
-                N_bn = (*gN).N;
+                N_bn = (*gN).n;
                 g_bn = (*gN).g;
                 defgNid = (*gN).id;
             }

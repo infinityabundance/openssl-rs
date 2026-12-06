@@ -290,8 +290,8 @@ pub unsafe extern "C" fn ASYNC_WAIT_CTX_get_fd(
 ///
 /// # Safety
 /// `ctx` must be live; `numfds` writable; `fd` NULL or a buffer with room for every live entry.
-#[no_mangle]
-pub unsafe extern "C" fn ASYNC_WAIT_CTX_get_all_fds(
+// Exported by `async_abi` with the opaque `async_leaf` handle.
+pub unsafe extern "C" fn async_wait_ctx_get_all_fds(
     ctx: *mut AsyncWaitCtx,
     fd: *mut OsslAsyncFd,
     numfds: *mut usize,
@@ -328,8 +328,8 @@ pub unsafe extern "C" fn ASYNC_WAIT_CTX_get_all_fds(
 /// # Safety
 /// `ctx` must be live; `numaddfds`/`numdelfds` writable; `addfd`/`delfd` NULL or buffers with
 /// room for every changed entry.
-#[no_mangle]
-pub unsafe extern "C" fn ASYNC_WAIT_CTX_get_changed_fds(
+// Exported by `async_abi` with the opaque `async_leaf` handle.
+pub unsafe extern "C" fn async_wait_ctx_get_changed_fds(
     ctx: *mut AsyncWaitCtx,
     addfd: *mut OsslAsyncFd,
     numaddfds: *mut usize,
@@ -494,8 +494,8 @@ pub unsafe extern "C" fn ASYNC_WAIT_CTX_set_status(ctx: *mut AsyncWaitCtx, statu
 ///
 /// # Safety
 /// `ctx` must be live.
-#[no_mangle]
-pub unsafe extern "C" fn ASYNC_WAIT_CTX_get_status(ctx: *mut AsyncWaitCtx) -> c_int {
+// Exported by `async_abi` with the opaque `async_leaf` handle.
+pub unsafe extern "C" fn async_wait_ctx_get_status(ctx: *mut AsyncWaitCtx) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `ctx` is live per the contract.
         unsafe { (*ctx).status }

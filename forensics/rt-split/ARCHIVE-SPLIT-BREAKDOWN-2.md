@@ -1953,3 +1953,113 @@ step. This note records that the probe failed to compile in the current
 toolchain, not that an earlier check was silently dropped. As always, a
 passing probe-compile court is an ABI-surface check, not a functional or
 safety result.
+
+---
+
+## Zero `src/ssl` gated residual (2026-12-06, HEAD `2aaa08841` + this change)
+
+**A gated-compile error count is a source-coupling metric, not evidence of a working
+split artifact.** Candidate: `2aaa08841` + this change. Gate: `court/rt-split-scratch-e/`
+refreshed from the working `src/`, the 71 crypto-only modules gated by
+`court/rt-split-gate.py`, the shared boundary modules and every leaf **ungated**; inside
+the court:
+`RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo check --lib --manifest-path court/rt-split-scratch-e/Cargo.toml --message-format=short`.
+
+### Residual before → after
+
+| quantity | before | after |
+|---|---:|---:|
+| raw whole-check | 634 | 615 |
+| `E0433` | 612 | 596 |
+| `E0432` | 22 | 19 |
+| `src/ssl` | 18 | **0** |
+| shared-internal | 1 (`crypto_abi`) | **0** |
+| `src/apps` | 615 | 615 |
+| **libssl-artifact residual** | **19** | **0** |
+
+Error codes are still only `E0432`/`E0433`; no `E0277`/`E0599` remains (the first pass
+of this batch surfaced those on the HMAC owner and they were fixed before the final
+measurement). `src/apps` is unchanged and is not part of the libssl-artifact residual.
+
+### What cleared the 18 `src/ssl` + 1 shared site
+
+| cluster | n | technique | what changed |
+|---|---:|---|---|
+| `mac::hmac` | 5 | **(C)+(A)+(B)** | `HmacCtx` and its `CtxDestroy` member body moved to `src/mac_leaf.rs` (no `static` reach); `static mut STATIC_MD` stays in gated `mac::hmac`. `HMAC_CTX_new/free/Update/Final/size` and `EVP_MD_CTX_reset` declared in `crypto_abi` with gated definition-side coercions. The `FreeOnDrop` impl in `foreign_leaf` is now ungated and calls the `crypto_abi` release. `ssl/statem/statem_srvr.rs` uses `mac_leaf::HmacCtx` + `crypto_abi`. |
+| `runtime::dso_shared` | 3 | **(B2)** | Five internal-ABI accessors in `dso_shared` (`openssl_rs_init_crypto`, `…_default`, `..._conf_ssl_name_find/get/get_cmd`), added to `INTERNAL_EXPORTS`; `SslConfCmd` is passed as the opaque `dso_leaf::SslConfCmdHandle` the SSL side never dereferences; `OpenSslInitSettings` is already `init_leaf`. `ssl_{mcnf,err_legacy,init}.rs` repointed. |
+| `provider` | 1 | **(B2)** | `openssl_rs_tls_group_tls_name` accessor in `provider::capabilities`; the `PARAM_GROUP_LIST`/`GROUP_LIST` statics stay in libcrypto. `t1_lib.rs` calls the accessor. |
+| `runtime::dir` | 1 | **(C)+(A)** | `OpenSslDirCtx` moved verbatim to `dir_leaf`; `OPENSSL_DIR_read/end` declared in `crypto_abi` with gated coercions. `ssl_cert.rs` repointed. |
+| `runtime::secret` | 1 | **(C)+(B2)** | `SecretBuf`/`SecretElement` moved to `owned_leaf::secret`; its refusal record is `openssl_rs_alloc_report_refused` (libcrypto owns the quiet scope). Test builds route through `runtime::alloc::try_zeroed` so the allocation seams still observe these buffers; production builds use the local body. |
+| `srp` | 1 | **(C)+(A)** | `SrpGN` moved to `srp_leaf` (field `N` → `n`, still `#[repr(C)]`); `SRP_get_default_gN`, `SRP_Calc_A`, `SRP_Calc_B_ex` declared in `crypto_abi`. |
+| `dh` | 1 | **(B)** | `TmpDhCb` returns `dh_leaf::DhHandle` (opaque, `size_of == 0`); the concrete `dh::Dh` stays gated. |
+| `params` | 1 | **(B)** | `params_leaf::ParamBldHandle` + gated `params_bld_abi` wrappers for the four `OSSL_PARAM_BLD_*` exports; typed bodies renamed snake_case with `pub(crate) use` aliases. |
+| `crypto_async` | 1 | **(B)** | `async_leaf::{AsyncWaitCtx, OsslAsyncFd}` + gated `async_abi` wrappers for the three wait-context accessors. |
+| `ct` | 1 | **(B)** | `ct_leaf::CtlogStoreHandle` + gated `ct_abi` wrappers for the four log-store entry points. |
+| `store` | 2 | **(B)** | `store_leaf` handles for `OsslStoreCtx`/`OsslStoreInfo`/`UI_METHOD` and the `OSSL_STORE_INFO_*` numbers; gated `store_abi` wrappers for the nine entry points the certificate/URI loaders call. |
+| `crypto_abi` `evp_pkey_keygen` | 1 | **(C)** | The Rust-ABI helper moved verbatim to `keygen_leaf.rs` (only `crypto_abi` declarations + `evp_leaf` handles); `crypto_abi`'s re-export now points at the leaf. No public export was fabricated. |
+
+No `#[allow(...)]` was added; no shared module was gated; no static moved into a leaf;
+no C export fabricated beyond the internal-ABI accessors that §B2 defines; every new
+`unsafe` item carries a `# Safety` contract. Where an extern block names a pointee that
+carries Rust storage (`BigNum`, `EvpMdCtx`, `EvpPkeyCtx`), the declaration was placed
+inside the module's **existing** documented `#[allow(improper_ctypes)]` block rather
+than creating a new exemption.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **49 → 32** (−17)
+- `ssl → STATELESS`: 549 → **561**
+- `ssl` total (old metric): 598 → **593**
+- `ssl → UNRESOLVED`: **0**
+- `split_owner_deps.py --check`: both TSVs match their derived table.
+
+### Checks (actual exit codes)
+
+- `abi_signature_manifest.py --check`: exit 0, `agree=362 disagree=0 unresolved=10`
+  (was 323; +39 for the new declarations). `disagree` stayed 0.
+- `internal_export_check.py` (full mode): exit 0 — `6545 exported definitions, 253
+  non-authority, 14 declared internal, 304 crypto_abi foreign declarations`; all seven
+  new internal symbols are present in `OPENSSL_RS_INTERNAL_1.0` and in the rebuilt DSO.
+- `docs_consistency.py`: exit 0 (the `implemented-surface` count in `docs/CI.md` was
+  updated 513 → 520 to match the regenerated atlas; 5 declared kernel non-passes remain).
+- `generated_obj_table_check.py`: exit 0 (both generated sources byte-identical).
+- `phase2_courts.py`: exit 0, `all_pass=True` (all 11 courts).
+- `phase2_shell.py --emit-version-scripts` + `build_phase2.sh`: exit 0; the tracked
+  `artifacts/phase2/libcrypto.ld` and DSO pair were regenerated from this candidate.
+
+### Gates (this change)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors.
+- Focused: `hmac` 12 passed/0 failed/1 ignored; `secret` 47 passed/0 failed;
+  `srp` 4 passed/0 failed.
+- `cargo test --lib -- --test-threads=4`: **2833 passed; 0 failed; 56 ignored**.
+
+### Memory / OOM record (§6.1, §24)
+
+Host `free -g` available 31–33 GiB at every admission; running court `openssl-rs-court`
+cap 10 GiB, `OPENSSL_RS_COURT_DATA=16777216` KiB (16 GiB); one heavy command at a time;
+`CARGO_BUILD_JOBS=4`, `--test-threads=4`. Phase-2 rebuild peaked well below the cap;
+no OOM. The gated check's exit 101 is the expected resolution failure, not an abort.
+
+### What a zero gated residual does and does not prove
+
+**It proves:** with the 71 crypto-only modules replaced by `#[cfg]`, the SSL artifact's
+source tree (plus the six shared boundary modules and the leaves) **compiles and
+resolves its names** against the shared declarations. Every `src/ssl` reference is either
+eliminated (moved to a leaf), satisfied by a `crypto_abi`/internal-ABI declaration, or
+served by an ungated shared module. No `src/ssl` site names a gated module.
+
+**It does not prove:** that a split `libssl.so.3` has been **linked, loaded or run**. No
+split artifact was produced in this batch, and none was exercised. In particular the
+measurement does not establish:
+
+- that the linker resolves every declared symbol in a libssl-only DSO (the gate is a
+  `cargo check`, and the Phase-2 DSO built here is still the monolithic libcrypto+libssl
+  pair, not two independently linked artifacts);
+- that the internal-ABI accessors behave correctly across a real DSO boundary (dynamic
+  loading, symbol versioning at runtime, same-object guards);
+- functional or cryptographic parity of any consumer against the split artifacts;
+- anything about `src/apps` (615 errors remain) or about the safety axes of §§8–20.
+
+It is a **source-coupling result at one candidate identity**, nothing more.
