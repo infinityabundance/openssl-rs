@@ -395,8 +395,8 @@
     {
       "id": "OBS-05",
       "source": {
-        "path": "src/runtime/secret.rs",
-        "line": 319,
+        "path": "src/owned_leaf/secret.rs",
+        "line": 381,
         "symbol": "cleanse_allocation",
         "token": "fn cleanse_allocation"
       },

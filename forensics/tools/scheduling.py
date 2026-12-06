@@ -266,7 +266,7 @@ SHARED_MECHANISMS = (
     "src/pem/pvkfmt.rs",
     "src/provider/cipher.rs",
     "src/provider/kdf.rs",
-    "src/runtime/bio/owned.rs",
+    "src/bio_owned_leaf.rs",
     "src/runtime/stack.rs",
     "src/ssl/ssl_lib.rs",
     "src/ssl/statem/statem_srvr.rs",
