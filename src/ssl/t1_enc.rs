@@ -29,9 +29,13 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_int, c_uint};
+use core::ffi::{c_int, c_void};
 use core::ptr;
 
+#[cfg(test)]
+use core::ffi::c_uint;
+
+#[cfg(test)]
 use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex,
@@ -39,10 +43,18 @@ use crate::crypto_abi::{
     EVP_EncryptUpdate,
 };
 use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
+use crate::crypto_abi::{
+    EVP_KDF_CTX_free, EVP_KDF_CTX_new, EVP_KDF_derive, EVP_KDF_fetch, EVP_KDF_free,
+    OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OSSL_PARAM_construct_utf8_string,
+};
+#[cfg(test)]
 use crate::crypto_abi::{EVP_sha256, EVP_sha384};
+use crate::evp_leaf::OsslParam;
+#[cfg(test)]
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
+#[cfg(test)]
 use crate::runtime::secret::SecretArray;
 use crate::ssl::ssl_lib::{Ssl, SSL_MAX_MASTER_KEY_LENGTH};
 use crate::ssl::tls13_enc::{tls13_init_transcript, transcript_hash};
@@ -62,6 +74,7 @@ const TLS12_EXPLICIT_IV_LEN: usize = 8;
 /// `SSL3_RT_MAX_MD_SIZE`-bounded scratch (`EVP_MAX_MD_SIZE` = 64).
 const HASH_MAX: usize = 64;
 /// The largest `P_hash` HMAC input: `A(i) | seed`.
+#[cfg(test)]
 const P_HASH_INPUT_MAX: usize = HASH_MAX + 255;
 
 /// The reduced TLS1.2 record cipher: `(name, key_len, tag_len, md_kind)` for the four
@@ -82,8 +95,19 @@ fn cipher_for_id(id: u16) -> Option<(&'static [u8], usize, usize, c_int)> {
     }
 }
 
-/// The connection's TLS1.2 PRF hash (`ssl_handshake_md`, `t1_enc.c`): SHA-256 for `md_kind` 0,
-/// SHA-384 for 1.
+/// The provider digest name for the connection's TLS1.2 PRF hash: the SHA-256/SHA-384 split of
+/// [`prf_md`] (`ssl_handshake_md`, `t1_enc.c`).
+fn prf_digest_name(md_kind: c_int) -> &'static core::ffi::CStr {
+    if md_kind == 1 {
+        c"SHA384"
+    } else {
+        c"SHA256"
+    }
+}
+
+/// The local TLS1.2 PRF hash (`ssl_handshake_md`, `t1_enc.c`): SHA-256 for `md_kind` 0, SHA-384
+/// for 1. Retained as the reference the dual-run test compares the routed provider PRF against.
+#[cfg(test)]
 fn prf_md(md_kind: c_int) -> *const crate::evp_leaf::EvpMd {
     if md_kind == 1 {
         EVP_sha384()
@@ -132,8 +156,12 @@ pub(crate) unsafe fn tls12_setup_cipher(s: *mut Ssl, cipher_id: u16) -> c_int {
 /// The interior works over slices; the `A(i) | seed` assembly and the output copy are
 /// bounds-checked, and every secret-derived block is cleansed on exit.
 ///
+/// Retained only as the reference implementation for the dual-run test; the live PRF now routes
+/// through the provider `TLS1-PRF` KDF ([`tls12_prf_provider`]).
+///
 /// # Safety
 /// `md` is live.
+#[cfg(test)]
 unsafe fn p_hash(
     md: *const crate::evp_leaf::EvpMd,
     secret: &[u8],
@@ -222,6 +250,68 @@ unsafe fn p_hash(
     1
 }
 
+/// Route the TLS1.2 PRF through the provider `TLS1-PRF` KDF (`EVP_KDF_fetch`/`EVP_KDF_derive`):
+/// `P_hash` over `secret` and the already-concatenated `label || seed` with the connection's
+/// SHA-256/384 digest. The provider builds the same `A(i)` chain and truncates the final block.
+///
+/// # Safety
+/// `secret` and `seed` are readable for their lengths and `out` is writable for `out.len()` for
+/// the duration of the call; `out.len()` is non-zero (the provider rejects a zero-length derive).
+unsafe fn tls12_prf_provider(md_kind: c_int, secret: &[u8], seed: &[u8], out: &mut [u8]) -> c_int {
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let kdf = unsafe { EVP_KDF_fetch(ptr::null_mut(), c"TLS1-PRF".as_ptr(), ptr::null()) };
+    if kdf.is_null() {
+        return 0;
+    }
+    // SAFETY: `kdf` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_KDF_CTX_new(kdf) };
+    if ctx.is_null() {
+        // SAFETY: `kdf` is owned here and not freed again.
+        unsafe { EVP_KDF_free(kdf) };
+        return 0;
+    }
+    let name = prf_digest_name(md_kind);
+    let mut params: [OsslParam; 4] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name` is a static NUL-terminated string; `secret`/`seed` stay live across the
+    // derive call below; the constructors only write descriptors.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+        params[1] = OSSL_PARAM_construct_octet_string(
+            c"secret".as_ptr(),
+            secret.as_ptr().cast_mut().cast::<c_void>(),
+            secret.len(),
+        );
+        params[2] = OSSL_PARAM_construct_octet_string(
+            c"seed".as_ptr(),
+            seed.as_ptr().cast_mut().cast::<c_void>(),
+            seed.len(),
+        );
+    }
+    // SAFETY: `ctx` is live; `out` is writable for `out.len()`; `params` is an `OSSL_PARAM_END`-
+    // terminated array of live descriptors.
+    let r = unsafe { EVP_KDF_derive(ctx, out.as_mut_ptr(), out.len(), params.as_ptr()) };
+    // SAFETY: `ctx` and `kdf` are owned here and not freed again.
+    unsafe {
+        EVP_KDF_CTX_free(ctx);
+        EVP_KDF_free(kdf);
+    }
+    if r > 0 {
+        1
+    } else {
+        0
+    }
+}
+
 /// `tls1_prf(secret, seed, label, out, out_len)` over the connection's PRF hash: `P_hash` seeded
 /// with `label || seed`.
 ///
@@ -243,8 +333,8 @@ unsafe fn tls12_prf(
     };
     dst[..label.len()].copy_from_slice(label);
     dst[label.len()..].copy_from_slice(seed);
-    // SAFETY: `prf_md` is a live static digest; the buffers are slices.
-    unsafe { p_hash(prf_md(md_kind), secret, dst, out) }
+    // SAFETY: `secret` and `dst` are readable for their lengths; `out` is writable.
+    unsafe { tls12_prf_provider(md_kind, secret, dst, out) }
 }
 
 /// `tls1_generate_master_secret(SSL_CONNECTION *s, unsigned char *out, unsigned char *pms,
@@ -837,6 +927,47 @@ mod tests {
     #[test]
     fn tls12_prf_matches_nist_key_expansion_vector() {
         assert_eq!(prf_key_expansion(), hex(PRF_OUTPUT));
+    }
+
+    /// The routed provider PRF is byte-identical to the retained local `P_hash` over both PRF
+    /// hashes, at short, exact block-boundary and long output lengths, for the three caller seed
+    /// shapes: master secret (`client_random || server_random`), key expansion
+    /// (`server_random || client_random`) and Finished (`hash`).
+    #[test]
+    fn tls12_prf_matches_local_p_hash() {
+        let secret = hex(PRF_SECRET);
+        let client_random = hex(PRF_CLIENT_RANDOM);
+        let server_random = hex(PRF_SERVER_RANDOM);
+        let mut master_seed = client_random.clone();
+        master_seed.extend_from_slice(&server_random);
+        let mut key_seed = server_random.clone();
+        key_seed.extend_from_slice(&client_random);
+        let finished_hash = vec![0x5au8; 32];
+        let shapes: [(&[u8], &[u8]); 3] = [
+            (b"master secret", &master_seed),
+            (b"key expansion", &key_seed),
+            (b"client finished", &finished_hash),
+        ];
+        for md_kind in [0, 1] {
+            let hash_len = if md_kind == 1 { 48 } else { 32 };
+            for (label, seed) in shapes {
+                let mut ls = Vec::new();
+                ls.extend_from_slice(label);
+                ls.extend_from_slice(seed);
+                for len in [1usize, 12, 48, hash_len, 2 * hash_len, 128] {
+                    let mut routed = vec![0u8; len];
+                    let mut local = vec![0u8; len];
+                    // SAFETY: `tls12_prf` uses a static digest and this frame's slices.
+                    let routed_ok =
+                        unsafe { tls12_prf(md_kind, &secret, label, seed, &mut routed) };
+                    // SAFETY: `prf_md` is a live static digest; all buffers are this frame's.
+                    let local_ok = unsafe { p_hash(prf_md(md_kind), &secret, &ls, &mut local) };
+                    assert_eq!(routed_ok, 1);
+                    assert_eq!(local_ok, 1);
+                    assert_eq!(routed, local, "md_kind={md_kind} label={label:?} len={len}");
+                }
+            }
+        }
     }
 
     /// `key_block` derivation and the client/server key/IV offset split against the same

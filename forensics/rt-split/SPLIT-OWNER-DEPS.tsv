@@ -11716,31 +11716,34 @@ runtime	runtime	src/runtime/ctype.rs	307	use crate::runtime::ctype_table::{mask,
 runtime	ffi	src/runtime/dir.rs	44	use crate::ffi::guard_ffi;
 runtime	runtime	src/runtime/dir.rs	45	use crate::runtime::str::OPENSSL_strlcpy;
 runtime	runtime	src/runtime/dir.rs	47	use crate::runtime::bio::sys;
-runtime	runtime	src/runtime/dso_shared.rs	78	use crate::runtime::conf::conf_ssl::SslConfCmd;
-runtime	runtime	src/runtime/dso_shared.rs	79	use crate::runtime::conf::init_settings::OpenSslInitSettings;
-runtime	runtime	src/runtime/dso_shared.rs	80	use crate::runtime::err::ErrState;
-runtime	context	src/runtime/dso_shared.rs	255	.wrapping_add(crate::context::COMP_METHODS_OFFSET)
-runtime	runtime	src/runtime/dso_shared.rs	394	return crate::runtime::err::ERR_get_state();
-runtime	runtime	src/runtime/dso_shared.rs	398	crate::runtime::err::ERR_get_state()
-runtime	runtime	src/runtime/dso_shared.rs	441	///   [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract — its `filename` and
-runtime	runtime	src/runtime/dso_shared.rs	476	unsafe { crate::runtime::init::OPENSSL_init_crypto(opts, settings) }
-runtime	context	src/runtime/dso_shared.rs	499	/// `local` is `crate::context::OSSL_LIB_CTX_get0_global_default`'s address. When `dlsym` answers
-runtime	context	src/runtime/dso_shared.rs	533	/// `local` is `crate::context::OSSL_LIB_CTX_get_data`'s address. The caller only reaches this
-runtime	context	src/runtime/dso_shared.rs	559	/// `local` is `crate::context::OSSL_LIB_CTX_get_conf_diagnostics`'s address. An absent symbol is
-runtime	runtime	src/runtime/dso_shared.rs	619	unsafe { crate::runtime::conf::conf_ssl::conf_ssl_name_find(name, idx) }
-runtime	runtime	src/runtime/dso_shared.rs	641	unsafe { crate::runtime::conf::conf_ssl::conf_ssl_get(idx, name, cnt) }
-runtime	runtime	src/runtime/dso_shared.rs	664	unsafe { crate::runtime::conf::conf_ssl::conf_ssl_get_cmd(cmd, idx, cmdstr, arg) }
-runtime	runtime	src/runtime/dso_shared.rs	923	crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void,
-runtime	runtime	src/runtime/dso_shared.rs	927	crate::runtime::mem::CRYPTO_realloc as *const () as *mut c_void,
-runtime	runtime	src/runtime/dso_shared.rs	931	crate::runtime::mem::CRYPTO_free as *const () as *mut c_void,
-runtime	runtime	src/runtime/dso_shared.rs	965	unsafe { crate::runtime::mem::CRYPTO_malloc(num, file, line) }
-runtime	runtime	src/runtime/dso_shared.rs	992	unsafe { crate::runtime::mem::CRYPTO_realloc(addr, num, file, line) }
-runtime	runtime	src/runtime/dso_shared.rs	1014	unsafe { crate::runtime::mem::CRYPTO_free(ptr, file, line) }
-runtime	runtime	src/runtime/dso_shared.rs	1020	/// `local` is `crate::runtime::mem::CRYPTO_malloc`'s address. `runtime::mem` routes its
-runtime	runtime	src/runtime/dso_shared.rs	1035	/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_realloc`'s address.
-runtime	runtime	src/runtime/dso_shared.rs	1047	/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_free`'s address.
-runtime	runtime	src/runtime/dso_shared.rs	1155	if crate::runtime::err::state_borrowed() {
-runtime	runtime	src/runtime/dso_shared.rs	1217	let local = crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void;
+runtime	runtime	src/runtime/dso_shared.rs	82	use crate::runtime::conf::conf_ssl::SslConfCmd;
+runtime	runtime	src/runtime/dso_shared.rs	83	use crate::runtime::conf::init_settings::OpenSslInitSettings;
+runtime	runtime	src/runtime/dso_shared.rs	84	use crate::runtime::err::ErrState;
+runtime	context	src/runtime/dso_shared.rs	370	.wrapping_add(crate::context::COMP_METHODS_OFFSET)
+runtime	runtime	src/runtime/dso_shared.rs	526	return crate::runtime::err::ERR_get_state();
+runtime	runtime	src/runtime/dso_shared.rs	530	crate::runtime::err::ERR_get_state()
+runtime	runtime	src/runtime/dso_shared.rs	576	///   [`crate::runtime::init::OPENSSL_init_crypto`]'s settings contract — its `filename` and
+runtime	runtime	src/runtime/dso_shared.rs	611	unsafe { crate::runtime::init::local_init_crypto(opts, settings) }
+runtime	runtime	src/runtime/dso_shared.rs	620	crate::runtime::init::local_registration(opts);
+runtime	runtime	src/runtime/dso_shared.rs	635	/// the same-object guard answers null, so [`crate::runtime::init::local_openssl_cleanup`] runs:
+runtime	runtime	src/runtime/dso_shared.rs	640	crate::runtime::init::local_openssl_cleanup();
+runtime	context	src/runtime/dso_shared.rs	664	/// `local` is `crate::context::OSSL_LIB_CTX_get0_global_default`'s address. When `dlsym` answers
+runtime	context	src/runtime/dso_shared.rs	698	/// `local` is `crate::context::OSSL_LIB_CTX_get_data`'s address. The caller only reaches this
+runtime	context	src/runtime/dso_shared.rs	724	/// `local` is `crate::context::OSSL_LIB_CTX_get_conf_diagnostics`'s address. An absent symbol is
+runtime	runtime	src/runtime/dso_shared.rs	784	unsafe { crate::runtime::conf::conf_ssl::conf_ssl_name_find(name, idx) }
+runtime	runtime	src/runtime/dso_shared.rs	806	unsafe { crate::runtime::conf::conf_ssl::conf_ssl_get(idx, name, cnt) }
+runtime	runtime	src/runtime/dso_shared.rs	829	unsafe { crate::runtime::conf::conf_ssl::conf_ssl_get_cmd(cmd, idx, cmdstr, arg) }
+runtime	runtime	src/runtime/dso_shared.rs	1079	crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void,
+runtime	runtime	src/runtime/dso_shared.rs	1083	crate::runtime::mem::CRYPTO_realloc as *const () as *mut c_void,
+runtime	runtime	src/runtime/dso_shared.rs	1087	crate::runtime::mem::CRYPTO_free as *const () as *mut c_void,
+runtime	runtime	src/runtime/dso_shared.rs	1121	unsafe { crate::runtime::mem::CRYPTO_malloc(num, file, line) }
+runtime	runtime	src/runtime/dso_shared.rs	1148	unsafe { crate::runtime::mem::CRYPTO_realloc(addr, num, file, line) }
+runtime	runtime	src/runtime/dso_shared.rs	1170	unsafe { crate::runtime::mem::CRYPTO_free(ptr, file, line) }
+runtime	runtime	src/runtime/dso_shared.rs	1176	/// `local` is `crate::runtime::mem::CRYPTO_malloc`'s address. `runtime::mem` routes its
+runtime	runtime	src/runtime/dso_shared.rs	1191	/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_realloc`'s address.
+runtime	runtime	src/runtime/dso_shared.rs	1203	/// As [`shared_crypto_malloc`]; `local` is `crate::runtime::mem::CRYPTO_free`'s address.
+runtime	runtime	src/runtime/dso_shared.rs	1501	if crate::runtime::err::state_borrowed() {
+runtime	runtime	src/runtime/dso_shared.rs	1566	let local = crate::runtime::mem::CRYPTO_malloc as *const () as *mut c_void;
 runtime	ffi	src/runtime/err.rs	86	use crate::ffi::guard_ffi;
 runtime	runtime	src/runtime/err.rs	87	use crate::runtime::dso_shared;
 runtime	runtime	src/runtime/err.rs	88	use crate::runtime::init;
@@ -11793,36 +11796,40 @@ runtime	evp	src/runtime/init.rs	242	/// `crate::evp::c_allc::openssl_add_all_cip
 runtime	evp	src/runtime/init.rs	243	/// `crate::evp::c_alld::openssl_add_all_digests_int`. What the authority *returns* is 1 with
 runtime	evp	src/runtime/init.rs	257	crate::evp::c_allc::openssl_add_all_ciphers_int();
 runtime	evp	src/runtime/init.rs	260	crate::evp::c_alld::openssl_add_all_digests_int();
-runtime	runtime	src/runtime/init.rs	426	pub use crate::runtime::conf::init_settings::OpenSslInitSettings;
-runtime	runtime	src/runtime/init.rs	438	debug_assert_eq!(crate::runtime::err::err_sites::INIT_504.lib, ERR_LIB_CRYPTO);
-runtime	runtime	src/runtime/init.rs	440	crate::runtime::err::err_sites::INIT_504.reason,
-runtime	runtime	src/runtime/init.rs	444	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::INIT_504) };
-runtime	runtime	src/runtime/init.rs	444	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::INIT_504) };
-runtime	crypto_async	src/runtime/init.rs	576	let ret = crate::crypto_async::job::async_init();
-runtime	engine	src/runtime/init.rs	604	/// `crate::engine::eng_dyn::engine_load_dynamic_int`.
-runtime	engine	src/runtime/init.rs	608	unsafe { crate::engine::eng_dyn::engine_load_dynamic_int() };
-runtime	runtime	src/runtime/init.rs	652	/// `OPENSSL_ia32cap` — is [`crate::runtime::cpu::init`], called here at the authority's point;
-runtime	runtime	src/runtime/init.rs	678	crate::runtime::cpu::init();
-runtime	runtime	src/runtime/init.rs	779	crate::runtime::err::load_crypto_strings();
-runtime	runtime	src/runtime/init.rs	784	crate::runtime::err::load_ssl_strings();
-runtime	engine	src/runtime/init.rs	878	unsafe { crate::engine::eng_fat::ENGINE_register_all_complete() };
-runtime	runtime	src/runtime/init.rs	930	crate::runtime::mem::CRYPTO_malloc(
-runtime	runtime	src/runtime/init.rs	968	unsafe { crate::runtime::mem::CRYPTO_free(p, FILE_INIT, L_CLEANUP_FREE_HANDLER) };
-runtime	runtime	src/runtime/init.rs	1122	crate::runtime::thread_events::OPENSSL_thread_stop();
-runtime	crypto_async	src/runtime/init.rs	1136	crate::crypto_async::job::async_deinit();
-runtime	runtime	src/runtime/init.rs	1145	crate::runtime::thread_events::ossl_cleanup_thread();
-runtime	evp	src/runtime/init.rs	1156	unsafe { crate::evp::legacy_evp::evp_cleanup_int() };
-runtime	runtime	src/runtime/init.rs	1158	crate::runtime::err::unload_strings();
-runtime	runtime	src/runtime/init.rs	1235	crate::runtime::bio::sys::write(
-runtime	runtime	src/runtime/init.rs	1369	OPENSSL_INFO_CONFIG_DIR => crate::runtime::defaults::ossl_get_openssldir(),
-runtime	runtime	src/runtime/init.rs	1370	OPENSSL_INFO_ENGINES_DIR => crate::runtime::defaults::ossl_get_enginesdir(),
-runtime	runtime	src/runtime/init.rs	1371	OPENSSL_INFO_MODULES_DIR => crate::runtime::defaults::ossl_get_modulesdir(),
-runtime	runtime	src/runtime/init.rs	1372	OPENSSL_INFO_WINDOWS_CONTEXT => crate::runtime::defaults::ossl_get_wininstallcontext(),
-runtime	runtime	src/runtime/init.rs	1382	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
-runtime	runtime	src/runtime/init.rs	1438	/// [`crate::runtime::thread_events::rearm_for_test`] repairs it; this is that repair's other
-runtime	runtime	src/runtime/init.rs	1455	crate::runtime::thread_events::ensure_thread_machinery_for_test();
-runtime	runtime	src/runtime/init.rs	1677	crate::runtime::confmod::CONF_modules_load_file_ex(
-runtime	runtime	src/runtime/init.rs	1681	crate::runtime::confmod::DEFAULT_CONF_MFLAGS,
+runtime	evp	src/runtime/init.rs	284	CIPHERS.call_once(crate::evp::c_allc::openssl_add_all_ciphers_int);
+runtime	evp	src/runtime/init.rs	287	DIGESTS.call_once(crate::evp::c_alld::openssl_add_all_digests_int);
+runtime	runtime	src/runtime/init.rs	453	pub use crate::runtime::conf::init_settings::OpenSslInitSettings;
+runtime	runtime	src/runtime/init.rs	465	debug_assert_eq!(crate::runtime::err::err_sites::INIT_504.lib, ERR_LIB_CRYPTO);
+runtime	runtime	src/runtime/init.rs	467	crate::runtime::err::err_sites::INIT_504.reason,
+runtime	runtime	src/runtime/init.rs	471	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::INIT_504) };
+runtime	runtime	src/runtime/init.rs	471	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::INIT_504) };
+runtime	crypto_async	src/runtime/init.rs	603	let ret = crate::crypto_async::job::async_init();
+runtime	engine	src/runtime/init.rs	631	/// `crate::engine::eng_dyn::engine_load_dynamic_int`.
+runtime	engine	src/runtime/init.rs	635	unsafe { crate::engine::eng_dyn::engine_load_dynamic_int() };
+runtime	runtime	src/runtime/init.rs	679	/// `OPENSSL_ia32cap` — is [`crate::runtime::cpu::init`], called here at the authority's point;
+runtime	runtime	src/runtime/init.rs	705	crate::runtime::cpu::init();
+runtime	runtime	src/runtime/init.rs	779	unsafe { crate::runtime::dso_shared::openssl_init_crypto(opts, settings) }
+runtime	runtime	src/runtime/init.rs	826	crate::runtime::err::load_crypto_strings();
+runtime	runtime	src/runtime/init.rs	831	crate::runtime::err::load_ssl_strings();
+runtime	engine	src/runtime/init.rs	925	unsafe { crate::engine::eng_fat::ENGINE_register_all_complete() };
+runtime	runtime	src/runtime/init.rs	977	crate::runtime::mem::CRYPTO_malloc(
+runtime	runtime	src/runtime/init.rs	1015	unsafe { crate::runtime::mem::CRYPTO_free(p, FILE_INIT, L_CLEANUP_FREE_HANDLER) };
+runtime	runtime	src/runtime/init.rs	1160	crate::runtime::dso_shared::openssl_cleanup();
+runtime	runtime	src/runtime/init.rs	1183	crate::runtime::thread_events::OPENSSL_thread_stop();
+runtime	crypto_async	src/runtime/init.rs	1197	crate::crypto_async::job::async_deinit();
+runtime	runtime	src/runtime/init.rs	1206	crate::runtime::thread_events::ossl_cleanup_thread();
+runtime	evp	src/runtime/init.rs	1217	unsafe { crate::evp::legacy_evp::evp_cleanup_int() };
+runtime	runtime	src/runtime/init.rs	1219	crate::runtime::err::unload_strings();
+runtime	runtime	src/runtime/init.rs	1296	crate::runtime::bio::sys::write(
+runtime	runtime	src/runtime/init.rs	1430	OPENSSL_INFO_CONFIG_DIR => crate::runtime::defaults::ossl_get_openssldir(),
+runtime	runtime	src/runtime/init.rs	1431	OPENSSL_INFO_ENGINES_DIR => crate::runtime::defaults::ossl_get_enginesdir(),
+runtime	runtime	src/runtime/init.rs	1432	OPENSSL_INFO_MODULES_DIR => crate::runtime::defaults::ossl_get_modulesdir(),
+runtime	runtime	src/runtime/init.rs	1433	OPENSSL_INFO_WINDOWS_CONTEXT => crate::runtime::defaults::ossl_get_wininstallcontext(),
+runtime	runtime	src/runtime/init.rs	1443	use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
+runtime	runtime	src/runtime/init.rs	1499	/// [`crate::runtime::thread_events::rearm_for_test`] repairs it; this is that repair's other
+runtime	runtime	src/runtime/init.rs	1516	crate::runtime::thread_events::ensure_thread_machinery_for_test();
+runtime	runtime	src/runtime/init.rs	1738	crate::runtime::confmod::CONF_modules_load_file_ex(
+runtime	runtime	src/runtime/init.rs	1742	crate::runtime::confmod::DEFAULT_CONF_MFLAGS,
 runtime	ffi	src/runtime/lhash.rs	63	use crate::ffi::guard_ffi;
 runtime	runtime	src/runtime/lhash.rs	64	use crate::runtime::bio::print::BIO_printf;
 runtime	runtime	src/runtime/lhash.rs	65	use crate::runtime::bio::sys::{self, FILE};
@@ -11875,20 +11882,31 @@ runtime	ffi	src/runtime/obj.rs	105	use crate::ffi::guard_ffi;
 runtime	runtime	src/runtime/obj.rs	112	// able to say `crate::runtime::obj::NID_undef` rather than copy the number. It was a private
 runtime	runtime	src/runtime/obj.rs	1028	Raise(&'static crate::runtime::err::err_sites::ErrSite),
 runtime	runtime	src/runtime/obj.rs	1038	use crate::runtime::err::err_sites::{
-runtime	runtime	src/runtime/obj.rs	1249	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_278)
-runtime	runtime	src/runtime/obj.rs	1249	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_278)
-runtime	runtime	src/runtime/obj.rs	1398	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_362)
-runtime	runtime	src/runtime/obj.rs	1398	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_362)
-runtime	runtime	src/runtime/obj.rs	1408	unsafe { crate::runtime::err::raise_site(site) };
-runtime	runtime	src/runtime/obj.rs	1589	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_706)
-runtime	runtime	src/runtime/obj.rs	1589	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_706)
-runtime	runtime	src/runtime/obj.rs	1598	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
-runtime	runtime	src/runtime/obj.rs	1598	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
-runtime	runtime	src/runtime/obj.rs	1608	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
-runtime	runtime	src/runtime/obj.rs	1608	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
-runtime	runtime	src/runtime/obj.rs	1623	unsafe { crate::runtime::err::raise_site(site) };
-runtime	runtime	src/runtime/obj.rs	1631	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_734)
-runtime	runtime	src/runtime/obj.rs	1631	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_734)
+runtime	runtime	src/runtime/obj.rs	1238	crate::runtime::dso_shared::shared_obj_new_nid(OBJ_new_nid as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1264	crate::runtime::dso_shared::shared_obj_nid2obj(OBJ_nid2obj as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1281	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_278)
+runtime	runtime	src/runtime/obj.rs	1281	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_278)
+runtime	runtime	src/runtime/obj.rs	1294	crate::runtime::dso_shared::shared_obj_nid2sn(OBJ_nid2sn as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1315	crate::runtime::dso_shared::shared_obj_nid2ln(OBJ_nid2ln as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1340	crate::runtime::dso_shared::shared_obj_sn2nid(OBJ_sn2nid as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1370	crate::runtime::dso_shared::shared_obj_ln2nid(OBJ_ln2nid as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1402	crate::runtime::dso_shared::shared_obj_obj2nid(OBJ_obj2nid as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1445	crate::runtime::dso_shared::shared_obj_txt2obj(OBJ_txt2obj as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1480	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_362)
+runtime	runtime	src/runtime/obj.rs	1480	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_362)
+runtime	runtime	src/runtime/obj.rs	1490	unsafe { crate::runtime::err::raise_site(site) };
+runtime	runtime	src/runtime/obj.rs	1511	crate::runtime::dso_shared::shared_obj_txt2nid(OBJ_txt2nid as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1678	crate::runtime::dso_shared::shared_obj_create(OBJ_create as *const () as *mut c_void);
+runtime	runtime	src/runtime/obj.rs	1690	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_706)
+runtime	runtime	src/runtime/obj.rs	1690	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_706)
+runtime	runtime	src/runtime/obj.rs	1699	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
+runtime	runtime	src/runtime/obj.rs	1699	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
+runtime	runtime	src/runtime/obj.rs	1709	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
+runtime	runtime	src/runtime/obj.rs	1709	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_713)
+runtime	runtime	src/runtime/obj.rs	1724	unsafe { crate::runtime::err::raise_site(site) };
+runtime	runtime	src/runtime/obj.rs	1732	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_734)
+runtime	runtime	src/runtime/obj.rs	1732	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::OBJ_DAT_734)
+runtime	runtime	src/runtime/obj.rs	1759	let p = crate::runtime::dso_shared::shared_obj_add_object(
 runtime	runtime	src/runtime/owned_buf.rs	29	use crate::runtime::mem::{
 runtime	runtime	src/runtime/owned_buf.rs	33	use crate::runtime::mem_coords::SeamFile;
 runtime	runtime	src/runtime/owned_buf.rs	34	use crate::runtime::secure::{
@@ -11999,42 +12017,44 @@ runtime	runtime	src/runtime/thread_arch.rs	53	use crate::runtime::bio::owned::{C
 runtime	runtime	src/runtime/thread_arch.rs	54	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 runtime	runtime	src/runtime/thread_arch.rs	55	use crate::runtime::thread::{
 runtime	runtime	src/runtime/thread_arch.rs	569	crate::runtime::bio::zero_state::zero_state_sweep!(CryptoThread => zero_state_sweep_crypto_thread);
-runtime	runtime	src/runtime/thread_events.rs	81	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
-runtime	runtime	src/runtime/thread_events.rs	82	use crate::runtime::stack::{
-runtime	runtime	src/runtime/thread_events.rs	86	use crate::runtime::thread::{
-runtime	runtime	src/runtime/thread_events.rs	255	crate::runtime::thread::CRYPTO_THREAD_set_local(destructor_key_ptr(), ptr::null_mut())
-runtime	runtime	src/runtime/thread_events.rs	519	/// folded it into [`crate::runtime::thread::CRYPTO_THREAD_init_local`]. The fold stays, and
-runtime	runtime	src/runtime/thread_events.rs	530	unsafe { crate::runtime::thread::thread_key_create(key, cleanup) }
-runtime	runtime	src/runtime/thread_events.rs	564	unsafe { crate::runtime::thread::thread_key_free(destructor_key_ptr()) };
-runtime	context	src/runtime/thread_events.rs	854	/// [`crate::context::lib_ctx_get_concrete`] is the function. It resolves a thread-default
-runtime	ffi	src/runtime/thread_events.rs	862	crate::ffi::guard_ffi((), || {
-runtime	context	src/runtime/thread_events.rs	863	let concrete = crate::context::lib_ctx_get_concrete(ctx);
-runtime	runtime	src/runtime/thread_events.rs	886	/// defined the function (under the name [`crate::runtime::threads_common::clean_local`], which
-runtime	ffi	src/runtime/thread_events.rs	892	crate::ffi::guard_ffi((), || {
-runtime	runtime	src/runtime/thread_events.rs	912	crate::runtime::threads_common::clean_local();
-runtime	runtime	src/runtime/thread_events.rs	1188	use crate::runtime::threads_common::{
-runtime	context	src/runtime/thread_events.rs	1198	let ctx = crate::context::OSSL_LIB_CTX_new();
-runtime	context	src/runtime/thread_events.rs	1228	crate::context::OSSL_LIB_CTX_free(ctx);
-runtime	runtime	src/runtime/thread_events.rs	1273	/// `crate::runtime::threads_common::clean_local()`, named once for the test above so that
-runtime	runtime	src/runtime/thread_events.rs	1276	crate::runtime::threads_common::clean_local();
-runtime	runtime	src/runtime/threads_common.rs	96	use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free};
-runtime	runtime	src/runtime/threads_common.rs	97	use crate::runtime::sparse_array::{
-runtime	runtime	src/runtime/threads_common.rs	100	use crate::runtime::thread::{
-runtime	context	src/runtime/threads_common.rs	353	crate::context::lib_ctx_get_concrete(ctx)
-runtime	runtime	src/runtime/threads_common.rs	493	use crate::runtime::sparse_array::ossl_sa_num;
-runtime	context	src/runtime/threads_common.rs	508	let ctx_a = crate::context::OSSL_LIB_CTX_new();
-runtime	context	src/runtime/threads_common.rs	509	let ctx_b = crate::context::OSSL_LIB_CTX_new();
-runtime	runtime	src/runtime/threads_common.rs	533	crate::runtime::threads_common::CRYPTO_THREAD_LOCAL_ERR_KEY,
-runtime	context	src/runtime/threads_common.rs	566	crate::context::OSSL_LIB_CTX_free(ctx_a);
-runtime	context	src/runtime/threads_common.rs	567	crate::context::OSSL_LIB_CTX_free(ctx_b);
-runtime	context	src/runtime/threads_common.rs	576	let ctx = crate::context::OSSL_LIB_CTX_new();
-runtime	context	src/runtime/threads_common.rs	603	crate::context::OSSL_LIB_CTX_free(ctx);
-runtime	context	src/runtime/threads_common.rs	613	let ctx = crate::context::OSSL_LIB_CTX_new();
-runtime	context	src/runtime/threads_common.rs	628	crate::context::OSSL_LIB_CTX_free(ctx);
-runtime	context	src/runtime/threads_common.rs	637	let ctx = crate::context::OSSL_LIB_CTX_new();
-runtime	context	src/runtime/threads_common.rs	657	crate::context::OSSL_LIB_CTX_free(ctx);
-runtime	context	src/runtime/threads_common.rs	666	let ctx = crate::context::OSSL_LIB_CTX_new();
-runtime	context	src/runtime/threads_common.rs	696	crate::context::OSSL_LIB_CTX_free(ctx);
+runtime	runtime	src/runtime/thread_events.rs	81	use crate::runtime::dso_shared;
+runtime	runtime	src/runtime/thread_events.rs	82	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+runtime	runtime	src/runtime/thread_events.rs	83	use crate::runtime::stack::{
+runtime	runtime	src/runtime/thread_events.rs	87	use crate::runtime::thread::{
+runtime	runtime	src/runtime/thread_events.rs	257	crate::runtime::thread::CRYPTO_THREAD_set_local(destructor_key_ptr(), ptr::null_mut())
+runtime	runtime	src/runtime/thread_events.rs	603	/// folded it into [`crate::runtime::thread::CRYPTO_THREAD_init_local`]. The fold stays, and
+runtime	runtime	src/runtime/thread_events.rs	614	unsafe { crate::runtime::thread::thread_key_create(key, cleanup) }
+runtime	runtime	src/runtime/thread_events.rs	650	unsafe { crate::runtime::thread::thread_key_free(destructor_key_ptr()) };
+runtime	context	src/runtime/thread_events.rs	941	/// [`crate::context::lib_ctx_get_concrete`] is the function. It resolves a thread-default
+runtime	ffi	src/runtime/thread_events.rs	949	crate::ffi::guard_ffi((), || {
+runtime	context	src/runtime/thread_events.rs	950	let concrete = crate::context::lib_ctx_get_concrete(ctx);
+runtime	runtime	src/runtime/thread_events.rs	973	/// defined the function (under the name [`crate::runtime::threads_common::clean_local`], which
+runtime	ffi	src/runtime/thread_events.rs	979	crate::ffi::guard_ffi((), || {
+runtime	runtime	src/runtime/thread_events.rs	999	crate::runtime::threads_common::clean_local();
+runtime	runtime	src/runtime/thread_events.rs	1275	use crate::runtime::threads_common::{
+runtime	context	src/runtime/thread_events.rs	1285	let ctx = crate::context::OSSL_LIB_CTX_new();
+runtime	context	src/runtime/thread_events.rs	1315	crate::context::OSSL_LIB_CTX_free(ctx);
+runtime	runtime	src/runtime/thread_events.rs	1360	/// `crate::runtime::threads_common::clean_local()`, named once for the test above so that
+runtime	runtime	src/runtime/thread_events.rs	1363	crate::runtime::threads_common::clean_local();
+runtime	runtime	src/runtime/threads_common.rs	96	use crate::runtime::dso_shared;
+runtime	runtime	src/runtime/threads_common.rs	97	use crate::runtime::mem::{CRYPTO_calloc, CRYPTO_free};
+runtime	runtime	src/runtime/threads_common.rs	98	use crate::runtime::sparse_array::{
+runtime	runtime	src/runtime/threads_common.rs	101	use crate::runtime::thread::{
+runtime	context	src/runtime/threads_common.rs	354	crate::context::lib_ctx_get_concrete(ctx)
+runtime	runtime	src/runtime/threads_common.rs	548	use crate::runtime::sparse_array::ossl_sa_num;
+runtime	context	src/runtime/threads_common.rs	563	let ctx_a = crate::context::OSSL_LIB_CTX_new();
+runtime	context	src/runtime/threads_common.rs	564	let ctx_b = crate::context::OSSL_LIB_CTX_new();
+runtime	runtime	src/runtime/threads_common.rs	588	crate::runtime::threads_common::CRYPTO_THREAD_LOCAL_ERR_KEY,
+runtime	context	src/runtime/threads_common.rs	621	crate::context::OSSL_LIB_CTX_free(ctx_a);
+runtime	context	src/runtime/threads_common.rs	622	crate::context::OSSL_LIB_CTX_free(ctx_b);
+runtime	context	src/runtime/threads_common.rs	631	let ctx = crate::context::OSSL_LIB_CTX_new();
+runtime	context	src/runtime/threads_common.rs	658	crate::context::OSSL_LIB_CTX_free(ctx);
+runtime	context	src/runtime/threads_common.rs	668	let ctx = crate::context::OSSL_LIB_CTX_new();
+runtime	context	src/runtime/threads_common.rs	683	crate::context::OSSL_LIB_CTX_free(ctx);
+runtime	context	src/runtime/threads_common.rs	692	let ctx = crate::context::OSSL_LIB_CTX_new();
+runtime	context	src/runtime/threads_common.rs	712	crate::context::OSSL_LIB_CTX_free(ctx);
+runtime	context	src/runtime/threads_common.rs	721	let ctx = crate::context::OSSL_LIB_CTX_new();
+runtime	context	src/runtime/threads_common.rs	751	crate::context::OSSL_LIB_CTX_free(ctx);
 runtime	runtime	src/runtime/trace.rs	60	use crate::runtime::bio::print::BIO_printf;
 runtime	runtime	src/runtime/trace.rs	61	use crate::runtime::bio::Bio;
 runtime	runtime	src/runtime/trace.rs	62	use crate::runtime::str::OPENSSL_strcasecmp;
@@ -12770,15 +12790,16 @@ ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9856	use crate::crypto_abi::ERR_cle
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9857	use crate::crypto_abi::ERR_get_error;
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9858	use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem};
 ssl	crypto_abi	src/ssl/statem/statem_srvr.rs	9859	use crate::crypto_abi::{OPENSSL_sk_num, OPENSSL_sk_value};
-ssl	crypto_abi	src/ssl/t1_enc.rs	35	use crate::crypto_abi::EVP_MD_get_size;
-ssl	crypto_abi	src/ssl/t1_enc.rs	36	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/t1_enc.rs	41	use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
-ssl	crypto_abi	src/ssl/t1_enc.rs	42	use crate::crypto_abi::{EVP_sha256, EVP_sha384};
-ssl	mac	src/ssl/t1_enc.rs	43	use crate::mac::hmac::HMAC;
-ssl	runtime	src/ssl/t1_enc.rs	44	use crate::runtime::mem_coords::SeamFile;
-ssl	runtime	src/ssl/t1_enc.rs	45	use crate::runtime::owned_buf::OwnedBuf;
-ssl	runtime	src/ssl/t1_enc.rs	46	use crate::runtime::secret::SecretArray;
-ssl	crypto_abi	src/ssl/t1_enc.rs	892	(*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
+ssl	crypto_abi	src/ssl/t1_enc.rs	39	use crate::crypto_abi::EVP_MD_get_size;
+ssl	crypto_abi	src/ssl/t1_enc.rs	40	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/t1_enc.rs	45	use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_key_length};
+ssl	crypto_abi	src/ssl/t1_enc.rs	46	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/t1_enc.rs	51	use crate::crypto_abi::{EVP_sha256, EVP_sha384};
+ssl	mac	src/ssl/t1_enc.rs	54	use crate::mac::hmac::HMAC;
+ssl	runtime	src/ssl/t1_enc.rs	55	use crate::runtime::mem_coords::SeamFile;
+ssl	runtime	src/ssl/t1_enc.rs	56	use crate::runtime::owned_buf::OwnedBuf;
+ssl	runtime	src/ssl/t1_enc.rs	58	use crate::runtime::secret::SecretArray;
+ssl	crypto_abi	src/ssl/t1_enc.rs	1023	(*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
 ssl	crypto_abi	src/ssl/t1_lib.rs	72	use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
 ssl	crypto_abi	src/ssl/t1_lib.rs	73	use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
 ssl	crypto_abi	src/ssl/t1_lib.rs	74	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_new, EVP_PKEY_set_type};
