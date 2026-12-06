@@ -1330,10 +1330,14 @@ pub unsafe extern "C" fn ossl_ec_key_set0_libctx(key: *mut EcKey, libctx: *mut c
 
 /// `const EC_GROUP *EC_KEY_get0_group(const EC_KEY *key)` — `crypto/ec/ec_key.c:711-714`.
 ///
+/// The exported `EC_KEY_get0_group` symbol is defined in `crate::ec_abi`, which
+/// names the opaque `EcKeyHandle`/`EcGroupHandle` and casts to these concrete
+/// types; this is the typed interior that wrapper calls.
+///
 /// # Safety
 ///
 /// `key` is a live key.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `ec_abi`
 pub unsafe extern "C" fn EC_KEY_get0_group(key: *const EcKey) -> *const EcGroup {
     // SAFETY: the caller's contract.
     unsafe { (*key).group }

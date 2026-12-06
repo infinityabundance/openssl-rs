@@ -4147,12 +4147,12 @@ unsafe extern "C" {
     ///
     /// # Safety
     /// `pkey` must be NULL or a live `EVP_PKEY`; the result is the key it owns or NULL.
-    /// The return is erased to `void *`: naming `*const EcKey` here would make the extern
-    /// block transitively reach the non-`repr(C)` `MontCtx` via `EcGroup`, which
-    /// `improper_ctypes` rejects.
+    /// The return names the opaque `EcKeyHandle` rather than `*const EcKey`: the concrete
+    /// key type is not FFI-safe (it reaches the non-`repr(C)` `MontCtx` via `EcGroup`),
+    /// while the zero-sized handle is. The exported definition in `ec_abi` names the same handle.
     pub(crate) unsafe fn EVP_PKEY_get0_EC_KEY(
         pkey: *const crate::evp_leaf::EvpPkey,
-    ) -> *const c_void;
+    ) -> *const crate::evp_leaf::EcKeyHandle;
 }
 
 const _: unsafe extern "C" fn(
@@ -4185,11 +4185,13 @@ const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpSignature) = EVP_SIGNATUR
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::EvpSignature) =
     crate::evp::signature::EVP_SIGNATURE_free;
-const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const c_void =
-    EVP_PKEY_get0_EC_KEY;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+) -> *const crate::evp_leaf::EcKeyHandle = EVP_PKEY_get0_EC_KEY;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const crate::ec::EcKey =
-    crate::evp::p_legacy_assign::EVP_PKEY_get0_EC_KEY;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EvpPkey,
+) -> *const crate::evp_leaf::EcKeyHandle = crate::ec_abi::EVP_PKEY_get0_EC_KEY;
 
 // --- Exported EVP key-operation ABI -----------------------------------------
 //
@@ -4926,12 +4928,13 @@ const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int
 // `EC_KEY_get0_group` reads the group field of the key it is handed and
 // `EC_GROUP_get_curve_name` reads the curve NID of the group it is handed. Both
 // operate solely on their argument and touch no process or thread global, so
-// naming the exports here moves no state. Their pointee types
+// naming the exports here moves no state. Their concrete pointee types
 // (`crate::ec::EcKey`, `crate::ec::EcGroup`) live in the gated `ec` tree and are
 // not FFI-safe (`EcGroup` reaches the non-`repr(C)` `MontCtx`), so the
-// declarations erase both pointers to `void *` — the same ABI-preserving erasure
-// already used for `EVP_PKEY_get0_EC_KEY`. The definition-side coercions below,
-// gated out of the SSL artifact, name the real types and so prove each
+// declarations name the opaque `EcKeyHandle`/`EcGroupHandle` from `evp_leaf`,
+// whose zero-sized pointee is FFI-safe. The exported definitions in `ec_abi`
+// name the same handles and cast to the concrete types only inside the boundary;
+// the definition-side coercions below, gated out of the SSL artifact, prove each
 // definition matches.
 unsafe extern "C" {
     /// `const EC_GROUP *EC_KEY_get0_group(const EC_KEY *key)`
@@ -4939,23 +4942,31 @@ unsafe extern "C" {
     /// # Safety
     /// `key` must be NULL or a live `EC_KEY`; a non-NULL result is the group that
     /// key owns and remains live with it.
-    pub(crate) unsafe fn EC_KEY_get0_group(key: *const c_void) -> *const c_void;
+    pub(crate) unsafe fn EC_KEY_get0_group(
+        key: *const crate::evp_leaf::EcKeyHandle,
+    ) -> *const crate::evp_leaf::EcGroupHandle;
 
     /// `int EC_GROUP_get_curve_name(const EC_GROUP *group)`
     ///
     /// # Safety
     /// `group` must be NULL or a live `EC_GROUP`; a NULL group yields `NID_undef`.
-    pub(crate) unsafe fn EC_GROUP_get_curve_name(group: *const c_void) -> c_int;
+    pub(crate) unsafe fn EC_GROUP_get_curve_name(
+        group: *const crate::evp_leaf::EcGroupHandle,
+    ) -> c_int;
 }
 
-const _: unsafe extern "C" fn(*const c_void) -> *const c_void = EC_KEY_get0_group;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EcKeyHandle,
+) -> *const crate::evp_leaf::EcGroupHandle = EC_KEY_get0_group;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(*const crate::ec::EcKey) -> *const crate::ec::EcGroup =
-    crate::ec::key::EC_KEY_get0_group;
-const _: unsafe extern "C" fn(*const c_void) -> c_int = EC_GROUP_get_curve_name;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::EcKeyHandle,
+) -> *const crate::evp_leaf::EcGroupHandle = crate::ec_abi::EC_KEY_get0_group;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EcGroupHandle) -> c_int =
+    EC_GROUP_get_curve_name;
 #[cfg(not(ossl_rs_artifact_ssl))]
-const _: unsafe extern "C" fn(*const crate::ec::EcGroup) -> c_int =
-    crate::ec::lib::EC_GROUP_get_curve_name;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::EcGroupHandle) -> c_int =
+    crate::ec_abi::EC_GROUP_get_curve_name;
 
 // --- Exported ENGINE lifecycle ABI -----------------------------------------
 //

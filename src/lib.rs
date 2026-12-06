@@ -183,6 +183,13 @@ pub mod engine;
 // Leaf definitions of the EVP handle structs shared across owner modules (see `evp_leaf`).
 pub mod evp;
 pub mod evp_leaf;
+// Handle-typed exported definitions of the EC accessor ABI: the symbols
+// `crypto_abi` declares `EVP_PKEY_get0_EC_KEY`, `EC_KEY_get0_group` and
+// `EC_GROUP_get_curve_name` with, cast to the concrete `ec`/`evp` types inside
+// the boundary. Crypto-only, so the SSL artifact never references the gated
+// `ec` tree. See `src/ec_abi.rs`.
+#[cfg(not(ossl_rs_artifact_ssl))]
+pub(crate) mod ec_abi;
 // Dependency-free `OPENSSL_INIT_SETTINGS` layout leaf: the type an artifact names
 // without pulling in the `runtime::conf` tree.
 pub mod init_leaf;

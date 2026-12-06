@@ -688,6 +688,40 @@ const _: () = {
     assert!(core::mem::align_of::<OpenSslStack>() == 1);
 };
 
+// ---------------------------------------------------------------------------------------------
+// Opaque pointer targets for the exported EC accessor ABI.
+//
+// `crypto_abi` declares `EVP_PKEY_get0_EC_KEY`, `EC_KEY_get0_group` and
+// `EC_GROUP_get_curve_name`, and `ec_abi` defines those symbols. Both sides name
+// these handles, which keeps the `extern "C"` signatures FFI-safe (a zero-sized
+// `[u8; 0]` pointee) while the concrete `EcKey`/`EcGroup` — whose fields reach the
+// non-`repr(C)` `MontCtx` — stay inside the gated `ec` tree. Only the pointer
+// crosses; no layout knowledge is asserted about either handle.
+// ---------------------------------------------------------------------------------------------
+
+/// Opaque handle matching the C `EC_KEY *`.
+///
+/// The exported definition (`crate::ec_abi`) casts it to `crate::ec::EcKey`
+/// inside the boundary; a pointer-to-pointer cast asserts nothing about layout.
+#[repr(C)]
+pub struct EcKeyHandle {
+    _opaque: [u8; 0],
+}
+const _: () = {
+    assert!(core::mem::size_of::<EcKeyHandle>() == 0);
+    assert!(core::mem::align_of::<EcKeyHandle>() == 1);
+};
+
+/// Opaque handle matching the C `EC_GROUP *`. See [`EcKeyHandle`].
+#[repr(C)]
+pub struct EcGroupHandle {
+    _opaque: [u8; 0],
+}
+const _: () = {
+    assert!(core::mem::size_of::<EcGroupHandle>() == 0);
+    assert!(core::mem::align_of::<EcGroupHandle>() == 1);
+};
+
 /// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
 ///
 /// The struct is public and caller-allocated, so its field order and size are ABI.

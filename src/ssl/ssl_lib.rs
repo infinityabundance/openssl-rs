@@ -5252,7 +5252,11 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
                 return 0;
             }
             // SAFETY: `parg` is a live `EC_KEY` for this command.
-            let group = unsafe { crate::crypto_abi::EC_KEY_get0_group(parg.cast_const()) };
+            let group = unsafe {
+                crate::crypto_abi::EC_KEY_get0_group(
+                    parg.cast_const().cast::<crate::evp_leaf::EcKeyHandle>(),
+                )
+            };
             if group.is_null() {
                 raise_ssl(SSL_R_MISSING_PARAMETERS, 4457);
                 return 0;

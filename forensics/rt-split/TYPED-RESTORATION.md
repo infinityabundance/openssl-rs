@@ -235,6 +235,20 @@ Minimal sound fix: erase `meth`/`group`/`pub_key`/`priv_key` to `*mut c_void` ac
 bounded batch. Until then the checker reports `disagree=1`; the checker is not weakened and
 no `#[allow(improper_ctypes)]` is added to hide it.
 
+### Resolution (2026-12-06) — replaced by an opaque handle
+
+The erasure above is superseded without weakening the checker. `EVP_PKEY_get0_EC_KEY`
+now names `*const crate::evp_leaf::EcKeyHandle` on **both** sides: the declaration in
+`src/crypto_abi.rs` and the exported definition in `src/ec_abi.rs`. `EcKeyHandle` is a
+`#[repr(C)]` zero-sized opaque handle (`size_of == 0`, `align_of == 1`), defined beside
+`OpenSslStack` in `src/evp_leaf.rs`, so the `extern "C"` signature is FFI-safe and no
+`#[allow(improper_ctypes)]` is needed. The typed `EcKey`-returning implementation remains in
+`src/evp/p_legacy_assign.rs` (no longer `#[no_mangle]`); `ec_abi` casts the pointer and
+never reads the pointee, so no layout obligation crosses the boundary. The exported symbol,
+calling convention and binary signature are unchanged. `abi_signature_manifest.py` now
+reports this symbol as `agree`. The earlier reasoning is retained above because it still
+correctly explains why leaf relocation of `EcKey` is not viable.
+
 ## 11. UNRESOLVED — `crate::rsa::Rsa` leaf relocation (split residual 195)
 
 `ARCHIVE-SPLIT-BREAKDOWN-2.md` records that 8 `extern "C"` declarations and 8
@@ -273,6 +287,12 @@ retype touches 110 `_method_mod_*`/`blindings_sa` uses across six `src/rsa` file
 Until then the 16 declaration/mirror sites stay in the 195 residual; no check is
 weakened and no `#[allow]` is added to hide the type dependency.
 
+### Status (2026-12-06)
+
+Unchanged: `Rsa` remains UNRESOLVED. The opaque-handle resolution applied to the EC
+accessors (§§10, 12) does not touch RSA, whose definitions still rely on the documented
+block-level `#[allow(improper_ctypes)]`.
+
 ## 12. UNRESOLVED — `EC_KEY_get0_group` / `EC_GROUP_get_curve_name` pointer types (checker `disagree=3`)
 
 The OSSL_PARAM/EC/ENGINE batch (`789c6229c`) declared the two EC accessors at the
@@ -298,3 +318,25 @@ declarations name the real types; blocked by the same `MontCtx`/`BnCtx` chain th
 blocks `EcKey` (§10) and `Rsa` (§11). Until then the pairs are ABI-identical but not
 compiler-cross-checked; the checker is not weakened and no `#[allow(improper_ctypes)]`
 hides them. Manifest count at this record: `agree=281`, `disagree=3`, `unresolved=29`.
+
+### Resolution (2026-12-06) — replaced by opaque handles
+
+Both symbols now name opaque handles on **both** sides: the declarations in
+`src/crypto_abi.rs` and the exported definitions in `src/ec_abi.rs` spell
+`EC_KEY_get0_group: unsafe fn(*const EcKeyHandle) -> *const EcGroupHandle` and
+`EC_GROUP_get_curve_name: unsafe fn(*const EcGroupHandle) -> c_int`. `EcKeyHandle` and
+`EcGroupHandle` are `#[repr(C)]` zero-sized handles defined beside `OpenSslStack` in
+`src/evp_leaf.rs`, so the `extern "C"` signatures are FFI-safe
+and no `#[allow(improper_ctypes)]` is added. The typed implementations stay in
+`src/ec/key.rs` and `src/ec/lib.rs` (no longer `#[no_mangle]`); `ec_abi` casts each pointer
+to its concrete type and back, which carries no pointee-layout obligation. Symbols, calling
+conventions and binary signatures are unchanged.
+
+Checker after the change: `agree=312`, `disagree=0`, `unresolved=10`. (The unresolved
+count reflects other work since the record above; this change only turns the three
+disagreements into agreements.) The gated split
+measurement (`ARCHIVE-SPLIT-BREAKDOWN-2.md` recipe, 71 crypto-only modules gated) is
+unchanged at a libssl residual of **98** (74 `src/ssl` + 24 shared-internal), before and
+after, so the type-only change moved no split boundary. The earlier reasoning above is
+retained: leaf relocation of `EcGroup`/`EcKey` remains infeasible for the stated
+`MontCtx`/`BnCtx` reasons; the handle names a pointer target without moving the layout.

@@ -1040,10 +1040,14 @@ pub unsafe extern "C" fn EC_GROUP_set_curve_name(group: *mut EcGroup, nid: c_int
 
 /// `int EC_GROUP_get_curve_name(const EC_GROUP *group)` — `crypto/ec/ec_lib.c:495-498`.
 ///
+/// The exported `EC_GROUP_get_curve_name` symbol is defined in `crate::ec_abi`,
+/// which names the opaque `EcGroupHandle` and casts to this concrete type; this
+/// is the typed interior that wrapper calls.
+///
 /// # Safety
 ///
 /// `group` is a live group.
-#[no_mangle]
+#[allow(non_snake_case)] // the authority's own name; the exported symbol is in `ec_abi`
 pub unsafe extern "C" fn EC_GROUP_get_curve_name(group: *const EcGroup) -> c_int {
     // SAFETY: the caller's contract.
     unsafe { (*group).curve_name }
