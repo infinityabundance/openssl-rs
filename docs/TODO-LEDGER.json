@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 98,
-    "DONE": 67,
+    "total": 99,
+    "DONE": 69,
     "IN_PROGRESS": 0,
-    "OPEN": 22,
+    "OPEN": 21,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -809,9 +809,9 @@
       "id": "RT-INTERNAL-EXPORT-NODE",
       "area": "RT",
       "item": "Four crate-internal cross-DSO symbols are exported in the authority's OPENSSL_3.0.0 node instead of a separate internal node",
-      "status": "OPEN",
-      "evidence": "Re-introduced 2026-12-06 by the thread-local bridge (openssl_rs_thread_local_get_ex, openssl_rs_thread_local_set_ex, openssl_rs_thread_event_key, openssl_rs_thread_event_register). The bridge is what makes GLOB_TEVENT_REG one object and the per-thread public/private DRBGs equal across the pair; both witnesses now pass. It needs cross-DSO entry points that the authority does not export and that cannot be expressed through an existing exported call, unlike raise_with, which was withdrawn earlier precisely because ERR_new/ERR_set_debug/ERR_set_error already existed. Cost: the export set is now authority + 4 declared internal names, ABI-SYMBOL is widened again to admit exactly those as FUNC/GLOBAL while still failing any other extra, and docs/CI.md's C-identifier count moved 508 -> 512. Right long-term fix, per review: put project-internal exports in a separately versioned node so upstream compatibility and crate-specific contracts are distinguishable. That needs an intentional version-court policy change, not a silent addition.",
-      "scope": "forensics/tools/internal_exports.py, phase2_shell.py, phase2_courts.py, the OPENSSL_3.0.0 version node."
+      "status": "DONE",
+      "evidence": "DONE 2026-12-05: forensics/tools/internal_exports.py sets INTERNAL_EXPORT_NODE = OPENSSL_RS_INTERNAL_1.0 and phase2_shell.generate_version_script emits the four names in that dedicated node (last, carrying local: *;). Rebuilt pair libcrypto 3a8250c2... / libssl 4978ccf4...: nm -D --with-symbol-versions shows openssl_rs_thread_local_get_ex/local_set_ex/event_key/event_register all at @@OPENSSL_RS_INTERNAL_1.0, and the count of openssl_rs* symbols at @@OPENSSL_3.0.0 is 0. ABI-SYMBOL now asserts authority parity over the OPENSSL_3.0.0 symbol set, requires the four internals as FUNC/GLOBAL in the new node, and still fails any undeclared extra; ABI-VERSION admits exactly that declared node (only when the library has internal exports), rejects any other unexpected node, and rejects an authority symbol whose version node moved. Phase-2 ABI courts 11/11. Gates: cargo check --lib, fmt --check, clippy -D warnings clean; 2817 passed / 0 failed / 56 ignored. C-identifier count unchanged at 512. Loader/behaviour: pair installed into court/curl-hybrid/install; ldd -r clean on both DSOs; hybrid_probe.sh 3/3 PASS with ssl_verify=0 (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024), negative control exit 35 / 0 bytes.",
+      "scope": "forensics/tools/internal_exports.py, phase2_shell.py, phase2_courts.py, the OPENSSL_RS_INTERNAL_1.0 version node."
     },
     {
       "id": "REG-0.0.63-CURL-VERIFY",

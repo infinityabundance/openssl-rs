@@ -5,12 +5,14 @@ that must live only in libcrypto through `crypto_abi` foreign declarations, so
 the definitions have to appear in libcrypto's dynamic symbol table even though
 the authority never exports them.
 
-`phase2_shell.generate_version_script` appends this list to the base version
-node so the linker exports the symbols.  `phase2_courts.court_abi_symbol` treats
-exactly these names as *declared* rather than as unexpected extras, while still
-failing on any exported symbol that is neither an authority symbol nor declared
-here.  A newly promoted symbol therefore needs an entry in this file; promoting
-it to `#[no_mangle] extern "C"` alone leaves it local (`nm` type `t`).
+`phase2_shell.generate_version_script` emits this list in its own version node
+(`INTERNAL_EXPORT_NODE`) so the linker exports the symbols without touching any
+authority node.  `phase2_courts.court_abi_symbol` requires exactly these names
+as `FUNC/GLOBAL` in that node and still fails on any exported symbol that is
+neither an authority symbol nor declared here; `court_abi_version` admits the
+declared node and rejects any other unexpected node.  A newly promoted symbol
+therefore needs an entry in this file; promoting it to `#[no_mangle] extern "C"`
+alone leaves it local (`nm` type `t`).
 
 The four thread-bridge accessors carry the per-thread key and the thread-event
 register that `threads_common`/`thread_events` otherwise keep per DSO: libcrypto
@@ -31,6 +33,9 @@ INTERNAL_EXPORTS = {
     "libssl": (),
 }
 
-# Must name a node the authority already defines: ABI-VERSION compares the set
-# of version-definition names exactly, so a new node is not permitted.
-INTERNAL_EXPORT_NODE = "OPENSSL_3.0.0"
+# A crate-specific node, deliberately outside the authority's namespace.  It
+# keeps `OPENSSL_3.0.0` (and every other authority node) exactly the authority's
+# surface.  ABI-VERSION admits this one node on top of the authority set and
+# rejects any other unexpected node, so the contract is explicit rather than
+# indistinguishable from upstream compatibility.
+INTERNAL_EXPORT_NODE = "OPENSSL_RS_INTERNAL_1.0"

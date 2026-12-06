@@ -196,13 +196,16 @@ def generate_version_script(doc: dict, soname: str) -> str:
         f"# cross-DSO symbols in forensics/tools/internal_exports.py.",
         "",
     ]
-    nodes = [n for n in sorted(by_node) if n != soname]
-    for idx, node in enumerate(nodes):
+    nodes = [(n, set(by_node[n])) for n in sorted(by_node) if n != soname]
+    if internal:
+        # A dedicated node for the project-internal cross-DSO symbols. Keeping
+        # them out of `OPENSSL_3.0.0` is the point: that node must contain
+        # exactly what the authority defines. Emitted last, so the final node
+        # still carries the `local: *;` catch-all.
+        nodes.append((INTERNAL_EXPORT_NODE, set(internal)))
+    for idx, (node, syms) in enumerate(nodes):
         lines.append(f"{node} {{")
         lines.append("    global:")
-        syms = set(by_node[node])
-        if node == INTERNAL_EXPORT_NODE:
-            syms |= set(internal)
         for sym in sorted(syms):
             lines.append(f"        {sym};")
         if idx == len(nodes) - 1:
