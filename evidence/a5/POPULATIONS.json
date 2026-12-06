@@ -5,13 +5,13 @@
    "boundDeclared": false,
    "declared": "COMPLETE",
    "declaredBasis": "a record-set: every projected result is present and carries a distinct exact fingerprint",
-   "distinctMembers": 4245,
-   "examined": 4245,
-   "expected": 4245,
+   "distinctMembers": 4243,
+   "examined": 4243,
+   "expected": 4243,
    "id": "a1-sarif-results",
    "kind": "record-set",
    "locator": "/runs",
-   "membersBasis": "every result carries a distinct a1Exact/v1 fingerprint; 4245 distinct over 4245 results",
+   "membersBasis": "every result carries a distinct a1Exact/v1 fingerprint; 4243 distinct over 4243 results",
    "membersIdentified": true,
    "method": "each run's projectedTotal is compared with its result count and with sumMatchesPopulation; each result's a1Exact/v1 fingerprint is collected",
    "omitted": 0,
@@ -24,17 +24,17 @@
     "examined": {
      "locator": "runs[*].results (length)",
      "record": "evidence/a1/SARIF.json",
-     "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+     "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     },
     "expected": {
      "locator": "runs[*].properties.a1.projection.projectedTotal",
      "record": "evidence/a1/SARIF.json",
-     "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+     "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     },
     "omitted": {
      "locator": "derived: expected - examined",
      "record": "evidence/a1/SARIF.json",
-     "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+     "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     }
    },
    "subject": "every result the A1 SARIF adapter emits, across its six runs"
@@ -552,17 +552,17 @@
     "examined": {
      "locator": "consumers.p1000_corpus: families - not_attempted",
      "record": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
-     "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38"
+     "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
     },
     "expected": {
      "locator": "consumers.p1000_corpus.families",
      "record": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
-     "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38"
+     "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
     },
     "omitted": {
      "locator": "consumers.p1000_corpus.not_attempted",
      "record": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
-     "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38"
+     "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
     }
    },
    "subject": "the 1000-family corpus the campaign status reports"

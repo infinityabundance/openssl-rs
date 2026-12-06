@@ -32,7 +32,7 @@
       },
       {
         "path": "evidence/etp3/instruments.json",
-        "sha256": "2f937a190cd87e71a4fc5fc1d7fa6faa206bb5ef5af6fa9093192ead8a6a38f4"
+        "sha256": "ba41b329ff1f2e6606388085edeb798591afec740e8252d76d8b786e10e536e5"
       }
     ],
     "recordedAt": "2026-11-24",
@@ -125,7 +125,7 @@
     {
       "action": "instrument-qualification",
       "amendments": [],
-      "artefactDigest": "2f937a190cd87e71a4fc5fc1d7fa6faa206bb5ef5af6fa9093192ead8a6a38f4",
+      "artefactDigest": "ba41b329ff1f2e6606388085edeb798591afec740e8252d76d8b786e10e536e5",
       "artefactPath": "evidence/etp3/instruments.json",
       "asOf": "2026-11-24",
       "declaredAt": "2026-11-24",
