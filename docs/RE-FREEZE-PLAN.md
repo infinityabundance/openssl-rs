@@ -1,0 +1,482 @@
+# Re-freeze plan (derived from `b83762398`)
+
+Derived from: **`b83762398dee854b27708418168719e360b156f0`** on branch `staging`,
+working tree clean (`git status --porcelain` empty), 2026-12-06.
+
+Method: all 86 modules under `forensics/tools/tests/` were run **one at a time**
+(`timeout 180 python3 -m unittest forensics.tools.tests.test_<module>`), Python
+only, no Rust build and no court. Result: **55 modules green, 31 modules failing,
+67 failing test cases.** Nothing in this document has been regenerated, edited or
+marked passing.
+
+Every `MECHANICAL` step below still requires re-running its module afterwards to
+confirm the committed record reproduces; a producer that exits 0 is not evidence
+that the record is right.
+
+---
+
+## 0. Genuine-defect findings (separate from freeze work — read these first)
+
+These are not stale digests. Each is a property the code or a control now
+asserts wrongly, and none may be cleared by regenerating a record.
+
+| # | Where | Observation |
+|---|-------|-------------|
+| **G-1** | `spec_guard` | The committed registry check fails on current *documentation*: `SP_INTERNAL_IDENTIFIER: docs/PERFORMANCE-FRONTIER.md:199: 'wide_mul_x86' names an internal id`. The doc violates the guard as written. Either the doc must stop naming the internal id or the guard's rule is over-broad. Not a record defect. |
+| **G-2** | `instrument_qualify` | `binsec-checkct` is absent (`command -v` → not found). The tool has a `NOT_RUN` status (`instrument_qualify.py:60`) but a missing instrument is reported as `IQ_VERSION_COMMAND` (`rc=127`) instead. That single refusal masks nine distinct control-detection tests, i.e. **the negative controls no longer fire**. Under "deferred is never pass", an absent instrument must be distinguishable from a broken one; today it is neither `NOT_RUN` nor a specific `IQ_INSTRUMENT_ABSENT`. |
+| **G-3** | `binary_branch_audit` | A legitimate inlined target in the fixture is `REFUSED ... reason=dwarf-inline-caller-unverified`. A control that is supposed to *resolve* a DWARF inline caller now refuses. Either the resolver regressed or the host fixture (`cc 12.2.0`) emits DWARF the resolver cannot follow. |
+| **G-4** | `frc_registers` | Committed `forensics/frc/TOOLS.json` (tracked) records **25 tools / 24 REFUSED / 1 ADMITTED**, while the module's invariants say **15 / 14 / Kani**. The inventory grew by ten entries and the tests were not updated. Separately, the *admitted* instrument Kani is **not installed on this host**, so "admitted" is a record claim, not an observed capability. Must be explained before any regeneration, since regenerating would silently bless the ten new entries. |
+| **G-5** | `sarif_adapter`, `evidence_preservation` | `evidence/etp-t7/SECRETS.json` now contains **49** entries, the committed SARIF emission has **51** results, and preservation reports "the export emits 2 member(s) the natural store does not". Two secret-bearing records left the population without the downstream exports following. The direction of truth must be established: did two findings merge/disappear legitimately, or did the adapter double-count? Re-pinning 51→49 without an answer would silently shrink a security-relevant population. |
+| **G-6** | `omission` / A15 | Re-running the A15 producer manifests as `produced: 0, digestMismatch: 5` with `digestMismatchIds: [a15-approvals, a15-domains, a15-evaluation, a15-thresholds, a15-controls]` and a **zero exit code**. All five frozen members mismatch while the producer still reports success — the builder's failure signal is a printed diagnostic, not a non-zero exit. Worth a tool-level fix independent of the re-freeze. |
+
+---
+
+## 1. Summary
+
+| class | tests | modules |
+|---|---|---|
+| MECHANICAL | 28 | 14 |
+| NEEDS-BUILD | 9 | 5 |
+| ABSENT-TOOL | 12 | 2 |
+| DECISION | 18 | 12 |
+| UNKNOWN | 0 | 0 |
+| **total failing** | **67** | **31** |
+
+Anchors for the shared drift: `evidence/etp-t7/ERASURE-AUDIT.json` is pinned by
+`evidence/a11/SCAN.json` and `evidence/a16/INVENTORY.json` but no longer matches
+either; `evidence/etp-t7/SECRETS.json` changed 51→49; the A15 bundle's five
+members no longer match the A17 forward freeze.
+
+---
+
+## 2. Per-module detail
+
+Legend: `M` mechanical · `B` needs-build · `A` absent-tool · `D` decision.
+Unless stated, the regenerator is the bundle producer, run as
+`python3 evidence/<bundle>/build_evidence.py --out /tmp/refreeze/<bundle>` then
+`--check`, and the emitted files copied into `evidence/<bundle>/`. That exact
+invocation is what the failing tests themselves use.
+
+### `adversarial_qualification` — M (2)
+| test | class |
+|---|---|
+| `test_the_committed_records_are_the_live_records` (×2) | M |
+
+```
+python3 evidence/a22/build_evidence.py --out /tmp/refreeze/a22
+python3 evidence/a22/build_evidence.py --check
+```
+
+### `benchmark_trend` — B (4)
+| test | class |
+|---|---|
+| `test_same_identity_is_comparable` (`Refusal: no 'workload_identity' block`) | B |
+| `test_the_two_rows_really_share_the_label` (`KeyError: 'workload_identity'`) | B |
+| `test_cli_returns_zero_for_the_same_row` | B |
+| `test_pfp11_sign_verify_vs_ma1_sign_only_is_refused` (`..._IDENTITY_ABSENT` ≠ `..._MISMATCH`) | B |
+
+The raw campaign records do not carry a `workload_identity` block:
+`evidence/performance-frontier/campaigns/PFP-11/raw/phase2-three-arm.json`,
+`.../M-A1/timing/raw/timing-summary.json`. These are **measurement outputs**; no
+in-tree generator writes them. Requires rebuilding both arms and re-running the
+campaign. *(If a normaliser exists outside the tree, this becomes mechanical.)*
+
+### `binary_assurance` — D (1)
+| test | class |
+|---|---|
+| `test_live_tcb_matches_the_committed_record` | D |
+
+`evidence/etp-t6/TCB.json` pins digest `772445eb…` of host toolchain binaries
+(`/usr/bin/x86_64-linux-gnu-gcc-12`, `rustup`, `ar`, `as`, …); the live digest is
+`aa8fba…`. Regenerating re-pins whatever toolchain this host has — an assurance
+claim about *which* toolchain is authoritative. Review, don't regenerate.
+
+### `binary_branch_audit` — B (2), see **G-3**
+| test | class |
+|---|---|
+| `test_inlined_target_resolves_through_detached_dwarf` | B |
+| `test_wrong_caller_is_refused` | B |
+
+Fixture compiled by `cc 12.2.0` must be rebuilt before the resolver can be
+judged; if it still refuses after recompile, it is a code defect, not a record.
+
+### `cbom` — M (1)
+| test | class |
+|---|---|
+| `test_export_is_deterministic_and_matches_committed` | M |
+
+```
+python3 forensics/tools/cbom_export.py \
+  --graph docs/CAMPAIGN-B/assumptions.json \
+  --output docs/CAMPAIGN-B/cbom.cdx.json
+```
+
+### `completeness` — M (3)
+| test | class |
+|---|---|
+| `test_a_declaration_that_drifted_from_its_record_exits_one` | M |
+| `test_the_producer_reproduces_the_committed_files_byte_for_byte` | M |
+| `test_the_real_inventory_matches_the_committed_record` | M |
+
+```
+python3 evidence/a5/build_evidence.py --out /tmp/refreeze/a5
+python3 evidence/a5/build_evidence.py --check
+```
+
+### `continuous_enforcement` — M (2)
+| test | class |
+|---|---|
+| `test_the_producer_check_exits_zero` | M |
+| `test_the_producer_is_byte_identical_and_reproduces_the_records` | M |
+
+```
+python3 evidence/b8/build_evidence.py --out /tmp/refreeze/b8
+python3 evidence/b8/build_evidence.py --check
+```
+
+### `corrections` — M (2)
+| test | class |
+|---|---|
+| `test_propagate_exits_zero_and_prints_the_code` | M |
+| `test_two_runs_are_byte_identical_and_match_committed` | M |
+
+```
+python3 evidence/a19/build_evidence.py --out /tmp/refreeze/a19
+python3 evidence/a19/build_evidence.py --check
+```
+(The `artifacts/` mention in `a19/build_evidence.py:313` is a quoted court
+result string, not a path read — still mechanical.)
+
+### `etp_claims` — D (1)
+| test | class |
+|---|---|
+| `test_committed_claims_validate_against_schema_and_tree` | D |
+
+`EG_EVIDENCE_DIGEST_MISMATCH`: committed claims attest evidence digests that
+have moved. Re-sealing changes *what the claim attests*; there is no generator
+in `etp_claims.py`. Review which evidence the claims should bind, then re-seal.
+
+### `evidence_preservation` — D (1), see **G-5**
+| test | class |
+|---|---|
+| `test_real_reconciliation_covers_every_emitted_result` | D |
+
+### `frc_registers` — D (2) + M (2), see **G-4**
+| test | class |
+|---|---|
+| `test_exactly_one_tool_is_admitted` (`24 != 14`) | D |
+| `test_summary_reproduces_the_declared_shape` (`25 != 15`) | D |
+| `test_producer_check_exits_zero` | M (gated on D-1) |
+| `test_producer_is_byte_identical_across_two_runs` | M (gated on D-1) |
+
+```
+python3 evidence/frc/build_evidence.py --out /tmp/refreeze/frc
+python3 evidence/frc/build_evidence.py --check
+```
+
+### `harden` — M (3)
+| test | class |
+|---|---|
+| `test_the_frozen_record_reproduces_at_head` | M |
+| `test_the_frozen_scan_reports_growth_at_the_frozen_count` | M |
+| `test_the_producer_is_deterministic_and_matches_the_committed_bytes` | M |
+
+```
+python3 evidence/a11/build_evidence.py --out /tmp/refreeze/a11
+python3 evidence/a11/build_evidence.py --check
+```
+`a11/SCAN.json` pins `evidence/etp-t7/ERASURE-AUDIT.json`; the scan itself fixes
+the pin, so no separate erasure re-freeze is needed.
+
+### `instrument_qualify` — A (10), see **G-2**
+| test | class |
+|---|---|
+| `test_committed_register_validates` | A |
+| `test_declared_justified_nonzero_version_probe_passes` | A |
+| `test_declared_nonzero_probe_without_justification_is_refused` | A |
+| `test_recorded_assertion_absence_is_refused` | A |
+| `test_recorded_binding_change_is_refused` | A |
+| `test_recorded_control_may_not_claim_pass` | A |
+| `test_stale_case_table_is_refused` | A |
+| `test_stale_version_is_refused` | A |
+| `test_undeclared_nonzero_version_probe_is_refused` | A |
+| `test_unknown_control_is_refused` | A |
+
+Missing host tool: **`binsec-checkct`** (and `binsec`). All ten fail on the same
+`IQ_VERSION_COMMAND … rc=127`. Two legitimate resolutions, both decisions:
+install `binsec`, or make a missing instrument report `NOT_RUN`
+(`IQ_INSTRUMENT_ABSENT`) and let the nine refusal controls run against the
+instruments that *are* present. The current behaviour is neither.
+
+### `intoto` — D (2)
+| test | class |
+|---|---|
+| `test_the_committed_files_match_a_fresh_build` | D |
+| `test_the_source_identity_is_supplied_not_read_live` | D |
+
+The A9 bundle attests commit `f1c5047a5` with seven input digests; one input's
+digest now differs (`2f937a19…` committed vs `ba41b329…` live). Re-attesting is
+mechanically possible but changes the **attested candidate identity** (§22 S/E).
+Choose the commit to attest first.
+
+### `location_fidelity` — D (1)
+| test | class |
+|---|---|
+| `test_verify_instances_reports_the_recorded_counts` | D |
+
+`LF_REFUSED_PROVENANCE: src/cmp/cmp_ctx.rs does not have the recorded digest`
+(`evidence/a4/INSTANCES.json`). Re-projecting instances changes recorded line
+numbers; `location_fidelity.py project` has no write mode, and no `a4` producer
+exists. Review the re-binding, then choose how the instance file is rewritten.
+
+### `omission` — M (2), after A15 (see **G-6**)
+| test | class |
+|---|---|
+| `test_two_runs_and_the_committed_bytes_are_identical` | M |
+| `test_a_synthetic_member_moves_only_the_live_view` | M |
+
+```
+python3 evidence/a15/build_evidence.py --out /tmp/refreeze/a15   # prerequisite
+python3 evidence/a17/build_evidence.py --out /tmp/refreeze/a17
+python3 evidence/a17/build_evidence.py --check
+```
+Its current failure is `digestMismatch: 5` against A15, so A15 must land first.
+
+### `performance_admission` — D (2)
+| test | class |
+|---|---|
+| `test_the_cli_accepts_the_committed_register` | D |
+| `test_the_committed_register_is_accepted` | D |
+
+`PA_REFERENCE_DIGEST_MISMATCH forensics/performance/WORKLOADS.json: recorded
+1d33143a…, actual 2b933c3f…`. `performance_admission.py` has only
+`check|rules|self-test` — no writer. Re-pinning the reference is a judgment about
+which workload definition the register admits.
+
+### `performance_classification` — D (2)
+| test | class |
+|---|---|
+| `test_every_committed_record_is_accepted` | D |
+| `test_the_committed_records_pass_the_cli` | D |
+
+Same shape (`PF_REFERENCE_DIGEST_MISMATCH`), same absence of a writer.
+
+### `protocol_audit` — A (2) + D (1)
+| test | class |
+|---|---|
+| `test_audit_exits_zero_and_reports_the_finding` (`pinned=14 installed=0`) | A |
+| `test_claims_exits_zero_and_states_every_false_service_claim` (`established=False`) | A |
+| `test_the_real_service_configuration_passes` (`PA_REFUSED_OBSERVATION_DRIFT`, A11) | D |
+
+Missing host tools: all pinned protocol auditors (`binsec`, `saw`, `kani`, … are
+absent; `installed=0`). The third failure is separate: the service configuration
+pins A11 observations that drifted, so it follows the A11 re-freeze but changes
+an adjudicated observation, hence decision.
+
+### `quarantine` — D (1)
+| test | class |
+|---|---|
+| `test_each_entry_still_matches_the_current_committed_record` | D |
+
+Manifest digest `8c6beed4…` vs current record `b9e57edc…`; `quarantine.py` has
+`report|check|explain` and no writer. A quarantine entry is a waiver; re-pinning
+must be reviewed.
+
+### `release_state` — B (1) and `render_docs` — B (1)
+| test | class |
+|---|---|
+| `test_release_row_names_no_commit_and_no_checksum` | B |
+| `setUpClass` | B |
+
+Both stop at `RenderError: no build receipt for crate version 0.0.65 under
+atlas-refresh/`. `Cargo.toml` is at `0.0.65`; the root `atlas-refresh/` directory
+**does not exist and is not tracked**, while `render_docs.py:19` expects
+`atlas-refresh/build-<version>.json`. Prerequisite: produce that receipt from a
+real build (`atlas-refresh/publish-*.json` alongside), then
+`python3 forensics/tools/render_docs.py --write`. If receipts are not meant to be
+committed, the renderer's expectation is the defect.
+
+### `reproducibility` — B (1)
+| test | class |
+|---|---|
+| `test_the_producer_is_deterministic_and_matches_the_committed_bytes` | B |
+
+`evidence/a13/build_evidence.py` pins
+`artifacts/phase2/install/lib/libcrypto.so.3`; the committed record does not
+match the present artifact. Requires two independent rebuilds of the same source
+and:
+```
+python3 evidence/a13/build_evidence.py --out /tmp/refreeze/a13
+```
+
+### `sarif_adapter` — D (1), see **G-5**
+| test | class |
+|---|---|
+| `test_populations_match_the_known_totals` (`49 != 51`) | D |
+
+### `sigstore_bundle` — M (4)
+| test | class |
+|---|---|
+| `test_the_frozen_population_reproduces_at_this_tree` | M |
+| `test_inventory_prints_zero_and_not_run` | M |
+| `test_the_frozen_population_is_the_candidate_population` | M |
+| `test_the_inventory_command_reports_growth_separately` | M |
+
+```
+python3 evidence/a16/build_evidence.py --out /tmp/refreeze/a16
+python3 evidence/a16/build_evidence.py --check
+```
+(`INVENTORY.json` pins `evidence/etp-t7/ERASURE-AUDIT.json`; the inventory run
+re-pins it. `cosign` is absent but these four failures do not require it.)
+
+### `spec_guard` — D (3), see **G-1**
+| test | class |
+|---|---|
+| `test_check_output_is_deterministic` | D |
+| `test_committed_registry_passes` | D |
+| `test_inventory_reproduces_the_measured_population` (`6 != 5`) | D |
+
+### `thresholds` — M (2)
+| test | class |
+|---|---|
+| `test_build_is_deterministic_in_process` | M |
+| `test_builder_is_byte_identical_twice_and_matches_committed` | M |
+
+```
+python3 evidence/a15/build_evidence.py --out /tmp/refreeze/a15
+python3 evidence/a15/build_evidence.py --check
+```
+
+### `timestamp` — M (1)
+| test | class |
+|---|---|
+| `test_the_committed_records_are_the_current_build` | M |
+
+```
+python3 evidence/b2/build_evidence.py --out /tmp/refreeze/b2
+python3 evidence/b2/build_evidence.py --check
+```
+
+### `traceability` — M (1)
+| test | class |
+|---|---|
+| `test_seed_reproduces_the_committed_graph` | M |
+
+```
+python3 forensics/tools/etp_t1_seed.py --output evidence/etp-t1/TRACEABILITY.json
+```
+
+### `unsafe_obligations` — M (1), after traceability
+| test | class |
+|---|---|
+| `test_committed_inventory_and_axioms_validate` (`ET4_SOURCE_DRIFT`) | M |
+
+```
+python3 forensics/tools/unsafe_obligations.py inventory
+```
+Derived from `evidence/etp-t1/TRACEABILITY.json` plus the source tree; confirm
+the write target with `--help` before use.
+
+### `verification_economics` — M (2)
+| test | class |
+|---|---|
+| `test_a_not_run_record_has_nulls_and_a_reason` | M |
+| `test_measure_records_a_real_command` | M |
+
+```
+python3 evidence/a26/build_evidence.py --out /tmp/refreeze/a26
+python3 evidence/a26/build_evidence.py --check
+```
+
+---
+
+## 3. Ordered sequence
+
+Mechanical first, dependency-respecting. After **every** step, re-run that module
+and record the actual output; a green producer is not a green module.
+
+**Phase 1 — mechanical, no build**
+
+1. `thresholds` (A15)
+   `python3 evidence/a15/build_evidence.py --out /tmp/refreeze/a15` + `--check`,
+   copy into `evidence/a15/`, then
+   `python3 -m unittest forensics.tools.tests.test_thresholds`
+2. `omission` (A17, requires step 1)
+   `python3 evidence/a17/build_evidence.py --out /tmp/refreeze/a17` + `--check`,
+   copy, then `…test_omission`
+3. `completeness` (A5) — `evidence/a5/build_evidence.py --out …` + `--check`, then
+   `…test_completeness`
+4. `harden` (A11) — `evidence/a11/build_evidence.py --out …` + `--check`, then
+   `…test_harden`
+5. `sigstore_bundle` (A16) — `evidence/a16/build_evidence.py --out …` + `--check`,
+   then `…test_sigstore_bundle`
+6. `timestamp` (B2) — `evidence/b2/build_evidence.py --out …` + `--check`, then
+   `…test_timestamp`
+7. `corrections` (A19) — `evidence/a19/build_evidence.py --out …` + `--check`
+8. `adversarial_qualification` (A22) — `evidence/a22/build_evidence.py --out …`
+9. `verification_economics` (A26) — `evidence/a26/build_evidence.py --out …`
+10. `continuous_enforcement` (B8) — `evidence/b8/build_evidence.py --out …`
+11. `cbom` — `python3 forensics/tools/cbom_export.py --graph docs/CAMPAIGN-B/assumptions.json --output docs/CAMPAIGN-B/cbom.cdx.json`
+12. `traceability` — `python3 forensics/tools/etp_t1_seed.py --output evidence/etp-t1/TRACEABILITY.json`
+13. `unsafe_obligations` — `python3 forensics/tools/unsafe_obligations.py inventory`
+14. `frc_registers` — **only after D-1**:
+    `python3 evidence/frc/build_evidence.py --out /tmp/refreeze/frc` + `--check`
+
+**Phase 2 — build-dependent**
+
+15. `reproducibility` — rebuild `artifacts/phase2/install/lib/libcrypto.so.3`
+    twice from the same commit, then `evidence/a13/build_evidence.py --out …`
+16. `release_state` / `render_docs` — produce `atlas-refresh/build-0.0.65.json`
+    (and `publish-*.json`) from a real build, then
+    `python3 forensics/tools/render_docs.py --write`
+17. `benchmark_trend` — rebuild both arms and re-run the PFP-11 and M-A1
+    campaigns so the raw records carry `workload_identity`
+18. `binary_branch_audit` — rebuild the DWARF fixture with the pinned
+    `cc 12.2.0` fixture producer; if the refusal persists it is **G-3**
+
+**Phase 3 — decisions, not regenerations** (see §4)
+
+---
+
+## 4. Decision queue (do not regenerate)
+
+| id | item | question to settle |
+|---|---|---|
+| **D-1** | `frc_registers` inventory 15→25 | Which ten tools entered `TOOLS.json`, and is the admitted `Kani` actually available? (G-4) |
+| **D-2** | `spec_guard` docs | Remove `wide_mul_x86` from `docs/PERFORMANCE-FRONTIER.md`, or narrow the guard. (G-1) |
+| **D-3** | `instrument_qualify` | Install `binsec`, or introduce `NOT_RUN`/`IQ_INSTRUMENT_ABSENT` for a missing instrument. (G-2) |
+| **D-4** | `sarif_adapter` + `evidence_preservation` | Explain 51→49 before changing any total. (G-5) |
+| **D-5** | `protocol_audit` | Which external auditors are in scope for this host, and what does "established" mean without them? |
+| **D-6** | `intoto` | Which commit (currently `f1c5047a5`) is the attested candidate now? |
+| **D-7** | `etp_claims`, `quarantine`, `binary_assurance` | Re-seal / re-pin / host-toolchain binding: each changes a claim, not a copy of one. |
+| **D-8** | `location_fidelity`, `performance_admission`, `performance_classification` | Re-projected line numbers, reference digests, and admitted registers — all encode judgments and have no in-tree writer. |
+
+---
+
+## 5. Not classified
+
+None. Every failing test was assigned exactly one class. Two placements are
+explicitly conditional and would move if a fact changes:
+
+- `benchmark_trend` is `NEEDS-BUILD` on the assumption that no in-tree normaliser
+  writes `workload_identity`; if one is found, it becomes `MECHANICAL`.
+- `location_fidelity`, `etp_claims`, `quarantine`,
+  `performance_admission/classification` are `DECISION` because no writer
+  subcommand exists. If a writer is later added, the class becomes `MECHANICAL`
+  but the judgment about *what* to pin remains a review item.
+
+---
+
+## 6. Limits of this plan
+
+- No Rust build and no court was run, so no build-derived record was verified,
+  and the `NEEDS-BUILD` commands are the build steps the producers require, not
+  commands that were executed.
+- All 31 failing modules were run individually; the 55 green modules were only
+  observed green, not analysed.
+- Refusal *codes* quoted above come from the failing runs at `b83762398`; after
+  any Phase-1 step, codes for later steps may change because shared evidence
+  (notably `evidence/etp-t7/ERASURE-AUDIT.json`) is re-pinned.
+- This plan derives from the current tree. Any commit that touches `src/`,
+  `Cargo.toml`, `Cargo.lock`, or `forensics/tools/` invalidates the
+  `MECHANICAL`/`NEEDS-BUILD` split and requires a fresh derivation.
