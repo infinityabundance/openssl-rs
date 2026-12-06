@@ -195,6 +195,18 @@ GENERATED_OBJ_TABLE_CHECKER = "forensics/tools/generated_obj_table_check.py"
 REGISTRY_PATHS_CHECK = "registry-paths-live"
 REGISTRY_PATHS_CHECKER = "forensics/tools/registry_paths_check.py"
 
+# The two tracked backlogs must agree: `docs/TODO-LEDGER.json` holds the items,
+# and `docs/TODO-LEDGER.md` is the hand-readable projection whose summary line
+# and one-row-per-item table are read directly. This pair drifted by hand more
+# than once (a summary that lagged the item list, and items added to the JSON
+# with no markdown row), so it is checked structurally rather than by eye. Only
+# the five counted statuses and the total are compared; a markdown row that
+# names no JSON id is a curated alias and is reported, not failed.
+TODO_LEDGER_CHECK = "todo-ledger-consistency"
+TODO_LEDGER_JSON = "docs/TODO-LEDGER.json"
+TODO_LEDGER_MD = "docs/TODO-LEDGER.md"
+TODO_LEDGER_STATUSES = ("DONE", "OPEN", "CLOSED", "NOT_RUN", "BLOCKED")
+
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -206,6 +218,10 @@ NUMBER_WORDS = {
 
 class ClaimMissing(Exception):
     """The document no longer carries the phrase a check is anchored to."""
+
+
+class LedgerUnparseable(Exception):
+    """The JSON or markdown ledger cannot be parsed, so agreement is `NOT_RUN`."""
 
 
 @dataclass
@@ -880,6 +896,173 @@ def generated_obj_table() -> list[str]:
     return []
 
 
+def _ledger_json(text: str) -> tuple[dict, list[dict]]:
+    """Parse the ledger JSON, raising `LedgerUnparseable` on any structural defect."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise LedgerUnparseable(f"the JSON does not parse: {exc}") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise LedgerUnparseable("the JSON has no `items` list")
+    known = set(TODO_LEDGER_STATUSES)
+    declared_statuses = data.get("statuses")
+    if isinstance(declared_statuses, list):
+        known.update(s for s in declared_statuses if isinstance(s, str))
+    items = data["items"]
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise LedgerUnparseable(f"item {index} is not an object")
+        item_id = item.get("id")
+        status = item.get("status")
+        if not isinstance(item_id, str) or not item_id:
+            raise LedgerUnparseable(f"item {index} has no string `id`")
+        if not isinstance(status, str) or status not in known:
+            raise LedgerUnparseable(
+                f"item {item_id!r} has unknown status {status!r}")
+    return data, items
+
+
+def _ledger_summary_line(text: str) -> str:
+    """Return the markdown summary line that states the counts and the total."""
+    match = re.search(r"^.*\bSummary\b.*\(\s*\d+\s+items\s*\).*$", text, re.M)
+    if match is None:
+        raise LedgerUnparseable("the markdown has no summary line with `(N items)`")
+    return match.group(0)
+
+
+def _ledger_md_row_ids(text: str) -> list[str]:
+    """Return the first cell of every markdown table row that looks like an id."""
+    row_ids = []
+    for line in text.splitlines():
+        match = re.match(r"^\|\s*([A-Za-z][A-Za-z0-9._-]*)\s*\|", line)
+        if match is None or match.group(1) == "ID":
+            continue
+        row_ids.append(match.group(1))
+    return row_ids
+
+
+def ledger_findings(json_text: str, md_text: str) -> tuple[list[str], list[str]]:
+    """Compare the markdown projection against a recount of the JSON items.
+
+    Returns `(failures, notes)`. `notes` are reported without failing: a curated
+    markdown row that names no JSON id is an alias, not drift. Raises
+    `LedgerUnparseable` when either input cannot be parsed, so the caller can
+    report `NOT_RUN` rather than a vacuous pass.
+    """
+    data, items = _ledger_json(json_text)
+    recount = Counter(item["status"] for item in items)
+
+    summary = _ledger_summary_line(md_text)
+    failures: list[str] = []
+    for status in TODO_LEDGER_STATUSES:
+        match = re.search(rf"\b{re.escape(status)}\s+(\d+)\b", summary)
+        if match is None:
+            raise LedgerUnparseable(
+                f"the markdown summary line does not state {status}")
+        stated = int(match.group(1))
+        if stated != recount.get(status, 0):
+            failures.append(
+                f"the markdown summary says {status} {stated}, but the JSON items "
+                f"recount to {recount.get(status, 0)}")
+
+    total_match = re.search(r"\(\s*(\d+)\s+items\s*\)", summary)
+    if total_match is None:
+        raise LedgerUnparseable(
+            "the markdown summary line does not state the item total")
+    stated_total = int(total_match.group(1))
+    if stated_total != len(items):
+        failures.append(
+            f"the markdown summary says {stated_total} items, but the JSON items "
+            f"list holds {len(items)}")
+
+    declared = data.get("summary")
+    if isinstance(declared, dict):
+        for status in TODO_LEDGER_STATUSES:
+            if status in declared and declared[status] != recount.get(status, 0):
+                failures.append(
+                    f"the JSON `summary` says {status} {declared[status]}, but its own "
+                    f"items recount to {recount.get(status, 0)}")
+        if "total" in declared and declared["total"] != len(items):
+            failures.append(
+                f"the JSON `summary` says {declared['total']} items, but its own items "
+                f"list holds {len(items)}")
+
+    json_ids = {item["id"] for item in items}
+    row_ids = set(_ledger_md_row_ids(md_text))
+    missing = sorted(json_ids - row_ids)
+    if missing:
+        failures.append(
+            "the JSON item(s) with no markdown row: " + ", ".join(missing))
+
+    aliases = sorted(row_ids - json_ids)
+    notes = []
+    if aliases:
+        notes.append(
+            f"{len(aliases)} markdown row(s) name no JSON id (curated alias rows, "
+            "not failed): " + ", ".join(aliases))
+    return failures, notes
+
+
+def todo_ledger_seam() -> list[str]:
+    """Check the markdown ledger against a recount of the JSON items, fail closed.
+
+    An unreadable or unparseable JSON or markdown is `NOT_RUN`, never a pass: the
+    check cannot establish agreement from bytes it cannot parse.
+    """
+    try:
+        json_text = (REPO_ROOT / TODO_LEDGER_JSON).read_text(encoding="utf-8")
+        md_text = (REPO_ROOT / TODO_LEDGER_MD).read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"{TODO_LEDGER_CHECK}: NOT_RUN: cannot read the ledger pair: {exc}"]
+    try:
+        failures, notes = ledger_findings(json_text, md_text)
+    except LedgerUnparseable as exc:
+        return [f"{TODO_LEDGER_CHECK}: NOT_RUN: {exc}"]
+    for note in notes:
+        print(f"[docs-consistency] NOTE: {TODO_LEDGER_CHECK}: {note}")
+    return failures
+
+
+def ledger_negative_control() -> int:
+    """Perturb one count and one item id and prove both are detected.
+
+    Operates on in-memory copies of the tracked pair and never writes either
+    file. It fails if a perturbation is not reported, so the check cannot pass
+    vacuously.
+    """
+    try:
+        json_text = (REPO_ROOT / TODO_LEDGER_JSON).read_text(encoding="utf-8")
+        md_text = (REPO_ROOT / TODO_LEDGER_MD).read_text(encoding="utf-8")
+        baseline, _ = ledger_findings(json_text, md_text)
+    except (OSError, LedgerUnparseable) as exc:
+        print(f"docs-consistency: negative-control: FAIL: the tracked pair does "
+              f"not parse: {exc}")
+        return 1
+
+    count_bad = re.sub(r"\bDONE\s+\d+", "DONE 999", md_text, count=1)
+    count_findings, _ = ledger_findings(json_text, count_bad)
+    count_new = set(count_findings) - set(baseline)
+    count_detected = any("DONE 999" in finding for finding in count_new)
+
+    data = json.loads(json_text)
+    victim = data["items"][0]["id"]
+    bogus = victim + "-NC"
+    pattern = re.compile(r'("id"\s*:\s*)"' + re.escape(victim) + '"')
+    id_bad, replaced = pattern.subn(r'\1"' + bogus + '"', json_text, count=1)
+    id_findings, _ = ledger_findings(id_bad, md_text)
+    id_new = set(id_findings) - set(baseline)
+    id_detected = replaced == 1 and any(bogus in finding for finding in id_new)
+
+    if not count_detected or not id_detected:
+        print("docs-consistency: negative-control: FAIL")
+        print(f"  count perturbation detected={count_detected}: {sorted(count_new)!r}")
+        print(f"  id perturbation detected={id_detected}: {sorted(id_new)!r}")
+        return 1
+    print("docs-consistency: negative-control: ok (a count perturbation and an "
+          "item-id perturbation are both detected)")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--list", action="store_true",
@@ -887,10 +1070,16 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--self-test", action="store_true",
                     help="prove the active-status clause gate binds symbols rather than "
                          "passing vacuously")
+    ap.add_argument("--negative-control", action="store_true",
+                    help="perturb one ledger count and one item id and prove both are "
+                         "detected")
     args = ap.parse_args(argv)
 
     if args.self_test:
         return self_test()
+
+    if args.negative_control:
+        return ledger_negative_control()
 
     if args.list:
         for check in CHECKS:
@@ -919,6 +1108,9 @@ def main(argv: list[str]) -> int:
               f"    expect from {GENERATED_OBJ_TABLE_CHECKER} (run as a subprocess)")
         print(f"forensics/tools/live-registries.txt: {REGISTRY_PATHS_CHECK}\n"
               f"    expect from {REGISTRY_PATHS_CHECKER} (run as a subprocess)")
+        print(f"{TODO_LEDGER_JSON} + {TODO_LEDGER_MD}: {TODO_LEDGER_CHECK}\n"
+              "    expect from a recount of the JSON items, compared to the markdown "
+              "summary line and one row per JSON id")
         return 0
 
     problems: list[str] = []
@@ -1105,6 +1297,16 @@ def main(argv: list[str]) -> int:
               "candidate-bound registry out of the declared live list; do not "
               "weaken this check.")
 
+    ledger_problems = todo_ledger_seam()
+    if ledger_problems:
+        print(f"[docs-consistency] FAIL: {len(ledger_problems)} "
+              f"{TODO_LEDGER_CHECK} problem(s)")
+        for line in ledger_problems:
+            print(f"  STALE: {line}")
+        print("  The markdown ledger is a projection of the JSON items. Fix the "
+              "markdown (and the JSON `summary` cache) to match a recount of the "
+              "JSON items; never move the items to match the prose.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -1127,7 +1329,8 @@ def main(argv: list[str]) -> int:
             or campaign_b_problems or cbom_problems or source_bind_problems
             or internal_export_problems or pair_contract_problems
             or abi_surface_problems
-            or generated_obj_table_problems or registry_paths_problems):
+            or generated_obj_table_problems or registry_paths_problems
+            or ledger_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
@@ -1136,8 +1339,8 @@ def main(argv: list[str]) -> int:
           f"the {CBOM_CHECK} check, the {SOURCE_BIND_CHECK} check, the "
           f"{INTERNAL_EXPORT_CHECK} check, the {PAIR_CONTRACT_CHECK} check, the "
           f"{ABI_SURFACE_CHECK} check, the "
-          f"{GENERATED_OBJ_TABLE_CHECK} check and the {REGISTRY_PATHS_CHECK} check "
-          f"are wired")
+          f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check "
+          f"and the {TODO_LEDGER_CHECK} check are wired")
     return 0
 
 
