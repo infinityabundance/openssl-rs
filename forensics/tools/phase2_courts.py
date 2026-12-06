@@ -456,6 +456,7 @@ def court_abi_load(auth) -> dict:
             '    {"' + s + '", "' + v + '"},' for s, v in pairs
         )
         src = (
+            '#define _GNU_SOURCE\n'
             '#include <dlfcn.h>\n#include <stdio.h>\n\n'
             'static const struct { const char *name; const char *ver; } syms[] = {\n'
             + rows + '\n};\n\n'

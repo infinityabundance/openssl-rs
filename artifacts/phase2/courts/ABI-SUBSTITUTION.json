@@ -9,8 +9,8 @@
   ],
   "court": "ABI-SUBSTITUTION",
   "dynamic_closure_under_substitution": [
-    "libssl.so.3 => /work/artifacts/phase2/install/lib/libssl.so.3 (0x<load-addr>)",
-    "libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x<load-addr>)"
+    "libssl.so.3 => /home/user/openssl-rs/artifacts/phase2/install/lib/libssl.so.3 (0x<load-addr>)",
+    "libcrypto.so.3 => /home/user/openssl-rs/artifacts/phase2/install/lib/libcrypto.so.3 (0x<load-addr>)"
   ],
   "substitution_took_effect": true,
   "verdict": "pass"

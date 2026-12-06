@@ -1925,3 +1925,31 @@ check's exit 101 is the expected resolution failure, not an abort.
 `runtime::secret` 1; `srp` 1; `provider` 2; plus `ssl_lib`/`ssl_cert`/`statem_clnt`
 sites (6). Plus the `crypto_abi` `evp_pkey_keygen` remainder (1). Each remaining item
 still names its blocker in the re-derived table above; none is claimed discharged.
+
+### ABI-LOAD probe compile regression (2026-12-06)
+
+`forensics/tools/phase2_courts.py` reported `all_pass=False` with only
+`ABI-LOAD` failing. The generated load probe (source assembled in
+`court_abi_load`, compiled by the `clang ... -ldl` call there) called `dlvsym`
+without defining `_GNU_SOURCE`. The harness compiles C with `clang -std=c11`,
+which suppresses GNU extensions in `<dlfcn.h>`, so the declaration was absent
+and the current clang rejected the implicit call (`call to undeclared function
+'dlvsym'`). The other ten courts passed and the probe never reached `dlopen`.
+
+Fix: emit `#define _GNU_SOURCE` as the first line of the generated probe,
+before `<dlfcn.h>`. Compiling with `-std=gnu11` was tested and is *not*
+sufficient in this toolchain (only `_GNU_SOURCE` exposes the declaration), so
+the feature-test macro is the correct fix rather than a flag change. `dlvsym`
+is present and available; the facility is not `NOT_RUN`.
+
+After the fix `python3 forensics/tools/phase2_courts.py` exits 0 with all 11
+courts `pass` (`ABI-SYMBOL`, `ABI-VERSION`, `ABI-DYNAMIC`, `ABI-LAYOUT`,
+`ABI-LINK`, `ABI-LOAD`, `ABI-CONSTANTS`, `ABI-MATRIX`, `ABI-SUBSTITUTION`,
+`ABI-INSTALL-LAYOUT`, `libcrypto-contamination`) and `all_pass=True`;
+`internal_export_check.py` (full mode) and `docs_consistency.py` exit 0.
+Earlier `all_pass=True` runs are not claimed wrong here: the generated probe
+was written and compiled on each run, and nothing shows it skipped the compile
+step. This note records that the probe failed to compile in the current
+toolchain, not that an earlier check was silently dropped. As always, a
+passing probe-compile court is an ABI-surface check, not a functional or
+safety result.

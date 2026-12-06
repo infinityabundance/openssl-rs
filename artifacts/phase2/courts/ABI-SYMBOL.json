@@ -4,7 +4,7 @@
     "libcrypto": {
       "authority_exported": 5896,
       "bind_mismatch": [],
-      "candidate_exported": 5896,
+      "candidate_exported": 5903,
       "extra": [],
       "fields_compared": [
         "name",
@@ -13,7 +13,23 @@
         "bind",
         "visibility"
       ],
+      "internal_declared": [
+        "openssl_rs_err_set_error",
+        "openssl_rs_evp_pkey_q_keygen",
+        "openssl_rs_ffi_panic_recorded",
+        "openssl_rs_thread_event_key",
+        "openssl_rs_thread_event_register",
+        "openssl_rs_thread_local_get_ex",
+        "openssl_rs_thread_local_set_ex"
+      ],
+      "internal_missing": [],
+      "internal_node": "OPENSSL_RS_INTERNAL_1.0",
+      "internal_wrong_node": [],
+      "internal_wrong_type": [],
       "missing": [],
+      "openssl_3_0_0_candidate": 5374,
+      "openssl_3_0_0_expected": 5374,
+      "openssl_3_0_0_parity": true,
       "type_mismatch": [],
       "verdict": "pass",
       "version_mismatch": [],
@@ -31,7 +47,15 @@
         "bind",
         "visibility"
       ],
+      "internal_declared": [],
+      "internal_missing": [],
+      "internal_node": "OPENSSL_RS_INTERNAL_1.0",
+      "internal_wrong_node": [],
+      "internal_wrong_type": [],
       "missing": [],
+      "openssl_3_0_0_candidate": 517,
+      "openssl_3_0_0_expected": 517,
+      "openssl_3_0_0_parity": true,
       "type_mismatch": [],
       "verdict": "pass",
       "version_mismatch": [],

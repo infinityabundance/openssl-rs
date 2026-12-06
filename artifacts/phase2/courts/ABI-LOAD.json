@@ -4,7 +4,7 @@
     "libcrypto": {
       "exit": 0,
       "output": [
-        "load-probe /work/artifacts/phase2/libcrypto.so.3: 5896/5896 resolved at declared versions, 0 unresolved"
+        "load-probe /home/user/openssl-rs/artifacts/phase2/libcrypto.so.3: 5896/5896 resolved at declared versions, 0 unresolved"
       ],
       "symbols_tested": 5896,
       "verdict": "pass"
@@ -12,7 +12,7 @@
     "libssl": {
       "exit": 0,
       "output": [
-        "load-probe /work/artifacts/phase2/libssl.so.3: 603/603 resolved at declared versions, 0 unresolved"
+        "load-probe /home/user/openssl-rs/artifacts/phase2/libssl.so.3: 603/603 resolved at declared versions, 0 unresolved"
       ],
       "symbols_tested": 603,
       "verdict": "pass"
