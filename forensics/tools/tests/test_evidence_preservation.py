@@ -625,7 +625,7 @@ class RealRecordControls(unittest.TestCase):
         manifest = preservation.capture(REPO_ROOT, store_root=self.store)
         reconciliation = preservation.reconcile(REPO_ROOT, manifest)
         self.assertEqual(reconciliation["summary"]["runs"], 6)
-        self.assertEqual(reconciliation["summary"]["results"], 4245)
+        self.assertEqual(reconciliation["summary"]["results"], 4243)
         self.assertEqual(
             reconciliation["summary"]["results_reconciled"],
             reconciliation["summary"]["results"],

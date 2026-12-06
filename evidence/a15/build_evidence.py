@@ -123,8 +123,16 @@ def source_identity(commit: str) -> dict[str, Any]:
     }
 
 
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _serialise(document: dict[str, Any]) -> str:
+    return json.dumps(document, indent=2, sort_keys=True) + "\n"
+
+
 def write_json(path: Path, document: dict[str, Any]) -> None:
-    path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(_serialise(document), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -722,17 +730,64 @@ def build(commit: str = BASE_COMMIT) -> tuple[dict[str, Any], ...]:
     return domains, thresholds, approvals, evaluation, controls
 
 
+def _check(output: Path, names: tuple[str, ...], commit: str) -> int:
+    """Regenerate in memory and compare with the committed members."""
+    try:
+        documents = build(commit)
+    except SystemExit as error:
+        print(f"a15-check: cannot run: {error}", file=sys.stderr)
+        return 2
+    except Exception as error:  # noqa: BLE001 - any failure means the check cannot run
+        print(f"a15-check: cannot run: {error}", file=sys.stderr)
+        return 2
+
+    expected = len(names)
+    produced = 0
+    mismatched: list[str] = []
+    for name, document in zip(names, documents):
+        path = output / name
+        try:
+            committed = path.read_text(encoding="utf-8")
+        except OSError as error:
+            print(f"a15-check: cannot run: {path}: {error}", file=sys.stderr)
+            return 2
+        produced += 1
+        if _digest(_serialise(document)) != _digest(committed):
+            mismatched.append(name)
+
+    print(
+        f"a15-check: expected={expected} produced={produced} "
+        f"digestMismatch={len(mismatched)} mismatched={mismatched}"
+    )
+    if produced < expected or mismatched:
+        return 1
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(REPO_ROOT / "evidence/a15"))
     parser.add_argument("--source-commit", default=BASE_COMMIT)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "regenerate in memory and compare with the members in --out; "
+            "exit 1 on any digest mismatch or shortfall, 2 if the check "
+            "cannot run. Writes nothing."
+        ),
+    )
     args = parser.parse_args(argv)
 
     output = Path(args.out)
-    output.mkdir(parents=True, exist_ok=True)
-    documents = build(args.source_commit)
     names = ("DOMAINS.json", "THRESHOLDS.json", "APPROVALS.json",
              "EVALUATION.json", "CONTROLS.json")
+
+    if args.check:
+        return _check(output, names, args.source_commit)
+
+    output.mkdir(parents=True, exist_ok=True)
+    documents = build(args.source_commit)
     for name, document in zip(names, documents):
         write_json(output / name, document)
     evaluation = documents[3]["aggregate"]
