@@ -12835,35 +12835,36 @@ ssl	crypto_abi	src/ssl/tls13_enc.rs	52	use crate::crypto_abi::EVP_PKEY_new_raw_p
 ssl	crypto_abi	src/ssl/tls13_enc.rs	53	use crate::crypto_abi::{
 ssl	crypto_abi	src/ssl/tls13_enc.rs	58	use crate::crypto_abi::{
 ssl	crypto_abi	src/ssl/tls13_enc.rs	61	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/tls13_enc.rs	65	use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
-ssl	crypto_abi	src/ssl/tls13_enc.rs	66	use crate::crypto_abi::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
-ssl	crypto_abi	src/ssl/tls13_enc.rs	67	use crate::crypto_abi::{EVP_sha256, EVP_sha384};
-ssl	mac	src/ssl/tls13_enc.rs	70	use crate::mac::hmac::HMAC;
-ssl	runtime	src/ssl/tls13_enc.rs	71	use crate::runtime::mem_coords::SeamFile;
-ssl	runtime	src/ssl/tls13_enc.rs	72	use crate::runtime::owned_buf::OwnedBuf;
-ssl	runtime	src/ssl/tls13_enc.rs	73	use crate::runtime::secret::SecretArray;
-ssl	runtime	src/ssl/tls13_enc.rs	146	let events = crate::runtime::secret::cleanse_hooks::events();
-ssl	crypto_abi	src/ssl/tls13_enc.rs	1341	use crate::crypto_abi::evp_pkey_keygen;
-ssl	crypto_abi	src/ssl/tls13_enc.rs	1342	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
-ssl	params	src/ssl/tls13_enc.rs	1355	let mut params = [crate::params::END; 2];
-ssl	params	src/ssl/tls13_enc.rs	1364	crate::params::OSSL_PARAM_construct_utf8_string(
-ssl	crypto_abi	src/ssl/tls13_enc.rs	1449	use crate::crypto_abi::{EVP_PKEY_encapsulate, EVP_PKEY_encapsulate_init};
-ssl	crypto_abi	src/ssl/tls13_enc.rs	1502	use crate::crypto_abi::{EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init};
-ssl	crypto_abi	src/ssl/tls13_enc.rs	2420	(*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
-ssl	runtime	src/ssl/tls13_enc.rs	2753	crate::runtime::secret::cleanse_hooks::reset();
-ssl	runtime	src/ssl/tls13_enc.rs	2777	crate::runtime::secret::cleanse_hooks::events()
-ssl	crypto_abi	src/ssl/tls13_enc.rs	2840	use crate::crypto_abi::EVP_PKEY_free;
+ssl	crypto_abi	src/ssl/tls13_enc.rs	65	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/tls13_enc.rs	69	use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+ssl	crypto_abi	src/ssl/tls13_enc.rs	70	use crate::crypto_abi::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
+ssl	crypto_abi	src/ssl/tls13_enc.rs	71	use crate::crypto_abi::{EVP_sha256, EVP_sha384};
+ssl	mac	src/ssl/tls13_enc.rs	74	use crate::mac::hmac::HMAC;
+ssl	runtime	src/ssl/tls13_enc.rs	75	use crate::runtime::mem_coords::SeamFile;
+ssl	runtime	src/ssl/tls13_enc.rs	76	use crate::runtime::owned_buf::OwnedBuf;
+ssl	runtime	src/ssl/tls13_enc.rs	77	use crate::runtime::secret::SecretArray;
+ssl	runtime	src/ssl/tls13_enc.rs	152	let events = crate::runtime::secret::cleanse_hooks::events();
+ssl	crypto_abi	src/ssl/tls13_enc.rs	1562	use crate::crypto_abi::evp_pkey_keygen;
+ssl	crypto_abi	src/ssl/tls13_enc.rs	1563	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+ssl	params	src/ssl/tls13_enc.rs	1576	let mut params = [crate::params::END; 2];
+ssl	params	src/ssl/tls13_enc.rs	1585	crate::params::OSSL_PARAM_construct_utf8_string(
+ssl	crypto_abi	src/ssl/tls13_enc.rs	1670	use crate::crypto_abi::{EVP_PKEY_encapsulate, EVP_PKEY_encapsulate_init};
+ssl	crypto_abi	src/ssl/tls13_enc.rs	1723	use crate::crypto_abi::{EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init};
+ssl	crypto_abi	src/ssl/tls13_enc.rs	2689	(*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
+ssl	runtime	src/ssl/tls13_enc.rs	3022	crate::runtime::secret::cleanse_hooks::reset();
+ssl	runtime	src/ssl/tls13_enc.rs	3046	crate::runtime::secret::cleanse_hooks::events()
 ssl	crypto_abi	src/ssl/tls13_enc.rs	3109	use crate::crypto_abi::EVP_PKEY_free;
-ssl	params	src/ssl/tls13_enc.rs	3254	let mut params = [crate::params::END; 2];
-ssl	params	src/ssl/tls13_enc.rs	3257	params[0] = crate::params::OSSL_PARAM_construct_utf8_string(
-ssl	crypto_abi	src/ssl/tls13_enc.rs	3264	let key = crate::crypto_abi::evp_pkey_keygen(
-ssl	crypto_abi	src/ssl/tls13_enc.rs	3273	let n = crate::crypto_abi::EVP_PKEY_get1_encoded_public_key(key, &mut raw);
-ssl	crypto_abi	src/ssl/tls13_enc.rs	3281	crate::crypto_abi::EVP_PKEY_free(key);
-ssl	crypto_abi	src/ssl/tls13_enc.rs	3361	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
-ssl	crypto_abi	src/ssl/tls13_enc.rs	3363	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/tls13_enc.rs	3366	use crate::crypto_abi::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
-ssl	ml_kem	src/ssl/tls13_enc.rs	3368	use crate::ml_kem::key::{
-ssl	ml_kem	src/ssl/tls13_enc.rs	3371	use crate::ml_kem::{EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_768, ML_KEM_SHARED_SECRET_BYTES};
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3378	use crate::crypto_abi::EVP_PKEY_free;
+ssl	params	src/ssl/tls13_enc.rs	3523	let mut params = [crate::params::END; 2];
+ssl	params	src/ssl/tls13_enc.rs	3526	params[0] = crate::params::OSSL_PARAM_construct_utf8_string(
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3533	let key = crate::crypto_abi::evp_pkey_keygen(
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3542	let n = crate::crypto_abi::EVP_PKEY_get1_encoded_public_key(key, &mut raw);
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3550	crate::crypto_abi::EVP_PKEY_free(key);
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3630	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3632	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/tls13_enc.rs	3635	use crate::crypto_abi::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+ssl	ml_kem	src/ssl/tls13_enc.rs	3637	use crate::ml_kem::key::{
+ssl	ml_kem	src/ssl/tls13_enc.rs	3640	use crate::ml_kem::{EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_768, ML_KEM_SHARED_SECRET_BYTES};
 ssl	dh	src/ssl/tls_depr.rs	24	use crate::dh::Dh;
 ssl	engine	src/ssl/tls_depr.rs	25	use crate::engine::eng_init::{ENGINE_finish, ENGINE_init};
 ssl	engine	src/ssl/tls_depr.rs	26	use crate::engine::eng_lib::Engine;

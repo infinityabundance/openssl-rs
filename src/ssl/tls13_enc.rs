@@ -62,11 +62,15 @@ use crate::crypto_abi::{
     EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
     EVP_MD_CTX_new, EVP_MD_get_size,
 };
+use crate::crypto_abi::{
+    EVP_KDF_CTX_free, EVP_KDF_CTX_new, EVP_KDF_derive, EVP_KDF_fetch, EVP_KDF_free,
+    OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OSSL_PARAM_construct_utf8_string,
+};
 use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
 use crate::crypto_abi::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
 use crate::crypto_abi::{EVP_sha256, EVP_sha384};
-use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
+use crate::evp_leaf::{EvpMd, OsslParam};
 use crate::mac::hmac::HMAC;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -134,8 +138,10 @@ const HASH_MAX: usize = crate::ssl::ssl_lib::EVP_MAX_MD_SIZE;
 /// The largest `HkdfLabel` RFC 8446 §7.1 can encode: a two-byte output length, a
 /// one-byte `"tls13 " || label` length (at most 255), and a one-byte context length
 /// (at most 255) followed by that context.
+#[cfg(test)]
 const HKDF_LABEL_MAX: usize = 2 + 1 + u8::MAX as usize + 1 + u8::MAX as usize;
-/// The largest `HKDF-Expand` HMAC input: `T(i-1) | info | i`.
+/// The largest `HKDF-Expand` HMAC input: `T(i-1) | info | i` (direct reference).
+#[cfg(test)]
 const HKDF_EXPAND_INPUT_MAX: usize = HASH_MAX + HKDF_LABEL_MAX + 1;
 
 // Test-only view of the shared stack wipe: `(drops, drops that held a non-zero
@@ -150,11 +156,13 @@ fn cleanse_events() -> (usize, usize) {
 
 /// Bounds-checked writer for the `HkdfLabel` fields; the analogue of the
 /// authority's `WPACKET` calls, without an unsafe byte store or a raw pointer.
+#[cfg(test)]
 struct LabelWriter<'a> {
     buf: &'a mut [u8],
     pos: usize,
 }
 
+#[cfg(test)]
 impl<'a> LabelWriter<'a> {
     fn new(buf: &'a mut [u8]) -> Self {
         Self { buf, pos: 0 }
@@ -192,6 +200,7 @@ impl<'a> LabelWriter<'a> {
 /// its field is refused instead of truncating or overrunning the buffer. The
 /// limits match `tls13_hkdf_expand_ex`'s `TLS13_MAX_LABEL_LEN` and the
 /// provider's `WPACKET_*_u8`/`u16` framing.
+#[cfg(test)]
 fn encode_hkdf_label(
     out_len: usize,
     label: &[u8],
@@ -214,14 +223,112 @@ fn encode_hkdf_label(
     ok.then(|| w.written())
 }
 
+/// Map the live handshake digest method to the provider's digest name.
+///
+/// TLS 1.3 selects only SHA-256 or SHA-384 ([`handshake_md`]); any other method is
+/// refused rather than silently mapped to a different digest.
+fn hkdf_digest_name(md: *const EvpMd) -> Option<&'static core::ffi::CStr> {
+    let (sha256, sha384) = (EVP_sha256(), EVP_sha384());
+    if md == sha384 {
+        Some(c"SHA384")
+    } else if md == sha256 {
+        Some(c"SHA256")
+    } else {
+        None
+    }
+}
+
 /// `int HKDF_Extract(...)` — `hkdf.c:1044-1057`: `PRK = HMAC-Hash(salt, IKM)`.
 ///
-/// `salt`, `ikm` and `out` are slices, so their extents are the actual buffers;
-/// `out` must hold the digest. The only FFI precondition is that `md` is live.
+/// Routed through the provider `HKDF` KDF (`mode=EXTRACT_ONLY`): `key` carries the
+/// IKM and `salt` the salt. An empty salt is HMAC's zero-padded empty key, exactly
+/// as the direct call. [`hkdf_extract_local`] is the direct-HMAC reference the
+/// parity test compares against.
 ///
 /// # Safety
 /// `md` is live; `out` does not overlap `salt` or `ikm`.
 unsafe fn hkdf_extract(md: *const EvpMd, salt: &[u8], ikm: &[u8], out: &mut [u8]) -> c_int {
+    // SAFETY: `md` is live per this function's contract.
+    let sz = unsafe { EVP_MD_get_size(md) };
+    if sz <= 0 {
+        return 0;
+    }
+    let hash_len = sz as usize;
+    if hash_len > HASH_MAX || out.len() < hash_len {
+        return 0;
+    }
+    let Some(name) = hkdf_digest_name(md) else {
+        return 0;
+    };
+    // The direct call writes exactly `hash_len` bytes even when `out` is longer, so
+    // the provider is asked for exactly that.
+    let out = &mut out[..hash_len];
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let kdf = unsafe { EVP_KDF_fetch(ptr::null_mut(), c"HKDF".as_ptr(), ptr::null()) };
+    if kdf.is_null() {
+        return 0;
+    }
+    // SAFETY: `kdf` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_KDF_CTX_new(kdf) };
+    if ctx.is_null() {
+        // SAFETY: `kdf` is owned here and not freed again.
+        unsafe { EVP_KDF_free(kdf) };
+        return 0;
+    }
+    let mut params: [OsslParam; 5] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name` and the mode are static NUL-terminated strings; `salt`/`ikm` stay live
+    // across the derive call below; the constructors only write descriptors.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+        params[1] = OSSL_PARAM_construct_utf8_string(
+            c"mode".as_ptr(),
+            c"EXTRACT_ONLY".as_ptr().cast_mut(),
+            0,
+        );
+        params[2] = OSSL_PARAM_construct_octet_string(
+            c"key".as_ptr(),
+            ikm.as_ptr().cast_mut().cast::<c_void>(),
+            ikm.len(),
+        );
+        params[3] = OSSL_PARAM_construct_octet_string(
+            c"salt".as_ptr(),
+            salt.as_ptr().cast_mut().cast::<c_void>(),
+            salt.len(),
+        );
+    }
+    // SAFETY: `ctx` is live; `out` is writable for `out.len()`; `params` is an `OSSL_PARAM_END`-
+    // terminated array of live descriptors.
+    let r = unsafe { EVP_KDF_derive(ctx, out.as_mut_ptr(), out.len(), params.as_ptr()) };
+    // SAFETY: `ctx` and `kdf` are owned here and not freed again.
+    unsafe {
+        EVP_KDF_CTX_free(ctx);
+        EVP_KDF_free(kdf);
+    }
+    if r > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Direct-HMAC `HKDF-Extract` (`hkdf.c:1044-1057`), kept as the parity reference.
+///
+/// # Safety
+/// `md` is live; `out` does not overlap `salt` or `ikm`.
+#[cfg(test)]
+unsafe fn hkdf_extract_local(md: *const EvpMd, salt: &[u8], ikm: &[u8], out: &mut [u8]) -> c_int {
     // SAFETY: `md` is live per this function's contract.
     let sz = unsafe { EVP_MD_get_size(md) };
     if sz <= 0 {
@@ -260,6 +367,10 @@ unsafe fn hkdf_extract(md: *const EvpMd, salt: &[u8], ikm: &[u8], out: &mut [u8]
 /// # Safety
 /// `md` is live. Every buffer is a Rust slice, so length and initialization are
 /// carried by the type; `info` longer than an `HkdfLabel` is refused with 0.
+///
+/// Direct-HMAC reference for the parity test; production expand-label routing goes
+/// through the provider `TLS13-KDF`.
+#[cfg(test)]
 unsafe fn hkdf_expand(md: *const EvpMd, prk: &[u8], info: &[u8], out: &mut [u8]) -> c_int {
     // SAFETY: `md` is live per this function's contract.
     let sz = unsafe { EVP_MD_get_size(md) };
@@ -328,13 +439,123 @@ unsafe fn hkdf_expand(md: *const EvpMd, prk: &[u8], info: &[u8], out: &mut [u8])
 
 /// `static int prov_tls13_hkdf_expand(...)` — `hkdf.c:1212-1246`, the `HkdfLabel` it packs.
 ///
-/// Every buffer is a Rust slice, so the output extent is the caller's actual
-/// buffer rather than a separately asserted length. The only FFI precondition is
-/// that `md` is live.
+/// Routed through the provider `TLS13-KDF` (`mode=EXPAND_ONLY`): `key` is the
+/// secret, `prefix` is `"tls13 "`, `label` the caller's label, and `data` the
+/// context (the provider names its context parameter `data`). The provider packs
+/// the identical `u16 length | u8 label length | label | u8 context length |
+/// context` frame. [`hkdf_expand_label_local`] is the direct reference.
 ///
 /// # Safety
 /// `md` is live; `out` does not overlap `secret` or `context`.
 unsafe fn hkdf_expand_label(
+    md: *const EvpMd,
+    secret: &[u8],
+    label: &[u8],
+    context: &[u8],
+    out: &mut [u8],
+) -> c_int {
+    // SAFETY: `md` is live per this function's contract.
+    let sz = unsafe { EVP_MD_get_size(md) };
+    if sz <= 0 {
+        return 0;
+    }
+    let hash_len = sz as usize;
+    if hash_len > HASH_MAX {
+        return 0;
+    }
+    // Conserve the direct encoder's bounds: the u16 output length, the u8
+    // `"tls13 " || label` and context lengths, and the 255-block HKDF limit.
+    const PREFIX: &[u8] = b"tls13 ";
+    if out.len() > u16::MAX as usize
+        || out.len().div_ceil(hash_len) > 255
+        || label.len() > u8::MAX as usize - PREFIX.len()
+        || context.len() > u8::MAX as usize
+    {
+        return 0;
+    }
+    let Some(name) = hkdf_digest_name(md) else {
+        return 0;
+    };
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let kdf = unsafe { EVP_KDF_fetch(ptr::null_mut(), c"TLS13-KDF".as_ptr(), ptr::null()) };
+    if kdf.is_null() {
+        return 0;
+    }
+    // SAFETY: `kdf` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_KDF_CTX_new(kdf) };
+    if ctx.is_null() {
+        // SAFETY: `kdf` is owned here and not freed again.
+        unsafe { EVP_KDF_free(kdf) };
+        return 0;
+    }
+    let mut params: [OsslParam; 7] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name`, the mode and `PREFIX` are static; `secret`/`label`/`context` stay live
+    // across the derive call below; the constructors only write descriptors.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+        params[1] = OSSL_PARAM_construct_utf8_string(
+            c"mode".as_ptr(),
+            c"EXPAND_ONLY".as_ptr().cast_mut(),
+            0,
+        );
+        params[2] = OSSL_PARAM_construct_octet_string(
+            c"key".as_ptr(),
+            secret.as_ptr().cast_mut().cast::<c_void>(),
+            secret.len(),
+        );
+        params[3] = OSSL_PARAM_construct_octet_string(
+            c"prefix".as_ptr(),
+            PREFIX.as_ptr().cast_mut().cast::<c_void>(),
+            PREFIX.len(),
+        );
+        params[4] = OSSL_PARAM_construct_octet_string(
+            c"label".as_ptr(),
+            label.as_ptr().cast_mut().cast::<c_void>(),
+            label.len(),
+        );
+        params[5] = OSSL_PARAM_construct_octet_string(
+            c"data".as_ptr(),
+            context.as_ptr().cast_mut().cast::<c_void>(),
+            context.len(),
+        );
+    }
+    // SAFETY: `ctx` is live; `out` is writable for `out.len()`; `params` is an `OSSL_PARAM_END`-
+    // terminated array of live descriptors.
+    let r = unsafe { EVP_KDF_derive(ctx, out.as_mut_ptr(), out.len(), params.as_ptr()) };
+    // SAFETY: `ctx` and `kdf` are owned here and not freed again.
+    unsafe {
+        EVP_KDF_CTX_free(ctx);
+        EVP_KDF_free(kdf);
+    }
+    if r > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Direct `HkdfLabel` encoder + `HKDF-Expand`, kept as the parity reference.
+///
+/// # Safety
+/// `md` is live; `out` does not overlap `secret` or `context`.
+#[cfg(test)]
+unsafe fn hkdf_expand_label_local(
     md: *const EvpMd,
     secret: &[u8],
     label: &[u8],
@@ -2342,6 +2563,54 @@ mod tests {
             "the SHA-256 transcript length is accepted"
         );
         assert_ne!(out, [0u8; 32], "the accepted expansion produced output");
+    }
+
+    /// The provider `HKDF`/`TLS13-KDF` paths must be byte-identical to the direct
+    /// HMAC reference: extract (non-empty and empty salt), expand-label at the
+    /// boundary lengths, and Derive-Secret, over both SHA-256 and SHA-384.
+    #[test]
+    fn provider_hkdf_matches_the_direct_reference() {
+        let (sha256, sha384) = (EVP_sha256(), EVP_sha384());
+        for (md, hash_len) in [(sha256, 32usize), (sha384, 48usize)] {
+            let ikm = [0x5au8; 64];
+            let salt = [0xa5u8; 48];
+            for s in [&salt[..], &[][..]] {
+                let mut got = vec![0u8; hash_len];
+                let mut want = vec![0u8; hash_len];
+                // SAFETY: `md` is a live method table; buffers are this frame's slices.
+                let rg = unsafe { hkdf_extract(md, s, &ikm, &mut got) };
+                // SAFETY: as above.
+                let rw = unsafe { hkdf_extract_local(md, s, &ikm, &mut want) };
+                assert_eq!((rg, rw), (1, 1), "extract success (hash_len {hash_len})");
+                assert_eq!(got, want, "extract parity (hash_len {hash_len})");
+            }
+
+            let secret = [0x11u8; 48];
+            let context = [0x22u8; 32];
+            for len in [1usize, hash_len, 2 * hash_len, 255 * hash_len] {
+                let mut got = vec![0u8; len];
+                let mut want = vec![0u8; len];
+                // SAFETY: `md` is a live method table; buffers are this frame's slices.
+                let rg =
+                    unsafe { hkdf_expand_label(md, &secret, b"c hs traffic", &context, &mut got) };
+                // SAFETY: as above.
+                let rw = unsafe {
+                    hkdf_expand_label_local(md, &secret, b"c hs traffic", &context, &mut want)
+                };
+                assert_eq!((rg, rw), (1, 1), "expand-label success at {len}");
+                assert_eq!(got, want, "expand-label parity at {len}");
+            }
+
+            let hash = vec![0x33u8; hash_len];
+            let mut got = vec![0u8; hash_len];
+            let mut want = vec![0u8; hash_len];
+            // SAFETY: `md` is a live method table; buffers are this frame's slices.
+            let rg = unsafe { derive_secret(md, &secret, b"derived", &hash, &mut got) };
+            // SAFETY: as above.
+            let rw = unsafe { hkdf_expand_label_local(md, &secret, b"derived", &hash, &mut want) };
+            assert_eq!((rg, rw), (1, 1), "derive-secret success");
+            assert_eq!(got, want, "derive-secret parity");
+        }
     }
 
     /// One unsafe block owns the zeroed `Ssl`, its digest context and its single release; the
