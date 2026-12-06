@@ -1122,7 +1122,7 @@ unsafe extern "C" fn def_generate_session_id(
     let _ = ssl;
     // SAFETY: `id`/`id_len` are the caller's per the contract.
     unsafe {
-        if id_len.is_null() || crate::rand::rand_lib::RAND_bytes(id, *id_len as c_int) <= 0 {
+        if id_len.is_null() || crate::crypto_abi::RAND_bytes(id, *id_len as c_int) <= 0 {
             return 0;
         }
     }

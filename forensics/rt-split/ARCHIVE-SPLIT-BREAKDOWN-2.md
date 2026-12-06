@@ -327,3 +327,112 @@ outside this batch.
 
 Scratch `court/rt-split-scratch-4/`, its `target/`, `court/gate_split.py`,
 `court/parse_split.py` and `court/split4-check.err` removed after the run.
+
+---
+
+## Fresh residual and RAND-ABI batch (2026-12-06, HEAD `20112b9db`)
+
+A fresh datapoint on the current `staging` HEAD, and one coherent batch that
+removes the `ssl -> rand` implementation-module edge. **A gated-compile error
+count is a source-coupling metric, not evidence of a working split artifact.**
+It measures how much of the SSL tree still names an implementation module that
+the SSL-artifact build gates out; it says nothing about link, load or runtime
+behaviour of a two-DSO product, which this document does not claim.
+
+### Gate used
+
+Scratch `court/rt-split-scratch-a/` (`git archive HEAD | tar -x`, `forensics/`
+symlinked so `build.rs` resolves). `#[cfg(not(ossl_rs_artifact_ssl))]` was added
+to the **71 crypto-only modules** of the corrected list above; the six
+shared-boundary modules (`crypto_abi`, `evp_leaf`, `asn1_leaf`, `asn1_flags`,
+`err_shim`, `err_reasons`) were **not** gated, and the helper refuses if any of
+them appears in the list. Command, inside the court:
+
+```
+env PATH=/usr/local/cargo/bin:... CARGO_BUILD_JOBS=4 CARGO_PROFILE_TEST_DEBUG=0 \
+  RUSTFLAGS="--cfg ossl_rs_artifact_ssl" \
+  cargo check --lib --manifest-path court/rt-split-scratch-a/Cargo.toml --message-format=short
+```
+
+### Before (HEAD `20112b9db`)
+
+- Raw whole-check count: **819** (no `aborting due to` / `too many errors` cap).
+- By code: `E0433` 765, `E0432` 54. No other codes.
+- By area: `src/apps` 615, `src/ssl` 180, shared-internal 24
+  (`crypto_abi` 17 = 16 `crate::rsa` + 1 `crate::evp`; `x509_leaf` 5
+  `crate::runtime`; `evp_leaf` 2 = `crate::bn` 1 + `crate::runtime` 1).
+- **libssl-artifact residual = 180 + 24 = 204**, down from the 348 recorded on
+  `1eb9add17` (318 + 30).
+- Top files: `src/apps/ecparam.rs` 36, `src/apps/rsa.rs` 33,
+  `src/ssl/statem/statem_srvr.rs` 32, `src/apps/pkcs8.rs` 31,
+  `src/apps/crl.rs` 31, `src/apps/pkey.rs` 29, `src/apps/smime.rs` 27,
+  `src/apps/asn1parse.rs` 25, `src/ssl/ssl_lib.rs` 24, `src/apps/storeutl.rs` 24.
+
+### Cluster fixed: exported RAND ABI
+
+Within the libssl residual the largest single-kind missing-symbol cluster was
+the exported RAND entry points: the SSL tree named `crate::rand::rand_lib::RAND_bytes`
+(8 sites) and `crate::rand::rand_lib::RAND_priv_bytes_ex` (1 site). Following the
+established SRP/EVP pattern, both are now **declared at the crypto ABI boundary**
+in `src/crypto_abi.rs` (`unsafe extern "C"` declarations with `# Safety`, plus
+`const _: unsafe extern "C" fn(...) = <definition>` coercions gated out of the
+SSL-artifact build), and the nine SSL call sites name the declaration
+(`crate::crypto_abi::RAND_bytes` / `RAND_priv_bytes_ex`) instead of the
+implementing module.
+
+### After
+
+- Raw whole-check count: **810** (−9).
+- By code: `E0433` 756, `E0432` 54 — **no new codes**.
+- By area: `src/apps` 615 (unchanged), `src/ssl` **171** (−9), shared-internal
+  24 (unchanged).
+- **libssl-artifact residual = 171 + 24 = 195** (−9).
+- The nine removed sites are exactly `statem_srvr.rs` 4, `statem_clnt.rs` 3,
+  `ssl_sess.rs` 1 (`RAND_bytes`) and `tls_srp.rs` 1 (`RAND_priv_bytes_ex`). No
+  new error appeared, and `src/apps`'s own 7 `rand` references are untouched
+  (the CLI is a separate consumer, not the libssl DSO).
+
+### Next candidate clusters (not attempted here)
+
+- `src/ssl` `crate::runtime` — 101 sites, dominated by Rust helper **types**
+  (`mem_coords::SeamFile` 17, `owned_buf::OwnedBuf` 15, `stack::OpenSslStack` 9,
+  `bio::Bio` 9, `owned_str::OwnedCStr` 5, …). These are not exported C ABI
+  symbols, so they need a shared leaf module, not `crypto_abi` declarations.
+- `crate::ffi::guard_ffi` — 19 sites; a stateless Rust helper living in a
+  stateful module, so it likewise needs a leaf split, not an ABI declaration.
+- `crypto_abi`'s own 17 remaining errors are **definition-side coercions** for
+  the legacy RSA/PEM ABI that reference `crate::rsa` without the SSL-artifact
+  gate. That is a gating gap in the boundary, not a missing declaration; it
+  should be repaired by gating those coercion items, and is recorded here
+  because it is a genuine residual, not an artefact of the gating list.
+
+### Gates for this batch (`HEAD 20112b9db` + this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors, 0 warnings.
+- `cargo test --lib -- --test-threads=4`: **2829 passed; 0 failed; 56 ignored**
+  (floor 2829/0/56 met; no ignored test added).
+- `python3 forensics/tools/docs_consistency.py`: see batch receipt.
+- `python3 forensics/tools/split_owner_deps.py --check`: see batch receipt.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before the gate: total 45, **available 29 GiB**; cap =
+  `min(4g, 29 − 8) = 4g`; floor 2g met; one heavy command at a time.
+- `RUSTFLAGS`-only `cargo check` peaked near the container's prior high-water
+  marks; no OOM (`exit 101` is the resolution failure, not an abort). Debug-info
+  was disabled (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_PROFILE_DEV_DEBUG=0`) so the
+  4 GiB `RLIMIT_DATA` could not abort a `debug = 2` build.
+
+### Files changed
+
+`src/crypto_abi.rs` (new exported RAND section + coercions),
+`src/ssl/statem/statem_srvr.rs`, `src/ssl/statem/statem_clnt.rs`,
+`src/ssl/ssl_sess.rs`, `src/ssl/tls_srp.rs` (call sites), and this document.
+
+### Cleanup
+
+Scratch `court/rt-split-scratch-a/`, `court/rt-split-gate.py` and the
+`court/rt-split-*.log` / `court/fmt-*.log` / `court/clippy-gate.log` /
+`court/test-gate.log` receipts are working artefacts and may be removed; no
+tracked source is affected by removing them.

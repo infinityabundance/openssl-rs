@@ -4794,3 +4794,44 @@ const _: unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
 ) -> c_int = crate::srp::srp_vfy::SRP_create_verifier_BN_ex;
+
+// --- Exported RAND ABI ------------------------------------------------------
+//
+// The TLS handshake draws its random values (`server_random`, session ids,
+// tickets, SRP credentials) through the exported `RAND_bytes` /
+// `RAND_priv_bytes_ex` entry points. Naming the declared ABI instead of
+// `crate::rand::rand_lib` removes the `ssl -> rand` edge to the implementing
+// module, so the SSL artifact resolves the entry point from libcrypto rather
+// than compiling its own copy. The coercions below prove each declaration
+// agrees with the module's `#[no_mangle]` definition in the configurations that
+// compile it; as for the other definition-side checks they are gated out of the
+// SSL artifact build.
+unsafe extern "C" {
+    /// `int RAND_bytes(unsigned char *buf, int num)`
+    ///
+    /// # Safety
+    /// `buf` must be NULL or writable for `num` bytes.
+    pub(crate) unsafe fn RAND_bytes(buf: *mut c_uchar, num: c_int) -> c_int;
+
+    /// `int RAND_priv_bytes_ex(OSSL_LIB_CTX *ctx, unsigned char *buf, size_t num,
+    /// unsigned int strength)`
+    ///
+    /// # Safety
+    /// `ctx` NULL or live; `buf` NULL or writable for `num` bytes.
+    pub(crate) unsafe fn RAND_priv_bytes_ex(
+        ctx: *mut c_void,
+        buf: *mut c_uchar,
+        num: usize,
+        strength: c_uint,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut c_uchar, c_int) -> c_int = RAND_bytes;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_uchar, c_int) -> c_int = crate::rand::rand_lib::RAND_bytes;
+
+const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int =
+    RAND_priv_bytes_ex;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int =
+    crate::rand::rand_lib::RAND_priv_bytes_ex;

@@ -2697,7 +2697,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
 
     // `ssl_fill_hello_random` (`statem_lib.c`): the fresh-connection arm is RAND.
     // SAFETY: `s` is live; `server_random` is a 32-byte array.
-    if unsafe { crate::rand::rand_lib::RAND_bytes((*s).server_random.as_mut_ptr(), 32) } <= 0 {
+    if unsafe { crate::crypto_abi::RAND_bytes((*s).server_random.as_mut_ptr(), 32) } <= 0 {
         return 0;
     }
     // SAFETY: `s` is live.
@@ -3585,7 +3585,7 @@ unsafe fn tls13_server_post_server_hello(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls13_server_send_pha_cert_request(s: *mut Ssl) -> c_int {
-    use crate::rand::rand_lib::RAND_bytes;
+    use crate::crypto_abi::RAND_bytes;
     let mut ctx = [0u8; 32];
     // SAFETY: `s` is live; `ctx` is writable.
     if unsafe { RAND_bytes(ctx.as_mut_ptr(), ctx.len() as c_int) } <= 0 {
@@ -4477,8 +4477,7 @@ unsafe fn tls12_construct_new_session_ticket(s: *mut Ssl) -> c_int {
     }
     let mut ticket = [0u8; TLS12_TICKET_LEN];
     // SAFETY: `ticket` is writable.
-    if unsafe { crate::rand::rand_lib::RAND_bytes(ticket.as_mut_ptr(), TLS12_TICKET_LEN as c_int) }
-        <= 0
+    if unsafe { crate::crypto_abi::RAND_bytes(ticket.as_mut_ptr(), TLS12_TICKET_LEN as c_int) } <= 0
     {
         return 0;
     }
@@ -4845,7 +4844,7 @@ unsafe fn tls13_construct_new_session_ticket(s: *mut Ssl) -> c_int {
         }
         // `RAND_bytes_ex(... age_add_u.age_add_c ...)` (`statem_srvr.c:4427`).
         let mut age_add = [0u8; 4];
-        if crate::rand::rand_lib::RAND_bytes(age_add.as_mut_ptr(), 4) <= 0 {
+        if crate::crypto_abi::RAND_bytes(age_add.as_mut_ptr(), 4) <= 0 {
             return 0;
         }
         (*sess).ext_tick_age_add = u32::from_be_bytes(age_add);
@@ -6856,7 +6855,7 @@ mod adv_probe {
         // not mistaken for the writer's own replacement request.
         let mut warm = [0u8; 8];
         // SAFETY: `warm` is writable for 8 bytes.
-        unsafe { crate::rand::rand_lib::RAND_bytes(warm.as_mut_ptr(), 8) };
+        unsafe { crate::crypto_abi::RAND_bytes(warm.as_mut_ptr(), 8) };
 
         // SAFETY: the session and the `Ssl` block are this frame's own allocations.
         let (sess, s, incumbent) = unsafe {

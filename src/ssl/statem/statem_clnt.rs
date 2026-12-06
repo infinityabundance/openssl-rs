@@ -54,6 +54,7 @@
 use core::ffi::c_int;
 use core::sync::atomic::Ordering;
 
+use crate::crypto_abi::RAND_bytes;
 use crate::crypto_abi::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value};
 use crate::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
@@ -61,7 +62,6 @@ use crate::packet::{
     WPACKET_close, WPACKET_get_length, WPACKET_put_bytes_u16, WPACKET_put_bytes_u8,
     WPACKET_start_sub_packet_len__, Wpacket,
 };
-use crate::rand::rand_lib::RAND_bytes;
 use crate::runtime::foreign::OwnedCtx;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
@@ -2289,7 +2289,7 @@ unsafe fn tls13_client_create_session(s: *mut Ssl) -> c_int {
         };
         let ss = ss_owner.as_ptr();
         let mut id = [0u8; crate::ssl::ssl_lib::SSL_MAX_SSL_SESSION_ID_LENGTH];
-        if crate::rand::rand_lib::RAND_bytes(id.as_mut_ptr(), id.len() as c_int) <= 0 {
+        if crate::crypto_abi::RAND_bytes(id.as_mut_ptr(), id.len() as c_int) <= 0 {
             // The refusal releases the session it built: returning drops `ss_owner`.
             return 0;
         }
@@ -3289,7 +3289,7 @@ unsafe fn tls12_construct_client_key_exchange(s: *mut Ssl) -> c_int {
             *pms.as_mut_ptr().add(1) = client_version as u8;
         }
         // SAFETY: `pms` is 80 writable bytes; the initialised prefix is two bytes.
-        if unsafe { crate::rand::rand_lib::RAND_bytes(pms.as_mut_ptr().add(2), 46) } <= 0 {
+        if unsafe { crate::crypto_abi::RAND_bytes(pms.as_mut_ptr().add(2), 46) } <= 0 {
             return 0;
         }
         // SAFETY: `s` is live.
