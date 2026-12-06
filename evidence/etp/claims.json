@@ -6048,7 +6048,7 @@
           "id": "EV-04",
           "path": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
           "kind": "record",
-          "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38",
+          "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079",
           "digest_identity": "E",
           "present": true,
           "reconstructable": true,
