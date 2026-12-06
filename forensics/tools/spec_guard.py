@@ -123,6 +123,19 @@ def _code_only(text: str) -> str:
     return re.sub(r'"(?:\\.|[^"\\])*"', '""', _strip_comments(text))
 
 
+def rust_sources(repo: Path) -> list[str]:
+    """Return every tracked Rust source under ``src/``.
+
+    ``git ls-files 'src/**/*.rs'`` matches only a file *inside a subdirectory*
+    of ``src/``; a top-level leaf such as ``src/ffi_guard.rs`` is omitted.  A
+    definition that moves out of a module directory must not therefore vanish
+    from the identifier lexicon, so the top-level pattern is unioned in.
+    """
+    return sorted(
+        set(tracked(repo, "src/**/*.rs")) | set(tracked(repo, "src/*.rs"))
+    )
+
+
 def _exported_symbols(repo: Path) -> set[str]:
     exports: set[str] = set()
     for path in tracked(repo, "artifacts/*.ld"):
@@ -130,7 +143,7 @@ def _exported_symbols(repo: Path) -> set[str]:
             match = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*;?\s*$", line)
             if match:
                 exports.add(match.group(1))
-    for path in tracked(repo, "src/**/*.rs"):
+    for path in rust_sources(repo):
         text = _strip_comments(read_text(repo / path))
         exports.update(re.findall(
             r'#\[no_mangle\][\s\S]{0,300}?fn\s+([A-Za-z_][A-Za-z0-9_]*)', text
@@ -155,7 +168,7 @@ def internal_identifiers(repo: Path) -> dict[str, str]:
     """
     exports = _exported_symbols(repo)
     lexicon: dict[str, str] = {}
-    for path in tracked(repo, "src/**/*.rs"):
+    for path in rust_sources(repo):
         text = _code_only(read_text(repo / path))
         for kind, name in DEFS.findall(text):
             if name in exports:

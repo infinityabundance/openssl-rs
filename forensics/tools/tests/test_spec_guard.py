@@ -77,6 +77,25 @@ class SpecGuardControls(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("6 controls behaved as recorded", result.stdout)
 
+    def test_rust_sources_include_a_top_level_leaf(self) -> None:
+        # Regression: 'src/**/*.rs' alone omits src/*.rs, so an identifier that
+        # moved to a top-level leaf (guard_ffi -> src/ffi_guard.rs) silently
+        # left the lexicon and every document that names it drifted.
+        with tempfile.TemporaryDirectory(prefix="etp-t3-src-") as directory:
+            root = Path(directory)
+            (root / "src" / "sub").mkdir(parents=True)
+            (root / "src" / "top.rs").write_text(
+                "pub fn top_level_leaf() {}\n", encoding="utf-8"
+            )
+            (root / "src" / "sub" / "mod.rs").write_text(
+                "pub fn nested_leaf() {}\n", encoding="utf-8"
+            )
+            subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            self.assertIn("src/top.rs", spec_guard.rust_sources(root))
+            self.assertIn("src/sub/mod.rs", spec_guard.rust_sources(root))
+            self.assertIn("top_level_leaf", spec_guard.internal_identifiers(root))
+
     # ------------------------------------------------------- artefact controls
     def artefact_codes(self, path: str, level, exemptions) -> list[str]:
         levels = spec_guard.level_ids(load_config())
