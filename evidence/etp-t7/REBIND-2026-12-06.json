@@ -1,7 +1,7 @@
 {
   "tool": "forensics/tools/rebind_locators.py",
   "mode": "write",
-  "generated": "2026-12-06T17:17:41Z",
+  "generated": "2026-12-06T17:20:27Z",
   "repo_root": "/home/user/openssl-rs",
   "files": [
     "evidence/etp-t7/SECRETS.json",
@@ -9,9 +9,9 @@
   ],
   "summary": {
     "total": 78,
-    "unchanged": 43,
-    "rebound": 21,
-    "cannot-rebind": 14
+    "unchanged": 64,
+    "rebound": 8,
+    "cannot-rebind": 6
   },
   "entries": [
     {
@@ -23,6 +23,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[0]/source",
       "id": "SB-BUF"
@@ -36,6 +37,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[1]/source",
       "id": "SB-ARRAY"
@@ -49,6 +51,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[2]/source",
       "id": "SB-REF"
@@ -62,6 +65,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[3]/source",
       "id": "SB-LIMBS"
@@ -75,6 +79,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[4]/source",
       "id": "SB-CAPACITY"
@@ -83,11 +88,12 @@
       "source_path": "src/bn/limbs.rs",
       "symbol": "cleanse_storage",
       "token": "fn cleanse_storage",
-      "old_line": 60,
+      "old_line": 106,
       "new_line": 106,
-      "status": "rebound",
-      "reason": "token absent at 60; unique occurrence at 106",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[5]/source",
       "id": "LIMB-CAPACITY"
@@ -96,11 +102,12 @@
       "source_path": "src/ec/ecdh_ossl.rs",
       "symbol": "OwnedSecretBuf",
       "token": "struct OwnedSecretBuf",
-      "old_line": 69,
+      "old_line": 73,
       "new_line": 73,
-      "status": "rebound",
-      "reason": "token absent at 69; unique occurrence at 73",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[6]/source",
       "id": "ECDH-SECRET"
@@ -110,10 +117,14 @@
       "symbol": "ecdsa_sign_setup",
       "token": "ossl_bn_gen_dsa_nonce_fixed_top",
       "old_line": 443,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 13 times (lines 55, 656, 4576, 4606, 4627, 4811, 4827, 4858, 4877, 4901, 4912, 4936, 5244)",
+      "new_line": 656,
+      "status": "rebound",
+      "reason": "token absent at 443; symbol 'ecdsa_sign_setup' scopes the token to its unique occurrence at 656 (fn definition at line 446; region lines 446-831)",
       "occurrences": 13,
+      "region": [
+        446,
+        831
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[7]/source",
       "id": "ECDSA-NONCE"
@@ -123,10 +134,14 @@
       "symbol": "rsa_ossl_mod_exp",
       "token": "rsa_ossl_mod_exp",
       "old_line": 2415,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 32 times (lines 86, 308, 326, 339, 832, 2061, 2361, 2371, 2384, 2812, 2887, 2917, 3603, 3680, 4108, 5855, 6242, 6285, 6348, 6424, 6478, 6486, 6551, 6713, 6747, 6754, 6800, 6821, 6827, 6873, 6892, 6898)",
+      "new_line": 2917,
+      "status": "rebound",
+      "reason": "token absent at 2415; symbol 'rsa_ossl_mod_exp' scopes the token to its unique occurrence at 2917 (fn definition at line 2917; region lines 2917-3598)",
       "occurrences": 32,
+      "region": [
+        2917,
+        3598
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[8]/source",
       "id": "RSA-CRT"
@@ -136,10 +151,14 @@
       "symbol": "Ssl::early_secret",
       "token": "pub early_secret",
       "old_line": 2185,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 2 times (lines 2206, 2687)",
+      "new_line": 2206,
+      "status": "rebound",
+      "reason": "token absent at 2185; symbol 'Ssl::early_secret' scopes the token to its unique occurrence at 2206 (field definition at line 2206; region lines 1762-2336)",
       "occurrences": 2,
+      "region": [
+        1762,
+        2336
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[9]/source",
       "id": "TLS13-EARLY"
@@ -148,11 +167,12 @@
       "source_path": "src/ssl/ssl_lib.rs",
       "symbol": "Ssl::master_secret",
       "token": "pub master_secret",
-      "old_line": 2189,
+      "old_line": 2210,
       "new_line": 2210,
-      "status": "rebound",
-      "reason": "token absent at 2189; unique occurrence at 2210",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[10]/source",
       "id": "TLS13-MASTER"
@@ -161,11 +181,12 @@
       "source_path": "src/ssl/ssl_lib.rs",
       "symbol": "Ssl::client_app_traffic",
       "token": "pub client_app_traffic",
-      "old_line": 2195,
+      "old_line": 2216,
       "new_line": 2216,
-      "status": "rebound",
-      "reason": "token absent at 2195; unique occurrence at 2216",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[11]/source",
       "id": "TLS13-TRAFFIC"
@@ -174,11 +195,12 @@
       "source_path": "src/ssl/ssl_lib.rs",
       "symbol": "Ssl::enc_key",
       "token": "pub enc_key",
-      "old_line": 2232,
+      "old_line": 2253,
       "new_line": 2253,
-      "status": "rebound",
-      "reason": "token absent at 2232; unique occurrence at 2253",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[12]/source",
       "id": "TLS-RECORD-KEYS"
@@ -187,11 +209,12 @@
       "source_path": "src/ssl/ssl_lib.rs",
       "symbol": "Ssl::tls12_master_secret",
       "token": "pub tls12_master_secret",
-      "old_line": 2244,
+      "old_line": 2265,
       "new_line": 2265,
-      "status": "rebound",
-      "reason": "token absent at 2244; unique occurrence at 2265",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[13]/source",
       "id": "TLS12-MASTER"
@@ -203,8 +226,12 @@
       "old_line": 2248,
       "new_line": null,
       "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 2 times (lines 2269, 2271)",
+      "reason": "ambiguous within the symbol region: token occurs 2 times inside lines 1762-2336 (lines 2269, 2271); field definition at line 2269; region lines 1762-2336",
       "occurrences": 2,
+      "region": [
+        1762,
+        2336
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[14]/source",
       "id": "TLS12-KEYBLOCK"
@@ -218,6 +245,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[15]/source",
       "id": "SESSION-MASTER"
@@ -231,6 +259,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[16]/source",
       "id": "HPKE-SCHEDULE"
@@ -244,6 +273,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[17]/source",
       "id": "CMS-CONTENT-KEY"
@@ -257,6 +287,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[18]/source",
       "id": "CMS-KEK"
@@ -270,6 +301,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[19]/source",
       "id": "CMS-PASSWORD"
@@ -283,6 +315,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[20]/source",
       "id": "ARGON2-SECRET"
@@ -296,6 +329,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[21]/source",
       "id": "ARGON2-PWD"
@@ -309,6 +343,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[22]/source",
       "id": "DECODE-DER-PRIVATE"
@@ -322,6 +357,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[23]/source",
       "id": "DECODE-EPKI-PRIVATE"
@@ -335,6 +371,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[24]/source",
       "id": "APPS-MAC-SCRATCH"
@@ -348,6 +385,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[25]/source",
       "id": "APPS-KDF-DKM"
@@ -361,6 +399,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[26]/source",
       "id": "MD5SHA1-PAD"
@@ -374,6 +413,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[27]/source",
       "id": "BN-RAND-BUF"
@@ -387,6 +427,7 @@
       "status": "cannot-rebind",
       "reason": "token absent from the recorded file (0 occurrences)",
       "occurrences": 0,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[28]/source",
       "id": "AES-SBOX"
@@ -398,8 +439,12 @@
       "old_line": 190,
       "new_line": null,
       "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 8 times (lines 65, 67, 110, 121, 124, 135, 430, 478)",
+      "reason": "token occurs 8 times but none inside the symbol region lines 200-202; fn definition at line 200; region lines 200-202",
       "occurrences": 8,
+      "region": [
+        200,
+        202
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[29]/source",
       "id": "SM4-SBOX"
@@ -413,6 +458,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[30]/source",
       "id": "ARIA-SBOX"
@@ -426,6 +472,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[31]/source",
       "id": "CAMELLIA-SBOX"
@@ -435,10 +482,14 @@
       "symbol": "limbs::normalise",
       "token": "pub(crate) fn normalise",
       "old_line": 41,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 3 times (lines 45, 84, 255)",
+      "new_line": 45,
+      "status": "rebound",
+      "reason": "token absent at 41; symbol 'limbs::normalise' scopes the token to its unique occurrence at 45 (fn definition at line 45; region lines 45-49)",
       "occurrences": 3,
+      "region": [
+        45,
+        49
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[32]/source",
       "id": "LIMB-NORMALISE"
@@ -447,11 +498,12 @@
       "source_path": "src/evp/pkey_ctx.rs",
       "symbol": "ctrl_params_translate",
       "token": "BN_num_bits((*ctx).p2",
-      "old_line": 4547,
+      "old_line": 4538,
       "new_line": 4538,
-      "status": "rebound",
-      "reason": "token absent at 4547; unique occurrence at 4538",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[33]/source",
       "id": "PKEY-XLAT-BUFLEN"
@@ -461,10 +513,14 @@
       "symbol": "bignum::store_consttime",
       "token": "pub(crate) fn store_consttime",
       "old_line": 443,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 3 times (lines 795, 852, 903)",
+      "new_line": 795,
+      "status": "rebound",
+      "reason": "token absent at 443; symbol 'bignum::store_consttime' scopes the token to its unique occurrence at 795 (fn definition at line 795; region lines 795-835)",
       "occurrences": 3,
+      "region": [
+        795,
+        835
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[34]/source",
       "id": "STORE-CONSTTIME"
@@ -473,11 +529,12 @@
       "source_path": "src/ec/ecdsa_ossl.rs",
       "symbol": "ecdsa_sign_setup",
       "token": "ossl_bn_is_word_fixed_top(k, 0)",
-      "old_line": 461,
+      "old_line": 674,
       "new_line": 674,
-      "status": "rebound",
-      "reason": "token absent at 461; unique occurrence at 674",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[35]/source",
       "id": "ECDSA-NONCE-LOOP"
@@ -486,11 +543,12 @@
       "source_path": "src/ec/ecdsa_ossl.rs",
       "symbol": "ossl_ecdsa_simple_sign_sig",
       "token": "BN_is_zero(s) != 0",
-      "old_line": 779,
+      "old_line": 1371,
       "new_line": 1371,
-      "status": "rebound",
-      "reason": "token absent at 779; unique occurrence at 1371",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[36]/source",
       "id": "ECDSA-RETRY-LOOP"
@@ -502,8 +560,12 @@
       "old_line": 690,
       "new_line": null,
       "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 2 times (lines 1061, 1953)",
+      "reason": "token occurs 2 times but none inside the symbol region lines 919-928; fn definition at line 919; region lines 919-928",
       "occurrences": 2,
+      "region": [
+        919,
+        928
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[37]/source",
       "id": "ECDSA-DIGEST"
@@ -513,10 +575,14 @@
       "symbol": "mod_exp_core_consttime_staged",
       "token": "mod_exp_core_consttime_staged",
       "old_line": 1901,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 7 times (lines 1988, 2794, 2815, 2882, 2925, 3039, 3941)",
+      "new_line": 2925,
+      "status": "rebound",
+      "reason": "token absent at 1901; symbol 'mod_exp_core_consttime_staged' scopes the token to its unique occurrence at 2925 (fn definition at line 2925; region lines 2925-2946)",
       "occurrences": 7,
+      "region": [
+        2925,
+        2946
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[38]/source",
       "id": "LADDER-WIDTH"
@@ -525,11 +591,12 @@
       "source_path": "src/bn/arith.rs",
       "symbol": "mod_exp_core_consttime_staged",
       "token": "let mask = 0u64.wrapping_sub(bit)",
-      "old_line": 2003,
+      "old_line": 3151,
       "new_line": 3151,
-      "status": "rebound",
-      "reason": "token absent at 2003; unique occurrence at 3151",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[39]/source",
       "id": "LADDER-BIT"
@@ -538,11 +605,12 @@
       "source_path": "src/bn/limbs.rs",
       "symbol": "mod_inverse_consttime",
       "token": "authorised declassification point",
-      "old_line": 1323,
+      "old_line": 1576,
       "new_line": 1576,
-      "status": "rebound",
-      "reason": "token absent at 1323; unique occurrence at 1576",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[40]/source",
       "id": "INVERSE-DECLASS"
@@ -554,8 +622,12 @@
       "old_line": 1313,
       "new_line": null,
       "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 2 times (lines 2423, 2427)",
+      "reason": "token occurs 2 times but none inside the symbol region lines 547-586; fn definition at line 547; region lines 547-586",
       "occurrences": 2,
+      "region": [
+        547,
+        586
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[41]/source",
       "id": "MONT-DECLASS"
@@ -564,11 +636,12 @@
       "source_path": "src/ec/ecdsa_ossl.rs",
       "symbol": "valgrind_make_mem_defined",
       "token": "authorised declassification point",
-      "old_line": 1119,
+      "old_line": 1726,
       "new_line": 1726,
-      "status": "rebound",
-      "reason": "token absent at 1119; unique occurrence at 1726",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[42]/source",
       "id": "ECDSA-SIG-DECLASS"
@@ -577,11 +650,12 @@
       "source_path": "src/ec/ecdh_ossl.rs",
       "symbol": "OwnedSecretBuf::into_raw",
       "token": "fn into_raw",
-      "old_line": 98,
+      "old_line": 102,
       "new_line": 102,
-      "status": "rebound",
-      "reason": "token absent at 98; unique occurrence at 102",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[43]/source",
       "id": "ECDH-OUTPUT"
@@ -595,6 +669,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[44]/source",
       "id": "PKCS12-PLAINTEXT"
@@ -604,10 +679,14 @@
       "symbol": "gcm::gf_mul",
       "token": "fn gf_mul",
       "old_line": 145,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 3 times (lines 153, 174, 253)",
+      "new_line": 153,
+      "status": "rebound",
+      "reason": "token absent at 145; symbol 'gcm::gf_mul' scopes the token to its unique occurrence at 153 (fn definition at line 153; region lines 153-160)",
       "occurrences": 3,
+      "region": [
+        153,
+        160
+      ],
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[45]/source",
       "id": "GCM-FIELD"
@@ -621,6 +700,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[46]/source",
       "id": "X509-KEYDATA"
@@ -629,11 +709,12 @@
       "source_path": "src/evp/pkey_ctx.rs",
       "symbol": "ctrl_params_translate",
       "token": "CRYPTO_free((*ctx).allocated_buf",
-      "old_line": 4559,
+      "old_line": 4551,
       "new_line": 4551,
-      "status": "rebound",
-      "reason": "token absent at 4559; unique occurrence at 4551",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[47]/source",
       "id": "PKEY-FAILFREE"
@@ -642,11 +723,12 @@
       "source_path": "src/evp/pkey_ctx.rs",
       "symbol": "cleanup_translation_ctx",
       "token": "CRYPTO_free(allocated",
-      "old_line": 3597,
+      "old_line": 3589,
       "new_line": 3589,
-      "status": "rebound",
-      "reason": "token absent at 3597; unique occurrence at 3589",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[48]/source",
       "id": "PKEY-CLEANUP"
@@ -655,11 +737,12 @@
       "source_path": "src/bn/blinding.rs",
       "symbol": "BN_BLINDING_free",
       "token": "BN_free((*self.ptr).a)",
-      "old_line": 301,
+      "old_line": 375,
       "new_line": 375,
-      "status": "rebound",
-      "reason": "token absent at 301; unique occurrence at 375",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[49]/source",
       "id": "RSA-BLINDING"
@@ -673,6 +756,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/SECRETS.json",
       "context": "/entries[50]/source",
       "id": "ASN1-EXTENT"
@@ -682,10 +766,14 @@
       "symbol": "CtxDestroy for Ssl",
       "token": "impl CtxDestroy for Ssl",
       "old_line": 3728,
-      "new_line": null,
-      "status": "cannot-rebind",
-      "reason": "ambiguous: token occurs 2 times (lines 3347, 3763)",
+      "new_line": 3763,
+      "status": "rebound",
+      "reason": "token absent at 3728; symbol 'CtxDestroy for Ssl' scopes the token to its unique occurrence at 3763 (impl definition at line 3763; region lines 3763-3850)",
       "occurrences": 2,
+      "region": [
+        3763,
+        3850
+      ],
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[0]/source",
       "id": "ERA-01"
@@ -699,6 +787,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[1]/source",
       "id": "ERA-02"
@@ -712,6 +801,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[2]/source",
       "id": "ERA-03"
@@ -720,11 +810,12 @@
       "source_path": "src/evp/pkey_ctx.rs",
       "symbol": "ctrl_params_translate",
       "token": "CRYPTO_free((*ctx).allocated_buf",
-      "old_line": 4559,
+      "old_line": 4551,
       "new_line": 4551,
-      "status": "rebound",
-      "reason": "token absent at 4559; unique occurrence at 4551",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[3]/source",
       "id": "ERA-04"
@@ -733,11 +824,12 @@
       "source_path": "src/evp/pkey_ctx.rs",
       "symbol": "cleanup_translation_ctx",
       "token": "CRYPTO_free(allocated",
-      "old_line": 3597,
+      "old_line": 3589,
       "new_line": 3589,
-      "status": "rebound",
-      "reason": "token absent at 3597; unique occurrence at 3589",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[4]/source",
       "id": "ERA-05"
@@ -746,11 +838,12 @@
       "source_path": "src/bn/blinding.rs",
       "symbol": "BN_BLINDING_free",
       "token": "BN_free((*self.ptr).a)",
-      "old_line": 301,
+      "old_line": 375,
       "new_line": 375,
-      "status": "rebound",
-      "reason": "token absent at 301; unique occurrence at 375",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[5]/source",
       "id": "ERA-06"
@@ -764,6 +857,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/findings[6]/source",
       "id": "ERA-07"
@@ -777,6 +871,7 @@
       "status": "cannot-rebind",
       "reason": "token absent from the recorded file (0 occurrences)",
       "occurrences": 0,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[0]/source",
       "id": "CLEANSING-OWNER-GENERIC"
@@ -790,6 +885,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[1]/source",
       "id": "BN-RAND-BUF"
@@ -803,6 +899,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[2]/source",
       "id": "ASN1-SIGN-IN"
@@ -816,6 +913,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[3]/source",
       "id": "CMS-ASN1-HELPER"
@@ -829,6 +927,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[4]/source",
       "id": "CMS-CONTENT-KEY"
@@ -842,6 +941,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[5]/source",
       "id": "CMS-PASSWORD"
@@ -855,6 +955,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[6]/source",
       "id": "ARGON2-SECRET"
@@ -868,6 +969,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[7]/source",
       "id": "ARGON2-PWD"
@@ -881,6 +983,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[8]/source",
       "id": "APPS-KDF-DKM"
@@ -894,6 +997,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[9]/source",
       "id": "ECX-PRIVATE-KEY"
@@ -902,11 +1006,12 @@
       "source_path": "src/ec/ecdh_ossl.rs",
       "symbol": "ECDH-SECRET-FAILURE",
       "token": "CRYPTO_clear_free(self.ptr",
-      "old_line": 111,
+      "old_line": 115,
       "new_line": 115,
-      "status": "rebound",
-      "reason": "token absent at 111; unique occurrence at 115",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[10]/source",
       "id": "ECDH-SECRET-FAILURE"
@@ -920,6 +1025,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[11]/source",
       "id": "HPKE-KEM-TAIL"
@@ -933,6 +1039,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[12]/source",
       "id": "DECODE-DER-PRIVATE"
@@ -946,6 +1053,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[13]/source",
       "id": "DECODE-EPKI-PRIVATE"
@@ -959,6 +1067,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/survived_clear_free_arms[14]/source",
       "id": "PKCS12-FAILURE-PATHS"
@@ -972,6 +1081,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/observations[0]/source",
       "id": "OBS-01"
@@ -980,11 +1090,12 @@
       "source_path": "src/evp/cipher_ctx.rs",
       "symbol": "EVP_CIPHER_CTX_free",
       "token": "CRYPTO_free(cipher_data",
-      "old_line": 410,
+      "old_line": 346,
       "new_line": 346,
-      "status": "rebound",
-      "reason": "token absent at 410; unique occurrence at 346",
-      "occurrences": 1,
+      "status": "unchanged",
+      "reason": "token present within the validator window at the recorded line",
+      "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/observations[1]/source",
       "id": "OBS-02"
@@ -998,6 +1109,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/observations[2]/source",
       "id": "OBS-03"
@@ -1011,6 +1123,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/observations[3]/source",
       "id": "OBS-04"
@@ -1024,6 +1137,7 @@
       "status": "unchanged",
       "reason": "token present within the validator window at the recorded line",
       "occurrences": null,
+      "region": null,
       "file": "evidence/etp-t7/ERASURE-AUDIT.json",
       "context": "/observations[4]/source",
       "id": "OBS-05"

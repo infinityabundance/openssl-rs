@@ -17,6 +17,17 @@ Rules (fail closed):
   locator is left untouched.  A unique occurrence that does not itself fit the
   validator window is also ``cannot-rebind`` (the line number is not the only
   thing that would have to change).
+* when the token occurs more than once, ``symbol`` is used as a scope.  The
+  enclosing item of ``symbol`` is derived by locating its definition (``fn``,
+  ``struct``, ``enum``, ``union``, ``trait``, ``type``, ``impl ... for``, a
+  ``static``/``const``, or the first field/``let`` binding) and taking the
+  balanced-brace block from there (a field binding uses its enclosing item).
+  The locator is re-bound only when **exactly one** token occurrence lies
+  inside that region.  Zero occurrences, more than one, or a region that
+  cannot be established leave it ``cannot-rebind`` and say which.
+
+A wrong re-bind writes a false locator into evidence; refusing is always
+preferable to guessing.
 
 Exit codes:
 
@@ -34,6 +45,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +70,173 @@ def _token_at_line(lines: list[str], line: Any, token: str) -> bool:
     if not token or not 1 <= line <= len(lines):
         return False
     return token in _validator_window(lines, line)
+
+
+def _strip_code(raw: str, in_block: bool) -> tuple[str, bool]:
+    """Remove line/block comments and double-quoted strings from one line.
+
+    Braces that survive this are structural.  Character literals and lifetimes
+    are left alone; they do not carry block delimiters in this codebase.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    in_str = False
+    escaped = False
+    while i < n:
+        if in_block:
+            if raw.startswith("*/", i):
+                in_block = False
+                i += 2
+            else:
+                i += 1
+            continue
+        ch = raw[i]
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if raw.startswith("//", i):
+            break
+        if raw.startswith("/*", i):
+            in_block = True
+            i += 2
+            continue
+        if ch == '"':
+            in_str = True
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out), in_block
+
+
+def _code_lines(lines: list[str]) -> list[str]:
+    code_lines: list[str] = []
+    in_block = False
+    for raw in lines:
+        code, in_block = _strip_code(raw, in_block)
+        code_lines.append(code)
+    return code_lines
+
+
+def _indent(raw: str) -> int:
+    return len(raw) - len(raw.lstrip())
+
+
+def _brace_region(code_lines: list[str], start: int) -> tuple[int, int] | None:
+    """Return the (start, end) 0-based span of the block opened at/after start."""
+    depth = 0
+    opened = False
+    for index in range(start, len(code_lines)):
+        for ch in code_lines[index]:
+            if ch == "{":
+                depth += 1
+                opened = True
+            elif ch == "}":
+                depth -= 1
+                if depth < 0:
+                    return None
+                if opened and depth == 0:
+                    return start, index
+    return None
+
+
+def _enclosing_item_start(
+    code_lines: list[str], raw_lines: list[str], index: int
+) -> int | None:
+    """Find the item that encloses a field/let binding at ``index``."""
+    indent = _indent(raw_lines[index])
+    for candidate in range(index - 1, -1, -1):
+        if not raw_lines[candidate].strip():
+            continue
+        if _indent(raw_lines[candidate]) >= indent:
+            continue
+        text = code_lines[candidate].strip()
+        if not text or text.startswith("#["):
+            continue
+        opener = re.match(
+            r"(?:(?:pub(?:\([^)]*\))?|unsafe|extern\s+\"[^\"]*\"|async|const)\s+)*"
+            r"(?:fn|struct|enum|union|trait|impl|mod|type)\b",
+            text,
+        )
+        if opener is None and not text.endswith("{"):
+            continue
+        region = _brace_region(code_lines, candidate)
+        if region is not None and region[0] <= index <= region[1]:
+            return candidate
+    return None
+
+
+def _symbol_region(lines: list[str], symbol: Any) -> tuple[tuple[int, int] | None, str]:
+    """Derive the 1-based inclusive region of the item that defines ``symbol``."""
+    if not isinstance(symbol, str) or not symbol.strip():
+        return None, "locator has no symbol to scope by"
+
+    code_lines = _code_lines(lines)
+    cleaned = re.sub(r"<[^<>]*>", "", symbol).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    impl_for = cleaned.rsplit(" for ", 1)[1].strip() if " for " in cleaned else None
+    name = cleaned.split("::")[-1].strip()
+    if not name:
+        return None, f"symbol {symbol!r} has no name to locate"
+
+    def find(pattern: str) -> int | None:
+        regex = re.compile(pattern)
+        for index, code in enumerate(code_lines):
+            if regex.search(code):
+                return index
+        return None
+
+    located: tuple[int, str] | None = None
+    if impl_for is not None:
+        index = find(r"\bimpl\b.*\bfor\s+" + re.escape(impl_for) + r"\b")
+        if index is not None:
+            located = (index, "impl")
+    if located is None:
+        for kind in ("fn", "struct", "enum", "union", "trait", "type"):
+            index = find(r"\b" + kind + r"\s+" + re.escape(name) + r"\b")
+            if index is not None:
+                located = (index, kind)
+                break
+    if located is None:
+        index = find(r"\b(?:static|const)\s+(?:mut\s+)?" + re.escape(name) + r"\b")
+        if index is not None:
+            located = (index, "static/const")
+    if located is None:
+        index = find(r"\b" + re.escape(name) + r"\s*:")
+        if index is not None:
+            located = (index, "field")
+    if located is None:
+        index = find(r"\blet\s+(?:mut\s+)?" + re.escape(name) + r"\b")
+        if index is not None:
+            located = (index, "let")
+    if located is None:
+        return None, f"cannot locate a definition or first binding of symbol {symbol!r}"
+
+    def_index, kind = located
+    if kind in ("field", "let"):
+        start = _enclosing_item_start(code_lines, lines, def_index)
+        if start is None:
+            return None, (
+                f"found the {kind} binding of {symbol!r} at line {def_index + 1} "
+                "but could not establish its enclosing item"
+            )
+    else:
+        start = def_index
+
+    region = _brace_region(code_lines, start)
+    if region is None:
+        region = (start, start)
+    return (region[0] + 1, region[1] + 1), (
+        f"{kind} definition at line {def_index + 1}; "
+        f"region lines {region[0] + 1}-{region[1] + 1}"
+    )
 
 
 def _occurrence_starts(text: str, token: str) -> list[int]:
@@ -105,6 +284,7 @@ def _classify(
         "status": CANNOT,
         "reason": "",
         "occurrences": None,
+        "region": None,
     }
 
     if not isinstance(source_path, str) or not source_path:
@@ -137,10 +317,46 @@ def _classify(
         entry["reason"] = "token absent from the recorded file (0 occurrences)"
         return entry
     if len(starts) > 1:
-        entry["new_line"] = None
+        region, description = _symbol_region(lines, locator.get("symbol"))
+        entry["region"] = list(region) if region is not None else None
+        if region is None:
+            entry["new_line"] = None
+            entry["reason"] = (
+                f"ambiguous: token occurs {len(starts)} times "
+                f"(lines {', '.join(str(n) for n in starts)}); "
+                f"symbol-scoped disambiguation refused: {description}"
+            )
+            return entry
+        start, end = region
+        inside = [n for n in starts if start <= n <= end]
+        if len(inside) > 1:
+            entry["new_line"] = None
+            entry["reason"] = (
+                f"ambiguous within the symbol region: token occurs {len(inside)} "
+                f"times inside lines {start}-{end} "
+                f"(lines {', '.join(str(n) for n in inside)}); {description}"
+            )
+            return entry
+        if not inside:
+            entry["new_line"] = None
+            entry["reason"] = (
+                f"token occurs {len(starts)} times but none inside the symbol "
+                f"region lines {start}-{end}; {description}"
+            )
+            return entry
+        new_line = inside[0]
+        if not _token_at_line(lines, new_line, token):
+            entry["new_line"] = None
+            entry["reason"] = (
+                f"symbol-scoped unique occurrence at line {new_line} does not fit "
+                f"the validator window; {description}"
+            )
+            return entry
+        entry["status"] = REBIND
+        entry["new_line"] = new_line
         entry["reason"] = (
-            f"ambiguous: token occurs {len(starts)} times "
-            f"(lines {', '.join(str(n) for n in starts)})"
+            f"token absent at {old_line}; symbol {locator.get('symbol')!r} scopes "
+            f"the token to its unique occurrence at {new_line} ({description})"
         )
         return entry
 
