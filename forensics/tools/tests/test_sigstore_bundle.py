@@ -81,6 +81,32 @@ def fresh_module() -> Any:
     return load_builder()
 
 
+def git_control_repo(root: Path) -> None:
+    """Initialise ``root`` as a git repository with every file tracked.
+
+    ``tracked_files`` discovers the live population with ``git ls-files``, so a
+    control that exercises the non-``live_paths`` branch needs an index.
+    """
+    def git(*arguments: str) -> None:
+        subprocess.run(
+            ["git", "-c", "safe.directory=*", "-C", str(root), *arguments],
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "-q")
+    git("add", "-A")
+    git(
+        "-c",
+        "user.name=control",
+        "-c",
+        "user.email=control@example.invalid",
+        "commit",
+        "-qm",
+        "control",
+    )
+
+
 class StructuralNoNetwork(unittest.TestCase):
     """A8's structural rule: the validator imports no client and shells out to none."""
 
@@ -783,6 +809,66 @@ class FrozenPopulation(unittest.TestCase):
             with self.assertRaises(h.Refusal) as caught:
                 sb.verify_population(members, repo_root=mirror)
             self.assertEqual(caught.exception.code, h.PH_REFUSED_POPULATION_DRIFT)
+
+    def test_mixed_suffix_growth_is_evaluated_per_glob(self) -> None:
+        """A16: a ``.pem`` glob must not report a ``.der`` member as removed.
+
+        ``_growth`` passes a multi-suffix certificate list to
+        ``population_growth`` once per glob; each glob discovers only its own
+        suffix, so evaluating every member against it reported the members of
+        the other suffixes as removed (``PH_REFUSED_POPULATION_DRIFT``).  Both
+        suffixes are live here, so the report must be empty and must not refuse.
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "evidence").mkdir()
+            (root / "evidence/ONE.json").write_bytes(b'{"a": 1}\n')
+            (root / "evidence/TWO.pem").write_bytes(b"control pem\n")
+            (root / "evidence/THREE.der").write_bytes(b"control der\n")
+            git_control_repo(root)
+            members = sb.freeze_population(["evidence/ONE.json"], repo_root=root)
+            certificates = sb.freeze_population(
+                ["evidence/TWO.pem", "evidence/THREE.der"], repo_root=root
+            )
+            self.assertEqual(
+                sb.growth_report(members, certificates, repo_root=root), []
+            )
+
+    def test_a_member_removed_from_its_glob_is_still_refused(self) -> None:
+        """Negative control: per-glob partitioning must not weaken removal.
+
+        ``THREE.der`` is removed from the index, so it is gone from the live
+        ``.der`` partition while remaining in the frozen partition.  The
+        removed-member check must still refuse with the drift code.
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "evidence").mkdir()
+            (root / "evidence/ONE.json").write_bytes(b'{"a": 1}\n')
+            (root / "evidence/TWO.pem").write_bytes(b"control pem\n")
+            (root / "evidence/THREE.der").write_bytes(b"control der\n")
+            git_control_repo(root)
+            members = sb.freeze_population(["evidence/ONE.json"], repo_root=root)
+            certificates = sb.freeze_population(
+                ["evidence/TWO.pem", "evidence/THREE.der"], repo_root=root
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(root),
+                    "rm",
+                    "-q",
+                    "--cached",
+                    "evidence/THREE.der",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            with self.assertRaises(h.Refusal) as caught:
+                sb.growth_report(members, certificates, repo_root=root)
+            self.assertEqual(caught.exception.code, h.PH_REFUSED_POPULATION_DRIFT)
+            self.assertIn("evidence/THREE.der", caught.exception.message)
 
     def test_a_record_without_a_frozen_population_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
