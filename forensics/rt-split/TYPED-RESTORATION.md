@@ -1,8 +1,9 @@
 # Typed restoration of erased fields
 
-Status: **batch A landed (commit-pending) at `68349282e`+worktree; batch A built and tested.** This is a
-planning document for restoring typed pointers where the target type is now a
-leaf type (§0–§7 apply). Batches B–D change no source yet.
+Status: **batch A landed at `9f661089d`; batches B and C landed on top (commit-pending),
+built and tested.** Batches B and C changed source as recorded in §9; batch D is not
+started. This is a planning document for restoring typed pointers where the target type
+is now a leaf type (§0–§7 apply).
 
 **Batch A (done, commit-pending):** `X509Name.entries`, `X509.crldp`, `X509.altname`,
 `X509StoreCtx.param` now name their leaf types directly. Files touched:
@@ -35,19 +36,22 @@ Classification:
 
 | class | named pointer fields | callback slots | total |
 |---|---|---|---|
-| RESTORE | 9 | 19 | **28** |
+| RESTORE | 0 (9 restored by B) | 0 (19 restored by C) | **0** |
 | KEEP | 12 | 0 | **12** |
 | UNRESOLVED | 6 | 0 | **6** |
-| **total** | **27** | **19** | **46** |
+| **total erased now** | **18** | **0** | **18** |
 
-Batch A restored 4 of the 13 named-pointer RESTORE fields (32 → 28 restorable,
-50 → 46 erased).
-
-`X509StoreCtx.param` (audit #15) is the audit's only
-`OBLIGATION`; it is in the RESTORE set, so this plan would eliminate the last
-obligation-class erasure.
+Before batches B/C the RESTORE class held 9 named fields and 19 callback slots (28).
+Batch A restored 4 of the 13 named-pointer RESTORE fields (32 → 28 restorable, 50 → 46
+erased); batch B restored the remaining 9 named fields and batch C the 19 callback slots,
+so **32 of the original 50 erased fields are now typed and 18 remain (12 KEEP + 6
+UNRESOLVED)**. `X509StoreCtx.param` (audit #15) was the audit's only `OBLIGATION`; it was
+restored in batch A.
 
 ## 2. RESTORE — 13 named pointer fields
+
+**All 13 rows below are now restored: 4 in batch A, 9 in batch B.** The table records the
+pre-restoration state; the `accessors removed` column names the deleted accessor sites.
 
 | field | current erased | original target | target defined now | accessors removed |
 |---|---|---|---|---|
@@ -77,10 +81,12 @@ but `OpenSslStack` moved to `evp_leaf.rs:622` and is already imported at
 | `EvpMd` fn slots (`dinit`,`get_params`,`set_ctx_params`,`get_ctx_params`,`gettable_params`,`settable_ctx_params`,`gettable_ctx_params`) | 7 | `*mut c_void` | `Option<Digest*Fn>` | `src/evp/digest.rs:292-307` |
 
 Every signature names only `c_void`, `c_int`/integers and `OsslParam`
-(`evp_leaf.rs:897`), so each alias is leaf-clean. Restoring requires moving the
-alias block into `evp_leaf.rs` (no non-leaf import); the field then stores
-`Option<fn>` directly and the `transmute` accessor in `cipher.rs:269-453` /
-`digest.rs:328-446` is deleted.
+(`evp_leaf.rs:897`), so each alias is leaf-clean. **Done (batch C).** The
+`Cipher*Fn` aliases moved to `evp_leaf.rs` (with the `Digest*Fn` aliases, C2); the
+19 fields store `Option<...>` directly and the `transmute` accessors in
+`cipher.rs` / `digest.rs` are deleted. The static `EVP_CIPHER`/`EVP_MD` tables that
+initialised those slots with `ptr::null_mut()` were updated to `None` (242 lines
+across `cipher.rs`, `digest.rs` and the 17 `e_*` modules).
 
 ## 4. KEEP — 12 fields and the blocking type
 
@@ -133,14 +139,20 @@ carry.
    accessor call sites). Deletes 8 accessors and 34 `param` casts; this is the batch
    that removes the last `OBLIGATION`. Offsets unchanged; the `x509_leaf.rs` /
    `x_name.rs` size/offset assertions still pass in the build.
-2. **B — EVP pointer fields (9).** Split by owner module so each is one-file:
-   `cipher_ctx` (2), `digest` (1), `pkey` (2), `pkey_ctx` (4). Deletes 10
-   accessors.
-3. **C1 — cipher callback slots (12).** Move `Cipher*Fn` aliases to `evp_leaf`,
-   retype 12 fields, delete `cipher.rs:269-453`.
-4. **C2 — digest callback slots (7).** Move `Digest*Fn` aliases to `evp_leaf`,
-   retype 7 fields, delete `digest.rs:328-446`.
-5. **D — UNRESOLVED moves (6).** One move per type/cluster: `EvpPkeyMethod`
+2. **B — EVP pointer fields (9).** — **DONE.** Split by owner module: `cipher_ctx`
+   (2), `digest` (1), `pkey` (2), `pkey_ctx` (4). Deleted 18 accessor methods
+   (the earlier "10" undercounted: four owners × getter+setter for the restored
+   fields). Files: `evp_leaf.rs`, `evp/cipher_ctx.rs`, `evp/digest.rs`,
+   `evp/pkey.rs`, `evp/pkey_ctx.rs`, `evp/p_lib.rs`, plus call sites in `cms/`,
+   `evp/e_*`, `evp/exchange.rs`, `evp/signature.rs`, `rsa/ctrl.rs`.
+3. **C1 — cipher callback slots (12).** — **DONE.** `Cipher*Fn` aliases moved to
+   `evp_leaf`, 12 fields retyped to `Option<...>`, the accessor block after the
+   `provider` pair deleted, and all `ptr::null_mut()` table initialisers changed to
+   `None`.
+4. **C2 — digest callback slots (7).** — **DONE.** `Digest*Fn` aliases moved to
+   `evp_leaf`, 7 fields retyped, the accessor block after the `provider` pair
+   deleted, and the two `EvpMd` table initialisers updated.
+5. **D — UNRESOLVED moves (6).** Not started. One move per type/cluster: `EvpPkeyMethod`
    (D1), `X509Pubkey` (D2), `AuthorityKeyid`+`X509PolicyCache`(+`X509PolicyData`)+
    `NameConstraints`+`X509CertAux` (D3). Each then becomes a 1–4 field restore.
 
@@ -149,6 +161,57 @@ per module; D carries the design decision and should follow only after A–C lan
 
 ## 8. Notes
 
+- Batch B revealed a plan omission: `EvpPkeyCtx.rsa_pubexp: *mut BigNum` makes
+  `EvpPkeyCtx` (and `EvpMdCtx` through `pctx`) transitively name `BigNum`, whose
+  magnitude is a Rust `Vec`; `improper_ctypes` therefore warned on every exported
+  `extern` signature naming those structs. The ABI only ever sees opaque pointers,
+  so three documented block-level `#[allow(improper_ctypes)]` attributes were added
+  in `crypto_abi.rs`, matching the existing item-level allow on
+  `EVP_PKEY_get_bn_param`.
+- The accessor line numbers in §2/§3/§7 were pre-batch-B line numbers and drifted as
+  earlier batches and this one moved code; the named method sites, not the numbers,
+  were the source of truth.
+- Some accessor call sites in tests cast to `*mut c_void`; the `observe_dup_failure!`
+  test macro now uses an inferred `.cast()` so it works for both restored and still-
+  erased method slots.
 - `ERASURE-AUDIT.md` §3 records 49 `SOUND` / 1 `OBLIGATION`; `RT-ALLOC.md:515`
   still says 41/9. That line is stale; it is cited, not corrected, here.
-- No source was edited and no build/test run for this document.
+
+## 9. Batch B/C execution record (commit-pending)
+
+Source identity: `9f661089d` + this worktree. Fields restored:
+
+- **B:** `EvpCipherCtx.cipher` (`*const c_void` → `*const EvpCipher`),
+  `EvpCipherCtx.fetched_cipher` (`*mut c_void` → `*mut EvpCipher`),
+  `EvpMdCtx.pctx` (`*mut c_void` → `*mut EvpPkeyCtx`), `EvpPkey.engine` and
+  `.pmeth_engine` (`*mut c_void` → `*mut Engine`), and `EvpPkeyCtx.op_kex_exchange`
+  (`*mut c_void` → `*mut EvpKeyExch`), `.op_sig_signature` (`*mut c_void` →
+  `*mut EvpSignature`), `.engine` (`*mut c_void` → `*mut Engine`), `.rsa_pubexp`
+  (`*mut c_void` → `*mut BigNum`).
+- **C:** the 12 `EvpCipher` and 7 `EvpMd` callback slots (`*mut c_void` →
+  `Option<...Fn>`), with the `Cipher*Fn`/`Digest*Fn` aliases moved into `evp_leaf`.
+
+Files touched: `evp_leaf.rs`; `evp/cipher.rs`, `evp/cipher_ctx.rs`, `evp/digest.rs`,
+`evp/pkey.rs`, `evp/pkey_ctx.rs`, `evp/p_lib.rs`, `evp/exchange.rs`,
+`evp/signature.rs`; `cms/cms_enc.rs`, `cms/cms_env.rs`, `cms/cms_kari.rs`;
+`rsa/ctrl.rs`; `crypto_abi.rs`; and the 17 `evp/e_*` modules with static cipher
+tables (`e_aes`, `e_aes_cbc_hmac_sha1`, `e_aes_cbc_hmac_sha256`, `e_aria`, `e_bf`,
+`e_camellia`, `e_cast`, `e_chacha20_poly1305`, `e_des`, `e_des3`, `e_idea`,
+`e_rc2`, `e_rc4`, `e_rc4_hmac_md5`, `e_seed`, `e_sm4`, `e_xcbc_d`).
+
+Accessors deleted: 18 in B (getter+setter for the nine named fields) and 14 in C
+(the seven cipher and seven digest callback pairs; the `provider` accessors stay).
+Call sites updated: 161 getter calls and 52 setter calls in B, plus the C getter and
+setter calls (all of `cipher.rs`, `digest.rs`, `cipher_ctx.rs`, `cms_enc.rs`), and
+242 static-table `null_mut()` initialisers.
+
+Layout: every restored field is a pointer (or `Option<fn>`, pointer-sized through the
+null niche); no `size_of`/`offset_of` assertion changed. Export signatures are
+unchanged.
+
+Gate: `cargo fmt --all -- --check`; `cargo clippy --all-targets -- -D warnings`
+(exit 0); full `cargo test --lib` **2823 passed / 0 failed / 56 ignored**; focused
+runs `evp::cipher::` 8, `evp::cipher_ctx::` 15, `evp::digest::` 35,
+`evp::pkey_ctx::` 14, `evp::exchange::` 4, `evp::signature::` 5,
+`evp::p_lib::` 1, `cms::` 54 passed/10 ignored, `rsa::ctrl::` 2;
+`forensics/tools/docs_consistency.py` exit 0.

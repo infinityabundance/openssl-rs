@@ -881,7 +881,7 @@ unsafe fn evp_pkey_derive_init(ctx: *mut EvpPkeyCtx, params: *const OsslParam) -
     /* No more legacy from here down to `legacy:`. */
 
     // SAFETY: `ctx` is live and `exchange` is live.
-    unsafe { (*ctx).set_op_kex_exchange(exchange) };
+    unsafe { (*ctx).op_kex_exchange = exchange };
     /* `newctx` is mandatory: a provider that publishes no `OSSL_FUNC_KEYEXCH_NEWCTX` is refused by
      * the walk, so the `else` is unreachable and gives the authority's INITIALIZATION_ERROR. */
     // SAFETY: `exchange` is live.
@@ -981,7 +981,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive_set_peer_ex(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let exchange = unsafe { (*ctx).op_kex_exchange() };
+    let exchange = unsafe { (*ctx).op_kex_exchange };
     // SAFETY: `exchange` is live.
     if unsafe { (*exchange).set_peer }.is_none() {
         // SAFETY: a compile-time-constant site.
@@ -1123,7 +1123,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let exchange = unsafe { (*ctx).op_kex_exchange() };
+    let exchange = unsafe { (*ctx).op_kex_exchange };
     /* `derive` is one of the walk's two required arms, so its absence is unreachable; it answers as
      * the NULL algorithm context does. */
     // SAFETY: `exchange` is live.
@@ -1191,7 +1191,7 @@ pub unsafe extern "C" fn EVP_PKEY_derive_SKEY(
     }
 
     // SAFETY: `ctx` is live and the operation is bound, so the method is live.
-    let exchange = unsafe { (*ctx).op_kex_exchange() };
+    let exchange = unsafe { (*ctx).op_kex_exchange };
     // SAFETY: `exchange` is live.
     let exch_prov = unsafe { (*exchange).provider() };
 

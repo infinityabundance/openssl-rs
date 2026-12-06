@@ -381,30 +381,6 @@ impl EvpPkeyCtx {
     }
 
     /// # Contract
-    /// `op_kex_exchange` is NULL or the live key-exchange method this operation holds a reference to.
-    pub(crate) fn op_kex_exchange(&self) -> *mut EvpKeyExch {
-        self.op_kex_exchange.cast::<EvpKeyExch>()
-    }
-
-    /// # Contract
-    /// As [`Self::op_kex_exchange`].
-    pub(crate) fn set_op_kex_exchange(&mut self, exchange: *mut EvpKeyExch) {
-        self.op_kex_exchange = exchange.cast::<c_void>();
-    }
-
-    /// # Contract
-    /// `op_sig_signature` is NULL or the live signature method this operation holds a reference to.
-    pub(crate) fn op_sig_signature(&self) -> *mut EvpSignature {
-        self.op_sig_signature.cast::<EvpSignature>()
-    }
-
-    /// # Contract
-    /// As [`Self::op_sig_signature`].
-    pub(crate) fn set_op_sig_signature(&mut self, signature: *mut EvpSignature) {
-        self.op_sig_signature = signature.cast::<c_void>();
-    }
-
-    /// # Contract
     /// `op_ciph_cipher` is NULL or the live asymmetric-cipher method this operation references.
     pub(crate) fn op_ciph_cipher(&self) -> *mut EvpAsymCipher {
         self.op_ciph_cipher.cast::<EvpAsymCipher>()
@@ -438,32 +414,6 @@ impl EvpPkeyCtx {
     /// As [`Self::pmeth`].
     pub(crate) fn set_pmeth(&mut self, pmeth: *const EvpPkeyMethod) {
         self.pmeth = pmeth.cast::<c_void>();
-    }
-
-    /// # Contract
-    /// `engine` is NULL or a live engine reference; Phase 13's, written by nothing here.
-    #[allow(dead_code)] // Phase 13's `int_ctx_new` engine arm is the caller it waits for
-    pub(crate) fn engine(&self) -> *mut Engine {
-        self.engine.cast::<Engine>()
-    }
-
-    /// # Contract
-    /// As [`Self::engine`].
-    pub(crate) fn set_engine(&mut self, engine: *mut Engine) {
-        self.engine = engine.cast::<c_void>();
-    }
-
-    /// # Contract
-    /// `rsa_pubexp` is NULL or a `BIGNUM` this context owns, from the deprecated
-    /// `EVP_PKEY_CTX_set_rsa_keygen_pubexp`.
-    pub(crate) fn rsa_pubexp(&self) -> *mut BigNum {
-        self.rsa_pubexp.cast::<BigNum>()
-    }
-
-    /// # Contract
-    /// As [`Self::rsa_pubexp`]; transfers ownership to the context.
-    pub(crate) fn set_rsa_pubexp(&mut self, bn: *mut BigNum) {
-        self.rsa_pubexp = bn.cast::<c_void>();
     }
 }
 
@@ -682,7 +632,7 @@ unsafe fn int_ctx_new(
             // SAFETY: `pkey` is live per this function's contract; both slots are NULL or an
             // engine the key holds a functional reference to.
             let pmeth_engine =
-                unsafe { (*pkey).pmeth_engine() }.cast::<crate::engine::eng_lib::Engine>();
+                unsafe { (*pkey).pmeth_engine }.cast::<crate::engine::eng_lib::Engine>();
             // SAFETY: as above.
             let pkey_engine = unsafe { (*pkey).engine }.cast::<crate::engine::eng_lib::Engine>();
             e = if !pmeth_engine.is_null() {
@@ -820,7 +770,7 @@ unsafe fn int_ctx_new(
         (*ret.as_ptr()).keytype = keytype;
         (*ret.as_ptr()).set_keymgmt(keymgmt);
         (*ret.as_ptr()).legacy_keytype = id;
-        (*ret.as_ptr()).set_engine(engine);
+        (*ret.as_ptr()).engine = engine;
         (*ret.as_ptr()).set_pmeth(pmeth);
         (*ret.as_ptr()).operation = EVP_PKEY_OP_UNDEFINED;
     }
@@ -961,23 +911,23 @@ pub(crate) unsafe fn evp_pkey_ctx_free_old_ops(ctx: *mut EvpPkeyCtx) {
     // SAFETY: `ctx` is live per the contract.
     let c = unsafe { &mut *ctx };
     if c.is_signature_op() {
-        if !c.op_sig_algctx.is_null() && !c.op_sig_signature().is_null() {
+        if !c.op_sig_algctx.is_null() && !c.op_sig_signature.is_null() {
             // SAFETY: both are live and the method's `freectx` is the provider's own.
-            unsafe { signature_freectx(c.op_sig_signature(), c.op_sig_algctx) };
+            unsafe { signature_freectx(c.op_sig_signature, c.op_sig_algctx) };
         }
         // SAFETY: `op_sig_signature` is live or NULL.
-        unsafe { crate::evp::signature::EVP_SIGNATURE_free(c.op_sig_signature()) };
+        unsafe { crate::evp::signature::EVP_SIGNATURE_free(c.op_sig_signature) };
         c.op_sig_algctx = ptr::null_mut();
-        c.set_op_sig_signature(ptr::null_mut());
+        c.op_sig_signature = ptr::null_mut();
     } else if c.is_derive_op() {
-        if !c.op_kex_algctx.is_null() && !c.op_kex_exchange().is_null() {
+        if !c.op_kex_algctx.is_null() && !c.op_kex_exchange.is_null() {
             // SAFETY: both are live and the method's `freectx` is the provider's own.
-            unsafe { keyexch_freectx(c.op_kex_exchange(), c.op_kex_algctx) };
+            unsafe { keyexch_freectx(c.op_kex_exchange, c.op_kex_algctx) };
         }
         // SAFETY: `op_kex_exchange` is live or NULL.
-        unsafe { crate::evp::exchange::EVP_KEYEXCH_free(c.op_kex_exchange()) };
+        unsafe { crate::evp::exchange::EVP_KEYEXCH_free(c.op_kex_exchange) };
         c.op_kex_algctx = ptr::null_mut();
-        c.set_op_kex_exchange(ptr::null_mut());
+        c.op_kex_exchange = ptr::null_mut();
     } else if c.is_kem_op() {
         if !c.op_encap_algctx.is_null() && !c.op_encap_kem().is_null() {
             // SAFETY: both are live and the method's `freectx` is the provider's own.
@@ -1225,17 +1175,13 @@ unsafe impl CtxDestroy for EvpPkeyCtx {
         /* The authority's `ENGINE_finish(ctx->engine)`: the functional reference the constructor
          * took when it adopted an engine-supplied method, or NULL. */
         // SAFETY: `engine` is NULL or the functional reference this context holds.
-        unsafe {
-            crate::engine::eng_init::ENGINE_finish(
-                (*ptr).engine.cast::<crate::engine::eng_lib::Engine>(),
-            )
-        };
+        unsafe { crate::engine::eng_init::ENGINE_finish((*ptr).engine) };
         /* The authority's `BN_free(ctx->rsa_pubexp)`: the deprecated
          * `EVP_PKEY_CTX_set_rsa_keygen_pubexp` hands the caller's `BIGNUM` to the context on
          * success, so the context releases it. NULL for every context that never saw that control.
          */
         // SAFETY: `rsa_pubexp` is NULL or a `BIGNUM` this context owns.
-        unsafe { BN_free((*ptr).rsa_pubexp()) };
+        unsafe { BN_free((*ptr).rsa_pubexp) };
     }
 }
 
@@ -1324,31 +1270,31 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
     if src.is_derive_op() {
         // SAFETY: `rctx` is this call's own object and `Drop` has not released it.
         let r = unsafe { &mut *rctx.as_ptr() };
-        if !src.op_kex_exchange().is_null() {
+        if !src.op_kex_exchange.is_null() {
             // SAFETY: `op_kex_exchange` is live.
-            if unsafe { crate::evp::exchange::EVP_KEYEXCH_up_ref(src.op_kex_exchange()) } == 0 {
+            if unsafe { crate::evp::exchange::EVP_KEYEXCH_up_ref(src.op_kex_exchange) } == 0 {
                 // `rctx` is released by its `Drop` as this frame returns; its method slot is still
                 // NULL, so no reference this call never took can be released.
                 return ptr::null_mut();
             }
             /* Store only after the reference is held: a failed `up_ref` must leave the copy's
              * method NULL, because `Drop` releases whatever the slot holds. */
-            r.set_op_kex_exchange(src.op_kex_exchange());
+            r.op_kex_exchange = src.op_kex_exchange;
         }
         if !src.op_kex_algctx.is_null() {
             /* `!ossl_assert(pctx->op.kex.exchange != NULL)` under `NDEBUG` is `exchange == NULL`,
              * so the authority refuses here -- `goto err` -- and never reaches the duplicator. The
              * crate refuses at the same point, with the same result (`docs/DECISIONS.md` D167). */
-            if src.op_kex_exchange().is_null() {
+            if src.op_kex_exchange.is_null() {
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
             // SAFETY: both are live and the duplicator is the provider's own.
-            r.op_kex_algctx = unsafe { keyexch_dupctx(src.op_kex_exchange(), src.op_kex_algctx) };
+            r.op_kex_algctx = unsafe { keyexch_dupctx(src.op_kex_exchange, src.op_kex_algctx) };
             if r.op_kex_algctx.is_null() {
-                // SAFETY: `r.op_kex_exchange()` is live and holds the reference taken above.
-                unsafe { crate::evp::exchange::EVP_KEYEXCH_free(r.op_kex_exchange()) };
-                r.set_op_kex_exchange(ptr::null_mut());
+                // SAFETY: `r.op_kex_exchange` is live and holds the reference taken above.
+                unsafe { crate::evp::exchange::EVP_KEYEXCH_free(r.op_kex_exchange) };
+                r.op_kex_exchange = ptr::null_mut();
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
@@ -1357,28 +1303,27 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
     } else if src.is_signature_op() {
         // SAFETY: `rctx` is this call's own object and `Drop` has not released it.
         let r = unsafe { &mut *rctx.as_ptr() };
-        if !src.op_sig_signature().is_null() {
+        if !src.op_sig_signature.is_null() {
             // SAFETY: `op_sig_signature` is live.
-            if unsafe { crate::evp::signature::EVP_SIGNATURE_up_ref(src.op_sig_signature()) } == 0 {
+            if unsafe { crate::evp::signature::EVP_SIGNATURE_up_ref(src.op_sig_signature) } == 0 {
                 // `rctx` is released by its `Drop` as this frame returns; its method slot is still
                 // NULL, so no reference this call never took can be released.
                 return ptr::null_mut();
             }
             /* Store only after the reference is held; see the key-exchange arm above. */
-            r.set_op_sig_signature(src.op_sig_signature());
+            r.op_sig_signature = src.op_sig_signature;
         }
         if !src.op_sig_algctx.is_null() {
-            if src.op_sig_signature().is_null() {
+            if src.op_sig_signature.is_null() {
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
             // SAFETY: both are live and the duplicator is the provider's own.
-            r.op_sig_algctx =
-                unsafe { signature_dupctx(src.op_sig_signature(), src.op_sig_algctx) };
+            r.op_sig_algctx = unsafe { signature_dupctx(src.op_sig_signature, src.op_sig_algctx) };
             if r.op_sig_algctx.is_null() {
-                // SAFETY: `r.op_sig_signature()` is live and holds the reference taken above.
-                unsafe { crate::evp::signature::EVP_SIGNATURE_free(r.op_sig_signature()) };
-                r.set_op_sig_signature(ptr::null_mut());
+                // SAFETY: `r.op_sig_signature` is live and holds the reference taken above.
+                unsafe { crate::evp::signature::EVP_SIGNATURE_free(r.op_sig_signature) };
+                r.op_sig_signature = ptr::null_mut();
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
@@ -1503,12 +1448,7 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
      * reference is taken for the copy first, as the authority does above the allocation. */
     if !src.engine.is_null() {
         // SAFETY: `src.engine` is live and the source context holds a functional reference.
-        if unsafe {
-            crate::engine::eng_init::ENGINE_init(
-                src.engine.cast::<crate::engine::eng_lib::Engine>(),
-            )
-        } == 0
-        {
+        if unsafe { crate::engine::eng_init::ENGINE_init(src.engine) } == 0 {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::PMETH_LIB_459) };
             // `rctx` is released by its `Drop` as this frame returns.
@@ -1699,16 +1639,16 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_get0_provider(ctx: *const EvpPkeyCtx) -> *
     // SAFETY: `ctx` is live per the contract.
     let c = unsafe { &*ctx };
     if c.is_signature_op() {
-        if !c.op_sig_signature().is_null() {
+        if !c.op_sig_signature.is_null() {
             // SAFETY: `op_sig_signature` is live.
             return unsafe {
-                crate::evp::signature::EVP_SIGNATURE_get0_provider(c.op_sig_signature())
+                crate::evp::signature::EVP_SIGNATURE_get0_provider(c.op_sig_signature)
             };
         }
     } else if c.is_derive_op() {
-        if !c.op_kex_exchange().is_null() {
+        if !c.op_kex_exchange.is_null() {
             // SAFETY: `op_kex_exchange` is live.
-            return unsafe { crate::evp::exchange::EVP_KEYEXCH_get0_provider(c.op_kex_exchange()) };
+            return unsafe { crate::evp::exchange::EVP_KEYEXCH_get0_provider(c.op_kex_exchange) };
         }
     } else if c.is_kem_op() {
         if !c.op_encap_kem().is_null() {
@@ -1816,24 +1756,24 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_gettable_params(ctx: *const EvpPkeyCtx) ->
     // SAFETY: `ctx` is live.
     let c = unsafe { &*ctx };
 
-    if c.is_derive_op() && !c.op_kex_exchange().is_null() {
+    if c.is_derive_op() && !c.op_kex_exchange.is_null() {
         // SAFETY: `op_kex_exchange` is live.
-        let f = unsafe { (*c.op_kex_exchange()).gettable_ctx_params };
+        let f = unsafe { (*c.op_kex_exchange).gettable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_kex_exchange` is live, so its provider is readable.
             let provctx =
-                unsafe { ossl_provider_ctx(EVP_KEYEXCH_get0_provider(c.op_kex_exchange())) };
+                unsafe { ossl_provider_ctx(EVP_KEYEXCH_get0_provider(c.op_kex_exchange)) };
             // SAFETY: `f` is the provider's own callback and `op_kex_algctx` is its context.
             return unsafe { f(c.op_kex_algctx, provctx) };
         }
     }
-    if c.is_signature_op() && !c.op_sig_signature().is_null() {
+    if c.is_signature_op() && !c.op_sig_signature.is_null() {
         // SAFETY: `op_sig_signature` is live.
-        let f = unsafe { (*c.op_sig_signature()).gettable_ctx_params };
+        let f = unsafe { (*c.op_sig_signature).gettable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_sig_signature` is live, so its provider is readable.
             let provctx =
-                unsafe { ossl_provider_ctx(EVP_SIGNATURE_get0_provider(c.op_sig_signature())) };
+                unsafe { ossl_provider_ctx(EVP_SIGNATURE_get0_provider(c.op_sig_signature)) };
             // SAFETY: `f` is the provider's own callback and `op_sig_algctx` is its context.
             return unsafe { f(c.op_sig_algctx, provctx) };
         }
@@ -1891,24 +1831,24 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_settable_params(ctx: *const EvpPkeyCtx) ->
     // SAFETY: `ctx` is live.
     let c = unsafe { &*ctx };
 
-    if c.is_derive_op() && !c.op_kex_exchange().is_null() {
+    if c.is_derive_op() && !c.op_kex_exchange.is_null() {
         // SAFETY: `op_kex_exchange` is live.
-        let f = unsafe { (*c.op_kex_exchange()).settable_ctx_params };
+        let f = unsafe { (*c.op_kex_exchange).settable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_kex_exchange` is live, so its provider is readable.
             let provctx =
-                unsafe { ossl_provider_ctx(EVP_KEYEXCH_get0_provider(c.op_kex_exchange())) };
+                unsafe { ossl_provider_ctx(EVP_KEYEXCH_get0_provider(c.op_kex_exchange)) };
             // SAFETY: `f` is the provider's own callback and `op_kex_algctx` is its context.
             return unsafe { f(c.op_kex_algctx, provctx) };
         }
     }
-    if c.is_signature_op() && !c.op_sig_signature().is_null() {
+    if c.is_signature_op() && !c.op_sig_signature.is_null() {
         // SAFETY: `op_sig_signature` is live.
-        let f = unsafe { (*c.op_sig_signature()).settable_ctx_params };
+        let f = unsafe { (*c.op_sig_signature).settable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_sig_signature` is live, so its provider is readable.
             let provctx =
-                unsafe { ossl_provider_ctx(EVP_SIGNATURE_get0_provider(c.op_sig_signature())) };
+                unsafe { ossl_provider_ctx(EVP_SIGNATURE_get0_provider(c.op_sig_signature)) };
             // SAFETY: `f` is the provider's own callback and `op_sig_algctx` is its context.
             return unsafe { f(c.op_sig_algctx, provctx) };
         }
@@ -10048,18 +9988,18 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_set_params(
     // SAFETY: `ctx` is live.
     let c = unsafe { &*ctx };
 
-    if c.is_derive_op() && !c.op_kex_exchange().is_null() {
+    if c.is_derive_op() && !c.op_kex_exchange.is_null() {
         // SAFETY: `op_kex_exchange` is live.
-        let f = unsafe { (*c.op_kex_exchange()).set_ctx_params };
+        let f = unsafe { (*c.op_kex_exchange).set_ctx_params };
         if let Some(f) = f {
             // SAFETY: `f` is the provider's own callback, `op_kex_algctx` is its context and
             // `params` is the caller's terminated array.
             return unsafe { f(c.op_kex_algctx, params) };
         }
     }
-    if c.is_signature_op() && !c.op_sig_signature().is_null() {
+    if c.is_signature_op() && !c.op_sig_signature.is_null() {
         // SAFETY: `op_sig_signature` is live.
-        let f = unsafe { (*c.op_sig_signature()).set_ctx_params };
+        let f = unsafe { (*c.op_sig_signature).set_ctx_params };
         if let Some(f) = f {
             // SAFETY: as above.
             return unsafe { f(c.op_sig_algctx, params) };
@@ -10125,17 +10065,17 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_get_params(
     // SAFETY: `ctx` is live.
     let c = unsafe { &*ctx };
 
-    if c.is_derive_op() && !c.op_kex_exchange().is_null() {
+    if c.is_derive_op() && !c.op_kex_exchange.is_null() {
         // SAFETY: `op_kex_exchange` is live.
-        let f = unsafe { (*c.op_kex_exchange()).get_ctx_params };
+        let f = unsafe { (*c.op_kex_exchange).get_ctx_params };
         if let Some(f) = f {
             // SAFETY: `f` is the provider's own callback and `params` is the caller's array.
             return unsafe { f(c.op_kex_algctx, params) };
         }
     }
-    if c.is_signature_op() && !c.op_sig_signature().is_null() {
+    if c.is_signature_op() && !c.op_sig_signature.is_null() {
         // SAFETY: `op_sig_signature` is live.
-        let f = unsafe { (*c.op_sig_signature()).get_ctx_params };
+        let f = unsafe { (*c.op_sig_signature).get_ctx_params };
         if let Some(f) = f {
             // SAFETY: as above.
             return unsafe { f(c.op_sig_algctx, params) };
@@ -12351,7 +12291,7 @@ mod tests {
             // SAFETY: `ctx` is a live owned context and `obs` outlives every use below.
             unsafe {
                 (*ctx).operation = $op;
-                (*ctx).$method_field = method.cast::<core::ffi::c_void>();
+                (*ctx).$method_field = method.cast();
                 (*ctx).$algctx_field = std::ptr::addr_of!(obs).cast_mut().cast::<c_void>();
             }
 
@@ -12392,7 +12332,7 @@ mod tests {
     fn a_provider_signature_ctx(signature: *mut EvpSignature) -> EvpPkeyCtx {
         let mut ctx = a_hand_built_ctx();
         ctx.operation = EVP_PKEY_OP_SIGN;
-        ctx.set_op_sig_signature(signature);
+        ctx.op_sig_signature = signature;
         /* A non-NULL marker is all the state test reads; the fake callback ignores it. */
         ctx.op_sig_algctx = ptr::null_mut::<c_void>().wrapping_add(1);
         ctx

@@ -1278,7 +1278,7 @@ mod tests {
         unsafe {
             let cipher = custom_cipher(CUSTOM_IV | EVP_CIPH_FLAG_AEAD_CIPHER | GCM_MODE, 12);
             (*cipher).set_provider(core::ptr::NonNull::<OsslProvider>::dangling().as_ptr());
-            (*cipher).set_get_ctx_params(Some(report_tag_len));
+            (*cipher).get_ctx_params = Some(report_tag_len);
 
             let ec = new_ec();
             (*ec).cipher = cipher.cast();

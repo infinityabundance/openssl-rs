@@ -2875,6 +2875,11 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::EvpPkey,
 ) -> c_int = crate::evp::digest::EVP_DigestVerifyInit;
 
+// `EvpMdCtx` transitively names `BigNum` through `EvpPkeyCtx::rsa_pubexp`; `BigNum`'s magnitude
+// is a Rust `Vec`, so `improper_ctypes` treats the pointee as non-FFI-safe even though the C ABI
+// only ever sees opaque pointers. This is the same limitation documented on
+// `EVP_PKEY_get_bn_param` below.
+#[allow(improper_ctypes)]
 unsafe extern "C" {
     /// `int EVP_DigestSignInit(EVP_MD_CTX *ctx, EVP_PKEY_CTX **pctx, const EVP_MD *type,
     /// ENGINE *e, EVP_PKEY *pkey)`
@@ -3118,6 +3123,10 @@ const _: unsafe extern "C" fn(
     *mut crate::evp_leaf::Asn1Pctx,
 ) -> c_int = crate::evp::pkey::EVP_PKEY_print_public;
 
+// `EvpPkeyCtx::rsa_pubexp` names `BigNum`, whose magnitude is a Rust `Vec`; `improper_ctypes`
+// treats the pointee as non-FFI-safe even though the C ABI only sees opaque pointers. Same
+// rationale as `EVP_PKEY_get_bn_param` below.
+#[allow(improper_ctypes)]
 unsafe extern "C" {
     ///
     /// # Safety
@@ -3624,6 +3633,10 @@ const _: unsafe extern "C" fn(*const crate::evp_leaf::EvpPkey) -> *const crate::
 //
 // Key agreement, asymmetric ciphers, KEM and key generation. Every signature
 // names only `evp_leaf` handles plus `core::ffi` scalars.
+// `EvpPkeyCtx::rsa_pubexp` names `BigNum`, whose magnitude is a Rust `Vec`; `improper_ctypes`
+// treats the pointee as non-FFI-safe even though the C ABI only sees opaque pointers. Same
+// rationale as `EVP_PKEY_get_bn_param` above.
+#[allow(improper_ctypes)]
 unsafe extern "C" {
     /// `int EVP_PKEY_derive_init(EVP_PKEY_CTX *ctx)`.
     ///

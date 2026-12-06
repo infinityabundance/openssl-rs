@@ -70,9 +70,9 @@ pub(crate) const OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS: c_int = 0x80;
 pub type PemPasswordCb = unsafe extern "C" fn(*mut c_char, c_int, c_int, *mut c_void) -> c_int;
 
 // ---------------------------------------------------------------------------------------------
-// Provider-side function types that name no type outside this leaf. The ones whose
-// signature names `OsslParam` stay next to the dispatch code in `evp::cipher`; their
-// fields are the erased `*mut c_void` slots below.
+// Provider-side function types. Every one names only types defined in this leaf
+// (`OsslParam` is defined below), so they live here beside the structs whose fields
+// they type.
 // ---------------------------------------------------------------------------------------------
 
 /// `OSSL_FUNC_cipher_newctx_fn`.
@@ -117,6 +117,47 @@ pub(crate) type CipherLegacyAsn1Fn = unsafe extern "C" fn(*mut c_void, *mut c_vo
 pub(crate) type CipherLegacyCtrlFn =
     unsafe extern "C" fn(*mut c_void, c_int, c_int, *mut c_void) -> c_int;
 
+/// `OSSL_FUNC_cipher_encrypt_init_fn` / `_decrypt_init_fn`.
+pub(crate) type CipherInitFn = unsafe extern "C" fn(
+    *mut c_void,
+    *const u8,
+    usize,
+    *const u8,
+    usize,
+    *const OsslParam,
+) -> c_int;
+
+/// `OSSL_FUNC_cipher_get_params_fn` — no context, because the parameters are the *method's*.
+pub(crate) type CipherGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
+/// `OSSL_FUNC_cipher_get_ctx_params_fn`.
+pub(crate) type CipherGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_cipher_set_ctx_params_fn`.
+pub(crate) type CipherSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_cipher_gettable_params_fn` — takes the provider context, which is why
+/// `EVP_CIPHER_gettable_params` reaches for `ossl_provider_ctx`.
+pub(crate) type CipherGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_cipher_gettable_ctx_params_fn`.
+pub(crate) type CipherGettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_cipher_settable_ctx_params_fn`.
+pub(crate) type CipherSettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_cipher_pipeline_encrypt_init_fn` / `_pipeline_decrypt_init_fn`. The two differ
+/// only in name; the authority's dispatch walk sets two separate fields from them.
+pub(crate) type CipherPipelineInitFn = unsafe extern "C" fn(
+    *mut c_void,
+    *const u8,
+    usize,
+    usize,
+    *mut *const u8,
+    usize,
+    *const OsslParam,
+) -> c_int;
+
+/// `OSSL_FUNC_cipher_encrypt_skey_init_fn` / `_decrypt_skey_init_fn`.
+pub(crate) type CipherSkeyInitFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *const u8, usize, *const OsslParam) -> c_int;
+
 /// `struct evp_cipher_st` — `EVP_CIPHER`, from `include/crypto/evp.h`.
 ///
 /// The authority's field order, with the same boundary `EvpMd` has: everything above `name_id` is
@@ -134,8 +175,8 @@ pub(crate) type CipherLegacyCtrlFn =
 /// and the authority keeps `evp_cipher_st` in `include/crypto/evp.h`, which is not installed.
 /// Every field is `pub(crate)`, so nothing outside this crate can name or reach one.
 ///
-/// Fields typed `*mut c_void` are the erased cross-links: `prov` (an `OsslProvider *`), and the
-/// callbacks whose signature names `OsslParam`. The typed accessors live in `evp::cipher`.
+/// Fields typed `*mut c_void` are the erased cross-links: `prov` (an `OsslProvider *`). The
+/// provider callbacks name only leaf types and keep their typed `Option<...>` fields.
 #[repr(C)]
 pub struct EvpCipher {
     /// `int nid` — the legacy NID, or `NID_undef` for a provider method whose names match no
@@ -180,20 +221,20 @@ pub struct EvpCipher {
     pub(crate) refcnt: AtomicI32,
     /// `OSSL_FUNC_cipher_newctx_fn *newctx`.
     pub(crate) newctx: Option<CipherNewCtxFn>,
-    /// `OSSL_FUNC_cipher_encrypt_init_fn *einit` — erased; see `EvpCipher::einit`.
-    pub(crate) einit: *mut c_void,
-    /// `OSSL_FUNC_cipher_decrypt_init_fn *dinit` — erased; see `EvpCipher::dinit`.
-    pub(crate) dinit: *mut c_void,
+    /// `OSSL_FUNC_cipher_encrypt_init_fn *einit`.
+    pub(crate) einit: Option<CipherInitFn>,
+    /// `OSSL_FUNC_cipher_decrypt_init_fn *dinit`.
+    pub(crate) dinit: Option<CipherInitFn>,
     /// `OSSL_FUNC_cipher_update_fn *cupdate`.
     pub(crate) cupdate: Option<CipherUpdateFn>,
     /// `OSSL_FUNC_cipher_final_fn *cfinal`.
     pub(crate) cfinal: Option<CipherFinalFn>,
     /// `OSSL_FUNC_cipher_cipher_fn *ccipher`.
     pub(crate) ccipher: Option<CipherCipherFn>,
-    /// `OSSL_FUNC_cipher_pipeline_encrypt_init_fn *p_einit` — erased; see `EvpCipher::p_einit`.
-    pub(crate) p_einit: *mut c_void,
-    /// `OSSL_FUNC_cipher_pipeline_decrypt_init_fn *p_dinit` — erased; see `EvpCipher::p_dinit`.
-    pub(crate) p_dinit: *mut c_void,
+    /// `OSSL_FUNC_cipher_pipeline_encrypt_init_fn *p_einit`.
+    pub(crate) p_einit: Option<CipherPipelineInitFn>,
+    /// `OSSL_FUNC_cipher_pipeline_decrypt_init_fn *p_dinit`.
+    pub(crate) p_dinit: Option<CipherPipelineInitFn>,
     /// `OSSL_FUNC_cipher_pipeline_update_fn *p_cupdate`.
     pub(crate) p_cupdate: Option<CipherPipelineUpdateFn>,
     /// `OSSL_FUNC_cipher_pipeline_final_fn *p_cfinal`.
@@ -202,22 +243,22 @@ pub struct EvpCipher {
     pub(crate) freectx: Option<CipherFreeCtxFn>,
     /// `OSSL_FUNC_cipher_dupctx_fn *dupctx`.
     pub(crate) dupctx: Option<CipherDupCtxFn>,
-    /// `OSSL_FUNC_cipher_get_params_fn *get_params` — erased; see `EvpCipher::get_params`.
-    pub(crate) get_params: *mut c_void,
-    /// `OSSL_FUNC_cipher_get_ctx_params_fn *get_ctx_params` — erased.
-    pub(crate) get_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_cipher_set_ctx_params_fn *set_ctx_params` — erased.
-    pub(crate) set_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_cipher_gettable_params_fn *gettable_params` — erased.
-    pub(crate) gettable_params: *mut c_void,
-    /// `OSSL_FUNC_cipher_gettable_ctx_params_fn *gettable_ctx_params` — erased.
-    pub(crate) gettable_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_cipher_settable_ctx_params_fn *settable_ctx_params` — erased.
-    pub(crate) settable_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_cipher_encrypt_skey_init_fn *einit_skey` — erased.
-    pub(crate) einit_skey: *mut c_void,
-    /// `OSSL_FUNC_cipher_decrypt_skey_init_fn *dinit_skey` — erased.
-    pub(crate) dinit_skey: *mut c_void,
+    /// `OSSL_FUNC_cipher_get_params_fn *get_params`.
+    pub(crate) get_params: Option<CipherGetParamsFn>,
+    /// `OSSL_FUNC_cipher_get_ctx_params_fn *get_ctx_params`.
+    pub(crate) get_ctx_params: Option<CipherGetCtxParamsFn>,
+    /// `OSSL_FUNC_cipher_set_ctx_params_fn *set_ctx_params`.
+    pub(crate) set_ctx_params: Option<CipherSetCtxParamsFn>,
+    /// `OSSL_FUNC_cipher_gettable_params_fn *gettable_params`.
+    pub(crate) gettable_params: Option<CipherGettableParamsFn>,
+    /// `OSSL_FUNC_cipher_gettable_ctx_params_fn *gettable_ctx_params`.
+    pub(crate) gettable_ctx_params: Option<CipherGettableCtxParamsFn>,
+    /// `OSSL_FUNC_cipher_settable_ctx_params_fn *settable_ctx_params`.
+    pub(crate) settable_ctx_params: Option<CipherSettableCtxParamsFn>,
+    /// `OSSL_FUNC_cipher_encrypt_skey_init_fn *einit_skey`.
+    pub(crate) einit_skey: Option<CipherSkeyInitFn>,
+    /// `OSSL_FUNC_cipher_decrypt_skey_init_fn *dinit_skey`.
+    pub(crate) dinit_skey: Option<CipherSkeyInitFn>,
 }
 
 /// `struct evp_cipher_ctx_st` — `EVP_CIPHER_CTX`, from `crypto/evp/evp_local.h`.
@@ -232,12 +273,10 @@ pub struct EvpCipher {
 /// be at least as visible, and the authority keeps this struct in a non-installed header. Every
 /// field is `pub(crate)`.
 ///
-/// `cipher` and `fetched_cipher` are erased to `void *`; the typed accessors live in
-/// `evp::cipher_ctx`.
 #[repr(C)]
 pub struct EvpCipherCtx {
-    /// `const EVP_CIPHER *cipher` — erased; borrowed, the reference is held by `fetched_cipher`.
-    pub(crate) cipher: *const c_void,
+    /// `const EVP_CIPHER *cipher` — borrowed, the reference is held by `fetched_cipher`.
+    pub(crate) cipher: *const EvpCipher,
     /// `ENGINE *engine` — **always NULL** here; ENGINE is Phase 13's.
     pub(crate) engine: *mut c_void,
     /// `int encrypt` — 1 while encrypting, 0 while decrypting.
@@ -286,14 +325,13 @@ pub struct EvpCipherCtx {
     pub(crate) numpipes: usize,
     /// `void *algctx` — the provider's own context, from `newctx`.
     pub(crate) algctx: *mut c_void,
-    /// `EVP_CIPHER *fetched_cipher` — erased; owned, and `cipher` borrows it.
-    pub(crate) fetched_cipher: *mut c_void,
+    /// `EVP_CIPHER *fetched_cipher` — owned, and `cipher` borrows it.
+    pub(crate) fetched_cipher: *mut EvpCipher,
 }
 
 // ---------------------------------------------------------------------------------------------
-// Digest (`EVP_MD`, `EVP_MD_CTX`). The legacy callback types are leaf-clean because they name
-// only `EvpMdCtx`; the provider ones that mention `OsslParam` stay in `evp::digest` and their
-// fields are the erased `*mut c_void` slots below.
+// Digest (`EVP_MD`, `EVP_MD_CTX`). Every callback type names only leaf types and lives
+// here; `OsslParam` is defined below in this leaf.
 // ---------------------------------------------------------------------------------------------
 
 /// `int (*init)(EVP_MD_CTX *)`.
@@ -338,6 +376,24 @@ pub(crate) type DigestDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_voi
 /// `OSSL_FUNC_digest_copyctx_fn` — `void (*)(void *outctx, void *inctx)`.
 pub(crate) type DigestCopyCtxFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
 
+/// `OSSL_FUNC_digest_init_fn` — `int (*)(void *dctx, const OsslParam params[])`.
+pub(crate) type DigestInitFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_digest_get_params_fn` — `int (*)(OsslParam params[])`.
+pub(crate) type DigestGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
+/// `OSSL_FUNC_digest_set_ctx_params_fn` — `int (*)(void *vctx, const OsslParam params[])`.
+pub(crate) type DigestSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
+/// `OSSL_FUNC_digest_get_ctx_params_fn` — `int (*)(void *vctx, OsslParam params[])`.
+pub(crate) type DigestGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
+/// `OSSL_FUNC_digest_gettable_params_fn` — `const OsslParam *(*)(void *provctx)`.
+pub(crate) type DigestGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_digest_settable_ctx_params_fn` — `const OsslParam *(*)(void *dctx,
+/// void *provctx)`.
+pub(crate) type DigestSettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+/// `OSSL_FUNC_digest_gettable_ctx_params_fn` — the same signature.
+pub(crate) type DigestGettableCtxParamsFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+
 /// `struct evp_md_st` — `EVP_MD`, from `include/crypto/evp.h`.
 ///
 /// Field order is the authority's: everything above `name_id` is the legacy method and
@@ -347,10 +403,8 @@ pub(crate) type DigestCopyCtxFn = unsafe extern "C" fn(*mut c_void, *mut c_void)
 /// its siblings are exported and the authority keeps this struct in a non-installed header.
 /// Every field is `pub(crate)`, so nothing outside this crate can name or reach one.
 ///
-/// Fields typed `*mut c_void` are the erased cross-links: `prov` (an `OsslProvider *`) and the
-/// provider callbacks whose signature names `OsslParam` (`dinit`, `get_params`,
-/// `set_ctx_params`, `get_ctx_params`, `gettable_params`, `settable_ctx_params`,
-/// `gettable_ctx_params`). The typed accessors live in `evp::digest`.
+/// Fields typed `*mut c_void` are the erased cross-link `prov` (an `OsslProvider *`).
+/// The provider callbacks name only leaf types and keep their typed fields.
 #[repr(C)]
 pub struct EvpMd {
     /// `int type` — the legacy NID, or `NID_undef`.
@@ -391,8 +445,8 @@ pub struct EvpMd {
     pub(crate) refcnt: AtomicI32,
     /// `OSSL_FUNC_digest_newctx_fn *newctx`.
     pub(crate) newctx: Option<DigestNewCtxFn>,
-    /// `OSSL_FUNC_digest_init_fn *dinit` — erased; see `EvpMd::dinit`.
-    pub(crate) dinit: *mut c_void,
+    /// `OSSL_FUNC_digest_init_fn *dinit`.
+    pub(crate) dinit: Option<DigestInitFn>,
     /// `OSSL_FUNC_digest_update_fn *dupdate`.
     pub(crate) dupdate: Option<DigestUpdateFn>,
     /// `OSSL_FUNC_digest_final_fn *dfinal`.
@@ -407,18 +461,18 @@ pub struct EvpMd {
     pub(crate) copyctx: Option<DigestCopyCtxFn>,
     /// `OSSL_FUNC_digest_dupctx_fn *dupctx`.
     pub(crate) dupctx: Option<DigestDupCtxFn>,
-    /// `OSSL_FUNC_digest_get_params_fn *get_params` — erased; see `EvpMd::get_params`.
-    pub(crate) get_params: *mut c_void,
-    /// `OSSL_FUNC_digest_set_ctx_params_fn *set_ctx_params` — erased.
-    pub(crate) set_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_digest_get_ctx_params_fn *get_ctx_params` — erased.
-    pub(crate) get_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_digest_gettable_params_fn *gettable_params` — erased.
-    pub(crate) gettable_params: *mut c_void,
-    /// `OSSL_FUNC_digest_settable_ctx_params_fn *settable_ctx_params` — erased.
-    pub(crate) settable_ctx_params: *mut c_void,
-    /// `OSSL_FUNC_digest_gettable_ctx_params_fn *gettable_ctx_params` — erased.
-    pub(crate) gettable_ctx_params: *mut c_void,
+    /// `OSSL_FUNC_digest_get_params_fn *get_params`.
+    pub(crate) get_params: Option<DigestGetParamsFn>,
+    /// `OSSL_FUNC_digest_set_ctx_params_fn *set_ctx_params`.
+    pub(crate) set_ctx_params: Option<DigestSetCtxParamsFn>,
+    /// `OSSL_FUNC_digest_get_ctx_params_fn *get_ctx_params`.
+    pub(crate) get_ctx_params: Option<DigestGetCtxParamsFn>,
+    /// `OSSL_FUNC_digest_gettable_params_fn *gettable_params`.
+    pub(crate) gettable_params: Option<DigestGettableParamsFn>,
+    /// `OSSL_FUNC_digest_settable_ctx_params_fn *settable_ctx_params`.
+    pub(crate) settable_ctx_params: Option<DigestSettableCtxParamsFn>,
+    /// `OSSL_FUNC_digest_gettable_ctx_params_fn *gettable_ctx_params`.
+    pub(crate) gettable_ctx_params: Option<DigestGettableCtxParamsFn>,
 }
 
 /// `struct evp_md_ctx_st` — `EVP_MD_CTX`, from `crypto/evp/evp_local.h`.
@@ -428,7 +482,6 @@ pub struct EvpMd {
 /// interface. **`pub` for the reason every internal type in an exported signature is**:
 /// `EVP_MD_CTX_new` returns one and twenty siblings take one. Every field is `pub(crate)`.
 ///
-/// `pctx` is erased to `void *`; the typed accessor lives in `evp::digest`.
 #[repr(C)]
 pub struct EvpMdCtx {
     /// `const EVP_MD *reqdigest` — `EVP_MD_CTX_get0_md` answers this.
@@ -441,8 +494,9 @@ pub struct EvpMdCtx {
     pub(crate) flags: c_ulong,
     /// `void *md_data` — the legacy half's block, `digest->ctx_size` bytes.
     pub(crate) md_data: *mut c_void,
-    /// `EVP_PKEY_CTX *pctx` — erased; see `EvpMdCtx::pctx`.
-    pub(crate) pctx: *mut c_void,
+    /// `EVP_PKEY_CTX *pctx` — owned, or claimed by the caller with
+    /// `EVP_MD_CTX_FLAG_KEEP_PKEY_CTX`.
+    pub(crate) pctx: *mut EvpPkeyCtx,
     /// `int (*update)(EVP_MD_CTX *, const void *, size_t)` — copied from the method.
     pub(crate) update: Option<MdLegacyUpdateFn>,
     /// `void *algctx` — the provider half's opaque context, from `newctx`.
@@ -452,10 +506,11 @@ pub struct EvpMdCtx {
 }
 
 // ---------------------------------------------------------------------------------------------
-// `EVP_PKEY` and `EVP_PKEY_CTX`. The cross-links to non-leaf crypto structs (`Engine`,
-// `EvpKeyMgmt`, `EvpPkeyAsn1Method`, `BigNum`, `EvpKeyExch`, `EvpSignature`, `EvpAsymCipher`,
-// `EvpKem`, `EvpPkeyMethod`) are erased to `*mut c_void` / `*const c_void`; the typed accessors
-// live in `evp::pkey` and `evp::pkey_ctx`. Every erased field was already a pointer, so size,
+// `EVP_PKEY` and `EVP_PKEY_CTX`. The cross-links to non-leaf crypto structs (`EvpKeyMgmt`,
+// `EvpPkeyAsn1Method`, `EvpAsymCipher`, `EvpKem`, `EvpPkeyMethod`) are erased to
+// `*mut c_void` / `*const c_void`; the typed accessors live in `evp::pkey` and
+// `evp::pkey_ctx`. `Engine`, `BigNum`, `EvpKeyExch` and `EvpSignature` are leaf types, so the
+// fields that name them stay typed. Every erased field was already a pointer, so size,
 // alignment and offsets are unchanged.
 // ---------------------------------------------------------------------------------------------
 
@@ -474,8 +529,9 @@ pub struct EvpPkeyCache {
 
 /// `struct evp_pkey_st` — `EVP_PKEY`, legacy block and provider block.
 ///
-/// Cross-links are erased; typed accessors in `evp::pkey` carry the contracts. `pkey` and
-/// `legacy_cache_pkey` are the authority's union spelled as its `.ptr` member and stay untyped.
+/// `ameth` and `keymgmt` are erased cross-links with typed accessors in `evp::pkey`; `engine` and
+/// `pmeth_engine` name the leaf `Engine`. `pkey` and `legacy_cache_pkey` are the authority's union
+/// spelled as its `.ptr` member and stay untyped.
 #[repr(C)]
 pub struct EvpPkey {
     /// `int type` — legacy NID, `EVP_PKEY_KEYMGMT`, or `EVP_PKEY_NONE`.
@@ -484,10 +540,10 @@ pub struct EvpPkey {
     pub(crate) save_type: c_int,
     /// `const EVP_PKEY_ASN1_METHOD *ameth` — erased; see `EvpPkey::ameth`.
     pub(crate) ameth: *mut c_void,
-    /// `ENGINE *engine` — erased; Phase 13's object, written by nothing here.
-    pub(crate) engine: *mut c_void,
-    /// `ENGINE *pmeth_engine` — erased; Phase 13's.
-    pub(crate) pmeth_engine: *mut c_void,
+    /// `ENGINE *engine` — Phase 13's object, written by nothing here.
+    pub(crate) engine: *mut Engine,
+    /// `ENGINE *pmeth_engine` — Phase 13's.
+    pub(crate) pmeth_engine: *mut Engine,
     /// `union legacy_pkey_st pkey` — the origin legacy key, `.ptr` spelling.
     pub(crate) pkey: *mut c_void,
     /// `union legacy_pkey_st legacy_cache_pkey` — the non-origin legacy key.
@@ -536,8 +592,9 @@ pub(crate) type EvpPkeyGenCb = unsafe extern "C" fn(*mut EvpPkeyCtx) -> c_int;
 
 /// `struct evp_pkey_ctx_st` — `EVP_PKEY_CTX`, with the `op` union flattened.
 ///
-/// Cross-links are erased; typed accessors in `evp::pkey_ctx` carry the contracts. `pkey` and
-/// `peerkey` stay typed because `EvpPkey` is in this leaf.
+/// `keymgmt`, `op_ciph_cipher` and `op_encap_kem` are erased cross-links with typed accessors in
+/// `evp::pkey_ctx`; `op_kex_exchange`, `op_sig_signature`, `engine`, `rsa_pubexp` and `pmeth`
+/// name leaf types and stay typed, as do `pkey` and `peerkey` because `EvpPkey` is in this leaf.
 #[repr(C)]
 pub struct EvpPkeyCtx {
     /// `int operation`.
@@ -552,12 +609,12 @@ pub struct EvpPkeyCtx {
     pub(crate) keymgmt: *mut c_void,
     /// `op.keymgmt.genctx`.
     pub(crate) op_keymgmt_genctx: *mut c_void,
-    /// `op.kex.exchange` — erased; see `EvpPkeyCtx::op_kex_exchange`.
-    pub(crate) op_kex_exchange: *mut c_void,
+    /// `op.kex.exchange` — the key-exchange method this operation references.
+    pub(crate) op_kex_exchange: *mut EvpKeyExch,
     /// `op.kex.algctx`.
     pub(crate) op_kex_algctx: *mut c_void,
-    /// `op.sig.signature` — erased; see `EvpPkeyCtx::op_sig_signature`.
-    pub(crate) op_sig_signature: *mut c_void,
+    /// `op.sig.signature` — the signature method this operation references.
+    pub(crate) op_sig_signature: *mut EvpSignature,
     /// `op.sig.algctx`.
     pub(crate) op_sig_algctx: *mut c_void,
     /// `op.ciph.cipher` — erased; see `EvpPkeyCtx::op_ciph_cipher`.
@@ -582,9 +639,9 @@ pub struct EvpPkeyCtx {
     pub(crate) legacy_keytype: c_int,
     /// `const EVP_PKEY_METHOD *pmeth` — erased; see `EvpPkeyCtx::pmeth`.
     pub(crate) pmeth: *const c_void,
-    /// `ENGINE *engine` — erased; Phase 13's.
+    /// `ENGINE *engine` — Phase 13's.
     #[allow(dead_code)]
-    pub(crate) engine: *mut c_void,
+    pub(crate) engine: *mut Engine,
     /// `EVP_PKEY *pkey` — holding a reference, or NULL.
     pub(crate) pkey: *mut EvpPkey,
     /// `EVP_PKEY *peerkey` — holding a reference, or NULL.
@@ -593,8 +650,8 @@ pub struct EvpPkeyCtx {
     pub(crate) data: *mut c_void,
     /// `unsigned int flag_call_digest_custom : 1` — projected as four-byte storage.
     pub(crate) flag_call_digest_custom: c_int,
-    /// `BIGNUM *rsa_pubexp` — erased; see `EvpPkeyCtx::rsa_pubexp`.
-    pub(crate) rsa_pubexp: *mut c_void,
+    /// `BIGNUM *rsa_pubexp` — owned, from `EVP_PKEY_CTX_set_rsa_keygen_pubexp`.
+    pub(crate) rsa_pubexp: *mut BigNum,
 }
 
 // ---------------------------------------------------------------------------------------------

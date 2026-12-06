@@ -191,64 +191,25 @@ pub(crate) const OSSL_FUNC_CIPHER_ENCRYPT_SKEY_INIT: c_int = 19;
 pub(crate) const OSSL_FUNC_CIPHER_DECRYPT_SKEY_INIT: c_int = 20;
 
 // ---------------------------------------------------------------------------------------------
-// Function types: those that name only `core` types live in `evp_leaf` beside the structs;
-// those whose signatures mention `OsslParam` stay here, next to the dispatch code.
+// Function types: every one names only types defined in `evp_leaf`, so they are defined there
+// beside the structs whose fields they type; this module re-exports them.
 // ---------------------------------------------------------------------------------------------
 
 pub(crate) use crate::evp_leaf::{
-    CipherCipherFn, CipherDupCtxFn, CipherFinalFn, CipherFreeCtxFn, CipherLegacyAsn1Fn,
-    CipherLegacyCleanupFn, CipherLegacyCtrlFn, CipherLegacyDoFn, CipherLegacyInitFn,
-    CipherNewCtxFn, CipherPipelineFinalFn, CipherPipelineUpdateFn, CipherUpdateFn,
+    CipherCipherFn, CipherDupCtxFn, CipherFinalFn, CipherFreeCtxFn, CipherGetCtxParamsFn,
+    CipherGetParamsFn, CipherGettableCtxParamsFn, CipherGettableParamsFn, CipherInitFn,
+    CipherLegacyAsn1Fn, CipherLegacyCleanupFn, CipherLegacyCtrlFn, CipherLegacyDoFn,
+    CipherLegacyInitFn, CipherNewCtxFn, CipherPipelineFinalFn, CipherPipelineInitFn,
+    CipherPipelineUpdateFn, CipherSetCtxParamsFn, CipherSettableCtxParamsFn, CipherSkeyInitFn,
+    CipherUpdateFn,
 };
-
-/// `OSSL_FUNC_cipher_encrypt_init_fn` / `_decrypt_init_fn`.
-pub(crate) type CipherInitFn = unsafe extern "C" fn(
-    *mut c_void,
-    *const u8,
-    usize,
-    *const u8,
-    usize,
-    *const OsslParam,
-) -> c_int;
-
-/// `OSSL_FUNC_cipher_get_params_fn` — no context, because the parameters are the *method's*.
-pub(crate) type CipherGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
-/// `OSSL_FUNC_cipher_get_ctx_params_fn`.
-pub(crate) type CipherGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_cipher_set_ctx_params_fn`.
-pub(crate) type CipherSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_cipher_gettable_params_fn` — takes the provider context, which is why
-/// `EVP_CIPHER_gettable_params` reaches for `ossl_provider_ctx`.
-pub(crate) type CipherGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_cipher_gettable_ctx_params_fn`.
-pub(crate) type CipherGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_cipher_settable_ctx_params_fn`.
-pub(crate) type CipherSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_cipher_pipeline_encrypt_init_fn` / `_pipeline_decrypt_init_fn`. The two differ
-/// only in name; the authority's dispatch walk sets two separate fields from them.
-pub(crate) type CipherPipelineInitFn = unsafe extern "C" fn(
-    *mut c_void,
-    *const u8,
-    usize,
-    usize,
-    *mut *const u8,
-    usize,
-    *const OsslParam,
-) -> c_int;
-
-/// `OSSL_FUNC_cipher_encrypt_skey_init_fn` / `_decrypt_skey_init_fn`.
-pub(crate) type CipherSkeyInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const u8, usize, *const OsslParam) -> c_int;
 
 /// `struct evp_cipher_st` — see [`crate::evp_leaf::EvpCipher`].
 pub use crate::evp_leaf::EvpCipher;
 
-/// Typed accessors for the fields `EvpCipher` stores as `void *`.
+/// Typed accessors for the field `EvpCipher` stores as `void *`: `prov`.
 ///
-/// Each erased field is pointer-width (see `evp_leaf`'s ABI note), so these casts preserve the
-/// `#[repr(C)]` layout the exported signatures rely on.
+/// The provider callbacks keep their typed `Option<...>` fields in `evp_leaf`.
 impl EvpCipher {
     /// # Contract
     /// `prov` is NULL or a live `OsslProvider` whose reference `evp_cipher_from_algorithm` took;
@@ -261,196 +222,6 @@ impl EvpCipher {
     /// The same as [`Self::provider`]: NULL or a live referenced provider.
     pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
         self.prov = provider.cast::<c_void>();
-    }
-
-    /// # Contract
-    /// `einit` is NULL or the provider's own `OSSL_FUNC_CIPHER_ENCRYPT_INIT` entry, written only
-    /// by `evp_cipher_from_algorithm` through `entry_function::<CipherInitFn>`.
-    pub(crate) fn einit(&self) -> Option<CipherInitFn> {
-        // SAFETY: the slot is written only from `entry_function::<CipherInitFn>` or left NULL; a
-        // function pointer and `*mut c_void` are pointer-sized, and NULL is `None`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherInitFn>>(self.einit) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::einit`].
-    pub(crate) fn set_einit(&mut self, f: Option<CipherInitFn>) {
-        self.einit = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `dinit` is NULL or the provider's own `OSSL_FUNC_CIPHER_DECRYPT_INIT` entry, written only
-    /// by `evp_cipher_from_algorithm` through `entry_function::<CipherInitFn>`.
-    pub(crate) fn dinit(&self) -> Option<CipherInitFn> {
-        // SAFETY: see `einit`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherInitFn>>(self.dinit) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::dinit`].
-    pub(crate) fn set_dinit(&mut self, f: Option<CipherInitFn>) {
-        self.dinit = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `p_einit` is NULL or the provider's own `OSSL_FUNC_CIPHER_PIPELINE_ENCRYPT_INIT` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherPipelineInitFn>`.
-    pub(crate) fn p_einit(&self) -> Option<CipherPipelineInitFn> {
-        // SAFETY: the slot is written only from `entry_function::<CipherPipelineInitFn>` or left
-        // NULL; a function pointer and `*mut c_void` are pointer-sized, and NULL is `None`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherPipelineInitFn>>(self.p_einit) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::p_einit`].
-    pub(crate) fn set_p_einit(&mut self, f: Option<CipherPipelineInitFn>) {
-        self.p_einit = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `p_dinit` is NULL or the provider's own `OSSL_FUNC_CIPHER_PIPELINE_DECRYPT_INIT` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherPipelineInitFn>`.
-    pub(crate) fn p_dinit(&self) -> Option<CipherPipelineInitFn> {
-        // SAFETY: see `p_einit`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherPipelineInitFn>>(self.p_dinit) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::p_dinit`].
-    pub(crate) fn set_p_dinit(&mut self, f: Option<CipherPipelineInitFn>) {
-        self.p_dinit = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `einit_skey` is NULL or the provider's own `OSSL_FUNC_CIPHER_ENCRYPT_SKEY_INIT` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherSkeyInitFn>`.
-    pub(crate) fn einit_skey(&self) -> Option<CipherSkeyInitFn> {
-        // SAFETY: the slot is written only from `entry_function::<CipherSkeyInitFn>` or left NULL;
-        // a function pointer and `*mut c_void` are pointer-sized, and NULL is `None`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherSkeyInitFn>>(self.einit_skey) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::einit_skey`].
-    pub(crate) fn set_einit_skey(&mut self, f: Option<CipherSkeyInitFn>) {
-        self.einit_skey = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `dinit_skey` is NULL or the provider's own `OSSL_FUNC_CIPHER_DECRYPT_SKEY_INIT` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherSkeyInitFn>`.
-    pub(crate) fn dinit_skey(&self) -> Option<CipherSkeyInitFn> {
-        // SAFETY: see `einit_skey`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherSkeyInitFn>>(self.dinit_skey) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::dinit_skey`].
-    pub(crate) fn set_dinit_skey(&mut self, f: Option<CipherSkeyInitFn>) {
-        self.dinit_skey = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `get_params` is NULL or the provider's own `OSSL_FUNC_CIPHER_GET_PARAMS` entry, written
-    /// only by `evp_cipher_from_algorithm` through `entry_function::<CipherGetParamsFn>`.
-    pub(crate) fn get_params(&self) -> Option<CipherGetParamsFn> {
-        // SAFETY: the slot is written only from `entry_function::<CipherGetParamsFn>` or left NULL;
-        // a function pointer and `*mut c_void` are pointer-sized, and NULL is `None`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<CipherGetParamsFn>>(self.get_params) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::get_params`].
-    pub(crate) fn set_get_params(&mut self, f: Option<CipherGetParamsFn>) {
-        self.get_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `get_ctx_params` is NULL or the provider's own `OSSL_FUNC_CIPHER_GET_CTX_PARAMS` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherGetCtxParamsFn>`.
-    pub(crate) fn get_ctx_params(&self) -> Option<CipherGetCtxParamsFn> {
-        // SAFETY: see `get_params`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<CipherGetCtxParamsFn>>(self.get_ctx_params)
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::get_ctx_params`].
-    pub(crate) fn set_get_ctx_params(&mut self, f: Option<CipherGetCtxParamsFn>) {
-        self.get_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `set_ctx_params` is NULL or the provider's own `OSSL_FUNC_CIPHER_SET_CTX_PARAMS` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherSetCtxParamsFn>`.
-    pub(crate) fn set_ctx_params(&self) -> Option<CipherSetCtxParamsFn> {
-        // SAFETY: see `get_params`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<CipherSetCtxParamsFn>>(self.set_ctx_params)
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::set_ctx_params`].
-    pub(crate) fn set_set_ctx_params(&mut self, f: Option<CipherSetCtxParamsFn>) {
-        self.set_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `gettable_params` is NULL or the provider's own `OSSL_FUNC_CIPHER_GETTABLE_PARAMS` entry,
-    /// written only by `evp_cipher_from_algorithm` through `entry_function::<CipherGettableParamsFn>`.
-    pub(crate) fn gettable_params(&self) -> Option<CipherGettableParamsFn> {
-        // SAFETY: see `get_params`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<CipherGettableParamsFn>>(
-                self.gettable_params,
-            )
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::gettable_params`].
-    pub(crate) fn set_gettable_params(&mut self, f: Option<CipherGettableParamsFn>) {
-        self.gettable_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `gettable_ctx_params` is NULL or the provider's own
-    /// `OSSL_FUNC_CIPHER_GETTABLE_CTX_PARAMS` entry, written only by `evp_cipher_from_algorithm`
-    /// through `entry_function::<CipherGettableCtxParamsFn>`.
-    pub(crate) fn gettable_ctx_params(&self) -> Option<CipherGettableCtxParamsFn> {
-        // SAFETY: see `get_params`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<CipherGettableCtxParamsFn>>(
-                self.gettable_ctx_params,
-            )
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::gettable_ctx_params`].
-    pub(crate) fn set_gettable_ctx_params(&mut self, f: Option<CipherGettableCtxParamsFn>) {
-        self.gettable_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `settable_ctx_params` is NULL or the provider's own
-    /// `OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS` entry, written only by `evp_cipher_from_algorithm`
-    /// through `entry_function::<CipherSettableCtxParamsFn>`.
-    pub(crate) fn settable_ctx_params(&self) -> Option<CipherSettableCtxParamsFn> {
-        // SAFETY: see `get_params`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<CipherSettableCtxParamsFn>>(
-                self.settable_ctx_params,
-            )
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::settable_ctx_params`].
-    pub(crate) fn set_settable_ctx_params(&mut self, f: Option<CipherSettableCtxParamsFn>) {
-        self.settable_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
     }
 }
 
@@ -565,7 +336,7 @@ pub(crate) unsafe fn evp_do_ciph_getparams(
         return 0;
     }
     // SAFETY: `cipher` is live per the contract.
-    let (prov, get_params) = unsafe { ((*cipher).provider(), (*cipher).get_params()) };
+    let (prov, get_params) = unsafe { ((*cipher).provider(), (*cipher).get_params) };
     if prov.is_null() {
         return EVP_CTRL_RET_UNSUPPORTED;
     }
@@ -602,7 +373,7 @@ pub(crate) unsafe fn evp_do_ciph_ctx_getparams(
         return 0;
     }
     // SAFETY: `cipher` is live per the contract.
-    let (prov, get_ctx_params) = unsafe { ((*cipher).provider(), (*cipher).get_ctx_params()) };
+    let (prov, get_ctx_params) = unsafe { ((*cipher).provider(), (*cipher).get_ctx_params) };
     if prov.is_null() {
         return EVP_CTRL_RET_UNSUPPORTED;
     }
@@ -636,7 +407,7 @@ pub(crate) unsafe fn evp_do_ciph_ctx_setparams(
         return 0;
     }
     // SAFETY: `cipher` is live per the contract.
-    let (prov, set_ctx_params) = unsafe { ((*cipher).provider(), (*cipher).set_ctx_params()) };
+    let (prov, set_ctx_params) = unsafe { ((*cipher).provider(), (*cipher).set_ctx_params) };
     if prov.is_null() {
         return EVP_CTRL_RET_UNSUPPORTED;
     }
@@ -822,20 +593,20 @@ unsafe extern "C" fn evp_cipher_from_algorithm(
                     (*cipher).newctx = entry_function::<CipherNewCtxFn>(fns);
                     fnctxcnt += 1;
                 }
-                OSSL_FUNC_CIPHER_ENCRYPT_INIT if (*cipher).einit().is_none() => {
-                    (*cipher).set_einit(entry_function::<CipherInitFn>(fns));
+                OSSL_FUNC_CIPHER_ENCRYPT_INIT if (*cipher).einit.is_none() => {
+                    (*cipher).einit = entry_function::<CipherInitFn>(fns);
                     encinit = 1;
                 }
-                OSSL_FUNC_CIPHER_DECRYPT_INIT if (*cipher).dinit().is_none() => {
-                    (*cipher).set_dinit(entry_function::<CipherInitFn>(fns));
+                OSSL_FUNC_CIPHER_DECRYPT_INIT if (*cipher).dinit.is_none() => {
+                    (*cipher).dinit = entry_function::<CipherInitFn>(fns);
                     decinit = 1;
                 }
-                OSSL_FUNC_CIPHER_ENCRYPT_SKEY_INIT if (*cipher).einit_skey().is_none() => {
-                    (*cipher).set_einit_skey(entry_function::<CipherSkeyInitFn>(fns));
+                OSSL_FUNC_CIPHER_ENCRYPT_SKEY_INIT if (*cipher).einit_skey.is_none() => {
+                    (*cipher).einit_skey = entry_function::<CipherSkeyInitFn>(fns);
                     encinit = 1;
                 }
-                OSSL_FUNC_CIPHER_DECRYPT_SKEY_INIT if (*cipher).dinit_skey().is_none() => {
-                    (*cipher).set_dinit_skey(entry_function::<CipherSkeyInitFn>(fns));
+                OSSL_FUNC_CIPHER_DECRYPT_SKEY_INIT if (*cipher).dinit_skey.is_none() => {
+                    (*cipher).dinit_skey = entry_function::<CipherSkeyInitFn>(fns);
                     decinit = 1;
                 }
                 OSSL_FUNC_CIPHER_UPDATE if (*cipher).cupdate.is_none() => {
@@ -850,12 +621,12 @@ unsafe extern "C" fn evp_cipher_from_algorithm(
                     // Not counted: the one-shot form stands alone.
                     (*cipher).ccipher = entry_function::<CipherCipherFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_PIPELINE_ENCRYPT_INIT if (*cipher).p_einit().is_none() => {
-                    (*cipher).set_p_einit(entry_function::<CipherPipelineInitFn>(fns));
+                OSSL_FUNC_CIPHER_PIPELINE_ENCRYPT_INIT if (*cipher).p_einit.is_none() => {
+                    (*cipher).p_einit = entry_function::<CipherPipelineInitFn>(fns);
                     fnpipecnt += 1;
                 }
-                OSSL_FUNC_CIPHER_PIPELINE_DECRYPT_INIT if (*cipher).p_dinit().is_none() => {
-                    (*cipher).set_p_dinit(entry_function::<CipherPipelineInitFn>(fns));
+                OSSL_FUNC_CIPHER_PIPELINE_DECRYPT_INIT if (*cipher).p_dinit.is_none() => {
+                    (*cipher).p_dinit = entry_function::<CipherPipelineInitFn>(fns);
                     fnpipecnt += 1;
                 }
                 OSSL_FUNC_CIPHER_PIPELINE_UPDATE if (*cipher).p_cupdate.is_none() => {
@@ -873,29 +644,25 @@ unsafe extern "C" fn evp_cipher_from_algorithm(
                 OSSL_FUNC_CIPHER_DUPCTX if (*cipher).dupctx.is_none() => {
                     (*cipher).dupctx = entry_function::<CipherDupCtxFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_GET_PARAMS if (*cipher).get_params().is_none() => {
-                    (*cipher).set_get_params(entry_function::<CipherGetParamsFn>(fns));
+                OSSL_FUNC_CIPHER_GET_PARAMS if (*cipher).get_params.is_none() => {
+                    (*cipher).get_params = entry_function::<CipherGetParamsFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_GET_CTX_PARAMS if (*cipher).get_ctx_params().is_none() => {
-                    (*cipher).set_get_ctx_params(entry_function::<CipherGetCtxParamsFn>(fns));
+                OSSL_FUNC_CIPHER_GET_CTX_PARAMS if (*cipher).get_ctx_params.is_none() => {
+                    (*cipher).get_ctx_params = entry_function::<CipherGetCtxParamsFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_SET_CTX_PARAMS if (*cipher).set_ctx_params().is_none() => {
-                    (*cipher).set_set_ctx_params(entry_function::<CipherSetCtxParamsFn>(fns));
+                OSSL_FUNC_CIPHER_SET_CTX_PARAMS if (*cipher).set_ctx_params.is_none() => {
+                    (*cipher).set_ctx_params = entry_function::<CipherSetCtxParamsFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_GETTABLE_PARAMS if (*cipher).gettable_params().is_none() => {
-                    (*cipher).set_gettable_params(entry_function::<CipherGettableParamsFn>(fns));
+                OSSL_FUNC_CIPHER_GETTABLE_PARAMS if (*cipher).gettable_params.is_none() => {
+                    (*cipher).gettable_params = entry_function::<CipherGettableParamsFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_GETTABLE_CTX_PARAMS
-                    if (*cipher).gettable_ctx_params().is_none() =>
-                {
-                    (*cipher)
-                        .set_gettable_ctx_params(entry_function::<CipherGettableCtxParamsFn>(fns));
+                OSSL_FUNC_CIPHER_GETTABLE_CTX_PARAMS if (*cipher).gettable_ctx_params.is_none() => {
+                    (*cipher).gettable_ctx_params =
+                        entry_function::<CipherGettableCtxParamsFn>(fns);
                 }
-                OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS
-                    if (*cipher).settable_ctx_params().is_none() =>
-                {
-                    (*cipher)
-                        .set_settable_ctx_params(entry_function::<CipherSettableCtxParamsFn>(fns));
+                OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS if (*cipher).settable_ctx_params.is_none() => {
+                    (*cipher).settable_ctx_params =
+                        entry_function::<CipherSettableCtxParamsFn>(fns);
                 }
                 _ => {}
             }
@@ -1052,8 +819,8 @@ pub unsafe extern "C" fn EVP_CIPHER_can_pipeline(cipher: *const EvpCipher, enc: 
     // SAFETY: `cipher` is live per the contract.
     let (p_einit, p_dinit, p_cupdate, p_cfinal) = unsafe {
         (
-            (*cipher).p_einit().is_some(),
-            (*cipher).p_dinit().is_some(),
+            (*cipher).p_einit.is_some(),
+            (*cipher).p_dinit.is_some(),
             (*cipher).p_cupdate.is_some(),
             (*cipher).p_cfinal.is_some(),
         )
@@ -1435,7 +1202,7 @@ pub unsafe extern "C" fn EVP_CIPHER_get_params(
         return 0;
     }
     // SAFETY: `cipher` is live per the contract.
-    let Some(f) = (unsafe { (*cipher).get_params() }) else {
+    let Some(f) = (unsafe { (*cipher).get_params }) else {
         return 0;
     };
     // SAFETY: `f` is the provider's own callback and `params` is the caller's array.
@@ -1455,7 +1222,7 @@ pub unsafe extern "C" fn EVP_CIPHER_gettable_params(cipher: *const EvpCipher) ->
         return ptr::null();
     }
     // SAFETY: `cipher` is live per the contract.
-    let Some(f) = (unsafe { (*cipher).gettable_params() }) else {
+    let Some(f) = (unsafe { (*cipher).gettable_params }) else {
         return ptr::null();
     };
     // SAFETY: `cipher` is live per the contract.
@@ -1479,7 +1246,7 @@ pub unsafe extern "C" fn EVP_CIPHER_settable_ctx_params(
         return ptr::null();
     }
     // SAFETY: `cipher` is live per the contract.
-    let Some(f) = (unsafe { (*cipher).settable_ctx_params() }) else {
+    let Some(f) = (unsafe { (*cipher).settable_ctx_params }) else {
         return ptr::null();
     };
     // SAFETY: `cipher` is live per the contract.
@@ -1500,7 +1267,7 @@ pub unsafe extern "C" fn EVP_CIPHER_gettable_ctx_params(
         return ptr::null();
     }
     // SAFETY: `cipher` is live per the contract.
-    let Some(f) = (unsafe { (*cipher).gettable_ctx_params() }) else {
+    let Some(f) = (unsafe { (*cipher).gettable_ctx_params }) else {
         return ptr::null();
     };
     // SAFETY: `cipher` is live per the contract.
@@ -1889,25 +1656,25 @@ static N_CIPHER: StaticCipher = StaticCipher(EvpCipher {
     prov: ptr::null_mut(),
     refcnt: AtomicI32::new(0),
     newctx: None,
-    einit: ptr::null_mut(),
-    dinit: ptr::null_mut(),
+    einit: None,
+    dinit: None,
     cupdate: None,
     cfinal: None,
     ccipher: None,
-    p_einit: ptr::null_mut(),
-    p_dinit: ptr::null_mut(),
+    p_einit: None,
+    p_dinit: None,
     p_cupdate: None,
     p_cfinal: None,
     freectx: None,
     dupctx: None,
-    get_params: ptr::null_mut(),
-    get_ctx_params: ptr::null_mut(),
-    set_ctx_params: ptr::null_mut(),
-    gettable_params: ptr::null_mut(),
-    gettable_ctx_params: ptr::null_mut(),
-    settable_ctx_params: ptr::null_mut(),
-    einit_skey: ptr::null_mut(),
-    dinit_skey: ptr::null_mut(),
+    get_params: None,
+    get_ctx_params: None,
+    set_ctx_params: None,
+    gettable_params: None,
+    gettable_ctx_params: None,
+    settable_ctx_params: None,
+    einit_skey: None,
+    dinit_skey: None,
 });
 
 /// `const EVP_CIPHER *EVP_enc_null(void)`.

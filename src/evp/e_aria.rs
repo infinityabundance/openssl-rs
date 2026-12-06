@@ -257,7 +257,7 @@ unsafe extern "C" fn aria_init_key(
     // SAFETY: `ctx` is the live context per the contract.
     let dat = unsafe { cipher_data(ctx) }.cast::<EvpAriaKey>();
     // SAFETY: `ctx` is live and `cipher` is the method it borrowed.
-    let mode = unsafe { EVP_CIPHER_get_mode((*ctx).cipher()) };
+    let mode = unsafe { EVP_CIPHER_get_mode((*ctx).cipher) };
     // SAFETY: `ctx` is live.
     let bits = unsafe { EVP_CIPHER_CTX_get_key_length(ctx) } * 8;
     let ret = if enc != 0 || (mode != EVP_CIPH_ECB_MODE && mode != EVP_CIPH_CBC_MODE) {
@@ -684,7 +684,7 @@ unsafe extern "C" fn aria_gcm_ctrl(
             unsafe {
                 (*gctx).key_set = 0;
                 (*gctx).iv_set = 0;
-                (*gctx).ivlen = EVP_CIPHER_get_iv_length((*c).cipher());
+                (*gctx).ivlen = EVP_CIPHER_get_iv_length((*c).cipher);
                 (*gctx).iv = (*c).iv.as_mut_ptr();
                 (*gctx).taglen = -1;
                 (*gctx).iv_gen = 0;
@@ -1527,25 +1527,25 @@ const fn legacy_cipher(
         prov: ptr::null_mut(),
         refcnt: AtomicI32::new(0),
         newctx: None,
-        einit: ptr::null_mut(),
-        dinit: ptr::null_mut(),
+        einit: None,
+        dinit: None,
         cupdate: None,
         cfinal: None,
         ccipher: None,
-        p_einit: ptr::null_mut(),
-        p_dinit: ptr::null_mut(),
+        p_einit: None,
+        p_dinit: None,
         p_cupdate: None,
         p_cfinal: None,
         freectx: None,
         dupctx: None,
-        get_params: ptr::null_mut(),
-        get_ctx_params: ptr::null_mut(),
-        set_ctx_params: ptr::null_mut(),
-        gettable_params: ptr::null_mut(),
-        gettable_ctx_params: ptr::null_mut(),
-        settable_ctx_params: ptr::null_mut(),
-        einit_skey: ptr::null_mut(),
-        dinit_skey: ptr::null_mut(),
+        get_params: None,
+        get_ctx_params: None,
+        set_ctx_params: None,
+        gettable_params: None,
+        gettable_ctx_params: None,
+        settable_ctx_params: None,
+        einit_skey: None,
+        dinit_skey: None,
     })
 }
 

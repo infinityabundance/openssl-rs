@@ -281,30 +281,14 @@ pub(crate) const OSSL_FUNC_DIGEST_SQUEEZE: c_int = 14;
 /// `OSSL_FUNC_DIGEST_COPYCTX`.
 pub(crate) const OSSL_FUNC_DIGEST_COPYCTX: c_int = 15;
 
-// The provider callback types that name only `core` types live in `evp_leaf`, beside the structs
-// whose fields they type; the ones below name `OsslParam` and stay here.
+// The provider callback types all name only `core` or leaf types, so they live in `evp_leaf`
+// beside the structs whose fields they type; this module re-exports them.
 pub(crate) use crate::evp_leaf::{
     DigestCopyCtxFn, DigestDigestFn, DigestDupCtxFn, DigestFinalFn, DigestFreeCtxFn,
-    DigestNewCtxFn, DigestSqueezeFn, DigestUpdateFn,
+    DigestGetCtxParamsFn, DigestGetParamsFn, DigestGettableCtxParamsFn, DigestGettableParamsFn,
+    DigestInitFn, DigestNewCtxFn, DigestSetCtxParamsFn, DigestSettableCtxParamsFn, DigestSqueezeFn,
+    DigestUpdateFn,
 };
-
-/// `OSSL_FUNC_digest_init_fn` — `int (*)(void *dctx, const OsslParam params[])`.
-pub(crate) type DigestInitFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_get_params_fn` — `int (*)(OsslParam params[])`.
-pub(crate) type DigestGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_set_ctx_params_fn` — `int (*)(void *vctx, const OsslParam params[])`.
-pub(crate) type DigestSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_get_ctx_params_fn` — `int (*)(void *vctx, OsslParam params[])`.
-pub(crate) type DigestGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_gettable_params_fn` — `const OsslParam *(*)(void *provctx)`.
-pub(crate) type DigestGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_digest_settable_ctx_params_fn` — `const OsslParam *(*)(void *dctx,
-/// void *provctx)`.
-pub(crate) type DigestSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_digest_gettable_ctx_params_fn` — the same signature.
-pub(crate) type DigestGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
 
 /// The legacy digest function pointers. They name only `EvpMdCtx`, so they live in `evp_leaf`
 /// beside the two handle structs; `MdLegacyUpdateFn` also types `EVP_MD_CTX`'s own member.
@@ -317,10 +301,9 @@ pub(crate) use crate::evp_leaf::{
 // `evp` modules can name it without importing this implementation module.
 pub use crate::evp_leaf::EvpMd;
 
-/// Typed accessors for the fields `EvpMd` stores as `void *`.
+/// Typed accessors for the field `EvpMd` stores as `void *`: `prov`.
 ///
-/// Each erased field is pointer-width (see `evp_leaf`'s ABI note), so these casts preserve the
-/// `#[repr(C)]` layout the exported signatures rely on.
+/// The provider callbacks keep their typed `Option<...>` fields in `evp_leaf`.
 impl EvpMd {
     /// # Contract
     /// `prov` is NULL or a live `OsslProvider` whose reference `evp_md_from_algorithm` took; it is
@@ -333,117 +316,6 @@ impl EvpMd {
     /// `provider` is NULL or a live referenced provider; the caller transfers that reference.
     pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
         self.prov = provider.cast::<c_void>();
-    }
-
-    /// # Contract
-    /// `dinit` is NULL or the provider's `OSSL_FUNC_DIGEST_INIT`, written only by
-    /// `evp_md_from_algorithm` through `entry_function::<DigestInitFn>`.
-    pub(crate) fn dinit(&self) -> Option<DigestInitFn> {
-        // SAFETY: the slot is written only from `entry_function::<DigestInitFn>` or left NULL; a
-        // function pointer and `*mut c_void` are pointer-sized, and NULL is `None`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<DigestInitFn>>(self.dinit) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::dinit`].
-    pub(crate) fn set_dinit(&mut self, f: Option<DigestInitFn>) {
-        self.dinit = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `get_params` is NULL or the provider's `OSSL_FUNC_DIGEST_GET_PARAMS`.
-    pub(crate) fn get_params(&self) -> Option<DigestGetParamsFn> {
-        // SAFETY: see `dinit`.
-        unsafe { core::mem::transmute::<*mut c_void, Option<DigestGetParamsFn>>(self.get_params) }
-    }
-
-    /// # Contract
-    /// The same as [`Self::get_params`].
-    pub(crate) fn set_get_params(&mut self, f: Option<DigestGetParamsFn>) {
-        self.get_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `set_ctx_params` is NULL or the provider's `OSSL_FUNC_DIGEST_SET_CTX_PARAMS`.
-    pub(crate) fn set_ctx_params(&self) -> Option<DigestSetCtxParamsFn> {
-        // SAFETY: see `dinit`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<DigestSetCtxParamsFn>>(self.set_ctx_params)
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::set_ctx_params`].
-    pub(crate) fn set_set_ctx_params(&mut self, f: Option<DigestSetCtxParamsFn>) {
-        self.set_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `get_ctx_params` is NULL or the provider's `OSSL_FUNC_DIGEST_GET_CTX_PARAMS`.
-    pub(crate) fn get_ctx_params(&self) -> Option<DigestGetCtxParamsFn> {
-        // SAFETY: see `dinit`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<DigestGetCtxParamsFn>>(self.get_ctx_params)
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::get_ctx_params`].
-    pub(crate) fn set_get_ctx_params(&mut self, f: Option<DigestGetCtxParamsFn>) {
-        self.get_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `gettable_params` is NULL or the provider's `OSSL_FUNC_DIGEST_GETTABLE_PARAMS`.
-    pub(crate) fn gettable_params(&self) -> Option<DigestGettableParamsFn> {
-        // SAFETY: see `dinit`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<DigestGettableParamsFn>>(
-                self.gettable_params,
-            )
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::gettable_params`].
-    pub(crate) fn set_gettable_params(&mut self, f: Option<DigestGettableParamsFn>) {
-        self.gettable_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `settable_ctx_params` is NULL or the provider's
-    /// `OSSL_FUNC_DIGEST_SETTABLE_CTX_PARAMS`.
-    pub(crate) fn settable_ctx_params(&self) -> Option<DigestSettableCtxParamsFn> {
-        // SAFETY: see `dinit`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<DigestSettableCtxParamsFn>>(
-                self.settable_ctx_params,
-            )
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::settable_ctx_params`].
-    pub(crate) fn set_settable_ctx_params(&mut self, f: Option<DigestSettableCtxParamsFn>) {
-        self.settable_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
-    }
-
-    /// # Contract
-    /// `gettable_ctx_params` is NULL or the provider's
-    /// `OSSL_FUNC_DIGEST_GETTABLE_CTX_PARAMS`.
-    pub(crate) fn gettable_ctx_params(&self) -> Option<DigestGettableCtxParamsFn> {
-        // SAFETY: see `dinit`.
-        unsafe {
-            core::mem::transmute::<*mut c_void, Option<DigestGettableCtxParamsFn>>(
-                self.gettable_ctx_params,
-            )
-        }
-    }
-
-    /// # Contract
-    /// The same as [`Self::gettable_ctx_params`].
-    pub(crate) fn set_gettable_ctx_params(&mut self, f: Option<DigestGettableCtxParamsFn>) {
-        self.gettable_ctx_params = f.map_or(ptr::null_mut(), |f| f as *mut c_void);
     }
 
     /// A legacy method table entry: the ten fields an authority static table sets.
@@ -484,7 +356,7 @@ impl EvpMd {
             prov: ptr::null_mut(),
             refcnt: AtomicI32::new(0),
             newctx: None,
-            dinit: ptr::null_mut(),
+            dinit: None,
             dupdate: None,
             dfinal: None,
             dsqueeze: None,
@@ -492,12 +364,12 @@ impl EvpMd {
             freectx: None,
             copyctx: None,
             dupctx: None,
-            get_params: ptr::null_mut(),
-            set_ctx_params: ptr::null_mut(),
-            get_ctx_params: ptr::null_mut(),
-            gettable_params: ptr::null_mut(),
-            settable_ctx_params: ptr::null_mut(),
-            gettable_ctx_params: ptr::null_mut(),
+            get_params: None,
+            set_ctx_params: None,
+            get_ctx_params: None,
+            gettable_params: None,
+            settable_ctx_params: None,
+            gettable_ctx_params: None,
         }
     }
 }
@@ -593,7 +465,7 @@ pub(crate) unsafe fn evp_do_md_getparams(md: *const EvpMd, params: *mut OsslPara
         return 0;
     }
     // SAFETY: `md` is live per the contract.
-    let (prov, get_params) = unsafe { ((*md).provider(), (*md).get_params()) };
+    let (prov, get_params) = unsafe { ((*md).provider(), (*md).get_params) };
     if prov.is_null() {
         return EVP_CTRL_RET_UNSUPPORTED;
     }
@@ -759,8 +631,8 @@ unsafe extern "C" fn evp_md_from_algorithm(
                     (*md).newctx = entry_function::<DigestNewCtxFn>(fns);
                     fncnt += 1;
                 }
-                OSSL_FUNC_DIGEST_INIT if (*md).dinit().is_none() => {
-                    (*md).set_dinit(entry_function::<DigestInitFn>(fns));
+                OSSL_FUNC_DIGEST_INIT if (*md).dinit.is_none() => {
+                    (*md).dinit = entry_function::<DigestInitFn>(fns);
                     fncnt += 1;
                 }
                 OSSL_FUNC_DIGEST_UPDATE if (*md).dupdate.is_none() => {
@@ -786,23 +658,23 @@ unsafe extern "C" fn evp_md_from_algorithm(
                 OSSL_FUNC_DIGEST_DUPCTX if (*md).dupctx.is_none() => {
                     (*md).dupctx = entry_function::<DigestDupCtxFn>(fns);
                 }
-                OSSL_FUNC_DIGEST_GET_PARAMS if (*md).get_params().is_none() => {
-                    (*md).set_get_params(entry_function::<DigestGetParamsFn>(fns));
+                OSSL_FUNC_DIGEST_GET_PARAMS if (*md).get_params.is_none() => {
+                    (*md).get_params = entry_function::<DigestGetParamsFn>(fns);
                 }
-                OSSL_FUNC_DIGEST_SET_CTX_PARAMS if (*md).set_ctx_params().is_none() => {
-                    (*md).set_set_ctx_params(entry_function::<DigestSetCtxParamsFn>(fns));
+                OSSL_FUNC_DIGEST_SET_CTX_PARAMS if (*md).set_ctx_params.is_none() => {
+                    (*md).set_ctx_params = entry_function::<DigestSetCtxParamsFn>(fns);
                 }
-                OSSL_FUNC_DIGEST_GET_CTX_PARAMS if (*md).get_ctx_params().is_none() => {
-                    (*md).set_get_ctx_params(entry_function::<DigestGetCtxParamsFn>(fns));
+                OSSL_FUNC_DIGEST_GET_CTX_PARAMS if (*md).get_ctx_params.is_none() => {
+                    (*md).get_ctx_params = entry_function::<DigestGetCtxParamsFn>(fns);
                 }
-                OSSL_FUNC_DIGEST_GETTABLE_PARAMS if (*md).gettable_params().is_none() => {
-                    (*md).set_gettable_params(entry_function::<DigestGettableParamsFn>(fns));
+                OSSL_FUNC_DIGEST_GETTABLE_PARAMS if (*md).gettable_params.is_none() => {
+                    (*md).gettable_params = entry_function::<DigestGettableParamsFn>(fns);
                 }
-                OSSL_FUNC_DIGEST_SETTABLE_CTX_PARAMS if (*md).settable_ctx_params().is_none() => {
-                    (*md).set_settable_ctx_params(entry_function::<DigestSettableCtxParamsFn>(fns));
+                OSSL_FUNC_DIGEST_SETTABLE_CTX_PARAMS if (*md).settable_ctx_params.is_none() => {
+                    (*md).settable_ctx_params = entry_function::<DigestSettableCtxParamsFn>(fns);
                 }
-                OSSL_FUNC_DIGEST_GETTABLE_CTX_PARAMS if (*md).gettable_ctx_params().is_none() => {
-                    (*md).set_gettable_ctx_params(entry_function::<DigestGettableCtxParamsFn>(fns));
+                OSSL_FUNC_DIGEST_GETTABLE_CTX_PARAMS if (*md).gettable_ctx_params.is_none() => {
+                    (*md).gettable_ctx_params = entry_function::<DigestGettableCtxParamsFn>(fns);
                 }
                 OSSL_FUNC_DIGEST_COPYCTX if (*md).copyctx.is_none() => {
                     (*md).copyctx = entry_function::<DigestCopyCtxFn>(fns);
@@ -1232,7 +1104,7 @@ pub unsafe extern "C" fn EVP_MD_get_params(md: *const EvpMd, params: *mut OsslPa
         return 0;
     }
     // SAFETY: `md` is live per the contract.
-    let Some(f) = (unsafe { (*md).get_params() }) else {
+    let Some(f) = (unsafe { (*md).get_params }) else {
         return 0;
     };
     // SAFETY: `f` is the provider's own callback and `params` is the caller's array.
@@ -1252,7 +1124,7 @@ pub unsafe extern "C" fn EVP_MD_gettable_params(md: *const EvpMd) -> *const Ossl
         return ptr::null();
     }
     // SAFETY: `md` is live per the contract.
-    let Some(f) = (unsafe { (*md).gettable_params() }) else {
+    let Some(f) = (unsafe { (*md).gettable_params }) else {
         return ptr::null();
     };
     // SAFETY: `md` is live.
@@ -1274,7 +1146,7 @@ pub unsafe extern "C" fn EVP_MD_settable_ctx_params(md: *const EvpMd) -> *const 
         return ptr::null();
     }
     // SAFETY: `md` is live per the contract.
-    let Some(f) = (unsafe { (*md).settable_ctx_params() }) else {
+    let Some(f) = (unsafe { (*md).settable_ctx_params }) else {
         return ptr::null();
     };
     // SAFETY: `md` is live.
@@ -1293,7 +1165,7 @@ pub unsafe extern "C" fn EVP_MD_gettable_ctx_params(md: *const EvpMd) -> *const 
         return ptr::null();
     }
     // SAFETY: `md` is live per the contract.
-    let Some(f) = (unsafe { (*md).gettable_ctx_params() }) else {
+    let Some(f) = (unsafe { (*md).gettable_ctx_params }) else {
         return ptr::null();
     };
     // SAFETY: `md` is live.
@@ -1839,21 +1711,6 @@ const LINE_COPY_MD_DATA: c_int = 701;
 // The context struct lives in the dependency-free `evp_leaf` module; see `EvpMd` above.
 pub use crate::evp_leaf::EvpMdCtx;
 
-impl EvpMdCtx {
-    /// # Contract
-    /// `pctx` is NULL or a live `EvpPkeyCtx` this context owns (or that the caller claimed with
-    /// `EVP_MD_CTX_FLAG_KEEP_PKEY_CTX`); released by `evp_md_ctx_clear_digest`.
-    pub(crate) fn pctx(&self) -> *mut EvpPkeyCtx {
-        self.pctx.cast::<EvpPkeyCtx>()
-    }
-
-    /// # Contract
-    /// The caller transfers ownership of `pctx`; see [`Self::pctx`].
-    pub(crate) fn set_pctx(&mut self, pctx: *mut EvpPkeyCtx) {
-        self.pctx = pctx.cast::<c_void>();
-    }
-}
-
 /// `static void cleanup_old_md_data(EVP_MD_CTX *ctx, int force)`.
 ///
 /// Two things, in this order: run the legacy method's `cleanup` **if it has not already run**,
@@ -1993,9 +1850,9 @@ unsafe fn evp_md_ctx_reset_ex(ctx: *mut EvpMdCtx, keep_fetched: c_int) -> c_int 
     let keep_pkey_ctx = (unsafe { EVP_MD_CTX_test_flags(ctx, EVP_MD_CTX_FLAG_KEEP_PKEY_CTX) }) != 0;
     if !keep_pkey_ctx {
         // SAFETY: `ctx` is live, so `pctx` is NULL or the caller's own context.
-        unsafe { evp_pkey_ctx_free((*ctx).pctx()) };
+        unsafe { evp_pkey_ctx_free((*ctx).pctx) };
         // SAFETY: `ctx` is live.
-        unsafe { (*ctx).set_pctx(ptr::null_mut()) };
+        unsafe { (*ctx).pctx = ptr::null_mut() };
     }
 
     // SAFETY: `ctx` is live per the contract.
@@ -2200,7 +2057,7 @@ unsafe fn evp_md_init_internal(
      * `ctx->pctx` was always NULL; it is live now, and it is the one place the digest entry points
      * hand control to `m_sigver.c`. */
     // SAFETY: `ctx` is live per this function's contract.
-    let pctx_ = unsafe { (*ctx).pctx() };
+    let pctx_ = unsafe { (*ctx).pctx };
     if !pctx_.is_null() {
         // SAFETY: `pctx_` is live on this arm.
         let op = unsafe { (*pctx_).operation };
@@ -2391,7 +2248,7 @@ unsafe fn evp_md_init_internal(
     // SAFETY: `ctx` is live and `digest` was just set to `type_`.
     let dinit = unsafe { (*ctx).digest };
     // SAFETY: `dinit` is `type_`, which is live.
-    let dinit = unsafe { (*dinit).dinit() };
+    let dinit = unsafe { (*dinit).dinit };
     let Some(dinit) = dinit else {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::DIGEST_298) };
@@ -2569,7 +2426,7 @@ pub unsafe extern "C" fn EVP_DigestUpdate(
      * direction is neither is `EVP_R_UPDATE_ERROR`, not a fall-through. The arm is reachable only
      * from 7.4 on: it was guarded by `ctx->pctx == NULL` before. */
     // SAFETY: `ctx` is live.
-    let sig_pctx = unsafe { (*ctx).pctx() };
+    let sig_pctx = unsafe { (*ctx).pctx };
     if !sig_pctx.is_null() {
         // SAFETY: `sig_pctx` is live on this arm.
         let sop = unsafe { (*sig_pctx).operation };
@@ -3165,8 +3022,8 @@ pub unsafe extern "C" fn EVP_MD_CTX_copy_ex(out: *mut EvpMdCtx, in_: *const EvpM
                 unsafe { copyctx((*out).algctx, (*in_).algctx) };
                 // SAFETY: `out` is live; its pcontext, if any, is the destination's own.
                 unsafe {
-                    evp_pkey_ctx_free((*out).pctx());
-                    (*out).set_pctx(ptr::null_mut());
+                    evp_pkey_ctx_free((*out).pctx);
+                    (*out).pctx = ptr::null_mut();
                 }
                 // SAFETY: `out` is live per the contract.
                 unsafe { cleanup_old_md_data(out, 0) };
@@ -3187,7 +3044,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_copy_ex(out: *mut EvpMdCtx, in_: *const EvpM
         unsafe { evp_md_ctx_reset_ex(out, 1) };
         // SAFETY: `out` is live.
         unsafe {
-            (*out).set_pctx(ptr::null_mut());
+            (*out).pctx = ptr::null_mut();
             (*out).algctx = ptr::null_mut();
         }
         // SAFETY: both contexts are live.
@@ -3212,8 +3069,8 @@ pub unsafe extern "C" fn EVP_MD_CTX_copy_ex(out: *mut EvpMdCtx, in_: *const EvpM
             unsafe { copyctx((*out).algctx, (*in_).algctx) };
             // SAFETY: `out` is live; its pcontext, if any, is the destination's own.
             unsafe {
-                evp_pkey_ctx_free((*out).pctx());
-                (*out).set_pctx(ptr::null_mut());
+                evp_pkey_ctx_free((*out).pctx);
+                (*out).pctx = ptr::null_mut();
             }
             // SAFETY: `out` is live per the contract.
             unsafe { cleanup_old_md_data(out, 0) };
@@ -3255,7 +3112,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_copy_ex(out: *mut EvpMdCtx, in_: *const EvpM
     // SAFETY: `out` and `in_` are distinct live contexts, which is this function's contract.
     unsafe {
         ptr::copy_nonoverlapping(in_, out, 1);
-        (*out).set_pctx(ptr::null_mut());
+        (*out).pctx = ptr::null_mut();
         (*out).algctx = ptr::null_mut();
     }
 
@@ -3290,9 +3147,9 @@ unsafe fn evp_md_ctx_copy_clone_pkey(out: *mut EvpMdCtx, in_: *const EvpMdCtx) -
     // SAFETY: `out` is live per the contract.
     unsafe { EVP_MD_CTX_clear_flags(out, EVP_MD_CTX_FLAG_KEEP_PKEY_CTX) };
     // SAFETY: `in_` is live per the contract.
-    if !unsafe { (*in_).pctx() }.is_null() {
+    if !unsafe { (*in_).pctx }.is_null() {
         // SAFETY: `in_` is live, so `pctx` is a live `EVP_PKEY_CTX` the source holds.
-        let pctx = unsafe { evp_pkey_ctx_dup((*in_).pctx()) };
+        let pctx = unsafe { evp_pkey_ctx_dup((*in_).pctx) };
         if pctx.is_null() {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::DIGEST_660) };
@@ -3301,7 +3158,7 @@ unsafe fn evp_md_ctx_copy_clone_pkey(out: *mut EvpMdCtx, in_: *const EvpMdCtx) -
             return 0;
         }
         // SAFETY: `out` is live.
-        unsafe { (*out).set_pctx(pctx) };
+        unsafe { (*out).pctx = pctx };
     }
     1
 }
@@ -3361,7 +3218,7 @@ unsafe fn evp_md_ctx_copy_legacy(out: *mut EvpMdCtx, in_: *const EvpMdCtx) -> c_
         let fetched = (*out).fetched_digest;
         let algctx = (*out).algctx;
         (*out).md_data = ptr::null_mut();
-        (*out).set_pctx(ptr::null_mut());
+        (*out).pctx = ptr::null_mut();
         (*out).fetched_digest = ptr::null_mut();
         (*out).algctx = ptr::null_mut();
         (fetched, algctx)
@@ -3591,12 +3448,12 @@ pub unsafe extern "C" fn EVP_MD_CTX_set_params(
     params: *const OsslParam,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     if !pctx.is_null() {
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature() };
+        let signature = unsafe { (*pctx).op_sig_signature };
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX)
             // SAFETY: `pctx` is live.
             && !unsafe { (*pctx).op_sig_algctx }.is_null()
@@ -3623,7 +3480,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_set_params(
         return 0;
     }
     // SAFETY: `digest` is live.
-    let Some(set_ctx_params) = (unsafe { (*digest).set_ctx_params() }) else {
+    let Some(set_ctx_params) = (unsafe { (*digest).set_ctx_params }) else {
         return 0;
     };
     // SAFETY: `set_ctx_params` is the provider's own callback, `algctx` is the context its
@@ -3647,12 +3504,12 @@ pub unsafe extern "C" fn EVP_MD_CTX_settable_params(ctx: *mut EvpMdCtx) -> *cons
         return ptr::null();
     }
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     if !pctx.is_null() {
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature() };
+        let signature = unsafe { (*pctx).op_sig_signature };
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX)
             // SAFETY: `pctx` is live.
             && !unsafe { (*pctx).op_sig_algctx }.is_null()
@@ -3678,7 +3535,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_settable_params(ctx: *mut EvpMdCtx) -> *cons
         return ptr::null();
     }
     // SAFETY: `digest` is live.
-    let Some(settable) = (unsafe { (*digest).settable_ctx_params() }) else {
+    let Some(settable) = (unsafe { (*digest).settable_ctx_params }) else {
         return ptr::null();
     };
     // SAFETY: `digest` is live, so a method with a `settable_ctx_params` has a provider.
@@ -3697,12 +3554,12 @@ pub unsafe extern "C" fn EVP_MD_CTX_get_params(
     params: *mut OsslParam,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     if !pctx.is_null() {
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature() };
+        let signature = unsafe { (*pctx).op_sig_signature };
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX)
             // SAFETY: `pctx` is live.
             && !unsafe { (*pctx).op_sig_algctx }.is_null()
@@ -3729,7 +3586,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_get_params(
         return 0;
     }
     // SAFETY: `digest` is live.
-    let Some(get_ctx_params) = (unsafe { (*digest).get_ctx_params() }) else {
+    let Some(get_ctx_params) = (unsafe { (*digest).get_ctx_params }) else {
         return 0;
     };
     // SAFETY: `get_ctx_params` is the provider's own callback and both arguments are its contexts
@@ -3750,12 +3607,12 @@ pub unsafe extern "C" fn EVP_MD_CTX_gettable_params(ctx: *mut EvpMdCtx) -> *cons
         return ptr::null();
     }
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     if !pctx.is_null() {
         // SAFETY: `pctx` is live on this arm.
         let op = unsafe { (*pctx).operation };
         // SAFETY: `pctx` is live.
-        let signature = unsafe { (*pctx).op_sig_signature() };
+        let signature = unsafe { (*pctx).op_sig_signature };
         /* The authority's clause order is this pair's own: the method and its callback are tested
          * before the algorithm context, where the other three test the context first. */
         if (op == EVP_PKEY_OP_VERIFYCTX || op == EVP_PKEY_OP_SIGNCTX) && !signature.is_null() {
@@ -3782,7 +3639,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_gettable_params(ctx: *mut EvpMdCtx) -> *cons
         return ptr::null();
     }
     // SAFETY: `digest` is live.
-    let Some(gettable) = (unsafe { (*digest).gettable_ctx_params() }) else {
+    let Some(gettable) = (unsafe { (*digest).gettable_ctx_params }) else {
         return ptr::null();
     };
     // SAFETY: `digest` is live, so a method with a `gettable_ctx_params` has a provider.
@@ -4150,7 +4007,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_get_size_ex(ctx: *const EvpMdCtx) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn EVP_MD_CTX_get_pkey_ctx(ctx: *const EvpMdCtx) -> *mut EvpPkeyCtx {
     // SAFETY: `ctx` is live per the contract.
-    unsafe { (*ctx).pctx() }
+    unsafe { (*ctx).pctx }
 }
 
 /// `void EVP_MD_CTX_set_pkey_ctx(EVP_MD_CTX *ctx, EVP_PKEY_CTX *pctx)`.
@@ -4168,10 +4025,10 @@ pub unsafe extern "C" fn EVP_MD_CTX_set_pkey_ctx(ctx: *mut EvpMdCtx, pctx: *mut 
     let keep_pkey_ctx = (unsafe { EVP_MD_CTX_test_flags(ctx, EVP_MD_CTX_FLAG_KEEP_PKEY_CTX) }) != 0;
     if !keep_pkey_ctx {
         // SAFETY: `ctx` is live per the contract, so `pctx` is NULL or the caller's own context.
-        unsafe { evp_pkey_ctx_free((*ctx).pctx()) };
+        unsafe { evp_pkey_ctx_free((*ctx).pctx) };
     }
     // SAFETY: `ctx` is live.
-    unsafe { (*ctx).set_pctx(pctx) };
+    unsafe { (*ctx).pctx = pctx };
     if pctx.is_null() {
         // SAFETY: `ctx` is live per the contract.
         unsafe { EVP_MD_CTX_clear_flags(ctx, EVP_MD_CTX_FLAG_KEEP_PKEY_CTX) };
@@ -4740,19 +4597,19 @@ unsafe fn do_sigver_init(
     }
 
     // SAFETY: `ctx` is live per the contract.
-    if unsafe { (*ctx).pctx() }.is_null() {
+    if unsafe { (*ctx).pctx }.is_null() {
         reinit = 0;
         if e.is_null() {
             // SAFETY: `libctx` is NULL or live, `pkey` NULL or live and `props` NULL or
             // NUL-terminated.
-            unsafe { (*ctx).set_pctx(EVP_PKEY_CTX_new_from_pkey(libctx, pkey, props)) };
+            unsafe { (*ctx).pctx = EVP_PKEY_CTX_new_from_pkey(libctx, pkey, props) };
         } else {
             // SAFETY: `pkey` is NULL or live and `e` is non-NULL on this arm.
-            unsafe { (*ctx).set_pctx(EVP_PKEY_CTX_new(pkey, e)) };
+            unsafe { (*ctx).pctx = EVP_PKEY_CTX_new(pkey, e) };
         }
     }
     // SAFETY: `ctx` is live per the contract.
-    if unsafe { (*ctx).pctx() }.is_null() {
+    if unsafe { (*ctx).pctx }.is_null() {
         return 0;
     }
 
@@ -4760,7 +4617,7 @@ unsafe fn do_sigver_init(
     unsafe { EVP_MD_CTX_clear_flags(ctx, EVP_MD_CTX_FLAG_FINALISED) };
 
     // SAFETY: `ctx` is live.
-    let locpctx = unsafe { (*ctx).pctx() };
+    let locpctx = unsafe { (*ctx).pctx };
     ERR_set_mark();
 
     // SAFETY: `locpctx` is live.
@@ -4786,7 +4643,7 @@ unsafe fn do_sigver_init(
         let mut stale = !pkey.is_null() || op != expected;
         if !stale {
             // SAFETY: `locpctx` is live.
-            signature = unsafe { (*locpctx).op_sig_signature() };
+            signature = unsafe { (*locpctx).op_sig_signature };
             // SAFETY: `locpctx` is live.
             stale = signature.is_null() || unsafe { (*locpctx).op_sig_algctx }.is_null();
         }
@@ -4963,7 +4820,7 @@ unsafe fn do_sigver_init(
     /* No more legacy from here down to `legacy:`. The method and its context are stored, and the
      * operation is armed for the direction the caller asked for. */
     // SAFETY: `locpctx` is live and `signature` is live on this arm.
-    unsafe { (*locpctx).set_op_sig_signature(signature) };
+    unsafe { (*locpctx).op_sig_signature = signature };
     // SAFETY: `locpctx` is live.
     unsafe {
         (*locpctx).operation = if ver != 0 {
@@ -5319,7 +5176,7 @@ pub unsafe extern "C" fn EVP_DigestSignUpdate(
     dsize: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     // SAFETY: `ctx` is live.
     if (unsafe { (*ctx).flags } & EVP_MD_CTX_FLAG_FINALISED as c_ulong) != 0 {
         // SAFETY: a compile-time-constant site.
@@ -5333,7 +5190,7 @@ pub unsafe extern "C" fn EVP_DigestSignUpdate(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature() }.is_null()
+        || unsafe { (*pctx).op_sig_signature }.is_null()
     {
         if !pctx.is_null() {
             /* `if (pctx->pmeth == NULL) { raise INITIALIZATION_ERROR; return 0; }` followed by the
@@ -5365,7 +5222,7 @@ pub unsafe extern "C" fn EVP_DigestSignUpdate(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature() };
+    let signature = unsafe { (*pctx).op_sig_signature };
     // SAFETY: `signature` is live.
     let Some(update) = (unsafe { (*signature).digest_sign_update }) else {
         // SAFETY: `signature` is live.
@@ -5403,7 +5260,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
     dsize: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     // SAFETY: `ctx` is live.
     if (unsafe { (*ctx).flags } & EVP_MD_CTX_FLAG_FINALISED as c_ulong) != 0 {
         // SAFETY: a compile-time-constant site.
@@ -5417,7 +5274,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature() }.is_null()
+        || unsafe { (*pctx).op_sig_signature }.is_null()
     {
         /* `if (pctx != NULL) { if (pctx->flag_call_digest_custom &&
          * !ctx->pctx->pmeth->digest_custom(ctx->pctx, ctx)) return 0;
@@ -5442,7 +5299,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature() };
+    let signature = unsafe { (*pctx).op_sig_signature };
     // SAFETY: `signature` is live.
     let Some(update) = (unsafe { (*signature).digest_verify_update }) else {
         // SAFETY: `signature` is live.
@@ -5571,7 +5428,7 @@ unsafe fn digest_sign_final_legacy(
                 Some(_) => {
                     // SAFETY: `tmp` is live and its duplicated pkey context was installed by
                     // `EVP_MD_CTX_copy_ex`.
-                    let tp = unsafe { (*tmp).pctx() };
+                    let tp = unsafe { (*tmp).pctx };
                     // SAFETY: `tp` is live.
                     let tp_pmeth = unsafe { (*tp).pmeth() };
                     if tp_pmeth.is_null() {
@@ -5635,7 +5492,7 @@ pub unsafe extern "C" fn EVP_DigestSignFinal(
     siglen: *mut usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let mut pctx = unsafe { (*ctx).pctx() };
+    let mut pctx = unsafe { (*ctx).pctx };
     let mut dctx: *mut EvpPkeyCtx = ptr::null_mut();
 
     // SAFETY: `ctx` is live.
@@ -5651,7 +5508,7 @@ pub unsafe extern "C" fn EVP_DigestSignFinal(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature() }.is_null()
+        || unsafe { (*pctx).op_sig_signature }.is_null()
     {
         /* `if (pctx == NULL || pctx->pmeth == NULL) { raise INITIALIZATION_ERROR; return 0; }`,
          * then the legacy `digest_custom`/`signctx`/`EVP_PKEY_sign` tail. */
@@ -5660,7 +5517,7 @@ pub unsafe extern "C" fn EVP_DigestSignFinal(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature() };
+    let signature = unsafe { (*pctx).op_sig_signature };
     // SAFETY: `signature` is live.
     let Some(final_) = (unsafe { (*signature).digest_sign_final }) else {
         // SAFETY: `signature` is live.
@@ -5779,7 +5636,7 @@ unsafe fn digest_verify_final_legacy(
             Some(_) => {
                 // SAFETY: `tmp` is live and its duplicated pkey context was installed by
                 // `EVP_MD_CTX_copy_ex`.
-                let tp = unsafe { (*tmp).pctx() };
+                let tp = unsafe { (*tmp).pctx };
                 // SAFETY: `tp` is live.
                 let tp_pmeth = unsafe { (*tp).pmeth() };
                 if tp_pmeth.is_null() {
@@ -5829,7 +5686,7 @@ pub unsafe extern "C" fn EVP_DigestSign(
     tbslen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     if pctx.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_628) };
@@ -5848,10 +5705,10 @@ pub unsafe extern "C" fn EVP_DigestSign(
         // SAFETY: `pctx` is live.
         && !unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live.
-        && !unsafe { (*pctx).op_sig_signature() }.is_null()
+        && !unsafe { (*pctx).op_sig_signature }.is_null()
     {
         // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-        let signature = unsafe { (*pctx).op_sig_signature() };
+        let signature = unsafe { (*pctx).op_sig_signature };
         // SAFETY: `signature` is live.
         if let Some(digest_sign) = unsafe { (*signature).digest_sign } {
             if !sigret.is_null() {
@@ -5911,7 +5768,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyFinal(
     siglen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let mut pctx = unsafe { (*ctx).pctx() };
+    let mut pctx = unsafe { (*ctx).pctx };
     let mut dctx: *mut EvpPkeyCtx = ptr::null_mut();
 
     // SAFETY: `ctx` is live.
@@ -5927,7 +5784,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyFinal(
         // SAFETY: `pctx` is live on this arm.
         || unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live on this arm.
-        || unsafe { (*pctx).op_sig_signature() }.is_null()
+        || unsafe { (*pctx).op_sig_signature }.is_null()
     {
         /* `if (pctx == NULL || pctx->pmeth == NULL)` and the check above both take the legacy
          * label: `digest_custom`, `verifyctx`, and the digest-then-`EVP_PKEY_verify` tail. */
@@ -5936,7 +5793,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyFinal(
     }
 
     // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-    let signature = unsafe { (*pctx).op_sig_signature() };
+    let signature = unsafe { (*pctx).op_sig_signature };
     // SAFETY: `signature` is live.
     let Some(final_) = (unsafe { (*signature).digest_verify_final }) else {
         // SAFETY: `signature` is live.
@@ -5990,7 +5847,7 @@ pub unsafe extern "C" fn EVP_DigestVerify(
     tbslen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pctx = unsafe { (*ctx).pctx() };
+    let pctx = unsafe { (*ctx).pctx };
     if pctx.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_764) };
@@ -6009,10 +5866,10 @@ pub unsafe extern "C" fn EVP_DigestVerify(
         // SAFETY: `pctx` is live.
         && !unsafe { (*pctx).op_sig_algctx }.is_null()
         // SAFETY: `pctx` is live.
-        && !unsafe { (*pctx).op_sig_signature() }.is_null()
+        && !unsafe { (*pctx).op_sig_signature }.is_null()
     {
         // SAFETY: `pctx` is live and its signature is non-NULL on this arm.
-        let signature = unsafe { (*pctx).op_sig_signature() };
+        let signature = unsafe { (*pctx).op_sig_signature };
         // SAFETY: `signature` is live.
         if let Some(digest_verify) = unsafe { (*signature).digest_verify } {
             // SAFETY: `ctx` is live.
@@ -6140,7 +5997,7 @@ mod tests {
             prov: ptr::null_mut(),
             refcnt: AtomicI32::new(1),
             newctx: None,
-            dinit: ptr::null_mut(),
+            dinit: None,
             dupdate: None,
             dfinal: None,
             dsqueeze: None,
@@ -6148,12 +6005,12 @@ mod tests {
             freectx: None,
             copyctx: None,
             dupctx: None,
-            get_params: ptr::null_mut(),
-            set_ctx_params: ptr::null_mut(),
-            get_ctx_params: ptr::null_mut(),
-            gettable_params: ptr::null_mut(),
-            settable_ctx_params: ptr::null_mut(),
-            gettable_ctx_params: ptr::null_mut(),
+            get_params: None,
+            set_ctx_params: None,
+            get_ctx_params: None,
+            gettable_params: None,
+            settable_ctx_params: None,
+            gettable_ctx_params: None,
         };
         let p: *mut EvpMd = ptr::addr_of_mut!(md);
         // SAFETY: `p` is this frame's own live object.
@@ -6487,7 +6344,7 @@ mod tests {
             assert!((*ctx).md_data.is_null());
             assert!((*ctx).algctx.is_null());
             assert!((*ctx).fetched_digest.is_null());
-            assert!((*ctx).pctx().is_null());
+            assert!((*ctx).pctx.is_null());
             assert_eq!((*ctx).flags, 0, "including the flags word");
 
             assert!(EVP_MD_CTX_get0_md(ctx).is_null());
@@ -7450,10 +7307,10 @@ mod tests {
         unsafe {
             (*fake).md_size = 32;
             (*fake).set_provider(ptr::dangling_mut());
-            (*fake).set_set_ctx_params(Some(set_params));
-            (*fake).set_get_ctx_params(Some(get_params));
-            (*fake).set_settable_ctx_params(Some(settable));
-            (*fake).set_gettable_ctx_params(Some(gettable));
+            (*fake).set_ctx_params = Some(set_params);
+            (*fake).get_ctx_params = Some(get_params);
+            (*fake).settable_ctx_params = Some(settable);
+            (*fake).gettable_ctx_params = Some(gettable);
             (*ctx).digest = fake;
             (*ctx).reqdigest = fake;
             assert!((*ctx).algctx.is_null(), "the failed-init state");

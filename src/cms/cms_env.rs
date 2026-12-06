@@ -4592,7 +4592,7 @@ mod tests {
             // SAFETY: an all-zero `EvpCipherCtx` is its constructed empty state (raw pointers
             // NULL, every scalar zero).
             let mut ctx: EvpCipherCtx = unsafe { core::mem::zeroed() };
-            ctx.set_cipher(cipher);
+            ctx.cipher = cipher;
             ctx.encrypt = 0;
             ctx.algctx = state.cast();
             (cipher, ctx)

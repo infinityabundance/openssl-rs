@@ -271,31 +271,6 @@ impl EvpPkey {
     }
 
     /// # Contract
-    /// `engine` is NULL or a live engine reference; Phase 13's, written by nothing here.
-    #[allow(dead_code)] // Phase 13's `EVP_PKEY_set1_engine` is the caller it waits for
-    pub(crate) fn engine(&self) -> *mut Engine {
-        self.engine.cast::<Engine>()
-    }
-
-    /// # Contract
-    /// As [`Self::engine`].
-    pub(crate) fn set_engine(&mut self, engine: *mut Engine) {
-        self.engine = engine.cast::<c_void>();
-    }
-
-    /// # Contract
-    /// `pmeth_engine` is NULL or a live public-key engine reference; Phase 13's.
-    pub(crate) fn pmeth_engine(&self) -> *mut Engine {
-        self.pmeth_engine.cast::<Engine>()
-    }
-
-    /// # Contract
-    /// As [`Self::pmeth_engine`].
-    pub(crate) fn set_pmeth_engine(&mut self, engine: *mut Engine) {
-        self.pmeth_engine = engine.cast::<c_void>();
-    }
-
-    /// # Contract
     /// `keymgmt` is NULL or a live `EVP_KEYMGMT` reference owned by this key; written by the
     /// provider constructors and released by `evp_pkey_free_it`.
     pub(crate) fn keymgmt(&self) -> *mut EvpKeyMgmt {
@@ -609,14 +584,10 @@ pub(crate) unsafe fn evp_pkey_free_legacy(x: *mut EvpPkey) {
         /* `ENGINE_finish(tmpe); ENGINE_finish(x->engine); x->engine = NULL;
          *  ENGINE_finish(x->pmeth_engine); x->pmeth_engine = NULL;` */
         crate::engine::eng_init::ENGINE_finish(tmpe.cast::<crate::engine::eng_lib::Engine>());
-        crate::engine::eng_init::ENGINE_finish(
-            (*x).engine.cast::<crate::engine::eng_lib::Engine>(),
-        );
+        crate::engine::eng_init::ENGINE_finish((*x).engine);
         (*x).engine = ptr::null_mut();
-        crate::engine::eng_init::ENGINE_finish(
-            (*x).pmeth_engine().cast::<crate::engine::eng_lib::Engine>(),
-        );
-        (*x).set_pmeth_engine(ptr::null_mut());
+        crate::engine::eng_init::ENGINE_finish((*x).pmeth_engine);
+        (*x).pmeth_engine = ptr::null_mut();
     }
 }
 
@@ -716,16 +687,14 @@ unsafe fn pkey_set_type(
          *  ENGINE_finish(pkey->pmeth_engine); pkey->pmeth_engine = NULL;` */
         // SAFETY: `pkey` is live and both slots are NULL or a functional reference it holds.
         unsafe {
-            crate::engine::eng_init::ENGINE_finish(
-                (*pkey).engine.cast::<crate::engine::eng_lib::Engine>(),
-            );
+            crate::engine::eng_init::ENGINE_finish((*pkey).engine);
             (*pkey).engine = ptr::null_mut();
             crate::engine::eng_init::ENGINE_finish(
                 (*pkey)
-                    .pmeth_engine()
+                    .pmeth_engine
                     .cast::<crate::engine::eng_lib::Engine>(),
             );
-            (*pkey).set_pmeth_engine(ptr::null_mut());
+            (*pkey).pmeth_engine = ptr::null_mut();
         }
     }
 
@@ -806,7 +775,7 @@ unsafe fn pkey_set_type(
                 return 0;
             }
             // SAFETY: `pkey` is live.
-            unsafe { (*pkey).set_engine(e.cast::<Engine>()) };
+            unsafe { (*pkey).engine = e };
         }
     }
     1

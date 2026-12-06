@@ -1459,7 +1459,7 @@ unsafe fn evp_pkey_signature_init(
     /* No more legacy from here down to the `legacy:` label. */
 
     // SAFETY: `ctx` is live and `signature` is live.
-    unsafe { (*ctx).set_op_sig_signature(signature) };
+    unsafe { (*ctx).op_sig_signature = signature };
     /* `newctx` is mandatory: `evp_signature_from_algorithm` refuses a provider that publishes no
      * `OSSL_FUNC_SIGNATURE_NEWCTX`, so a fetched method always has one and the `else` below is
      * unreachable. It is written out rather than `unwrap`ped because the crate denies `unwrap_used`
@@ -1765,7 +1765,7 @@ unsafe fn signature_op_prelude(
     }
 
     // SAFETY: `ctx` is live and the operation is armed, so the method it names is live.
-    Ok(unsafe { (*ctx).op_sig_signature() })
+    Ok(unsafe { (*ctx).op_sig_signature })
 }
 
 /// `int EVP_PKEY_sign_message_update(EVP_PKEY_CTX *ctx, const unsigned char *in, size_t inlen)`.
