@@ -35,6 +35,7 @@ use core::ptr;
 use crate::asn1_leaf::XN_FLAG_ONELINE;
 use crate::crypto_abi::d2i_PUBKEY_ex;
 use crate::crypto_abi::BIO_dump_indent;
+use crate::crypto_abi::BIO_printf;
 use crate::crypto_abi::EVP_PKEY_free;
 use crate::crypto_abi::EVP_PKEY_print_public;
 use crate::crypto_abi::PEM_write_bio_X509;
@@ -43,7 +44,6 @@ use crate::crypto_abi::X509_print_ex;
 use crate::crypto_abi::{d2i_X509, X509_free, X509_new_ex};
 use crate::crypto_abi::{d2i_X509_NAME, X509_NAME_free};
 use crate::crypto_abi::{BIO_indent, BIO_puts, BIO_write};
-use crate::runtime::bio::print::BIO_printf;
 use crate::runtime::bio::Bio;
 use crate::ssl::ssl_lib::{Ssl, TLS_ANY_VERSION};
 

@@ -43,6 +43,7 @@ use core::ptr;
 use crate::context::OSSL_LIB_CTX_get_data;
 use crate::crypto_abi::EVP_get_digestbyname;
 use crate::crypto_abi::OBJ_nid2sn;
+use crate::crypto_abi::{COMP_get_name, COMP_get_type};
 use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
 use crate::crypto_abi::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
@@ -53,10 +54,10 @@ use crate::crypto_abi::{
     OPENSSL_sk_push, OPENSSL_sk_set_cmp_func, OPENSSL_sk_sort, OPENSSL_sk_unshift,
     OPENSSL_sk_value,
 };
+use crate::evp_leaf::CompMethod;
 use crate::evp_leaf::EvpCipher;
 use crate::evp_leaf::EvpMd;
 use crate::ffi::guard_ffi;
-use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::owned_buf::OwnedBuf;

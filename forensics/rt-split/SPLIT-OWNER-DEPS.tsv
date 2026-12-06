@@ -3604,6 +3604,11 @@ crypto	ec	src/crypto_abi.rs	4898	crate::ec::lib::EC_GROUP_get_curve_name;
 crypto	engine	src/crypto_abi.rs	4932	crate::engine::eng_init::ENGINE_init;
 crypto	engine	src/crypto_abi.rs	4936	crate::engine::eng_init::ENGINE_finish;
 crypto	engine	src/crypto_abi.rs	4944	crate::engine::eng_pkey::ENGINE_get_ssl_client_cert_function;
+crypto	runtime	src/crypto_abi.rs	4970	crate::runtime::bio::print::BIO_printf;
+crypto	runtime	src/crypto_abi.rs	5007	) -> c_int = crate::runtime::bio::iolib::BIO_get_rpoll_descriptor;
+crypto	runtime	src/crypto_abi.rs	5016	) -> c_int = crate::runtime::bio::iolib::BIO_get_wpoll_descriptor;
+crypto	runtime	src/crypto_abi.rs	5041	crate::runtime::bio::comp::COMP_get_type;
+crypto	runtime	src/crypto_abi.rs	5045	crate::runtime::bio::comp::COMP_get_name;
 crypto	runtime	src/ct/ct_b64.rs	21	use crate::runtime::owned_buf::OwnedBuf;
 crypto	ct	src/ct/ct_b64.rs	25	use crate::ct::ct_log::{CTLOG_new_ex, Ctlog};
 crypto	ct	src/ct/ct_b64.rs	26	use crate::ct::ct_oct::o2i_SCT_signature;
@@ -7081,7 +7086,7 @@ crypto	dh	src/evp_leaf.rs	1167	/// `BN_MONT_CTX *method_mont_p` — erased; see 
 crypto	dh	src/evp_leaf.rs	1177	/// `const DH_METHOD *meth` — erased; see `crate::dh::Dh::meth`.
 crypto	runtime	src/evp_leaf.rs	1188	// pointer or the leaf `CryptoExData`. `crate::runtime::bio` re-exports the names and
 crypto	runtime	src/evp_leaf.rs	1259	/// the field order is ours. Moved here with [`Bio`]; `crate::runtime::bio` keeps
-crypto	runtime	src/evp_leaf.rs	1297	/// name it; `crate::runtime::bio` re-exports it and keeps the `impl` blocks.
+crypto	runtime	src/evp_leaf.rs	1390	/// name it; `crate::runtime::bio` re-exports it and keeps the `impl` blocks.
 crypto	dh	src/ffc/backend.rs	33	//! [`crate::dh::backend::ossl_dh_params_fromdata`] depends on when it re-imports a key.
 crypto	bn	src/ffc/backend.rs	39	use crate::bn::bignum::{BN_free, BigNum};
 crypto	evp	src/ffc/backend.rs	40	use crate::evp::pkey_ctx::{
@@ -11613,7 +11618,7 @@ runtime	runtime	src/runtime/bio/bss_sock.rs	27	use crate::runtime::err::err_site
 runtime	runtime	src/runtime/bio/bss_sock.rs	28	use crate::runtime::err::{raise_site_dynamic, raise_site_dynamic_data};
 runtime	runtime	src/runtime/bio/bss_sock.rs	530	crate::runtime::bio::zero_state::zero_state_sweep!(BssSockData => zero_state_sweep_bss_sock_data);
 runtime	ffi	src/runtime/bio/comp.rs	36	use crate::ffi::guard_ffi;
-runtime	runtime	src/runtime/bio/comp.rs	662	crate::runtime::bio::zero_state::zero_state_sweep!(CompCtx => zero_state_sweep_comp_ctx);
+runtime	runtime	src/runtime/bio/comp.rs	616	crate::runtime::bio::zero_state::zero_state_sweep!(CompCtx => zero_state_sweep_comp_ctx);
 runtime	runtime	src/runtime/bio/core_bio.rs	48	use crate::runtime::bio::bss_file::BIO_new_file;
 runtime	runtime	src/runtime/bio/core_bio.rs	49	use crate::runtime::bio::bss_mem::BIO_new_mem_buf;
 runtime	runtime	src/runtime/bio/core_bio.rs	50	use crate::runtime::bio::iolib::{BIO_ctrl, BIO_gets, BIO_puts, BIO_read_ex, BIO_write_ex};
@@ -11642,19 +11647,19 @@ runtime	runtime	src/runtime/bio/method.rs	703	use crate::runtime::bio::{BIO_free
 runtime	ffi	src/runtime/bio/mod.rs	51	use crate::ffi::guard_ffi;
 runtime	runtime	src/runtime/bio/mod.rs	52	use crate::runtime::ex_data::{
 runtime	runtime	src/runtime/bio/mod.rs	56	use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
-runtime	runtime	src/runtime/bio/mod.rs	910	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_99) };
-runtime	runtime	src/runtime/bio/mod.rs	910	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_99) };
-runtime	runtime	src/runtime/bio/mod.rs	966	unsafe { crate::runtime::refcount::up_ref(&(*bio).references) }
-runtime	runtime	src/runtime/bio/mod.rs	1012	match unsafe { crate::runtime::refcount::down_ref(&(*bio).references) } {
-runtime	runtime	src/runtime/bio/mod.rs	1013	crate::runtime::refcount::DownRef::Last => {}
-runtime	runtime	src/runtime/bio/mod.rs	1014	crate::runtime::refcount::DownRef::Remaining => return 1,
-runtime	runtime	src/runtime/bio/mod.rs	1017	crate::runtime::refcount::DownRef::Retired => return 1,
-runtime	runtime	src/runtime/bio/mod.rs	1485	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_813)
-runtime	runtime	src/runtime/bio/mod.rs	1485	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_813)
-runtime	runtime	src/runtime/bio/mod.rs	1564	crate::runtime::ex_data::CRYPTO_dup_ex_data(
-runtime	runtime	src/runtime/bio/mod.rs	1870	use crate::runtime::refcount::REF_DESTROYING;
-runtime	runtime	src/runtime/bio/mod.rs	2061	use crate::runtime::bio::bss_mem::BioBufMem;
-runtime	runtime	src/runtime/bio/mod.rs	2062	use crate::runtime::buffer::BufMem;
+runtime	runtime	src/runtime/bio/mod.rs	887	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_99) };
+runtime	runtime	src/runtime/bio/mod.rs	887	unsafe { crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_99) };
+runtime	runtime	src/runtime/bio/mod.rs	943	unsafe { crate::runtime::refcount::up_ref(&(*bio).references) }
+runtime	runtime	src/runtime/bio/mod.rs	989	match unsafe { crate::runtime::refcount::down_ref(&(*bio).references) } {
+runtime	runtime	src/runtime/bio/mod.rs	990	crate::runtime::refcount::DownRef::Last => {}
+runtime	runtime	src/runtime/bio/mod.rs	991	crate::runtime::refcount::DownRef::Remaining => return 1,
+runtime	runtime	src/runtime/bio/mod.rs	994	crate::runtime::refcount::DownRef::Retired => return 1,
+runtime	runtime	src/runtime/bio/mod.rs	1462	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_813)
+runtime	runtime	src/runtime/bio/mod.rs	1462	crate::runtime::err::raise_site(&crate::runtime::err::err_sites::BIO_LIB_813)
+runtime	runtime	src/runtime/bio/mod.rs	1541	crate::runtime::ex_data::CRYPTO_dup_ex_data(
+runtime	runtime	src/runtime/bio/mod.rs	1847	use crate::runtime::refcount::REF_DESTROYING;
+runtime	runtime	src/runtime/bio/mod.rs	2038	use crate::runtime::bio::bss_mem::BioBufMem;
+runtime	runtime	src/runtime/bio/mod.rs	2039	use crate::runtime::buffer::BufMem;
 runtime	runtime	src/runtime/bio/owned.rs	37	use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc, SEAM_MALLOC_ALIGN};
 runtime	runtime	src/runtime/bio/owned.rs	38	use crate::runtime::mem_coords::SeamFile;
 runtime	runtime	src/runtime/bio/owned.rs	231	crate::runtime::release_probe::record(
@@ -12408,19 +12413,19 @@ ssl	runtime	src/ssl/ssl_cert_comp.rs	594	use crate::runtime::refcount::REF_DESTR
 ssl	context	src/ssl/ssl_ciph.rs	43	use crate::context::OSSL_LIB_CTX_get_data;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	44	use crate::crypto_abi::EVP_get_digestbyname;
 ssl	crypto_abi	src/ssl/ssl_ciph.rs	45	use crate::crypto_abi::OBJ_nid2sn;
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	46	use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	47	use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	48	use crate::crypto_abi::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	49	use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	50	use crate::crypto_abi::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	51	use crate::crypto_abi::{
-ssl	ffi	src/ssl/ssl_ciph.rs	58	use crate::ffi::guard_ffi;
-ssl	runtime	src/ssl/ssl_ciph.rs	59	use crate::runtime::bio::comp::{COMP_get_name, COMP_get_type, CompMethod};
-ssl	runtime	src/ssl/ssl_ciph.rs	60	use crate::runtime::mem_coords::SeamFile;
-ssl	runtime	src/ssl/ssl_ciph.rs	61	use crate::runtime::obj::NID_undef;
-ssl	runtime	src/ssl/ssl_ciph.rs	62	use crate::runtime::owned_buf::OwnedBuf;
-ssl	runtime	src/ssl/ssl_ciph.rs	63	use crate::runtime::stack::OpenSslStack;
-ssl	crypto_abi	src/ssl/ssl_ciph.rs	895	crate::crypto_abi::CONF_parse_list(
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	46	use crate::crypto_abi::{COMP_get_name, COMP_get_type};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	47	use crate::crypto_abi::{ERR_pop_to_mark, ERR_set_mark};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	48	use crate::crypto_abi::{EVP_CIPHER_fetch, EVP_CIPHER_free};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	49	use crate::crypto_abi::{EVP_KEYEXCH_fetch, EVP_KEYEXCH_free};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	50	use crate::crypto_abi::{EVP_MD_fetch, EVP_MD_free};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	51	use crate::crypto_abi::{EVP_SIGNATURE_fetch, EVP_SIGNATURE_free};
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	52	use crate::crypto_abi::{
+ssl	ffi	src/ssl/ssl_ciph.rs	60	use crate::ffi::guard_ffi;
+ssl	runtime	src/ssl/ssl_ciph.rs	61	use crate::runtime::mem_coords::SeamFile;
+ssl	runtime	src/ssl/ssl_ciph.rs	62	use crate::runtime::obj::NID_undef;
+ssl	runtime	src/ssl/ssl_ciph.rs	63	use crate::runtime::owned_buf::OwnedBuf;
+ssl	runtime	src/ssl/ssl_ciph.rs	64	use crate::runtime::stack::OpenSslStack;
+ssl	crypto_abi	src/ssl/ssl_ciph.rs	896	crate::crypto_abi::CONF_parse_list(
 ssl	crypto_abi	src/ssl/ssl_conf.rs	82	use crate::crypto_abi::CONF_parse_list;
 ssl	crypto_abi	src/ssl/ssl_conf.rs	83	use crate::crypto_abi::OPENSSL_sk_free;
 ssl	ffi	src/ssl/ssl_conf.rs	84	use crate::ffi::guard_ffi;
@@ -12446,21 +12451,21 @@ ssl	crypto_abi	src/ssl/ssl_lib.rs	52	use crate::crypto_abi::X509_up_ref;
 ssl	crypto_abi	src/ssl/ssl_lib.rs	53	use crate::crypto_abi::{d2i_PUBKEY, i2d_PUBKEY};
 ssl	crypto_abi	src/ssl/ssl_lib.rs	54	use crate::crypto_abi::{d2i_X509, X509_free};
 ssl	crypto_abi	src/ssl/ssl_lib.rs	55	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/ssl_lib.rs	59	use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
-ssl	crypto_abi	src/ssl/ssl_lib.rs	60	use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
-ssl	crypto_abi	src/ssl/ssl_lib.rs	61	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
-ssl	crypto_abi	src/ssl/ssl_lib.rs	62	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/ssl_lib.rs	66	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/ssl_lib.rs	70	use crate::crypto_abi::{X509_LOOKUP_file, X509_LOOKUP_hash_dir, X509_LOOKUP_store};
-ssl	crypto_abi	src/ssl/ssl_lib.rs	71	use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
-ssl	crypto_abi	src/ssl/ssl_lib.rs	72	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/ssl_lib.rs	76	use crate::crypto_abi::{
-ssl	crypto_abi	src/ssl/ssl_lib.rs	83	use crate::crypto_abi::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
-ssl	crypto_async	src/ssl/ssl_lib.rs	84	use crate::crypto_async::async_wait::{
-ssl	ct	src/ssl/ssl_lib.rs	88	use crate::ct::ct_log::{
-ssl	ffi	src/ssl/ssl_lib.rs	105	use crate::ffi::guard_ffi;
-ssl	packet	src/ssl/ssl_lib.rs	106	use crate::packet::Packet;
-ssl	runtime	src/ssl/ssl_lib.rs	107	use crate::runtime::bio::iolib::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	59	use crate::crypto_abi::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	60	use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	61	use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	62	use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	63	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/ssl_lib.rs	67	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/ssl_lib.rs	71	use crate::crypto_abi::{X509_LOOKUP_file, X509_LOOKUP_hash_dir, X509_LOOKUP_store};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	72	use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
+ssl	crypto_abi	src/ssl/ssl_lib.rs	73	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/ssl_lib.rs	77	use crate::crypto_abi::{
+ssl	crypto_abi	src/ssl/ssl_lib.rs	84	use crate::crypto_abi::{X509_chain_up_ref, X509_check_private_key, X509_get0_pubkey};
+ssl	crypto_async	src/ssl/ssl_lib.rs	85	use crate::crypto_async::async_wait::{
+ssl	ct	src/ssl/ssl_lib.rs	89	use crate::ct::ct_log::{
+ssl	ffi	src/ssl/ssl_lib.rs	106	use crate::ffi::guard_ffi;
+ssl	packet	src/ssl/ssl_lib.rs	107	use crate::packet::Packet;
 ssl	runtime	src/ssl/ssl_lib.rs	108	use crate::runtime::bio::sys::memcmp;
 ssl	runtime	src/ssl/ssl_lib.rs	109	use crate::runtime::bio::{
 ssl	runtime	src/ssl/ssl_lib.rs	112	use crate::runtime::ex_data::{
@@ -12593,11 +12598,11 @@ ssl	runtime	src/ssl/ssl_sess.rs	3268	use crate::runtime::bio::Bio;
 ssl	runtime	src/ssl/ssl_sess.rs	3269	use crate::runtime::ex_data::CryptoExData;
 ssl	asn1_leaf	src/ssl/ssl_sess.rs	4150	use crate::asn1_leaf::MBSTRING_UTF8;
 ssl	crypto_abi	src/ssl/ssl_sess.rs	4151	use crate::crypto_abi::ASN1_INTEGER_set;
-ssl	crypto_abi	src/ssl/ssl_txt.rs	22	use crate::crypto_abi::X509_verify_cert_error_string;
-ssl	crypto_abi	src/ssl/ssl_txt.rs	23	use crate::crypto_abi::{BIO_ctrl, BIO_dump_indent, BIO_puts, BIO_s_file};
-ssl	crypto_abi	src/ssl/ssl_txt.rs	24	use crate::crypto_abi::{BIO_free, BIO_new};
-ssl	ffi	src/ssl/ssl_txt.rs	26	use crate::ffi::guard_ffi;
-ssl	runtime	src/ssl/ssl_txt.rs	27	use crate::runtime::bio::print::BIO_printf;
+ssl	crypto_abi	src/ssl/ssl_txt.rs	22	use crate::crypto_abi::BIO_printf;
+ssl	crypto_abi	src/ssl/ssl_txt.rs	23	use crate::crypto_abi::X509_verify_cert_error_string;
+ssl	crypto_abi	src/ssl/ssl_txt.rs	24	use crate::crypto_abi::{BIO_ctrl, BIO_dump_indent, BIO_puts, BIO_s_file};
+ssl	crypto_abi	src/ssl/ssl_txt.rs	25	use crate::crypto_abi::{BIO_free, BIO_new};
+ssl	ffi	src/ssl/ssl_txt.rs	27	use crate::ffi::guard_ffi;
 ssl	runtime	src/ssl/ssl_txt.rs	28	use crate::runtime::bio::{Bio, BIO_NOCLOSE};
 ssl	packet	src/ssl/statem/extensions_clnt.rs	38	use crate::packet::{WPACKET_memcpy, Wpacket};
 ssl	runtime	src/ssl/statem/extensions_clnt.rs	39	use crate::runtime::mem_coords::SeamFile;
@@ -12911,15 +12916,15 @@ ssl	crypto_abi	src/ssl/t1_lib.rs	2026	use crate::crypto_abi::ERR_clear_error;
 ssl	asn1_leaf	src/ssl/t1_trce.rs	35	use crate::asn1_leaf::XN_FLAG_ONELINE;
 ssl	crypto_abi	src/ssl/t1_trce.rs	36	use crate::crypto_abi::d2i_PUBKEY_ex;
 ssl	crypto_abi	src/ssl/t1_trce.rs	37	use crate::crypto_abi::BIO_dump_indent;
-ssl	crypto_abi	src/ssl/t1_trce.rs	38	use crate::crypto_abi::EVP_PKEY_free;
-ssl	crypto_abi	src/ssl/t1_trce.rs	39	use crate::crypto_abi::EVP_PKEY_print_public;
-ssl	crypto_abi	src/ssl/t1_trce.rs	40	use crate::crypto_abi::PEM_write_bio_X509;
-ssl	crypto_abi	src/ssl/t1_trce.rs	41	use crate::crypto_abi::X509_NAME_print_ex;
-ssl	crypto_abi	src/ssl/t1_trce.rs	42	use crate::crypto_abi::X509_print_ex;
-ssl	crypto_abi	src/ssl/t1_trce.rs	43	use crate::crypto_abi::{d2i_X509, X509_free, X509_new_ex};
-ssl	crypto_abi	src/ssl/t1_trce.rs	44	use crate::crypto_abi::{d2i_X509_NAME, X509_NAME_free};
-ssl	crypto_abi	src/ssl/t1_trce.rs	45	use crate::crypto_abi::{BIO_indent, BIO_puts, BIO_write};
-ssl	runtime	src/ssl/t1_trce.rs	46	use crate::runtime::bio::print::BIO_printf;
+ssl	crypto_abi	src/ssl/t1_trce.rs	38	use crate::crypto_abi::BIO_printf;
+ssl	crypto_abi	src/ssl/t1_trce.rs	39	use crate::crypto_abi::EVP_PKEY_free;
+ssl	crypto_abi	src/ssl/t1_trce.rs	40	use crate::crypto_abi::EVP_PKEY_print_public;
+ssl	crypto_abi	src/ssl/t1_trce.rs	41	use crate::crypto_abi::PEM_write_bio_X509;
+ssl	crypto_abi	src/ssl/t1_trce.rs	42	use crate::crypto_abi::X509_NAME_print_ex;
+ssl	crypto_abi	src/ssl/t1_trce.rs	43	use crate::crypto_abi::X509_print_ex;
+ssl	crypto_abi	src/ssl/t1_trce.rs	44	use crate::crypto_abi::{d2i_X509, X509_free, X509_new_ex};
+ssl	crypto_abi	src/ssl/t1_trce.rs	45	use crate::crypto_abi::{d2i_X509_NAME, X509_NAME_free};
+ssl	crypto_abi	src/ssl/t1_trce.rs	46	use crate::crypto_abi::{BIO_indent, BIO_puts, BIO_write};
 ssl	runtime	src/ssl/t1_trce.rs	47	use crate::runtime::bio::Bio;
 ssl	crypto_abi	src/ssl/tls13_enc.rs	52	use crate::crypto_abi::EVP_PKEY_new_raw_public_key_ex;
 ssl	crypto_abi	src/ssl/tls13_enc.rs	53	use crate::crypto_abi::{

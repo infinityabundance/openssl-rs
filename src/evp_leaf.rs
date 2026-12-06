@@ -1290,6 +1290,99 @@ pub struct BioMethod {
     pub recvmmsg: Option<BioRecvmmsgFn>,
 }
 
+// --- ABI-named handle types relocated from gated modules ---------------------
+//
+// These `#[repr(C)]` records are not ABI in themselves (their C counterparts are
+// opaque in the installed headers), but exported `crypto_abi` declarations must
+// name them, and a declaration may not reach into a module the SSL-artifact build
+// gates out. They live here, in the shared leaf, and their original gated modules
+// re-export them and keep their `impl` blocks — the same arrangement as `Bio`.
+// Every field is a C integer, a raw pointer or an `extern "C"` fn pointer, so the
+// records are `improper_ctypes`-clean and can appear in the declarations below.
+
+/// `struct comp_method_st`, from the authority's `crypto/comp/comp_local.h`.
+///
+/// `COMP_METHOD` is opaque in the installed headers (`types.h` forward-declares
+/// it), so this layout is not public ABI — but it *is* the layout the authority's
+/// own translation units pass to `COMP_CTX_new`, and getting a field order wrong
+/// would produce a method whose `compress` slot is really its `name`. Transcribed
+/// field for field, in order, for that reason. Moved here from the gated
+/// `runtime::bio::comp` so the exported `COMP_get_name`/`COMP_get_type`
+/// declarations can name it.
+///
+/// `ossl_ssize_t` is `ssize_t`, i.e. `isize` on this profile.
+#[repr(C)]
+pub struct CompMethod {
+    /// `int type` — the `NID_*` of the compression library.
+    pub type_: c_int,
+    /// `const char *name` — a text name for the library.
+    pub name: *const c_char,
+    /// `int (*init)(COMP_CTX *)`
+    pub init: Option<unsafe extern "C" fn(*mut CompCtx) -> c_int>,
+    /// `void (*finish)(COMP_CTX *)`
+    pub finish: Option<unsafe extern "C" fn(*mut CompCtx)>,
+    /// `ossl_ssize_t (*compress)(COMP_CTX *, unsigned char *, size_t,
+    /// unsigned char *, size_t)`
+    pub compress: Option<
+        unsafe extern "C" fn(*mut CompCtx, *mut c_uchar, usize, *mut c_uchar, usize) -> isize,
+    >,
+    /// `ossl_ssize_t (*expand)(COMP_CTX *, unsigned char *, size_t,
+    /// unsigned char *, size_t)`
+    pub expand: Option<
+        unsafe extern "C" fn(*mut CompCtx, *mut c_uchar, usize, *mut c_uchar, usize) -> isize,
+    >,
+}
+
+/// `struct comp_ctx_st`, from the same header. The four running totals are the
+/// only state the object holds besides a pointer to its method, and they are what
+/// `COMP_compress_block`/`COMP_expand_block` update — but only on a *positive*
+/// result, which is why a failed block does not move them.
+#[repr(C)]
+pub struct CompCtx {
+    /// `struct comp_method_st *meth`
+    pub meth: *mut CompMethod,
+    /// `unsigned long compress_in`
+    pub compress_in: c_ulong,
+    /// `unsigned long compress_out`
+    pub compress_out: c_ulong,
+    /// `unsigned long expand_in`
+    pub expand_in: c_ulong,
+    /// `unsigned long expand_out`
+    pub expand_out: c_ulong,
+    /// `void *data` — for the method's own use.
+    pub data: *mut c_void,
+}
+
+/// The union inside the C `BIO_POLL_DESCRIPTOR`.
+///
+/// `repr(C)` union, matching the header's `union { int fd; void *custom;
+/// uintptr_t custom_ui; SSL *ssl; }`.
+#[repr(C)]
+pub union BioPollValue {
+    /// A socket descriptor.
+    pub fd: c_int,
+    /// A custom descriptor.
+    pub custom: *mut c_void,
+    /// A custom descriptor as an integer.
+    pub custom_ui: usize,
+    /// An `SSL *`, for the SSL BIO.
+    pub ssl: *mut c_void,
+}
+
+/// The C `BIO_POLL_DESCRIPTOR` structure (`bio.h`).
+///
+/// The `value` union is 8-byte aligned in C, so it sits at offset 8 rather than
+/// 4; that is why this is a real union and not a byte array. Moved here from the
+/// gated `runtime::bio` so the exported `BIO_get_rpoll_descriptor`/
+/// `BIO_get_wpoll_descriptor` declarations can name it.
+#[repr(C)]
+pub struct BioPollDescriptor {
+    /// One of the `BIO_POLL_DESCRIPTOR_TYPE_*` values.
+    pub r#type: u32,
+    /// The descriptor.
+    pub value: BioPollValue,
+}
+
 /// A `BIO`.
 ///
 /// Opaque to callers (`bio.h` forward-declares `struct bio_st`), so this layout

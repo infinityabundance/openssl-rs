@@ -272,3 +272,29 @@ retype touches 110 `_method_mod_*`/`blindings_sa` uses across six `src/rsa` file
 45 `.meth` and 16 `.lock` uses — the same class of change §10 rejects for `EcKey`.
 Until then the 16 declaration/mirror sites stay in the 195 residual; no check is
 weakened and no `#[allow]` is added to hide the type dependency.
+
+## 12. UNRESOLVED — `EC_KEY_get0_group` / `EC_GROUP_get_curve_name` pointer types (checker `disagree=3`)
+
+The OSSL_PARAM/EC/ENGINE batch (`789c6229c`) declared the two EC accessors at the
+crypto ABI boundary with `void *` pointees so the SSL artifact can name them without
+compiling the gated `ec` tree. That removed the `ssl -> ec` edge but added two
+source-level disagreements. `abi_signature_manifest.py` now reports `disagree=3`:
+`EVP_PKEY_get0_EC_KEY` (§10), plus:
+
+| symbol | declaration (`src/crypto_abi.rs`) | definition | erased |
+|---|---|---|---|
+| `EC_KEY_get0_group` | `unsafe fn(*const c_void) -> *const c_void` (line 4882) | `src/ec/key.rs:1337`, `fn(*const EcKey) -> *const EcGroup` | both pointers |
+| `EC_GROUP_get_curve_name` | `unsafe fn(*const c_void) -> c_int` (line 4888) | `src/ec/lib.rs:1047`, `fn(*const EcGroup) -> c_int` | the argument |
+
+Why erased: `EcKey`/`EcGroup` live in the gated `src/ec` tree and are not FFI-safe.
+`EcGroup.mont_data` is `*mut MontCtx` (`bn/mont.rs:127`) and `EcKey.priv_key` is
+`*mut BigNum`, which reaches a `Vec`; the `MontCtx`/`BnCtx` contexts are `Vec`-backed and
+not `#[repr(C)]`. Naming either type in the ungated `crypto_abi` would import the gated
+tree or trip `improper_ctypes` — the same two reasons §10 gives for erasing
+`EVP_PKEY_get0_EC_KEY`.
+
+Minimal sound fix: leaf relocation of the EC layout types (`EcGroup`, `EcKey`) so the
+declarations name the real types; blocked by the same `MontCtx`/`BnCtx` chain that
+blocks `EcKey` (§10) and `Rsa` (§11). Until then the pairs are ABI-identical but not
+compiler-cross-checked; the checker is not weakened and no `#[allow(improper_ctypes)]`
+hides them. Manifest count at this record: `agree=281`, `disagree=3`, `unresolved=29`.

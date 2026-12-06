@@ -685,3 +685,154 @@ section, ENGINE lifecycle section, one parity test), `src/ssl/statem/statem_srvr
   **27 GiB**; cap = `min(4g, available − 8) = 4g`; floor 2g met; one heavy
   command at a time. Debug info disabled (`CARGO_PROFILE_TEST_DEBUG=0`,
   `CARGO_PROFILE_DEV_DEBUG=0`). No cgroup OOM and no `RLIMIT_DATA` abort.
+
+## BIO printf / BIO poll / COMP accessor ABI batch (2026-12-06, HEAD `a6f1c72bc`)
+
+A fresh datapoint on `staging` `a6f1c72bc` and one coherent batch that removes
+the last three `src/ssl` clusters that are stateless libcrypto entry points
+without a `void *` erasure. **A gated-compile error count is a source-coupling
+metric, not evidence of a working split artifact**; it measures how much of the
+SSL tree still names a gated implementation module and makes no link/load/runtime
+claim.
+
+### Gate used
+
+Scratch `court/rt-split-scratch-d/` (`git archive HEAD` plus the eight changed
+source files copied over the archive, `forensics/` symlinked so `build.rs`
+resolves). `#[cfg(not(ossl_rs_artifact_ssl))]` was added to the same **71
+crypto-only modules**; the six shared-boundary modules (`crypto_abi`, `evp_leaf`,
+`asn1_leaf`, `asn1_flags`, `err_shim`, `err_reasons`) stayed ungated. Command,
+inside the 4 GiB court:
+
+```
+env PATH=... CARGO_BUILD_JOBS=4 CARGO_PROFILE_TEST_DEBUG=0 \
+  RUSTFLAGS="--cfg ossl_rs_artifact_ssl" \
+  cargo check --lib --manifest-path court/rt-split-scratch-d/Cargo.toml --message-format=short
+```
+
+### Before (HEAD `a6f1c72bc`)
+
+- Raw whole-check count: **793**. By code `E0433` 741, `E0432` 52 — no other codes.
+- By area: `src/apps` 615, `src/ssl` **154**, shared-internal 24
+  (`crypto_abi` 17, `x509_leaf` 5, `evp_leaf` 2).
+- **libssl-artifact residual = 154 + 24 = 178.**
+
+### Top 12 `src/ssl` clusters by missing symbol/path (counted)
+
+| # | sites | missing symbol/path | files | routable as a stateless entry point? |
+|---|-------|---------------------|-------|--------------------------------------|
+| 1 | 19 | `crate::ffi::guard_ffi` | 19 | no — Rust-ABI helper; leaf split |
+| 2 | 17 | `crate::runtime::mem_coords::SeamFile` | 17 | no — Rust owner type |
+| 3 | 15 | `crate::runtime::owned_buf::OwnedBuf` | 15 | no — Rust owner type |
+| 4 | 8 | `crate::runtime::bio` (module: `Bio` + constants + helpers) | 8 | no — mixed module |
+| 5 | 8 | `crate::runtime::stack::OpenSslStack` | 8 | no — Rust owner type |
+| 6 | 5 | `crate::runtime::owned_str::OwnedCStr` | 5 | no — Rust owner type |
+| 7 | 4 | `crate::runtime::obj::NID_undef` | 2 | no — constant |
+| 8 | 4 | `crate::runtime::bio::Bio` | 3 | type — leaf-clean, a type not an entry point |
+| 9 | 4 | `crate::runtime::secret::SecretArray` | 3 | no — Rust owner type |
+| 10 | 3 | `crate::runtime::bio::owned` | 3 | no — Rust helper types |
+| 11 | 3 | `crate::runtime::refcount` | 3 | no — Rust generic helpers |
+| 12 | 3 | `crate::packet` (`WPACKET_*`, `Wpacket`) | 3 | no — gated `Wpacket` pointee |
+
+Ties at 3 (not shown): `crate::packet::WPACKET_memcpy`. None of the top 12 is a
+stateless exported entry point. Descending past the Rust-owner/helper mass, the
+three remaining clusters that *are* exported `#[no_mangle] extern "C"` entry
+points and can be routed **without** a `void *` erasure were chosen.
+
+### Three routed clusters
+
+1. **BIO printf (−2).** `BIO_printf` (C-variadic, defined in `bio_variadic.c`)
+   is now declared in `crypto_abi` over the shared `evp_leaf::Bio`; the
+   definition-side coercion names `runtime::bio::print::BIO_printf`. Both it and
+   `t1_trce.rs` name the declaration. `Bio` was already a leaf re-export, so no
+   type move was needed.
+2. **BIO poll descriptors (−1).** `BIO_get_rpoll_descriptor` and
+   `BIO_get_wpoll_descriptor` are declared over `evp_leaf::Bio` and
+   `evp_leaf::BioPollDescriptor`. `BioPollDescriptor`/`BioPollValue` are
+   `#[repr(C)]` unions of integers and pointers, so they were relocated verbatim
+   to `evp_leaf` (the existing `Bio` pattern: define in the leaf, re-export from
+   the gated module, keep the impls). `ssl_lib.rs` names the declarations.
+3. **COMP accessors (−1).** `COMP_get_name`/`COMP_get_type` are declared over
+   `evp_leaf::CompMethod`. `CompMethod`/`CompCtx` are `#[repr(C)]` records of
+   integers, pointers and `extern "C"` fn pointers, so they were relocated to
+   `evp_leaf` the same way. `ssl_ciph.rs` names the declarations and the leaf
+   `CompMethod`.
+
+No `void *` erasure was introduced. The rejected clusters, and why:
+
+- `crate::srp::srp_lib` (1): `SRP_get_default_gN` is a global-table accessor and
+  returns the gated `SrpGN`; the rule excludes global tables.
+- `crate::store::store_lib` (1), `crate::ct::ct_log` (1),
+  `crate::crypto_async::async_wait` (1), `crate::mac::hmac` (2+): their pointees
+  (`OsslStoreCtx`, `CtlogStore`, `AsyncWaitCtx`, `HmacCtx`) are gated and not
+  FFI-safe (trait objects / `Vec`-backed state), so routing them requires a new
+  `void *` erasure — ABI-parity debt, so they were not routed.
+- `crate::context::*` (registry/global), `crate::runtime::init` (initialiser),
+  `crate::runtime::*` owner types/helpers, `crate::packet`, `crate::params::build`
+  and `params::END`, `crate::provider::capabilities::tls_group_tls_name` and the
+  `ml_kem` constant: not stateless C entry points — they need a shared leaf split
+  or are types/constants; reported, not routed.
+
+### After
+
+- Raw whole-check count: **789** (−4). By code `E0433` 737, `E0432` 52 —
+  **no new codes**.
+- By area: `src/apps` 615 (unchanged), `src/ssl` **150** (−4), shared-internal
+  24 (unchanged).
+- **libssl-artifact residual = 150 + 24 = 174** (−4).
+- Attribution: `crate::runtime::bio::print::BIO_printf` 2→0, `::iolib` 1→0,
+  `::comp` 1→0. No other symbol's count moved and no new symbol appeared.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **177 → 173** (−4); `ssl → STATELESS`: 493 → 497 (+4);
+  `ssl` total edges 670 → 670. The four routed targets (`runtime::bio::print`,
+  `::iolib`, `::comp`) are gated `runtime` and were classified stateful, so those
+  edges move to the stateless ABI boundary rather than vanishing.
+
+### ABI manifest (`abi_signature_manifest.py`)
+
+- Before: `agree=281 disagree=3 unresolved=29`.
+- After: `agree=286 disagree=3 unresolved=29` — **disagree stayed 3**. The five
+  new declarations all agree with their definitions.
+- **Finding, recorded exactly:** the first wiring reported `disagree=5`. The two
+  new disagreements were the poll descriptors, because the definition wrote
+  `*mut super::BioPollDescriptor`, which the source resolver does not
+  canonicalise through the newly added `pub use`, while the declaration wrote
+  `*mut crate::evp_leaf::BioPollDescriptor`. The fix was to spell the definition
+  with the canonical leaf path (`runtime/bio/iolib.rs`); the types are
+  ABI-identical either way. `disagree` never rose in the final tree, and no
+  erasure was added to hide it.
+
+### Files changed
+
+`src/evp_leaf.rs` (relocated `CompMethod`, `CompCtx`, `BioPollValue`,
+`BioPollDescriptor`), `src/runtime/bio/comp.rs` and `src/runtime/bio/mod.rs`
+(re-exports), `src/runtime/bio/iolib.rs` (definition path), `src/crypto_abi.rs`
+(three declaration/coercion sections plus one parity test), `src/ssl/ssl_txt.rs`,
+`src/ssl/t1_trce.rs`, `src/ssl/ssl_lib.rs`, `src/ssl/ssl_ciph.rs` (repoint),
+`forensics/rt-split/SPLIT-OWNER-DEPS.tsv` and `SPLIT-OWNER-CLASS.tsv`
+(regenerated), `forensics/rt-split/TYPED-RESTORATION.md` (§12),
+`docs/TODO-LEDGER.json` + `docs/TODO-LEDGER.md` (ABI parity debt), and this file.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors, 0 warnings.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor 2830/0/56 met; the +1 is `comp_accessors_treat_null_as_nid_undef`;
+  ignored unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/split_owner_deps.py --check`: exit 0.
+- `python3 forensics/tools/abi_signature_manifest.py --check`: exit 1,
+  `agree=286 disagree=3 unresolved=29`; the three disagreements are the recorded
+  `EVP_PKEY_get0_EC_KEY` (§10) and `EC_KEY_get0_group`/`EC_GROUP_get_curve_name`
+  (§12).
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before the gated run: **available 27 GiB**; cap =
+  `min(4g, available − 8) = 4g`; floor 2g met; one heavy command at a time. Court
+  `memory.max = 4294967296`, `memory.events oom=0 oom_kill=0` throughout. Debug
+  info disabled (`CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_PROFILE_DEV_DEBUG=0`). No
+  cgroup OOM and no `RLIMIT_DATA` abort.

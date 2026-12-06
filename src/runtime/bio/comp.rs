@@ -30,7 +30,7 @@
 //! authority, and `RT-BIO-COMP` observes it differentially. A `SCAFFOLDED`
 //! abstention would abort; this returns the authority's value.
 
-use core::ffi::{c_char, c_int, c_uchar, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_ulong};
 use core::ptr;
 
 use crate::ffi::guard_ffi;
@@ -106,56 +106,10 @@ pub extern "C" fn BIO_f_brotli() -> *const BioMethod {
 /// no method, and the reason both return types are `int` rather than a pointer.
 const NID_UNDEF: c_int = 0;
 
-/// `struct comp_method_st`, from the authority's `crypto/comp/comp_local.h`.
-///
-/// `COMP_METHOD` is opaque in the installed headers (`types.h` forward-declares
-/// it), so this layout is not public ABI — but it *is* the layout the authority's
-/// own translation units pass to `COMP_CTX_new`, and getting a field order wrong
-/// would produce a method whose `compress` slot is really its `name`. Transcribed
-/// field for field, in order, for that reason.
-///
-/// `ossl_ssize_t` is `ssize_t`, i.e. `isize` on this profile.
-#[repr(C)]
-pub struct CompMethod {
-    /// `int type` — the `NID_*` of the compression library.
-    pub type_: c_int,
-    /// `const char *name` — a text name for the library.
-    pub name: *const c_char,
-    /// `int (*init)(COMP_CTX *)`
-    pub init: Option<unsafe extern "C" fn(*mut CompCtx) -> c_int>,
-    /// `void (*finish)(COMP_CTX *)`
-    pub finish: Option<unsafe extern "C" fn(*mut CompCtx)>,
-    /// `ossl_ssize_t (*compress)(COMP_CTX *, unsigned char *, size_t,
-    /// unsigned char *, size_t)`
-    pub compress: Option<
-        unsafe extern "C" fn(*mut CompCtx, *mut c_uchar, usize, *mut c_uchar, usize) -> isize,
-    >,
-    /// `ossl_ssize_t (*expand)(COMP_CTX *, unsigned char *, size_t,
-    /// unsigned char *, size_t)`
-    pub expand: Option<
-        unsafe extern "C" fn(*mut CompCtx, *mut c_uchar, usize, *mut c_uchar, usize) -> isize,
-    >,
-}
-
-/// `struct comp_ctx_st`, from the same header. The four running totals are the
-/// only state the object holds besides a pointer to its method, and they are what
-/// `COMP_compress_block`/`COMP_expand_block` update — but only on a *positive*
-/// result, which is why a failed block does not move them.
-#[repr(C)]
-pub struct CompCtx {
-    /// `struct comp_method_st *meth`
-    pub meth: *mut CompMethod,
-    /// `unsigned long compress_in`
-    pub compress_in: c_ulong,
-    /// `unsigned long compress_out`
-    pub compress_out: c_ulong,
-    /// `unsigned long expand_in`
-    pub expand_in: c_ulong,
-    /// `unsigned long expand_out`
-    pub expand_out: c_ulong,
-    /// `void *data` — for the method's own use.
-    pub data: *mut c_void,
-}
+// `CompMethod` and `CompCtx` are defined in the shared `evp_leaf` so the exported
+// `COMP_get_name`/`COMP_get_type` declarations in `crypto_abi` can name them; the
+// layouts and every `impl` below are unchanged. See `evp_leaf` for the record.
+pub use crate::evp_leaf::{CompCtx, CompMethod};
 
 /// The authority's `COMP_CTX_free` body *minus* the block release [`OwnedCtx`]'s `Drop` performs:
 /// the method's `finish` hook runs on the still-live context, exactly as `comp_lib.c` runs it

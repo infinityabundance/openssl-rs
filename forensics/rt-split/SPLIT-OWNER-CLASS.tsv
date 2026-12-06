@@ -5,7 +5,7 @@ asn1_leaf	STATELESS	9	src/asn1_leaf.rs	-	no state token
 bn	STATEFUL	0	src/bn/bn_srp.rs	542	static
 cms	STATEFUL	0	src/cms/cms_asn1.rs	896	static
 context	STATEFUL	3	src/context/core_bio.rs	308	static
-crypto_abi	STATELESS	455	src/crypto_abi.rs	-	no state token
+crypto_abi	STATELESS	459	src/crypto_abi.rs	-	no state token
 crypto_async	STATEFUL	1	src/async/arch/async_posix.rs	85	static
 ct	STATEFUL	1	src/ct/ct_x509v3.rs	254	static
 dh	STATEFUL	1	src/dh/ameth.rs	1099	static
@@ -28,7 +28,7 @@ pkcs7	STATEFUL	0	src/pkcs7/pk7_asn1.rs	391	static
 provider	STATEFUL	3	src/provider/asymcipher.rs	29	static
 rand	STATEFUL	0	src/rand/rand_lib.rs	277	static
 rsa	STATEFUL	1	src/rsa/ameth.rs	1708	static
-runtime	STATEFUL	125	src/runtime/alloc.rs	39	thread_local!
+runtime	STATEFUL	121	src/runtime/alloc.rs	39	thread_local!
 sm2	STATEFUL	0	src/sm2/crypt.rs	107	static
 srp	STATEFUL	2	src/srp/srp_lib.rs	28	OnceLock
 store	STATEFUL	2	src/store/store_register.rs	139	static

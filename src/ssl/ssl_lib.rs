@@ -56,6 +56,7 @@ use crate::crypto_abi::{
     BIO_ctrl, BIO_find_type, BIO_free_all, BIO_int_ctrl, BIO_method_type, BIO_next, BIO_pop,
     BIO_push, BIO_up_ref,
 };
+use crate::crypto_abi::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
@@ -104,7 +105,6 @@ use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
 use crate::packet::Packet;
-use crate::runtime::bio::iolib::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
 use crate::runtime::bio::sys::memcmp;
 use crate::runtime::bio::{
     Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE, BIO_TYPE_DESCRIPTOR,

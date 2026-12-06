@@ -4943,6 +4943,107 @@ const _: unsafe extern "C" fn(
 ) -> Option<crate::evp_leaf::EngineSslClientCertPtr> =
     crate::engine::eng_pkey::ENGINE_get_ssl_client_cert_function;
 
+// --- Exported BIO printf ABI -------------------------------------------------
+//
+// `BIO_printf` is the C-variadic formatter the session and trace printers call.
+// It writes through the BIO it is handed and touches no process or thread global,
+// so naming the export here moves no state. `Bio` is the shared `evp_leaf`
+// handle, so the signature names only a leaf type. The definition is in
+// `bio_variadic.c`; the definition-side coercion below, gated out of the SSL
+// artifact, proves the declaration matches the in-crate `extern "C"` item.
+unsafe extern "C" {
+    /// `int BIO_printf(BIO *bio, const char *format, ...)`
+    ///
+    /// # Safety
+    /// `bio` must be NULL or a live BIO; `format` must be a valid NUL-terminated
+    /// format string whose conversions match the variadic arguments.
+    pub(crate) unsafe fn BIO_printf(
+        bio: *mut crate::evp_leaf::Bio,
+        format: *const c_char,
+        ...
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_char, ...) -> c_int = BIO_printf;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Bio, *const c_char, ...) -> c_int =
+    crate::runtime::bio::print::BIO_printf;
+
+// --- Exported BIO poll-descriptor ABI ---------------------------------------
+//
+// `BIO_get_rpoll_descriptor`/`BIO_get_wpoll_descriptor` ask the BIO's method for
+// the descriptor QUIC polls on. Both operate solely on the BIO and the descriptor
+// slot handed in. `Bio` and `BioPollDescriptor` are the shared `evp_leaf` handles.
+unsafe extern "C" {
+    /// `int BIO_get_rpoll_descriptor(BIO *b, BIO_POLL_DESCRIPTOR *desc)`
+    ///
+    /// # Safety
+    /// `bio` must be NULL or live; `desc` NULL or writable for one
+    /// `BIO_POLL_DESCRIPTOR`.
+    pub(crate) unsafe fn BIO_get_rpoll_descriptor(
+        bio: *mut crate::evp_leaf::Bio,
+        desc: *mut crate::evp_leaf::BioPollDescriptor,
+    ) -> c_int;
+
+    /// `int BIO_get_wpoll_descriptor(BIO *b, BIO_POLL_DESCRIPTOR *desc)`
+    ///
+    /// # Safety
+    /// `bio` must be NULL or live; `desc` NULL or writable for one
+    /// `BIO_POLL_DESCRIPTOR`.
+    pub(crate) unsafe fn BIO_get_wpoll_descriptor(
+        bio: *mut crate::evp_leaf::Bio,
+        desc: *mut crate::evp_leaf::BioPollDescriptor,
+    ) -> c_int;
+}
+
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::evp_leaf::BioPollDescriptor,
+) -> c_int = BIO_get_rpoll_descriptor;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::evp_leaf::BioPollDescriptor,
+) -> c_int = crate::runtime::bio::iolib::BIO_get_rpoll_descriptor;
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::evp_leaf::BioPollDescriptor,
+) -> c_int = BIO_get_wpoll_descriptor;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *mut crate::evp_leaf::Bio,
+    *mut crate::evp_leaf::BioPollDescriptor,
+) -> c_int = crate::runtime::bio::iolib::BIO_get_wpoll_descriptor;
+
+// --- Exported COMP accessor ABI ---------------------------------------------
+//
+// `COMP_get_type`/`COMP_get_name` read a field of the method they are handed and
+// touch no global. `CompMethod` is the shared `evp_leaf` handle, so the signatures
+// name only a leaf type.
+unsafe extern "C" {
+    /// `int COMP_get_type(const COMP_METHOD *meth)`
+    ///
+    /// # Safety
+    /// `meth` must be NULL or point to a live `COMP_METHOD`.
+    pub(crate) unsafe fn COMP_get_type(meth: *const crate::evp_leaf::CompMethod) -> c_int;
+
+    /// `const char *COMP_get_name(const COMP_METHOD *meth)`
+    ///
+    /// # Safety
+    /// `meth` must be NULL or point to a live `COMP_METHOD`; the result is the
+    /// method's own name and remains live while the method does.
+    pub(crate) unsafe fn COMP_get_name(meth: *const crate::evp_leaf::CompMethod) -> *const c_char;
+}
+
+const _: unsafe extern "C" fn(*const crate::evp_leaf::CompMethod) -> c_int = COMP_get_type;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::CompMethod) -> c_int =
+    crate::runtime::bio::comp::COMP_get_type;
+const _: unsafe extern "C" fn(*const crate::evp_leaf::CompMethod) -> *const c_char = COMP_get_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::CompMethod) -> *const c_char =
+    crate::runtime::bio::comp::COMP_get_name;
+
 #[cfg(test)]
 mod tests {
     //! Parity checks for the OSSL_PARAM terminator routed through this boundary.
@@ -4955,6 +5056,22 @@ mod tests {
     //! `OSSL_PARAM_END`.
 
     use super::OSSL_PARAM_construct_end;
+
+    use super::{COMP_get_name, COMP_get_type};
+
+    #[test]
+    fn comp_accessors_treat_null_as_nid_undef() {
+        // Tautological in the monolithic build: `crypto_abi::COMP_get_type` and
+        // `runtime::bio::comp::COMP_get_type` are the same item. It is a
+        // value-level witness for the split configuration, where libssl names
+        // only this declaration and libcrypto provides the definition, and it
+        // pins the NULL contract the declaration advertises.
+        // SAFETY: the NULL argument is the documented null case for both entry
+        // points; neither dereferences it.
+        assert_eq!(unsafe { COMP_get_type(core::ptr::null()) }, 0);
+        // SAFETY: same documented null case; `COMP_get_name` returns NULL for it.
+        assert!(unsafe { COMP_get_name(core::ptr::null()) }.is_null());
+    }
 
     #[test]
     fn ossl_param_construct_end_is_the_all_zero_terminator() {
