@@ -39,7 +39,7 @@
         "OPENSSL_3.4.0": 186,
         "OPENSSL_3.5.0": 190,
         "OPENSSL_3.6.0": 23,
-        "OPENSSL_RS_INTERNAL_1.0": 7
+        "OPENSSL_RS_INTERNAL_1.0": 14
       },
       "declared_internal_node": "OPENSSL_RS_INTERNAL_1.0",
       "internal_node_expected": true,

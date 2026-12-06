@@ -19,7 +19,7 @@
         "libgcc_s.so.1"
       ],
       "resolved_openssl_closure": [
-        "libcrypto.so.3 => /home/user/openssl-rs/artifacts/phase2/install/lib/libcrypto.so.3 (0x<load-addr>)"
+        "libcrypto.so.3 => /work/artifacts/phase2/install/lib/libcrypto.so.3 (0x<load-addr>)"
       ],
       "resolved_outside_candidate": [],
       "verdict": "pass"

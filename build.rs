@@ -405,6 +405,31 @@ fn build_c_adapters(manifest_dir: &Path) -> Result<(), String> {
         ),
     ];
 
+    // RT-SPLIT: the SSL artifact must import the variadic ABI surface from
+    // libcrypto instead of defining it, and must not compile helpers whose only
+    // callers are crypto-only modules. This six-file set is exactly that surface:
+    // five files define public symbols libcrypto exports (BIO_*printf/snprintf,
+    // ERR_set_error/vset_error and the ERR_add_error_* pair, EVP_PKEY_Q_keygen,
+    // OSSL_STORE_ctrl/vctrl), and every `openssl_rs_*` callback they call is
+    // defined by a crypto-only Rust module the SSL artifact does not compile.
+    // `dir_posix.c` defines no public ABI symbol, but its only consumers
+    // (`runtime::dir`, `x509::by_dir`) are crypto-only, so it is dead here too.
+    // `async_ucontext.c` deliberately stays: its consumer
+    // `async/arch/async_posix.rs` is not crypto-only, and excluding it would make
+    // the SSL artifact reference `openssl_rs_ucontext_*` definitions it lacks.
+    // Cargo exposes this cfg (set by `--cfg` in RUSTFLAGS) to build scripts as
+    // `CARGO_CFG_*`; the default and crypto-artifact builds compile every file
+    // unchanged.
+    let ssl_artifact = env::var_os("CARGO_CFG_OSSL_RS_ARTIFACT_SSL").is_some();
+    const SSL_EXCLUDED_ADAPTERS: [&str; 6] = [
+        "src/runtime/err_variadic.c",
+        "src/runtime/bio/bio_variadic.c",
+        "src/runtime/bio/bio_va.c",
+        "src/evp/pkey_q_keygen_variadic.c",
+        "src/store/store_lib_variadic.c",
+        "src/runtime/dir_posix.c",
+    ];
+
     let out_dir = PathBuf::from(env::var("OUT_DIR").map_err(|_| "OUT_DIR is not set")?);
     // `CC`/`AR` are honoured so a cross build can point at its own toolchain;
     // the defaults match every platform this project admits so far.
@@ -418,6 +443,9 @@ fn build_c_adapters(manifest_dir: &Path) -> Result<(), String> {
     let archive = out_dir.join("libopenssl_rs_c_adapters.a");
     let mut objects: Vec<PathBuf> = Vec::new();
     for (rel, stem) in sources {
+        if ssl_artifact && SSL_EXCLUDED_ADAPTERS.contains(&rel) {
+            continue;
+        }
         let src = manifest_dir.join(rel);
         println!("cargo:rerun-if-changed={}", src.display());
         let obj = out_dir.join(format!("{stem}.o"));

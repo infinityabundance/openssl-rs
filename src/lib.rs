@@ -90,9 +90,9 @@ pub mod aes;
 // generated tables. The Phase-2 shell's `openssl` executable is built from it.
 //
 // RT-SPLIT-0: the CLI is a consumer of the `ssl` object model (`apps/ciphers.rs`
-// reads `ssl_ciph_table`), not part of either library artifact, so the
-// crypto-artifact build excludes it along with `ssl` below.
-#[cfg(not(ossl_rs_artifact_crypto))]
+// reads `ssl_ciph_table`), not part of either library artifact, so both the
+// crypto-artifact and the SSL-artifact build exclude it along with `ssl` below.
+#[cfg(all(not(ossl_rs_artifact_crypto), not(ossl_rs_artifact_ssl)))]
 pub mod apps;
 pub mod aria;
 pub mod asn1;

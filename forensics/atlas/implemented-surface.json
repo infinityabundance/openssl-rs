@@ -7061,7 +7061,7 @@
     {
       "name": "crate-archive",
       "path": "target/release/libopenssl_rs.a",
-      "sha256": "7611e15f78ee5ad6f60ca787ddc1fc5baacf36a4fb3b9f043f1cfeeb1fe4b6dc"
+      "sha256": "5dd31c7a9142be2cbb07171591694d51b957b9a281f2dbee161b725500b38bbe"
     },
     {
       "name": "authority-exports",
