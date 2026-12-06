@@ -73,3 +73,108 @@ Does not establish:
 - anything about other artifact pairs — the internal node is a pair contract,
   and these witnesses are bound to these two digests;
 - that the `NOT_RUN` LOCAL-offset assertions would pass if repaired.
+
+---
+
+## Addendum 2026-12-06 — witness repair: guarded symbol resolution and exit status
+
+The limitation above is retained as history. This addendum records the repair.
+
+### What crashed
+
+All seven witnesses embedded `st_value` constants read from earlier DSOs and
+formed `dli_fbase + constant` before checking that the named symbol was defined
+in the target DSO. On the split libssl every probed LOCAL symbol is undefined by
+construction, so 6/7 programs died `SIGSEGV`, the allocator `install` mode died
+`SIGILL`, and init-thread's local-init child died `SIGSEGV`. The LOCAL-offset
+halves were therefore `NOT_RUN` while the verdicts rested only on the `dlsym`
+identity, recorder and `readelf` halves.
+
+### Repair
+
+`forensics/rt-split/witness-sym.h` (new, C instrument helper, not linked into
+the crate) reads the target DSO's own `.symtab` first and `.dynsym` second, by
+exact C name or Rust-v0 mangled fragment, and returns the symbol's **definition
+status** and **st_value**:
+
+- defined in this DSO: the DSO's `st_value` forms the address; the embedded
+  constant is never dereferenced and is only reported if it disagrees (drift);
+- present only as `SHN_UNDEF`, or absent, or no readable symbol table, or more
+  than one distinct defined value: prints
+  `N/A by construction: <symbol> (<status> in <dso>)` and the caller skips the
+  probe. No address is formed;
+- GOT slots (which have no symbol name) remain embedded. They are read only
+  when the DSO defines the init symbol **and** the offset lies in a file-backed
+  `PT_LOAD` segment, and the value is compared with the runtime-resolved init.
+  A mismatch is reported as `N/A`, never asserted. On the split libssl the
+  offsets are outside every segment and are not read at all.
+
+Every former unconditional use of a LOCAL offset is now conditional on a
+successful lookup. The `dlsym`-through-`DT_NEEDED` identity, recorder and
+link-level checks are unchanged. No assertion was deleted; the LOCAL checks are
+retained and reported `N/A` rather than skipped silently.
+
+### Exit-status contract (all seven; recorded by `run-witnesses.sh`)
+
+| status | meaning |
+|---|---|
+| `0` | every applicable assertion passed |
+| `1` | an applicable assertion failed, or a scenario child died |
+| `77` | nothing applicable (all probes `N/A by construction`) |
+
+An assertion is an invariant that must hold on any pair (for example: the same
+`ERR_new`/`OBJ_create` address through both handles; one shared error queue;
+`SSL_new(NULL) == NULL` and raises; `SSL_CTX_new` reaches the installed
+recorder; a returned context is non-NULL). A *verdict label* such as
+"shared"/"split" is an observation, not an assertion; asserting a particular
+verdict would convert a finding into an instrument failure.
+
+### Re-run — 2026-12-06, source `f31217f33`
+
+Pair A (split): `libssl.so.3` `sha256 3dbc6e45…` + `libcrypto.so.3`
+`sha256 147b7b72…`. Pair B (monolithic): `libssl.so.3` `sha256 0b1f22b8…` +
+the same `libcrypto.so.3`. Both runs: no witness died on a signal; no `SIGSEGV`
+or `SIGILL`.
+
+| witness (run) | split verdict | split exit | mono verdict | mono exit | split `N/A` lines |
+|---|---|---:|---|---:|---:|
+| runtime | shared — identical `ERR_new` address, one queue | 0 | shared — same | 0 | 7 |
+| allocator (default) | shared through imports; LOCAL cross-free `N/A` | 0 | shared funnel; cross-free through LOCAL copy `ok` | 0 | 19 |
+| allocator (install) | install `rc=1`; LOCAL funnel `N/A` | 0 | install `rc=1`; LOCAL calls fire recorder (1/1) | 0 | 21 |
+| obj | LOCAL half `N/A`; both handles → one owner | 0 | shared — both copies see NID 1501 | 0 | 9 |
+| rng | LOCAL half `N/A`; `RAND_*` → one owner | 0 | shared — all DRBG objects identical | 0 | 12 |
+| provider | LOCAL half `N/A`; `OSSL_PROVIDER_*` → one owner | 0 | shared — one store via default-libctx | 0 | 8 |
+| init-thread | bridged via imports; local statics/init `N/A` | 0 | LOCAL init present; `init#1=1`, `local#1=1`, `ASYNC=1` | 0 | 134 |
+| interposition (control) | recorder fired 2326 through `SSL_CTX_new`; LOCAL funnel `N/A` | 0 | recorder fired 2326; LOCAL funnel fired 1 | 0 | 11 |
+| interposition (shim) | same; shim entered `SSL_CTX_new` | 0 | same; shim entered `SSL_CTX_new` | 0 | 11 |
+
+Monolithic verdicts differ from the older `OBJ-WITNESS.md`/`RNG-WITNESS.md`
+notes because pair B is the `0b1f22b8` monolithic artifact, not the digest those
+documents recorded.
+
+`N/A by construction` symbols on the split pair, by witness:
+
+- runtime: `ERR_new`, `ERR_set_debug`, `ERR_set_error`, `ERR_peek_error`,
+  `ERR_clear_error`.
+- allocator: `CRYPTO_malloc/realloc/free/get_mem_functions/set_mem_functions`,
+  `OPENSSL_cleanse`, the five `ERR_*` names, `libssl MALLOC_FN/REALLOC_FN/FREE_FN`.
+- obj: `OBJ_create`, `OBJ_txt2nid`, `OBJ_new_nid`.
+- rng: `OSSL_LIB_CTX_get0_global_default`, `RAND_get0_{primary,private,public}`,
+  `RAND_status`, `RAND_seed`, `RAND_add`, `RAND_bytes`.
+- provider: `OSSL_LIB_CTX_get0_global_default`, `OSSL_PROVIDER_{available,load,unload}`,
+  `get_provider_store`.
+- init-thread: `OPENSSL_init_crypto`, `OPENSSL_cleanup`, `ASYNC_init_thread`
+  (libssl LOCAL), and all 14 libssl init/thread statics.
+- interposition: `CRYPTO_malloc/free`, the five `ERR_*` names, `libssl MALLOC_FN/FREE_FN`.
+
+On the monolithic pair there are **0** `N/A` lines: every embedded offset was
+superseded by the DSO's own `st_value` and the full LOCAL half ran, so no
+previously-executed coverage was dropped.
+
+### What this establishes, and what it does not
+
+The instruments now describe the split artifact instead of crashing on it, and
+their exit status is machine-readable. A witness verdict remains a
+**runtime-state observation** for one exact artifact pair — it is not a safety
+result, not a `SAFETY_DISCHARGED` judgement, and not evidence that the `NOT_RUN`
+LOCAL-offset assertions would pass if the symbols were present.

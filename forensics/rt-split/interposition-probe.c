@@ -27,6 +27,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "witness-sym.h"
+
 typedef void *(*malloc_fn_t)(size_t, const char *, int);
 typedef void *(*realloc_fn_t)(void *, size_t, const char *, int);
 typedef void  (*free_fn_t)(void *, const char *, int);
@@ -110,9 +112,9 @@ static void *must_dlsym(void *h, const char *name)
     return p;
 }
 
-static void *read_slot(uintptr_t base, unsigned long off)
+static void *read_slot(uintptr_t addr)
 {
-    return *(void *volatile *)(base + off);
+    return *(void *volatile *)addr;
 }
 
 static unsigned long long shim_total(const struct shim_counts *c)
@@ -131,10 +133,12 @@ static void raise_with(err_new_t n, err_set_debug_t d, err_set_error_t e,
 int main(int argc, char **argv)
 {
     const char *mode = (argc > 1) ? argv[1] : "control";
-    const char *dir = "/work/artifacts/phase2/install/lib/";
+    const char *dir = getenv("WITNESS_LIB");
     char pc[256], ps[256];
-    snprintf(pc, sizeof pc, "%slibcrypto.so.3", dir);
-    snprintf(ps, sizeof ps, "%slibssl.so.3", dir);
+    if (dir == NULL)
+        dir = "/work/artifacts/phase2/install/lib";
+    snprintf(pc, sizeof pc, "%s/libcrypto.so.3", dir);
+    snprintf(ps, sizeof ps, "%s/libssl.so.3", dir);
 
     void (*shim_get)(struct shim_counts *) =
         (void (*)(struct shim_counts *))dlsym(RTLD_DEFAULT, "shim_get_counts");
@@ -172,13 +176,41 @@ int main(int argc, char **argv)
     printf("libssl   base = 0x%lx\n", (unsigned long)sbase);
     printf("libcrypto base = 0x%lx\n", (unsigned long)cbase);
 
-    malloc_fn_t     s_malloc = (malloc_fn_t)(sbase + SSL_OFF_CRYPTO_MALLOC);
-    free_fn_t       s_free   = (free_fn_t)(sbase + SSL_OFF_CRYPTO_FREE);
-    err_new_t       s_new    = (err_new_t)(sbase + SSL_OFF_ERR_NEW);
-    err_set_debug_t s_debug  = (err_set_debug_t)(sbase + SSL_OFF_ERR_SET_DEBUG);
-    err_set_error_t s_err    = (err_set_error_t)(sbase + SSL_OFF_ERR_SET_ERROR);
-    err_peek_t      s_peek   = (err_peek_t)(sbase + SSL_OFF_ERR_PEEK);
-    err_clear_t     s_clear  = (err_clear_t)(sbase + SSL_OFF_ERR_CLEAR);
+    struct witness_status ws = { 0, 0 };
+    uintptr_t a_malloc = 0, a_free = 0, a_enew = 0, a_edebug = 0, a_eerr = 0;
+    uintptr_t a_epeek = 0, a_eclear = 0;
+    int have_malloc = witness_addr(ps, sbase, "=CRYPTO_malloc", "CRYPTO_malloc",
+                                   SSL_OFF_CRYPTO_MALLOC, &a_malloc);
+    int have_free = witness_addr(ps, sbase, "=CRYPTO_free", "CRYPTO_free",
+                                 SSL_OFF_CRYPTO_FREE, &a_free);
+    int have_enew = witness_addr(ps, sbase, "=ERR_new", "ERR_new",
+                                 SSL_OFF_ERR_NEW, &a_enew);
+    int have_edebug = witness_addr(ps, sbase, "=ERR_set_debug", "ERR_set_debug",
+                                   SSL_OFF_ERR_SET_DEBUG, &a_edebug);
+    int have_eerr = witness_addr(ps, sbase, "=ERR_set_error", "ERR_set_error",
+                                 SSL_OFF_ERR_SET_ERROR, &a_eerr);
+    int have_epeek = witness_addr(ps, sbase, "=ERR_peek_error", "ERR_peek_error",
+                                  SSL_OFF_ERR_PEEK, &a_epeek);
+    int have_eclear = witness_addr(ps, sbase, "=ERR_clear_error", "ERR_clear_error",
+                                   SSL_OFF_ERR_CLEAR, &a_eclear);
+    malloc_fn_t     s_malloc = (malloc_fn_t)a_malloc;
+    free_fn_t       s_free   = (free_fn_t)a_free;
+    err_new_t       s_new    = (err_new_t)a_enew;
+    err_set_debug_t s_debug  = (err_set_debug_t)a_edebug;
+    err_set_error_t s_err    = (err_set_error_t)a_eerr;
+    err_peek_t      s_peek   = (err_peek_t)a_epeek;
+    err_clear_t     s_clear  = (err_clear_t)a_eclear;
+    int have_queue = have_enew && have_edebug && have_eerr && have_epeek && have_eclear;
+
+    uintptr_t a_s_mfn = 0, a_s_ffn = 0, a_c_mfn = 0, a_c_ffn = 0;
+    int have_s_mfn = witness_addr(ps, sbase, "3mem9MALLOC_FN", "libssl MALLOC_FN",
+                                  SSL_OFF_MALLOC_FN, &a_s_mfn);
+    int have_s_ffn = witness_addr(ps, sbase, "3mem7FREE_FN", "libssl FREE_FN",
+                                  SSL_OFF_FREE_FN, &a_s_ffn);
+    int have_c_mfn = witness_addr(pc, cbase, "3mem9MALLOC_FN", "libcrypto MALLOC_FN",
+                                  CR_OFF_MALLOC_FN, &a_c_mfn);
+    int have_c_ffn = witness_addr(pc, cbase, "3mem7FREE_FN", "libcrypto FREE_FN",
+                                  CR_OFF_FREE_FN, &a_c_ffn);
 
     /* Replicate dso_shared's decision: the handle obtained with RTLD_NOLOAD names the already
      * loaded object, so its own definition is authoritative and the global scope (a shim
@@ -201,15 +233,26 @@ int main(int argc, char **argv)
     }
 
     printf("hook slots before install: libcrypto MALLOC_FN=%p FREE_FN=%p ; libssl MALLOC_FN=%p FREE_FN=%p\n",
-           read_slot(cbase, CR_OFF_MALLOC_FN), read_slot(cbase, CR_OFF_FREE_FN),
-           read_slot(sbase, SSL_OFF_MALLOC_FN), read_slot(sbase, SSL_OFF_FREE_FN));
+           have_c_mfn ? read_slot(a_c_mfn) : NULL,
+           have_c_ffn ? read_slot(a_c_ffn) : NULL,
+           have_s_mfn ? read_slot(a_s_mfn) : NULL,
+           have_s_ffn ? read_slot(a_s_ffn) : NULL);
 
     /* Install the recorder BEFORE any OpenSSL API call. */
     int rc = (c_setmem != NULL) ? c_setmem(w_malloc, w_realloc, w_free) : -1;
     printf("install recorder via libcrypto CRYPTO_set_mem_functions: rc=%d\n", rc);
+    witness_check(&ws, rc == 1);
     printf("hook slots after install:  libcrypto MALLOC_FN=%p FREE_FN=%p ; libssl MALLOC_FN=%p FREE_FN=%p\n",
-           read_slot(cbase, CR_OFF_MALLOC_FN), read_slot(cbase, CR_OFF_FREE_FN),
-           read_slot(sbase, SSL_OFF_MALLOC_FN), read_slot(sbase, SSL_OFF_FREE_FN));
+           have_c_mfn ? read_slot(a_c_mfn) : NULL,
+           have_c_ffn ? read_slot(a_c_ffn) : NULL,
+           have_s_mfn ? read_slot(a_s_mfn) : NULL,
+           have_s_ffn ? read_slot(a_s_ffn) : NULL);
+    if (have_c_ffn)
+        witness_check(&ws, read_slot(a_c_ffn) == (void *)w_free);
+    if (have_c_mfn)
+        witness_check(&ws, read_slot(a_c_mfn) == (void *)w_malloc);
+    /* libssl's DATA copy of the hook slot is not written by an install that
+     * targeted libcrypto; equality is reported, not asserted. */
 
     /* (a) is the shim entered at all? */
     printf("-- (a) shim entry --\n");
@@ -227,6 +270,7 @@ int main(int argc, char **argv)
         printf("a1 direct RTLD_DEFAULT CRYPTO_malloc: shim %llu->%llu entered=%d ; recorder fired=%lu\n",
                shim_total(&sc0), shim_total(&sc1), shim_total(&sc1) > shim_total(&sc0),
                g_w_malloc - r0);
+        witness_check(&ws, g_w_malloc - r0 == 1);
         g_free(p, "probe/direct-global", 2);
     }
     {
@@ -239,6 +283,9 @@ int main(int argc, char **argv)
         printf("a2 libcrypto BN_new: shim %llu->%llu entered=%d ; recorder fired=%lu (bn=%p)\n",
                shim_total(&sc0), shim_total(&sc1), shim_total(&sc1) > shim_total(&sc0),
                g_w_malloc - r0, bn);
+        /* BN_new allocates lazily, so a zero recorder delta here is normal;
+         * only its non-NULL result is asserted. */
+        witness_check(&ws, bn != NULL);
         if (bn != NULL && bn_free != NULL) bn_free(bn);
     }
     {
@@ -251,6 +298,7 @@ int main(int argc, char **argv)
         printf("a3 libcrypto EVP_MD_CTX_new: shim %llu->%llu entered=%d ; recorder fired=%lu (md=%p)\n",
                shim_total(&sc0), shim_total(&sc1), shim_total(&sc1) > shim_total(&sc0),
                g_w_malloc - r0, md);
+        witness_check(&ws, md != NULL && g_w_malloc - r0 > 0);
         if (md != NULL && md_free != NULL) md_free(md);
     }
     {
@@ -265,6 +313,7 @@ int main(int argc, char **argv)
         printf("a4 libssl SSL_CTX_new: shim %llu->%llu entered=%d ; recorder fired=%lu (ctx=%p)\n",
                shim_total(&sc0), shim_total(&sc1), shim_total(&sc1) > shim_total(&sc0),
                g_w_malloc - r0, ctx);
+        witness_check(&ws, ctx != NULL && g_w_malloc - r0 > 0);
         if (ctx != NULL && ssl_ctx_free != NULL) ssl_ctx_free(ctx);
     }
 
@@ -277,7 +326,7 @@ int main(int argc, char **argv)
                g_w_malloc - r0, a);
         c_free(a, "probe/libcrypto", 11);
     }
-    {
+    if (have_malloc && have_free) {
         unsigned long r0 = g_w_malloc;
         if (shim_get != NULL) shim_get(&sc0);
         void *b = s_malloc(64, "probe/libssl-local", 12);
@@ -285,21 +334,29 @@ int main(int argc, char **argv)
         printf("c2 libssl LOCAL CRYPTO_malloc: recorder malloc fired=%lu ; shim %llu->%llu entered=%d (b=%p)\n",
                g_w_malloc - r0, shim_total(&sc0), shim_total(&sc1),
                shim_total(&sc1) > shim_total(&sc0), b);
+        witness_check(&ws, b != NULL && g_w_malloc - r0 == 1);
         s_free(b, "probe/libssl-local", 13);
+    } else {
+        printf("c2 libssl LOCAL CRYPTO_malloc: N/A by construction\n");
     }
     printf("note: the recorder delegates to libc, so no invalid free is provoked\n");
 
     /* (b) error queue: raise through libssl's LOCAL path, peek through libcrypto. */
     printf("-- (b) error queue --\n");
-    c_clear(); s_clear();
-    raise_with(s_new, s_debug, s_err, "raise-through-libssl-local", 300, 5678);
-    unsigned long seen_c = c_peek();
-    unsigned long seen_s = s_peek();
-    printf("ssl-LOCAL raise: libcrypto sees 0x%08lx, libssl-LOCAL sees 0x%08lx (expect 0x%08lx)\n",
-           seen_c, seen_s, E_S);
-    printf("queue shared: %d (1 => libcrypto's peek sees libssl's local raise)\n",
-           seen_c == E_S && seen_s == E_S);
-    c_clear(); s_clear();
+    if (have_queue) {
+        c_clear(); s_clear();
+        raise_with(s_new, s_debug, s_err, "raise-through-libssl-local", 300, 5678);
+        unsigned long seen_c = c_peek();
+        unsigned long seen_s = s_peek();
+        printf("ssl-LOCAL raise: libcrypto sees 0x%08lx, libssl-LOCAL sees 0x%08lx (expect 0x%08lx)\n",
+               seen_c, seen_s, E_S);
+        printf("queue shared: %d (1 => libcrypto's peek sees libssl's local raise)\n",
+               seen_c == E_S && seen_s == E_S);
+        witness_check(&ws, seen_c == E_S && seen_s == E_S);
+        c_clear(); s_clear();
+    } else {
+        printf("libssl LOCAL error queue: N/A by construction\n");
+    }
 
     if (shim_get != NULL) {
         shim_get(&sc1);
@@ -310,7 +367,8 @@ int main(int argc, char **argv)
     }
 
     printf("== end mode %s ==\n", mode);
+    witness_summary(&ws);
     dlclose(sh);
     dlclose(ch);
-    return 0;
+    return witness_exit(&ws);
 }

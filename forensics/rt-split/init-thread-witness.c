@@ -22,8 +22,10 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <link.h>
-#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+#include "witness-sym.h"
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -88,35 +90,101 @@ static init_ssl_t    s_init_ssl;
 static cleanup_t     c_cleanup, s_cleanup_local;
 static async_init_thread_t c_async_thread, s_async_thread;
 static sk_num_t      c_sk_num;
+static char          g_pc[256];
+
+/* The init/thread statics are LOCAL data, never exported.  Each side is
+ * resolved against its own DSO before any address is formed. */
+enum {
+    ST_BASE_INITED, ST_ASYNC_INITED, ST_STOPPED, ST_OPTSDONE,
+    ST_CONF_SETTINGS, ST_STOP_HANDLERS, ST_MASTER_KEY, ST_MASTER_ONCE,
+    ST_MASTER_KEY_INIT, ST_GLOB_TEVENT_REG, ST_DESTRUCTOR_VALUE,
+    ST_DESTRUCTOR_SANE, ST_INIT_THREAD_RUNONCE, ST_TEVENT_REGISTER_RUNONCE,
+    ST_COUNT
+};
+
+static const char *const st_name[ST_COUNT] = {
+    "BASE_INITED", "ASYNC_INITED", "STOPPED", "OPTSDONE",
+    "CONF_SETTINGS", "STOP_HANDLERS", "MASTER_KEY", "MASTER_ONCE",
+    "MASTER_KEY_INIT", "GLOB_TEVENT_REG", "DESTRUCTOR_VALUE",
+    "DESTRUCTOR_SANE", "INIT_THREAD_RUNONCE", "TEVENT_REGISTER_RUNONCE"
+};
+
+static const char *const st_needle[ST_COUNT] = {
+    "4init11BASE_INITED", "4init12ASYNC_INITED", "4init7STOPPED",
+    "4init8OPTSDONE", "4init13CONF_SETTINGS", "4init13STOP_HANDLERS",
+    "14threads_common10MASTER_KEY", "14threads_common11MASTER_ONCE",
+    "14threads_common15MASTER_KEY_INIT",
+    "13thread_events15GLOB_TEVENT_REG",
+    "13thread_events16DESTRUCTOR_VALUE",
+    "13thread_events15DESTRUCTOR_SANE",
+    "13thread_events19INIT_THREAD_RUNONCE",
+    "13thread_events23TEVENT_REGISTER_RUNONCE"
+};
+
+static uintptr_t c_st[ST_COUNT], s_st[ST_COUNT];
+static int       c_st_ok[ST_COUNT], s_st_ok[ST_COUNT];
+static int       c_all_ok, s_all_ok;
 
 static uint8_t  r8(uintptr_t a)  { return *(volatile uint8_t  *)a; }
 static uint32_t r32(uintptr_t a) { return *(volatile uint32_t *)a; }
 static uint64_t r64(uintptr_t a) { return *(volatile uint64_t *)a; }
 static void    *rp(uintptr_t a)  { return *(void * volatile *)a; }
 
+static void resolve_statics(const char *path, uintptr_t base, const char *who,
+                            const unsigned long embedded[ST_COUNT],
+                            uintptr_t out[ST_COUNT], int ok[ST_COUNT])
+{
+    int i;
+    char label[96];
+    for (i = 0; i < ST_COUNT; i++) {
+        snprintf(label, sizeof label, "%s %s", who, st_name[i]);
+        ok[i] = witness_addr(path, base, st_needle[i], label, embedded[i], &out[i]);
+    }
+}
+
+static int all(int ok[ST_COUNT])
+{
+    int i;
+    for (i = 0; i < ST_COUNT; i++)
+        if (!ok[i])
+            return 0;
+    return 1;
+}
+
+static void dump_side(const char *tag, const char *who,
+                      const uintptr_t st[ST_COUNT], int ok[ST_COUNT])
+{
+    if (!ok[ST_BASE_INITED] || !ok[ST_ASYNC_INITED] || !ok[ST_STOPPED] ||
+        !ok[ST_OPTSDONE] || !ok[ST_GLOB_TEVENT_REG] ||
+        !ok[ST_TEVENT_REGISTER_RUNONCE] || !ok[ST_INIT_THREAD_RUNONCE]) {
+        printf("  %-22s %s statics: N/A by construction\n", tag, who);
+        return;
+    }
+    printf("  %-22s %s: BASE_INITED=%u ASYNC_INITED=%u STOPPED=%u "
+           "OPTSDONE=%llu GLOB_TEVENT_REG=%p TEVENT_REG=%u INIT_THREAD_RUNONCE=%u\n",
+           tag, who,
+           r8(st[ST_BASE_INITED]), r8(st[ST_ASYNC_INITED]),
+           r8(st[ST_STOPPED]), (unsigned long long)r64(st[ST_OPTSDONE]),
+           rp(st[ST_GLOB_TEVENT_REG]), r32(st[ST_TEVENT_REGISTER_RUNONCE]),
+           r32(st[ST_INIT_THREAD_RUNONCE]));
+}
+
 static void dump_one(const char *tag)
 {
-    printf("  %-22s libcrypto: BASE_INITED=%u ASYNC_INITED=%u STOPPED=%u "
-           "OPTSDONE=%llu GLOB_TEVENT_REG=%p TEVENT_REG=%u INIT_THREAD_RUNONCE=%u\n",
-           tag,
-           r8(cbase + C_BASE_INITED), r8(cbase + C_ASYNC_INITED),
-           r8(cbase + C_STOPPED), (unsigned long long)r64(cbase + C_OPTSDONE),
-           rp(cbase + C_GLOB_TEVENT_REG), r32(cbase + C_TEVENT_REGISTER_RUNONCE),
-           r32(cbase + C_INIT_THREAD_RUNONCE));
-    printf("  %-22s libssl   : BASE_INITED=%u ASYNC_INITED=%u STOPPED=%u "
-           "OPTSDONE=%llu GLOB_TEVENT_REG=%p TEVENT_REG=%u INIT_THREAD_RUNONCE=%u\n",
-           tag,
-           r8(sbase + S_BASE_INITED), r8(sbase + S_ASYNC_INITED),
-           r8(sbase + S_STOPPED), (unsigned long long)r64(sbase + S_OPTSDONE),
-           rp(sbase + S_GLOB_TEVENT_REG), r32(sbase + S_TEVENT_REGISTER_RUNONCE),
-           r32(sbase + S_INIT_THREAD_RUNONCE));
+    dump_side(tag, "libcrypto", c_st, c_st_ok);
+    dump_side(tag, "libssl  ", s_st, s_st_ok);
 }
 
 /* Print a GlobalTeventRegister reached through one side:
  *   struct { OpenSslStack *skhands; CryptoRwlock *lock; }  (repr(C)) */
 static void dump_tevent_reg(const char *side, uintptr_t regaddr)
 {
-    void *reg = rp(regaddr);
+    void *reg;
+    if (regaddr == 0) {
+        printf("  %-8s tevent register: N/A by construction\n", side);
+        return;
+    }
+    reg = rp(regaddr);
     if (reg == NULL) { printf("  %-8s tevent register = NULL\n", side); return; }
     void *skhands = rp((uintptr_t)reg);
     void *lock    = rp((uintptr_t)reg + 8);
@@ -125,41 +193,68 @@ static void dump_tevent_reg(const char *side, uintptr_t regaddr)
            side, reg, skhands, n, lock);
 }
 
-static void scen_public_crypto_init(void)
+static int scen_public_crypto_init(void)
 {
+    struct witness_status ws = { 0, 0 };
     printf("-- scenario: public OPENSSL_init_crypto via libcrypto export --\n");
+    if (c_init == NULL) {
+        printf("N/A by construction: OPENSSL_init_crypto (libcrypto export)\n");
+        return 77;
+    }
     dump_one("before");
     int r1 = c_init(OPENSSL_INIT_ASYNC, NULL);
     dump_one("after init #1");
     int r2 = c_init(OPENSSL_INIT_ASYNC, NULL);
     dump_one("after init #2 (reinit)");
     printf("  return values: init#1=%d init#2=%d\n", r1, r2);
+    witness_check(&ws, r1 == 1 && r2 == 1);
+    if (c_st_ok[ST_BASE_INITED])
+        witness_check(&ws, r8(c_st[ST_BASE_INITED]) == 1);
+    return witness_exit(&ws);
 }
 
-static void scen_public_ssl_init(void)
+static int scen_public_ssl_init(void)
 {
+    struct witness_status ws = { 0, 0 };
     printf("-- scenario: public OPENSSL_init_ssl via libssl export --\n");
+    if (s_init_ssl == NULL) {
+        printf("N/A by construction: OPENSSL_init_ssl (libssl export)\n");
+        return 77;
+    }
     dump_one("before");
     int r = s_init_ssl(0, NULL);
     dump_one("after init_ssl");
     printf("  OPENSSL_init_ssl return=%d\n", r);
+    witness_check(&ws, r == 1);
+    return witness_exit(&ws);
 }
 
-static void scen_ssl_local_init(void)
+static int scen_ssl_local_init(void)
 {
-    printf("-- scenario: libssl LOCAL OPENSSL_init_crypto (0x%lx) --\n",
-           (unsigned long)S_INIT);
+    struct witness_status ws = { 0, 0 };
+    printf("-- scenario: libssl LOCAL OPENSSL_init_crypto --\n");
+    if (s_init_local == NULL) {
+        printf("N/A by construction: OPENSSL_init_crypto (libssl LOCAL)\n");
+        return 77;
+    }
     dump_one("before");
     int r1 = s_init_local(OPENSSL_INIT_ASYNC, NULL);
     dump_one("after local init #1");
     int r2 = s_init_local(OPENSSL_INIT_ASYNC, NULL);
     dump_one("after local init #2");
     printf("  return values: local#1=%d local#2=%d\n", r1, r2);
+    witness_check(&ws, r1 == 1 && r2 == 1);
+    return witness_exit(&ws);
 }
 
-static void scen_cleanup(void)
+static int scen_cleanup(void)
 {
+    struct witness_status ws = { 0, 0 };
     printf("-- scenario: OPENSSL_cleanup then reuse --\n");
+    if (c_init == NULL || c_cleanup == NULL || s_init_ssl == NULL) {
+        printf("N/A by construction: OPENSSL_init_crypto/cleanup exports\n");
+        return 77;
+    }
     /* opts==0 is the fast path and does NOT run base init; use ASYNC so that
      * BASE_INITED is set and OPENSSL_cleanup actually runs. */
     int r0 = c_init(OPENSSL_INIT_ASYNC, NULL);
@@ -172,80 +267,152 @@ static void scen_cleanup(void)
     printf("  post-cleanup: OPENSSL_init_crypto(libcrypto)=%d "
            "OPENSSL_init_ssl(libssl)=%d\n", rc, rs);
     dump_one("after reuse attempts");
+    witness_check(&ws, r0 == 1);
+    if (c_st_ok[ST_STOPPED])
+        witness_check(&ws, r8(c_st[ST_STOPPED]) == 1);
+    witness_check(&ws, rc == 0 && rs == 0);
+    return witness_exit(&ws);
 }
 
-static void scen_post_cleanup_local_init(void)
+static int scen_post_cleanup_local_init(void)
 {
+    struct witness_status ws = { 0, 0 };
     printf("-- scenario: after libcrypto cleanup, libssl LOCAL init --\n");
+    if (c_init == NULL || c_cleanup == NULL || s_init_local == NULL) {
+        printf("N/A by construction: OPENSSL_init_crypto (libssl LOCAL)\n");
+        return 77;
+    }
     c_init(OPENSSL_INIT_ASYNC, NULL);
     c_cleanup();
     dump_one("after libcrypto cleanup");
     int rl = s_init_local(OPENSSL_INIT_ASYNC, NULL);
     dump_one("after libssl local init");
     printf("  libssl LOCAL OPENSSL_init_crypto after cleanup = %d\n", rl);
+    /* Whether the local module re-initialises after libcrypto's cleanup is the
+     * observation under test; only the documented return domain is asserted. */
+    witness_check(&ws, rl == 0 || rl == 1);
+    return witness_exit(&ws);
 }
 
-static void scen_async_threads(void)
+static int scen_async_threads(void)
 {
+    struct witness_status ws = { 0, 0 };
     printf("-- scenario: thread-event registration through each side --\n");
-    uintptr_t cgot = (uintptr_t)rp(cbase + C_GOT_INIT_CALL);
-    uintptr_t sgot = (uintptr_t)rp(sbase + S_GOT_INIT_CALL);
-    printf("  GOT[ASYNC->init] libcrypto=%p (local C_INIT=%p) %s\n",
-           (void *)cgot, (void *)(cbase + C_INIT),
-           cgot == cbase + C_INIT ? "LOCAL" : "NOT-LOCAL");
-    printf("  GOT[ASYNC->init] libssl   =%p (local S_INIT=%p) %s\n",
-           (void *)sgot, (void *)(sbase + S_INIT),
-           sgot == sbase + S_INIT ? "LOCAL" : "NOT-LOCAL");
+    int cgot_ok = c_init != NULL &&
+                  witness_segment_contains(g_pc, C_GOT_INIT_CALL, sizeof(void *));
+    int sgot_ok = s_init_local != NULL &&
+                  witness_segment_contains(g_pc, S_GOT_INIT_CALL, sizeof(void *));
+    if (cgot_ok) {
+        uintptr_t cgot = (uintptr_t)rp(cbase + C_GOT_INIT_CALL);
+        printf("  GOT[ASYNC->init] libcrypto=%p (export=%p) %s\n",
+               (void *)cgot, (void *)c_init,
+               cgot == (uintptr_t)c_init ? "LOCAL" : "NOT-LOCAL");
+        if (cgot == (uintptr_t)c_init)
+            witness_check(&ws, 1);
+        else
+            printf("  GOT slot libcrypto: N/A (embedded slot does not hold "
+                   "OPENSSL_init_crypto on this DSO)\n");
+    } else {
+        printf("  GOT[ASYNC->init] libcrypto: N/A by construction "
+               "(embedded slot not verifiable on this DSO)\n");
+    }
+    if (sgot_ok) {
+        uintptr_t sgot = (uintptr_t)rp(sbase + S_GOT_INIT_CALL);
+        printf("  GOT[ASYNC->init] libssl   =%p (local=%p) %s\n",
+               (void *)sgot, (void *)s_init_local,
+               sgot == (uintptr_t)s_init_local ? "LOCAL" : "NOT-LOCAL");
+        if (sgot == (uintptr_t)s_init_local)
+            witness_check(&ws, 1);
+        else
+            printf("  GOT slot libssl: N/A (embedded slot does not hold the "
+                   "LOCAL init on this DSO)\n");
+    } else {
+        printf("  GOT[ASYNC->init] libssl: N/A by construction "
+               "(no LOCAL init module / embedded slot not verifiable)\n");
+    }
+
+    if (c_async_thread == NULL) {
+        printf("N/A by construction: ASYNC_init_thread (libcrypto export)\n");
+        return 77;
+    }
     dump_one("before");
     int rc = c_async_thread(0, 0);
     printf("  libcrypto ASYNC_init_thread = %d\n", rc);
     dump_one("after libcrypto async");
-    dump_tevent_reg("libcrypto", cbase + C_GLOB_TEVENT_REG);
-    dump_tevent_reg("libssl",   sbase + S_GLOB_TEVENT_REG);
+    witness_check(&ws, rc == 1);
+    if (c_st_ok[ST_GLOB_TEVENT_REG])
+        dump_tevent_reg("libcrypto", c_st[ST_GLOB_TEVENT_REG]);
+    else
+        dump_tevent_reg("libcrypto", 0);
 
-    int rs = s_async_thread(0, 0);
-    printf("  libssl LOCAL ASYNC_init_thread = %d\n", rs);
-    dump_one("after libssl async");
-    dump_tevent_reg("libcrypto", cbase + C_GLOB_TEVENT_REG);
-    dump_tevent_reg("libssl",   sbase + S_GLOB_TEVENT_REG);
-    printf("  MASTER_KEY: libcrypto=%u libssl=%u ; MASTER_ONCE: libcrypto=%u libssl=%u "
-           "; MASTER_KEY_INIT: libcrypto=%u libssl=%u\n",
-           r32(cbase + C_MASTER_KEY), r32(sbase + S_MASTER_KEY),
-           r32(cbase + C_MASTER_ONCE), r32(sbase + S_MASTER_ONCE),
-           r8(cbase + C_MASTER_KEY_INIT), r8(sbase + S_MASTER_KEY_INIT));
-    printf("  DESTRUCTOR_SANE: libcrypto=%llu libssl=%llu ; DESTRUCTOR_VALUE: "
-           "libcrypto=%u libssl=%u\n",
-           (unsigned long long)r64(cbase + C_DESTRUCTOR_SANE),
-           (unsigned long long)r64(sbase + S_DESTRUCTOR_SANE),
-           r32(cbase + C_DESTRUCTOR_VALUE), r32(sbase + S_DESTRUCTOR_VALUE));
+    if (s_async_thread != NULL) {
+        int rs = s_async_thread(0, 0);
+        printf("  libssl LOCAL ASYNC_init_thread = %d\n", rs);
+        dump_one("after libssl async");
+        witness_check(&ws, rs == 1);
+        if (s_st_ok[ST_GLOB_TEVENT_REG])
+            dump_tevent_reg("libssl", s_st[ST_GLOB_TEVENT_REG]);
+        else
+            dump_tevent_reg("libssl", 0);
+        if (s_all_ok) {
+            printf("  MASTER_KEY: libcrypto=%u libssl=%u ; MASTER_ONCE: libcrypto=%u libssl=%u "
+                   "; MASTER_KEY_INIT: libcrypto=%u libssl=%u\n",
+                   r32(c_st[ST_MASTER_KEY]), r32(s_st[ST_MASTER_KEY]),
+                   r32(c_st[ST_MASTER_ONCE]), r32(s_st[ST_MASTER_ONCE]),
+                   r8(c_st[ST_MASTER_KEY_INIT]), r8(s_st[ST_MASTER_KEY_INIT]));
+            printf("  DESTRUCTOR_SANE: libcrypto=%llu libssl=%llu ; DESTRUCTOR_VALUE: "
+                   "libcrypto=%u libssl=%u\n",
+                   (unsigned long long)r64(c_st[ST_DESTRUCTOR_SANE]),
+                   (unsigned long long)r64(s_st[ST_DESTRUCTOR_SANE]),
+                   r32(c_st[ST_DESTRUCTOR_VALUE]), r32(s_st[ST_DESTRUCTOR_VALUE]));
+        } else {
+            printf("  libssl thread-event statics: N/A by construction\n");
+        }
+    } else {
+        printf("N/A by construction: ASYNC_init_thread (libssl LOCAL)\n");
+        if (s_st_ok[ST_GLOB_TEVENT_REG])
+            dump_tevent_reg("libssl", s_st[ST_GLOB_TEVENT_REG]);
+        else
+            dump_tevent_reg("libssl", 0);
+    }
+    return witness_exit(&ws);
 }
 
-static void run_child(const char *name, void (*fn)(void))
+static int run_child(const char *name, int (*fn)(void))
 {
     pid_t p = fork();
     if (p == 0) {
         printf("\n=== scenario: %s ===\n", name);
         fflush(stdout);
-        fn();
+        int rc = fn();
         fflush(stdout);
-        _exit(0);
+        _exit(rc);
     }
     int st = 0;
+    if (p < 0) { perror("fork"); return 1; }
     waitpid(p, &st, 0);
-    if (!WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+    if (!WIFEXITED(st)) {
         if (WIFSIGNALED(st))
             printf("  !! child for '%s' died on signal %d\n", name, WTERMSIG(st));
-        else
-            printf("  !! child for '%s' exited %d\n", name, WEXITSTATUS(st));
+        return 1;
     }
+    if (WEXITSTATUS(st) != 0 && WEXITSTATUS(st) != 77)
+        printf("  !! child for '%s' exited %d\n", name, WEXITSTATUS(st));
+    return WEXITSTATUS(st);
 }
 
 int main(void)
 {
-    const char *dir = "/work/artifacts/phase2/install/lib/";
+    const char *dir = getenv("WITNESS_LIB");
     char pc[256], ps[256];
-    snprintf(pc, sizeof pc, "%slibcrypto.so.3", dir);
-    snprintf(ps, sizeof ps, "%slibssl.so.3", dir);
+    int rcs[6], i;
+    struct witness_status ws = { 0, 0 };
+
+    if (dir == NULL)
+        dir = "/work/artifacts/phase2/install/lib";
+    snprintf(pc, sizeof pc, "%s/libcrypto.so.3", dir);
+    snprintf(ps, sizeof ps, "%s/libssl.so.3", dir);
+    snprintf(g_pc, sizeof g_pc, "%s", pc);
 
     void *ch = dlopen(pc, RTLD_NOW | RTLD_LOCAL);
     void *sh = dlopen(ps, RTLD_NOW | RTLD_LOCAL);
@@ -271,9 +438,40 @@ int main(void)
     c_async_thread  = (async_init_thread_t)dlsym(ch, "ASYNC_init_thread");
     c_sk_num        = (sk_num_t)dlsym(ch, "OPENSSL_sk_num");
     s_init_ssl      = (init_ssl_t)dlsym(sh, "OPENSSL_init_ssl");
-    s_init_local    = (init_crypto_t)(sbase + S_INIT);
-    s_cleanup_local = (cleanup_t)(sbase + S_CLEANUP);
-    s_async_thread  = (async_init_thread_t)(sbase + S_ASYNC_INIT_THREAD);
+
+    /* LOCAL entry points and statics: resolved, not offset. */
+    {
+        static const unsigned long c_off[ST_COUNT] = {
+            C_BASE_INITED, C_ASYNC_INITED, C_STOPPED, C_OPTSDONE,
+            C_CONF_SETTINGS, C_STOP_HANDLERS, C_MASTER_KEY, C_MASTER_ONCE,
+            C_MASTER_KEY_INIT, C_GLOB_TEVENT_REG, C_DESTRUCTOR_VALUE,
+            C_DESTRUCTOR_SANE, C_INIT_THREAD_RUNONCE, C_TEVENT_REGISTER_RUNONCE
+        };
+        static const unsigned long s_off[ST_COUNT] = {
+            S_BASE_INITED, S_ASYNC_INITED, S_STOPPED, S_OPTSDONE,
+            S_CONF_SETTINGS, S_STOP_HANDLERS, S_MASTER_KEY, S_MASTER_ONCE,
+            S_MASTER_KEY_INIT, S_GLOB_TEVENT_REG, S_DESTRUCTOR_VALUE,
+            S_DESTRUCTOR_SANE, S_INIT_THREAD_RUNONCE, S_TEVENT_REGISTER_RUNONCE
+        };
+        resolve_statics(pc, cbase, "libcrypto", c_off, c_st, c_st_ok);
+        resolve_statics(ps, sbase, "libssl", s_off, s_st, s_st_ok);
+    }
+    c_all_ok = all(c_st_ok);
+    s_all_ok = all(s_st_ok);
+
+    uintptr_t a_init = 0, a_cleanup = 0, a_async = 0;
+    int have_init = witness_addr(ps, sbase, "=OPENSSL_init_crypto",
+                                 "OPENSSL_init_crypto (libssl LOCAL)",
+                                 S_INIT, &a_init);
+    int have_cleanup = witness_addr(ps, sbase, "=OPENSSL_cleanup",
+                                    "OPENSSL_cleanup (libssl LOCAL)",
+                                    S_CLEANUP, &a_cleanup);
+    int have_async = witness_addr(ps, sbase, "=ASYNC_init_thread",
+                                  "ASYNC_init_thread (libssl LOCAL)",
+                                  S_ASYNC_INIT_THREAD, &a_async);
+    s_init_local    = have_init ? (init_crypto_t)a_init : NULL;
+    s_cleanup_local = have_cleanup ? (cleanup_t)a_cleanup : NULL;
+    s_async_thread  = have_async ? (async_init_thread_t)a_async : NULL;
 
     printf("libcrypto base = %p\n", (void *)cbase);
     printf("libssl    base = %p\n", (void *)sbase);
@@ -282,12 +480,23 @@ int main(void)
     printf("c_async_thread export=%p  s_local_async_thread=%p\n",
            (void *)c_async_thread, (void *)s_async_thread);
 
-    run_child("public-crypto-init",        scen_public_crypto_init);
-    run_child("public-ssl-init",           scen_public_ssl_init);
-    run_child("ssl-local-init",            scen_ssl_local_init);
-    run_child("cleanup",                   scen_cleanup);
-    run_child("post-cleanup-local-init",   scen_post_cleanup_local_init);
-    run_child("async-threads",             scen_async_threads);
+    rcs[0] = run_child("public-crypto-init",        scen_public_crypto_init);
+    rcs[1] = run_child("public-ssl-init",           scen_public_ssl_init);
+    rcs[2] = run_child("ssl-local-init",            scen_ssl_local_init);
+    rcs[3] = run_child("cleanup",                   scen_cleanup);
+    rcs[4] = run_child("post-cleanup-local-init",   scen_post_cleanup_local_init);
+    rcs[5] = run_child("async-threads",             scen_async_threads);
 
-    return 0;
+    for (i = 0; i < 6; i++) {
+        if (rcs[i] == 0) {
+            ws.applicable++;
+        } else if (rcs[i] == 1) {
+            ws.applicable++;
+            ws.failed = 1;
+        }
+    }
+    witness_summary(&ws);
+    dlclose(sh);
+    dlclose(ch);
+    return witness_exit(&ws);
 }

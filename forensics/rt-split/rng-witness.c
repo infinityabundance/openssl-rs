@@ -21,7 +21,10 @@
 #include <link.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "witness-sym.h"
 
 typedef void *(*rand_get0_t)(void *ctx);
 typedef int   (*rand_status_t)(void);
@@ -66,10 +69,12 @@ static const char *eq(void *a, void *b) { return (a == b) ? "EQUAL" : "DIFFER"; 
 
 int main(void)
 {
-    const char *dir = "/work/artifacts/phase2/install/lib/";
+    const char *dir = getenv("WITNESS_LIB");
     char pc[256], ps[256];
-    snprintf(pc, sizeof pc, "%slibcrypto.so.3", dir);
-    snprintf(ps, sizeof ps, "%slibssl.so.3", dir);
+    if (dir == NULL)
+        dir = "/work/artifacts/phase2/install/lib";
+    snprintf(pc, sizeof pc, "%s/libcrypto.so.3", dir);
+    snprintf(ps, sizeof ps, "%s/libssl.so.3", dir);
 
     void *ch = must_dlopen(pc);
     void *sh = must_dlopen(ps);
@@ -108,104 +113,149 @@ int main(void)
     uintptr_t sbase = (uintptr_t)info.dli_fbase;
     printf("SSL_new is in %s at base %p\n", info.dli_fname, (void *)sbase);
 
-    get0_global_t s_default = (get0_global_t)(sbase + SSL_OFF_GET0_GLOBAL_DEFAULT);
+    struct witness_status ws = { 0, 0 };
     get0_global_t c_default = (get0_global_t)must_dlsym(ch, "OSSL_LIB_CTX_get0_global_default");
-    rand_get0_t   s_primary = (rand_get0_t)(sbase + SSL_OFF_RAND_GET0_PRIMARY);
-    rand_get0_t   s_private = (rand_get0_t)(sbase + SSL_OFF_RAND_GET0_PRIVATE);
-    rand_get0_t   s_public  = (rand_get0_t)(sbase + SSL_OFF_RAND_GET0_PUBLIC);
-    rand_status_t s_status  = (rand_status_t)(sbase + SSL_OFF_RAND_STATUS);
-    rand_seed_t   s_seed    = (rand_seed_t)(sbase + SSL_OFF_RAND_SEED);
-    rand_add_t    s_add     = (rand_add_t)(sbase + SSL_OFF_RAND_ADD);
-    rand_bytes_t  s_bytes   = (rand_bytes_t)(sbase + SSL_OFF_RAND_BYTES);
-    printf("libssl base = %p\n", (void *)sbase);
-    printf("LOCAL RAND_get0_primary = %p (st_value 0x%lx)\n",
-           (void *)s_primary, (unsigned long)SSL_OFF_RAND_GET0_PRIMARY);
-    printf("LOCAL RAND_get0_private = %p (st_value 0x%lx)\n",
-           (void *)s_private, (unsigned long)SSL_OFF_RAND_GET0_PRIVATE);
-    printf("LOCAL RAND_get0_public  = %p (st_value 0x%lx)\n",
-           (void *)s_public, (unsigned long)SSL_OFF_RAND_GET0_PUBLIC);
-    printf("LOCAL RAND_status       = %p (st_value 0x%lx)\n",
-           (void *)s_status, (unsigned long)SSL_OFF_RAND_STATUS);
-    printf("dlsym(libssl,\"RAND_get0_primary\") %s LOCAL derived (%p vs %p)\n",
-           eq(g_primary, (void *)s_primary), g_primary, (void *)s_primary);
 
-    /* Concrete default context each DSO resolves. If equal, the primary and the
-     * per-thread caches are keyed on the same OSSL_LIB_CTX; if not, the split is
-     * upstream of the DRBG. */
+    uintptr_t a_default = 0, a_primary = 0, a_private = 0, a_public = 0;
+    uintptr_t a_status = 0, a_seed = 0, a_add = 0, a_bytes = 0;
+    int have_default = witness_addr(ps, sbase, "=OSSL_LIB_CTX_get0_global_default",
+                                    "OSSL_LIB_CTX_get0_global_default",
+                                    SSL_OFF_GET0_GLOBAL_DEFAULT, &a_default);
+    int have_primary = witness_addr(ps, sbase, "=RAND_get0_primary", "RAND_get0_primary",
+                                    SSL_OFF_RAND_GET0_PRIMARY, &a_primary);
+    int have_private = witness_addr(ps, sbase, "=RAND_get0_private", "RAND_get0_private",
+                                    SSL_OFF_RAND_GET0_PRIVATE, &a_private);
+    int have_public = witness_addr(ps, sbase, "=RAND_get0_public", "RAND_get0_public",
+                                   SSL_OFF_RAND_GET0_PUBLIC, &a_public);
+    int have_status = witness_addr(ps, sbase, "=RAND_status", "RAND_status",
+                                   SSL_OFF_RAND_STATUS, &a_status);
+    int have_seed = witness_addr(ps, sbase, "=RAND_seed", "RAND_seed",
+                                 SSL_OFF_RAND_SEED, &a_seed);
+    int have_add = witness_addr(ps, sbase, "=RAND_add", "RAND_add",
+                                SSL_OFF_RAND_ADD, &a_add);
+    int have_bytes = witness_addr(ps, sbase, "=RAND_bytes", "RAND_bytes",
+                                  SSL_OFF_RAND_BYTES, &a_bytes);
+    int have_local = have_default && have_primary && have_private && have_public &&
+                     have_status && have_seed && have_add && have_bytes;
+
+    get0_global_t s_default = (get0_global_t)a_default;
+    rand_get0_t   s_primary = (rand_get0_t)a_primary;
+    rand_get0_t   s_private = (rand_get0_t)a_private;
+    rand_get0_t   s_public  = (rand_get0_t)a_public;
+    rand_status_t s_status  = (rand_status_t)a_status;
+    rand_seed_t   s_seed    = (rand_seed_t)a_seed;
+    rand_add_t    s_add     = (rand_add_t)a_add;
+    rand_bytes_t  s_bytes   = (rand_bytes_t)a_bytes;
+    (void)s_seed; (void)s_add;
+
+    printf("libssl base = %p\n", (void *)sbase);
+    if (have_local) {
+        printf("LOCAL RAND_get0_primary = %p\n", (void *)s_primary);
+        printf("LOCAL RAND_get0_private = %p\n", (void *)s_private);
+        printf("LOCAL RAND_get0_public  = %p\n", (void *)s_public);
+        printf("LOCAL RAND_status       = %p\n", (void *)s_status);
+        printf("dlsym(libssl,\"RAND_get0_primary\") %s LOCAL derived (%p vs %p)\n",
+               eq(g_primary, (void *)s_primary), g_primary, (void *)s_primary);
+    } else {
+        printf("libssl LOCAL RAND/DRBG module: N/A by construction (imports only)\n");
+    }
+
+    witness_check(&ws, c_primary != NULL && c_public != NULL && c_private != NULL &&
+                           c_status != NULL && c_seed != NULL && c_add != NULL &&
+                           c_bytes != NULL);
+    witness_check(&ws, g_primary != NULL && g_primary == (void *)c_primary);
+    witness_check(&ws, g_public != NULL && g_public == (void *)c_public);
+    witness_check(&ws, g_private != NULL && g_private == (void *)c_private);
+
+    /* Concrete default context each DSO resolves. */
     void *gd_c = c_default ? c_default() : NULL;
-    void *gd_s = s_default();
     printf("-- concrete default context --\n");
     printf("OSSL_LIB_CTX_get0_global_default via libcrypto = %p\n", gd_c);
-    printf("OSSL_LIB_CTX_get0_global_default via libssl LOCAL = %p\n", gd_s);
-    printf("  default ctx %s\n", eq(gd_c, gd_s));
+    witness_check(&ws, gd_c != NULL);
 
     /* (a) object identity: are the returned DRBG contexts one object? */
     void *cp = c_primary(NULL);
-    void *sp = s_primary(NULL);
     void *cpub = c_public(NULL);
-    void *spub = s_public(NULL);
     void *cprv = c_private(NULL);
-    void *sprv = s_private(NULL);
-    printf("-- (a) object identity, ctx=NULL --\n");
-    printf("primary  via libcrypto = %p\n", cp);
-    printf("primary  via libssl LOCAL = %p\n", sp);
-    printf("  primary  %s\n", eq(cp, sp));
-    printf("public   via libcrypto = %p\n", cpub);
-    printf("public   via libssl LOCAL = %p\n", spub);
-    printf("  public   %s\n", eq(cpub, spub));
-    printf("private  via libcrypto = %p\n", cprv);
-    printf("private  via libssl LOCAL = %p\n", sprv);
-    printf("  private  %s\n", eq(cprv, sprv));
+    witness_check(&ws, cp != NULL && cpub != NULL && cprv != NULL);
 
-    /* Re-read: a second call through the *other* path must return the same
-     * object if the state is shared (no per-DSO lazy re-creation). */
-    void *cp2 = c_primary(NULL);
-    void *sp2 = s_primary(NULL);
-    printf("primary  second libcrypto = %p (%s first)\n", cp2, eq(cp2, cp) ? "same" : "differs");
-    printf("primary  second libssl    = %p (%s first)\n", sp2, eq(sp2, sp) ? "same" : "differs");
+    if (have_local) {
+        void *gd_s = s_default();
+        void *sp = s_primary(NULL);
+        void *spub = s_public(NULL);
+        void *sprv = s_private(NULL);
+        printf("OSSL_LIB_CTX_get0_global_default via libssl LOCAL = %p\n", gd_s);
+        printf("  default ctx %s\n", eq(gd_c, gd_s));
+        printf("-- (a) object identity, ctx=NULL --\n");
+        printf("primary  via libcrypto = %p\n", cp);
+        printf("primary  via libssl LOCAL = %p\n", sp);
+        printf("  primary  %s\n", eq(cp, sp));
+        printf("public   via libcrypto = %p\n", cpub);
+        printf("public   via libssl LOCAL = %p\n", spub);
+        printf("  public   %s\n", eq(cpub, spub));
+        printf("private  via libcrypto = %p\n", cprv);
+        printf("private  via libssl LOCAL = %p\n", sprv);
+        printf("  private  %s\n", eq(cprv, sprv));
 
-    /* Per-thread secondary stability: each path must return a stable object, and
-     * a cross-order re-read must not converge them if they are separate. */
-    void *spub2 = s_public(NULL);
-    void *cpub2 = c_public(NULL);
-    void *sprv2 = s_private(NULL);
-    void *cprv2 = c_private(NULL);
-    printf("public   second libcrypto = %p (%s first)\n", cpub2, eq(cpub2, cpub) ? "same" : "differs");
-    printf("public   second libssl    = %p (%s first)\n", spub2, eq(spub2, spub) ? "same" : "differs");
-    printf("private  second libcrypto = %p (%s first)\n", cprv2, eq(cprv2, cprv) ? "same" : "differs");
-    printf("private  second libssl    = %p (%s first)\n", sprv2, eq(sprv2, sprv) ? "same" : "differs");
+        /* Re-read: each path must return a stable object. */
+        void *cp2 = c_primary(NULL);
+        void *sp2 = s_primary(NULL);
+        printf("primary  second libcrypto = %p (%s first)\n", cp2, eq(cp2, cp) ? "same" : "differs");
+        printf("primary  second libssl    = %p (%s first)\n", sp2, eq(sp2, sp) ? "same" : "differs");
+        void *spub2 = s_public(NULL);
+        void *cpub2 = c_public(NULL);
+        void *sprv2 = s_private(NULL);
+        void *cprv2 = c_private(NULL);
+        printf("public   second libcrypto = %p (%s first)\n", cpub2, eq(cpub2, cpub) ? "same" : "differs");
+        printf("public   second libssl    = %p (%s first)\n", spub2, eq(spub2, spub) ? "same" : "differs");
+        printf("private  second libcrypto = %p (%s first)\n", cprv2, eq(cprv2, cprv) ? "same" : "differs");
+        printf("private  second libssl    = %p (%s first)\n", sprv2, eq(sprv2, sprv) ? "same" : "differs");
 
-    /* (b) observable state: seed/add through libcrypto, observe status through
-     *     libssl's LOCAL copy. Both DRBG objects have just been proven identical
-     *     above, so status agreement is corroboration, not the only signal. */
-    unsigned char seedbuf[64];
-    for (int i = 0; i < 64; i++) seedbuf[i] = (unsigned char)(i * 7 + 1);
-    printf("-- (b) state operation visibility --\n");
-    printf("RAND_status via libcrypto  (before) = %d\n", c_status());
-    printf("RAND_status via libssl LOCAL(before) = %d\n", s_status());
-    printf("RAND_add via libcrypto = %d\n", c_add(seedbuf, (int)sizeof seedbuf, 1.0));
-    printf("RAND_seed via libcrypto = %d\n", c_seed(seedbuf, (int)sizeof seedbuf));
-    int st_c = c_status();
-    int st_s = s_status();
-    printf("RAND_status via libcrypto  (after)  = %d\n", st_c);
-    printf("RAND_status via libssl LOCAL(after)  = %d\n", st_s);
-    printf("  status %s\n", (st_c == st_s) ? "AGREE" : "DISAGREE");
+        witness_check(&ws, sp != NULL && spub != NULL && sprv != NULL);
+        witness_check(&ws, cp2 == cp && sp2 == sp);
+        witness_check(&ws, cpub2 == cpub && spub2 == spub &&
+                               cprv2 == cprv && sprv2 == sprv);
 
-    /* Unused-but-kept: exhibit that the LOCAL bytes path is callable. */
-    unsigned char out[16];
-    printf("RAND_bytes via libcrypto = %d\n", c_bytes(out, (int)sizeof out));
-    printf("RAND_bytes via libssl LOCAL = %d\n", s_bytes(out, (int)sizeof out));
+        /* (b) observable state through each side. */
+        unsigned char seedbuf[64];
+        for (int i = 0; i < 64; i++) seedbuf[i] = (unsigned char)(i * 7 + 1);
+        printf("-- (b) state operation visibility --\n");
+        printf("RAND_status via libcrypto  (before) = %d\n", c_status());
+        printf("RAND_status via libssl LOCAL(before) = %d\n", s_status());
+        printf("RAND_add via libcrypto = %d\n", c_add(seedbuf, (int)sizeof seedbuf, 1.0));
+        printf("RAND_seed via libcrypto = %d\n", c_seed(seedbuf, (int)sizeof seedbuf));
+        int st_c = c_status();
+        int st_s = s_status();
+        printf("RAND_status via libcrypto  (after)  = %d\n", st_c);
+        printf("RAND_status via libssl LOCAL(after)  = %d\n", st_s);
+        printf("  status %s\n", (st_c == st_s) ? "AGREE" : "DISAGREE");
+        unsigned char out[16];
+        printf("RAND_bytes via libcrypto = %d\n", c_bytes(out, (int)sizeof out));
+        printf("RAND_bytes via libssl LOCAL = %d\n", s_bytes(out, (int)sizeof out));
+        witness_check(&ws, c_add(seedbuf, (int)sizeof seedbuf, 1.0) == 1);
+        witness_check(&ws, c_seed(seedbuf, (int)sizeof seedbuf) == 1);
 
-    printf("-- verdict inputs --\n");
-    printf("default_ctx_equal=%d primary_equal=%d public_equal=%d private_equal=%d status_agree=%d\n",
-           gd_c == gd_s, cp == sp, cpub == spub, cprv == sprv, st_c == st_s);
-    if (cp == sp && cpub == spub && cprv == sprv)
-        printf("VERDICT: shared -- the DRBG contexts are one object through both copies\n");
-    else if (cp == sp)
-        printf("VERDICT: conditional -- primary/seed object SHARED, per-thread public/private secondary DRBGs SPLIT\n");
-    else
-        printf("VERDICT: split -- the primary DRBG contexts differ between the copies\n");
+        printf("-- verdict inputs --\n");
+        printf("default_ctx_equal=%d primary_equal=%d public_equal=%d private_equal=%d status_agree=%d\n",
+               gd_c == gd_s, cp == sp, cpub == spub, cprv == sprv, st_c == st_s);
+        if (cp == sp && cpub == spub && cprv == sprv)
+            printf("VERDICT: shared -- the DRBG contexts are one object through both copies\n");
+        else if (cp == sp)
+            printf("VERDICT: conditional -- primary/seed object SHARED, per-thread public/private secondary DRBGs SPLIT\n");
+        else
+            printf("VERDICT: split -- the primary DRBG contexts differ between the copies\n");
+    } else {
+        printf("-- (a) local DRBG identity: N/A by construction (no LOCAL RAND copy)\n");
+        printf("-- (b) local status/bytes visibility: N/A by construction\n");
+        printf("-- verdict inputs --\n");
+        printf("default_ctx_equal=n/a primary_equal=n/a public_equal=n/a private_equal=n/a status_agree=n/a\n");
+        printf("VERDICT: N/A by construction for the LOCAL-DRBG half; both handles "
+               "resolve RAND_* to the one imported owner\n");
+        unsigned char out[16];
+        witness_check(&ws, c_bytes(out, (int)sizeof out) == 1);
+    }
 
+    witness_summary(&ws);
     dlclose(sh); dlclose(ch);
-    return 0;
+    return witness_exit(&ws);
 }

@@ -22,7 +22,10 @@
 #include <link.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "witness-sym.h"
 
 typedef void *(*libctx_default_t)(void);
 typedef void *(*get_store_t)(void *libctx);
@@ -72,10 +75,12 @@ static void show(const char *what, const char *btxt, const char *stxt)
 
 int main(void)
 {
-    const char *dir = "/work/artifacts/phase2/install/lib/";
+    const char *dir = getenv("WITNESS_LIB");
     char pc[256], ps[256];
-    snprintf(pc, sizeof pc, "%slibcrypto.so.3", dir);
-    snprintf(ps, sizeof ps, "%slibssl.so.3", dir);
+    if (dir == NULL)
+        dir = "/work/artifacts/phase2/install/lib";
+    snprintf(pc, sizeof pc, "%s/libcrypto.so.3", dir);
+    snprintf(ps, sizeof ps, "%s/libssl.so.3", dir);
 
     void *ch = must_dlopen(pc);
     void *sh = must_dlopen(ps);
@@ -112,104 +117,149 @@ int main(void)
     printf("libcrypto base = %p (%s)\n", (void *)cbase, ci.dli_fname);
     printf("libssl   base = %p (%s)\n", (void *)sbase, si.dli_fname);
 
+    struct witness_status ws = { 0, 0 };
+
     /* libcrypto LOCAL provider store accessor. */
-    get_store_t c_store = (get_store_t)(cbase + C_OFF_GET_PROVIDER_STORE);
+    uintptr_t a_c_store = 0;
+    int have_c_store = witness_addr(pc, cbase, "provider18get_provider_store",
+                                    "get_provider_store (libcrypto)",
+                                    C_OFF_GET_PROVIDER_STORE, &a_c_store);
+    get_store_t c_store = (get_store_t)a_c_store;
 
     /* libssl LOCAL copies. */
-    libctx_default_t     s_default = (libctx_default_t)(sbase + S_OFF_LIBCTX_DEFAULT);
-    provider_available_t s_avail   = (provider_available_t)(sbase + S_OFF_AVAILABLE);
-    provider_load_t      s_load    = (provider_load_t)(sbase + S_OFF_LOAD);
-    provider_unload_t    s_unload  = (provider_unload_t)(sbase + S_OFF_UNLOAD);
-    get_store_t          s_store   = (get_store_t)(sbase + S_OFF_GET_PROVIDER_STORE);
+    uintptr_t a_default = 0, a_avail = 0, a_load = 0, a_unload = 0, a_s_store = 0;
+    int have_default = witness_addr(ps, sbase, "=OSSL_LIB_CTX_get0_global_default",
+                                    "OSSL_LIB_CTX_get0_global_default",
+                                    S_OFF_LIBCTX_DEFAULT, &a_default);
+    int have_avail = witness_addr(ps, sbase, "=OSSL_PROVIDER_available",
+                                  "OSSL_PROVIDER_available", S_OFF_AVAILABLE, &a_avail);
+    int have_load = witness_addr(ps, sbase, "=OSSL_PROVIDER_load",
+                                 "OSSL_PROVIDER_load", S_OFF_LOAD, &a_load);
+    int have_unload = witness_addr(ps, sbase, "=OSSL_PROVIDER_unload",
+                                   "OSSL_PROVIDER_unload", S_OFF_UNLOAD, &a_unload);
+    int have_s_store = witness_addr(ps, sbase, "provider18get_provider_store",
+                                    "get_provider_store (libssl)",
+                                    S_OFF_GET_PROVIDER_STORE, &a_s_store);
+    int have_local = have_default && have_avail && have_load && have_unload &&
+                     have_s_store;
 
-    printf("LOCAL get_provider_store: libcrypto %p (st_value 0x%lx), "
-           "libssl %p (st_value 0x%lx)\n",
-           (void *)c_store, C_OFF_GET_PROVIDER_STORE,
-           (void *)s_store, S_OFF_GET_PROVIDER_STORE);
-    printf("LOCAL OSSL_PROVIDER_available libssl = %p (st_value 0x%lx)\n",
-           (void *)s_avail, S_OFF_AVAILABLE);
-    printf("LOCAL OSSL_PROVIDER_load      libssl = %p (st_value 0x%lx)\n",
-           (void *)s_load, S_OFF_LOAD);
-    printf("LOCAL OSSL_PROVIDER_unload    libssl = %p (st_value 0x%lx)\n",
-           (void *)s_unload, S_OFF_UNLOAD);
-    printf("LOCAL OSSL_LIB_CTX_get0_global_default libssl = %p (st_value 0x%lx)\n",
-           (void *)s_default, S_OFF_LIBCTX_DEFAULT);
+    libctx_default_t     s_default = (libctx_default_t)a_default;
+    provider_available_t s_avail   = (provider_available_t)a_avail;
+    provider_load_t      s_load    = (provider_load_t)a_load;
+    provider_unload_t    s_unload  = (provider_unload_t)a_unload;
+    get_store_t          s_store   = (get_store_t)a_s_store;
 
-    /* (a) default libctx and provider store identity. */
+    if (have_local) {
+        printf("LOCAL get_provider_store: libcrypto %p, libssl %p\n",
+               (void *)c_store, (void *)s_store);
+        printf("LOCAL OSSL_PROVIDER_available libssl = %p\n", (void *)s_avail);
+        printf("LOCAL OSSL_PROVIDER_load      libssl = %p\n", (void *)s_load);
+        printf("LOCAL OSSL_PROVIDER_unload    libssl = %p\n", (void *)s_unload);
+        printf("LOCAL OSSL_LIB_CTX_get0_global_default libssl = %p\n",
+               (void *)s_default);
+    } else {
+        printf("libssl LOCAL provider module: N/A by construction (imports only)\n");
+    }
+
+    witness_check(&ws, c_default != NULL && c_avail != NULL &&
+                           c_load != NULL && c_unload != NULL);
+    witness_check(&ws, avail_via_s != NULL && avail_via_s == (void *)c_avail);
+    witness_check(&ws, load_via_s != NULL && load_via_s == (void *)c_load);
+    witness_check(&ws, have_c_store);
+
+    /* (a) default libctx and provider store identity, via libcrypto. */
     void *cd = c_default();
-    void *sd = s_default();
     printf("-- (a) default libctx --\n");
     printf("OSSL_LIB_CTX_get0_global_default via libcrypto    = %p\n", cd);
-    printf("OSSL_LIB_CTX_get0_global_default via libssl LOCAL = %p\n", sd);
-    printf("  default ctx %s\n", cd == sd ? "EQUAL" : "DIFFER");
+    witness_check(&ws, cd != NULL);
 
-    void *cs = c_store(cd);
-    void *ss = s_store(sd);
-    void *cs_null = c_store(NULL);
-    void *ss_null = s_store(NULL);
+    void *cs = have_c_store ? c_store(cd) : NULL;
+    void *cs_null = have_c_store ? c_store(NULL) : NULL;
     printf("-- (a) provider store accessor --\n");
     printf("get_provider_store(default) via libcrypto    = %p\n", cs);
-    printf("get_provider_store(default) via libssl LOCAL = %p\n", ss);
-    printf("  provider store(default) %s\n", cs == ss ? "EQUAL" : "DIFFER");
     printf("get_provider_store(NULL) via libcrypto       = %p\n", cs_null);
-    printf("get_provider_store(NULL) via libssl LOCAL    = %p\n", ss_null);
-    printf("  provider store(NULL) %s\n", cs_null == ss_null ? "EQUAL" : "DIFFER");
+    if (have_c_store)
+        witness_check(&ws, cs != NULL);
 
-    /* (b) load through libcrypto, observe through libssl LOCAL. */
+    /* (b) load visibility (legacy provider), through libcrypto exports. */
     printf("-- (b) load visibility (legacy provider) --\n");
     int ca0 = c_avail(NULL, "legacy");
-    int sa0 = s_avail(NULL, "legacy");
     printf("available(legacy) via libcrypto    (before) = %d\n", ca0);
-    printf("available(legacy) via libssl LOCAL (before) = %d\n", sa0);
 
     void *pcp = c_load(NULL, "legacy");
     printf("load(legacy) via libcrypto = %p\n", pcp);
     int ca1 = c_avail(NULL, "legacy");
-    int sa1 = s_avail(NULL, "legacy");
     printf("available(legacy) via libcrypto    (after load) = %d\n", ca1);
-    printf("available(legacy) via libssl LOCAL (after load) = %d\n", sa1);
-
-    /* Second load through libssl LOCAL: same OSSL_PROVIDER object if shared. */
-    void *psp = s_load(NULL, "legacy");
-    printf("load(legacy) via libssl LOCAL = %p (%s the libcrypto handle)\n",
-           psp, psp == pcp ? "SAME as" : "DIFFERENT from");
-
-    if (psp != NULL)
-        s_unload(psp);
     if (pcp != NULL)
         c_unload(pcp);
     int ca2 = c_avail(NULL, "legacy");
-    int sa2 = s_avail(NULL, "legacy");
     printf("available(legacy) via libcrypto    (after unload) = %d\n", ca2);
-    printf("available(legacy) via libssl LOCAL (after unload) = %d\n", sa2);
+    witness_check(&ws, pcp != NULL && ca1 == 1 && ca2 == 0);
 
-    /* Reverse direction: load through libssl LOCAL, check through libcrypto. */
-    void *ps2 = s_load(NULL, "legacy");
-    printf("load(legacy) via libssl LOCAL only = %p\n", ps2);
-    int ca3 = c_avail(NULL, "legacy");
-    int sa3 = s_avail(NULL, "legacy");
-    printf("available(legacy) via libcrypto    (after ssl load) = %d\n", ca3);
-    printf("available(legacy) via libssl LOCAL (after ssl load) = %d\n", sa3);
-    if (ps2 != NULL)
-        s_unload(ps2);
+    if (have_local) {
+        void *sd = s_default();
+        void *ss = s_store(sd);
+        void *ss_null = s_store(NULL);
+        printf("OSSL_LIB_CTX_get0_global_default via libssl LOCAL = %p\n", sd);
+        printf("  default ctx %s\n", cd == sd ? "EQUAL" : "DIFFER");
+        printf("get_provider_store(default) via libssl LOCAL = %p\n", ss);
+        printf("  provider store(default) %s\n", cs == ss ? "EQUAL" : "DIFFER");
+        printf("get_provider_store(NULL) via libssl LOCAL    = %p\n", ss_null);
+        printf("  provider store(NULL) %s\n", cs_null == ss_null ? "EQUAL" : "DIFFER");
 
-    printf("-- verdict inputs --\n");
-    printf("default_ctx_equal=%d store_equal=%d store_null_equal=%d\n",
-           cd == sd, cs == ss, cs_null == ss_null);
-    printf("seed_before=%d/%d after_crypto_load=%d/%d after_unload=%d/%d "
-           "after_ssl_load=%d/%d\n", ca0, sa0, ca1, sa1, ca2, sa2, ca3, sa3);
-    printf("second_load_same_object=%d\n", psp == pcp);
+        int sa0 = s_avail(NULL, "legacy");
+        void *pcp2 = c_load(NULL, "legacy");
+        int sa1 = s_avail(NULL, "legacy");
+        printf("available(legacy) via libssl LOCAL (before) = %d\n", sa0);
+        printf("available(legacy) via libssl LOCAL (after libcrypto load) = %d\n", sa1);
 
-    if (cd == sd && cs == ss && psp == pcp && sa1 == 1 && sa2 == 0 && ca3 == 1)
-        printf("VERDICT: shared -- one provider store across libcrypto and "
-               "libssl via the dso_shared default-libctx bridge\n");
-    else if (cd == sd && cs != ss)
-        printf("VERDICT: split -- separate provider stores despite a shared "
-               "default libctx\n");
-    else
-        printf("VERDICT: conditional/indeterminate\n");
+        void *psp = s_load(NULL, "legacy");
+        printf("load(legacy) via libssl LOCAL = %p (%s the libcrypto handle)\n",
+               psp, psp == pcp2 ? "SAME as" : "DIFFERENT from");
+        if (psp != NULL)
+            s_unload(psp);
+        if (pcp2 != NULL)
+            c_unload(pcp2);
+        int sa2 = s_avail(NULL, "legacy");
+        printf("available(legacy) via libssl LOCAL (after unload) = %d\n", sa2);
 
+        void *ps2 = s_load(NULL, "legacy");
+        int ca3 = c_avail(NULL, "legacy");
+        int sa3 = s_avail(NULL, "legacy");
+        printf("load(legacy) via libssl LOCAL only = %p\n", ps2);
+        printf("available(legacy) via libcrypto    (after ssl load) = %d\n", ca3);
+        printf("available(legacy) via libssl LOCAL (after ssl load) = %d\n", sa3);
+        if (ps2 != NULL)
+            s_unload(ps2);
+
+        printf("-- verdict inputs --\n");
+        printf("default_ctx_equal=%d store_equal=%d store_null_equal=%d\n",
+               cd == sd, cs == ss, cs_null == ss_null);
+        printf("seed_before=%d/%d after_crypto_load=%d/%d after_unload=%d/%d "
+               "after_ssl_load=%d/%d\n", ca0, sa0, ca1, sa1, ca2, sa2, ca3, sa3);
+        printf("second_load_same_object=%d\n", psp == pcp2);
+
+        if (cd == sd && cs == ss && psp == pcp2 && sa1 == 1 && sa2 == 0 && ca3 == 1)
+            printf("VERDICT: shared -- one provider store across libcrypto and "
+                   "libssl via the dso_shared default-libctx bridge\n");
+        else if (cd == sd && cs != ss)
+            printf("VERDICT: split -- separate provider stores despite a shared "
+                   "default libctx\n");
+        else
+            printf("VERDICT: conditional/indeterminate\n");
+
+        witness_check(&ws, sd != NULL && ss != NULL);
+        witness_check(&ws, sa1 == 1 && sa2 == 0 && ca3 == 1);
+    } else {
+        printf("get_provider_store(default) via libssl LOCAL = N/A by construction\n");
+        printf("-- verdict inputs --\n");
+        printf("default_ctx_equal=n/a store_equal=n/a store_null_equal=n/a\n");
+        printf("VERDICT: N/A by construction for the LOCAL-store half; both handles "
+               "resolve OSSL_PROVIDER_* to the one imported owner\n");
+    }
+
+    witness_summary(&ws);
     dlclose(sh);
     dlclose(ch);
-    return 0;
+    return witness_exit(&ws);
 }

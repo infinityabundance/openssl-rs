@@ -18,7 +18,10 @@
 #include <link.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "witness-sym.h"
 
 typedef void          (*err_new_t)(void);
 typedef void          (*err_set_debug_t)(const char *, int, const char *);
@@ -28,7 +31,10 @@ typedef unsigned long (*err_get_t)(void);
 typedef void          (*err_clear_t)(void);
 typedef void         *(*err_get_state_t)(void);
 
-/* LOCAL symbol offsets in libssl.so.3 (sha256 a281a757...), readelf -sW. */
+/* Historical LOCAL st_values from libssl.so.3 (sha256 a281a757...).
+ * Kept for drift reporting only: witness_addr() always uses the target
+ * DSO's own st_value and refuses to form an address for an undefined or
+ * absent symbol. */
 #define SSL_OFF_ERR_NEW        0x49c9a0UL
 #define SSL_OFF_ERR_SET_DEBUG  0x49de20UL
 #define SSL_OFF_ERR_SET_ERROR  0x5723a0UL
@@ -79,10 +85,12 @@ static void raise_with(err_new_t n, err_set_debug_t d, err_set_error_t e,
 
 int main(void)
 {
-    const char *dir = "/work/artifacts/phase2/install/lib/";
+    const char *dir = getenv("WITNESS_LIB");
     char pc[256], ps[256];
-    snprintf(pc, sizeof pc, "%slibcrypto.so.3", dir);
-    snprintf(ps, sizeof ps, "%slibssl.so.3", dir);
+    if (dir == NULL)
+        dir = "/work/artifacts/phase2/install/lib";
+    snprintf(pc, sizeof pc, "%s/libcrypto.so.3", dir);
+    snprintf(ps, sizeof ps, "%s/libssl.so.3", dir);
 
     void *ch = must_dlopen(pc);
     void *sh = must_dlopen(ps);
@@ -125,7 +133,8 @@ int main(void)
         printf("ERR_get_state() via libssl   = %p\n", ((err_get_state_t)gs_s)());
     }
 
-    /* libssl copy: base of the libssl mapping + LOCAL symbol offsets. */
+    /* libssl copy: base of the libssl mapping, then each LOCAL symbol is
+     * looked up in libssl's own symbol table before an address is formed. */
     void *ssl_new_sym = must_dlsym(sh, "SSL_new");
     Dl_info info;
     if (ssl_new_sym == NULL || dladdr(ssl_new_sym, &info) == 0) {
@@ -142,52 +151,100 @@ int main(void)
                    (uintptr_t)new_via_c - (uintptr_t)ci.dli_fbase);
         }
     }
-    err_new_t       s_new   = (err_new_t)(sbase + SSL_OFF_ERR_NEW);
-    err_set_debug_t s_debug = (err_set_debug_t)(sbase + SSL_OFF_ERR_SET_DEBUG);
-    err_set_error_t s_err   = (err_set_error_t)(sbase + SSL_OFF_ERR_SET_ERROR);
-    err_peek_t      s_peek  = (err_peek_t)(sbase + SSL_OFF_ERR_PEEK);
-    err_clear_t     s_clear = (err_clear_t)(sbase + SSL_OFF_ERR_CLEAR);
-    printf("libssl base = %p; libcrypto ERR_new = %p; libssl ERR_new = %p\n",
-           (void *)sbase, new_via_c, (void *)s_new);
 
-    /* Start clean in both copies. */
-    c_clear();
-    s_clear();
+    struct witness_status ws = { 0, 0 };
+    uintptr_t a_new = 0, a_debug = 0, a_err = 0, a_peek = 0, a_clear = 0;
+    int l_new   = witness_addr(ps, sbase, "=ERR_new", "ERR_new",
+                               SSL_OFF_ERR_NEW, &a_new);
+    int l_debug = witness_addr(ps, sbase, "=ERR_set_debug", "ERR_set_debug",
+                               SSL_OFF_ERR_SET_DEBUG, &a_debug);
+    int l_err   = witness_addr(ps, sbase, "=ERR_set_error", "ERR_set_error",
+                               SSL_OFF_ERR_SET_ERROR, &a_err);
+    int l_peek  = witness_addr(ps, sbase, "=ERR_peek_error", "ERR_peek_error",
+                               SSL_OFF_ERR_PEEK, &a_peek);
+    int l_clear = witness_addr(ps, sbase, "=ERR_clear_error", "ERR_clear_error",
+                               SSL_OFF_ERR_CLEAR, &a_clear);
+    int have_local = l_new && l_debug && l_err && l_peek && l_clear;
 
-    /* (1)+(2) Raise through libcrypto's copy, read both queues. */
-    raise_with(c_new, c_debug, c_err, "raise-through-libcrypto", 100, 1234);
-    unsigned long v1 = c_peek();   /* libcrypto read */
-    unsigned long v2 = s_peek();   /* libssl read    */
+    err_new_t       s_new   = (err_new_t)a_new;
+    err_set_debug_t s_debug = (err_set_debug_t)a_debug;
+    err_set_error_t s_err   = (err_set_error_t)a_err;
+    err_peek_t      s_peek  = (err_peek_t)a_peek;
+    err_clear_t     s_clear = (err_clear_t)a_clear;
+    if (have_local)
+        printf("libssl base = %p; libcrypto ERR_new = %p; libssl ERR_new = %p\n",
+               (void *)sbase, new_via_c, (void *)s_new);
+    else
+        printf("libssl LOCAL error module: N/A by construction (imports only)\n");
 
-    /* Drain libcrypto (peek left it) and reset libssl. */
-    (void)c_get();
-    s_clear();
+    /* dlsym identity: the whole applicable half on a split libssl. */
+    witness_check(&ws, new_via_c != NULL && new_via_s != NULL &&
+                           new_via_c == new_via_s);
+    witness_check(&ws, gs_c != NULL && gs_s != NULL && gs_c == gs_s);
+    if (gs_c != NULL && gs_s != NULL)
+        witness_check(&ws, ((err_get_state_t)gs_c)() == ((err_get_state_t)gs_s)());
+    witness_check(&ws, c_peek != NULL && c_clear != NULL &&
+                           c_new != NULL && c_debug != NULL && c_err != NULL);
 
-    /* (3)+(4) Raise through libssl's copy, read both queues. */
-    raise_with(s_new, s_debug, s_err, "raise-through-libssl", 200, 5678);
-    unsigned long v3 = c_peek();   /* libcrypto read */
-    unsigned long v4 = s_peek();   /* libssl read    */
+    unsigned long v1 = 0, v2 = 0, v3 = 0, v4 = 0, v5 = 0, v6 = 0;
+
+    if (have_local) {
+        /* Start clean in both copies. */
+        c_clear();
+        s_clear();
+
+        /* (1)+(2) Raise through libcrypto's copy, read both queues. */
+        raise_with(c_new, c_debug, c_err, "raise-through-libcrypto", 100, 1234);
+        v1 = c_peek();   /* libcrypto read */
+        v2 = s_peek();   /* libssl read    */
+
+        /* Drain libcrypto (peek left it) and reset libssl. */
+        (void)c_get();
+        s_clear();
+
+        /* (3)+(4) Raise through libssl's copy, read both queues. */
+        raise_with(s_new, s_debug, s_err, "raise-through-libssl", 200, 5678);
+        v3 = c_peek();   /* libcrypto read */
+        v4 = s_peek();   /* libssl read    */
+    }
 
     /* End-to-end through the real public libssl entry point: SSL_new(NULL)
-     * raises SSL_R_NULL_SSL_CTX via libssl's own error module. */
+     * raises SSL_R_NULL_SSL_CTX through libssl's own error path. */
     c_clear();
-    s_clear();
+    if (have_local)
+        s_clear();
     void *(*ssl_new)(void *) = (void *(*)(void *))ssl_new_sym;
     void *ret = ssl_new(NULL);
-    unsigned long v5 = c_peek();   /* libcrypto read of libssl's raise */
-    unsigned long v6 = s_peek();   /* libssl read of libssl's raise    */
+    err_peek_t peek_read = have_local ? s_peek : c_peek;
+    v5 = c_peek();      /* libcrypto read of libssl's raise */
+    v6 = peek_read();   /* libssl LOCAL read, or the shared queue */
 
     printf("-- four observed values --\n");
-    printf("v1 crypto-raised, read via libcrypto = 0x%08lx (expected 0x%08lx)\n", v1, E_C);
-    printf("v2 crypto-raised, read via libssl    = 0x%08lx (expected 0x0)\n", v2);
-    printf("v3 ssl-raised,    read via libcrypto = 0x%08lx (expected 0x0)\n", v3);
-    printf("v4 ssl-raised,    read via libssl    = 0x%08lx (expected 0x%08lx)\n", v4, E_S);
+    if (have_local) {
+        printf("v1 crypto-raised, read via libcrypto = 0x%08lx (expected 0x%08lx)\n", v1, E_C);
+        printf("v2 crypto-raised, read via libssl    = 0x%08lx (expected 0x0)\n", v2);
+        printf("v3 ssl-raised,    read via libcrypto = 0x%08lx (expected 0x0)\n", v3);
+        printf("v4 ssl-raised,    read via libssl    = 0x%08lx (expected 0x%08lx)\n", v4, E_S);
+    } else {
+        printf("v1..v4: N/A by construction (no LOCAL ERR module in libssl)\n");
+    }
     printf("-- end-to-end via SSL_new(NULL) --\n");
     printf("SSL_new(NULL) returned %p\n", ret);
     printf("v5 SSL_new raise, read via libcrypto = 0x%08lx (expected 0x0)\n", v5);
     printf("v6 SSL_new raise, read via libssl    = 0x%08lx (expected nonzero)\n", v6);
 
+    /* The property under test: one queue, whichever copy raised it. */
+    if (have_local) {
+        witness_check(&ws, v1 == E_C);
+        witness_check(&ws, v2 == v1);
+        witness_check(&ws, v3 == v4);
+        witness_check(&ws, v4 == E_S);
+    }
+    witness_check(&ws, ret == NULL);
+    witness_check(&ws, v5 != 0 && v5 == v6);
+
+    witness_summary(&ws);
     dlclose(sh);
     dlclose(ch);
-    return 0;
+    return witness_exit(&ws);
 }
