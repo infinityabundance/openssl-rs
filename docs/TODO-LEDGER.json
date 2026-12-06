@@ -852,7 +852,7 @@
       "area": "RUNTIME",
       "item": "The split reproduces from a pristine source archive without rewriting module declarations",
       "status": "DONE",
-      "evidence": "DONE 2026-12-06: rebuilt from a pristine archive at snapshot 80e07388 without hand-editing module declarations, so the split is produced by committed build inputs rather than local source surgery. Read with forensics/rt-split/SPLIT-MILESTONE.md.",
+      "evidence": "DONE 2026-12-06: reproducible from c9eac5264 ('split: commit the 71 module gates so the split reproduces from source'), the commit that made the gates part of source; its build inputs (src/, Cargo.toml, Cargo.lock, build.rs) are byte-identical to the archived tree. The experiment ran from a pristine git archive of the working snapshot 80e07388, whose build inputs are those same bytes; 80e07388 is a stash merge object and not an ancestor of staging, so it is not a checkoutable branch identity and is recorded only as the archive's provenance. No hand-editing of module declarations: the split is produced by committed build inputs rather than local source surgery. Read with forensics/rt-split/SPLIT-MILESTONE.md.",
       "next": "none"
     },
     {

@@ -83,7 +83,12 @@ the scratch transformation (`court/rt-split-gate.py`,
 gate described above are unchanged.
 
 The split was then rebuilt from a **pristine `git archive` of the working tree**
-(snapshot commit `80e07388917d`; no source rewriting, no scratch tree):
+(snapshot commit `80e07388917d`; no source rewriting, no scratch tree). That
+object is a stash merge object, not an ancestor of `staging`, so it is **not a
+checkoutable identity**; it is recorded only as provenance for the archive. Its
+build inputs (`src/`, `Cargo.toml`, `Cargo.lock`, `build.rs`) are byte-identical
+to `c9eac5264`, the commit that made the 71 module gates part of source, and
+therefore the reproducible identity is **`c9eac5264`**:
 
 ```
 RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo build --release       # in the archive
