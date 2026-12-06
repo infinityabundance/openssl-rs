@@ -1,0 +1,179 @@
+{
+  "schema": "openssl-rs/etp-t7/locator-attribution/1",
+  "tool": "manual adjudication of locators refused by forensics/tools/rebind_locators.py",
+  "generated": "2026-12-06T18:05:00Z",
+  "candidate": {
+    "branch": "staging",
+    "head": "0af7e726c361b4acfcf315fe0717ddd1b75592ce",
+    "tree_at_start": "clean",
+    "tree_after": "registry edits uncommitted by design (orchestrator commits)"
+  },
+  "method": "For each refused locator: read the registry entry in full, then locate the mechanism in the current source. A locator is changed only when the recorded observation is still true and the new token exists in the source. A locator whose observation is no longer true is left unchanged and recorded as a stale observation; it is not re-pointed at code that would make it pass.",
+  "summary": {
+    "locators_refused": 6,
+    "reattributed": 4,
+    "stale_observation_not_reattributed": 2,
+    "token_was_prose_only": 2
+  },
+  "attributions": [
+    {
+      "id": "TLS12-KEYBLOCK",
+      "registry_file": "evidence/etp-t7/SECRETS.json",
+      "json_path": "/entries[14]/source",
+      "observation": "Inline field of the connection block; no cleansing on connection release (ERA-01).",
+      "observation_still_true": true,
+      "before": {
+        "path": "src/ssl/ssl_lib.rs",
+        "line": 2248,
+        "symbol": "Ssl::tls12_key_block",
+        "token": "pub tls12_key_block"
+      },
+      "after": {
+        "path": "src/ssl/ssl_lib.rs",
+        "line": 2269,
+        "symbol": "Ssl::tls12_key_block",
+        "token": "pub tls12_key_block: [u8; 128]"
+      },
+      "why_token_changed": "The old token also matched the substring 'pub tls12_key_block_len' at line 2271, so it could not distinguish the field from its companion length. 'pub tls12_key_block:' occurs once.",
+      "justification": "src/ssl/ssl_lib.rs:2269:     pub tls12_key_block: [u8; 128],",
+      "observation_verified_by": "src/ssl/ssl_lib.rs:3766 destroy_body cleanses only tls13_kex_secret (line 3808); no OPENSSL_cleanse or clear-free covers tls12_key_block."
+    },
+    {
+      "id": "ECDSA-DIGEST",
+      "registry_file": "evidence/etp-t7/SECRETS.json",
+      "json_path": "/entries[37]/source",
+      "observation": "Classified public by the source; the reduction before the signing loop therefore has no secret-dependent path.",
+      "observation_still_true": true,
+      "before": {
+        "path": "src/ec/ecdsa_ossl.rs",
+        "line": 690,
+        "symbol": "ossl_ecdsa_simple_sign_sig",
+        "token": "PUBLIC_DATA"
+      },
+      "after": {
+        "path": "src/ec/ecdsa_ossl.rs",
+        "line": 1061,
+        "symbol": "sign_sig_impl",
+        "token": "PUBLIC_DATA"
+      },
+      "why_symbol_changed": "The exported wrapper ossl_ecdsa_simple_sign_sig (919-928) only delegates to sign_sig_impl (954-1400); the classification and the reduction live in the latter. PUBLIC_DATA occurs twice in the file (1061, 1953); sign_sig_impl scopes it to 1061 uniquely.",
+      "justification": "src/ec/ecdsa_ossl.rs:1061:          * SECRET CLASSIFICATION: the digest is `PUBLIC_DATA` — the hash of the",
+      "observation_verified_by": "src/ec/ecdsa_ossl.rs:1072 BN_nnmod(m, m, order, ctx) runs before the retry loop at 1077; the comment at 1059-1067 states the reduced value is the public digest."
+    },
+    {
+      "id": "MONT-DECLASS",
+      "registry_file": "evidence/etp-t7/SECRETS.json",
+      "json_path": "/entries[41]/source",
+      "observation": "The whole width is accumulated before the equality decision; the early-exit comparator is the negative control.",
+      "observation_still_true": true,
+      "before": {
+        "path": "src/bn/mont.rs",
+        "line": 1313,
+        "symbol": "context_matches",
+        "token": "ctgrind_context_matches_declassifies"
+      },
+      "after": {
+        "path": "src/bn/mont.rs",
+        "line": 2427,
+        "symbol": "ctgrind_context_matches_declassifies_at_the_equality_decision",
+        "token": "fn ctgrind_context_matches_declassifies"
+      },
+      "why_symbol_changed": "The token is the ctgrind test name, not a token inside context_matches (547-586). The observation has two halves: the accumulation is in context_matches at 575-584 (full-width loop, then 'diff == 0'); the negative control is the CTGRIND_CONTROL arm of the test. The test is the one source item that carries both, and it is what the entry's ctgrind evidence names.",
+      "justification": "src/bn/mont.rs:2427:     fn ctgrind_context_matches_declassifies_at_the_equality_decision() {",
+      "observation_verified_by": "src/bn/mont.rs:578-584 accumulates diff over the whole width then returns diff == 0; src/bn/mont.rs:2448-2453 runs context_matches_early_exit under CTGRIND_CONTROL as the deliberately broken comparator."
+    },
+    {
+      "id": "CLEANSING-OWNER-GENERIC",
+      "registry_file": "evidence/etp-t7/ERASURE-AUDIT.json",
+      "json_path": "/survived_clear_free_arms[0]/source",
+      "observation": "Cleansing release present (the one shared allocator-seam owner for the B-R1a/B-R1b/B-R3 duplicate groups).",
+      "observation_still_true": true,
+      "before": {
+        "path": "src/runtime/owned_buf.rs",
+        "line": 738,
+        "symbol": "CLEANSING-OWNER-GENERIC",
+        "token": "CRYPTO_clear_free(self.ptr"
+      },
+      "after": {
+        "path": "src/owned_leaf/owned_buf.rs",
+        "line": 740,
+        "symbol": "Drop for OwnedBuf",
+        "token": "unsafe { CRYPTO_clear_free(self.ptr"
+      },
+      "why_path_changed": "70aaed1dc moved OwnedBuf to the shared owned_leaf; src/runtime/owned_buf.rs is now a one-line re-export.",
+      "why_token_changed": "'CRYPTO_clear_free(self.ptr' still occurs twice (the unconditional Cleansed arm at 740 and the Conditional arm at 766). 'unsafe { CRYPTO_clear_free(self.ptr' is exactly the Cleansed arm and occurs once.",
+      "justification": "src/owned_leaf/owned_buf.rs:740:                 unsafe { CRYPTO_clear_free(self.ptr.cast::<c_void>(), num, file.as_ptr(), line) };",
+      "observation_verified_by": "src/owned_leaf/owned_buf.rs:50 Release enum has Cleansed (55), Conditional (61) and SecureCleansed arms; Drop at 721-788 selects them. This is still the single shared owner for those duplicate groups (module doc, lines 1-20)."
+    }
+  ],
+  "stale_observations_not_reattributed": [
+    {
+      "id": "AES-SBOX",
+      "registry_file": "evidence/etp-t7/SECRETS.json",
+      "json_path": "/entries[28]/source",
+      "recorded": {
+        "path": "src/aes.rs",
+        "line": 107,
+        "symbol": "sub_bytes",
+        "token": "AES_SBOX[*b as usize]"
+      },
+      "observation": "The byte-oriented round indexes a 256-entry S-box with a state byte. No timing or taint evidence covers this lookup; this is a finding.",
+      "observation_still_true": false,
+      "what_changed": "c1a100a8d (PFP-70) changed the shipped portable arm to the fixed-slice Boyar-Peralta-Calic 113-gate circuit, which performs no secret-indexed load. src/aes.rs:401/470 dispatch to portable::encrypt_block; src/aes/portable.rs:1174 sub_bytes is bitsliced.",
+      "residual_table": "The literal 'AES_SBOX[*b as usize]' survives only at src/aes/reference.rs:51, and src/aes.rs:42 declares 'mod reference' as #[cfg(test)], so it is not compiled into a production artefact. The table itself is a test oracle (src/aes/portable.rs:1418/1491 assert the circuit against it).",
+      "token_is_prose": false,
+      "disposition": "DO NOT REWRITE. Proposed retirement of the live finding (or re-scope to a test-only reference with a matching class change) is left OPEN for adjudication; see receipt.open."
+    },
+    {
+      "id": "SM4-SBOX",
+      "registry_file": "evidence/etp-t7/SECRETS.json",
+      "json_path": "/entries[29]/source",
+      "recorded": {
+        "path": "src/sm4.rs",
+        "line": 190,
+        "symbol": "SM4_T",
+        "token": "SM4_SBOX_T0["
+      },
+      "observation": "A 256-entry T-table indexed by a secret state byte. No timing or taint evidence; this is a finding.",
+      "observation_still_true": false,
+      "what_changed": "8dfb15408 (PFP-65) made SM4 table-free: SM4_T_non_lin_sub now calls portable::sub_bytes, a constant-pattern ANF circuit derived from SM4_S at compile time. The module doc states 'those tables are no longer on any runtime path' (src/sm4.rs:193-196).",
+      "residual_table": "SM4_SBOX_T0[ survives at src/sm4.rs:135 (const-eval of T1..T3 at compile time) and at 430/478 (tests). No runtime index.",
+      "token_is_prose": false,
+      "disposition": "DO NOT REWRITE. Proposed retirement of the live finding is left OPEN for adjudication; see receipt.open."
+    }
+  ],
+  "refused_to_change": [
+    "AES-SBOX: the observation (secret-indexed S-box on the round path) no longer describes the code; re-pointing the token would assert a table lookup the production binary does not perform.",
+    "SM4-SBOX: the same reason; the T-tables are compile-time derivation inputs and test oracles only."
+  ],
+  "commands": [
+    {
+      "cmd": "python3 forensics/tools/rebind_locators.py --check evidence/etp-t7/SECRETS.json evidence/etp-t7/ERASURE-AUDIT.json",
+      "result": "78 total, 76 unchanged, 0 would-rebind, 2 cannot-rebind (AES-SBOX, SM4-SBOX)",
+      "exit": 1
+    },
+    {
+      "cmd": "python3 -m unittest forensics.tools.tests.test_side_channel_erasure -v",
+      "result": "Ran 28 tests; FAILED (failures=3): test_committed_documents_validate, test_validate_command (both SE_SOURCE_TOKEN on AES-SBOX/SM4-SBOX), test_validator_self_test (R4 control mechanism_ref AES-SBOX)",
+      "exit": 1,
+      "note": "All three existed before this change; none is caused by the four re-attributions."
+    }
+  ],
+  "open": [
+    {
+      "item": "AES-SBOX and SM4-SBOX are stale live findings",
+      "detail": "The register still lists both in counts (SECRET_DEPENDENT_CONTROL: 9) and in secret_dependent_control_without_evidence. Keeping them is a false statement about the current binary; removing them changes a declared count and requires the same adjudication that retires a finding. Either way it is a decision, not a rebind.",
+      "blocking": "rebind_locators --check (2 cannot-rebind) and 2 of the 3 unit-test failures"
+    },
+    {
+      "item": "R4 self-test control is bound to AES-SBOX",
+      "detail": "forensics/tools/side_channel_erasure.py:602 and the unit test at tests/test_side_channel_erasure.py:151 use mechanism_ref AES-SBOX as the SECRET_DEPENDENT_CONTROL-with-evidence-NONE control. Retiring AES-SBOX requires moving the control to a still-live S-D-C entry (ARIA-SBOX or CAMELLIA-SBOX) and re-running --self-test.",
+      "blocking": "test_validator_self_test"
+    },
+    {
+      "item": "Stale evidence.reference fields in the same two entries",
+      "detail": "TLS12-KEYBLOCK evidence.reference 'src/ssl/ssl_lib.rs:3728' now points at a SAFETY comment (CtxDestroy for Ssl is at 3763); ECDSA-DIGEST evidence.reference 'src/ec/ecdsa_ossl.rs:688' points at an unrelated part of the Design B comment (the classification is at 1061). These are not locators the tool checks and were left untouched rather than guessed at.",
+      "blocking": "none mechanically; an attribution audit of evidence.reference values is outstanding"
+    }
+  ]
+}

@@ -203,10 +203,10 @@
     {
       "id": "CLEANSING-OWNER-GENERIC",
       "source": {
-        "path": "src/runtime/owned_buf.rs",
-        "line": 738,
-        "symbol": "CLEANSING-OWNER-GENERIC",
-        "token": "CRYPTO_clear_free(self.ptr"
+        "path": "src/owned_leaf/owned_buf.rs",
+        "line": 740,
+        "symbol": "Drop for OwnedBuf",
+        "token": "unsafe { CRYPTO_clear_free(self.ptr"
       },
       "note": "Cleansing release present"
     },
