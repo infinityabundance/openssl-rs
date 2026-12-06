@@ -1,0 +1,27 @@
+# sha256 digests measured for the 0.0.63 downstream rebind (2026-12-05)
+
+## Candidate DSOs at S (worktree .repro-0063) — expected == measured
+745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219  artifacts/phase2/libcrypto.so.3
+f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a  artifacts/phase2/libssl.so.3
+745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219  artifacts/phase2/install/lib/libcrypto.so.3
+f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a  artifacts/phase2/install/lib/libssl.so.3
+
+## Installed into both consumer prefixes (0.0.63)
+745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219  court/openssh-release/install/lib/libcrypto.so.3
+f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a  court/openssh-release/install/lib/libssl.so.3
+745f72da0d4d162cbc26f9c184a3bc1bd704228ce18b7b4163fa5f3c9762a219  court/curl-hybrid/install/lib/libcrypto.so.3
+f34f6bf20685d5d9e69d8a43da802fe9ed22e51150ca99dc2d50c453ab89137a  court/curl-hybrid/install/lib/libssl.so.3
+
+## Previous pair retained as *.0.0.62 (true identity measured before rename)
+5d4cd0fd64b46ae9a3fad7f3257135d3061cf94353258fb2ffa332b754644caf  court/openssh-release/install/lib/libcrypto.so.3.0.0.62
+ef254428a052db57b865089ec2759ecd9c73dde70722ff1848dd11cfe3667fe7  court/openssh-release/install/lib/libssl.so.3.0.0.62
+5d4cd0fd64b46ae9a3fad7f3257135d3061cf94353258fb2ffa332b754644caf  court/curl-hybrid/install/lib/libcrypto.so.3.0.0.62
+ef254428a052db57b865089ec2759ecd9c73dde70722ff1848dd11cfe3667fe7  court/curl-hybrid/install/lib/libssl.so.3.0.0.62
+
+## Consumer binaries (unchanged; no relink)
+e252ca932ee238b593877ae6349b096bed01894bc197000c2c709909c12d3dcd  /court/openssh-cand/openssh-10.5p1/sshd
+e208dbc5e1e3fd7bbf2181fc54ec734d32b1fc07927d56beb8d20ab17224b77e  /court/openssh-cand/openssh-10.5p1/ssh
+9911fd031491a7aacb81b633bdc241a16c7a6e85f38b3449f87f76cbaf9b4f32  /court/openssh-cand/openssh-10.5p1/ssh-keygen
+a06e31144a57585a99735f4a06a6fbe74490f740d71060dfad0dae5a790fd845  /court/openssh-cand/openssh-10.5p1/ssh-agent
+ca20f3004ce185f0a5ff8613b08ee8703ae1ffc43d0661991259c9f7a0797fd7  /court/openssh-cand/openssh-10.5p1/ssh-add
+06e787f568b360ccc6cffdb08d8aa7cf6b531980c5a6167ca722a89c4b2519e9  court/curl-hybrid/curl/curl-8.22.0/src/curl
