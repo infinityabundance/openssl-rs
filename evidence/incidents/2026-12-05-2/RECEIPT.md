@@ -84,6 +84,28 @@ the host — and every court — survives.
 **The cap must be re-applied after every editor restart.** It is not
 persistent. A restart is exactly when it had silently disappeared.
 
+### Made persistent (2026-12-06)
+
+A template drop-in now carries the limits, so every instance inherits
+them at start:
+
+```
+~/.config/systemd/user/app-dev.zed.Zed@.service.d/limits.conf
+[Service]
+MemoryMax=20G
+MemorySwapMax=8G
+```
+
+`MemorySwapMax` is **8G, not 4G**. When the drop-in was first verified the
+running editor already held 3.75 GiB of swap, so a 4 GiB allowance was a
+few hundred megabytes from containing-killing it. 8 GiB still bounds the
+editor at 28 GiB total against a 45 GiB host, leaving 17 GiB for the
+courts and everything else, without making the cap the next outage.
+
+Verified after `daemon-reload`: the failed instance's `systemctl show`
+now reports the drop-in values (20 GiB / 8 GiB), and the running instance
+reports the same after a live `set-property`.
+
 ## Reduced unit of work
 
 Until the host is measured healthy again:
