@@ -1224,6 +1224,8 @@ type ObjNid2NameFn = extern "C" fn(c_int) -> *const c_char;
 type ObjName2NidFn = unsafe extern "C" fn(*const c_char) -> c_int;
 type ObjObj2NidFn = unsafe extern "C" fn(*const Asn1Object) -> c_int;
 type ObjTxt2ObjFn = unsafe extern "C" fn(*const c_char, c_int) -> *mut Asn1Object;
+type ObjNewNidFn = extern "C" fn(c_int) -> c_int;
+type ObjAddObjectFn = unsafe extern "C" fn(*const Asn1Object) -> c_int;
 
 /// `int OBJ_new_nid(int num)`
 ///
@@ -1231,7 +1233,17 @@ type ObjTxt2ObjFn = unsafe extern "C" fn(*const c_char, c_int) -> *mut Asn1Objec
 /// semantics, measured against the authority: first call returns `NUM_NID`).
 #[no_mangle]
 pub extern "C" fn OBJ_new_nid(num: c_int) -> c_int {
-    guard_ffi(NID_undef, || NEXT_NID.fetch_add(num, Ordering::SeqCst))
+    guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_new_nid(OBJ_new_nid as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_new_nid`, recovered from its `dlsym` answer of
+            // this prototype; `num` is forwarded unchanged under the same contract.
+            let f: ObjNewNidFn = unsafe { core::mem::transmute(p) };
+            return f(num);
+        }
+        NEXT_NID.fetch_add(num, Ordering::SeqCst)
+    })
 }
 
 /// `ASN1_OBJECT *OBJ_nid2obj(int n)`
@@ -1743,6 +1755,18 @@ pub unsafe extern "C" fn OBJ_add_object(obj: *const Asn1Object) -> c_int {
     guard_ffi(NID_undef, || {
         if obj.is_null() {
             return NID_undef;
+        }
+        let p = crate::runtime::dso_shared::shared_obj_add_object(
+            OBJ_add_object as *const () as *mut c_void,
+        );
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_add_object`; `obj` is forwarded under the
+            // caller's contract. Registration follows the same shared registry that
+            // `OBJ_new_nid` allocates from, so a caller that allocates a NID here and then
+            // registers it does not land in the other DSO's local table.
+            let f: ObjAddObjectFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded to the sibling's own definition under the caller's contract.
+            return unsafe { f(obj) };
         }
         // SAFETY: `obj` is a valid object pointer.
         let o = unsafe { &*obj };

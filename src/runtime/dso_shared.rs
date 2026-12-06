@@ -505,6 +505,8 @@ static OBJ_NID2OBJ: LazySymbol = LazySymbol::new();
 static OBJ_OBJ2NID: LazySymbol = LazySymbol::new();
 static OBJ_NID2SN: LazySymbol = LazySymbol::new();
 static OBJ_NID2LN: LazySymbol = LazySymbol::new();
+static OBJ_NEW_NID: LazySymbol = LazySymbol::new();
+static OBJ_ADD_OBJECT: LazySymbol = LazySymbol::new();
 
 /// The process's shared `ERR_STATE` for this thread.
 ///
@@ -1276,6 +1278,16 @@ pub(crate) fn shared_obj_nid2sn(local: *mut c_void) -> *mut c_void {
 /// libcrypto's exported `OBJ_nid2ln`, or null when this DSO owns the definition.
 pub(crate) fn shared_obj_nid2ln(local: *mut c_void) -> *mut c_void {
     shared_obj(&OBJ_NID2LN, c"OBJ_nid2ln", local)
+}
+
+/// libcrypto's exported `OBJ_new_nid`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_new_nid(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_NEW_NID, c"OBJ_new_nid", local)
+}
+
+/// libcrypto's exported `OBJ_add_object`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_add_object(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_ADD_OBJECT, c"OBJ_add_object", local)
 }
 
 // ---------------------------------------------------------------------------

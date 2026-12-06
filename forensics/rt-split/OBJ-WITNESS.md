@@ -160,18 +160,25 @@ witness is the runtime evidence that the signal actually diverges.
 
 ## 7. After-state — the OBJ/NID bridge closes the split (2026-12-05)
 
-The `dso_shared` OBJ bridge (uncommitted working tree at source `456e0c8d9`) routes the
-whole OBJ lookup/creation family across the two DSOs when `allocator().is_shared()` and the
-`LazySymbol` resolve is not this DSO's own definition (`p == local` → local body, so no
-self-recursion). The pair was rebuilt and re-digested; the witness was re-run against it.
+The `dso_shared` OBJ bridge (working tree at source `d46ea0151` plus the `OBJ_new_nid` /
+`OBJ_add_object` additions) routes the whole OBJ lookup/creation family across the two DSOs
+when `allocator().is_shared()` and the `LazySymbol` resolve is not this DSO's own definition
+(`p == local` → local body, so no self-recursion). `OBJ_new_nid` and `OBJ_add_object` are
+bridged **together** because a caller that allocates a NID and then registers it must land in
+the same registry/counter: bridging only the allocator would take the NID from libcrypto's
+counter while `OBJ_add_object` still inserted into libssl's local table. `OBJ_create` was
+already bridged wholesale (it allocates and inserts entirely in the sibling). The pair was
+rebuilt and re-digested; the witness was re-run against it.
 
 | file | SHA-256 |
 |---|---|
-| `artifacts/phase2/install/lib/libcrypto.so.3` | `9d0a1a6c970bf5d5d0e4fbdaabce77a008ad40c440661aca5c80ed1836860dc6` |
-| `artifacts/phase2/install/lib/libssl.so.3` | `6a307d42e55d387682e9209c9f4a1f9bdfa61e20f5d4ffa9a654299b7eae2921` |
+| `artifacts/phase2/install/lib/libcrypto.so.3` | `ade004377144dab96c0e23c3dbd3eb88dcd2c75859b4d4d6f8f4dc95df778a75` |
+| `artifacts/phase2/install/lib/libssl.so.3` | `6e7dc2ace0a740a95ee129eb413bc1416058317d04537a6db6e674a5cd4a00ca` |
 
-`libssl.so.3` LOCAL `OBJ_create` `st_value 0x171620`, LOCAL `OBJ_txt2nid` `st_value 0x173ed0`
-(offsets in `obj-witness.c` are bound to the digest above).
+`libssl.so.3` LOCAL `OBJ_create` `st_value 0x4d47a0`, LOCAL `OBJ_txt2nid` `0x4d7190`,
+LOCAL `OBJ_new_nid` `0x4d59e0`, LOCAL `OBJ_add_object` `0x4d3e80`
+(offsets in `obj-witness.c` are bound to the digest above). Phase-2 ABI courts: 11/11 pass
+(`artifacts/phase2/COURTS.json all_pass=True`).
 
 Observed (verbatim run, 4 GiB court, `oom 0`):
 
@@ -183,6 +190,9 @@ OBJ_txt2nid via libcrypto       ("1.2.840.113549.1.1.11") = 668
 OBJ_txt2nid via libssl LOCAL    ("1.2.840.113549.1.1.11") = 668
 OBJ_txt2nid via libcrypto       ("commonName") = 13
 OBJ_txt2nid via libssl LOCAL    ("commonName") = 13
+OBJ_new_nid via libcrypto       (1) = 1502
+OBJ_new_nid via libssl LOCAL    (1) = 1503
+NID counter: libcrypto 1502, next via libssl LOCAL 1503 -> shared (successor)
 VERDICT: shared -- both copies see the new NID 1501
 ```
 
@@ -191,10 +201,14 @@ VERDICT: shared -- both copies see the new NID 1501
 | created `1.3.6.1.4.1.99999.1` (`OBJ_create` → 1501 via libcrypto) | **1501** | **1501** |
 | built-in `1.2.840.113549.1.1.11` | 668 | 668 |
 | built-in `commonName` | 13 | 13 |
+| `OBJ_new_nid(1)` (successive calls) | 1502 | 1503 |
 
 **Verdict: `shared`.** The OID registered through libcrypto is now visible through libssl's
 LOCAL copy; the built-in controls still agree, so the shared path did not break local
-resolution. This supersedes §3/§5 for the bridge-enabled pair.
+resolution. The NID counter is shared too: a NID allocated through libcrypto (1502) is
+immediately followed by one allocated through libssl's LOCAL copy (1503), i.e. both advance
+one counter. This supersedes §3/§5 for the bridge-enabled pair, and closes the earlier
+residual that direct `OBJ_new_nid` callers kept a separate counter.
 
 Gates on this source: `cargo check --lib` ok; `cargo test --lib -- --test-threads=4`
 **2817 passed / 0 failed / 56 ignored**; `cargo fmt --all -- --check` clean;

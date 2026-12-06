@@ -27,10 +27,12 @@
 
 typedef int (*obj_create_t)(const char *, const char *, const char *);
 typedef int (*obj_txt2nid_t)(const char *);
+typedef int (*obj_new_nid_t)(int);
 
-/* libssl LOCAL st_value (readelf -sW), sha256 6a307d42... */
-#define SSL_OFF_OBJ_CREATE   0x171620UL
-#define SSL_OFF_OBJ_TXT2NID  0x173ed0UL
+/* libssl LOCAL st_value (readelf -sW), sha256 6e7dc2ac... */
+#define SSL_OFF_OBJ_CREATE   0x4d47a0UL
+#define SSL_OFF_OBJ_TXT2NID  0x4d7190UL
+#define SSL_OFF_OBJ_NEW_NID  0x4d59e0UL
 
 #define NID_undef 0
 
@@ -77,6 +79,7 @@ int main(void)
     /* libcrypto copy: exported GLOBAL symbols. */
     obj_create_t  c_create = (obj_create_t)must_dlsym(ch, "OBJ_create");
     obj_txt2nid_t c_txt    = (obj_txt2nid_t)must_dlsym(ch, "OBJ_txt2nid");
+    obj_new_nid_t c_newnid = (obj_new_nid_t)must_dlsym(ch, "OBJ_new_nid");
 
     /* dlsym on libssl falls through its NEEDED libcrypto for these names;
      * prove it returns libcrypto's address rather than libssl's local copy. */
@@ -98,6 +101,7 @@ int main(void)
     printf("SSL_new is in %s at base %p\n", info.dli_fname, (void *)sbase);
     obj_create_t  s_create = (obj_create_t)(sbase + SSL_OFF_OBJ_CREATE);
     obj_txt2nid_t s_txt    = (obj_txt2nid_t)(sbase + SSL_OFF_OBJ_TXT2NID);
+    obj_new_nid_t s_newnid = (obj_new_nid_t)(sbase + SSL_OFF_OBJ_NEW_NID);
     printf("libssl base = %p; LOCAL OBJ_create = %p (st_value 0x%lx); "
            "LOCAL OBJ_txt2nid = %p (st_value 0x%lx)\n",
            (void *)sbase, (void *)s_create, SSL_OFF_OBJ_CREATE,
@@ -130,6 +134,16 @@ int main(void)
     int s_cn = s_txt("commonName");
     printf("OBJ_txt2nid via libcrypto       (\"commonName\") = %d\n", c_cn);
     printf("OBJ_txt2nid via libssl LOCAL    (\"commonName\") = %d\n", s_cn);
+
+    /* (5) The shared NID counter: with OBJ_new_nid bridged, a NID allocated
+     * through libssl's LOCAL copy is the immediate successor of one allocated
+     * through libcrypto, because both advance the one libcrypto counter. */
+    int n_c = c_newnid(1);
+    int n_s = s_newnid(1);
+    printf("OBJ_new_nid via libcrypto       (1) = %d\n", n_c);
+    printf("OBJ_new_nid via libssl LOCAL    (1) = %d\n", n_s);
+    printf("NID counter: libcrypto %d, next via libssl LOCAL %d -> %s\n",
+           n_c, n_s, (n_s == n_c + 1) ? "shared (successor)" : "split");
 
     printf("-- verdict inputs --\n");
     printf("created_nid=%d crypto_lookup=%d ssl_local_lookup=%d (NID_undef=%d)\n",
