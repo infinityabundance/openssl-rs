@@ -261,6 +261,33 @@ fn add_all_legacy_methods(opts: u64) {
     }
 }
 
+/// The **registration-only** part of the legacy-adder step, for a DSO whose stateful
+/// initialisation is routed to a sibling (`runtime::dso_shared`).
+///
+/// `add_all_legacy_methods` populates *this DSO's* `OBJ_NAME` tables with the deprecated
+/// `EVP_CIPHER`/`EVP_MD` statics. It sets no init state -- not `BASE_INITED`, `OPTSDONE`,
+/// `STOPPED` or the configuration slot -- and neither adder can fail in this profile.
+///
+/// When `OPENSSL_init_crypto` is routed, the sibling runs the adders in *its own* registry,
+/// so this DSO's registry would otherwise stay empty. That is the 0.0.63 regression: libssl's
+/// verify path reads its local MD table through `EVP_get_digestbyname` (`x509_set.rs`), which
+/// therefore returned NULL. Running this before forwarding makes the local registry complete
+/// while the DSO still holds no init state of its own.
+///
+/// Idempotent per half: each adder is guarded by its own `Once`, mirroring the authority's two
+/// `RUN_ONCE` objects, so a repeated call -- or one that requests only the other bit -- is
+/// harmless. The adders also replace rather than append a repeated name in the registry.
+pub(crate) fn local_registration(opts: u64) {
+    static CIPHERS: Once = Once::new();
+    static DIGESTS: Once = Once::new();
+    if opts & OPENSSL_INIT_ADD_ALL_CIPHERS != 0 {
+        CIPHERS.call_once(crate::evp::c_allc::openssl_add_all_ciphers_int);
+    }
+    if opts & OPENSSL_INIT_ADD_ALL_DIGESTS != 0 {
+        DIGESTS.call_once(crate::evp::c_alld::openssl_add_all_digests_int);
+    }
+}
+
 /// `OPENSSL_INIT_NO_ATEXIT` — fully honoured: suppresses the `atexit` handler.
 const OPENSSL_INIT_NO_ATEXIT: u64 = 0x0008_0000;
 

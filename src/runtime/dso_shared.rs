@@ -610,6 +610,14 @@ unsafe fn init_crypto_impl(opts: u64, settings: *const OpenSslInitSettings) -> c
         // SAFETY: forwarded per this function's contract.
         unsafe { crate::runtime::init::local_init_crypto(opts, settings) }
     } else {
+        // Populate *this* DSO's registration tables (the legacy cipher/digest names) before
+        // forwarding the stateful init to the sibling. The sibling runs the same adders in its
+        // own registry, so without this a DSO that routes init -- libssl -- keeps an empty local
+        // `OBJ_NAME` MD table, and its verify path's local `EVP_get_digestbyname` returns NULL
+        // (the 0.0.63 `X509_V_ERR_CA_MD_TOO_WEAK` regression). Registration sets no init state,
+        // so this DSO's private `BASE_INITED`/`OPTSDONE`/`STOPPED` stay untouched and a
+        // post-cleanup call still returns the sibling's terminal 0.
+        crate::runtime::init::local_registration(opts);
         // SAFETY: the symbol is the authority's `OPENSSL_init_crypto`; `opts` is a plain value
         // and `settings` is forwarded per this function's contract.
         let f: InitCryptoFn = unsafe { core::mem::transmute(p) };
