@@ -27,6 +27,8 @@ Later steps assume the earlier pair exists.
 
 ### Step 4 — re-earn the constant-time matrix at the split digests
 
+**Correction 2026-12-06 — see §5.** "At the split digests" overstates this. The matrix measures `libcrypto` only; the required work is one re-run at libcrypto `147b7b72…`, which both the split and monolithic configurations share. The original text below is kept as history.
+
 **Files/inputs.** `forensics/tools/ct_release_gate.py`, `forensics/tools/ct_witness_record.py`, a retained run under `forensics/ct-release-gate/runs/`, and a new matrix modelled on `evidence/release-0.0.65/CT-MATRIX.md`. That receipt is the process to repeat, including witness re-recording: the gate keys each context on `(dso_sha256, profile, top frame, load-image-relative range, caller frames)`, and the 0.0.65 matrix was re-earned because no witness named the new digest (`CT-MATRIX.md` lines 24-38). `ct_witness_record.py` derives witnesses from the retained run; it accepts nothing by itself.
 **Verification.** Gate exit 0 with every context classified and controls behaving (`cmpcmp` silent, `cmpnaive` FIRED, `length-taint` PASS, `recomb` silent, `canary-B` FIRED). Cites `SPLIT-EVIDENCE-REBIND` and `evidence/release-0.0.65/CT-MATRIX.md`.
 
@@ -67,3 +69,20 @@ If non-impact cannot be proven for a dependent record, treat it as invalidated.
 - No `SAFE_COMPATIBLE` claim for any consumer family, including curl and OpenSSH.
 - No whole-library constant-time claim; the matrix is a bounded, digest-keyed adjudication with named residues (`evidence/release-0.0.65/CT-MATRIX.md`).
 - No claim that removing a bridge improves safety: `BRIDGE-INVENTORY.md` is static, and removal requires both configurations rebuilt and re-verified (`RT-BRIDGE-RETIREMENT`, `NOT_RUN`). No claim that the split removes runtime state duplication; the witnesses measure that.
+
+## 5. Correction — 2026-12-06: the matrix is a libcrypto measurement
+
+Basis: read-only analysis of `evidence/release-0.0.65/CT-MATRIX.md`, `forensics/tools/ct_release_gate.py`, the four ct drivers (`courts/phase18/timing/{ct_bn,ct_rsa,ecdsa_ct}.c`, `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c`), and the split receipts (`SPLIT-L7.md`, `SPLIT-OWNERSHIP.md`, `SPLIT-ABI.md`). No build and no gate run.
+
+**What the matrix measures.** All 13 mandatory entries call libcrypto primitives: `BN_mod_exp_mont_consttime`; RSA private CRT/non-CRT (`rsa_ossl_private_{encrypt,decrypt}`, including blinding); `ECDSA_do_sign`; and ML-KEM decapsulation through EVP. No driver includes an SSL header or references an `SSL_*` symbol, and `check_link` asserts each binary resolves `libcrypto.so.3`. The gate's witness acceptance key is `(dso_sha256, …)`, where `dso_sha256` is the libcrypto digest (Report docstring: acceptance "requires the run's libcrypto digest to equal `dso_sha256`"). A context arising in any other DSO would carry that DSO's image and be `UNCLASSIFIED` — exactly what the first 0.0.65 run showed for a digest mismatch. The accepted run recorded **0 unclassified**, so every classified context is in libcrypto. `libssl` is staged only to complete the pair; its digest is recorded as identity, is absent from the witness key, and executes no measured code.
+
+**Digests.** Split pair: libssl `3dbc6e45…`, libcrypto `147b7b72…` (`SPLIT-L7.md`, `SPLIT-OWNERSHIP.md`, `SPLIT-ABI.md`). Monolithic pair at the same source: libssl `0b1f22b8…`, **same libcrypto `147b7b72…`** (`SPLIT-OWNERSHIP.md`, `SPLIT-ABI.md`). The matrix on record is bound to the 0.0.65 candidate's libcrypto `012ffd77…` / libssl `4b0ce8f7…` (`evidence/release-0.0.65/BUILD.md`), not to either current pair.
+
+**Reduced obligation.** Because both configurations pair the identical libcrypto `147b7b72…`, and the split libssl executes none of the measured code, **one** matrix run at libcrypto `147b7b72…` describes both configurations. The re-run is required because the digest to bind is `147b7b72…` (and the witness table/offsets must be re-recorded for it), **not** because the configuration changed. There is no second, libssl-specific constant-time matrix for these 13 entries. If a receipt must literally name a pair, stage the split pair (the new configuration); the monolithic libssl is not on any measured path.
+
+**Conditions that keep it true.**
+
+1. The split libssl continues to define no cryptographic implementation. `SPLIT-ABI.md`: 603/603 authority symbols, **0 crypto-implementation extras**, no `SHA256*`/`HMAC*`/`EVP_Encrypt*`/`CRYPTO_*` export, and 9 undefined `OPENSSL_RS_INTERNAL_1.0` imports resolved from libcrypto. `SPLIT-OWNERSHIP.md` archive gate: `SHA256`/`OBJ_create`/`ERR_new` definitions **0**, `SSL_new` **1**, `ldd -r` 0 undefined. `SPLIT-L7.md`: no `SHA256`/`HMAC`/`HKDF` body.
+2. No future change moves crypto execution back into libssl. Re-run the export/definition check (`internal_export_check.py`, the archive gate) after any edit to the `src/lib.rs` cfg gates or `dso_shared.rs`; step 7 must preserve this property.
+
+**This is not a measurement.** The argument concerns which artifact a measurement describes. The matrix must still be re-run at libcrypto `147b7b72…` to bind it; until then the split pair has no constant-time evidence of its own and `SPLIT-EVIDENCE-REBIND` remains open.
