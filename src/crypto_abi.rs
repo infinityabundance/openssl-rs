@@ -4632,6 +4632,22 @@ unsafe extern "C" {
         key: *const c_char,
         buf: *mut usize,
     ) -> crate::evp_leaf::OsslParam;
+
+    /// `OSSL_PARAM OSSL_PARAM_construct_uint(const char *key, unsigned int *buf)`
+    ///
+    /// # Safety
+    /// `key` must be NULL or NUL-terminated; `buf` NULL or writable for an `unsigned int`.
+    pub(crate) unsafe fn OSSL_PARAM_construct_uint(
+        key: *const c_char,
+        buf: *mut c_uint,
+    ) -> crate::evp_leaf::OsslParam;
+
+    /// `void OSSL_PARAM_free(OSSL_PARAM *params)`
+    ///
+    /// # Safety
+    /// `params` must be NULL or an array whose terminator has `data_type == 0`, or one
+    /// returned by `OSSL_PARAM_dup`; its ownership is released here.
+    pub(crate) unsafe fn OSSL_PARAM_free(params: *mut crate::evp_leaf::OsslParam);
 }
 
 const _: unsafe extern "C" fn(
@@ -4741,6 +4757,15 @@ const _: unsafe extern "C" fn(*const c_char, *mut usize) -> crate::evp_leaf::Oss
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*const c_char, *mut usize) -> crate::evp_leaf::OsslParam =
     crate::params::OSSL_PARAM_construct_size_t;
+const _: unsafe extern "C" fn(*const c_char, *mut c_uint) -> crate::evp_leaf::OsslParam =
+    OSSL_PARAM_construct_uint;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const c_char, *mut c_uint) -> crate::evp_leaf::OsslParam =
+    crate::params::OSSL_PARAM_construct_uint;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OsslParam) = OSSL_PARAM_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::OsslParam) =
+    crate::params::dup::OSSL_PARAM_free;
 
 // --- Exported SRP verifier ABI ---------------------------------------------
 //
@@ -4835,3 +4860,110 @@ const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, *mut c_uchar, usize, c_uint) -> c_int =
     crate::rand::rand_lib::RAND_priv_bytes_ex;
+
+// --- Exported EC group-accessor ABI ----------------------------------------
+//
+// `EC_KEY_get0_group` reads the group field of the key it is handed and
+// `EC_GROUP_get_curve_name` reads the curve NID of the group it is handed. Both
+// operate solely on their argument and touch no process or thread global, so
+// naming the exports here moves no state. Their pointee types
+// (`crate::ec::EcKey`, `crate::ec::EcGroup`) live in the gated `ec` tree and are
+// not FFI-safe (`EcGroup` reaches the non-`repr(C)` `MontCtx`), so the
+// declarations erase both pointers to `void *` — the same ABI-preserving erasure
+// already used for `EVP_PKEY_get0_EC_KEY`. The definition-side coercions below,
+// gated out of the SSL artifact, name the real types and so prove each
+// definition matches.
+unsafe extern "C" {
+    /// `const EC_GROUP *EC_KEY_get0_group(const EC_KEY *key)`
+    ///
+    /// # Safety
+    /// `key` must be NULL or a live `EC_KEY`; a non-NULL result is the group that
+    /// key owns and remains live with it.
+    pub(crate) unsafe fn EC_KEY_get0_group(key: *const c_void) -> *const c_void;
+
+    /// `int EC_GROUP_get_curve_name(const EC_GROUP *group)`
+    ///
+    /// # Safety
+    /// `group` must be NULL or a live `EC_GROUP`; a NULL group yields `NID_undef`.
+    pub(crate) unsafe fn EC_GROUP_get_curve_name(group: *const c_void) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*const c_void) -> *const c_void = EC_KEY_get0_group;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::ec::EcKey) -> *const crate::ec::EcGroup =
+    crate::ec::key::EC_KEY_get0_group;
+const _: unsafe extern "C" fn(*const c_void) -> c_int = EC_GROUP_get_curve_name;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::ec::EcGroup) -> c_int =
+    crate::ec::lib::EC_GROUP_get_curve_name;
+
+// --- Exported ENGINE lifecycle ABI -----------------------------------------
+//
+// `ENGINE_init`/`ENGINE_finish` adjust the functional-reference count of the
+// engine passed in and `ENGINE_get_ssl_client_cert_function` reads one callback
+// field of it. All three operate solely on their argument, so they move no
+// process or thread state. `Engine` and the callback type are the `evp_leaf`
+// layout handles, so the signatures name only leaf types.
+unsafe extern "C" {
+    /// `int ENGINE_init(ENGINE *e)`
+    ///
+    /// # Safety
+    /// `e` must be NULL or point to a live `ENGINE`; a functional reference is taken here.
+    pub(crate) unsafe fn ENGINE_init(e: *mut crate::evp_leaf::Engine) -> c_int;
+
+    /// `int ENGINE_finish(ENGINE *e)`
+    ///
+    /// # Safety
+    /// `e` must be NULL or point to a live `ENGINE`; one functional reference is released here.
+    pub(crate) unsafe fn ENGINE_finish(e: *mut crate::evp_leaf::Engine) -> c_int;
+
+    /// `ENGINE_SSL_CLIENT_CERT_PTR ENGINE_get_ssl_client_cert_function(const ENGINE *e)`
+    ///
+    /// # Safety
+    /// `e` must be a non-NULL pointer to a live `ENGINE`.
+    pub(crate) unsafe fn ENGINE_get_ssl_client_cert_function(
+        e: *const crate::evp_leaf::Engine,
+    ) -> Option<crate::evp_leaf::EngineSslClientCertPtr>;
+}
+
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Engine) -> c_int = ENGINE_init;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Engine) -> c_int =
+    crate::engine::eng_init::ENGINE_init;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Engine) -> c_int = ENGINE_finish;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::Engine) -> c_int =
+    crate::engine::eng_init::ENGINE_finish;
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::Engine,
+) -> Option<crate::evp_leaf::EngineSslClientCertPtr> = ENGINE_get_ssl_client_cert_function;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(
+    *const crate::evp_leaf::Engine,
+) -> Option<crate::evp_leaf::EngineSslClientCertPtr> =
+    crate::engine::eng_pkey::ENGINE_get_ssl_client_cert_function;
+
+#[cfg(test)]
+mod tests {
+    //! Parity checks for the OSSL_PARAM terminator routed through this boundary.
+    //!
+    //! In the default monolithic build this test is **tautological**: the declared
+    //! ABI and `crate::params` resolve to the same item, so it compares a value to
+    //! itself. It exists for the split configuration, where the SSL artifact names
+    //! only this declaration and libcrypto provides the definition; there it is a
+    //! value-level witness that both sides build the authority's all-zero
+    //! `OSSL_PARAM_END`.
+
+    use super::OSSL_PARAM_construct_end;
+
+    #[test]
+    fn ossl_param_construct_end_is_the_all_zero_terminator() {
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        let p = unsafe { OSSL_PARAM_construct_end() };
+        assert!(p.key.is_null());
+        assert_eq!(p.data_type, 0);
+        assert!(p.data.is_null());
+        assert_eq!(p.data_size, 0);
+        assert_eq!(p.return_size, 0);
+    }
+}

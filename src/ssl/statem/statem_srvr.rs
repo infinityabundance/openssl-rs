@@ -3243,17 +3243,17 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp_leaf::EvpPkey)
         return crate::runtime::obj::NID_undef;
     }
     // SAFETY: `pkey` is a live EC key; the accessor answers its low-level key or NULL.
-    let ec = unsafe { crate::crypto_abi::EVP_PKEY_get0_EC_KEY(pkey) }.cast::<crate::ec::EcKey>();
+    let ec = unsafe { crate::crypto_abi::EVP_PKEY_get0_EC_KEY(pkey) };
     if ec.is_null() {
         return crate::runtime::obj::NID_undef;
     }
     // SAFETY: `ec` is the key `pkey` owns; its group (if any) is live with it.
-    let group = unsafe { crate::ec::key::EC_KEY_get0_group(ec) };
+    let group = unsafe { crate::crypto_abi::EC_KEY_get0_group(ec) };
     if group.is_null() {
         return crate::runtime::obj::NID_undef;
     }
     // SAFETY: `group` is live.
-    unsafe { crate::ec::lib::EC_GROUP_get_curve_name(group) }
+    unsafe { crate::crypto_abi::EC_GROUP_get_curve_name(group) }
 }
 
 /// `find_sig_alg` (`t1_lib.c:4551-4592`) for this port's single configured certificate: the
@@ -4223,13 +4223,15 @@ pub(crate) unsafe fn tls12_generate_ecdh_key(
     group: u16,
 ) -> Option<OwnedCtx<crate::evp_leaf::EvpPkey>> {
     use crate::crypto_abi::evp_pkey_keygen;
-    use crate::params::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string};
+    use crate::crypto_abi::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string};
 
     // SAFETY: `s` is live per the contract.
     let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)?;
     // SAFETY: `s` is live.
     let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
-    let mut params = [OSSL_PARAM_construct_end(); 2];
+    // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+    let end = unsafe { OSSL_PARAM_construct_end() };
+    let mut params = [end; 2];
     if alg == c"EC" {
         // SAFETY: `group_name` is a `'static` NUL-terminated string; `params` has room.
         params[0] = unsafe {
@@ -4269,13 +4271,13 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
     use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_new_raw_public_key_ex};
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::crypto_abi::{
+        OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string,
+        OSSL_PARAM_construct_utf8_string,
+    };
     use crate::evp_leaf::{
         OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS, OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS,
         OSSL_KEYMGMT_SELECT_PUBLIC_KEY,
-    };
-    use crate::params::{
-        OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string,
-        OSSL_PARAM_construct_utf8_string,
     };
 
     // SAFETY: `s` is live per the contract.
@@ -4296,7 +4298,9 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
     if ctx.is_null() {
         return core::ptr::null_mut();
     }
-    let mut params = [OSSL_PARAM_construct_end(); 3];
+    // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+    let end = unsafe { OSSL_PARAM_construct_end() };
+    let mut params = [end; 3];
     // SAFETY: `group_name` is NUL-terminated and `point` is readable for its length; `params` has
     // room for both entries.
     unsafe {
@@ -5160,10 +5164,12 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // must not be replaced with a plain PKCS#1 decrypt followed by a version compare.
         // SAFETY: `ctx` is live.
         let mut client_version = unsafe { (*s).client_version as core::ffi::c_uint };
-        let mut params = [crate::params::OSSL_PARAM_construct_end(); 2];
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        let end = unsafe { crate::crypto_abi::OSSL_PARAM_construct_end() };
+        let mut params = [end; 2];
         // SAFETY: the name is NUL-terminated; `client_version` is this frame's live slot.
         params[0] = unsafe {
-            crate::params::OSSL_PARAM_construct_uint(
+            crate::crypto_abi::OSSL_PARAM_construct_uint(
                 c"tls-client-version".as_ptr(),
                 &mut client_version,
             )

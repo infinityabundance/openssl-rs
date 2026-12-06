@@ -552,3 +552,136 @@ not free and is stated here:
   `min(4g, 28 − 8) = 4g`; the court container was already capped at
   `mem=4294967296`, `memswap=4294967296`; one heavy command at a time; debug
   info disabled (`CARGO_PROFILE_TEST_DEBUG=0`). No OOM.
+
+---
+
+## OSSL_PARAM / EC / ENGINE ABI batch (2026-12-06, HEAD `789c6229c`)
+
+A fresh datapoint on the current `staging` HEAD and one coherent batch that
+removes three more implementation-module edges from the SSL tree. **A
+gated-compile error count is a source-coupling metric, not evidence of a working
+split artifact.** It measures how much of the SSL tree still names an
+implementation module the SSL-artifact build gates out; it says nothing about
+link, load or runtime behaviour of a two-DSO product, which this document does
+not claim.
+
+### Gate used
+
+Scratch `court/rt-split-scratch-b/` (`git archive HEAD | tar -x`, `forensics/`
+symlinked so `build.rs` resolves). `#[cfg(not(ossl_rs_artifact_ssl))]` was added
+to the same **71 crypto-only modules**; the six shared-boundary modules
+(`crypto_abi`, `evp_leaf`, `asn1_leaf`, `asn1_flags`, `err_shim`, `err_reasons`)
+were left ungated. Command, inside the court:
+
+```
+env PATH=... CARGO_BUILD_JOBS=4 CARGO_PROFILE_TEST_DEBUG=0 \
+  RUSTFLAGS="--cfg ossl_rs_artifact_ssl" \
+  cargo check --lib --manifest-path court/rt-split-scratch-b/Cargo.toml --message-format=short
+```
+
+### Before (HEAD `789c6229c`)
+
+- Raw whole-check count: **810** (no abort cap). By code `E0433` 756, `E0432`
+  54. By area: `src/apps` 615, `src/ssl` **171**, shared-internal 24
+  (`crypto_abi` 17, `x509_leaf` 5, `evp_leaf` 2).
+- **libssl-artifact residual = 171 + 24 = 195.**
+
+### Top 12 `src/ssl` clusters by missing symbol/path (counted)
+
+| # | sites | missing symbol/path | files | routable under the stateless-entry-point rule? |
+|---|-------|---------------------|-------|-----------------------------------------------|
+| 1 | 19 | `crate::ffi::guard_ffi` | 19 | no — Rust-ABI helper living in a stateful module; needs a leaf split |
+| 2 | 17 | `crate::runtime::mem_coords::SeamFile` | 17 | no — Rust owner type |
+| 3 | 15 | `crate::runtime::owned_buf::OwnedBuf` | 15 | no — Rust owner type |
+| 4 | 8 | `crate::runtime::bio` (module: `Bio` + ~40 `BIO_*` constants + helper submodules) | 8 | no — not a stateless-function cluster |
+| 5 | 8 | `crate::runtime::stack::OpenSslStack` | 8 | no — Rust owner type |
+| 6 | 5 | `crate::runtime::owned_str::OwnedCStr` | 5 | no — Rust owner type |
+| 7 | 5 | `crate::runtime::obj` | 3 | no — constant/accessor module |
+| 8 | 5 | `crate::runtime::secret::SecretArray` | 4 | no — Rust owner type |
+| 9 | 4 | `crate::runtime::obj::NID_undef` | 2 | no — constant |
+| 10 | 4 | `crate::runtime::bio::Bio` | 3 | no — type (leaf-clean, but a type, not an entry point) |
+| 11 | 3 | `crate::runtime::bio::owned` | 3 | no — Rust helper types |
+| 12 | 3 | `crate::runtime::refcount` | 3 | no — Rust generic helpers |
+
+Ties at 3 (not shown): `crate::packet`, `crate::ec::key::EC_KEY_get0_group`,
+`crate::packet::WPACKET_memcpy`. `crate::packet` (15 at module level) is **not**
+routable as a cluster: `WPACKET_*` take `*mut Wpacket`, whose pointee is the
+gated, `pub(crate)` `packet::Wpacket`, so declaring them at the boundary would
+just move the edge.
+
+None of the top 12 is a stateless exported entry point. Descending, the three
+largest genuinely routable clusters are **`params` (8), `ec` (6), `engine`
+(5)**. Each was routed by declaring the exported entry point at `crypto_abi`
+(ungated declaration-side coercion, `#[cfg(not(ossl_rs_artifact_ssl))]`
+definition-side coercion) and repointing the libssl sites:
+
+- **`params` (−6 of 8).** `OSSL_PARAM_construct_end`/`_utf8_string`/
+  `_octet_string` were already declared; `OSSL_PARAM_construct_uint` and
+  `OSSL_PARAM_free` were added. Signatures name only `core` types and the
+  `evp_leaf::OsslParam` leaf. `OSSL_PARAM_construct_end` stays declared `unsafe`
+  (the crate's established shape), so its three new call sites carry `SAFETY`
+  comments. Remaining: `params::build` (a Rust `OSSL_PARAM_BLD` builder, not an
+  entry point) and `params::END` (a constant, not a function) — both counted.
+- **`ec` (−6 of 6).** `EC_KEY_get0_group` and `EC_GROUP_get_curve_name` read
+  only the object handed to them. `EcKey`/`EcGroup` live in the gated `ec` tree
+  and are not FFI-safe, so the declarations erase the pointers to `void *` — the
+  same ABI-preserving erasure already used for `EVP_PKEY_get0_EC_KEY` — and the
+  gated definition-side coercions name the real types. The two libssl
+  `.cast::<crate::ec::EcKey>()` sites were dropped (the accessor already returns
+  `*const c_void`).
+- **`engine` (−5 of 5).** `ENGINE_finish`, `ENGINE_init` and
+  `ENGINE_get_ssl_client_cert_function` operate solely on the engine passed in;
+  their signatures name the `evp_leaf::Engine` leaf and the
+  `EngineSslClientCertPtr` alias. The two `crate::engine::eng_lib::Engine`
+  imports were repointed to `crate::evp_leaf::Engine` (the same type).
+
+### After
+
+- Raw whole-check count: **793** (−17). By code `E0433` 741, `E0432` 52 —
+  **no new codes**.
+- By area: `src/apps` 615 (unchanged), `src/ssl` **154** (−17), shared-internal
+  24 (unchanged).
+- **libssl-artifact residual = 154 + 24 = 178** (−17).
+- Attribution: `params` 8→2 (−6), `ec` 6→0 (−6), `engine` 5→0 (−5). No error
+  appeared elsewhere.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **188 → 177** (−11); `ssl → STATELESS`: 487 → 493 (+6);
+  `ssl` total edges 675 → 670 (−5). The routed `ec` edge carried state
+  (`EcKey`/`EcGroup`), so its removal also lowers the STATEFUL count; the
+  `params`/`engine` targets are classified stateless, so those edges move from
+  STATEFUL to STATELESS rather than disappearing.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors, 0 warnings.
+- `cargo test --lib -- --test-threads=4`: **2830 passed; 0 failed; 56 ignored**
+  (floor 2829/0/56 met; the +1 is the new `OSSL_PARAM` terminator test; ignored
+  unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/split_owner_deps.py --check`: exit 0.
+- `python3 forensics/tools/abi_signature_manifest.py --check`: **exit 1**,
+  `agree=281 disagree=3 unresolved=29`. The pre-existing recorded disagreement
+  is `EVP_PKEY_get0_EC_KEY`. Two new ones, **reported not hidden**, are
+  `EC_KEY_get0_group` and `EC_GROUP_get_curve_name`: their declarations erase the
+  pointee to `void *` for the same FFI-safety reason as `EVP_PKEY_get0_EC_KEY`,
+  so the source-level resolver sees a different spelling of an ABI-identical
+  signature. That is a resolver limitation for ABI-preserving erasure, the same
+  class as the recorded item.
+
+### Files changed
+
+`src/crypto_abi.rs` (OSSL_PARAM `construct_uint`/`free`, EC group-accessor
+section, ENGINE lifecycle section, one parity test), `src/ssl/statem/statem_srvr.rs`,
+`src/ssl/tls13_enc.rs`, `src/ssl/statem/statem_clnt.rs`, `src/ssl/ssl_lib.rs`,
+`src/ssl/tls_depr.rs`, plus the regenerated `SPLIT-OWNER-DEPS.tsv` /
+`SPLIT-OWNER-CLASS.tsv` and this document.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before the gated run: **available 28 GiB**; before the gates:
+  **27 GiB**; cap = `min(4g, available − 8) = 4g`; floor 2g met; one heavy
+  command at a time. Debug info disabled (`CARGO_PROFILE_TEST_DEBUG=0`,
+  `CARGO_PROFILE_DEV_DEBUG=0`). No cgroup OOM and no `RLIMIT_DATA` abort.

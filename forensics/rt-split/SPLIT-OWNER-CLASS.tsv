@@ -5,14 +5,14 @@ asn1_leaf	STATELESS	9	src/asn1_leaf.rs	-	no state token
 bn	STATEFUL	0	src/bn/bn_srp.rs	542	static
 cms	STATEFUL	0	src/cms/cms_asn1.rs	896	static
 context	STATEFUL	3	src/context/core_bio.rs	308	static
-crypto_abi	STATELESS	442	src/crypto_abi.rs	-	no state token
+crypto_abi	STATELESS	455	src/crypto_abi.rs	-	no state token
 crypto_async	STATEFUL	1	src/async/arch/async_posix.rs	85	static
 ct	STATEFUL	1	src/ct/ct_x509v3.rs	254	static
 dh	STATEFUL	1	src/dh/ameth.rs	1099	static
 digest	STATEFUL	2	src/digest/md4.rs	221	static
 dsa	STATEFUL	0	src/dsa/ameth.rs	934	static
-ec	STATEFUL	8	src/ec/ameth.rs	1169	static
-engine	STATEFUL	5	src/engine/eng_cnf.rs	63	static
+ec	STATEFUL	2	src/ec/ameth.rs	1169	static
+engine	STATEFUL	0	src/engine/eng_cnf.rs	63	static
 evp	STATEFUL	0	src/evp/bio_enc.rs	319	static
 ffi	STATEFUL	19	src/ffi/mod.rs	48	static
 mac	STATEFUL	7	src/mac/hmac.rs	59	static
@@ -21,7 +21,7 @@ ml_kem	STATEFUL	8	src/ml_kem/mod.rs	302	static
 modes	STATEFUL	0	src/modes/gcm.rs	569	OnceLock
 ocsp	STATEFUL	0	src/ocsp/ocsp_asn.rs	384	static
 packet	STATELESS	22	src/packet.rs	-	no state token
-params	STATELESS	13	src/params/build.rs	-	no state token
+params	STATELESS	6	src/params/build.rs	-	no state token
 pem	STATEFUL	0	src/pem/pem_pkey.rs	960	thread_local!
 pkcs12	STATEFUL	0	src/pkcs12/p12_asn.rs	125	static
 pkcs7	STATEFUL	0	src/pkcs7/pk7_asn1.rs	391	static

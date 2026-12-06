@@ -1657,7 +1657,7 @@ pub(crate) unsafe fn tls13_generate_key_share(
         if alg == c"EC" {
             // SAFETY: `group_name` is a `'static` NUL-terminated string; `params` has room.
             params[0] = unsafe {
-                crate::params::OSSL_PARAM_construct_utf8_string(
+                crate::crypto_abi::OSSL_PARAM_construct_utf8_string(
                     c"group".as_ptr(),
                     group_name.as_ptr().cast_mut(),
                     0,

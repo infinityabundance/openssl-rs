@@ -89,7 +89,6 @@ use crate::ct::ct_log::{
     CTLOG_STORE_free, CTLOG_STORE_load_default_file, CTLOG_STORE_load_file, CTLOG_STORE_new_ex,
     CtlogStore,
 };
-use crate::engine::eng_lib::Engine;
 use crate::err_reasons::{
     SSL_R_CONTEXT_NOT_DANE_ENABLED, SSL_R_DANE_ALREADY_ENABLED,
     SSL_R_DANE_CANNOT_OVERRIDE_MTYPE_FULL, SSL_R_DANE_NOT_ENABLED, SSL_R_DANE_TLSA_BAD_CERTIFICATE,
@@ -100,6 +99,7 @@ use crate::err_reasons::{
     SSL_R_NO_CIPHERS_SPECIFIED,
 };
 use crate::err_shim::raise_with;
+use crate::evp_leaf::Engine;
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::ffi::guard_ffi;
@@ -3392,7 +3392,7 @@ unsafe impl CtxDestroy for SslCtx {
             // `SSL_CTX_set_client_cert_engine` takes a structural engine reference with
             // `ENGINE_init` (`ssl/tls_depr.c:84`); the authority releases it here via
             // `tls_engine_finish` (`ssl_lib.c:4409`). `ENGINE_finish` is NULL-safe.
-            crate::engine::eng_init::ENGINE_finish((*ctx).client_cert_engine);
+            crate::crypto_abi::ENGINE_finish((*ctx).client_cert_engine);
             CTLOG_STORE_free((*ctx).ctlog_store);
             (*ctx).client_cert_type_slot().clear(FILE, 0);
             (*ctx).server_cert_type_slot().clear(FILE, 0);
@@ -5252,14 +5252,13 @@ pub(crate) unsafe fn ssl3_ctx_ctrl(
                 return 0;
             }
             // SAFETY: `parg` is a live `EC_KEY` for this command.
-            let group =
-                unsafe { crate::ec::key::EC_KEY_get0_group(parg.cast::<crate::ec::EcKey>()) };
+            let group = unsafe { crate::crypto_abi::EC_KEY_get0_group(parg.cast_const()) };
             if group.is_null() {
                 raise_ssl(SSL_R_MISSING_PARAMETERS, 4457);
                 return 0;
             }
             // SAFETY: `group` is live.
-            let nid = unsafe { crate::ec::lib::EC_GROUP_get_curve_name(group) };
+            let nid = unsafe { crate::crypto_abi::EC_GROUP_get_curve_name(group) };
             if nid == NID_undef {
                 return 0;
             }

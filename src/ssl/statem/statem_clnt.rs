@@ -2824,13 +2824,13 @@ unsafe fn tls12_peer_dh_key(
     ys: &[u8],
 ) -> *mut crate::evp_leaf::EvpPkey {
     use crate::crypto_abi::EVP_PKEY_free;
+    use crate::crypto_abi::OSSL_PARAM_free;
     use crate::crypto_abi::{BN_bin2bn, BN_free};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::params::build::{
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
     };
-    use crate::params::dup::OSSL_PARAM_free;
     // `EVP_PKEY_KEYPAIR` — `include/openssl/evp.h:112`: `PUBLIC_KEY | PRIVATE_KEY` plus the two
     // domain-parameter selection bits. The provider's `dh_import` only reads the public key when
     // the KEYPAIR bit is present; the absent private-key parameter is optional.
@@ -6283,6 +6283,7 @@ mod dhe_tests {
     use crate::crypto_abi::EVP_DigestSignInit;
     use crate::crypto_abi::EVP_PKEY_get_bn_param;
     use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::OSSL_PARAM_free;
     use crate::crypto_abi::X509_NAME_add_entry_by_txt;
     use crate::crypto_abi::X509_gmtime_adj;
     use crate::crypto_abi::X509_new;
@@ -6309,7 +6310,6 @@ mod dhe_tests {
     use crate::params::build::{
         OSSL_PARAM_BLD_free, OSSL_PARAM_BLD_new, OSSL_PARAM_BLD_push_BN, OSSL_PARAM_BLD_to_param,
     };
-    use crate::params::dup::OSSL_PARAM_free;
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph::ssl3_get_cipher_by_id;
     use crate::ssl::ssl_lib::{

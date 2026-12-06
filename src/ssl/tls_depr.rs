@@ -21,11 +21,10 @@
 
 use core::ffi::c_int;
 
+use crate::crypto_abi::{ENGINE_finish, ENGINE_get_ssl_client_cert_function, ENGINE_init};
 use crate::dh::Dh;
-use crate::engine::eng_init::{ENGINE_finish, ENGINE_init};
-use crate::engine::eng_lib::Engine;
-use crate::engine::eng_pkey::ENGINE_get_ssl_client_cert_function;
 use crate::err_shim::raise_with;
+use crate::evp_leaf::Engine;
 use crate::ffi::guard_ffi;
 use crate::ssl::ssl_lib::{Ssl, SslCtx, SSL_CTRL_SET_TMP_DH_CB};
 
