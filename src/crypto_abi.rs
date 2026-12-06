@@ -3050,6 +3050,23 @@ const _: unsafe extern "C" fn(c_int, c_int, *const c_char) = openssl_rs_err_set_
 const _: unsafe extern "C" fn(c_int, c_int, *const c_char) =
     crate::runtime::err::openssl_rs_err_set_error;
 
+// --- Exported FFI panic-boundary bump ---------------------------------------
+//
+// `openssl_rs_ffi_panic_recorded` is the process-global panic counter, owned by
+// the crypto artifact's `ffi` module. The stateless `ffi_guard` leaf (compiled
+// into both artifacts) calls it on the panic path, so libssl records a caught
+// panic in libcrypto's single counter without compiling `ffi`'s state. The
+// increment point, ordering and observable value are those of the original
+// in-module bump.
+unsafe extern "C" {
+    /// `void openssl_rs_ffi_panic_recorded(void)`
+    pub(crate) safe fn openssl_rs_ffi_panic_recorded();
+}
+
+const _: extern "C" fn() = openssl_rs_ffi_panic_recorded;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() = crate::ffi::openssl_rs_ffi_panic_recorded;
+
 // --- Exported crypto-init ABI -----------------------------------------------
 //
 // `OPENSSL_init_crypto` is the exported initialisation entry point. The opaque

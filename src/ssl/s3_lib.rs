@@ -42,7 +42,7 @@ use crate::err_reasons::{
     SSL_R_SSL3_EXT_INVALID_SERVERNAME, SSL_R_SSL3_EXT_INVALID_SERVERNAME_TYPE,
 };
 use crate::err_shim::raise_with;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::runtime::bio::sys::strlen;
 use crate::runtime::owned_str::OwnedCStr;

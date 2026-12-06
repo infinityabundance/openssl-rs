@@ -50,7 +50,7 @@ use crate::crypto_abi::{
 };
 use crate::crypto_abi::{X509_NAME_dup, X509_NAME_free};
 use crate::err_shim::raise_with;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::runtime::dir::{OPENSSL_DIR_end, OPENSSL_DIR_read, OpenSslDirCtx};
 use crate::runtime::ex_data::CRYPTO_EX_INDEX_X509_STORE_CTX;

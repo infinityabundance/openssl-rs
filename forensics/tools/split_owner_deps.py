@@ -88,6 +88,7 @@ OWNER_TREES = (
     'ocsp',
     'store',
     'srp',
+    'ffi_guard',
     'ffi',
     'bn',
     'context',

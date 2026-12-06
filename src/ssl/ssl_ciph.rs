@@ -57,7 +57,7 @@ use crate::crypto_abi::{
 use crate::evp_leaf::CompMethod;
 use crate::evp_leaf::EvpCipher;
 use crate::evp_leaf::EvpMd;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::owned_buf::OwnedBuf;

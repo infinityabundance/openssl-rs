@@ -17,7 +17,7 @@
 
 use core::ffi::{c_int, c_void};
 
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::ssl::ssl_lib::{SSL_is_quic, Ssl};
 
 /// `int SSL_inject_net_dgram(SSL *s, const unsigned char *buf, size_t buf_len, const BIO_ADDR *peer,

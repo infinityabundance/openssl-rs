@@ -25,7 +25,7 @@ use crate::crypto_abi::{ENGINE_finish, ENGINE_get_ssl_client_cert_function, ENGI
 use crate::dh::Dh;
 use crate::err_shim::raise_with;
 use crate::evp_leaf::Engine;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::ssl::ssl_lib::{Ssl, SslCtx, SSL_CTRL_SET_TMP_DH_CB};
 
 /// `ERR_LIB_SSL` — `err.h.in:91`.

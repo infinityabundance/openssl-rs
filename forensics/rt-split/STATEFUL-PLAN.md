@@ -293,7 +293,7 @@ left in place. Full counts and the gated measurement are in
 
 | cluster (gated sites) | state reached | verdict |
 |---|---|---|
-| `ffi::guard_ffi` (19) | `static PANICS_CAUGHT: AtomicUsize`; `stderr` write; Phase-3 plan pushes to the thread-local `ERR` queue | NOT_LEAFABLE |
+| `ffi::guard_ffi` (19) | moved 2026-12-06: the guard is now the stateless `crate::ffi_guard`; the `PANICS_CAUGHT` counter stays on `ffi` behind the internal-ABI bump `openssl_rs_ffi_panic_recorded` | LEAFABLE → moved |
 | `mem_coords::SeamFile` (17) | none — `*const c_char` newtype, `const` ctors | LEAFABLE, moved to `crate::mem_coords` |
 | `owned_buf::OwnedBuf` (15) | `runtime::mem::{CRYPTO_malloc,CRYPTO_zalloc,CRYPTO_malloc_array,CRYPTO_memdup,CRYPTO_free,CRYPTO_clear_free}` (allocator seam); `runtime::secure` | NOT_LEAFABLE |
 | `runtime::bio` module (8 module imports; 23 sites) | module calls `CRYPTO_free`/`CRYPTO_zalloc` and owns BIO method tables | NOT_LEAFABLE as a module; `Bio` already leaf (4 sites repointed to `evp_leaf`), integer `BIO_*` constants pure |
@@ -304,10 +304,11 @@ left in place. Full counts and the gated measurement are in
 
 ### Real fixes for the clusters left in place
 
-- **`guard_ffi`.** Keep the generic catch/never-resume boundary in a leaf, but
-  move the process counter to a single owner (crypto) behind an ABI bump
-  function; ssl names the declaration. Preserve the exact return/error-code and
-  `AssertUnwindSafe` behaviour and add no panic handling.
+- **`guard_ffi`.** Done 2026-12-06: the generic catch/never-resume boundary
+  moved to the stateless `crate::ffi_guard` leaf, and the process counter stays
+  on the crypto `ffi` module behind the internal-ABI bump
+  `openssl_rs_ffi_panic_recorded`. Return/error-code and `AssertUnwindSafe`
+  behaviour are unchanged; no panic handling was added.
 - **`OwnedBuf` / `OwnedCStr`.** Re-point the seam calls at the already-declared
   `crypto_abi::CRYPTO_*` entry points (the single-owner accessor) and route the
   `secure`-heap admission the same way; then the owner logic has no gated

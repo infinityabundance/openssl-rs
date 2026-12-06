@@ -103,7 +103,7 @@ use crate::err_shim::raise_with;
 use crate::evp_leaf::Engine;
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::packet::Packet;
 use crate::refcount::{down_ref, up_ref, DownRef};

@@ -203,6 +203,10 @@ pub mod x509_leaf;
 // `src/ffc/` itself, so the annotation no longer covers a whole unit by accident.
 pub(crate) mod ffc;
 pub mod ffi;
+// Stateless FFI unwind boundary shared across both artifacts: the panic
+// counter it bumps is owned by the crypto `ffi` module behind the internal ABI,
+// so the SSL artifact can name the boundary without compiling that state.
+pub mod ffi_guard;
 pub mod hpke;
 // Phase 10.14's dependency — `crypto/http/`'s `OSSL_parse_url`, the one name `v3_ncons.c` needs
 // from the HTTP tree. See `src/http/mod.rs`.

@@ -14,7 +14,8 @@ dsa	STATEFUL	0	src/dsa/ameth.rs	934	static
 ec	STATEFUL	2	src/ec/ameth.rs	1169	static
 engine	STATEFUL	0	src/engine/eng_cnf.rs	63	static
 evp	STATEFUL	0	src/evp/bio_enc.rs	319	static
-ffi	STATEFUL	19	src/ffi/mod.rs	48	static
+ffi	STATEFUL	0	src/ffi/mod.rs	31	static
+ffi_guard	STATELESS	19	src/ffi_guard.rs	-	no state token
 mac	STATEFUL	7	src/mac/hmac.rs	59	static
 mem_coords	STATELESS	17	src/mem_coords.rs	-	no state token
 ml_dsa	STATEFUL	0	src/ml_dsa/mod.rs	249	static

@@ -51,7 +51,7 @@ use crate::crypto_abi::{PEM_read_bio_PrivateKey_ex, PEM_read_bio_X509, PEM_read_
 use crate::crypto_abi::{X509_check_private_key, X509_get_pubkey};
 use crate::err_shim::raise_with;
 use crate::evp_leaf::EvpPkey;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::runtime::owned_buf::OwnedBuf;

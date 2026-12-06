@@ -25,7 +25,7 @@ use core::ffi::{c_char, c_int, c_uint};
 use core::ptr;
 
 use crate::context::{OSSL_LIB_CTX_get_conf_diagnostics, OSSL_LIB_CTX_set0_default};
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 // The `ssl_conf` store is libcrypto's, and the authority's libssl imports these three
 // accessors from it (`DT_NEEDED`). Going through `dso_shared` reproduces that binding when
 // the crate is linked into both DSOs, so `CONF_modules_load_file`'s store is visible here.

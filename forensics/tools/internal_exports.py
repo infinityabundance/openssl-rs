@@ -20,11 +20,18 @@ exports them, libssl resolves them through `dso_shared`, and the same-object
 guard keeps libcrypto's own calls local (see `RT-RNG-DRBG-SPLIT` and
 `RT-THREAD-EVENT-SPLIT`).
 
+`openssl_rs_ffi_panic_recorded` is the single-owner bump for the process-global
+`PANICS_CAUGHT` counter. The stateless `ffi_guard` leaf, compiled into both
+artifacts, calls it on the panic path; libcrypto owns the counter in `ffi`, so
+the SSL artifact records a caught panic in libcrypto's one counter rather than
+defining a second copy. See `ARCHIVE-SPLIT-BREAKDOWN-2.md` (2026-12-06).
+
 SPDX-License-Identifier: Apache-2.0
 """
 
 INTERNAL_EXPORTS = {
     "libcrypto": (
+        "openssl_rs_ffi_panic_recorded",
         "openssl_rs_thread_local_get_ex",
         "openssl_rs_thread_local_set_ex",
         "openssl_rs_thread_event_key",

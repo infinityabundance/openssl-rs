@@ -48,7 +48,7 @@ use crate::crypto_abi::{
     ZUINT32_it, ZUINT64_it,
 };
 use crate::err_shim::raise_with;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::owned_str::OwnedCStr;

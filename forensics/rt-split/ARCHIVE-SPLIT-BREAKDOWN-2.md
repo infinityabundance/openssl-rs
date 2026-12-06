@@ -979,3 +979,131 @@ plus the `refcount` and `Bio` import repoints in `ssl_cert_comp`, `ssl_lib`,
   court started (≈39 h, shared with earlier sessions), so they are not a
   per-command RSS attribution; no per-command `memory.peak` reset was performed.
   No cgroup OOM and no `RLIMIT_DATA` abort.
+
+## `guard_ffi`: counter behind the internal ABI, boundary moved to a leaf (2026-12-06, HEAD `6adf02b8d`)
+
+`crate::ffi::guard_ffi` was the largest remaining `src/ssl` gated cluster
+(19 sites). It could not be moved verbatim because `ffi` owns a process-global
+counter, so this batch splits the counter from the boundary: the boundary moves
+to a stateless leaf and reaches the counter through the existing
+`OPENSSL_RS_INTERNAL_1.0` node. Catch/never-resume, `AssertUnwindSafe` and the
+error-code semantics are unchanged.
+
+### Part A — exact reachable state
+
+`guard_ffi` itself reaches:
+
+| item | class |
+|---|---|
+| `catch_unwind`, `AssertUnwindSafe`, the `PANIC_DIAGNOSTIC` byte slice | pure |
+| `static PANICS_CAUGHT: AtomicUsize` (and the `panics_caught()` reader) | **process-global state** |
+| `std::io::stderr().write_all(..)` | std global I/O, not module state |
+| thread-local `ERR` queue | **not reached** — the Phase-3 note only *plans* a future push; no push is inside `guard_ffi` |
+
+So the only project state is one counter plus its reader, which is exactly the
+shape the single-owner ABI accessor pattern handles.
+
+### Move
+
+- New stateless leaf `src/ffi_guard.rs` holds `guard_ffi` and the diagnostic
+  write. It contains no `static`, `thread_local!`, once-cell or allocator/queue
+  item; it calls `crate::crypto_abi::openssl_rs_ffi_panic_recorded()` to bump the
+  counter, then writes `stderr`. The increment-then-write order is preserved.
+- `src/ffi/mod.rs` (crypto-only) keeps `PANICS_CAUGHT`, `panics_caught()` and the
+  new `#[no_mangle] openssl_rs_ffi_panic_recorded`, and re-exports `guard_ffi`
+  so the 100+ crypto-tree `crate::ffi::guard_ffi` paths are unchanged.
+- `src/crypto_abi.rs` declares `openssl_rs_ffi_panic_recorded` (`safe fn`, no
+  preconditions) with the established declaration-side/definition-side coercion
+  pair, the definition side gated `#[cfg(not(ossl_rs_artifact_ssl))]`.
+- `forensics/tools/internal_exports.py` lists it in `libcrypto`'s
+  `OPENSSL_RS_INTERNAL_1.0`; `OPENSSL_3.0.0` is untouched.
+- The 19 `src/ssl` imports repoint `crate::ffi::guard_ffi` →
+  `crate::ffi_guard::guard_ffi`.
+- `forensics/tools/split_owner_deps.py` registers `ffi_guard` as an owner tree
+  (STATELESS), so the 19 edges are reclassified rather than disappearing.
+
+### Gated measurement (`--cfg ossl_rs_artifact_ssl`, 71 modules gated)
+
+| quantity | before (`6adf02b8d`) | after |
+|---|---:|---:|
+| total errors | 765 | **746** (−19) |
+| `E0433` | 713 | 713 |
+| `E0432` | 52 | **33** |
+| `src/apps` sites | 615 | 615 |
+| `src/ssl` sites | 126 | **107** (−19) |
+| shared-internal | 24 (`crypto_abi` 17, `evp_leaf` 2, `x509_leaf` 5) | 24 |
+| **libssl-artifact residual** | **150** | **131** (−19) |
+
+No new error codes appeared. The 19 removed sites are exactly the
+`crate::ffi` `E0432` sites in the 19 ssl files; `crate::ffi` references in the
+gated compile are now zero. `src/apps` is unchanged.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **148 → 129** (−19).
+- `ssl → STATELESS`: 518 → **537** (+19).
+- `ssl` total edges: 666 → 666 (unchanged; the edges moved, not vanished).
+- owners: 37 → 38 (`ffi_guard` STATELESS). `ffi` remains STATEFUL by its
+  `PANICS_CAUGHT` static but now has 0 ssl edges.
+
+### ABI manifest (`abi_signature_manifest.py`)
+
+- Before (pristine `git archive HEAD`, `--root court/pristine-head`):
+  `agree=286 disagree=3 unresolved=29`.
+- After: `agree=287 disagree=3 unresolved=29`. The +1 agree is
+  `openssl_rs_ffi_panic_recorded` itself (declaration matches definition,
+  confirmed by direct manifest lookup); **disagree stayed 3** (the recorded
+  `EVP_PKEY_get0_EC_KEY`, `EC_KEY_get0_group`, `EC_GROUP_get_curve_name`).
+  `--check` exits 1 on those three, unchanged.
+
+### Export node verification (rebuilt shell)
+
+`forensics/tools/phase2_shell.py --emit-version-scripts` emits the node with 5
+members. The shell was then rebuilt (`forensics/tools/build_phase2.sh`, release,
+`OPENSSL_RS_SUBAGENT=1`) and `phase2_courts.py` re-run:
+
+- `ABI-SYMBOL`: libcrypto **pass**, `candidate_exported=5901` (5896 authority +
+  5 internal), `OPENSSL_3.0.0=5374/5374`, `internal_declared=5`,
+  `internal_missing=[]`; libssl **pass**, `candidate_exported=603`,
+  `OPENSSL_3.0.0=517/517`, internal 0.
+- `ABI-VERSION`: libcrypto **pass**, `OPENSSL_RS_INTERNAL_1.0` present with 5
+  symbols, `OPENSSL_3.0.0=5374`; libssl **pass**, `OPENSSL_3.0.0=517`.
+- The rebuild also regenerated `forensics/atlas/implemented-surface.json`
+  (plain C identifiers 512 → 513, the new internal symbol), which made the
+  hand-written `docs/CI.md` count stale; it is updated to 513.
+
+### Gates
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors, 0 warnings.
+- Focused `cargo test --lib ffi::`: **4 passed; 0 failed; 0 ignored**.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+- `python3 forensics/tools/docs_consistency.py`: exit 0.
+- `python3 forensics/tools/split_owner_deps.py --check`: exit 0.
+- `python3 forensics/tools/abi_signature_manifest.py --check`: exit 1,
+  `agree=287 disagree=3 unresolved=29` (the three recorded disagreements).
+
+### Files changed
+
+New `src/ffi_guard.rs`; `src/ffi/mod.rs` (counter + bump + re-export);
+`src/crypto_abi.rs` (declaration/coercion); `src/lib.rs` (module); the 19
+`src/ssl` imports; `forensics/tools/internal_exports.py`;
+`forensics/tools/split_owner_deps.py`; regenerated `SPLIT-OWNER-*.tsv`;
+`forensics/atlas/implemented-surface.json`; `docs/CI.md`; `STATEFUL-PLAN.md` and
+this file.
+
+### Memory / OOM record (§6.1, §24)
+
+- Host `free -g` before each heavy command: **available 25 GiB**; cap =
+  `min(4g, 25 − 8) = 4g`; floor 2g met; one heavy command at a time;
+  `CARGO_BUILD_JOBS=4`, `CARGO_PROFILE_TEST_DEBUG=0`, `--test-threads=4`.
+- Court `memory.events`: `oom=0 oom_kill=0`; `memory.peak = memory.max =
+  4294967296` (the cap; cumulative since the court started, not per-command); no
+  `RLIMIT_DATA` abort.
+
+### Cleanup
+
+Scratch `court/rt-split-scratch-f/`, `court/pristine-head/`, `court/ld-out/`,
+the gate/symbol helpers and the per-command logs are working artefacts and were
+removed; no tracked source is affected by removing them.

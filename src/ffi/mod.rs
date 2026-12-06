@@ -1,90 +1,47 @@
-//! FFI boundary: the invariant that no Rust panic may unwind into C.
+//! The process-global panic counter owned by the crypto artifact's `ffi` module.
 //!
-//! `docs/RELEASE_GATES.md` §6 and `docs/UNSAFE.md` §3 make this a hard rule:
-//! every exported `extern "C"` function establishes an unwind boundary or
-//! otherwise guarantees non-unwinding behaviour.
+//! [`crate::ffi_guard::guard_ffi`] is the stateless unwind boundary itself (it
+//! always catches and never resumes; see that module's documentation for the
+//! invariant). The one piece of state the boundary touches is the process-global
+//! `PANICS_CAUGHT` counter defined here, which exists so tests can prove the
+//! boundary actually caught a panic rather than merely returning a default.
 //!
-//! ## The invariant is absolute
+//! ## Why the counter lives here
 //!
-//! [`guard_ffi`] **always** catches and **never** resumes. Its behaviour does not
-//! depend on `debug_assertions`, on the build profile, on an environment
-//! variable, or on whether a test is running. That is deliberate:
+//! The counter is a process-global that the two artifacts would otherwise each
+//! define. Rather than duplicate it, this module owns it and exports a single
+//! bump entry point, `openssl_rs_ffi_panic_recorded`, declared in
+//! [`crate::crypto_abi`] and listed in `forensics/tools/internal_exports.py`.
+//! The stateless `ffi_guard` leaf calls that entry point, so libssl records a
+//! caught panic in libcrypto's single counter without compiling this module.
+//! This is the same single-owner accessor pattern used for the `ERR` setter and
+//! the thread-local bridge.
 //!
-//! > A boundary whose unwind behaviour varies by configuration is not a boundary.
+//! ## Behaviour preserved
 //!
-//! An earlier design resumed the panic in debug builds so that a defect would
-//! fail tests loudly. That is a good property to want and a bad way to get it: it
-//! meant the control-flow edge "unwind into C" existed in one configuration and
-//! not another, so the invariant held only where it was least needed. The edge is
-//! now absent from every configuration.
-//!
-//! ## Getting loud failures without a conditional boundary
-//!
-//! Instead of propagating, the boundary:
-//!
-//! * increments a process-wide counter ([`panics_caught`]) that tests assert on;
-//! * writes a fixed diagnostic to `stderr` (a write, never an unwind).
-//!
-//! Tests therefore still fail loudly — they assert that the counter moved and the
-//! documented failure value was returned — while the ABI boundary itself is
-//! unconditional.
-//!
-//! When the error subsystem exists (Phase 3), the boundary will additionally
-//! push onto the thread-local `ERR` queue, which is what an OpenSSL caller
-//! expects to find after a failure. Until then it reports and returns.
-//!
-//! ## Residual: the panic payload is dropped
-//!
-//! The payload is not surfaced, because `std::panic::PanicHookInfo` payloads are
-//! not ABI-stable and cannot cross into C. Until Phase 3 provides an `ERR`
-//! channel, the diagnostic names the condition but not the payload. This is
-//! recorded as an obligation rather than hidden; see
-//! `forensics/atlas/phase1-completeness.json`.
+//! The increment point, ordering, observable value and `stderr` behaviour are
+//! unchanged from the pre-split `guard_ffi`: the counter is bumped first, then
+//! the fixed diagnostic is written, and the documented failure value is
+//! returned. Nothing here changes the catch/resume or error-code semantics of
+//! the boundary.
 
-use std::io::Write;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// Number of panics caught at the FFI boundary since process start.
 static PANICS_CAUGHT: AtomicUsize = AtomicUsize::new(0);
 
-const PANIC_DIAGNOSTIC: &[u8] =
-    b"openssl-rs: panic caught at the FFI boundary (defect); returning the documented failure value\n";
+/// The stateless boundary, re-exported so the existing `crate::ffi::guard_ffi`
+/// paths keep resolving while SSL callers name `crate::ffi_guard::guard_ffi`.
+pub use crate::ffi_guard::guard_ffi;
 
-/// Run `f` across an FFI boundary, returning `on_panic` if it panics.
+/// `void openssl_rs_ffi_panic_recorded(void)` — bump the caught-panic counter.
 ///
-/// This is the **only** sanctioned way to call fallible Rust from an exported
-/// `extern "C"` function:
-///
-/// ```ignore
-/// #[no_mangle]
-/// pub extern "C" fn SOME_OpenSSL_function(arg: *mut Foo) -> c_int {
-///     guard_ffi(-1, || {
-///         // ... may panic; must never unwind into C ...
-///         0
-///     })
-/// }
-/// ```
-///
-/// The closure is not required to be `UnwindSafe`. This is deliberate and sound
-/// here: an FFI entry point makes no promise that its *state* is consistent after
-/// a panic — it promises only not to unwind. State left inconsistent by a
-/// panicking FFI call is itself the defect to fix, not something this boundary
-/// can repair.
-#[inline]
-pub fn guard_ffi<T, F>(on_panic: T, f: F) -> T
-where
-    F: FnOnce() -> T,
-{
-    match catch_unwind(AssertUnwindSafe(f)) {
-        Ok(value) => value,
-        Err(_payload) => {
-            // The payload is dropped deliberately: it is not ABI-stable and
-            // cannot cross into C. Phase 3 will surface it through ERR.
-            PANICS_CAUGHT.fetch_add(1, Ordering::Relaxed);
-            let _ = std::io::stderr().write_all(PANIC_DIAGNOSTIC);
-            on_panic
-        }
-    }
+/// One owner, one increment. The stateless boundary calls this instead of
+/// touching [`PANICS_CAUGHT`] directly, so the SSL artifact reaches the counter
+/// through the crypto ABI rather than through this module's state.
+#[no_mangle]
+pub extern "C" fn openssl_rs_ffi_panic_recorded() {
+    PANICS_CAUGHT.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Number of panics caught at the FFI boundary since process start.
@@ -100,13 +57,14 @@ pub fn panics_caught() -> usize {
 ///
 /// **Never call this from an `extern "C"` function.** It exists so that tests of
 /// *Rust* call paths can observe the original panic payload, which
-/// [`guard_ffi`] deliberately discards. Test-only by construction.
+/// [`crate::ffi_guard::guard_ffi`] deliberately discards. Test-only by
+/// construction.
 #[cfg(test)]
 pub(crate) fn propagate_for_test<T, F>(f: F) -> T
 where
     F: FnOnce() -> T,
 {
-    match catch_unwind(AssertUnwindSafe(f)) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(value) => value,
         Err(payload) => std::panic::resume_unwind(payload),
     }

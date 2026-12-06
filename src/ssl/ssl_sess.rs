@@ -136,7 +136,7 @@ use crate::crypto_abi::{
     OPENSSL_sk_value,
 };
 use crate::err_shim::raise_with;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};

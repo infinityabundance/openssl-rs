@@ -26,7 +26,7 @@ use crate::crypto_abi::{EVP_PKEY_assign, EVP_PKEY_new};
 use crate::crypto_abi::{RSA_free, RSA_up_ref};
 use crate::err_shim::raise_with;
 use crate::evp_leaf::EvpPkey;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::rsa::Rsa;
 use crate::runtime::bio::{BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::ssl::ssl_lib::{Ssl, SslCtx};

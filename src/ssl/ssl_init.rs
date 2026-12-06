@@ -25,7 +25,7 @@
 use core::ffi::c_int;
 use std::sync::Once;
 
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::runtime::init::{
     OpenSslInitSettings, OPENSSL_INIT_ADD_ALL_CIPHERS, OPENSSL_INIT_ADD_ALL_DIGESTS,
     OPENSSL_INIT_LOAD_CONFIG,

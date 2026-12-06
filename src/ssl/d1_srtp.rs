@@ -20,7 +20,7 @@ use core::ffi::{c_char, c_int, c_ulong, c_void};
 
 use crate::crypto_abi::{OPENSSL_sk_find, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
 use crate::err_shim::raise_with;
-use crate::ffi::guard_ffi;
+use crate::ffi_guard::guard_ffi;
 use crate::runtime::stack::OpenSslStack;
 use crate::ssl::ssl_lib::{SSL_is_quic, Ssl, SslCtx};
 
