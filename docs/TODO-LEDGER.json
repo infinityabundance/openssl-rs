@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 109,
+    "total": 110,
     "DONE": 75,
     "IN_PROGRESS": 0,
-    "OPEN": 25,
+    "OPEN": 26,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -902,6 +902,14 @@
       "status": "OPEN",
       "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. OpenSSH, nginx, HAProxy and Redis have not been run against the split pair, so no cohort-level functional claim exists.",
       "next": "Run the downstream cohort against the split pair (OpenSSH first, then the remaining families) and record per-family L7 results with the split artifact digests."
+    },
+    {
+      "id": "SPLIT-ABI-SURFACE-FINGERPRINT",
+      "area": "RUNTIME",
+      "item": "The split pair's shared ABI-surface (private layout/ownership) fingerprint is recorded from source but not embedded in the built artifacts",
+      "status": "OPEN",
+      "evidence": "forensics/tools/abi_surface_fingerprint.py computes a SHA-256 over the 38 source files compiled into both artifacts (src/crypto_abi.rs plus the ungated shared leaves, derived from the one-sided cfg gates in src/lib.rs), records evidence/abi-surface/fingerprint.json (fingerprint 7169786f6689557a47797611fc715343e821f2d998edba185c5be1edd1d66b4e at source b7f29a8e5), and is wired into forensics/tools/docs_consistency.py as split-abi-surface-fingerprint (exit 0). pair_contract_check.py now accepts --fingerprint/--paired-fingerprint and refuses a disagreeing pair (exit 1), with a one-sided or absent manifest as NOT_RUN (exit 2). This binds the source tree, not the built pair: neither artifact records the fingerprint, so a pair built from a different source tree still loads until the build asserts it. See forensics/rt-split/SPLIT-L7.md (the 0.0.65 pairing failure) and RT-INTERNAL-EXPORT-NODE.",
+      "next": "At the next canonical build, embed the ABI-surface fingerprint in the internal version-node name (e.g. OPENSSL_RS_INTERNAL_1.0+surface.<12 hex>) so a mismatched libssl/libcrypto pair fails at load, and extend pair_contract_check.py to read and compare the recorded value from the two artifacts."
     }
   ]
 }

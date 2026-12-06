@@ -34,9 +34,13 @@ every internal symbol libssl imports exist in libcrypto?" is the pair contract.
 
 Modes
 -----
+    ```
     python3 forensics/tools/pair_contract_check.py --libssl PATH --libcrypto PATH
     python3 forensics/tools/pair_contract_check.py --negative-control \\
         --libssl PATH --libcrypto PATH
+    python3 forensics/tools/pair_contract_check.py \\
+        --fingerprint LIBSSL.json --paired-fingerprint LIBCRYPTO.json
+```
 
 `--libssl`/`--libcrypto` default to the current `artifacts/phase2` pair.
 `--expect-internal N` asserts the number of internal-node imports.
@@ -44,6 +48,16 @@ Modes
 identity (prefix comparison allowed).
 `--negative-control` removes one *provided* required internal symbol from a
 filtered symbol set (never edits a binary) and confirms the check refuses it.
+
+`--fingerprint`/`--paired-fingerprint` add the *layout* contract that a symbol
+table cannot express: two artifacts may export the same internal names while
+disagreeing on the private structure layouts and ownership semantics those
+names share. Each argument names an ABI-surface manifest produced by
+`forensics/tools/abi_surface_fingerprint.py`. When both are supplied and their
+`fingerprint` fields differ, the pair is refused. Supplying only one, or a
+missing/unreadable manifest, is `NOT_RUN` (exit 2) — fail closed. This binds
+source layout only: a pair is not proven to match a fingerprint until the build
+records the fingerprint into the artifacts (`SPLIT-ABI-SURFACE-FINGERPRINT`).
 
 Exit codes: 0 the pair agrees on its symbol interface; 1 a required symbol is
 missing (or an identity/expectation binding fails); 2 the check cannot run
@@ -59,6 +73,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -263,6 +278,48 @@ def _resolve(arg: str | None, default: Path) -> Path:
     return alternative if alternative.is_file() else candidate
 
 
+def _manifest_fingerprint(path: Path) -> str:
+    if not path.is_file():
+        raise CannotRun(f"ABI-surface manifest is absent: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CannotRun(f"ABI-surface manifest is unreadable or not JSON: {path}: {exc}")
+    fingerprint = data.get("fingerprint") if isinstance(data, dict) else None
+    if not isinstance(fingerprint, str) or not fingerprint:
+        raise CannotRun(f"ABI-surface manifest has no fingerprint field: {path}")
+    return fingerprint
+
+
+def check_fingerprints(
+    libssl_manifest: str | None, libcrypto_manifest: str | None
+) -> tuple[int, str]:
+    """Compare two ABI-surface manifests. Return (exit code, message).
+
+    A fingerprint is only meaningful as a pair; one side cannot be compared. An
+    absent manifest or a one-sided request is exit 2 (fail closed), never a pass.
+    """
+    if libssl_manifest is None or libcrypto_manifest is None:
+        return 2, (
+            "NOT_RUN: --fingerprint and --paired-fingerprint must be supplied "
+            "together; one ABI-surface manifest cannot be compared with nothing"
+        )
+    try:
+        ssl = _manifest_fingerprint(_resolve(libssl_manifest, Path(libssl_manifest)))
+        crypto = _manifest_fingerprint(
+            _resolve(libcrypto_manifest, Path(libcrypto_manifest))
+        )
+    except CannotRun as exc:
+        return 2, f"NOT_RUN: {exc}"
+    if ssl != crypto:
+        return 1, (
+            "FAIL: ABI-surface fingerprint mismatch: libssl manifest "
+            f"{ssl}, libcrypto manifest {crypto}; the two artifacts were not "
+            "built against the same shared layout/ownership surface"
+        )
+    return 0, f"ABI-surface fingerprints agree ({ssl})"
+
+
 def negative_control(data: dict) -> int:
     """Inject one absent *internal* requirement via a filtered symbol set."""
     requirements = data["requirements"]
@@ -316,7 +373,25 @@ def main(argv: list[str]) -> int:
         help="remove one provided internal requirement from a filtered symbol "
         "set and confirm the check fires",
     )
+    ap.add_argument(
+        "--fingerprint",
+        default=None,
+        metavar="PATH",
+        help="ABI-surface manifest for the libssl side (with --paired-fingerprint)",
+    )
+    ap.add_argument(
+        "--paired-fingerprint",
+        default=None,
+        metavar="PATH",
+        help="ABI-surface manifest for the libcrypto side (with --fingerprint)",
+    )
     args = ap.parse_args(argv)
+
+    if args.fingerprint is not None or args.paired_fingerprint is not None:
+        code, message = check_fingerprints(args.fingerprint, args.paired_fingerprint)
+        print(f"pair-contract-check: {message}")
+        if code != 0:
+            return code
 
     libssl = _resolve(args.libssl, DEFAULT_LIBSL)
     libcrypto = _resolve(args.libcrypto, DEFAULT_LIBCRYPTO)
