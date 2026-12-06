@@ -1,7 +1,10 @@
 # Split pair — first functional result (L7)
 
-Date 2026-12-06, source `c9eac5264`. Read with `SPLIT-MILESTONE.md`; this
-receipt covers only what was newly exercised.
+Date 2026-12-06, source `c9eac5264` — the earliest branch commit whose tree
+carries the committed gates and therefore produces the cited artifact. The run
+itself was made at measurement point `7749baa8d`, whose build inputs (`src/`,
+`build.rs`, `Cargo.toml`, `Cargo.lock`) are unchanged from `c9eac5264`. Read
+with `SPLIT-MILESTONE.md`; this receipt covers only what was newly exercised.
 
 ## Configuration under test
 
@@ -64,6 +67,13 @@ cryptographic implementation.
   `forensics/rt-split/` are bound to the default monolithic pair's digests.
   None of them describes the split artifact's execution identity. The split
   libssl has **no** constant-time or ownership evidence of its own yet.
+
+> **Superseding note 2026-12-06.** The ownership half of the non-claim above is
+> now false: `SPLIT-OWNERSHIP.md` records a single owner across 7/7 witness
+> classes on this split pair (runtime, allocator, obj, rng, provider,
+> init-thread). The constant-time half stands — the CT matrix remains
+> `NOT_RUN` on the split digests. This L7 receipt still establishes only
+> functional behaviour, and nothing about safety.
 - **Nothing about other consumers.** One curl configuration is not a cohort.
 - **Nothing about safety.** Zero unresolved symbols and a passing handshake say
   nothing about whether any remaining unsafe operation has a valid contract.

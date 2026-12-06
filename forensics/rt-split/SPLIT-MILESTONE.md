@@ -1,6 +1,14 @@
 # Split milestone — 2026-12-06 — libssl links and loads with no crypto implementation
 
-Source `795f7586f` plus the two committed build changes described below.
+Source `c9eac5264` (the commit that put the two build changes described below
+into the tree). This corrects an earlier header that named `795f7586f`: that
+commit predates `c9eac5264`, which adds the 71 module gates to `src/lib.rs` and
+the adapter gates to `build.rs`, so the cited digest `3dbc6e45…` cannot be
+bound to `795f7586f`. The gates were originally applied in a throwaway copy of
+`795f7586f`; committing them at `c9eac5264` is what makes the artifact
+reproduce from the branch. Later commits are measurement points only — their
+build inputs (`src/`, `build.rs`, `Cargo.toml`, `Cargo.lock`) are unchanged
+from `c9eac5264` through `HEAD`.
 
 ## Result
 
@@ -123,7 +131,15 @@ hash-derived string table source-invariant.
 
 - **Not a functional product.** `openssl version` and TLS object construction
   exercise symbol resolution and basic allocation, not protocol behaviour. No
-  handshake, test suite, or downstream consumer ran against the split pair.
+  handshake, test suite, or downstream consumer ran against the split pair at
+  the time of this link/smoke milestone.
+
+> **Superseding note 2026-12-06.** The non-claim above was true of this
+> link/smoke milestone only. `SPLIT-L7.md` now records an unmodified curl
+> 8.22.0 completing three RFC 10024 hybrid TLS 1.3 handshakes against a
+> distribution OpenSSL 4.1.1 peer through this same split `libssl.so.3`
+> (`3dbc6e45…`): PASS 4/4, `SUMMARY failures=0`. The milestone result itself
+> remains link/load only; the functional result is recorded separately.
 - **Not a safety, constant-time, or compatibility result.** Nothing here
   discharges an ownership obligation, and no cryptographic evidence transfers
   to the split artifact's execution identity.

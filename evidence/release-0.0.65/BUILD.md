@@ -37,14 +37,18 @@ Both exited 0.
 |---|---|
 | `libcrypto.so.3` | `012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250` |
 | `libssl.so.3` | `4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af` |
-| `libcrypto.so.3.debug` | `799eb082…d2ffa6` (full value in the court logs) |
-| `libcrypto.so.3.stripped` | `89cd140f…ac5ef3` |
-| `libcrypto.so.3.unstripped` | `012ffd77…32c250` (same as `libcrypto.so.3`) |
-| `libssl.so.3.debug` | `5e0d4800…45bf9fa` |
-| `libssl.so.3.stripped` | `dbe89739…488ea7e9` |
-| `libssl.so.3.unstripped` | `4b0ce8f7…1d3d66af` (same as `libssl.so.3`) |
+| `libcrypto.so.3.debug` | `799eb08277f9d5ee9a68ebb22113dd9d518418bf91aa8f453ff8e99d31d2ffa6` |
+| `libcrypto.so.3.stripped` | `89cd140f9c46b205bed455154a8aa5503a35b835d431c5dfa20a18e2a5ac5ef3` |
+| `libcrypto.so.3.unstripped` | `012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250` (same as `libcrypto.so.3`) |
+| `libssl.so.3.debug` | `5e0d48002e07b65e23f44822259239a2883fb14c31886008af542f00845bf9fa` |
+| `libssl.so.3.stripped` | `dbe897390d4a9c40ad5a155ea96b6bef16063d215fb345ef4e960dd9488ea7e9` |
+| `libssl.so.3.unstripped` | `4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af` (same as `libssl.so.3`) |
 
-**REPRODUCIBLE 8/8**, 0 differing artifacts.
+**REPRODUCIBLE 8/8**, 0 differing artifacts. All eight digests above are shown
+in full. They were read directly from both `court/build65/candidate/` and
+`court/build65b/candidate/` on 2026-12-06, and each pair matched byte-for-byte;
+the earlier version of this table truncated four of them to a prefix and
+deferred the full value to the court logs.
 
 ## Limits, stated rather than implied
 

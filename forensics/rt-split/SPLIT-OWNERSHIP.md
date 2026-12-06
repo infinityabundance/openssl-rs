@@ -1,6 +1,11 @@
 # Runtime ownership on the split pair — 2026-12-06
 
-Source `7749baa8d`. This is the question the split campaign exists to answer:
+Source `c9eac5264` — the earliest branch commit whose tree carries the
+committed gates and therefore produces the cited artifact. This corrects an
+earlier header that named `7749baa8d` as if it were a different source: the run
+was made at measurement point `7749baa8d`, whose build inputs (`src/`,
+`build.rs`, `Cargo.toml`, `Cargo.lock`) are unchanged from `c9eac5264`. This is
+the question the split campaign exists to answer:
 when libssl no longer contains its own copies of the cryptographic
 implementations, does it still share the single owner's mutable state?
 

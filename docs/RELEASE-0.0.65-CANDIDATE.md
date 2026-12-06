@@ -89,7 +89,12 @@ This candidate claims **none** of the following:
   `OPENSSL_3.0.0` is untouched;
 - no memory-safety, downstream or cryptographic parity claim, and no FIPS
   validation;
-- **no split artifact pair exists yet.**
+- **no split artifact pair exists yet.** *(Superseding note 2026-12-06: this
+  remains true of the 0.0.65 candidate described here, which was not built as
+  a split pair. A post-candidate split pair now exists and is documented
+  separately in `forensics/rt-split/SPLIT-MILESTONE.md`, `SPLIT-L7.md` and
+  `SPLIT-OWNERSHIP.md`; it is not part of, and does not change, this
+  candidate.)*
 
 Specific to this candidate:
 
