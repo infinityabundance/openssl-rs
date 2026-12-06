@@ -8,11 +8,11 @@
  *   LD_LIBRARY_PATH=/work/artifacts/phase2/install/lib /tmp/objw
  *
  * The artefacts are used as-is.  Digests (sha256):
- *   libcrypto.so.3 605ae6c24fae1bb2f671f991cabafa847bb4a9b29bbe10768503261260e51b8c
- *   libssl.so.3    a281a7578557a0e10f744f182e85f2a28924a59962b29ebe33086370934a0b33
+ *   libcrypto.so.3 9d0a1a6c970bf5d5d0e4fbdaabce77a008ad40c440661aca5c80ed1836860dc6
+ *   libssl.so.3    6a307d42e55d387682e9209c9f4a1f9bdfa61e20f5d4ffa9a654299b7eae2921
  *
  * libssl.so.3 does NOT export OBJ_create / OBJ_txt2nid: readelf -sW shows them
- * LOCAL (0x35f4b0 / 0x361640), so dlsym(ssl_handle, ...) falls through the
+ * LOCAL (0x171620 / 0x173ed0), so dlsym(ssl_handle, ...) falls through the
  * NEEDED libcrypto.so.3 and returns libcrypto's GLOBAL copy.  libssl's LOCAL
  * copies are reached at dladdr(libssl export)->dli_fbase + st_value.  The
  * offsets below are bound to the digests above and must be re-read for any
@@ -28,9 +28,9 @@
 typedef int (*obj_create_t)(const char *, const char *, const char *);
 typedef int (*obj_txt2nid_t)(const char *);
 
-/* libssl LOCAL st_value (readelf -sW), sha256 a281a757... */
-#define SSL_OFF_OBJ_CREATE   0x35f4b0UL
-#define SSL_OFF_OBJ_TXT2NID  0x361640UL
+/* libssl LOCAL st_value (readelf -sW), sha256 6a307d42... */
+#define SSL_OFF_OBJ_CREATE   0x171620UL
+#define SSL_OFF_OBJ_TXT2NID  0x173ed0UL
 
 #define NID_undef 0
 

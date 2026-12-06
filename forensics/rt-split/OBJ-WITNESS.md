@@ -158,6 +158,49 @@ witness is the runtime evidence that the signal actually diverges.
 - Generality beyond the recorded digests: offsets are tied to `a281a757…`; a new build
   needs fresh `st_value`s.
 
+## 7. After-state — the OBJ/NID bridge closes the split (2026-12-05)
+
+The `dso_shared` OBJ bridge (uncommitted working tree at source `456e0c8d9`) routes the
+whole OBJ lookup/creation family across the two DSOs when `allocator().is_shared()` and the
+`LazySymbol` resolve is not this DSO's own definition (`p == local` → local body, so no
+self-recursion). The pair was rebuilt and re-digested; the witness was re-run against it.
+
+| file | SHA-256 |
+|---|---|
+| `artifacts/phase2/install/lib/libcrypto.so.3` | `9d0a1a6c970bf5d5d0e4fbdaabce77a008ad40c440661aca5c80ed1836860dc6` |
+| `artifacts/phase2/install/lib/libssl.so.3` | `6a307d42e55d387682e9209c9f4a1f9bdfa61e20f5d4ffa9a654299b7eae2921` |
+
+`libssl.so.3` LOCAL `OBJ_create` `st_value 0x171620`, LOCAL `OBJ_txt2nid` `st_value 0x173ed0`
+(offsets in `obj-witness.c` are bound to the digest above).
+
+Observed (verbatim run, 4 GiB court, `oom 0`):
+
+```
+OBJ_create via libcrypto("1.3.6.1.4.1.99999.1") returned nid = 1501
+OBJ_txt2nid via libcrypto       ("1.3.6.1.4.1.99999.1") = 1501
+OBJ_txt2nid via libssl LOCAL    ("1.3.6.1.4.1.99999.1") = 1501
+OBJ_txt2nid via libcrypto       ("1.2.840.113549.1.1.11") = 668
+OBJ_txt2nid via libssl LOCAL    ("1.2.840.113549.1.1.11") = 668
+OBJ_txt2nid via libcrypto       ("commonName") = 13
+OBJ_txt2nid via libssl LOCAL    ("commonName") = 13
+VERDICT: shared -- both copies see the new NID 1501
+```
+
+| query | libcrypto | libssl LOCAL |
+|---|---:|---:|
+| created `1.3.6.1.4.1.99999.1` (`OBJ_create` → 1501 via libcrypto) | **1501** | **1501** |
+| built-in `1.2.840.113549.1.1.11` | 668 | 668 |
+| built-in `commonName` | 13 | 13 |
+
+**Verdict: `shared`.** The OID registered through libcrypto is now visible through libssl's
+LOCAL copy; the built-in controls still agree, so the shared path did not break local
+resolution. This supersedes §3/§5 for the bridge-enabled pair.
+
+Gates on this source: `cargo check --lib` ok; `cargo test --lib -- --test-threads=4`
+**2817 passed / 0 failed / 56 ignored**; `cargo fmt --all -- --check` clean;
+`cargo clippy --all-targets -- -D warnings` clean; `RUSTFLAGS=--cfg ossl_rs_artifact_ssl
+cargo check --lib` exit 0 (9 dead-code warnings, no `-D warnings`).
+
 ## Appendix — `obj-witness.c`
 
 The buildable program is `forensics/rt-split/obj-witness.c` (same directory).

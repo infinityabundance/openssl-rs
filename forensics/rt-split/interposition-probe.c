@@ -15,8 +15,8 @@
  * invalid free even if routing is local.
  *
  * All st_value offsets and digests are bound to:
- *   libcrypto.so.3 sha256 605ae6c24fae1bb2f671f991cabafa847bb4a9b29bbe10768503261260e51b8c
- *   libssl.so.3    sha256 a281a7578557a0e10f744f182e85f2a28924a59962b29ebe33086370934a0b33
+ *   libcrypto.so.3 sha256 47af1d79f45c4a931d8490a0301ac73aefc1a96b795358dda375c99385d2eaee
+ *   libssl.so.3    sha256 4071cace3162f678a94834224f7e58d589798cd8efc4163c2611cbb5c7690c22
  * They MUST be re-read for any other artefact (readelf -sW).
  */
 #define _GNU_SOURCE
@@ -54,20 +54,20 @@ struct shim_counts {
     unsigned long long rtl_next_missing;
 };
 
-/* libssl.so.3 LOCAL st_value (sha256 a281a757...), readelf -sW. */
-#define SSL_OFF_CRYPTO_MALLOC   0x3d8f10UL
-#define SSL_OFF_CRYPTO_FREE     0x3d8e30UL
-#define SSL_OFF_MALLOC_FN       0x8bb408UL
-#define SSL_OFF_FREE_FN         0x8bb400UL
-#define SSL_OFF_ERR_NEW         0x49c9a0UL
-#define SSL_OFF_ERR_SET_DEBUG   0x49de20UL
-#define SSL_OFF_ERR_SET_ERROR   0x5723a0UL
-#define SSL_OFF_ERR_PEEK        0x49cb70UL
-#define SSL_OFF_ERR_CLEAR       0x49aee0UL
+/* libssl.so.3 LOCAL st_value (sha256 4071cace...), readelf -sW. */
+#define SSL_OFF_CRYPTO_MALLOC   0x2047f0UL
+#define SSL_OFF_CRYPTO_FREE     0x204710UL
+#define SSL_OFF_MALLOC_FN       0x8be918UL
+#define SSL_OFF_FREE_FN         0x8be910UL
+#define SSL_OFF_ERR_NEW         0x3147d0UL
+#define SSL_OFF_ERR_SET_DEBUG   0x315df0UL
+#define SSL_OFF_ERR_SET_ERROR   0x578310UL
+#define SSL_OFF_ERR_PEEK        0x314a30UL
+#define SSL_OFF_ERR_CLEAR       0x312800UL
 
-/* libcrypto.so.3 LOCAL st_value (sha256 605ae6c2...), readelf -sW. */
-#define CR_OFF_MALLOC_FN        0x902418UL
-#define CR_OFF_FREE_FN          0x902410UL
+/* libcrypto.so.3 LOCAL st_value (sha256 47af1d79...), readelf -sW. */
+#define CR_OFF_MALLOC_FN        0x904928UL
+#define CR_OFF_FREE_FN          0x904920UL
 
 #define ERR_LIB_USER 128
 #define PACK(lib, reason) ((unsigned long)(((unsigned long)(lib) << 23) | (unsigned long)(reason)))
@@ -180,18 +180,21 @@ int main(int argc, char **argv)
     err_peek_t      s_peek   = (err_peek_t)(sbase + SSL_OFF_ERR_PEEK);
     err_clear_t     s_clear  = (err_clear_t)(sbase + SSL_OFF_ERR_CLEAR);
 
-    /* Replicate dso_shared::is_sibling_definition for the allocator triple. */
-    printf("-- allocator routing precondition (dso_shared::is_sibling_definition) --\n");
+    /* Replicate dso_shared's decision: the handle obtained with RTLD_NOLOAD names the already
+     * loaded object, so its own definition is authoritative and the global scope (a shim
+     * included) is not consulted. Sharing requires the handle to resolve and the symbol to be
+     * non-null. */
+    printf("-- allocator routing precondition (dso_shared::resolve_shared_symbol) --\n");
     {
         void *sib = dlopen("libcrypto.so.3", RTLD_LAZY | RTLD_NOLOAD);
         const char *names[3] = { "CRYPTO_malloc", "CRYPTO_realloc", "CRYPTO_free" };
         int ok = 1;
         for (int i = 0; i < 3; i++) {
-            void *rd = dlsym(RTLD_DEFAULT, names[i]);
             void *own = (sib != NULL) ? dlsym(sib, names[i]) : NULL;
-            printf("  %s: RTLD_DEFAULT=%p sibling-handle=%p equal=%d\n",
-                   names[i], rd, own, rd == own);
-            if (rd == NULL || rd != own)
+            void *global = dlsym(RTLD_DEFAULT, names[i]);
+            printf("  %s: sibling-handle=%p global=%p nonnull=%d\n",
+                   names[i], own, global, own != NULL);
+            if (own == NULL)
                 ok = 0;
         }
         printf("  triple all-sibling: %d (1 => is_shared() would be true)\n", ok);

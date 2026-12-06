@@ -489,6 +489,15 @@ static OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET_DATA: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_GET_CONF_DIAG: LazySymbol = LazySymbol::new();
 static OSSL_LIB_CTX_SET_CONF_DIAG: LazySymbol = LazySymbol::new();
+static OBJ_CREATE: LazySymbol = LazySymbol::new();
+static OBJ_TXT2NID: LazySymbol = LazySymbol::new();
+static OBJ_TXT2OBJ: LazySymbol = LazySymbol::new();
+static OBJ_SN2NID: LazySymbol = LazySymbol::new();
+static OBJ_LN2NID: LazySymbol = LazySymbol::new();
+static OBJ_NID2OBJ: LazySymbol = LazySymbol::new();
+static OBJ_OBJ2NID: LazySymbol = LazySymbol::new();
+static OBJ_NID2SN: LazySymbol = LazySymbol::new();
+static OBJ_NID2LN: LazySymbol = LazySymbol::new();
 
 /// The process's shared `ERR_STATE` for this thread.
 ///
@@ -1159,6 +1168,83 @@ pub(crate) fn shared_crypto_free(local: *mut c_void) -> *mut c_void {
     }
 }
 // [allocator-seam-end]
+
+// ---------------------------------------------------------------------------
+// The OBJ/NID registry boundary
+// ---------------------------------------------------------------------------
+//
+// The object/NID database is a writable global the authority keeps in libcrypto and libssl
+// imports. The Phase-2 pair whole-archives the crate into both DSOs, so libssl carries its own
+// `OBJ_DB`/`NEXT_NID`: an OID registered through libcrypto's exported `OBJ_create` is invisible
+// to libssl's local `OBJ_txt2nid`, which returns `NID_undef` (forensics/rt-split/OBJ-WITNESS.md).
+// `ERR_*` has a bridge for exactly this shape; the OBJ entries below give it the same one.
+//
+// The gate is the allocator decision, exactly as `err_state_ptr` uses: the registry allocates
+// (`OBJ_create`'s insert, `OBJ_txt2obj`'s dynamic object), so routing it across DSOs is sound
+// only when one allocator table governs both. When `allocator().is_shared()` is false — a
+// standalone/static link, or an interposed/differing `CRYPTO_*` triple — every helper answers
+// null and the caller runs its local body. `LazySymbol::resolve` supplies provenance and the
+// same-object guard (`is_this_object`): libcrypto's own copy resolves to itself and stays local,
+// so there is no recursion and no second registration.
+
+/// The sibling's exported `name` for the OBJ bridge, or null when sharing is inactive, the
+/// resolve is this DSO's own definition, or the bridge fails closed.
+fn shared_obj(sym: &LazySymbol, name: &core::ffi::CStr, local: *mut c_void) -> *mut c_void {
+    if !allocator().is_shared() {
+        return ptr::null_mut();
+    }
+    let p = sym.resolve(name);
+    if p.is_null() || p == local {
+        ptr::null_mut()
+    } else {
+        p
+    }
+}
+
+/// libcrypto's exported `OBJ_create`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_create(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_CREATE, c"OBJ_create", local)
+}
+
+/// libcrypto's exported `OBJ_txt2nid`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_txt2nid(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_TXT2NID, c"OBJ_txt2nid", local)
+}
+
+/// libcrypto's exported `OBJ_txt2obj`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_txt2obj(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_TXT2OBJ, c"OBJ_txt2obj", local)
+}
+
+/// libcrypto's exported `OBJ_sn2nid`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_sn2nid(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_SN2NID, c"OBJ_sn2nid", local)
+}
+
+/// libcrypto's exported `OBJ_ln2nid`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_ln2nid(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_LN2NID, c"OBJ_ln2nid", local)
+}
+
+/// libcrypto's exported `OBJ_nid2obj`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_nid2obj(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_NID2OBJ, c"OBJ_nid2obj", local)
+}
+
+/// libcrypto's exported `OBJ_obj2nid`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_obj2nid(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_OBJ2NID, c"OBJ_obj2nid", local)
+}
+
+/// libcrypto's exported `OBJ_nid2sn`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_nid2sn(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_NID2SN, c"OBJ_nid2sn", local)
+}
+
+/// libcrypto's exported `OBJ_nid2ln`, or null when this DSO owns the definition.
+pub(crate) fn shared_obj_nid2ln(local: *mut c_void) -> *mut c_void {
+    shared_obj(&OBJ_NID2LN, c"OBJ_nid2ln", local)
+}
 
 // Test-only observation of the seam the error ring uses, for the regression test that the
 // slot buffers are allocated **and** released through these wrappers (the property that made
