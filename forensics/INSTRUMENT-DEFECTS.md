@@ -248,6 +248,42 @@ observed to fire is a check, not evidence.
   is byte-identical across runs and against the committed record. A receipt that
   disagrees with the bytes its producer emits now has a check that can fire.
 
+## ID-CONSUMER-CASCADE — one upstream record invalidates every consumer
+
+- **Presents:** modules that were green turn red after an *unrelated* record is
+  regenerated, and re-fixing them turns other modules red. The repair does not
+  terminate: each fix rewrites a record whose digest another module quotes.
+- **Mechanism:** the records embed the digests of other records. One upstream
+  regeneration moves those digests, so every consumer that pins them is stale
+  even though the consumer's own subject did not change. A corpus of mutually
+  quoting records cannot be repaired evidence-by-evidence, because each repair
+  invalidates its consumers.
+- **Instance:** three upstream regenerations in the 2026-12-06 session — the
+  SARIF population `evidence/a1/SARIF.json` (SECRETS 51→49) at `73eb63760`, the
+  A5 admission `evidence/a5/ADMISSION.json` at `512089eb4`, and
+  `evidence/etp-t4/SAFETY-SITES.json` (62,297→63,261) at `ec5367166` — left eight
+  previously-green modules red: `test_tlog` and `test_independent_verify`
+  (quoted the old `a1/SARIF.json` digest), `test_policy_engine` and
+  `test_publication` (quoted the old `a5-admission.json`),
+  `test_verification_summary` (a15/a17/a5), `test_sarif_adapter`,
+  `test_evidence_preservation`, and `test_vertical_slice` (SAFETY-SITES
+  provenance). The same shape explains the earlier A11/A16 population pins and
+  the `a15/a17/a5` chases.
+- **Fix so far:** `forensics/tools/freeze_all.py` declares the generators'
+  dependency order in one place and refuses to run when they disagree about the
+  base identity, so a freeze can be ordered rather than repaired record by
+  record.
+- **Standing control:** `none — control pending`. The ordering exists, but it
+  cannot be exercised until the identity question (`EVIDENCE-REBASE-DECISION`)
+  is settled; until then this class is control-pending alongside
+  `ID-LINK-PERMISSIVE`.
+- **Associated defect, same class:** `build_slice` in
+  `forensics/tools/vertical_slice.py` reports a provenance refusal as "the chain
+  completed with no recorded stop" (`VS_REFUSED_STOP_NOT_RECORDED`, ~L1649),
+  which hides the real reason the slice refused. Fixing it is a small
+  message-mapping change in that tool: let the underlying refusal code and
+  detail survive instead of collapsing them into the generic stop message.
+
 ---
 
 ## Why these matter
@@ -267,5 +303,6 @@ a conflation of those three states.
 **Rule.** Every defect class must end in a control that can be observed to fail,
 or be explicitly marked `control pending` with the fix recorded in the ledger.
 A class is never closed by prose, and a class whose control has never fired is
-not evidence. On the current record, eleven of the twelve classes above have a
-standing control; `ID-LINK-PERMISSIVE` is the one still `control pending`.
+not evidence. On the current record, eleven of the thirteen classes above have a
+standing control; `ID-LINK-PERMISSIVE` and `ID-CONSUMER-CASCADE` are the two
+still `control pending`.
