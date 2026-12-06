@@ -517,3 +517,30 @@ freeze and requires a new atomic freeze at a single committed identity. Scoped
 re-pins are hereby recorded as an approach that does not converge: they leave
 the population bound to one identity and the verification re-bound to another,
 and every downstream record regenerated in between re-opens the gap.
+
+## Freeze driver pre-flight, 2026-12-06
+
+A `freeze_all.py --commit 50350089b` write pass was run against a tree whose
+producers pin **different** base commits. It rewrote A15 against `50350089b`
+while A15's producer pins `BASE_COMMIT=b099cd5…`; A17 then reported the expected
+five members against five digest mismatches (expected 5, produced 0), the run
+stopped at record 2, and two previously green modules (`test_thresholds`,
+`test_omission`) went red (green count 4/13 → 2/13). The damage was reverted
+with `git checkout -- evidence/a15/`, after which both modules are green again
+(54 and 48 tests).
+
+The pins are not a single identity: A15 `b099cd5`, A17 `731b066`, B2 `ebc5398`,
+A19 `f45cacb`, A22 `97bde65`, B8 `2ed2cd7`, A16 `e946294`, A11 `ceef3c6`, A13
+`6b33f1c` (FRC `829483c` is a `DECISION` item; A5/A26/CBOM/UNSAFE/TRACE/RENDER
+declare no base). **Rebasing a record onto another base changes the identity the
+record describes.** That is a decision about which identity the evidence is
+supposed to describe, not an engineering convenience, and it is not something a
+driver may apply silently.
+
+`freeze_all.py` now discovers each generator's pinned identity (a `BASE_COMMIT`
+constant, a `--source-commit` default, or a record field) and refuses **before
+the first write** when `--commit` disagrees, exiting 1 and naming the generator
+and both values. `--dry-run` prints the pinned identity next to the requested
+commit so the disagreement is visible without running anything. `--allow-rebase`
+is the explicit opt-in: a write pass first records the rebase as a change of
+identity for review, and never proceeds silently.

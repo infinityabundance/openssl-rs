@@ -36,9 +36,23 @@ Derivation of the order (read from the builders' inputs)
 Exit status
 -----------
 ``0`` every write succeeded and every available verification passed;
-``1`` a write or verification failed (the failing record is named);
+``1`` a write or verification failed (the failing record is named), or the
+pre-flight identity check refused because ``--commit`` disagrees with the base
+commit a generator pins (no record is written);
 ``2`` the driver cannot run (no commit, the commit does not resolve, a dirty
 work tree when a population is re-pinned, or a producer is absent).
+
+Pre-flight identity check
+-------------------------
+Each generator pins a ``BASE_COMMIT`` (a module constant, a ``--source-commit``
+default, or a field in the record it writes).  The records these producers write
+describe that identity.  Overriding it with a different ``--commit`` silently
+changes what the evidence describes -- and, because derived records pin the
+digests of records above them, it corrupts the population.  The driver therefore
+discovers each generator's pinned identity and refuses *before the first write*
+unless ``--allow-rebase`` is passed, which records the identity change for review
+first.  Rebasing a record onto another base is a decision about which identity
+the evidence should describe, never an engineering convenience.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -46,6 +60,8 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import argparse
+import ast
+import json
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -68,6 +84,7 @@ class Generator:
     verify: tuple[str, ...] | None = None
     decision: str | None = None
     note: str = ""
+    pin_source: str | None = None
 
 
 def _g(
@@ -80,8 +97,9 @@ def _g(
     classification: str = MECHANICAL,
     decision: str | None = None,
     note: str = "",
+    pin_source: str | None = None,
 ) -> Generator:
-    return Generator(gen_id, record, requires, classification, write, verify, decision, note)
+    return Generator(gen_id, record, requires, classification, write, verify, decision, note, pin_source)
 
 
 # The declared order.  ``requires`` is checked by ``_check_order`` so the
@@ -131,6 +149,7 @@ GENERATORS: tuple[Generator, ...] = (
         ("{python}", "evidence/a22/build_evidence.py", "--out", "evidence/a22"),
         None,
         note="adversarial qualification; no --check mode",
+        pin_source="forensics/tools/adversarial_qualification.py",
     ),
     _g(
         "A26",
@@ -260,6 +279,191 @@ def _check_order() -> None:
         seen.add(generator.id)
 
 
+#: Module constants a producer uses to declare the source identity its records
+#: describe.  The longest value wins (``BASE_COMMIT_LONG`` over a short hash).
+PIN_CONSTANTS = (
+    "BASE_COMMIT_LONG",
+    "SOURCE_COMMIT_LONG",
+    "BASE_COMMIT",
+    "SOURCE_COMMIT",
+    "DEFAULT_COMMIT",
+    "BASE_COMMIT_SHORT",
+)
+
+#: Fields a record carries when the pin lives in the record rather than in code.
+PIN_RECORD_KEYS = (
+    "baseCommitLong",
+    "base_commit_long",
+    "baseCommit",
+    "base_commit",
+    "sourceCommit",
+    "source_commit",
+)
+
+
+@dataclass(frozen=True)
+class PinRow:
+    generator: Generator
+    pinned: str | None
+    origin: str
+    status: str
+
+
+def _pin_script(generator: Generator) -> str | None:
+    if generator.pin_source is not None:
+        return generator.pin_source
+    if generator.write is not None and len(generator.write) >= 2:
+        return generator.write[1]
+    return None
+
+
+def _constant_pins(path: Path) -> list[str]:
+    """Read declared ``BASE_COMMIT``-style constants without executing code."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return []
+    found: list[str] = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            value = node.value
+        elif isinstance(node, ast.AnnAssign):
+            names = [node.target.id] if isinstance(node.target, ast.Name) else []
+            value = node.value
+        else:
+            continue
+        if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+            continue
+        if any(name in PIN_CONSTANTS for name in names):
+            found.append(value.value)
+    return found
+
+
+def _record_pins(record: str) -> list[str]:
+    """Read a pin from a record file; directory records are not scanned."""
+    path = REPO_ROOT / record
+    if not path.is_file():
+        return []
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return []
+    if not isinstance(document, dict):
+        return []
+    return [
+        document[key]
+        for key in PIN_RECORD_KEYS
+        if isinstance(document.get(key), str)
+    ]
+
+
+def _discover_pin(generator: Generator) -> tuple[str | None, str]:
+    script = _pin_script(generator)
+    if script is not None:
+        values = _constant_pins(REPO_ROOT / script)
+        if values:
+            return max(values, key=len), f"constant in {script}"
+    values = _record_pins(generator.record)
+    if values:
+        return max(values, key=len), f"field in {generator.record}"
+    return None, "none declared"
+
+
+def _matches(requested: str, pinned: str) -> bool:
+    wanted = requested.strip().lower()
+    pinned = pinned.strip().lower()
+    return bool(pinned) and (wanted.startswith(pinned) or pinned.startswith(wanted))
+
+
+def _pin_rows(commit: str) -> list[PinRow]:
+    rows: list[PinRow] = []
+    for generator in GENERATORS:
+        if generator.write is None:
+            continue
+        pinned, origin = _discover_pin(generator)
+        if generator.classification == DECISION:
+            status = "SKIP-DECISION"
+        elif pinned is None:
+            status = "NO-PIN"
+        elif _matches(commit, pinned):
+            status = "match"
+        else:
+            status = "MISMATCH"
+        rows.append(PinRow(generator, pinned, origin, status))
+    return rows
+
+
+def _print_pins(commit: str, rows: list[PinRow]) -> None:
+    print(f"freeze_all: pinned-identity pre-flight (requested {commit}):")
+    for row in rows:
+        pinned = row.pinned or "<none>"
+        print(
+            f"  {row.generator.id:<7} pinned={pinned:<42} "
+            f"requested={commit[:9]} {row.status}"
+        )
+        if row.status == "MISMATCH":
+            print(f"      origin: {row.origin}")
+
+
+def _identity_refusal(rows: list[PinRow], commit: str) -> int:
+    print(
+        "freeze_all: REFUSED: --commit disagrees with the base commit a generator "
+        "pins; no record was written.",
+        file=sys.stderr,
+    )
+    for row in rows:
+        if row.status == "MISMATCH":
+            print(
+                f"  {row.generator.id}: requested {commit} != pinned {row.pinned} "
+                f"({row.origin})",
+                file=sys.stderr,
+            )
+    print(
+        "freeze_all: a base-commit rebase changes the identity the record describes; "
+        "it is a decision, not a convenience. Pass --allow-rebase to record it "
+        "explicitly for review.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _print_rebase(rows: list[PinRow], commit: str) -> None:
+    print("freeze_all: --allow-rebase: the base identity of these records will move:")
+    for row in rows:
+        if row.status == "MISMATCH":
+            print(f"  {row.generator.id}: {row.pinned} -> {commit}")
+
+
+def _record_rebase(rows: list[PinRow], commit: str) -> Path:
+    directory = REPO_ROOT / "forensics" / "freeze-rebases"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"REBASE-{commit[:9]}.json"
+    document = {
+        "note": (
+            "A base-commit rebase changes the identity a record describes. This is "
+            "recorded before the same run rewrites the records, so the identity "
+            "change is visible for review rather than applied silently."
+        ),
+        "requestedCommit": commit,
+        "requestedCommitShort": commit[:9],
+        "rebasedGenerators": [
+            {
+                "id": row.generator.id,
+                "previousPinnedBase": row.pinned,
+                "origin": row.origin,
+            }
+            for row in rows
+            if row.status == "MISMATCH"
+        ],
+    }
+    path.write_text(
+        json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    print(f"freeze_all: recorded rebase for review: {path.relative_to(REPO_ROOT)}")
+    return path
+
+
 def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-c", "safe.directory=*", "-C", str(REPO_ROOT), *arguments],
@@ -308,7 +512,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--commit", default=None, help="the identity every record is bound to")
     parser.add_argument("--dry-run", action="store_true",
-                        help="list the order and commands without running them")
+                        help="list the order, pinned identities and commands without running them")
+    parser.add_argument(
+        "--allow-rebase",
+        action="store_true",
+        help=(
+            "permit a write pass whose base-commit rebase is recorded as a change "
+            "of identity for review before any record is rewritten"
+        ),
+    )
     arguments = parser.parse_args(argv)
 
     _check_order()
@@ -326,22 +538,42 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     commit = resolved.stdout.strip()
 
-    if not arguments.dry_run:
-        status = _git("status", "--porcelain")
-        if status.returncode != 0:
-            print(f"freeze_all: git status failed: {status.stderr.strip()}", file=sys.stderr)
-            return 2
-        if status.stdout.strip():
+    rows = _pin_rows(commit)
+    mismatched = any(row.status == "MISMATCH" for row in rows)
+
+    if arguments.dry_run:
+        _print_plan(commit)
+        _print_pins(commit, rows)
+        if mismatched and arguments.allow_rebase:
+            _print_rebase(rows, commit)
             print(
-                "freeze_all: working tree is dirty; --freeze-population binds the "
-                "commit's blobs while the producers read the working tree",
-                file=sys.stderr,
+                "freeze_all: dry-run: a write pass with --allow-rebase would record "
+                "the rebase before rewriting any record"
             )
-            return 2
+        return 0
+
+    # The identity pre-flight runs *before* the dirty-tree check and before the
+    # first write: a disagreement must refuse, not damage a record.
+    if mismatched and not arguments.allow_rebase:
+        return _identity_refusal(rows, commit)
+
+    status = _git("status", "--porcelain")
+    if status.returncode != 0:
+        print(f"freeze_all: git status failed: {status.stderr.strip()}", file=sys.stderr)
+        return 2
+    if status.stdout.strip():
+        print(
+            "freeze_all: working tree is dirty; --freeze-population binds the "
+            "commit's blobs while the producers read the working tree",
+            file=sys.stderr,
+        )
+        return 2
 
     _print_plan(commit)
-    if arguments.dry_run:
-        return 0
+    _print_pins(commit, rows)
+    if mismatched:
+        _print_rebase(rows, commit)
+        _record_rebase(rows, commit)
 
     for generator in GENERATORS:
         if generator.classification == DECISION:
