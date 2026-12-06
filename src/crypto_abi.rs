@@ -1906,6 +1906,93 @@ const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void)
 const _: unsafe extern "C" fn(*mut crate::evp_leaf::OpenSslStack, *const c_void) -> c_int =
     crate::runtime::stack::OPENSSL_sk_unshift;
 
+// --- Exported bignum ABI -----------------------------------------------------
+//
+// The SSL tree names the `BIGNUM` handle and the `BN_*` entry points used for
+// SRP and key-parameter marshalling. `BigNum` is the leaf definition from
+// `crate::evp_leaf`; it is re-exported here so a consumer names the ABI rather
+// than the `bn` tree. Every function below operates only on its arguments and
+// holds no process or thread state of its own, so moving the reference to this
+// boundary does not move any state.
+pub(crate) use crate::evp_leaf::BigNum;
+
+// `BigNum`'s magnitude is a Rust `Vec`, so `improper_ctypes` treats the pointee
+// as non-FFI-safe even though the C ABI only ever sees an opaque `BIGNUM *`.
+// Same limitation documented on `EVP_PKEY_get_bn_param` below.
+#[allow(improper_ctypes)]
+unsafe extern "C" {
+    /// `void BN_free(BIGNUM *a)`
+    ///
+    /// # Safety
+    /// `a` must be NULL or a live `BIGNUM` this library allocated and has not
+    /// freed.
+    pub(crate) unsafe fn BN_free(a: *mut BigNum);
+
+    /// `void BN_clear_free(BIGNUM *a)`
+    ///
+    /// # Safety
+    /// As for [`BN_free`]; a secure bignum's storage is cleansed as the
+    /// authority's `BN_clear_free` does.
+    pub(crate) unsafe fn BN_clear_free(a: *mut BigNum);
+
+    /// `BIGNUM *BN_dup(const BIGNUM *a)`
+    ///
+    /// # Safety
+    /// `a` must be NULL or point to a live `BIGNUM`.
+    pub(crate) unsafe fn BN_dup(a: *const BigNum) -> *mut BigNum;
+
+    /// `BIGNUM *BN_copy(BIGNUM *a, const BIGNUM *b)`
+    ///
+    /// # Safety
+    /// `a` and `b` must each be NULL or live.
+    pub(crate) unsafe fn BN_copy(a: *mut BigNum, b: *const BigNum) -> *mut BigNum;
+
+    /// `int BN_num_bits(const BIGNUM *a)`
+    ///
+    /// # Safety
+    /// `a` must be NULL or point to a live `BIGNUM`.
+    pub(crate) unsafe fn BN_num_bits(a: *const BigNum) -> c_int;
+
+    /// `BIGNUM *BN_bin2bn(const unsigned char *s, int len, BIGNUM *ret)`
+    ///
+    /// # Safety
+    /// `s` must point to at least `len` readable bytes when `len` is positive;
+    /// `ret` must be NULL or a live, uniquely-owned `BIGNUM`.
+    pub(crate) unsafe fn BN_bin2bn(s: *const u8, len: c_int, ret: *mut BigNum) -> *mut BigNum;
+
+    /// `int BN_bn2bin(const BIGNUM *a, unsigned char *to)`
+    ///
+    /// # Safety
+    /// `a` must be NULL or live; `to` must point to at least
+    /// `(BN_num_bits(a) + 7) / 8` writable bytes when that count is non-zero,
+    /// and may be NULL when it is zero.
+    pub(crate) unsafe fn BN_bn2bin(a: *const BigNum, to: *mut u8) -> c_int;
+}
+
+const _: unsafe extern "C" fn(*mut BigNum) = BN_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut BigNum) = crate::bn::bignum::BN_free;
+const _: unsafe extern "C" fn(*mut BigNum) = BN_clear_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut BigNum) = crate::bn::bignum::BN_clear_free;
+const _: unsafe extern "C" fn(*const BigNum) -> *mut BigNum = BN_dup;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const BigNum) -> *mut BigNum = crate::bn::bignum::BN_dup;
+const _: unsafe extern "C" fn(*mut BigNum, *const BigNum) -> *mut BigNum = BN_copy;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut BigNum, *const BigNum) -> *mut BigNum =
+    crate::bn::bignum::BN_copy;
+const _: unsafe extern "C" fn(*const BigNum) -> c_int = BN_num_bits;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const BigNum) -> c_int = crate::bn::bignum::BN_num_bits;
+const _: unsafe extern "C" fn(*const u8, c_int, *mut BigNum) -> *mut BigNum = BN_bin2bn;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const u8, c_int, *mut BigNum) -> *mut BigNum =
+    crate::bn::bignum::BN_bin2bn;
+const _: unsafe extern "C" fn(*const BigNum, *mut u8) -> c_int = BN_bn2bin;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const BigNum, *mut u8) -> c_int = crate::bn::bignum::BN_bn2bin;
+
 // --- Exported BIO function ABI ----------------------------------------------
 //
 // The remaining `BIO_*` functions the SSL tree calls. Every signature names only

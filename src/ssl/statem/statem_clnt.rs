@@ -2823,8 +2823,8 @@ unsafe fn tls12_peer_dh_key(
     g: &[u8],
     ys: &[u8],
 ) -> *mut crate::evp_leaf::EvpPkey {
-    use crate::bn::bignum::{BN_bin2bn, BN_free};
     use crate::crypto_abi::EVP_PKEY_free;
+    use crate::crypto_abi::{BN_bin2bn, BN_free};
     use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
     use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
     use crate::params::build::{
@@ -6279,7 +6279,6 @@ mod dhe_tests {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::bn::bignum::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
     use crate::crypto_abi::BIO_new;
     use crate::crypto_abi::EVP_DigestSignInit;
     use crate::crypto_abi::EVP_PKEY_get_bn_param;
@@ -6290,6 +6289,7 @@ mod dhe_tests {
     use crate::crypto_abi::X509_sign;
     use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
     use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem, BIO_write};
+    use crate::crypto_abi::{BN_bin2bn, BN_bn2bin, BN_free, BigNum};
     use crate::crypto_abi::{ERR_clear_error, ERR_get_error};
     use crate::crypto_abi::{EVP_DigestSign, EVP_MD_CTX_new};
     use crate::crypto_abi::{
@@ -6409,7 +6409,7 @@ mod dhe_tests {
         // SAFETY: `key` and `name` are live/NUL-terminated per the contract.
         unsafe {
             assert!(EVP_PKEY_get_bn_param(key, name.as_ptr(), &mut b) > 0);
-            let n = ((crate::bn::bignum::BN_num_bits(b) + 7) / 8) as usize;
+            let n = ((crate::crypto_abi::BN_num_bits(b) + 7) / 8) as usize;
             let mut v = vec![0u8; n];
             BN_bn2bin(b, v.as_mut_ptr());
             BN_free(b);

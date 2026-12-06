@@ -40,11 +40,11 @@ use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
-use crate::bn::bignum::BigNum;
 use crate::crypto_abi::a2i_IPADDRESS;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
 use crate::crypto_abi::BIO_s_socket;
+use crate::crypto_abi::BigNum;
 use crate::crypto_abi::EVP_MD_get_size;
 use crate::crypto_abi::EVP_get_digestbyname;
 use crate::crypto_abi::OBJ_nid2sn;

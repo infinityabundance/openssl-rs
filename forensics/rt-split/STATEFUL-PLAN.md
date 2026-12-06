@@ -8,6 +8,39 @@ This document is **read-only analysis**. It classifies every distinct
 as bounded batches instead of as one undifferentiated number. No source was
 edited to produce it.
 
+## Conversion batches landed since this analysis
+
+The analysis below is bound to `f614bfaaa` (277 edges). This section records
+later batches at the source identity named in each row; it does not restate or
+replace the figures below.
+
+| source | batch | `ssl -> STATEFUL` |
+|---|---|---:|
+| `623a7dd2a` | `bn` bucket: ABI declarations for `BigNum` and seven `BN_*` entry points | 237 → **218** |
+
+### `bn` bucket (`623a7dd2a`)
+
+All 19 `ssl -> bn` references named either the `BigNum` handle (13 type refs,
+direct and grouped) or one of `BN_bin2bn`, `BN_free`, `BN_clear_free`,
+`BN_dup`, `BN_copy`, `BN_num_bits`, `BN_bn2bin` (6 call refs across
+`ssl_lib.rs`, `statem/statem_clnt.rs` and `tls_srp.rs`). Each function operates
+only on its arguments — no registry, initialiser, table or RNG state — so
+declaring it at `crypto_abi` is behaviour-preserving. `BigNum` is already the
+leaf definition in `crate::evp_leaf` (`bn::bignum` re-exports it), so the ABI
+re-export names the same type; no field, layout or `#[repr(C)]` changed. The
+definitions remain in `crate::bn::bignum` and are coerced against the
+declarations on the crypto side (`#[cfg(not(ossl_rs_artifact_ssl))]`).
+
+Deliberately left counted in this bucket: **none**. The `bn` tree itself stays
+`STATEFUL` because `bn_srp.rs` owns state, which is unrelated to these
+argument-only entry points; the batch removes references, not the tree's state.
+
+The `ffi` bucket (19) is larger in isolation but is **not** tractable by this
+pattern: `guard_ffi` is a Rust panic helper with no exported ABI equivalent,
+and this module's own contract says such Rust-internal helpers stay on the
+private module (the `ffi` tree is `STATEFUL` only through its diagnostic
+counter).
+
 ## Method and scope
 
 For each tree marked `STATEFUL` in `SPLIT-OWNER-CLASS.tsv` the occurrences in

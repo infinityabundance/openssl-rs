@@ -29,8 +29,8 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
-use crate::bn::bignum::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
 use crate::crypto_abi::SRP_create_verifier_BN_ex;
+use crate::crypto_abi::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
 use crate::ffi::guard_ffi;
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::mem_coords::SeamFile;
@@ -172,8 +172,8 @@ pub(crate) unsafe fn ssl_srp_ctx_init_intern(s: *mut Ssl) -> c_int {
         (*s).srp_ctx.srp_mask = (*src).srp_mask;
 
         let dup_pairs: [(
-            *const crate::bn::bignum::BigNum,
-            *mut *mut crate::bn::bignum::BigNum,
+            *const crate::crypto_abi::BigNum,
+            *mut *mut crate::crypto_abi::BigNum,
         ); 8] = [
             ((*src).n, ptr::addr_of_mut!((*s).srp_ctx.n)),
             ((*src).g, ptr::addr_of_mut!((*s).srp_ctx.g)),
@@ -424,10 +424,10 @@ pub unsafe extern "C" fn SSL_set_srp_server_param_pw(
 #[no_mangle]
 pub unsafe extern "C" fn SSL_set_srp_server_param(
     s: *mut Ssl,
-    big_n: *const crate::bn::bignum::BigNum,
-    g: *const crate::bn::bignum::BigNum,
-    sa: *mut crate::bn::bignum::BigNum,
-    v: *mut crate::bn::bignum::BigNum,
+    big_n: *const crate::crypto_abi::BigNum,
+    g: *const crate::crypto_abi::BigNum,
+    sa: *mut crate::crypto_abi::BigNum,
+    v: *mut crate::crypto_abi::BigNum,
     info: *mut c_char,
 ) -> c_int {
     guard_ffi(-1, || {
@@ -569,7 +569,7 @@ pub unsafe extern "C" fn SRP_Calc_A_param(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` must be NULL or a live connection.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_get_srp_g(s: *mut Ssl) -> *mut crate::bn::bignum::BigNum {
+pub unsafe extern "C" fn SSL_get_srp_g(s: *mut Ssl) -> *mut crate::crypto_abi::BigNum {
     guard_ffi(ptr::null_mut(), || {
         if s.is_null() {
             return ptr::null_mut();
@@ -589,7 +589,7 @@ pub unsafe extern "C" fn SSL_get_srp_g(s: *mut Ssl) -> *mut crate::bn::bignum::B
 /// # Safety
 /// `s` must be NULL or a live connection.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_get_srp_N(s: *mut Ssl) -> *mut crate::bn::bignum::BigNum {
+pub unsafe extern "C" fn SSL_get_srp_N(s: *mut Ssl) -> *mut crate::crypto_abi::BigNum {
     guard_ffi(ptr::null_mut(), || {
         if s.is_null() {
             return ptr::null_mut();
@@ -848,17 +848,17 @@ mod tests {
     ///
     /// # Safety
     /// `bn` must be NULL or a live `BIGNUM`.
-    unsafe fn bn_bytes(bn: *const crate::bn::bignum::BigNum) -> Vec<u8> {
+    unsafe fn bn_bytes(bn: *const crate::crypto_abi::BigNum) -> Vec<u8> {
         if bn.is_null() {
             return Vec::new();
         }
         // SAFETY: `bn` is live per the caller's contract.
-        let bits = unsafe { crate::bn::bignum::BN_num_bits(bn) };
+        let bits = unsafe { crate::crypto_abi::BN_num_bits(bn) };
         let len = ((bits + 7) / 8).max(0) as usize;
         let mut out = vec![0u8; len];
         if len != 0 {
             // SAFETY: `out` is writable for `len` bytes and `bn` is live.
-            let written = unsafe { crate::bn::bignum::BN_bn2bin(bn, out.as_mut_ptr()) };
+            let written = unsafe { crate::crypto_abi::BN_bn2bin(bn, out.as_mut_ptr()) };
             assert_eq!(written as usize, len);
         }
         out
@@ -875,8 +875,8 @@ mod tests {
         user: *const c_char,
         pass: *const c_char,
         salt_in: Option<&[u8]>,
-        n: *const crate::bn::bignum::BigNum,
-        g: *const crate::bn::bignum::BigNum,
+        n: *const crate::crypto_abi::BigNum,
+        g: *const crate::crypto_abi::BigNum,
     ) -> (Vec<u8>, Vec<u8>) {
         let mut salt = match salt_in {
             // SAFETY: the slice is readable for its length.
@@ -888,7 +888,7 @@ mod tests {
         if salt_in.is_some() {
             assert!(!salt.is_null());
         }
-        let mut verifier: *mut crate::bn::bignum::BigNum = ptr::null_mut();
+        let mut verifier: *mut crate::crypto_abi::BigNum = ptr::null_mut();
         // SAFETY: every pointer is NULL or live per the caller's contract and the slots are
         // writable; both callees have the same signature and contract.
         let rc = unsafe {

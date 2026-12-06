@@ -2775,6 +2775,63 @@ pub(crate) unsafe fn ossl_bn_is_word_fixed_top(a: *const BigNum, w: Limb) -> c_i
 mod tests {
     use super::*;
 
+    /// The `crypto_abi` bignum declarations drive the same round trip libssl
+    /// performs when marshalling SRP values: bytes in (`BN_bin2bn`), bit length
+    /// (`BN_num_bits`), bytes out (`BN_bn2bin`), release (`BN_free` on one value,
+    /// `BN_clear_free` on the other).
+    ///
+    /// In the monolithic build the declared `extern "C"` symbol **is** this
+    /// module's `#[no_mangle]` definition, so this is a link-and-contract check,
+    /// not an independence check: it shows the entry points the SSL tree now
+    /// calls resolve and agree with the direct functions. The negative control
+    /// (a second value round-trips to different bytes and a different bit length)
+    /// keeps the equality assertions from being satisfied by a constant answer.
+    #[test]
+    fn crypto_abi_bignum_round_trip_matches_direct_functions() {
+        let a: [u8; 5] = [0x01, 0x02, 0x03, 0x04, 0x05];
+        let b: [u8; 2] = [0x00, 0x7f];
+        // SAFETY: each call has a readable byte slice and returns a fresh
+        // `BIGNUM` this test owns; each output buffer is sized from the reported
+        // bit length.
+        unsafe {
+            let x =
+                crate::crypto_abi::BN_bin2bn(a.as_ptr(), a.len() as c_int, core::ptr::null_mut());
+            let y =
+                crate::crypto_abi::BN_bin2bn(b.as_ptr(), b.len() as c_int, core::ptr::null_mut());
+            assert!(!x.is_null() && !y.is_null());
+            assert_eq!(crate::crypto_abi::BN_num_bits(x), 33);
+            assert_eq!(crate::crypto_abi::BN_num_bits(x), BN_num_bits(x));
+            assert_eq!(crate::crypto_abi::BN_num_bits(y), BN_num_bits(y));
+
+            let len = ((crate::crypto_abi::BN_num_bits(x) + 7) / 8) as usize;
+            let mut abi_out = vec![0u8; len];
+            let mut direct_out = vec![0u8; len];
+            assert_eq!(
+                crate::crypto_abi::BN_bn2bin(x, abi_out.as_mut_ptr()),
+                len as c_int
+            );
+            assert_eq!(BN_bn2bin(x, direct_out.as_mut_ptr()), len as c_int);
+            assert_eq!(abi_out, a);
+            assert_eq!(abi_out, direct_out);
+
+            let y_len = ((crate::crypto_abi::BN_num_bits(y) + 7) / 8) as usize;
+            let mut y_out = vec![0u8; y_len];
+            assert_eq!(
+                crate::crypto_abi::BN_bn2bin(y, y_out.as_mut_ptr()),
+                y_len as c_int
+            );
+            assert_eq!(y_out, [0x7f]);
+            assert_ne!(y_out, abi_out);
+
+            let copy = crate::crypto_abi::BN_dup(x);
+            assert!(!copy.is_null());
+            assert_eq!(crate::crypto_abi::BN_num_bits(copy), 33);
+            crate::crypto_abi::BN_free(copy);
+            crate::crypto_abi::BN_free(x);
+            crate::crypto_abi::BN_clear_free(y);
+        }
+    }
+
     /// `ERR_R_MALLOC_FAILURE` packed as `ERR_peek_error` reports it:
     /// `(ERR_LIB_CRYPTO << 23) | (ERR_R_MALLOC_FAILURE & 0x7fffff)`.
     const PACKED_MALLOC_FAILURE: u64 = (15u64 << 23) | (786688u64 & 0x7f_ffff);

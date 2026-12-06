@@ -2,10 +2,10 @@ owner	verdict	ssl_edges	deciding_file	deciding_line	evidence
 asn1	STATEFUL	0	src/asn1/a_strex.rs	118	static
 asn1_flags	STATELESS	1	src/asn1_flags.rs	-	no state token
 asn1_leaf	STATELESS	9	src/asn1_leaf.rs	-	no state token
-bn	STATEFUL	19	src/bn/bn_srp.rs	542	static
+bn	STATEFUL	0	src/bn/bn_srp.rs	542	static
 cms	STATEFUL	0	src/cms/cms_asn1.rs	896	static
 context	STATEFUL	3	src/context/core_bio.rs	308	static
-crypto_abi	STATELESS	395	src/crypto_abi.rs	-	no state token
+crypto_abi	STATELESS	414	src/crypto_abi.rs	-	no state token
 crypto_async	STATEFUL	1	src/async/arch/async_posix.rs	85	static
 ct	STATEFUL	1	src/ct/ct_x509v3.rs	254	static
 dh	STATEFUL	1	src/dh/ameth.rs	1099	static
