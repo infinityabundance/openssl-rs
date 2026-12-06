@@ -1996,9 +1996,9 @@
     "component": {
       "bom-ref": "root:openssl-rs",
       "name": "openssl-rs",
-      "purl": "pkg:cargo/openssl-rs@0.0.62",
+      "purl": "pkg:cargo/openssl-rs@0.0.65",
       "type": "library",
-      "version": "0.0.62"
+      "version": "0.0.65"
     }
   },
   "properties": [

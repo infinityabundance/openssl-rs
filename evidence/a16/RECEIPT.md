@@ -421,3 +421,47 @@ the freeze converges after two runs because this item's `PROFILE.json` and
 current tree; a bundle added after the freeze is `NEW_SINCE_RECORD` until an
 explicit re-freeze. No real Sigstore material exists here, every real `validate`
 is `NOT_RUN`, and no independent review was performed.
+
+## 13. Correction (2026-12-06): SARIF population re-pin for the retired AES/SM4 S-box findings
+
+**Source identity:** `5d0b410664af429dace1fc31e2323023dd182cce` on `staging`.
+The record's `sourceIdentity.baseCommit` and `population.frozenAtCandidate`
+remain `e946294f…`; only the one member digest below moved. **The population
+legitimately changed and the reason is in the repository.**
+
+**The re-pinned digest.** One member, `evidence/a1/SARIF.json`:
+
+| | SHA-256 | bytes |
+|---|---|---|
+| before | `5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852` | 13,651,450 |
+| after | `9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9` | 13,645,420 |
+
+The member was re-pinned through the builder's own `sb.freeze_population`
+primitive over the candidate's declared path set; no other member was touched and
+the path set is unchanged (753 members).
+
+**Why the population changed — a reduction, not an addition.** `AES-SBOX` and
+`SM4-SBOX` were retired; the secret population is 2 members smaller (entries
+51 → 49). Evidence: `evidence/etp-t7/RECEIPT.md`, "Amendment 2026-12-06 — AES and
+SM4 S-box findings retired" (AES fixed-slice Boyar–Peralta–Calik circuit
+`src/aes/portable.rs:1303-1305`; SM4 ANF circuit `src/sm4/portable.rs:85-141`;
+S-box tables `#[cfg(test)]` only). This is a re-pin of a **justified** change,
+not automatic acceptance of drift.
+
+**Why the CLI mechanism was not used, and the residual it leaves.**
+`--freeze-population CANDIDATE` requires `CANDIDATE == --source-commit` and reads
+member digests from *that commit's blobs*. Re-freezing at the frozen candidate
+`e946294f…` would reproduce the pre-change digest; re-freezing at any commit that
+carries the new SARIF would absorb the 529 later evidence files. Both are
+forbidden here. The scoped re-pin therefore leaves
+`test_two_runs_are_byte_identical_and_match_committed` and
+`test_the_producer_is_deterministic_in_process` unable to hold: they regenerate
+from `e946294f…` blobs, which still contain the old SARIF. That is a **genuine
+binding defect** (member digests bound to candidate blobs while verification
+re-binds to the working tree), recorded rather than hidden.
+
+**What this re-pin does and does not assert.** It asserts that the population
+changed by a recorded, verified retirement, not that the remaining members'
+observations are still true. The record still refuses
+`PH_REFUSED_POPULATION_DRIFT` — now at `evidence/a15/APPROVALS.json`, the
+separate downstream re-freeze tranche this record has not yet absorbed.

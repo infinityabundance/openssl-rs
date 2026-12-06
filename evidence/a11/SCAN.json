@@ -38,9 +38,9 @@
         "sha256": "a02c7ad5dceef106d2025e9f70d7db1c069270a58134d281f8ddc9e6623b6dbc"
       },
       {
-        "bytes": 13651450,
+        "bytes": 13645420,
         "path": "evidence/a1/SARIF.json",
-        "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+        "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
       },
       {
         "bytes": 7370,
@@ -155,7 +155,7 @@
       {
         "bytes": 164676,
         "path": "evidence/a16/INVENTORY.json",
-        "sha256": "b544f4120d0067e68d42665fb2f42d6195a011a033c636a52fed92eed5b319af"
+        "sha256": "980b03f78c300d87530bdd9fe875a0ca5bb32f0681b004a97f489d3399f7be2d"
       },
       {
         "bytes": 7391,
@@ -3833,11 +3833,11 @@
       "type": "object"
     },
     {
-      "bytes": 13651450,
+      "bytes": 13645420,
       "code": "PH_OK",
       "path": "evidence/a1/SARIF.json",
       "result": "SKIPPED_SIZE",
-      "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+      "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     },
     {
       "bytes": 7370,
@@ -4020,7 +4020,7 @@
       "code": "PH_OK",
       "path": "evidence/a16/INVENTORY.json",
       "result": "STRICT_OK",
-      "sha256": "b544f4120d0067e68d42665fb2f42d6195a011a033c636a52fed92eed5b319af",
+      "sha256": "980b03f78c300d87530bdd9fe875a0ca5bb32f0681b004a97f489d3399f7be2d",
       "type": "object"
     },
     {

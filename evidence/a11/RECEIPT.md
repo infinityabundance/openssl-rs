@@ -371,3 +371,42 @@ re-freeze → regenerate b0 → re-freeze, and the final record reproduces.
 **Retained.** The 175 above-bound members are still skipped and unknown; the
 scan still says the bytes are read by this reader, not that they are true,
 current or complete; no Rust or C parser was hardened. No independent review.
+
+## 14. Correction (2026-12-06): SARIF population re-pin for the retired AES/SM4 S-box findings
+
+**Source identity:** `5d0b410664af429dace1fc31e2323023dd182cce` on `staging`.
+The record's `sourceIdentity.baseCommit` and `population.frozenAtCandidate`
+remain `ceef3c6f…`; only the one member digest below moved. **The population
+legitimately changed and the reason is in the repository.**
+
+**The re-pinned digest.** One member, `evidence/a1/SARIF.json`:
+
+| | SHA-256 | bytes |
+|---|---|---|
+| before | `5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852` | 13,651,450 |
+| after | `9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9` | 13,645,420 |
+
+Both the `population.members` entry and the matching `results` row were re-pinned
+with the builder's own `harden.freeze_population`/`scan_frozen_population`
+primitives, not retyped. The pin of `evidence/a16/INVENTORY.json` was also
+advanced, because A16's record carries the same SARIF member and so changed as a
+mechanical consequence; no other member was touched.
+
+**Why the population changed — a reduction, not an addition.** `AES-SBOX` and
+`SM4-SBOX` were retired, so the secret population is 2 members smaller (entries
+51 → 49; `SECRET_DEPENDENT_CONTROL` 9 → 7). The evidence is
+`evidence/etp-t7/RECEIPT.md`, "Amendment 2026-12-06 — AES and SM4 S-box findings
+retired": the AES default path is the fixed-slice Boyar–Peralta–Calik circuit
+(`src/aes/portable.rs:1303-1305`) and the SM4 default path is the compile-time ANF
+circuit (`src/sm4/portable.rs:85-141`); the S-box tables are confined to
+`#[cfg(test)]`. This is a re-pin of a **justified** change, not automatic
+acceptance of drift. `--freeze-population CANDIDATE` was deliberately **not**
+used: it recomputes the whole population and would have re-pinned 17 unrelated
+members that this brief does not authorise.
+
+**What this re-pin does and does not assert.** It asserts that the population
+changed by a recorded, verified retirement. It does **not** assert that the
+remaining members' observations are still true. The record still refuses
+`PH_REFUSED_POPULATION_DRIFT` — now at `evidence/a15/APPROVALS.json`, the
+separate downstream re-freeze tranche (HEAD `5d0b41066`, "first tranche") that
+this record has not yet absorbed.
