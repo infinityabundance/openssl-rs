@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-06",
-  "integration_head": "c99d46813",
+  "integration_head": "52b1a2530",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 101,
-    "DONE": 70,
+    "total": 109,
+    "DONE": 75,
     "IN_PROGRESS": 0,
-    "OPEN": 22,
+    "OPEN": 25,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 3
@@ -838,6 +838,70 @@
       "status": "OPEN",
       "evidence": "Found 2026-12-06. The OSSL_PARAM/EC/ENGINE batch (789c6229c) declared EC_KEY_get0_group and EC_GROUP_get_curve_name at the crypto ABI boundary so the SSL artifact could name them without compiling the gated ec tree. Their declarations erase the pointees to void *: EC_KEY_get0_group is `*const c_void -> *const c_void` at src/crypto_abi.rs:4882 (defined src/ec/key.rs:1337 as `*const EcKey -> *const EcGroup`) and EC_GROUP_get_curve_name is `*const c_void -> c_int` at src/crypto_abi.rs:4888 (defined src/ec/lib.rs:1047 as `*const EcGroup -> c_int`). The erasure was forced: EcGroup/EcKey live in the gated src/ec tree and are not FFI-safe (EcGroup.mont_data reaches the Vec-backed, non-repr(C) MontCtx; EcKey.priv_key reaches *mut BigNum -> Vec), the same two reasons §10 gives for EVP_PKEY_get0_EC_KEY. abi_signature_manifest.py reported agree=281 at introduction; after the same-day BIO/COMP batch it reports agree=286, disagree=3, unresolved=29: EVP_PKEY_get0_EC_KEY (TYPED-RESTORATION §10) plus these two (§12). The signatures are ABI-identical but the source-level resolver cannot cross-check them, so they are ABI parity debt, not compiler-verified agreement. Minimal sound fix: leaf relocation of the EC layout types EcGroup/EcKey, blocked by the same MontCtx/BnCtx chain that blocks EcKey (§10) and Rsa (§11). Not hidden: recorded in forensics/rt-split/TYPED-RESTORATION.md §§10-12 and here. Until closed, no claim of compiler-verified signature agreement exists for these two symbols; the checker is not weakened and no #[allow(improper_ctypes)] hides them.",
       "scope": "src/crypto_abi.rs EC group-accessor section; src/ec layout types; forensics/tools/abi_signature_manifest.py; TYPED-RESTORATION §§10-12."
+    },
+    {
+      "id": "SPLIT-ARTIFACT-LINKED",
+      "area": "RUNTIME",
+      "item": "A crypto-gated build produces a split libssl.so.3 that links against libcrypto.so.3",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: the split libssl.so.3 is 6,999,760 B with DT_NEEDED libcrypto.so.3, 0 unresolved symbols, 0 of the 14 previously-duplicated symbols (BIO_/ERR_/EVP_PKEY_Q_keygen/OSSL_STORE_), and no SHA256/HMAC/HKDF body. Gating is now committed source, not a one-off link: src/lib.rs excludes apps under the artifact cfgs and build.rs skips six C-variadic adapters under ossl_rs_artifact_ssl. Receipt forensics/rt-split/SPLIT-MILESTONE.md.",
+      "next": "none"
+    },
+    {
+      "id": "SPLIT-REPRODUCIBLE-FROM-SOURCE",
+      "area": "RUNTIME",
+      "item": "The split reproduces from a pristine source archive without rewriting module declarations",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: rebuilt from a pristine archive at snapshot 80e07388 without hand-editing module declarations, so the split is produced by committed build inputs rather than local source surgery. Read with forensics/rt-split/SPLIT-MILESTONE.md.",
+      "next": "none"
+    },
+    {
+      "id": "SPLIT-FUNCTIONAL-CURL",
+      "area": "RUNTIME",
+      "item": "Real curl hybrid TLS 1.3 handshakes complete through the split libssl (L7, one configuration)",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: unmodified curl 8.22.0 against a distribution OpenSSL 4.1.1 peer, through split libssl sha256 3dbc6e45...: PASS 4/4, SUMMARY failures=0 (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, refusal control). One curl configuration only; see SPLIT-FUNCTIONAL-COHORT. Receipt forensics/rt-split/SPLIT-L7.md.",
+      "next": "none for this configuration"
+    },
+    {
+      "id": "SPLIT-RUNTIME-OWNERSHIP",
+      "area": "RUNTIME",
+      "item": "The split libssl still shares the single owner's mutable runtime state",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: single owner 7/7 on the split pair (error queue, allocator funnel, OBJ/NID, provider store, init/STOPPED, thread events, RNG/DRBG), with the monolithic pair recorded for contrast. Receipt forensics/rt-split/SPLIT-OWNERSHIP.md.",
+      "next": "none for the witnessed classes"
+    },
+    {
+      "id": "SPLIT-PAIR-CONTRACT",
+      "area": "RUNTIME",
+      "item": "The split libssl requires a libcrypto exporting openssl_rs_init_crypto@OPENSSL_RS_INTERNAL_1.0; a mismatch fails at load, not at build",
+      "status": "OPEN",
+      "evidence": "The split libssl imports openssl_rs_init_crypto@OPENSSL_RS_INTERNAL_1.0 from libcrypto; a mismatched libcrypto fails at load with an undefined symbol rather than at build time. Observed instance: the 0.0.65 candidate libcrypto 012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250 lacks the export, so that pair does not load. The requirement is currently a probe-time discovery, not a build assertion.",
+      "next": "Encode the required libcrypto internal export as a link/build assertion (e.g. a required symbol-version reference) so a mismatched pair fails at build, and record the assertion in the split receipts."
+    },
+    {
+      "id": "SPLIT-EVIDENCE-REBIND",
+      "area": "RUNTIME",
+      "item": "Constant-time and runtime-ownership evidence is bound to monolithic digests, not the split artifact's execution identity",
+      "status": "OPEN",
+      "evidence": "The 13/13 constant-time matrix (evidence/release-0.0.65/CT-MATRIX.md) and the runtime witnesses are bound to default monolithic libcrypto/libssl digests; no constant-time or ownership evidence describes the split artifact's execution identity. Split functional results (SPLIT-L7.md, SPLIT-OWNERSHIP.md) do not substitute for CT evidence.",
+      "next": "Re-bind the CT matrix and the ownership witnesses to the split artifact digests, or record explicitly that they are not applicable to the split and why."
+    },
+    {
+      "id": "SPLIT-WITNESS-DIGEST-INDEPENDENCE",
+      "area": "RUNTIME",
+      "item": "Witnesses resolve symbols from .symtab/.dynsym instead of dereferencing stale offsets",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-06: the witness harness resolves symbols from .symtab/.dynsym and prints N/A by construction rather than dereferencing stale offsets; 0 signal deaths in 18 runs and 0 N/A on the monolithic pair. Harness forensics/rt-split/run-witnesses.sh with witness-sym.h.",
+      "next": "none"
+    },
+    {
+      "id": "SPLIT-FUNCTIONAL-COHORT",
+      "area": "RUNTIME",
+      "item": "One curl configuration is not a downstream cohort; OpenSSH and the rest are not yet run against a split pair",
+      "status": "OPEN",
+      "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. OpenSSH, nginx, HAProxy and Redis have not been run against the split pair, so no cohort-level functional claim exists.",
+      "next": "Run the downstream cohort against the split pair (OpenSSH first, then the remaining families) and record per-family L7 results with the split artifact digests."
     }
   ]
 }
