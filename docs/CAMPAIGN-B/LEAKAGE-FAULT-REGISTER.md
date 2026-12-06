@@ -171,12 +171,11 @@ discharged):
 `ECDH_PUBLIC_KEY_VALIDATION`, `RSA_PADDING_CHECKS`, `SHA2_PRIMITIVE_BINDING`,
 `HYBRID_COMBINER_BINDING`.
 
-It also cites **6 committed findings** that are not yet graph obligations:
+It also cites **5 committed findings** that are not yet graph obligations:
 
 | finding id | committed basis | why it is open |
 |---|---|---|
 | `FINDING-MLDSA-RNG-FAILURE-CLEANSING` | `SOURCE-AUDIT-PQ-BOUNDARIES.json`, `ML-DSA signing / RNG failure handling` (`FINDING-1`, LOW); recorded from Round 21 | On `RAND_priv_bytes_ex <= 0` both ML-DSA entry points return 0 without cleansing the 32-byte stack `rand_tmp`; a failing DRBG or custom `RAND_METHOD.bytes` may have partially written it. The ML-KEM port cleanses on the same failure. Not build-confirmed. |
-| `FINDING-ETP-T7-AES-SBOX` | `evidence/etp-t7/SECRETS.json` `AES-SBOX`, evidence `NONE` | The byte-oriented AES round indexes a 256-entry S-box with a secret state byte; no timing or taint evidence. |
 | `FINDING-ETP-T7-ECDSA-CTGRIND` | `SECRETS.json` `ECDSA-NONCE` / `ECDSA-NONCE-LOOP` / `ECDSA-RETRY-LOOP`, `LEAKAGE_REPORTED` | The recorded ctgrind run reports 812,959 errors over 128 contexts; the finding is open. |
 | `FINDING-ETP-T7-RSA-CTGRIND` | `SECRETS.json` `RSA-CRT`, `LEAKAGE_REPORTED` | The recorded run reports 97,626 errors over 111 contexts (repeat 96,155 / 105); the finding is open. |
 | `FINDING-ETP-T7-ERA-06` | `SECRETS.json` / `docs/SIDE-CHANNEL-AND-ERASURE.md` `ERA-06` (MEDIUM) | RSA blinding factors are released with `BN_free` rather than a clear-free. |

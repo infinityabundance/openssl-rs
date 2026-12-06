@@ -597,9 +597,9 @@ def _self_test(repo_root: Path) -> int:
     nc4 = {
         "id": "NC-4",
         "kind": "constant_time",
-        "statement": "The AES S-box lookup is constant-time.",
+        "statement": "The ARIA S-box lookup is constant-time.",
         "evidence": {"kind": "source-contract", "reference": "x", "result": "OK"},
-        "mechanism_ref": "AES-SBOX",
+        "mechanism_ref": "ARIA-SBOX",
         "scope": {"artefact": "release"},
     }
     expect("R4 negative (S-D-C with evidence NONE)", check_claim(nc4, secrets, prereg), R4)

@@ -234,3 +234,63 @@ this item.
   promoted to discharged.
 - The result does not generalise to another CPU, target, build profile or
   container.
+
+---
+
+## Amendment 2026-12-06 — AES and SM4 S-box findings retired
+
+**Source identity:** `21cac50e9dc6990f17f9858c5abea8f0d795601c` on `staging`
+(tree clean at the start). This amendment records a retirement decision; it does
+not rewrite the sections above, which remain the record as they stood at
+candidate `0eddfe839f552a6e22a8cf375ec308c8bf7c478b`.
+
+**Verification (default, non-test paths only).**
+
+- **AES.** `AES_encrypt` dispatches to `aes_encrypt_ni` when the CPU advertises
+  `aes` and otherwise to `aes_encrypt_portable` (`src/aes.rs:389-398`); the
+  portable entry calls `portable::encrypt_block` (`src/aes.rs:414`), which is
+  `encrypt_block_fixslice` (`src/aes/portable.rs:1303-1305`). That driver is the
+  Boyar–Peralta–Calik 113-gate circuit (`src/aes/portable.rs:1099-1117`,
+  `bp_sub_bytes` at 340); the key schedule's `sbox_byte` is
+  `affine(gf8_inv(x))` (`src/aes/portable.rs:144-146`), also Boolean. The only
+  remaining table on a runtime path is `AES_RCON`, indexed by the public round
+  counter (`src/aes/portable.rs:1333/1358/1387`). `AES_SBOX`/`AES_INV_SBOX` are
+  `#[cfg(test)]` (`src/digest/tables.rs:494/516`) and are used only by the
+  test-only `src/aes/reference.rs` and `src/aes/research.rs`
+  (`src/aes.rs:41-44`). No route indexes a table by secret data at run time.
+- **SM4.** `SM4_T_non_lin_sub` calls `portable::sub_bytes`
+  (`src/sm4.rs:178-179`), which evaluates the compile-time ANF circuit
+  (`src/sm4/portable.rs:85-141`) addressed only by the public subset and
+  output-bit counters. The `SM4_SBOX_T0..T3` tables are `#[cfg(test)]`
+  (`src/sm4.rs:69/119/122/125`); `SM4_S` is a `const` used by `derive_anf` at
+  compile time (`src/sm4/portable.rs:42-77`) and by the test reference at
+  `src/sm4/portable.rs:150`.
+
+Both are **runtime table-free** on the default path. This is a statement about
+which addresses are formed; it is **not** a constant-time claim and carries no
+timing evidence.
+
+**Retired.** `AES-SBOX` and `SM4-SBOX` are removed from
+`evidence/etp-t7/SECRETS.json`: `entries` 51 → 49, `counts.SECRET_DEPENDENT_CONTROL`
+9 → 7, and `secret_dependent_control_without_evidence` 6 → 4 (now `ARIA-SBOX`,
+`CAMELLIA-SBOX`, `LIMB-NORMALISE`, `PKEY-XLAT-BUFLEN`). The prior open item in
+`evidence/etp-t7/REBIND-2026-12-06-ATTRIBUTION.json` recorded exactly this
+proposal and is now discharged.
+
+**R4 negative control rebound.** `NC-4` in `forensics/tools/side_channel_erasure.py`
+and `test_r4_secret_dependent_control_without_evidence` now use `ARIA-SBOX`.
+That entry still fires: `ARIA_SBOX_LAYER1_WITH_PRE_DIFF` indexes four 256-entry
+`static` tables by secret state bytes (`src/aria.rs:314-320`; tables at
+73/110/147/184), with no `#[cfg(test)]` gate.
+
+**Checks run (Python only; no Rust build; host `available` = 27 GiB, below the
+28 GiB floor).**
+
+```
+python3 forensics/tools/rebind_locators.py --check evidence/etp-t7/SECRETS.json evidence/etp-t7/ERASURE-AUDIT.json   # 0, 78 unchanged
+python3 -m unittest forensics.tools.tests.test_side_channel_erasure -v                                                # PASS, 28 tests
+python3 forensics/tools/docs_consistency.py                                                                          # 0
+```
+
+**Limitation.** The retirement rests on source structure; no ctgrind/dudect run
+covers AES or SM4 on this venue, so `NOT_RUN` remains `NOT_RUN`.

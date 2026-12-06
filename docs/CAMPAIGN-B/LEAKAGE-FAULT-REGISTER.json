@@ -531,7 +531,7 @@
     "mechanism": "AES_128_GCM",
     "secret_classes": [
       {"class": "SECRET_DATA", "note": "AES key, round keys, keystream/state and GCM field operands are secret contents."},
-      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The AES S-box is indexed by a secret state byte (ETP-T7 AES-SBOX, evidence NONE); this is a committed finding, not a resolved control."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The AES S-box is table-free on the default paths (fixed-slice circuit; AES-NI on capable x86_64); ETP-T7 AES-SBOX was retired on 2026-12-06. No timing evidence covers the round, so the control remains unproven."},
       {"class": "CLEANSING_REQUIRED", "note": "Key schedule and GCM context key material must be wiped before release; no cleanse-extent audit for AES-GCM is committed in the assigned inputs."},
       {"class": "PUBLIC_DATA", "note": "The IV/nonce is public but uniqueness-critical (AES_GCM_IV_UNIQUENESS is OPEN); ciphertext, AAD and tag are public."},
       {"class": "DECLASSIFICATION_BOUNDARY", "note": "Successful tag verification releases plaintext; the tag comparison result is the integrity decision point."}
@@ -554,15 +554,15 @@
       "IV reuse collapses both confidentiality and integrity.",
       "A fault in the tag check can accept a forgery.",
       "A fault in the counter can repeat keystream blocks.",
-      "The S-box lookup is a cache/timing exposure (AES-SBOX)."
+      "The S-box lookup is table-free on the default path (ETP-T7 AES-SBOX retired); no timing evidence covers the round."
     ],
-    "open_obligations": ["AES_GCM_IV_UNIQUENESS", "FINDING-ETP-T7-AES-SBOX"]
+    "open_obligations": ["AES_GCM_IV_UNIQUENESS"]
   },
   {
     "mechanism": "AES_256_GCM",
     "secret_classes": [
       {"class": "SECRET_DATA", "note": "AES-256 key, round keys, keystream/state and GCM field operands are secret contents."},
-      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The AES S-box is indexed by a secret state byte (ETP-T7 AES-SBOX, evidence NONE)."},
+      {"class": "SECRET_DEPENDENT_CONTROL", "note": "The AES S-box is table-free on the default paths (fixed-slice circuit; AES-NI on capable x86_64); ETP-T7 AES-SBOX was retired on 2026-12-06. No timing evidence covers the round, so the control remains unproven."},
       {"class": "CLEANSING_REQUIRED", "note": "Key schedule and GCM context key material must be wiped; no cleanse-extent audit for AES-GCM is committed in the assigned inputs."},
       {"class": "PUBLIC_DATA", "note": "IV/nonce is public but uniqueness-critical (AES_GCM_IV_UNIQUENESS OPEN); ciphertext, AAD and tag are public."},
       {"class": "DECLASSIFICATION_BOUNDARY", "note": "Successful tag verification releases plaintext; tag comparison is the integrity decision."}
@@ -584,9 +584,9 @@
     "fault_considerations": [
       "IV reuse collapses confidentiality and integrity.",
       "Fault in the tag check or counter breaks integrity/keystream uniqueness.",
-      "S-box lookup is a cache/timing exposure."
+      "S-box lookup is table-free on the default path (ETP-T7 AES-SBOX retired); no timing evidence covers the round."
     ],
-    "open_obligations": ["AES_GCM_IV_UNIQUENESS", "FINDING-ETP-T7-AES-SBOX"]
+    "open_obligations": ["AES_GCM_IV_UNIQUENESS"]
   },
   {
     "mechanism": "X25519",
