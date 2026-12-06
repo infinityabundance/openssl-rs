@@ -66,6 +66,7 @@ invocation is what the failing tests themselves use.
 python3 evidence/a22/build_evidence.py --out /tmp/refreeze/a22
 python3 evidence/a22/build_evidence.py --check
 ```
+> **A22 is consolidated under `EVIDENCE-REBASE-DECISION`** (ledger, 2026-12-06): the producer writes a hardcoded `BASE_COMMIT 97bde6560` while hashing the working tree, so regeneration at HEAD would describe no single commit. No record was changed.
 
 ### `benchmark_trend` — B (4)
 | test | class |
@@ -133,6 +134,7 @@ python3 evidence/a5/build_evidence.py --check
 python3 evidence/b8/build_evidence.py --out /tmp/refreeze/b8
 python3 evidence/b8/build_evidence.py --check
 ```
+> **B8 is consolidated under `EVIDENCE-REBASE-DECISION`** (ledger, 2026-12-06): the producer writes a hardcoded `BASE_COMMIT 2ed2cd79f` while hashing the working tree, so regeneration at HEAD would describe no single commit. No record was changed.
 
 ### `corrections` — M (2)
 | test | class |
@@ -187,6 +189,7 @@ python3 evidence/a11/build_evidence.py --check
 ```
 `a11/SCAN.json` pins `evidence/etp-t7/ERASURE-AUDIT.json`; the scan itself fixes
 the pin, so no separate erasure re-freeze is needed.
+> **A11 is consolidated under `EVIDENCE-REBASE-DECISION`** (ledger, 2026-12-06): its frozen population is keyed on a different base, so it cannot be mechanically re-frozen at HEAD. No record was changed.
 
 ### `instrument_qualify` — A (10), see **G-2**
 | test | class |
@@ -241,6 +244,7 @@ python3 evidence/a17/build_evidence.py --out /tmp/refreeze/a17
 python3 evidence/a17/build_evidence.py --check
 ```
 Its current failure is `digestMismatch: 5` against A15, so A15 must land first.
+> **A15 and A17 are consolidated under `EVIDENCE-REBASE-DECISION`** (ledger, 2026-12-06): both were regenerated at HEAD earlier with the declared base left behind, so they cannot be mechanically re-frozen now. No record was changed.
 
 ### `performance_admission` — D (2)
 | test | class |
@@ -308,6 +312,7 @@ and:
 ```
 python3 evidence/a13/build_evidence.py --out /tmp/refreeze/a13
 ```
+> **A13 is consolidated under `EVIDENCE-REBASE-DECISION`** (ledger, 2026-12-06): its records declare a base they no longer match, so it cannot be mechanically re-frozen at HEAD. No record was changed.
 
 ### `sarif_adapter` — D (1), see **G-5**
 | test | class |
@@ -328,6 +333,7 @@ python3 evidence/a16/build_evidence.py --check
 ```
 (`INVENTORY.json` pins `evidence/etp-t7/ERASURE-AUDIT.json`; the inventory run
 re-pins it. `cosign` is absent but these four failures do not require it.)
+> **A16 is consolidated under `EVIDENCE-REBASE-DECISION`** (ledger, 2026-12-06): its frozen population is keyed on a different base, so it cannot be mechanically re-frozen at HEAD. No record was changed.
 
 ### `spec_guard` — D (3), see **G-1**
 | test | class |
@@ -620,3 +626,41 @@ commit. The two honest repairs are to advance the declared base (a rebase
 **decision**, since it changes what the record claims about the code) or to make
 the tests verify at the declared base instead of at `HEAD`. Neither is taken
 here.
+
+---
+
+## Consolidation, 2026-12-06
+
+Attempted at `a93cd4253` (working tree clean) to finish the remaining
+"mechanical" re-freeze steps. The attempt read each producer and ran it without
+committing; **no record was changed by the attempt**.
+
+| generator | declared base | attempt result |
+|---|---|---|
+| A19 (`evidence/a19`) | `f45cacbd2` | cannot be regenerated honestly at HEAD: the producer hashes the working tree while writing `BASE_COMMIT = f45cacbd2…` |
+| A22 (`evidence/a22`, via `forensics/tools/adversarial_qualification.py`) | `97bde6560` | same: hardcoded `BASE_COMMIT` against working-tree hashes |
+| B8 (`evidence/b8`) | `2ed2cd79f` | same: hardcoded `BASE_COMMIT` against working-tree hashes |
+| A26 (`evidence/a26`) | no hardcoded base | reproduced byte-identically at HEAD, no change |
+
+Regenerating A19/A22/B8 at HEAD would write HEAD bytes under an older declared
+identity — exactly the `inconsistent-at-base` class. Earlier attempts had the
+same shape: A15/A17/A5/CBOM were regenerated at HEAD with the declared identity
+left behind (`5d0b41066`), and A16/A11 have frozen populations keyed on a
+different base. The backlog is therefore **one decision**, not a list of
+independent repairs.
+
+**Option A — re-base every record onto one identity.** Each record then claims
+to describe that commit, and whatever the earlier base was evidence for must be
+re-earned at the new identity.
+
+**Option B — verify at the declared base.** Change the harness to check each
+record at the commit it declares (`git show` at that base) and keep the records
+as they are.
+
+`forensics/tools/evidence_currency.py` makes both outcomes observable without
+choosing between them. At this HEAD it reports **7** current-at-base, **4**
+drifted-at-head, **29** inconsistent-at-base, **32** no-recorded-digests and
+**2** unverifiable (`--check` exit 1). The 29 inconsistent records include some
+created by this session's own early regenerations, so the item is not
+blame-free. Tracked as `EVIDENCE-REBASE-DECISION` in `docs/TODO-LEDGER.json`;
+the affected per-module sections above carry a cross-reference.

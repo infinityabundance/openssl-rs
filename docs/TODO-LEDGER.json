@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 114,
+    "total": 115,
     "DONE": 75,
     "IN_PROGRESS": 0,
-    "OPEN": 29,
+    "OPEN": 30,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -909,7 +909,7 @@
       "item": "Constant-time and runtime-ownership evidence is bound to monolithic digests, not the split artifact's execution identity",
       "status": "OPEN",
       "evidence": "The 13/13 constant-time matrix (evidence/release-0.0.65/CT-MATRIX.md) and the runtime witnesses are bound to default monolithic libcrypto/libssl digests; no constant-time or ownership evidence describes the split artifact's execution identity. Split functional results (SPLIT-L7.md, SPLIT-OWNERSHIP.md) do not substitute for CT evidence.",
-      "next": "Re-bind the CT matrix and the ownership witnesses to the split artifact digests, or record explicitly that they are not applicable to the split and why."
+      "next": "Re-bind the CT matrix and the ownership witnesses to the split artifact digests, or record explicitly that they are not applicable to the split and why. Consolidated under EVIDENCE-REBASE-DECISION (2026-12-06)."
     },
     {
       "id": "SPLIT-WITNESS-DIGEST-INDEPENDENCE",
@@ -941,7 +941,15 @@
       "item": "Classify frozen records by the identity they declare",
       "status": "OPEN",
       "evidence": "forensics/tools/evidence_currency.py at f8653346f (Python only, no Rust build); 74 records declare a base/source commit: current-at-base 7, drifted-at-head 4 (expected drift), inconsistent-at-base 29 (the defect class), no-recorded-digests 32, unverifiable 2, unresolvable-base 0; --negative-control PASS; --check exit 1. Classifies only: no record repaired, no test changed.",
-      "next": "undecided: verify records at their declared base commit, or rebase onto one identity; the tool keeps both outcomes separately observable"
+      "next": "undecided: verify records at their declared base commit, or rebase onto one identity; the tool keeps both outcomes separately observable. Consolidated under EVIDENCE-REBASE-DECISION (2026-12-06)."
+    },
+    {
+      "id": "EVIDENCE-REBASE-DECISION",
+      "area": "EVIDENCE",
+      "item": "The frozen-record backlog is one rebase decision, not a list of independent repairs",
+      "status": "OPEN",
+      "evidence": "Attempts on 2026-12-06 to clear the remaining 'mechanical' re-freeze steps showed the backlog cannot be cleared mechanically. Of the four generators attempted, three cannot be regenerated honestly at HEAD: evidence/a19 (BASE_COMMIT f45cacbd2), evidence/a22 (BASE_COMMIT 97bde6560 in forensics/tools/adversarial_qualification.py) and evidence/b8 (BASE_COMMIT 2ed2cd79f) write a hardcoded base commit while hashing their inputs from the current working tree, so regenerating at HEAD binds HEAD bytes under an older declared identity - the inconsistent-at-base class. Only evidence/a26 reproduced byte-identically with no change. Earlier the same shape blocked A15/A17/A5/CBOM (regenerated at HEAD with the declared identity left behind) and A16/A11 (frozen populations keyed on a different base). No record was changed by these attempts. Option A: re-base every record onto one identity, accepting that each record then claims to describe that commit and re-earning whatever the earlier base was evidence for. Option B: change the harness to verify each record at the commit it declares (using git show at that base), keeping the records as they are. forensics/tools/evidence_currency.py makes both outcomes observable and currently reports 7 current-at-base, 4 drifted-at-head, 29 inconsistent-at-base, 32 no-recorded-digests and 2 unverifiable (--check exit 1). The 29 inconsistent-at-base records include some created by this session's own early regenerations, which is why the item is not blame-free. See docs/RE-FREEZE-PLAN.md, 'Consolidation, 2026-12-06'.",
+      "next": "Choose option A (re-base every record onto one identity, re-earning the earlier base's evidence) or option B (verify each record at its declared base via git show); do not regenerate any record until the decision is made."
     }
   ]
 }
