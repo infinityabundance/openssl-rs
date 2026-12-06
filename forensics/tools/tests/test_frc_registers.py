@@ -4,7 +4,7 @@
 What is proved here, and what is not
 ------------------------------------
 * The committed registers validate, and the summary reproduces their declared
-  shape (15 frontier entries, 6 levels, 5 edges, 0 discharged, 15 tools, 1
+  shape (15 frontier entries, 6 levels, 5 edges, 0 discharged, 25 tools, 1
   admitted).
 * Every refusal code has a negative control that corrupts one field and observes
   that exact code, so no code is exercised only by a document.
@@ -227,10 +227,10 @@ class CommittedRegisters(unittest.TestCase):
         self.assertEqual(counts["edges_discharged"], 0)
         self.assertEqual(counts["edges_none"], 3)
         self.assertEqual(counts["edges_partial"], 2)
-        self.assertEqual(counts["tools"], 15)
+        self.assertEqual(counts["tools"], 25)
         self.assertEqual(counts["tools_admitted"], 1)
-        self.assertEqual(counts["tools_refused"], 14)
-        self.assertEqual(counts["tools_unverified"], 13)
+        self.assertEqual(counts["tools_refused"], 24)
+        self.assertEqual(counts["tools_unverified"], 23)
         self.assertEqual(counts["refusal_codes"], len(fr.REFUSALS))
 
     def test_hierarchy_edges_equal_the_etp_t3_record(self) -> None:
@@ -250,7 +250,7 @@ class CommittedRegisters(unittest.TestCase):
         refused = [tool["name"] for tool in tools["tools"]
                    if tool["admission"] == "REFUSED"]
         self.assertEqual(admitted, ["Kani"])
-        self.assertEqual(len(refused), 14)
+        self.assertEqual(len(refused), 24)
 
     def test_saw_question_is_recorded_as_unverified(self) -> None:
         tools = load(TOOLS_PATH)
