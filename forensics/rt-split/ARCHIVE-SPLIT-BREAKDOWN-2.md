@@ -1663,3 +1663,133 @@ Host `free -g` available 33–34 GiB at every admission. Running court
 `runtime::foreign` 2; `runtime::dir` 1; `runtime::secret` 1;
 `crypto_async`/`ct`/`srp`/`dh`/`ml_kem`/`provider` 1 each. `crypto_abi`'s recorded
 `evp_pkey_keygen` remainder (1) untouched.
+
+---
+
+## Re-derived blockers and shared-leaf batch (2026-12-06, HEAD `dd492ad3e` + this change)
+
+**A gated-compile error count is a source-coupling metric, not evidence of a working
+split artifact.** Candidate: `dd492ad3e` + this change. Gate: `court/rt-split-scratch-e/`
+refreshed from the working `src/`, the 71 crypto-only modules gated by
+`court/rt-split-gate.py`, the shared boundary modules and the new leaves **ungated**;
+inside the court:
+`RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo check --lib --manifest-path court/rt-split-scratch-e/Cargo.toml --message-format=short`.
+
+### Re-derived blocker table (today's tree, not the recorded reason)
+
+The recorded reasons were re-checked against the current source. Where a reason no
+longer holds it is corrected below rather than silently replaced.
+
+| cluster | n | recorded reason | re-derived on today's tree |
+|---|---:|---|---|
+| `packet` (`WPACKET_*`, `Wpacket`) | 15 | reaches gated runtime subtrees | **stale.** The non-test reach is `BufMem` (already `x509_leaf`), `BUF_MEM_grow`, and `quic_vlint`. `WPACKET_*` are `pub(crate) unsafe extern "C" fn` but **not** `#[no_mangle]`, so (A) was not used and no C export was fabricated. |
+| `runtime::obj` (`NID_*`) | 9 | `obj_table` has static tables | **holds.** `src/runtime/obj_table.rs` is generator-owned (`gen_nid_table.py`) and interleaves 1504 `NID_*` constants with `Asn1Object` static tables; no static-free slice is addressable without a generator change. |
+| `mac::hmac` | 5 | reaches `evp::digest`/`evp::mac` | **holds.** `HmacCtx` is concrete and embeds gated `evp` types; the module owns `static mut STATIC_MD`. The functions are `#[no_mangle]`, but (B) cannot satisfy `OwnedCtx<HmacCtx>` because its `FreeOnDrop` impl is on the gated type. |
+| `context` | 3 | registry/global | **partly stale.** `OSSL_LIB_CTX_*` are exported and (A)-declarable; `OsslDispatch`/`function_ptr_for`/`OSSL_DISPATCH_END` in `src/context/dispatch.rs` have no non-test state (its only `static` is inside `mod tests`), so (C) is available. Not implemented in this batch. |
+| `runtime::dso_shared` | 3 | not `extern "C"` | **holds.** The module owns `static LIBCRYPTO_HANDLE`/`_STATE`/`BRIDGE_LAYOUT` and reaches gated `runtime::conf`/`runtime::err`; its functions are Rust fns, so (A) is unavailable. |
+| `store` | 2 | by-value types / stateful | **holds.** `OsslStoreCtx`/`OsslStoreInfo` are concrete structs in gated `store_lib`; the exported functions would need the (B) handle-wrapper pattern. The `OSSL_STORE_INFO_*` constants are pure and (C)-clearable. |
+| `params` | 2 | — | **split.** `params::END` is pure and was cleared (D); `params::build::OSSL_PARAM_BLD_*` operate on a concrete stateful `OSSL_PARAM_BLD`, so the handle-wrapper pattern remains. |
+| `runtime::thread` | 2 | definitions take gated `CryptoRwlock` | **stale.** `CryptoRwlock` is already the opaque `[u8; 0]` handle; (B) moved it to `thread_leaf`, (A) declared the exported `CRYPTO_THREAD_*` functions. |
+| `runtime::foreign` | 2 | `FreeOnDrop` impls name gated types | **partly stale.** `OwnedCtx<T>` is pure (C). Its EVP `FreeOnDrop` impls had to be repointed to `evp_leaf` types + `crypto_abi` releases; the HMAC impl stays gated. |
+| singleton `ml_kem` | 1 | — | **stale.** `ML_KEM_SHARED_SECRET_BYTES` is a pure `usize` constant; cleared (C). |
+| singleton `runtime::dir` | 1 | — | **holds.** `OpenSslDirCtx` is a concrete struct in gated `runtime::dir`; handle-wrapper needed. |
+| singleton `runtime::secret` | 1 | — | **holds.** `SecretBuf` calls gated `runtime::alloc::try_zeroed` and `runtime::mem::cleanse`. |
+| singleton `crypto_async` | 1 | — | **holds.** `AsyncWaitCtx`/`OsslAsyncFd` are concrete in gated `src/async/async_wait.rs`; handle-wrapper needed. |
+| singleton `ct` | 1 | — | **holds.** `CtlogStore` is concrete in gated `src/ct/ct_log.rs`; handle-wrapper needed. |
+| singleton `provider` | 1 | — | **holds.** `tls_group_tls_name` reads `static PARAM_GROUP_LIST`/`GROUP_LIST` in `src/provider/capabilities.rs`. |
+| singleton `dh` | 1 | — | **holds.** `dh::Dh` is a concrete stateful type. |
+| singleton `srp` | 1 | — | **holds.** `SRP_*` are exported but operate on the module's default-group state. |
+
+**Count correction.** The earlier table said "six singletons | 1 each" (49 sites), but the
+residual is 51. There are **eight** singleton clusters: `dir`, `secret`, `crypto_async`,
+`ct`, `ml_kem`, `provider`, `dh`, `srp`. The earlier "six" is corrected here; it is not
+a seventh cluster that disappeared.
+
+### Implemented (21 cleared)
+
+| cluster | n | technique | what moved |
+|---|---:|---|---|
+| `packet` | 15 | **(C)** | `src/packet.rs` → `src/packet_leaf.rs` (no non-test state; `thread_local` is `#[cfg(test)]`). `src/packet.rs` is a gated re-export. `ssl` imports `crate::packet_leaf::*`. |
+| `quic_vlint` dependency | — | **(C)** | `src/quic_vlint.rs` → `src/quic_vlint_leaf.rs` (pure constants + arithmetic). Gated alias retained so the 71-module gate is unchanged; `packet_leaf` selects the canonical crypto path in the default build and the leaf under `ossl_rs_artifact_ssl`. |
+| `BUF_MEM_grow` dependency | — | **(A)** | Declared in `crypto_abi` (the definition is `#[no_mangle]` in gated `runtime::buffer`); declaration- and definition-side coercions added. |
+| `runtime::thread` | 2 | **(B)+(A)** | `CryptoRwlock` (`[u8; 0]`) moved to `src/thread_leaf.rs`; five `CRYPTO_THREAD_*` functions declared in `crypto_abi`. `ssl_lib`/`ssl_sess` repointed. |
+| `runtime::foreign` | 2 | **(C)/(D)** | `src/runtime/foreign.rs` → `src/foreign_leaf.rs`; the stale crypto-side stub was deleted. EVP `FreeOnDrop` impls repointed to `evp_leaf` + `crypto_abi`; HMAC impl gated `#[cfg(not(ossl_rs_artifact_ssl))]`. |
+| `ml_kem` singleton | 1 | **(C)** | `ML_KEM_SHARED_SECRET_BYTES` → `src/ml_kem_leaf.rs`; `ml_kem` re-exports it. |
+| `params::END` | 1 | **(C)/(D)** | `OSSL_PARAM_END` moved beside `OsslParam` in `evp_leaf`; `params::END` aliases it. |
+
+No `#[allow(...)]` added; no shared module gated; no static moved into a leaf; no
+Rust-ABI helper turned into a fabricated C export; no `void *` erasure.
+
+### Gated measurement (before → after)
+
+| quantity | before | after |
+|---|---:|---:|
+| raw whole-check | 667 | **646** |
+| `E0433` | 635 | **619** |
+| `E0432` | 32 | **27** |
+| `src/apps` | 615 | 615 |
+| `src/ssl` | 51 | **30** |
+| shared-internal (`crypto_abi`) | 1 | 1 |
+| **libssl residual** | **52** | **31** (−21) |
+
+No new error codes (still only `E0432`/`E0433`). Per-cluster: `packet` −15,
+`runtime::thread` −2, `runtime::foreign` −2, `ml_kem` −1, `params::END` −1. The `1`
+shared-internal site is the recorded `crypto_abi` `evp_pkey_keygen` remainder, untouched.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+- `ssl → STATEFUL`: **67 → 61** (−6)
+- `ssl → STATELESS`: 569 → **547**
+- `ssl` total (old metric): 636 → **608**
+- `ssl → UNRESOLVED`: 0
+
+### Checks
+
+- `abi_signature_manifest.py --check`: exit 0, `agree=320 disagree=0 unresolved=10`
+  (was 314; +6 for `BUF_MEM_grow` and the five `CRYPTO_THREAD_*` declarations).
+  `disagree` stayed 0.
+- `internal_export_check.py --static-only`: exit 0 (`6538 exported definitions, 246
+  non-authority, 7 declared internal, 267 crypto_abi foreign declarations`).
+- `docs_consistency.py`: exit 0 (the 5 declared kernel non-passes remain non-passes).
+- `generated_obj_table_check.py`: exit 0 (`obj_table.rs` byte-identical; untouched).
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 errors/warnings.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+
+### Memory / OOM record (§6.1, §24)
+
+Host `free -g` available 33–34 GiB at every admission. Running court
+`openssl-rs-court` cap `10737418240` B (10 GiB), `--memory-swap` equal;
+`OPENSSL_RS_COURT_DATA=16 GiB` per exec; one heavy command at a time;
+`CARGO_BUILD_JOBS=4`, `--test-threads=4`. Court `memory.events`: `oom=0 oom_kill=0`;
+`memory.peak` 4.51 GiB. No `RLIMIT_DATA` abort (the gated check's exit 101 is the
+expected resolution failure).
+
+### Files changed
+
+- New leaves: `src/packet_leaf.rs`, `src/quic_vlint_leaf.rs`, `src/thread_leaf.rs`,
+  `src/foreign_leaf.rs`, `src/ml_kem_leaf.rs`.
+- `src/packet.rs`, `src/quic_vlint.rs` — gated re-exports of the moved code.
+- `src/runtime/foreign.rs` — deleted (its only users were repointed; the old re-export
+  became unused).
+- `src/runtime/thread.rs` — re-exports `CryptoRwlock` from `thread_leaf`.
+- `src/runtime/mod.rs`, `src/lib.rs` — module declarations.
+- `src/crypto_abi.rs` — `BUF_MEM_grow` + `CRYPTO_THREAD_*` declarations and coercions.
+- `src/evp_leaf.rs` — `OSSL_PARAM_END` beside `OsslParam`.
+- `src/foreign_leaf.rs` — EVP `FreeOnDrop` impls repointed to leaves; HMAC impl gated.
+- `src/params/mod.rs`, `src/ml_kem/mod.rs` — re-export the moved constants.
+- `src/ssl/{ssl_lib,ssl_sess,ssl_t1_lib,ssl_tls13_enc}.rs`,
+  `src/ssl/statem/{statem_clnt,statem_srvr,extensions_clnt,extensions_srvr}.rs` — repointed.
+- `forensics/rt-split/SPLIT-OWNER-{DEPS,CLASS}.tsv` — regenerated.
+
+### Residual (not done here)
+
+`src/ssl` 30: `runtime::obj` 9; `mac::hmac` 5; `context` 3; `runtime::dso_shared` 3;
+`store` 2; `params::build` 1; `runtime::secret` 1; `crypto_async` 1; `ct` 1;
+`provider` 1; `runtime::dir` 1; `dh` 1; `srp` 1. Plus the `crypto_abi`
+`evp_pkey_keygen` remainder (1). Each remaining item names its current blocker in the
+re-derived table above; none is claimed discharged.

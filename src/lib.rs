@@ -257,6 +257,19 @@ pub(crate) mod time_leaf;
 // both artifacts can compile it. `runtime::member_slot` re-exports it for the
 // existing crypto-tree paths. See `src/member_slot.rs`.
 pub(crate) mod member_slot;
+// Shared leaves created by the `ssl` residual work. Each holds only pure data or
+// a `[u8; 0]` handle and reaches no gated module, so both artifacts compile it;
+// the gated crypto-side modules re-export the items for existing paths.
+// `foreign_leaf`: the `OwnedCtx<T: FreeOnDrop>` foreign-object owner.
+pub(crate) mod foreign_leaf;
+// `thread_leaf`: the opaque `CRYPTO_RWLOCK *` handle.
+pub(crate) mod thread_leaf;
+// `quic_vlint_leaf`: the pure QUIC varint codec `packet_leaf` reaches.
+pub(crate) mod quic_vlint_leaf;
+// `packet_leaf`: the write-side `WPACKET_*` builder.
+pub(crate) mod packet_leaf;
+// `ml_kem_leaf`: the pure ML-KEM output-size constants.
+pub(crate) mod ml_kem_leaf;
 // Phase 8's `crypto/ml_kem/` (FIPS 203): the single translation unit the six keymgmt and KEM rows
 // are built on. The module is new here; no provider row is published by it yet, so it is
 // `pub(crate)` like `crypto/slh_dsa/` was, and reached only by its own tests.

@@ -147,14 +147,9 @@ pub(crate) fn construct(
     }
 }
 
-/// `OSSL_PARAM_END` — the all-zero terminating entry.
-pub(crate) const END: OsslParam = OsslParam {
-    key: ptr::null(),
-    data_type: 0,
-    data: ptr::null_mut(),
-    data_size: 0,
-    return_size: 0,
-};
+/// `OSSL_PARAM_END` — the all-zero terminating entry. The value lives beside
+/// `OsslParam` in the shared leaf; this keeps the `params::END` path stable.
+pub(crate) use crate::evp_leaf::OSSL_PARAM_END as END;
 
 /// `strcmp` over two NUL-terminated strings, without libc.
 ///

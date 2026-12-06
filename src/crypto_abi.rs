@@ -136,6 +136,14 @@ extern "C" {
     /// call.
     pub(crate) fn CRYPTO_free(ptr: *mut c_void, file: *const c_char, line: c_int);
 
+    /// `BUF_MEM *BUF_MEM_grow(BUF_MEM *str, size_t len)` — returns `len` on
+    /// success and 0 on failure.
+    ///
+    /// # Safety
+    /// `m` must be NULL or a live `BUF_MEM` whose `data`/`max` describe its
+    /// allocation; growth reallocates that block.
+    pub(crate) fn BUF_MEM_grow(m: *mut crate::x509_leaf::BufMem, len: usize) -> usize;
+
     /// `void CRYPTO_clear_free(void *ptr, size_t num, const char *file, int line)`
     ///
     /// # Safety
@@ -303,6 +311,68 @@ const _: unsafe extern "C" fn(*mut c_void, usize, usize, *const c_char, c_int) -
 const _: unsafe extern "C" fn(*mut c_void, *const c_char, c_int) = CRYPTO_free;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, *const c_char, c_int) = crate::runtime::mem::CRYPTO_free;
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::BufMem, usize) -> usize = BUF_MEM_grow;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::x509_leaf::BufMem, usize) -> usize =
+    crate::runtime::buffer::BUF_MEM_grow;
+
+// --- Thread lock ABI --------------------------------------------------------
+//
+// The `CRYPTO_RWLOCK *` handle is opaque and shared (`thread_leaf`); the
+// functions are exported by the gated `runtime::thread`, so the `ssl` side names
+// these declarations instead of the crypto-only module.
+unsafe extern "C" {
+    /// `CRYPTO_RWLOCK *CRYPTO_THREAD_lock_new(void)`.
+    pub(crate) safe fn CRYPTO_THREAD_lock_new() -> *mut crate::thread_leaf::CryptoRwlock;
+
+    /// `int CRYPTO_THREAD_read_lock(CRYPTO_RWLOCK *lock)`.
+    ///
+    /// # Safety
+    /// `lock` must be a live lock from `CRYPTO_THREAD_lock_new`.
+    pub(crate) fn CRYPTO_THREAD_read_lock(lock: *mut crate::thread_leaf::CryptoRwlock) -> c_int;
+
+    /// `int CRYPTO_THREAD_write_lock(CRYPTO_RWLOCK *lock)`.
+    ///
+    /// # Safety
+    /// `lock` must be a live lock from `CRYPTO_THREAD_lock_new`.
+    pub(crate) fn CRYPTO_THREAD_write_lock(lock: *mut crate::thread_leaf::CryptoRwlock) -> c_int;
+
+    /// `int CRYPTO_THREAD_unlock(CRYPTO_RWLOCK *lock)`.
+    ///
+    /// # Safety
+    /// `lock` must be a live lock currently held by this thread.
+    pub(crate) fn CRYPTO_THREAD_unlock(lock: *mut crate::thread_leaf::CryptoRwlock) -> c_int;
+
+    /// `void CRYPTO_THREAD_lock_free(CRYPTO_RWLOCK *lock)`.
+    ///
+    /// # Safety
+    /// `lock` must be NULL or a live lock not held by any thread and not used
+    /// again.
+    pub(crate) fn CRYPTO_THREAD_lock_free(lock: *mut crate::thread_leaf::CryptoRwlock);
+}
+const _: extern "C" fn() -> *mut crate::thread_leaf::CryptoRwlock = CRYPTO_THREAD_lock_new;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: extern "C" fn() -> *mut crate::thread_leaf::CryptoRwlock =
+    crate::runtime::thread::CRYPTO_THREAD_lock_new;
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) -> c_int =
+    CRYPTO_THREAD_read_lock;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) -> c_int =
+    crate::runtime::thread::CRYPTO_THREAD_read_lock;
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) -> c_int =
+    CRYPTO_THREAD_write_lock;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) -> c_int =
+    crate::runtime::thread::CRYPTO_THREAD_write_lock;
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) -> c_int =
+    CRYPTO_THREAD_unlock;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) -> c_int =
+    crate::runtime::thread::CRYPTO_THREAD_unlock;
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) = CRYPTO_THREAD_lock_free;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::thread_leaf::CryptoRwlock) =
+    crate::runtime::thread::CRYPTO_THREAD_lock_free;
 const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) = CRYPTO_clear_free;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize, *const c_char, c_int) =

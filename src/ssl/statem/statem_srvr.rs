@@ -64,11 +64,11 @@ use core::ffi::{c_int, c_uint};
 use core::ptr;
 use core::sync::atomic::Ordering;
 
+use crate::foreign_leaf::OwnedCtx;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
 use crate::owned_leaf::OwnedCStr;
-use crate::packet::Wpacket;
-use crate::runtime::foreign::OwnedCtx;
+use crate::packet_leaf::Wpacket;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_lib::Ssl;
 use crate::ssl::statem::statem::{ossl_statem_fatal, ossl_statem_in_error};
@@ -2712,7 +2712,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
 /// `pkt` must be live.
 unsafe fn wpacket_put_slice(pkt: *mut Wpacket, bytes: &[u8]) -> c_int {
     // SAFETY: `pkt` is live per the contract; `bytes` is readable for `bytes.len()`.
-    unsafe { crate::packet::WPACKET_memcpy(pkt, bytes.as_ptr().cast(), bytes.len()) }
+    unsafe { crate::packet_leaf::WPACKET_memcpy(pkt, bytes.as_ptr().cast(), bytes.len()) }
 }
 
 /// Upper bound of the fixed ServerHello prelude: `legacy_version(2) || random(32) ||
@@ -2813,15 +2813,15 @@ pub(crate) unsafe fn write_server_hello(s: *mut Ssl) -> c_int {
     let mut msglen: usize = 0;
     // SAFETY: `pkt`/`buf` are live locals; the buffer outlives the packet.
     unsafe {
-        if crate::packet::WPACKET_init_static_len(&mut pkt, buf, 4096, 0) == 0 {
+        if crate::packet_leaf::WPACKET_init_static_len(&mut pkt, buf, 4096, 0) == 0 {
             return 0;
         }
         if ssl3_set_handshake_header(&mut pkt, SSL3_MT_SERVER_HELLO) == 0
             || tls_construct_server_hello(s, &mut pkt) == 0
             || tls_close_construct_packet(&mut pkt, &mut msglen) == 0
-            || crate::packet::WPACKET_finish(&mut pkt) == 0
+            || crate::packet_leaf::WPACKET_finish(&mut pkt) == 0
         {
-            crate::packet::WPACKET_cleanup(&mut pkt);
+            crate::packet_leaf::WPACKET_cleanup(&mut pkt);
             return 0;
         }
         let r =
@@ -6096,13 +6096,18 @@ mod server_hello_body_tests {
             (*s).tmp_session_id_len = crate::ssl::ssl_lib::SSL_MAX_SSL_SESSION_ID_LENGTH + 1;
 
             let mut buf = [0u8; 128];
-            let mut pkt: crate::packet::Wpacket = core::mem::zeroed();
+            let mut pkt: crate::packet_leaf::Wpacket = core::mem::zeroed();
             assert_eq!(
-                crate::packet::WPACKET_init_static_len(&mut pkt, buf.as_mut_ptr(), buf.len(), 0),
+                crate::packet_leaf::WPACKET_init_static_len(
+                    &mut pkt,
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                    0
+                ),
                 1
             );
             assert_eq!(tls_construct_server_hello(s, &mut pkt), 0);
-            crate::packet::WPACKET_cleanup(&mut pkt);
+            crate::packet_leaf::WPACKET_cleanup(&mut pkt);
             crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
         }
     }

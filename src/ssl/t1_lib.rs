@@ -1094,7 +1094,7 @@ const _: () = {
             assert!(row.server_share_len == h.classical_pub_len + h.mlkem_ctext_len);
             assert!(
                 row.shared_len
-                    == h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES
+                    == h.classical_secret_len + crate::ml_kem_leaf::ML_KEM_SHARED_SECRET_BYTES
             );
             match row.group_id {
                 OSSL_TLS_GROUP_ID_X25519MLKEM768 => assert!(h.ml_kem_first),
@@ -1129,7 +1129,7 @@ mod tls13_group_geometry {
             );
             assert_eq!(
                 row.shared_len,
-                h.classical_secret_len + crate::ml_kem::ML_KEM_SHARED_SECRET_BYTES,
+                h.classical_secret_len + crate::ml_kem_leaf::ML_KEM_SHARED_SECRET_BYTES,
                 "shared = classical secret || ML-KEM secret"
             );
 

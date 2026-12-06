@@ -58,13 +58,13 @@ use crate::crypto_abi::RAND_bytes;
 use crate::crypto_abi::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value};
 use crate::err_reasons::SSL_R_CERTIFICATE_VERIFY_FAILED;
+use crate::foreign_leaf::OwnedCtx;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::packet::{
+use crate::packet_leaf::{
     WPACKET_close, WPACKET_get_length, WPACKET_put_bytes_u16, WPACKET_put_bytes_u8,
     WPACKET_start_sub_packet_len__, Wpacket,
 };
-use crate::runtime::foreign::OwnedCtx;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_ciph_table::SslCipher;
 use crate::ssl::ssl_lib::{SSL_get_ciphers, Ssl};
@@ -858,7 +858,7 @@ unsafe fn ssl_cipher_list_to_bytes(
         let (min_tls, max_tls, id) = unsafe { ((*c).min_tls, (*c).max_tls, (*c).id) };
         // `ssl3_put_cipher_by_char` writes the 16-bit wire id (`ssl/s3_lib.c`).
         // SAFETY: `pkt` is live.
-        if unsafe { crate::packet::WPACKET_put_bytes_u16(pkt, id as u16) } == 0 {
+        if unsafe { crate::packet_leaf::WPACKET_put_bytes_u16(pkt, id as u16) } == 0 {
             return 0;
         }
         if maxverok == 0 {
@@ -927,7 +927,7 @@ pub(crate) unsafe fn tls_construct_client_hello(s: *mut Ssl, pkt: *mut Wpacket) 
     // SAFETY: `pkt` is live.
     unsafe {
         if WPACKET_put_bytes_u16(pkt, (*s).client_version as u16) == 0
-            || crate::packet::WPACKET_memcpy(
+            || crate::packet_leaf::WPACKET_memcpy(
                 pkt,
                 (*s).client_random.as_ptr().cast(),
                 SSL3_RANDOM_SIZE,
@@ -989,7 +989,8 @@ pub(crate) unsafe fn tls_construct_client_hello(s: *mut Ssl, pkt: *mut Wpacket) 
     unsafe {
         if WPACKET_start_sub_packet_len__(pkt, 1) == 0
             || (sess_id_len != 0
-                && crate::packet::WPACKET_memcpy(pkt, sess_id.as_ptr().cast(), sess_id_len) == 0)
+                && crate::packet_leaf::WPACKET_memcpy(pkt, sess_id.as_ptr().cast(), sess_id_len)
+                    == 0)
             || WPACKET_close(pkt) == 0
         {
             return 0;
@@ -1054,15 +1055,15 @@ pub(crate) unsafe fn write_client_hello(s: *mut Ssl) -> c_int {
 
     // SAFETY: `pkt`/`buf` are live locals; the buffer outlives the packet.
     unsafe {
-        if crate::packet::WPACKET_init_static_len(&mut pkt, buf, 4096, 0) == 0 {
+        if crate::packet_leaf::WPACKET_init_static_len(&mut pkt, buf, 4096, 0) == 0 {
             return 0;
         }
         if ssl3_set_handshake_header(&mut pkt, SSL3_MT_CLIENT_HELLO) == 0
             || tls_construct_client_hello(s, &mut pkt) == 0
             || tls_close_construct_packet(&mut pkt, &mut msglen) == 0
-            || crate::packet::WPACKET_finish(&mut pkt) == 0
+            || crate::packet_leaf::WPACKET_finish(&mut pkt) == 0
         {
-            crate::packet::WPACKET_cleanup(&mut pkt);
+            crate::packet_leaf::WPACKET_cleanup(&mut pkt);
             return 0;
         }
         let r =

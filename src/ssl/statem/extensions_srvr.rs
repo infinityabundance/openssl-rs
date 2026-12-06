@@ -36,7 +36,7 @@ use core::ptr;
 
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::packet::{WPACKET_memcpy, Wpacket};
+use crate::packet_leaf::{WPACKET_memcpy, Wpacket};
 use crate::ssl::ssl_lib::Ssl;
 use crate::ssl::statem::statem_srvr::BytesWriter;
 #[cfg(test)]
@@ -246,7 +246,7 @@ mod tests {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::packet::{WPACKET_cleanup, WPACKET_get_total_written, WPACKET_init_static_len};
+    use crate::packet_leaf::{WPACKET_cleanup, WPACKET_get_total_written, WPACKET_init_static_len};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new, TLS1_3_VERSION};
 

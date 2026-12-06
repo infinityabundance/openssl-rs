@@ -93,12 +93,12 @@ impl<T: FreeOnDrop> Drop for OwnedCtx<T> {
 // SAFETY: release holds: `free_on_drop` runs `EVP_MD_CTX_free`, the `*_free` matching
 // `EVP_MD_CTX_new`, exactly once on a live `EVP_MD_CTX` this frame owns; it is the
 // object's single release. No zero-validity claim: the handle wraps a constructor answer.
-unsafe impl FreeOnDrop for crate::evp::digest::EvpMdCtx {
+unsafe impl FreeOnDrop for crate::evp_leaf::EvpMdCtx {
     /// # Safety
     /// `ptr` is a live `EVP_MD_CTX` this frame owns and has not released.
     unsafe fn free_on_drop(ptr: *mut Self) {
         // SAFETY: `ptr` is live per the contract and `EVP_MD_CTX_free` is its release.
-        unsafe { crate::evp::digest::EVP_MD_CTX_free(ptr) }
+        unsafe { crate::crypto_abi::EVP_MD_CTX_free(ptr) }
     }
 }
 
@@ -106,12 +106,12 @@ unsafe impl FreeOnDrop for crate::evp::digest::EvpMdCtx {
 // SAFETY: release holds: `free_on_drop` runs `EVP_CIPHER_CTX_free`, the `*_free` matching
 // `EVP_CIPHER_CTX_new`, exactly once on a live `EVP_CIPHER_CTX` this frame owns; it is the
 // object's single release. No zero-validity claim: the handle wraps a constructor answer.
-unsafe impl FreeOnDrop for crate::evp::cipher_ctx::EvpCipherCtx {
+unsafe impl FreeOnDrop for crate::evp_leaf::EvpCipherCtx {
     /// # Safety
     /// `ptr` is a live `EVP_CIPHER_CTX` this frame owns and has not released.
     unsafe fn free_on_drop(ptr: *mut Self) {
         // SAFETY: `ptr` is live per the contract and `EVP_CIPHER_CTX_free` is its release.
-        unsafe { crate::evp::cipher_ctx::EVP_CIPHER_CTX_free(ptr) }
+        unsafe { crate::crypto_abi::EVP_CIPHER_CTX_free(ptr) }
     }
 }
 
@@ -119,12 +119,12 @@ unsafe impl FreeOnDrop for crate::evp::cipher_ctx::EvpCipherCtx {
 // SAFETY: release holds: `free_on_drop` runs `EVP_PKEY_free`, the `*_free` matching
 // `EVP_PKEY_new`, exactly once on a live `EVP_PKEY` this frame owns; it is the object's
 // single release. No zero-validity claim: the handle wraps a constructor answer.
-unsafe impl FreeOnDrop for crate::evp::pkey::EvpPkey {
+unsafe impl FreeOnDrop for crate::evp_leaf::EvpPkey {
     /// # Safety
     /// `ptr` is a live `EVP_PKEY` this frame owns and has not released.
     unsafe fn free_on_drop(ptr: *mut Self) {
         // SAFETY: `ptr` is live per the contract and `EVP_PKEY_free` is its release.
-        unsafe { crate::evp::pkey::EVP_PKEY_free(ptr) }
+        unsafe { crate::crypto_abi::EVP_PKEY_free(ptr) }
     }
 }
 
@@ -149,6 +149,9 @@ unsafe impl FreeOnDrop for crate::ssl::ssl_lib::SslSession {
 // SAFETY: release holds: `free_on_drop` runs `HMAC_CTX_free`, the `*_free` matching the
 // `HMAC_CTX` constructor, exactly once on a live context this frame owns; it is the
 // object's single release. No zero-validity claim: the handle wraps a constructor answer.
+// RT-SPLIT: `HmacCtx` is part of the gated `mac` tree; the SSL artifact must
+// not carry its release, and the `ssl` HMAC use is still blocked on that tree.
+#[cfg(not(ossl_rs_artifact_ssl))]
 unsafe impl FreeOnDrop for crate::mac::hmac::HmacCtx {
     /// # Safety
     /// `ptr` is a live `HMAC_CTX` this frame owns and has not released.

@@ -1051,6 +1051,15 @@ pub struct OsslParam {
 // entry point that writes a descriptor's `data` does so through a caller-supplied pointer.
 unsafe impl Sync for OsslParam {}
 
+/// `OSSL_PARAM_END` — the all-zero terminating entry.
+pub(crate) const OSSL_PARAM_END: OsslParam = OsslParam {
+    key: core::ptr::null(),
+    data_type: 0,
+    data: core::ptr::null_mut(),
+    data_size: 0,
+    return_size: 0,
+};
+
 /// `ENGINE_GEN_INT_FUNC_PTR` — `int (*)(ENGINE *)`.
 pub type EngineGenIntFuncPtr = unsafe extern "C" fn(*mut Engine) -> c_int;
 /// `ENGINE_CTRL_FUNC_PTR` — `int (*)(ENGINE *, int, long, void *, void (*)(void))`.

@@ -37,7 +37,7 @@ use core::ptr;
 
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::packet::{WPACKET_memcpy, Wpacket};
+use crate::packet_leaf::{WPACKET_memcpy, Wpacket};
 use crate::ssl::ssl_lib::{Ssl, TLS1_3_VERSION, TLSEXT_STATUSTYPE_OCSP};
 use crate::ssl::statem::statem_lib::ssl_get_min_max_version;
 use crate::ssl::statem::statem_srvr::BytesWriter;
@@ -487,7 +487,7 @@ mod tests {
         unsafe {
             let mut pkt: Wpacket = core::mem::zeroed();
             assert!(
-                crate::packet::WPACKET_init_static_len(
+                crate::packet_leaf::WPACKET_init_static_len(
                     &mut pkt,
                     storage.as_mut_ptr(),
                     storage.len(),
@@ -496,9 +496,9 @@ mod tests {
             );
             assert!(tls_construct_extensions(s, &mut pkt) != 0);
             let mut written = 0usize;
-            assert!(crate::packet::WPACKET_get_total_written(&mut pkt, &mut written) != 0);
+            assert!(crate::packet_leaf::WPACKET_get_total_written(&mut pkt, &mut written) != 0);
             let out = storage[..written].to_vec();
-            crate::packet::WPACKET_cleanup(&mut pkt);
+            crate::packet_leaf::WPACKET_cleanup(&mut pkt);
             out
         }
     }

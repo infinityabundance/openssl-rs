@@ -61,6 +61,7 @@ use crate::crypto_abi::{
     BIO_push, BIO_up_ref,
 };
 use crate::crypto_abi::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
+use crate::crypto_abi::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
@@ -114,10 +115,9 @@ use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
 use crate::owned_leaf::OwnedCStr;
-use crate::packet::Packet;
+use crate::packet_leaf::Packet;
 use crate::refcount::{down_ref, up_ref, DownRef};
 use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
-use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 use crate::ssl::crypto_abi::{
     CRYPTO_calloc, CRYPTO_free, CRYPTO_malloc, CRYPTO_memdup, CRYPTO_realloc, CRYPTO_realloc_array,
     CRYPTO_strdup, CRYPTO_zalloc,
@@ -141,6 +141,7 @@ use crate::ssl::statem::statem::{
     ossl_statem_set_in_init, SSL_in_before, SSL_in_init, SSL_is_init_finished,
 };
 use crate::ssl::t1_lib::{ssl_cipher_disabled, ssl_set_client_disabled, SigalgsSlot};
+use crate::thread_leaf::CryptoRwlock;
 use crate::x509_leaf::X509Name;
 use crate::x509_leaf::X509Store;
 use crate::x509_leaf::X509VerifyParam;

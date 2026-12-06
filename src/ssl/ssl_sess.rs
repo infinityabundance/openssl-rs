@@ -131,6 +131,7 @@ use crate::crypto_abi::EVP_PKEY_up_ref;
 use crate::crypto_abi::OSSL_STACK_OF_X509_free;
 use crate::crypto_abi::X509_free;
 use crate::crypto_abi::X509_up_ref;
+use crate::crypto_abi::{CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
 use crate::crypto_abi::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
 use crate::crypto_abi::{
@@ -143,9 +144,6 @@ use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedCStr;
 use crate::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::thread::{
-    CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
-};
 use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::ssl::ssl_asn1::{d2i_SSL_SESSION, i2d_SSL_SESSION};
 use crate::ssl::ssl_init::OPENSSL_init_ssl;

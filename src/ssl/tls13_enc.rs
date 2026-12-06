@@ -1648,7 +1648,7 @@ pub(crate) unsafe fn tls13_generate_key_share(
     // raw-curve (`X25519`/`X448`) rows and the KEM hybrids take no group parameter.
     // `tls1_group_id2kex` is the authority's own table, so the curve name cannot drift from the
     // TLS1.2 ECDHE path.
-    let mut params = [crate::params::END; 2];
+    let mut params = [crate::evp_leaf::OSSL_PARAM_END; 2];
     if info.hybrid.is_none() {
         let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)?;
         if alg != info.keygen_alg {
@@ -3647,7 +3647,7 @@ mod tls13_ecdhe_exchange {
 
                 let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)
                     .expect("provider key-management row");
-                let mut params = [crate::params::END; 2];
+                let mut params = [crate::evp_leaf::OSSL_PARAM_END; 2];
                 if alg == c"EC" {
                     // SAFETY: a static NUL-terminated group name and a two-entry array.
                     params[0] = crate::params::OSSL_PARAM_construct_utf8_string(

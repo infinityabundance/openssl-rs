@@ -55,9 +55,9 @@ pub mod err;
 #[cfg(not(ossl_rs_artifact_ssl))]
 pub mod err_state;
 pub mod ex_data;
-// Ownership of a foreign `*_new` object the caller's own `*_free` releases. Shared by
-// the two `ssl/statem` modules; distinct from `bio::owned::OwnedCtx` (allocator seam).
-pub(crate) mod foreign;
+// Ownership of a foreign `*_new` object the caller's own `*_free` releases now
+// lives in the shared `foreign_leaf`; the two `ssl/statem` modules import it
+// directly, so the crypto-side `runtime::foreign` path no longer has a user.
 pub mod getenv;
 pub mod init;
 pub mod lhash;
