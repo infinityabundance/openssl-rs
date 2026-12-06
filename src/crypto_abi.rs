@@ -329,6 +329,45 @@ const _: unsafe extern "C" fn(*mut c_void, usize) = OPENSSL_cleanse;
 #[cfg(not(ossl_rs_artifact_ssl))]
 const _: unsafe extern "C" fn(*mut c_void, usize) = crate::runtime::mem::OPENSSL_cleanse;
 
+// The ex-data accessors the SSL artifact calls. Their definitions live in
+// `runtime::ex_data`, so the definition side is coerced there and gated out of
+// the SSL artifact, which resolves the symbol from the crypto artifact. The
+// object type (`CryptoExData`) is the shared leaf's, so the coercion compares
+// against the same pointee type the definition uses.
+unsafe extern "C" {
+    /// `void *CRYPTO_get_ex_data(const CRYPTO_EX_DATA *ad, int idx)`
+    ///
+    /// # Safety
+    /// `ad` must be NULL or point to a `CRYPTO_EX_DATA` that was zeroed or
+    /// initialised by this interface; `idx` is a class index obtained from
+    /// `CRYPTO_get_ex_new_index`.
+    pub(crate) fn CRYPTO_get_ex_data(
+        ad: *const crate::evp_leaf::CryptoExData,
+        idx: c_int,
+    ) -> *mut c_void;
+
+    /// `int CRYPTO_set_ex_data(CRYPTO_EX_DATA *ad, int idx, void *val)`
+    ///
+    /// # Safety
+    /// `ad` must be NULL or point to a writable, properly aligned `CRYPTO_EX_DATA`
+    /// that is zeroed or was initialised by this interface.
+    pub(crate) fn CRYPTO_set_ex_data(
+        ad: *mut crate::evp_leaf::CryptoExData,
+        idx: c_int,
+        val: *mut c_void,
+    ) -> c_int;
+}
+const _: unsafe extern "C" fn(*const crate::evp_leaf::CryptoExData, c_int) -> *mut c_void =
+    CRYPTO_get_ex_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*const crate::evp_leaf::CryptoExData, c_int) -> *mut c_void =
+    crate::runtime::ex_data::CRYPTO_get_ex_data;
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::CryptoExData, c_int, *mut c_void) -> c_int =
+    CRYPTO_set_ex_data;
+#[cfg(not(ossl_rs_artifact_ssl))]
+const _: unsafe extern "C" fn(*mut crate::evp_leaf::CryptoExData, c_int, *mut c_void) -> c_int =
+    crate::runtime::ex_data::CRYPTO_set_ex_data;
+
 // The secure-heap entries the owner types reach. Their definitions live in
 // `runtime::secure`, so the definition side is coerced there and gated out of
 // the SSL artifact, which resolves the symbol from the crypto artifact.

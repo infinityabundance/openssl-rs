@@ -34,15 +34,7 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
-use crate::crypto_abi::{
-    BIO_callback_ctrl, BIO_clear_flags, BIO_copy_next_retry, BIO_ctrl, BIO_f_buffer, BIO_find_type,
-    BIO_get_data, BIO_get_init, BIO_get_retry_reason, BIO_get_shutdown, BIO_method_type, BIO_next,
-    BIO_push, BIO_s_connect, BIO_set_data, BIO_set_flags, BIO_set_init, BIO_set_next,
-    BIO_set_retry_reason, BIO_set_shutdown, BIO_up_ref, BIO_write,
-};
-use crate::crypto_abi::{BIO_free, BIO_new};
-use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::bio::{
+use crate::bio_leaf::{
     Bio, BioInfoCb, BioMethod, BIO_CLOSE, BIO_CTRL_DUP, BIO_CTRL_FLUSH, BIO_CTRL_GET_CLOSE,
     BIO_CTRL_GET_RPOLL_DESCRIPTOR, BIO_CTRL_GET_WPOLL_DESCRIPTOR, BIO_CTRL_INFO, BIO_CTRL_PENDING,
     BIO_CTRL_POP, BIO_CTRL_PUSH, BIO_CTRL_RESET, BIO_CTRL_SET_CALLBACK, BIO_CTRL_SET_CLOSE,
@@ -52,6 +44,14 @@ use crate::runtime::bio::{
     BIO_FLAGS_SHOULD_RETRY, BIO_FLAGS_WRITE, BIO_RR_ACCEPT, BIO_RR_CONNECT, BIO_RR_SSL_X509_LOOKUP,
     BIO_TYPE_SSL,
 };
+use crate::bio_owned_leaf::{CtxDestroy, OwnedCtx};
+use crate::crypto_abi::{
+    BIO_callback_ctrl, BIO_clear_flags, BIO_copy_next_retry, BIO_ctrl, BIO_f_buffer, BIO_find_type,
+    BIO_get_data, BIO_get_init, BIO_get_retry_reason, BIO_get_shutdown, BIO_method_type, BIO_next,
+    BIO_push, BIO_s_connect, BIO_set_data, BIO_set_flags, BIO_set_init, BIO_set_next,
+    BIO_set_retry_reason, BIO_set_shutdown, BIO_up_ref, BIO_write,
+};
+use crate::crypto_abi::{BIO_free, BIO_new};
 use crate::ssl::ssl_lib::{
     ssl_copy_session_id, ssl_read_internal, ssl_set_accept_state, ssl_set_connect_state,
     ssl_write_internal, SSL_clear, SSL_do_handshake, SSL_free, SSL_get_error, SSL_get_rbio,

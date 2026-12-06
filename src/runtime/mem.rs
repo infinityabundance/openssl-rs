@@ -132,7 +132,7 @@ pub(crate) const ERR_R_MALLOC_FAILURE: c_int = 786688;
 /// This is deliberately conservative: a wider guarantee (`max_align_t`) would
 /// admit more types, but only by assuming a C library detail the seam contract
 /// does not state.
-pub(crate) const SEAM_MALLOC_ALIGN: usize = core::mem::align_of::<*mut c_void>();
+pub(crate) use crate::mem_coords::SEAM_MALLOC_ALIGN;
 
 /// The allocator function types, exactly as `crypto.h` declares them.
 type MallocFn = unsafe extern "C" fn(usize, *const c_char, c_int) -> *mut c_void;

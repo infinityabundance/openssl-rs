@@ -18,7 +18,13 @@
 //! existing crypto-tree paths. Moving it changed no field order, size or
 //! alignment.
 
-use core::ffi::{c_char, CStr};
+use core::ffi::{c_char, c_void, CStr};
+
+/// The allocator seam's guaranteed alignment: pointer alignment. An owner whose
+/// block is a `CRYPTO_*` allocation must refuse a type that asks for more.
+/// Lives here so a shared leaf (e.g. `bio_owned_leaf`) can name it without the
+/// gated `runtime::mem` tree; `runtime::mem` re-exports it for existing paths.
+pub(crate) const SEAM_MALLOC_ALIGN: usize = core::mem::align_of::<*mut c_void>();
 
 /// A `CRYPTO_*` `file` coordinate whose storage outlives every owner made from
 /// it.

@@ -18,6 +18,7 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
+use crate::bio_leaf::{BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::crypto_abi::d2i_RSAPrivateKey_bio;
 use crate::crypto_abi::PEM_read_bio_RSAPrivateKey;
 use crate::crypto_abi::{BIO_ctrl, BIO_s_file};
@@ -27,7 +28,6 @@ use crate::crypto_abi::{RSA_free, RSA_up_ref};
 use crate::err_shim::raise_with;
 use crate::evp_leaf::{EvpPkey, RsaHandle};
 use crate::ffi_guard::guard_ffi;
-use crate::runtime::bio::{BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
 use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_use_PrivateKey};
 

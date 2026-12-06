@@ -46,6 +46,7 @@
 use core::ffi::{c_char, c_int, CStr};
 use core::ptr;
 
+use crate::bio_leaf::{Bio, BIO_CTRL_FLUSH, BIO_FLAGS_IN_EOF, BIO_FLAGS_READ, BIO_FLAGS_WRITE};
 use crate::crypto_abi::openssl_rs_err_set_error;
 use crate::crypto_abi::{BIO_ctrl, BIO_read, BIO_write};
 use crate::crypto_abi::{ERR_new, ERR_set_debug};
@@ -55,7 +56,6 @@ use crate::err_reasons::{
 };
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::runtime::bio::{Bio, BIO_CTRL_FLUSH, BIO_FLAGS_IN_EOF, BIO_FLAGS_READ, BIO_FLAGS_WRITE};
 use crate::ssl::ssl_ciph_table::SSL_OP_IGNORE_UNEXPECTED_EOF;
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
 use crate::ssl::statem::statem::{ossl_statem_fatal, ossl_statem_send_fatal};

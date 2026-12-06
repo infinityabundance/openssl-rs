@@ -26,3 +26,14 @@ pub struct OpenSslInitSettings {
     /// The `CONF_MFLAGS_*` word the loader is called with.
     pub(crate) flags: c_ulong,
 }
+
+// The `OPENSSL_INIT_*` option bits the SSL artifact names. They live here so an
+// artifact that only declares `OPENSSL_init_crypto` does not depend on
+// `runtime::init`; `runtime::init` re-exports them for existing paths. Numeric
+// values are the authority's (`crypto.h`).
+/// `OPENSSL_INIT_ADD_ALL_CIPHERS`
+pub(crate) const OPENSSL_INIT_ADD_ALL_CIPHERS: u64 = 0x0000_0004;
+/// `OPENSSL_INIT_ADD_ALL_DIGESTS`
+pub(crate) const OPENSSL_INIT_ADD_ALL_DIGESTS: u64 = 0x0000_0008;
+/// `OPENSSL_INIT_LOAD_CONFIG`
+pub(crate) const OPENSSL_INIT_LOAD_CONFIG: u64 = 0x0000_0040;

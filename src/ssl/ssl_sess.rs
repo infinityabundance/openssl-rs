@@ -126,24 +126,23 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
+use crate::bio_owned_leaf::{CtxDestroy, OwnedCtx};
 use crate::crypto_abi::EVP_PKEY_up_ref;
 use crate::crypto_abi::OSSL_STACK_OF_X509_free;
 use crate::crypto_abi::X509_free;
 use crate::crypto_abi::X509_up_ref;
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
+use crate::crypto_abi::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
 use crate::crypto_abi::{
     OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push,
     OPENSSL_sk_value,
 };
 use crate::err_shim::raise_with;
+use crate::evp_leaf::CRYPTO_EX_INDEX_SSL_SESSION;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedCStr;
 use crate::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::ex_data::{
-    CRYPTO_get_ex_data, CRYPTO_set_ex_data, CRYPTO_EX_INDEX_SSL_SESSION,
-};
 use crate::runtime::thread::{
     CRYPTO_THREAD_read_lock, CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock,
 };

@@ -40,6 +40,10 @@ use core::mem::MaybeUninit;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, AtomicPtr, AtomicU64, Ordering};
 
+use crate::bio_leaf::{
+    Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE, BIO_TYPE_DESCRIPTOR,
+};
+use crate::bio_sys_leaf::memcmp;
 use crate::crypto_abi::a2i_IPADDRESS;
 use crate::crypto_abi::ASN1_STRING_free;
 use crate::crypto_abi::BIO_new;
@@ -58,6 +62,7 @@ use crate::crypto_abi::{
 };
 use crate::crypto_abi::{BIO_get_rpoll_descriptor, BIO_get_wpoll_descriptor};
 use crate::crypto_abi::{CRYPTO_dup_ex_data, CRYPTO_free_ex_data, CRYPTO_new_ex_data};
+use crate::crypto_abi::{CRYPTO_get_ex_data, CRYPTO_set_ex_data};
 use crate::crypto_abi::{ERR_peek_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get_security_bits, EVP_PKEY_up_ref};
 use crate::crypto_abi::{
@@ -104,20 +109,13 @@ use crate::evp_leaf::Engine;
 use crate::evp_leaf::EvpMd;
 use crate::evp_leaf::EvpPkey;
 use crate::evp_leaf::OpenSslStack;
+use crate::evp_leaf::{CryptoExData, CRYPTO_EX_INDEX_SSL, CRYPTO_EX_INDEX_SSL_CTX};
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
 use crate::owned_leaf::OwnedCStr;
 use crate::packet::Packet;
 use crate::refcount::{down_ref, up_ref, DownRef};
-use crate::runtime::bio::sys::memcmp;
-use crate::runtime::bio::{
-    Bio, BioPollDescriptor, BIO_C_GET_FD, BIO_C_SET_FD, BIO_NOCLOSE, BIO_TYPE_DESCRIPTOR,
-};
-use crate::runtime::ex_data::{
-    CRYPTO_get_ex_data, CRYPTO_set_ex_data, CryptoExData, CRYPTO_EX_INDEX_SSL,
-    CRYPTO_EX_INDEX_SSL_CTX,
-};
 use crate::runtime::obj::{NID_sha256, NID_sha512, NID_undef};
 use crate::runtime::thread::{CRYPTO_THREAD_lock_free, CRYPTO_THREAD_lock_new, CryptoRwlock};
 use crate::ssl::crypto_abi::{
@@ -2923,12 +2921,12 @@ impl SslSession {
 
 /// The object-owned C-string member handle shared by `SSL_SESSION`, `SslCtx`, `Ssl` and `Cert`.
 ///
-/// A type alias for the one shared [`crate::runtime::member_slot::CStrSlot`]: the
+/// A type alias for the one shared [`crate::member_slot::CStrSlot`]: the
 /// member-buffer invariant, the clear/store token protocol and the audited release are
 /// stated once there. [`MemberCStrSlot::of`] is the shared `unsafe fn of(&mut *mut c_char)` and
 /// stays unsafe because it takes a bare member reference rather than an enclosing type whose
 /// field privacy could establish the invariant.
-pub(crate) type MemberCStrSlot<'a> = crate::runtime::member_slot::CStrSlot<'a>;
+pub(crate) type MemberCStrSlot<'a> = crate::member_slot::CStrSlot<'a>;
 
 /// A validated handle over an object-owned `(ptr, len)` **blob** member buffer of `SSL_SESSION`
 /// (`ext_tick`/`ext_ticklen`, `ext_alpn_selected`/`ext_alpn_selected_len`,
@@ -6872,7 +6870,7 @@ pub unsafe extern "C" fn SSL_set_wfd(s: *mut Ssl, fd: c_int) -> c_int {
         let rbio = unsafe { SSL_get_rbio(s) };
         // SAFETY: `rbio` is NULL or live.
         let same = !rbio.is_null()
-            && unsafe { BIO_method_type(rbio) } == crate::runtime::bio::BIO_TYPE_SOCKET
+            && unsafe { BIO_method_type(rbio) } == crate::bio_leaf::BIO_TYPE_SOCKET
             && {
                 let mut got: c_int = -1;
                 // SAFETY: `rbio` is live and `got` writable.
@@ -6916,7 +6914,7 @@ pub unsafe extern "C" fn SSL_set_rfd(s: *mut Ssl, fd: c_int) -> c_int {
         let wbio = unsafe { SSL_get_wbio(s) };
         // SAFETY: `wbio` is NULL or live.
         let same = !wbio.is_null()
-            && unsafe { BIO_method_type(wbio) } == crate::runtime::bio::BIO_TYPE_SOCKET
+            && unsafe { BIO_method_type(wbio) } == crate::bio_leaf::BIO_TYPE_SOCKET
             && {
                 let mut got: c_int = -1;
                 // SAFETY: `wbio` is live and `got` writable.
@@ -6964,7 +6962,7 @@ unsafe fn read_bio_should_read(s: *const Ssl) -> bool {
     }
     // SAFETY: `b` is the live read BIO.
     let flags = unsafe { (*b).flags };
-    flags & crate::runtime::bio::BIO_FLAGS_READ != 0
+    flags & crate::bio_leaf::BIO_FLAGS_READ != 0
 }
 
 /// `ssl_read_internal` — `ssl/ssl_lib.c:2312-2362`, reduced at the record layer's read.

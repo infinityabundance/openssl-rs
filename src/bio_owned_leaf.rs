@@ -34,8 +34,8 @@ use core::ffi::{c_char, c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ptr::{self, NonNull};
 
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc, SEAM_MALLOC_ALIGN};
-use crate::runtime::mem_coords::SeamFile;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+use crate::mem_coords::{SeamFile, SEAM_MALLOC_ALIGN};
 
 /// Test-only observation of which owner's `Drop` ran, for the OB-3 model
 /// correspondence tests. Thread-local so concurrent tests cannot see each other's

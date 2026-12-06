@@ -38,6 +38,7 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
+use crate::bio_sys_leaf::strlen;
 use crate::err_reasons::{
     SSL_R_SSL3_EXT_INVALID_SERVERNAME, SSL_R_SSL3_EXT_INVALID_SERVERNAME_TYPE,
 };
@@ -45,7 +46,6 @@ use crate::err_shim::raise_with;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedCStr;
-use crate::runtime::bio::sys::strlen;
 use crate::ssl::record::rec_layer_s3::{record_layer_read_pending, record_layer_write_pending};
 use crate::ssl::ssl_lib::{Ssl, SslCtx, TicketKeyEvpCb};
 use crate::ssl::statem::statem::{ossl_statem_set_renegotiate, SSL_in_init};

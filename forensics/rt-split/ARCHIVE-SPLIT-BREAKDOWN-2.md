@@ -1514,5 +1514,152 @@ new error codes (still only `E0432`/`E0433`); the rustc cap is absent.
 - `src/member_slot.rs` (moved from `src/runtime/`), `src/runtime/mod.rs`
   re-exports it; its imports now name `crypto_abi`/`mem_coords`/`owned_leaf`.
 - `src/evp/{pkey,keymgmt_lib}.rs`, `src/dh/{key,object}.rs`,
-  `src/x509/{pcy_cache,v3_purp,x509_lu}.rs` — cast the four `lock` fields to the
+  - `src/x509/{pcy_cache,v3_purp,x509_lu}.rs` — cast the four `lock` fields to the
   concrete `CryptoRwlock` at the lock/unlock boundary.
+
+## SSL residual: four clusters routed through shared leaves (2026-12-06, HEAD `6c78fe229`)
+
+**A gated-compile error count is a source-coupling metric, not evidence of a working
+split artifact.** Candidate: `6c78fe229` + this change. The gate is
+`court/rt-split-scratch-e/` refreshed from the working `src/`, the 71 crypto-only
+modules gated with `#[cfg(not(ossl_rs_artifact_ssl))]` by `court/rt-split-gate.py`;
+inside the court:
+`RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo check --lib --manifest-path court/rt-split-scratch-e/Cargo.toml --message-format=short`.
+The new leaves (`bio_leaf`, `bio_sys_leaf`, `bio_owned_leaf`) and the other shared
+modules are **not** gated.
+
+### `src/ssl` clusters (before: 73 errors)
+
+Counts are error occurrences; a multi-name `use` is one error but may yield several
+census edges.
+
+| # | cluster | before | files | technique | disposition |
+|---:|---|---:|---:|---|---|
+| 1 | `runtime::bio` type + `BIO_*` constants | 12 | 9 | **(D)** `Bio`/`BioMethod`/`BioPollDescriptor` already in `evp_leaf`; **(C)** constants to `bio_leaf` | cleared 12 |
+| 2 | `packet` (`Wpacket`/`Packet`, `WPACKET_*`) | 15 | 5 | needs-design | retained |
+| 3 | `runtime::obj` (`NID_*`) | 9 | 4 | needs-design | retained (`obj_table` has `static` tables + `Asn1Object`) |
+| 4 | `mac::hmac` (`HMAC_*`, `HmacCtx`) | 5 | 1 | needs-design | retained (reaches gated `evp::digest`/`evp::mac`) |
+| 5 | `runtime::bio::owned` (`OwnedCtx`/`CtxDestroy`) | 3 | 3 | **(C)** `owned.rs` → `bio_owned_leaf` | cleared 3 |
+| 6 | `runtime::ex_data` (`CRYPTO_get/set_ex_data`, `CRYPTO_EX_INDEX_*`) | 3 | 3 | **(A)** ABI in `crypto_abi`; **(C)** index consts in `evp_leaf` | cleared 3 |
+| 7 | `runtime::dso_shared` | 3 | 3 | needs-design | retained (Rust fns, not `extern "C"`) |
+| 8 | `context` (`OSSL_LIB_CTX`, dispatch) | 3 | 3 | needs-design | retained |
+| 9 | `runtime::bio::sys` (`strlen`, `memcmp`) | 2 | 2 | **(C)** `sys.rs` → `bio_sys_leaf` | cleared 2 |
+| 10 | `runtime::thread` (`CRYPTO_THREAD_*`, `CryptoRwlock`) | 2 | 2 | needs-design | retained (definitions take gated `CryptoRwlock`) |
+| 11 | `runtime::foreign` (`OwnedCtx`) | 2 | 2 | needs-design | retained (`FreeOnDrop` impls name gated types) |
+| 12 | `store` (`store_lib`, `OSSL_STORE_INFO_*`) | 2 | 1 | needs-design | retained |
+| 13 | `params` (`params::build`, `params::END`) | 2 | 2 | needs-design | retained |
+| 14 | `runtime::init` (`OpenSslInitSettings`, `OPENSSL_INIT_*`) | 1 | 1 | **(D)** type to `init_leaf`; **(C)** consts to `init_leaf` | cleared 1 |
+| 15 | `runtime::member_slot` (`CStrSlot`) | 1 | 1 | **(D)** repoint to `crate::member_slot` | cleared 1 |
+
+Retained singles: `runtime::dir` 1, `runtime::secret` 1,
+`crypto_async`/`ct`/`srp`/`dh`/`ml_kem`/`provider` 1 each.
+
+### What changed (per cluster)
+
+- **bio_leaf (C+D)** — moved the contiguous `bio.h` constant block (258 `pub const`)
+out of `runtime/bio/mod.rs` into a new `pub mod bio_leaf`, re-exporting the BIO
+ABI types from `evp_leaf`; `runtime::bio` now `pub use crate::bio_leaf::*;`.
+`BioMethod`'s `unsafe impl Sync` moved beside the type in `evp_leaf`: it had been
+in the gated `runtime::bio`, which made `bio_ssl`'s `static METHODS_SSLP: BioMethod`
+fail `Sync` once the type resolved — the single new error the first pass surfaced,
+fixed at the type's home rather than at the use site.
+- **bio_sys_leaf (C)** — `src/runtime/bio/sys.rs` → `src/bio_sys_leaf.rs` (pure libc
+declarations, no Rust state); `runtime::bio::sys` is a `pub(crate) use` alias.
+- **bio_owned_leaf (C)** — `src/runtime/bio/owned.rs` → `src/bio_owned_leaf.rs`;
+its only non-test gated deps were `runtime::mem` (repointed to `crypto_abi` for
+`CRYPTO_*`) and `SEAM_MALLOC_ALIGN` (moved to `mem_coords`); the `release_probe`
+calls are `#[cfg(test)]`. The `#[path]` model file moved to `src/owned_ctx_model.rs`.
+- **init_leaf (C+D)** — `OPENSSL_INIT_{ADD_ALL_CIPHERS,ADD_ALL_DIGESTS,LOAD_CONFIG}`
+moved to `init_leaf`; `OpenSslInitSettings` was already there.
+- **ex_data (A)** — `CRYPTO_get_ex_data`/`CRYPTO_set_ex_data` declared in
+`crypto_abi` with `# Safety`, an ungated declaration-side coercion and a
+`#[cfg(not(ossl_rs_artifact_ssl))]` definition-side coercion (definitions stay in
+`runtime::ex_data`); `CRYPTO_EX_INDEX_{SSL,SSL_CTX,SSL_SESSION,X509_STORE_CTX}`
+moved to `evp_leaf` beside `CryptoExData`. The accessors keep `*const/*mut CryptoExData`.
+- **member_slot (D)** — `crate::runtime::member_slot::CStrSlot` → `crate::member_slot::CStrSlot`.
+
+No `#[allow(...)]` added; no shared module gated; no state moved into a leaf; no
+`Rust`-ABI helper turned into a fabricated C export; no `void *` erasure.
+
+### Gated measurement (before → after)
+
+| quantity | before | after |
+|---|---:|---:|
+| raw whole-check | 689 | 667 |
+| `E0433` | 657 | 635 |
+| `E0432` | 32 | 32 |
+| `src/apps` | 615 | 615 |
+| `src/ssl` | 73 | **51** |
+| shared-internal (`crypto_abi`) | 1 | 1 |
+| **libssl residual** | **74** | **52** (−22) |
+
+No new error codes (still only `E0432`/`E0433`). Per-cluster: bio type/consts −12,
+bio::sys −2, bio::owned −3, ex_data −3, init −1, member_slot −1.
+
+### Census (`split_owner_deps.py`, regenerated TSVs)
+
+Before verified from a pristine `git archive HEAD` export → after:
+
+- `ssl → STATEFUL`: **90 → 67** (−23)
+- `ssl → STATELESS`: 567 → 569
+- `ssl` total (old metric): 657 → 636
+
+### ABI manifest (`abi_signature_manifest.py --check`)
+
+exit 0, `agree=314 disagree=0 unresolved=10` (was 312; +2 for the ex_data
+accessors). `disagree` stayed 0.
+
+### `internal_export_check.py`
+
+`--static-only`: exit 0 (`6538 exported definitions, 246 non-authority, 7 declared
+internal, 267 crypto_abi foreign declarations`). Full mode (reads the prebuilt
+`artifacts/phase2` DSO) exits 1 on that **stale** DSO: `openssl_rs_thread_local_*`,
+`openssl_rs_thread_event_*`, `openssl_rs_evp_pkey_q_keygen`, `openssl_rs_err_set_error`,
+`openssl_rs_ffi_panic_recorded` are `LOCAL` in the older `libcrypto.so.3`. None is
+touched by this batch; a full-mode pass needs the DSO rebuilt (recorded, not claimed).
+
+### Other checks
+
+- `docs_consistency.py`: exit 0.
+- `generated_obj_table_check.py`: exit 0.
+
+### Gates (this change, default build)
+
+- `cargo fmt --all -- --check`: exit 0.
+- `cargo clippy --all-targets -- -D warnings`: exit 0, 0 warnings/errors.
+- `cargo test --lib -- --test-threads=4`: **2831 passed; 0 failed; 56 ignored**
+  (floor met; ignored unchanged).
+
+### Memory / OOM record (§6.1, §24)
+
+Host `free -g` available 33–34 GiB at every admission. Running court
+`openssl-rs-court` cap `10737418240` B (10 GiB), `--memory-swap` equal;
+`OPENSSL_RS_COURT_DATA=16 GiB` per exec; one heavy command at a time;
+`CARGO_BUILD_JOBS=4`, `--test-threads=4`. No cgroup OOM, no `RLIMIT_DATA` abort
+(the gated check's exit 101 is the expected resolution failure).
+
+### Files changed
+
+- `src/bio_leaf.rs` (new) — 258 `bio.h` constants + BIO type re-exports.
+- `src/bio_sys_leaf.rs` (moved from `src/runtime/bio/sys.rs`),
+  `src/bio_owned_leaf.rs` (moved from `src/runtime/bio/owned.rs`),
+  `src/owned_ctx_model.rs` (moved test model).
+- `src/lib.rs` — declares the three leaves.
+- `src/runtime/bio/mod.rs` — `owned`/`sys` aliases, constants re-exported from
+  `bio_leaf`, `Sync for BioMethod` removed (moved to `evp_leaf`).
+- `src/evp_leaf.rs` — `CRYPTO_EX_INDEX_*` constants + shared `Sync for BioMethod`.
+- `src/init_leaf.rs` — `OPENSSL_INIT_*` constants.
+- `src/mem_coords.rs` — `SEAM_MALLOC_ALIGN`; `src/runtime/mem.rs` re-exports it.
+- `src/runtime/init.rs`, `src/runtime/ex_data.rs` — re-export moved items.
+- `src/crypto_abi.rs` — ex_data ABI declarations + coercions.
+- `src/ssl/{bio_ssl,d1_lib,ssl_cert,ssl_ciph,ssl_sess,ssl_rsa,ssl_rsa_legacy,ssl_txt,s3_lib,ssl_init,ssl_lib}.rs`,
+  `src/ssl/record/rec_layer_s3.rs`, `src/ssl/rio/poll_immediate.rs` — repointed imports/expressions.
+- `forensics/rt-split/SPLIT-OWNER-{DEPS,CLASS}.tsv` — regenerated.
+
+### Residual (not done here)
+
+`src/ssl` 51: `packet` 15; `runtime::obj` 9; `mac::hmac` 5; `context` 3;
+`runtime::dso_shared` 3; `store` 2; `params` 2; `runtime::thread` 2;
+`runtime::foreign` 2; `runtime::dir` 1; `runtime::secret` 1;
+`crypto_async`/`ct`/`srp`/`dh`/`ml_kem`/`provider` 1 each. `crypto_abi`'s recorded
+`evp_pkey_keygen` remainder (1) untouched.

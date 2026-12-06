@@ -1683,3 +1683,24 @@ pub struct EvpMacCtx {
     /// `void *algctx` — the provider's context, from `newctx`.
     pub(crate) algctx: *mut c_void,
 }
+
+// The `CRYPTO_EX_INDEX_*` class numbers the SSL artifact names. They live beside
+// `CryptoExData` so a leaf that already holds the struct also holds its class
+// constants; `runtime::ex_data` re-exports them for existing paths. Values are the
+// authority's (`crypto.h`).
+/// `CRYPTO_EX_INDEX_SSL`
+pub const CRYPTO_EX_INDEX_SSL: c_int = 0;
+/// `CRYPTO_EX_INDEX_SSL_CTX`
+pub const CRYPTO_EX_INDEX_SSL_CTX: c_int = 1;
+/// `CRYPTO_EX_INDEX_SSL_SESSION`
+pub const CRYPTO_EX_INDEX_SSL_SESSION: c_int = 2;
+/// `CRYPTO_EX_INDEX_X509_STORE_CTX`
+pub const CRYPTO_EX_INDEX_X509_STORE_CTX: c_int = 5;
+
+// SAFETY: a `BioMethod` is fully initialised before it is published through a
+// `*const BioMethod` and is never mutated afterwards; its fields are an integer,
+// a pointer to a `'static` name, and function pointers, all of which are
+// `Send + Sync`. Sharing `&BioMethod` across threads therefore introduces no
+// data race. The impl lives beside the type, in the shared leaf, so an artifact
+// that names `BioMethod` also carries its `Sync` claim.
+unsafe impl Sync for BioMethod {}

@@ -34,6 +34,7 @@
 use core::ffi::{c_char, c_int, c_long, c_uint, c_void};
 use core::ptr;
 
+use crate::bio_leaf::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::crypto_abi::d2i_PrivateKey_ex;
 use crate::crypto_abi::OSSL_STACK_OF_X509_free;
 use crate::crypto_abi::X509_up_ref;
@@ -55,7 +56,6 @@ use crate::evp_leaf::OpenSslStack;
 use crate::ffi_guard::guard_ffi;
 use crate::mem_coords::SeamFile;
 use crate::owned_leaf::OwnedBuf;
-use crate::runtime::bio::{Bio, BIO_CLOSE, BIO_C_SET_FILENAME, BIO_FP_READ};
 use crate::ssl::ssl_cert::{ssl_cert_lookup_by_pkey, ssl_security_cert, SSL_CERT_INFO};
 use crate::ssl::ssl_lib::SSL_is_quic;
 use crate::ssl::ssl_lib::{Cert, Ssl, SslCtx, SSL_PKEY_NUM, SSL_PKEY_RSA};

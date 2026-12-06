@@ -88,17 +88,17 @@ const CLASS_COUNT: usize = 18;
 // that branches on them keep working. Measured from the authority's own header.
 
 /// `CRYPTO_EX_INDEX_SSL`.
-pub const CRYPTO_EX_INDEX_SSL: c_int = 0;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_SSL;
 /// `CRYPTO_EX_INDEX_SSL_CTX`.
-pub const CRYPTO_EX_INDEX_SSL_CTX: c_int = 1;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_SSL_CTX;
 /// `CRYPTO_EX_INDEX_SSL_SESSION`.
-pub const CRYPTO_EX_INDEX_SSL_SESSION: c_int = 2;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_SSL_SESSION;
 /// `CRYPTO_EX_INDEX_X509`.
 pub const CRYPTO_EX_INDEX_X509: c_int = 3;
 /// `CRYPTO_EX_INDEX_X509_STORE`.
 pub const CRYPTO_EX_INDEX_X509_STORE: c_int = 4;
 /// `CRYPTO_EX_INDEX_X509_STORE_CTX`.
-pub const CRYPTO_EX_INDEX_X509_STORE_CTX: c_int = 5;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_X509_STORE_CTX;
 /// `CRYPTO_EX_INDEX_DH`.
 pub const CRYPTO_EX_INDEX_DH: c_int = 6;
 /// `CRYPTO_EX_INDEX_DSA`.

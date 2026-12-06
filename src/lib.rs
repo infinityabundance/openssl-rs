@@ -136,6 +136,13 @@ pub mod compat;
 // `forensics/rt-split/RT-ALLOC.md` and `SPLIT-OWNER-INCREMENT-1.md`.
 pub mod context;
 pub(crate) mod crypto_abi;
+// Shared BIO leaves, declared at the crate root so both artifacts compile them:
+// the `bio.h` constants and BIO type re-exports (`bio_leaf`), the libc/BIO OS
+// surface (`bio_sys_leaf`), and the BIO owned-context seam (`bio_owned_leaf`).
+// `runtime::bio` re-exports all three so the established paths resolve unchanged.
+pub mod bio_leaf;
+pub(crate) mod bio_owned_leaf;
+pub mod bio_sys_leaf;
 // Stateless `ERR_*` shim for the SSL artifact: no statics, no per-thread queue.
 pub(crate) mod err_shim;
 // The authority's `ERR` reason codes: a stateless table of constants with no
