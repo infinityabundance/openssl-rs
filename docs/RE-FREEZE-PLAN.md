@@ -968,3 +968,66 @@ reported as a derivation cycle; a synthetic coverage cycle is reported in the
 full graph but not as a derivation cycle; an acyclic derivation DAG passes; a
 dangling reference is reported and fails. No record was changed and nothing was
 compiled (Python only).
+
+### Five non-coverage cycles classified — 2026-12-06 (HEAD `b8740c1ae`)
+
+Re-measured at `b8740c1ae`: 1,291 records, 5,567 edges (derivation 1,163,
+coverage 3,397, unclassified 1,007), derivation subgraph 0 cycles. The five
+non-coverage SCCs on derivation + unclassified edges cover 19 nodes. The sixth
+full-graph cycle (`etp-t9/DEPENDENCIES.json` <-> `etp-t9/HISTORY-RUNS.json`) is
+coverage-only (`excluded/path`) and is outside the 19.
+
+| component | nodes | edge(s) closing it | classification |
+|---|---:|---|---|
+| ETP | 8 | `etp/claims -> RECONCILIATION` (`reconciliation.superseding_record.sha256`, current); `RECONCILIATION -> TRACEABILITY` (`sha256_after`, stale); `TRACEABILITY -> claims` (`nodes[].source.sha256`, stale); also `TRACEABILITY <-> HAZARDS` (`hazard_register.sha256` current; `identity.graph` back-reference) | **genuine**: a claim is settled by a record derived from it, and HAZARDS registers against TRACEABILITY node ids while TRACEABILITY pins HAZARDS' digest |
+| b85c ledgers | 5 | `FREEZE -> ledgers/rebinds` (current digests); `ledger -> FREEZE` (`freeze_sha256`, stale); `rebind -> FREEZE` (`rebind.freeze`, path only) | **mixed**: the freeze-to-ledger direction is current content; the reverse is an identity reference plus a stale digest, but refreshing it would make the binding a true two-way cycle |
+| b82 | 2 | `safety-argument -> boundary-contracts` (`boundary_contract_review.review_sha256`, current); `boundary-contracts -> safety-argument` (`identity.supersedes.prior_sha256`, prior version) | **mixed, not a cycle**: supersession is one-way (only the boundary-contract record supersedes, and it names the version it replaced) |
+| FRC-6 | 2 | `WITNESSES -> executed` (`execution_witness.record`); `executed -> WITNESSES` (`binary_identity.verified_against`) | **mixed, not a cycle**: the first is a derivation, the second a verification reference with no content consumed |
+| B4 | 2 | both directions via `policy.rules.path` (the same 83-entry publication-rule population, naming every evidence file including each other) | **not a dependency**: coverage enumeration |
+
+**ETP detail.** `evidence/etp/claims.json` embeds the current digest of
+`evidence/etp-t15/RECONCILIATION.json` as the record that supersedes it;
+`RECONCILIATION` records the traceability graph's before/after digests;
+`TRACEABILITY` sources the claims. The two digests that would complete that loop
+on current bytes are stale (`T -> C` 65d8105b vs current e11c2e4e; `R -> T`
+8ce6881f vs current 84d65171), so it is currently a declared-reference loop and
+the stale digests are data errors. Independently, `HAZARDS` references 16
+obligation ids defined in `TRACEABILITY`, while `TRACEABILITY.hazard_register`
+embeds the current `HAZARDS` digest: that cycle is current content. Smallest
+correct fix (not applied): record edit plus producer fix — drop
+`reconciliation.superseding_record.sha256` from the claim record and record
+settlement only in `RECONCILIATION`; drop the `sha256` from
+`TRACEABILITY.hazard_register` so the register is a forward reference; then
+refresh the stale digests in the order claims -> TRACEABILITY -> RECONCILIATION.
+
+**b85c ledger detail.** `FREEZE-b85c.json` pins both ledgers and both rebind
+receipts by current digest; each rebind copies its ledger record; each ledger
+pins `FREEZE` by `freeze_sha256`, which is stale (63169cd1 vs current b08131b1),
+and each rebind names it by path only. Refreshing that digest would make the
+binding a true two-way content cycle. Smallest correct fix (not applied):
+producer fix — drop `freeze_sha256` from both ledgers, keeping the `freeze` path
+as an identity reference, so the freeze remains the sole parent. The stale
+digest is already recorded in `evidence/etp-t9/IDENTITY-TRIAGE.json`.
+
+**Classifier tightening (not applied).** Not dependencies, so they belong in
+coverage: `identity/supersedes` (a prior-version enumeration; `superseded` is
+already in `COVERAGE_FIELDS`), `binary_identity/verified_against`,
+`policy.rules.path` (add `rules`), and — only after the compound digest is
+removed — `settled_by` and `freeze`. Genuine derivations currently left
+unclassified, so they belong in `DERIVATION_FIELDS`: `hazard_register`,
+`boundary_contract_review/review`, `execution_witness/record`,
+`rebind.ledger_source` / `ledger_record.ledger_source`, and
+`identity.graph` / `t1_projection.graph` (projection references). Do not add
+`settled_by` or `freeze` to coverage while a live digest sits under the same
+edge: coverage precedence would hide a genuine content dependency.
+
+**Order statement.** An unconditional topological order for the corpus as
+committed is **not established**. The blockers are genuine: the ETP self-settling
+claim and `TRACEABILITY <-> HAZARDS`, and the b85c freeze/ledger two-way binding
+(latent behind a stale digest). The b82, FRC-6 and B4 cycles are classifier gaps,
+not dependencies. After the two ETP record edits, the ledger producer fix, and a
+refresh of the stale digests in dependency order, only the classified derivation
+DAG remains and a topological order exists.
+
+Node counts: genuine 13 (ETP 8, b85c 5); mixed but not a cycle 4 (b82 2, FRC-6
+2); not a dependency 2 (B4); total 19.
