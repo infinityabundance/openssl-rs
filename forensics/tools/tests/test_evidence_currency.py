@@ -63,6 +63,19 @@ def _record(root: Path, name: str, base: str, digest: str) -> None:
     )
 
 
+def _candidate_record(root: Path, name: str, commit: str, digest: str) -> None:
+    path = root / "evidence" / "demo" / name
+    path.write_text(
+        json.dumps(
+            {
+                "candidate": {"commit": commit},
+                "files": [{"path": "data.txt", "sha256": digest}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
 def _commit(root: Path, message: str) -> str:
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", message)
@@ -136,6 +149,42 @@ class EvidenceCurrency(unittest.TestCase):
                 code = ec.main(["--root", str(root), "--check"])
         self.assertEqual(code, 2)
         self.assertIn("cannot run", err.getvalue())
+
+    def test_candidate_commit_is_recognised_as_the_base(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            placeholder = "0" * 40
+            _candidate_record(root, "cand.json", placeholder, WRONG)
+            base = _commit(root, "base")
+            _candidate_record(root, "cand.json", base, GOOD)
+            _commit(root, "record")
+
+            _repo_obj, results, _meta = ec.classify(str(root))
+            result = {r.path: r for r in results}["evidence/demo/cand.json"]
+            self.assertEqual(result.identity_field, "candidate.commit")
+            self.assertEqual(result.classification, "current-at-base")
+
+    def test_unknown_candidate_field_is_not_a_base(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            base = _commit(root, "base")
+            (root / "evidence" / "demo" / "unknown.json").write_text(
+                json.dumps(
+                    {
+                        "candidate": {"sha": base},
+                        "files": [{"path": "data.txt", "sha256": GOOD}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            _commit(root, "record")
+
+            _repo_obj, results, _meta = ec.classify(str(root))
+            self.assertNotIn(
+                "evidence/demo/unknown.json", {r.path for r in results}
+            )
 
 
 if __name__ == "__main__":

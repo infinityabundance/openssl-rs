@@ -256,8 +256,18 @@ class RealRegistry(unittest.TestCase):
         for row in rows:
             counts[row.status] = counts.get(row.status, 0) + 1
         self.assertEqual(
-            counts, {"match": 10, "WITHHELD": 7, "SKIP-DECISION": 2}
+            counts,
+            {
+                "match": 5,
+                "PRE_WORK_MARKER": 5,
+                "WITHHELD": 7,
+                "SKIP-DECISION": 2,
+            },
         )
+        pre_work = {
+            row.generator.id for row in rows if row.status == "PRE_WORK_MARKER"
+        }
+        self.assertEqual(pre_work, {"A15", "A17", "B2", "B4", "A13"})
         withheld = {row.generator.id for row in rows if row.status == "WITHHELD"}
         self.assertEqual(withheld, self.NO_PIN)
         for row in rows:
@@ -265,6 +275,33 @@ class RealRegistry(unittest.TestCase):
                 self.assertEqual(row.effective, row.pinned)
             if row.status == "WITHHELD":
                 self.assertIsNone(row.effective)
+            if row.status == "PRE_WORK_MARKER":
+                # Explicitly not an observation identity, even though the
+                # effective value is retained for the reproduce diagnostic.
+                self.assertIn(
+                    row.generator.id, {"A15", "A17", "B2", "B4", "A13"}
+                )
+
+    def test_pre_work_markers_are_not_write_identities(self) -> None:
+        head = _head()
+        rows = fa._pin_rows()
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            fa._print_plan(head, rows)
+            fa._print_pins(head, rows)
+        output = stdout.getvalue()
+        self.assertIn("PRE_WORK_MARKER", output)
+        self.assertIn("forensics/PRE-WORK-MARKERS.md", output)
+        # The five producers are never rendered as write commands at the
+        # pre-work base.
+        for producer in (
+            "evidence/a15/build_evidence.py",
+            "evidence/a17/build_evidence.py",
+            "evidence/b2/build_evidence.py",
+            "evidence/b4/build_evidence.py",
+            "evidence/a13/build_evidence.py",
+        ):
+            self.assertNotIn(producer, output)
 
 
 class DryRun(unittest.TestCase):

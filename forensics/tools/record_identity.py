@@ -81,6 +81,7 @@ OBSERVED_AT_FIELDS: tuple[str, ...] = (
     "base_commit",
     "source_commit",
     "candidate_commit",
+    "candidate.commit",
     "recorded_at_commit",
 )
 

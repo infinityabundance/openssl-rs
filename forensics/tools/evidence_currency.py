@@ -76,8 +76,9 @@ Scope and limits
 ----------------
 * A record's identity is taken from the highest-precedence field it declares:
   ``sourceIdentity.baseCommit``, ``base_commit``, ``baseCommit``,
-  ``source_commit``, ``candidate_commit``, ``recorded_at_commit``.  Short
-  (9-hex) and full (40-hex) commits both resolve through ``git rev-parse``.
+  ``source_commit``, ``candidate_commit``, ``candidate.commit``,
+  ``recorded_at_commit``.  Short (9-hex) and full (40-hex) commits both
+  resolve through ``git rev-parse``.
 * Only ``{path, sha256}`` descriptors are treated as recorded file digests.
   Other digest-shaped fields are content hashes, not file identities.
 * ``absent-at-base`` is an inconsistency: the record claims a digest for a path
@@ -125,6 +126,11 @@ try:  # pragma: no cover - the two arms are exercised by different runners
 except (ImportError, ValueError):  # pragma: no cover
     import record_identity as _record_identity  # type: ignore[no-redef]
 
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import pre_work_markers as _pre_work_markers
+except (ImportError, ValueError):  # pragma: no cover
+    import pre_work_markers as _pre_work_markers  # type: ignore[no-redef]
+
 SCHEMA = "evidence-currency/1"
 ITEM = "EVIDENCE-CURRENCY-CLASSIFICATION"
 SCOPE = "evidence/**/*.json"
@@ -149,6 +155,7 @@ BASE_IDENTITY_FIELDS: tuple[str, ...] = (
     "baseCommit",
     "source_commit",
     "candidate_commit",
+    "candidate.commit",
     "recorded_at_commit",
 )
 
@@ -457,6 +464,11 @@ def _identity_declarations(record: dict[str, Any]) -> dict[str, str]:
         base = source_identity.get("baseCommit")
         if _commit_like(base):
             found["sourceIdentity.baseCommit"] = base
+    candidate = record.get("candidate")
+    if isinstance(candidate, dict):
+        commit = candidate.get("commit")
+        if _commit_like(commit):
+            found["candidate.commit"] = commit
     for field in ("base_commit", "baseCommit", "source_commit", "candidate_commit",
                   "recorded_at_commit", *REPORT_ONLY_FIELDS):
         value = record.get(field)
@@ -857,15 +869,35 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
     record_paths = _discover_records(root)
     head = repo.head
 
+    # The explicit pre-work-marker decision record.  A listed record is not an
+    # observation: its declared base predates it and its producer/record are
+    # absent there (forensics/EVIDENCE-MIGRATION-PREFLIGHT.md §2).  Absence of
+    # the registry is "no markers"; a malformed registry fails closed.
+    try:
+        markers = _pre_work_markers.load_if_present(
+            os.path.join(root, "forensics", "PRE-WORK-MARKERS.json")
+        )
+    except _pre_work_markers.RegistryError as error:
+        raise ToolError(f"pre-work-marker registry: {error}") from error
+    pre_work_paths = set(markers["byRecord"])
+
     facts: list[tuple[str, Any, list[str]]] = []
     scanned = 0
     with_observation = 0
+    pre_work_marked = 0
     for relpath in record_paths:
         record = _load_json(root, relpath)
         if not isinstance(record, dict):
             continue
         scanned += 1
         identity = _record_identity.read_identity(record)
+        if relpath in pre_work_paths:
+            # Never stamp a pre-work base as observed_at; keep the declared
+            # field visible and do not invent generated_at.
+            identity = dataclasses.replace(
+                identity, observed_at=None, subject_source=None
+            )
+            pre_work_marked += 1
         if identity.has_observation:
             with_observation += 1
         validation = _record_identity.validate(
@@ -914,6 +946,8 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
     results: list[FreshnessResult] = []
     for (relpath, identity, validation), entries in zip(facts, normalised):
         reasons: list[str] = list(validation)
+        if relpath in pre_work_paths:
+            reasons.append("pre-work-marker")
         changed: list[str] = []
         differing: list[Disagreement] = []
         checked = 0
@@ -1057,6 +1091,7 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
         "generated_at_without_observed_at": generated_at_only,
         "records_with_checkable_inputs": sum(1 for r in results if r.inputs_checked > 0),
         "vacuous_current": vacuous_current,
+        "pre_work_markers": pre_work_marked,
         "classifications": counts,
         "changed_inputs_total": sum(len(r.changed_inputs) for r in results),
         "query": "freshness",
@@ -1074,6 +1109,11 @@ def _print_freshness(
     )
     print(f"records scanned: {metadata['records_scanned']}")
     print(f"records with an observation: {metadata['records_with_observation']}")
+    if metadata.get("pre_work_markers"):
+        print(
+            f"pre-work markers (NO_OBSERVATION, not observations): "
+            f"{metadata['pre_work_markers']}"
+        )
     print(
         f"  of which declare no commit: {metadata['records_without_observation']} "
         f"(generated_at only: {metadata['generated_at_without_observed_at']})"
@@ -1112,10 +1152,14 @@ def _print_freshness(
                 " changed=" + ",".join(result.changed_inputs[:3])
                 if result.changed_inputs else ""
             )
+            marker = (
+                " pre-work-marker"
+                if "pre-work-marker" in result.reasons else ""
+            )
             print(
                 f"  {result.classification:14s} {result.path} "
                 f"[observed_at={str(result.observed_at)[:9]}"
-                f" via {result.observed_source_field}]{changed}"
+                f" via {result.observed_source_field}]{changed}{marker}"
             )
     return counts
 

@@ -69,6 +69,30 @@ def _commit(root: Path, message: str) -> str:
     return _git(root, "rev-parse", "HEAD")
 
 
+def _registry(root: Path, records: list[str], *, declared: str) -> None:
+    """Write a minimal explicit pre-work-marker registry under ``root``."""
+    (root / "forensics").mkdir(parents=True, exist_ok=True)
+    (root / "forensics" / "PRE-WORK-MARKERS.json").write_text(
+        json.dumps(
+            {
+                "schema": "openssl-rs/pre-work-markers/1",
+                "markers": [
+                    {
+                        "generator": "DEMO",
+                        "declared": declared,
+                        "records": records,
+                        "verdict": "pre-work-marker",
+                        "observation": "NO_OBSERVATION",
+                        "generatedAt": None,
+                        "generatedAtStatus": "NOT_RUN",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
 def _classify(root: Path, name: str) -> ec.FreshnessResult:
     results, _metadata = ec.freshness_report(str(root))
     for result in results:
@@ -109,6 +133,81 @@ class RecordIdentity(unittest.TestCase):
         self.assertIsNone(identity.observed_at)
         self.assertEqual(identity.status, ri.NO_OBSERVATION)
         self.assertTrue(identity.has_observation is False)
+
+    def test_reader_recognises_candidate_commit(self) -> None:
+        record = {
+            "candidate": {"commit": COMMIT_A},
+            "input_digests": {"data.txt": GOOD},
+        }
+        identity = ri.read_identity(record)
+        self.assertEqual(identity.observed_at, COMMIT_A)
+        self.assertEqual(identity.observed_source_field, "candidate.commit")
+        self.assertTrue(identity.legacy)
+
+    def test_unknown_candidate_field_is_not_an_observation(self) -> None:
+        # Only the exact ``candidate.commit`` path is an identity.  An absent or
+        # differently-named field must not be silently accepted as one.
+        for key in ("commitDigest", "sha256", "sourceCommit"):
+            record = {
+                "candidate": {key: COMMIT_A},
+                "input_digests": {"data.txt": GOOD},
+            }
+            identity = ri.read_identity(record)
+            self.assertIsNone(identity.observed_at, key)
+            self.assertEqual(identity.status, ri.NO_OBSERVATION, key)
+
+    def test_pre_work_marker_registry_forces_no_observation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            observed = _commit(root, "measured content")
+            _write(root, "marker.json", {
+                "observed_at": observed,
+                "input_digests": {"data.txt": GOOD},
+            })
+            _commit(root, "record the observation")
+            self.assertEqual(
+                _classify(root, "marker.json").classification, "DRIFTED"
+            )
+            _registry(root, ["evidence/demo/marker.json"], declared=observed)
+            result = _classify(root, "marker.json")
+            self.assertEqual(result.classification, "NO_OBSERVATION")
+            self.assertIsNone(result.observed_at)
+            self.assertIn("pre-work-marker", result.reasons)
+            self.assertEqual(result.observed_source_field, "observed_at")
+
+    def test_malformed_pre_work_marker_registry_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            _commit(root, "content")
+            (root / "forensics").mkdir()
+            (root / "forensics" / "PRE-WORK-MARKERS.json").write_text(
+                "{", encoding="utf-8"
+            )
+            with self.assertRaises(ec.ToolError):
+                ec.freshness_report(str(root))
+
+    def test_freshness_recognises_candidate_commit_and_not_unknown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            observed = _commit(root, "measured content")
+            _write(root, "candidate.json", {
+                "candidate": {"commit": observed},
+                "input_digests": {"data.txt": GOOD},
+            })
+            _write(root, "unknown.json", {
+                "candidate": {"sha": observed},
+                "input_digests": {"data.txt": GOOD},
+            })
+            _commit(root, "records")
+            self.assertEqual(
+                _classify(root, "candidate.json").classification, "DRIFTED"
+            )
+            self.assertEqual(
+                _classify(root, "unknown.json").classification, "NO_OBSERVATION"
+            )
 
     def test_control_a_generated_at_cannot_stand_for_observed_at(self) -> None:
         record = {

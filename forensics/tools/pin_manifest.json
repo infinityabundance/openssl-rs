@@ -2,6 +2,8 @@
   "schema": "openssl-rs.generator-pin-manifest/1",
   "description": "Required source identities declared as observed_at in forensics/tools/freeze_all.py. The registry is the authority for which pins are required; this manifest records the full SHA and the provenance/facts observed for each. forensics/tools/pin_resolvability.py cross-checks the two: a declared pin absent here, or a full SHA that disagrees with the registry or the repository, is reported (and refused under --strict).",
   "generated": "2026-12-07",
+  "preWorkMarkerRegistry": "forensics/PRE-WORK-MARKERS.json",
+  "preWorkMarkerDecision": "forensics/PRE-WORK-MARKERS.md",
   "remote": "origin",
   "history_note": "A15, A17, B2, B4 and A13 resolve only after a by-SHA fetch; they form one linear abandoned/rewritten lineage (A13 -> A15 -> A17 -> B2 -> B4) that is not an ancestor of HEAD. Their producer and record are absent at the pin, so the declared identity is a pre-work base, not a producer commit. They were recovered from origin on 2026-12-07 and are NOT substituted.",
   "abandoned_lineage": [
@@ -22,7 +24,13 @@
       "recordPresent": false,
       "ancestorOfHead": false,
       "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
-      "reproduction": "NOT_RUN: producer evidence/a15/build_evidence.py is absent at b099cd599"
+      "reproduction": "NOT_RUN: producer evidence/a15/build_evidence.py is absent at b099cd599",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "sourceIdentity.baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
     },
     {
       "generator": "A17",
@@ -34,7 +42,13 @@
       "recordPresent": false,
       "ancestorOfHead": false,
       "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
-      "reproduction": "NOT_RUN: producer evidence/a17/build_evidence.py is absent at 731b066e2"
+      "reproduction": "NOT_RUN: producer evidence/a17/build_evidence.py is absent at 731b066e2",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "sourceIdentity.baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
     },
     {
       "generator": "B2",
@@ -46,7 +60,13 @@
       "recordPresent": false,
       "ancestorOfHead": false,
       "provenance": "short pin resolved by gh api to ebc539869f887ae5df9a93572ecc54fe79943830, then fetched 2026-12-07; abandoned lineage; pre-work base",
-      "reproduction": "NOT_RUN: producer evidence/b2/build_evidence.py is absent at ebc539869"
+      "reproduction": "NOT_RUN: producer evidence/b2/build_evidence.py is absent at ebc539869",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
     },
     {
       "generator": "A19",
@@ -82,7 +102,13 @@
       "recordPresent": false,
       "ancestorOfHead": false,
       "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
-      "reproduction": "NOT_RUN: producer evidence/b4/build_evidence.py is absent at dc5855733"
+      "reproduction": "NOT_RUN: producer evidence/b4/build_evidence.py is absent at dc5855733",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
     },
     {
       "generator": "B8",
@@ -106,7 +132,13 @@
       "recordPresent": false,
       "ancestorOfHead": false,
       "provenance": "short pin resolved by gh api to 6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47, then fetched 2026-12-07; abandoned lineage; pre-work base",
-      "reproduction": "NOT_RUN: producer evidence/a13/build_evidence.py is absent at 6b33f1caa; additionally NEEDS_BUILD (a Rust-built libcrypto.so.3) and no build was run"
+      "reproduction": "NOT_RUN: producer evidence/a13/build_evidence.py is absent at 6b33f1caa; additionally NEEDS_BUILD (a Rust-built libcrypto.so.3) and no build was run",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "sourceIdentity.baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
     },
     {
       "generator": "A16",

@@ -117,6 +117,11 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import pre_work_markers as _pre_work_markers
+except (ImportError, ValueError):  # pragma: no cover
+    import pre_work_markers as _pre_work_markers  # type: ignore[no-redef]
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 MECHANICAL = "MECHANICAL"
@@ -515,6 +520,13 @@ def _effective_identity(
 
 
 def _pin_rows() -> list[PinRow]:
+    try:
+        markers = _pre_work_markers.load_if_present(
+            REPO_ROOT / "forensics" / "PRE-WORK-MARKERS.json"
+        )
+    except _pre_work_markers.RegistryError as error:
+        raise SystemExit(f"freeze_all: pre-work-marker registry is invalid: {error}")
+    pre_work = set(markers["byGenerator"])
     rows: list[PinRow] = []
     for generator in GENERATORS:
         if generator.write is None:
@@ -523,6 +535,13 @@ def _pin_rows() -> list[PinRow]:
         if generator.classification == DECISION:
             effective, identity = _effective_identity(generator, pinned)
             status = "SKIP-DECISION"
+        elif generator.id in pre_work:
+            # A pre-work marker is not an observation identity: the declared
+            # base predates the record and the producer/record are absent there.
+            # The identity is retained for the reproduce path's diagnostic, but
+            # it is never rendered or run as a write identity.
+            effective, identity = _effective_identity(generator, pinned)
+            status = "PRE_WORK_MARKER"
         elif pinned is None:
             # No declared identity: the run commit is not a substitute.
             effective, identity = None, "withheld"
@@ -548,6 +567,11 @@ def _print_pins(commit: str, rows: list[PinRow]) -> None:
         )
         if row.status == "MISMATCH":
             print(f"      origin: {row.origin}")
+        elif row.status == "PRE_WORK_MARKER":
+            print(
+                "      decision: forensics/PRE-WORK-MARKERS.md "
+                "(NO_OBSERVATION; no write identity)"
+            )
 
 
 def _identity_refusal(rows: list[PinRow], commit: str) -> int:
@@ -637,6 +661,17 @@ def _print_plan(commit: str | None, rows: list[PinRow]) -> None:
             print(f"    SKIP (DECISION {generator.decision}): not run")
         row = identities.get(generator.id)
         identity = row.effective if row is not None else None
+        if row is not None and row.status == "PRE_WORK_MARKER":
+            print(
+                "    write:  PRE_WORK_MARKER (declared base is a pre-work marker; "
+                "no write identity; see forensics/PRE-WORK-MARKERS.md)"
+            )
+            if generator.verify is not None:
+                print(
+                    "    verify: PRE_WORK_MARKER (declared base is a pre-work "
+                    "marker; no write identity)"
+                )
+            continue
         if row is not None and row.status == "WITHHELD":
             print(
                 "    write:  WITHHELD (no pinned identity; the run commit is "
@@ -1236,6 +1271,7 @@ def main(argv: list[str] | None = None) -> int:
     mismatched = any(row.status == "MISMATCH" for row in rows)
     identities = {row.generator.id: row.effective for row in rows}
     withheld = {row.generator.id for row in rows if row.status == "WITHHELD"}
+    pre_work = {row.generator.id for row in rows if row.status == "PRE_WORK_MARKER"}
 
     if arguments.dry_run:
         _print_plan(commit, rows)
@@ -1280,6 +1316,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if generator.write is None:
             continue
+        if generator.id in pre_work:
+            print(
+                f"freeze_all: WITHHOLD {generator.id}: declared base is a pre-work "
+                f"marker (NO_OBSERVATION; see forensics/PRE-WORK-MARKERS.md)"
+            )
+            continue
         identity = identities.get(generator.id)
         if identity is None:
             print(
@@ -1296,6 +1338,8 @@ def main(argv: list[str] | None = None) -> int:
     no_verify: list[str] = []
     for generator in GENERATORS:
         if generator.classification == DECISION or generator.write is None:
+            continue
+        if generator.id in pre_work:
             continue
         identity = identities.get(generator.id)
         if identity is None:
