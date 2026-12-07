@@ -316,49 +316,42 @@ class Repo:
         unique = list(dict.fromkeys(specs))
         if not unique:
             return {}
-        proc = subprocess.Popen(
+        payload = b"".join(
+            spec.encode("utf-8", "surrogateescape") + b"\n" for spec in unique
+        )
+        completed = subprocess.run(
             ["git", "cat-file", "--batch"],
             cwd=self.root,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            input=payload,
+            capture_output=True,
+            check=False,
         )
-        assert proc.stdin is not None and proc.stdout is not None
+        stream = io.BytesIO(completed.stdout)
         result: dict[str, str | None] = {}
-        try:
-            for spec in unique:
-                proc.stdin.write(spec.encode("utf-8", "surrogateescape") + b"\n")
-                proc.stdin.flush()
-                header = proc.stdout.readline()
-                if not header:
-                    raise ToolError("git cat-file --batch closed early")
-                parts = header.rstrip(b"\n").split(b" ")
-                if len(parts) >= 2 and parts[1] == b"missing":
-                    result[spec] = None
-                    continue
-                if len(parts) < 3:
-                    raise ToolError(f"unexpected cat-file header for {spec!r}: {header!r}")
-                try:
-                    size = int(parts[2])
-                except ValueError as exc:
-                    raise ToolError(f"bad cat-file size for {spec!r}") from exc
-                digest = hashlib.sha256()
-                remaining = size
-                while remaining:
-                    chunk = proc.stdout.read(min(1 << 20, remaining))
-                    if not chunk:
-                        raise ToolError(f"short read for {spec!r}")
-                    digest.update(chunk)
-                    remaining -= len(chunk)
-                proc.stdout.read(1)  # trailing newline
-                result[spec] = digest.hexdigest()
-        finally:
+        for spec in unique:
+            header = stream.readline()
+            if not header:
+                raise ToolError("git cat-file --batch closed early")
+            parts = header.rstrip(b"\n").split(b" ")
+            if len(parts) >= 2 and parts[1] == b"missing":
+                result[spec] = None
+                continue
+            if len(parts) < 3:
+                raise ToolError(f"unexpected cat-file header for {spec!r}: {header!r}")
             try:
-                if proc.stdin:
-                    proc.stdin.close()
-            except BrokenPipeError:
-                pass
-            proc.wait()
+                size = int(parts[2])
+            except ValueError as exc:
+                raise ToolError(f"bad cat-file size for {spec!r}") from exc
+            digest = hashlib.sha256()
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(1 << 20, remaining))
+                if not chunk:
+                    raise ToolError(f"short read for {spec!r}")
+                digest.update(chunk)
+                remaining -= len(chunk)
+            stream.read(1)  # trailing newline
+            result[spec] = digest.hexdigest()
         return result
 
 

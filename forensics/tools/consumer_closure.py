@@ -72,6 +72,7 @@ import ast
 import collections
 import datetime as _dt
 import hashlib
+import io
 import json
 import os
 import re
@@ -38997,32 +38998,24 @@ def adjudicate(obligation: dict, mechanisms: dict, boundaries: list[dict],
 
 def git_blob_hashes(repo: Path, commit: str, files: list[str]) -> tuple[dict, str | None]:
     """Return {path: sha256} of the blobs at ``commit`` using cat-file --batch."""
-    proc = subprocess.Popen(["git", "-C", str(repo), "cat-file", "--batch"],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE)
+    payload = b"".join(f"{commit}:{f}\n".encode() for f in files)
+    completed = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"],
+                               input=payload, capture_output=True, check=False)
+    stream = io.BytesIO(completed.stdout)
     out = {}
-    try:
-        for f in files:
-            proc.stdin.write(f"{commit}:{f}\n".encode())
-            proc.stdin.flush()
-            header = proc.stdout.readline().decode(errors="replace").strip()
-            if not header or header.endswith(" missing"):
-                out[f] = None
-                continue
-            parts = header.split()
-            if len(parts) < 3 or parts[1] != "blob":
-                out[f] = None
-                continue
-            size = int(parts[2])
-            data = proc.stdout.read(size)
-            proc.stdout.read(1)  # trailing newline
-            out[f] = hashlib.sha256(data).hexdigest()
-    finally:
-        try:
-            proc.stdin.close()
-        except Exception:
-            pass
-        proc.wait()
+    for f in files:
+        header = stream.readline().decode(errors="replace").strip()
+        if not header or header.endswith(" missing"):
+            out[f] = None
+            continue
+        parts = header.split()
+        if len(parts) < 3 or parts[1] != "blob":
+            out[f] = None
+            continue
+        size = int(parts[2])
+        data = stream.read(size)
+        stream.read(1)  # trailing newline
+        out[f] = hashlib.sha256(data).hexdigest()
     return out, None
 
 
