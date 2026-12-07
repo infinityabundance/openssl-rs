@@ -462,13 +462,10 @@ def _producer_constants(root: str) -> dict[str, int]:
 
 
 def _collect_other_commit_fields(
-    root: str, records: list[str], already: set[str]
+    loaded: list[tuple[str, dict[str, Any]]], already: set[str]
 ) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for relpath in records:
-        record = _load_json(root, relpath)
-        if not isinstance(record, dict):
-            continue
+    for _relpath, record in loaded:
         for node in _walk_json(record):
             for key, value in node.items():
                 if key in already or not _commit_like(value):
@@ -694,7 +691,7 @@ def classify(
             sorted(identity_field_counts.items(), key=lambda kv: (-kv[1], kv[0]))
         ),
         "producer_constants": _producer_constants(root),
-        "other_commit_fields_observed": _collect_other_commit_fields(root, record_paths, already),
+        "other_commit_fields_observed": _collect_other_commit_fields(loaded, already),
         "tree_clean": repo.is_clean(),
         "head": repo.head,
         "identity": identity,

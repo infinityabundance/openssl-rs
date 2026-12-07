@@ -573,7 +573,7 @@ def _load_records(
     return records, unparseable
 
 
-def build_graph(root: Path) -> Graph:
+def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
     try:
         root = root.resolve()
     except OSError as exc:
@@ -589,7 +589,12 @@ def build_graph(root: Path) -> Graph:
         if digest is not None:
             digest_index.setdefault(digest, []).append(relpath)
 
-    census = _classify_digest_sites(records, root, set(digest_index))
+    if digest_census:
+        census = _classify_digest_sites(records, root, set(digest_index))
+    else:
+        # ``--check-baseline`` compares cycles and dangling edges only; the hash
+        # domain census is not consulted there, so it is not computed.
+        census = {}
 
     edges: set[tuple[str, str]] = set()
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
@@ -601,6 +606,16 @@ def build_graph(root: Path) -> Graph:
     def note(source: str, target: str, chain: tuple[str, ...]) -> None:
         edges.add((source, target))
         edge_fields.setdefault((source, target), set()).add(chain)
+
+    # The same reference string recurs across many records; the working tree is
+    # fixed for the duration of a run, so one ``is_file`` test per distinct
+    # string suffices.
+    file_exists: dict[str, bool] = {}
+
+    def is_repo_file(reference: str) -> bool:
+        if reference not in file_exists:
+            file_exists[reference] = (root / reference).is_file()
+        return file_exists[reference]
 
     for source in paths:
         record = records[source]
@@ -627,7 +642,7 @@ def build_graph(root: Path) -> Graph:
             elif (reference.startswith(EVIDENCE_DIR + "/")
                   and reference.endswith(".json")):
                 dangling.add((source, reference))
-            elif (root / reference).is_file():
+            elif is_repo_file(reference):
                 # A reference to a non-record repo file (source, tool, artefact).
                 # It cannot be ordered against the records, but the coupling is
                 # real, so report it as external rather than as an edge to
@@ -1141,7 +1156,7 @@ def check_baseline(root: Path, baseline_path: Path) -> int:
     2 cannot run (unreadable root or baseline).
     """
     try:
-        graph = build_graph(root)
+        graph = build_graph(root, digest_census=False)
     except ToolError as exc:
         print(f"evidence-graph: cannot run: {exc}", file=sys.stderr)
         return 2

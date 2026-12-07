@@ -1201,3 +1201,41 @@ claims) and `evidence/a16/INVENTORY.json` (15). This is the population that
 `EVIDENCE-REBASE-DECISION` governs; the other four domains are not stale claims
 and must not be re-emitted in its name. `--domain-control` proves one token per
 bucket on a synthetic four-bucket record. Nothing was compiled.
+
+---
+
+## Verification economics, 2026-12-06 (HEAD `07fcb5658`)
+
+Measured on this tree, Python-only, no build or court. Three no-behaviour-change
+changes to the evidence tools:
+
+- `evidence_graph.py`: the edge loop's `(root / reference).is_file()` test is
+  memoised by reference string, collapsing 21,711,087 `stat` calls over 521,018
+  distinct strings to at most one per string (the tree is fixed during a run).
+- `evidence_graph.py`: the hash-domain census is skipped on `--check-baseline`
+  (`build_graph(..., digest_census=False)`); that path reads only cycles and
+  dangling edges. The reporting paths keep the census.
+- `evidence_currency.py`: `classify` hands its already-parsed records to
+  `_collect_other_commit_fields`, so the corpus is parsed once instead of twice.
+
+| command | before | after | ratio |
+|---|---|---|---|
+| `evidence_graph.py --check-baseline` | 107.95 s | 37.90 s | 2.85x |
+| `evidence_graph.py --json` (report) | 108.92 s | 49.47 s | 2.20x |
+| `evidence_currency.py --check` | 31.63 s | 26.36 s | 1.20x |
+| `docs_consistency.py` | 113.25 s | 42.85 s | 2.64x |
+
+Outputs are unchanged: `--check-baseline` stdout/stderr are byte-identical;
+`docs_consistency.py` stdout is byte-identical; the currency stdout, stderr and
+receipt are identical except the `generated_at` wall-clock stamp. The `--json`
+report's `unknown_fields` top-15 ties depend on `PYTHONHASHSEED` (pre-existing,
+not introduced here); under `PYTHONHASHSEED=0` HEAD and the edited tool emit
+byte-identical stdout, JSON and stderr. Controls still fire: `--check-baseline`
+(exit 0, 6 accepted-known cycles, 38 dangling), `--baseline-control`,
+`--domain-control`, `--negative-control` (all PASS), and `evidence_currency.py
+--check` (exit 1, 5 inconsistent-at-base).
+
+Peak RSS did **not** drop: 4.09-4.15 GB before, 4.08-4.11 GB after (ratios
+1.00-1.02x). The resident set is dominated by holding every parsed evidence
+record plus the edge metadata until the report is emitted, not by the removed
+census or the repeated `stat` calls; that peak is a separate item.
