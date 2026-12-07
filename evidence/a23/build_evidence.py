@@ -298,9 +298,8 @@ def main(argv: list[str] | None = None) -> int:
     vf._SPEC_CACHE.pop(REPO / "evidence/a23/SPEC.json", None)
     vf._SPEC_CACHE.pop(out / "SPEC.json", None)
 
-    differential = vf.run_differential()
+    differential = vf.run_differential(base_commit=BASE_COMMIT)
     differential["schema"] = SCHEMA_DIFFERENTIAL
-    differential["baseCommit"] = BASE_COMMIT
     differential["tool"] = {
         "path": TOOL,
         "sha256": hashlib.sha256((REPO / TOOL).read_bytes()).hexdigest(),
@@ -318,9 +317,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     differential["code"] = differential_code
 
-    properties_record = vf.run_properties()
+    properties_record = vf.run_properties(base_commit=BASE_COMMIT)
     properties_record["schema"] = SCHEMA_PROPERTIES
-    properties_record["baseCommit"] = BASE_COMMIT
     properties_code = _capture(lambda: vf.assert_properties(properties_record))
     properties_record["code"] = properties_code
 

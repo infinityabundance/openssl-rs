@@ -61,9 +61,35 @@ from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOLS_DIR = REPO_ROOT / "forensics" / "tools"
+
+# The identity guard runs git, so the offline A24 package (which forbids a
+# process-running member and ships no checkout) cannot import it. The import is
+# therefore optional at module load: the packaged producer supplies the frozen
+# historical identity explicitly, and the live CLI resolves its own.
+try:
+    if str(TOOLS_DIR) not in sys.path:
+        sys.path.insert(0, str(TOOLS_DIR))
+    import identity_guard  # noqa: E402
+except ImportError:  # pragma: no cover - exercised only by the offline package
+    identity_guard = None  # type: ignore[assignment]
+
+_IDENTITY_REFUSAL: tuple[type[BaseException], ...] = (
+    (identity_guard.IdentityRefusal,) if identity_guard is not None else ()
+)
+
 TOOL_PATH = "forensics/tools/verifier_formalisation.py"
 SPEC_PATH = REPO_ROOT / "evidence/a23/SPEC.json"
 SYNTHETIC_POLICY_PATH = "evidence/a23/SYNTHETIC-POLICY.json"
+
+# The checkout-relative inputs this differential actually reads. The recorded
+# base commit is derived from HEAD only when every one is tracked and clean;
+# otherwise the run refuses rather than stamping an identity it did not measure.
+MEASURED_PATHS = (
+    "forensics/tools/policy_engine.py",
+    "forensics/tools/thresholds.py",
+    "forensics/tools/corrections.py",
+    "evidence/a23/SPEC.json",
+)
 
 SCHEMA_SPEC = "openssl-rs/a23/verifier-formalisation-spec/1"
 SCHEMA_DIFFERENTIAL = "openssl-rs/a23/differential/1"
@@ -171,6 +197,21 @@ def _refuse(code: str, message: str) -> None:
     if code not in REFUSALS:
         raise ToolError(f"unknown refusal code {code!r}")
     raise Refusal(code, message)
+
+
+def _base_commit(root: Path | None = None) -> str:
+    """The commit that describes the implementation this run measures, or a refusal.
+
+    Derived from ``git rev-parse HEAD`` with the measured inputs required to be
+    tracked and clean. A fixed commit or a dirty measured tree is refused: either
+    makes ``baseCommit`` name bytes the differential did not read.
+    """
+    root = REPO_ROOT if root is None else root
+    if identity_guard is None:
+        raise ToolError(
+            "identity_guard is unavailable; a measured identity cannot be established"
+        )
+    return identity_guard.resolve_identity(root, paths=MEASURED_PATHS)["commit"]
 
 
 # ---------------------------------------------------------------------------
@@ -1341,7 +1382,9 @@ assert_reference_independent(reference_chain_admissible)
 # ---------------------------------------------------------------------------
 # The run: all domains, then the record
 # ---------------------------------------------------------------------------
-def run_differential() -> dict[str, Any]:
+def run_differential(*, base_commit: str | None = None) -> dict[str, Any]:
+    if base_commit is None:
+        base_commit = _base_commit()
     small = _small_decision_differential(declared_size=small_decision_domain_size())
     small_record = {
         "id": "decision-small",
@@ -1399,7 +1442,7 @@ def run_differential() -> dict[str, Any]:
     domains = [small_record, policy_record, threshold_record, correction_record]
     return {
         "schema": SCHEMA_DIFFERENTIAL,
-        "baseCommit": "7c2b5f25fe55e6302b942ed124f4fbec5aff8888",
+        "baseCommit": base_commit,
         "reference": {
             "decision": "forensics/tools/verifier_formalisation.py:reference_decide",
             "threshold": "forensics/tools/verifier_formalisation.py:reference_threshold_count",
@@ -1412,11 +1455,13 @@ def run_differential() -> dict[str, Any]:
     }
 
 
-def run_properties() -> dict[str, Any]:
+def run_properties(*, base_commit: str | None = None) -> dict[str, Any]:
+    if base_commit is None:
+        base_commit = _base_commit()
     record = properties(DECISION_SMALL_OBLIGATIONS, None)
     return {
         "schema": SCHEMA_PROPERTIES,
-        "baseCommit": "7c2b5f25fe55e6302b942ed124f4fbec5aff8888",
+        "baseCommit": base_commit,
         "domain": record["domain"],
         "properties": record["properties"],
         "allHold": record["allHold"],
@@ -1695,6 +1740,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         assert_properties(record)
         print(f"vf: codes={CODE_OK}")
         return EXIT_OK
+    except _IDENTITY_REFUSAL as refusal:
+        print(f"vf: refused {refusal.code}: {refusal.message}")
+        print(f"vf: codes={refusal.code}")
+        return EXIT_REFUSED
     except Refusal as refusal:
         print(f"vf: refused {refusal.code}: {refusal.message}")
         print(f"vf: codes={refusal.code}")
