@@ -947,3 +947,32 @@ A batch that was dispatched from a thread that had already hit the limit is
 a retry against a known-failing limit is a violation, not diligence.
 
 This section adds no permission and withdraws none.
+
+---
+
+## 26. Host-enforced memory guard (binding, 2026-12-07)
+
+Memory protection that exists only as prose has been ignored; this section
+records the **kernel-enforced** mechanism and its exact interface. It is
+operational infrastructure, not crate behaviour, and adds no permission.
+
+- `~/.cargo/bin/{cargo,rustc,rustup}` are wrappers (`forensics/tools/memguard/`).
+  Every non-nested invocation re-executes in a transient systemd user scope
+  with `MemoryMax=<CAP>G` and `MemorySwapMax=0`, a sibling of the editor's
+  `app-dev.zed.Zed@*.service`. The real proxy is `~/.cargo/bin/rustup.real`.
+- **Fail-closed:** if `systemd-run` is absent, the proxy is missing, `free -g`
+  is unreadable, `available < 12 GiB`, or no >=2 GiB cap can be established,
+  the wrapper exits **97** and runs nothing. Exit 97 means "refused for lack of
+  a cap", never "the tool failed".
+- The editor's persistent drop-in
+  `~/.config/systemd/user/app-dev.zed.Zed@.service.d/limits.conf` sets
+  `MemoryMax=20G` and `MemorySwapMax=4G`, so the editor cannot exhaust host
+  swap.
+- Install/reinstall: `bash forensics/tools/memguard/install.sh` (re-run after
+  `rustup self update`). Verify refusal:
+  `MEMGUARD_FLOOR=999999 cargo --version; echo $?` must print 97.
+- The court container is unaffected: its `PATH` is `/usr/local/cargo/bin` and
+  the launcher caps its cgroup. Absolute-path invocation of a toolchain binary
+  is the audited maintenance escape hatch, not a campaign path.
+- This section does not change any artifact or evidence record; see
+  `docs/MEMORY-PROTECTION.md`.
