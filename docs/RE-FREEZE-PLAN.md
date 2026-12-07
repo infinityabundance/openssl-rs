@@ -1153,6 +1153,34 @@ batch removed 515 edge-classifications from unclassified (985 → 470); it did n
 resolve the cycles and did not zero the tail. No record was changed and nothing
 was compiled (Python only).
 
+## Cycles are controlled by a known-deviation baseline — 2026-12-06 (HEAD `73b0de291`)
+
+`forensics/tools/evidence_graph.py` still exits 1 on the committed corpus:
+6 cyclic components / 52 nodes and 38 dangling edges. A diagnostic that always
+fails cannot be a gate, so the enforceable property is now **no new cycle and no
+new dangling edge**, using the same known-deviation pattern as the spec guard.
+
+`forensics/evidence-graph-baseline.json` is generated from the graph (it is not
+hand-written): each cycle carries its records, size, the ledger id
+(`EVIDENCE-CIRCULAR-DEPENDENCY-ETP`, `EVIDENCE-LATENT-CYCLE-B85C`, or
+`EVIDENCE-REBASE-DECISION`) and a reason; each dangling edge carries its
+source/reference, ledger id and reason. `--write-baseline PATH` regenerates it.
+`--check-baseline PATH` passes only when no cycle or dangling edge is absent
+from the baseline (exit 0), names any new one and exits 1, and exits 2 when it
+cannot run. Baseline cycles are reported as **accepted-known**, never as passes;
+an entry that no longer occurs is printed as `STALE-BASELINE`, so a baseline
+cannot silently outlive its defect. `--baseline-control` proves both directions
+on synthetic corpora: a new cycle fails and is named; a removed cycle is
+reported stale.
+
+At `73b0de291` the check reports **6 accepted-known cycles / 38 accepted-known
+dangling edges / 0 stale / 0 new, exit 0**. `docs_consistency.py` runs it as a
+subprocess and fails on any nonzero exit, so the new-deviation property now
+participates in the gate. **The baseline is a record of known defects, not a
+certificate**: it does not make the corpus acyclic, does not prove the remaining
+cycles are harmless, and must be regenerated (not hand-edited) when a known
+defect is repaired or a new one is accepted with its ledger id.
+
 ## Hash domains, 2026-12-06
 
 The 18,930 "unmatched digest tokens" are not one population. `evidence_graph.py`

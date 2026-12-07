@@ -230,6 +230,15 @@ REGISTRY_PATHS_CHECKER = "forensics/tools/registry_paths_check.py"
 TODO_LEDGER_CHECK = "todo-ledger-consistency"
 TODO_LEDGER_JSON = "docs/TODO-LEDGER.json"
 TODO_LEDGER_MD = "docs/TODO-LEDGER.md"
+
+# The evidence graph is not acyclic and has dangling references. The enforceable
+# property is "no new cycle and no new dangling edge": the baseline records the
+# known defects (a record, not a certificate), and the check fails on any
+# deviation absent from it. A stale baseline entry is reported, never folded
+# into a pass.
+EVIDENCE_GRAPH_CHECK = "evidence-graph-baseline"
+EVIDENCE_GRAPH_TOOL = "forensics/tools/evidence_graph.py"
+EVIDENCE_GRAPH_BASELINE = "forensics/evidence-graph-baseline.json"
 TODO_LEDGER_STATUSES = ("DONE", "OPEN", "CLOSED", "NOT_RUN", "BLOCKED")
 
 # Spelled numerals, for the prose counts that are written as words.
@@ -1106,6 +1115,50 @@ def todo_ledger_seam() -> list[str]:
     return failures
 
 
+def evidence_graph_baseline() -> list[str]:
+    """Run the evidence graph against its known-deviation baseline, fail closed.
+
+    The graph tool owns the comparison; this gate only wires it in. A missing
+    tool or baseline, a failure to start the subprocess, or a nonzero exit are
+    each a finding. Exit 0 means no cycle or dangling edge is absent from the
+    baseline; ``STALE-BASELINE`` lines are surfaced as notes, because a baseline
+    that outlives its defect hides that the defect is fixed.
+    """
+    tool = REPO_ROOT / EVIDENCE_GRAPH_TOOL
+    baseline = REPO_ROOT / EVIDENCE_GRAPH_BASELINE
+    if not tool.is_file():
+        return [f"{EVIDENCE_GRAPH_BASELINE}: the graph tool "
+                f"{EVIDENCE_GRAPH_TOOL} is missing, so new cycles cannot be "
+                "detected"]
+    if not baseline.is_file():
+        return [f"{EVIDENCE_GRAPH_BASELINE}: the known-deviation baseline is "
+                "missing"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(tool), "--root", str(REPO_ROOT),
+             "--check-baseline", str(baseline)],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{EVIDENCE_GRAPH_BASELINE}: the graph tool could not be "
+                f"started: {exc}"]
+    detail = (completed.stdout + completed.stderr).strip()
+    for line in detail.splitlines():
+        if "STALE-BASELINE" in line:
+            print(f"[docs-consistency] NOTE: {EVIDENCE_GRAPH_CHECK}: "
+                  f"{line.strip()}")
+    if completed.returncode != 0:
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        return [f"{EVIDENCE_GRAPH_BASELINE}: {EVIDENCE_GRAPH_TOOL} exited "
+                f"{completed.returncode}; a cycle or dangling edge is absent "
+                f"from the known-deviation baseline: {summary}"]
+    return []
+
+
 def ledger_negative_control() -> int:
     """Perturb one count and one item id and prove both are detected.
 
@@ -1198,6 +1251,9 @@ def main(argv: list[str]) -> int:
         print(f"{TODO_LEDGER_JSON} + {TODO_LEDGER_MD}: {TODO_LEDGER_CHECK}\n"
               "    expect from a recount of the JSON items, compared to the markdown "
               "summary line and one row per JSON id")
+        print(f"{EVIDENCE_GRAPH_BASELINE}: {EVIDENCE_GRAPH_CHECK}\n"
+              f"    expect from {EVIDENCE_GRAPH_TOOL} (run as a subprocess; "
+              "known cycles and dangling edges are accepted-known)")
         return 0
 
     problems: list[str] = []
@@ -1405,6 +1461,17 @@ def main(argv: list[str]) -> int:
               "markdown (and the JSON `summary` cache) to match a recount of the "
               "JSON items; never move the items to match the prose.")
 
+    evidence_graph_problems = evidence_graph_baseline()
+    if evidence_graph_problems:
+        print(f"[docs-consistency] FAIL: {len(evidence_graph_problems)} "
+              f"{EVIDENCE_GRAPH_CHECK} problem(s)")
+        for line in evidence_graph_problems:
+            print(f"  STALE: {line}")
+        print("  The evidence graph may keep its known cycles and dangling "
+              "edges, but a new one is a refusal. Repair the new dependency or "
+              "add it to the baseline with its ledger id and reason; the "
+              "baseline is a record of known defects, not a certificate.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -1429,7 +1496,7 @@ def main(argv: list[str]) -> int:
             or split_artifact_problems
             or abi_surface_problems
             or generated_obj_table_problems or registry_paths_problems
-            or ledger_problems):
+            or ledger_problems or evidence_graph_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
@@ -1439,8 +1506,9 @@ def main(argv: list[str]) -> int:
           f"{INTERNAL_EXPORT_CHECK} check, the {PAIR_CONTRACT_CHECK} check, the "
           f"{SPLIT_ARTIFACT_CHECK} check, the "
           f"{ABI_SURFACE_CHECK} check, the "
-          f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check "
-          f"and the {TODO_LEDGER_CHECK} check are wired")
+          f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check, "
+          f"the {TODO_LEDGER_CHECK} check and the {EVIDENCE_GRAPH_CHECK} check "
+          f"are wired")
     return 0
 
 

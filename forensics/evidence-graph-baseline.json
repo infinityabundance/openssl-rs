@@ -1,0 +1,333 @@
+{
+  "cycle_count": 6,
+  "cycles": [
+    {
+      "ledger_id": "EVIDENCE-LATENT-CYCLE-B85C",
+      "reason": "Latent two-way freeze/ledger binding: FREEZE-b85c pins the ledgers by current digest while each ledger pins FREEZE by a stale digest; refreshing that digest would create a real cycle.",
+      "records": [
+        "evidence/FREEZE-b85c.json",
+        "evidence/ssh-artifact-ledger-b85c-rebind.json",
+        "evidence/ssh-artifact-ledger-b85c.json",
+        "evidence/sshd-artifact-ledger-b85c-rebind.json",
+        "evidence/sshd-artifact-ledger-b85c.json"
+      ],
+      "size": 5
+    },
+    {
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Full-graph overlap among coverage/enumeration edges and edges whose derivation role is not yet classified. The classified derivation subgraph is acyclic, so the complete graph is not proven acyclic rather than known to be dependent.",
+      "records": [
+        "evidence/a11/SCAN.json",
+        "evidence/a16/INVENTORY.json",
+        "evidence/a17/FREEZE-forward.json",
+        "evidence/a17/STATUS.json",
+        "evidence/a19/EVENTS.json",
+        "evidence/a20/CONTROLS.json",
+        "evidence/a20/DECISION.json",
+        "evidence/a20/POLICY-PIN.json",
+        "evidence/a20/POLICY.json",
+        "evidence/a21/CONTROLS.json",
+        "evidence/a21/RECONSTRUCTION.json",
+        "evidence/a21/SUMMARY.json",
+        "evidence/a27/CONTROLS.json",
+        "evidence/a27/SLICE.json",
+        "evidence/a27/STOPS.json",
+        "evidence/b0/REGISTRY.json",
+        "evidence/b0/SERVICE-CONFIGURATION.json",
+        "evidence/b4/BUNDLE/MANIFEST.json",
+        "evidence/b4/BUNDLE/members/a17-freeze-forward.json",
+        "evidence/b4/CLASSIFICATION.json",
+        "evidence/b4/PUBLICATION.json",
+        "evidence/b6/ARCHIVE.json",
+        "evidence/b6/ARCHIVE/MANIFEST.json",
+        "evidence/b6/ARCHIVE/members/log/inclusion-proof.json",
+        "evidence/b6/ARCHIVE/members/log/leaf-list.json",
+        "evidence/b6/ARCHIVE/members/log/publication.json",
+        "evidence/b6/ARCHIVE/members/state/current-state-21.json",
+        "evidence/b6/ARCHIVE/members/state/current-state-22.json",
+        "evidence/b6/ARCHIVE/members/statements/fixture-withdrawn-claim.json",
+        "evidence/b6/CONTROLS.json",
+        "evidence/b6/CURRENT-STATE.json",
+        "evidence/b6/FIXTURE-2.json"
+      ],
+      "size": 32
+    },
+    {
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Full-graph overlap among coverage/enumeration edges and edges whose derivation role is not yet classified. The classified derivation subgraph is acyclic, so the complete graph is not proven acyclic rather than known to be dependent.",
+      "records": [
+        "evidence/b82-boundary-contracts.json",
+        "evidence/b82-safety-argument.json"
+      ],
+      "size": 2
+    },
+    {
+      "ledger_id": "EVIDENCE-CIRCULAR-DEPENDENCY-ETP",
+      "reason": "Genuine self-settling claim dependency: RECONCILIATION derives from TRACEABILITY, which sources claims.json naming RECONCILIATION as its superseding record, and HAZARDS/TRACEABILITY pin each other. A real dependency, not a classifier gap.",
+      "records": [
+        "evidence/etp-t1/TRACEABILITY.json",
+        "evidence/etp-t15/RECONCILIATION.json",
+        "evidence/etp-t15/history/TRACEABILITY.before-reconciliation.json",
+        "evidence/etp-t2/HAZARDS.json",
+        "evidence/etp-t3/REFINEMENT.json",
+        "evidence/etp-t3/SPECIFICATIONS.json",
+        "evidence/etp/claims.json",
+        "evidence/etp2/reproducibility.json",
+        "evidence/etp5/REFUSALS.json"
+      ],
+      "size": 9
+    },
+    {
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Full-graph overlap among coverage/enumeration edges and edges whose derivation role is not yet classified. The classified derivation subgraph is acyclic, so the complete graph is not proven acyclic rather than known to be dependent.",
+      "records": [
+        "evidence/etp-t9/DEPENDENCIES.json",
+        "evidence/etp-t9/HISTORY-RUNS.json"
+      ],
+      "size": 2
+    },
+    {
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Full-graph overlap among coverage/enumeration edges and edges whose derivation role is not yet classified. The classified derivation subgraph is acyclic, so the complete graph is not proven acyclic rather than known to be dependent.",
+      "records": [
+        "evidence/frc6/WITNESSES-libssl-adc238f3.json",
+        "evidence/frc6/executed-2ec587d7.json"
+      ],
+      "size": 2
+    }
+  ],
+  "dangling": [
+    {
+      "from": "evidence/SAFE-COMPATIBLE-openssh-b85c.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-{ssh,sshd}-b85c.json"
+    },
+    {
+      "from": "evidence/a0/FINDINGS.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/etp-t10/AGGREGATES.json method and evidence/etp-t10/EXCLUSIONS.json"
+    },
+    {
+      "from": "evidence/a0/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-ssh-b85c.json, evidence/closure-sshd-b85c.json"
+    },
+    {
+      "from": "evidence/a0/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/etp-t10/OPAQUE-OPERATIONS.json, evidence/etp-t10/AGGREGATES.json"
+    },
+    {
+      "from": "evidence/a0/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/etp-t11/RUNS.json, evidence/etp-t11/CACHE.json, evidence/etp-t11/CHANGE-SETS.json"
+    },
+    {
+      "from": "evidence/a0/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/etp-t13/DIGESTS.json, evidence/etp-t13/IDENTITY-SYSTEMS.json, evidence/etp-t13/ARCHIVAL.json"
+    },
+    {
+      "from": "evidence/a0/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/etp-t9/IDENTITY-TRIAGE.json, evidence/etp-t9/HISTORY-RUNS.json"
+    },
+    {
+      "from": "evidence/a0/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/etp7/RECEIPT.md, evidence/etp-t12/RUN.json"
+    },
+    {
+      "from": "evidence/a11/SCAN.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/*.json"
+    },
+    {
+      "from": "evidence/a16/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/**/*.json"
+    },
+    {
+      "from": "evidence/a16/INVENTORY.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/*.json"
+    },
+    {
+      "from": "evidence/a18/EVALUATION.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/a18/REPOSITORY.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/base-slot-partial-summary.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-ssh-311.json + closure-sshd-311.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-ssh-v1r.json (counts); evidence/inventory-sshd-v1r.json (boundary_coverage); evidence/mechanism-discharge-ENGINE-CLEANUP.json; evidence/mechanism-discharge-ENGINE-CLEANUP-review.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-ssh-v1r.json; evidence/inventory-sshd-v1r.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/mechanism-discharge-ENGINE-CLEANUP.json; evidence/mechanism-discharge-ENGINE-CLEANUP-review.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/ocsp-i2r-dispatch-review-2026-11-13.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/CAMPAIGN-STATUS.before-reconciliation.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/v1l-c-class-review-2026-11-13.json"
+    },
+    {
+      "from": "evidence/etp-t15/history/SAFE-COMPATIBLE-openssh-b85c.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-{ssh,sshd}-b85c.json"
+    },
+    {
+      "from": "evidence/etp-t3/REFINEMENT.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-curl-049.json, evidence/closure-ssh-b85c.json, evidence/etp5/REFUSALS.json"
+    },
+    {
+      "from": "evidence/etp-t9/DEPENDENCIES.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/base-slot-partial-summary.json"
+    },
+    {
+      "from": "evidence/etp-t9/DEPENDENCIES.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/closure-ssh-v1r.json"
+    },
+    {
+      "from": "evidence/etp-t9/DEPENDENCIES.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/inventory-sshd-v1r.json"
+    },
+    {
+      "from": "evidence/frc/FRC-ITEM-STATUS.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc/FRC10-REFINEMENT.md section 3; evidence/frc/FRC10-EXTENTS.json"
+    },
+    {
+      "from": "evidence/frc/FRC-ITEM-STATUS.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc2/RECEIPT.md section 6; forensics/miri-tcb-suite.json"
+    },
+    {
+      "from": "evidence/frc/FRC-ITEM-STATUS.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/RECEIPT.md; evidence/frc4/CANDIDATE-2ec587d7.json"
+    },
+    {
+      "from": "evidence/frc/FRC-ITEM-STATUS.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/RECEIPT.md; forensics/frc/TOOLS.json"
+    },
+    {
+      "from": "evidence/frc/FRC-ITEM-STATUS.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc5/candidate-2ec587d7.json reachability_axis; evidence/frc6/WITNESSES-libssl-adc238f3.json"
+    },
+    {
+      "from": "evidence/frc4/MEASUREMENTS-2ec587d7.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json; evidence/frc/closure-reeval/WITNESSES-642d3e74.json; evidence/frc/closure-reeval/ABI-DIFF.json"
+    },
+    {
+      "from": "evidence/frc4/MEASUREMENTS-2ec587d7.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc3/alloc-failure/2ec587d7/valgrind; evidence/frc3/ALLOC-FAILURE-2ec587d7.json"
+    },
+    {
+      "from": "evidence/frc4/MEASUREMENTS-6054e5a7.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json; evidence/frc/closure-reeval/WITNESSES-642d3e74.json; evidence/frc/closure-reeval/ABI-DIFF.json"
+    },
+    {
+      "from": "evidence/frc5/candidate-2ec587d7.per-site.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/INLINE-EXTENTS.json; forensics/frc/TOOLS.json"
+    },
+    {
+      "from": "evidence/frc5/candidate-2ec587d7.per-site.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/RECEIPT.md; evidence/frc4/CANDIDATE-2ec587d7.json"
+    },
+    {
+      "from": "evidence/frc5/candidate-2ec587d7.per-site.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/RECEIPT.md; forensics/frc/TOOLS.json"
+    },
+    {
+      "from": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/INLINE-EXTENTS.json; forensics/frc/TOOLS.json"
+    },
+    {
+      "from": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/RECEIPT.md; evidence/frc4/CANDIDATE-2ec587d7.json"
+    },
+    {
+      "from": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
+      "ledger_id": "EVIDENCE-REBASE-DECISION",
+      "reason": "Reference text in the record is a prose, glob, brace-expanded or compound reference rather than one resolvable evidence path, or the target record is absent. Known corpus defect in the frozen-record backlog; no repair was applied.",
+      "reference": "evidence/frc4/RECEIPT.md; forensics/frc/TOOLS.json"
+    }
+  ],
+  "dangling_count": 38,
+  "generated_by": "python3 forensics/tools/evidence_graph.py --write-baseline PATH",
+  "note": "Record of known defects, not a certificate. A cycle or dangling edge listed here is accepted-known, never a pass. An entry that no longer occurs is reported as stale-baseline.",
+  "schema": "evidence-graph-baseline/v1"
+}

@@ -69,9 +69,16 @@ Modes
     python3 forensics/tools/evidence_graph.py --json PATH      # full JSON report
     python3 forensics/tools/evidence_graph.py --negative-control
     python3 forensics/tools/evidence_graph.py --domain-control
+    python3 forensics/tools/evidence_graph.py --baseline-control
+    python3 forensics/tools/evidence_graph.py --write-baseline PATH
+    python3 forensics/tools/evidence_graph.py --check-baseline PATH
 
 Exit codes: 0 clean, 1 a cycle or a dangling edge exists (they are named),
-2 cannot run (no evidence directory, unreadable root).
+2 cannot run (no evidence directory, unreadable root). With
+``--check-baseline``, 0 means no cycle or dangling edge is absent from the
+baseline, 1 names at least one new one, and 2 means the baseline cannot run.
+A baseline entry that no longer occurs is reported as ``STALE-BASELINE``
+without failing the new-deviation test.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -79,7 +86,9 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -981,6 +990,301 @@ def _exit_code(graph: Graph, cycles: list[list[str]]) -> int:
     return 1 if cycles or graph.dangling else 0
 
 
+# ---------------------------------------------------------------------------
+# Known-deviation baseline
+#
+# The corpus has genuine cycles (ETP, b85c) and references that no longer
+# resolve. A checker that always fails is noise, so the enforceable property is
+# "no new cycle and no new dangling edge". The baseline is a record of known
+# defects, not a certificate: a listed defect is accepted-known, never a pass,
+# and an entry that stops occurring is reported stale rather than retained.
+# ---------------------------------------------------------------------------
+
+BASELINE_SCHEMA = "evidence-graph-baseline/v1"
+CYCLE_LEDGER_ETP = "EVIDENCE-CIRCULAR-DEPENDENCY-ETP"
+CYCLE_LEDGER_B85C = "EVIDENCE-LATENT-CYCLE-B85C"
+BASELINE_DEFAULT_LEDGER = "EVIDENCE-REBASE-DECISION"
+
+_CYCLE_REASONS = {
+    CYCLE_LEDGER_ETP: (
+        "Genuine self-settling claim dependency: RECONCILIATION derives from "
+        "TRACEABILITY, which sources claims.json naming RECONCILIATION as its "
+        "superseding record, and HAZARDS/TRACEABILITY pin each other. A real "
+        "dependency, not a classifier gap."
+    ),
+    CYCLE_LEDGER_B85C: (
+        "Latent two-way freeze/ledger binding: FREEZE-b85c pins the ledgers by "
+        "current digest while each ledger pins FREEZE by a stale digest; "
+        "refreshing that digest would create a real cycle."
+    ),
+    BASELINE_DEFAULT_LEDGER: (
+        "Full-graph overlap among coverage/enumeration edges and edges whose "
+        "derivation role is not yet classified. The classified derivation "
+        "subgraph is acyclic, so the complete graph is not proven acyclic "
+        "rather than known to be dependent."
+    ),
+}
+DANGLING_LEDGER = BASELINE_DEFAULT_LEDGER
+DANGLING_REASON = (
+    "Reference text in the record is a prose, glob, brace-expanded or compound "
+    "reference rather than one resolvable evidence path, or the target record "
+    "is absent. Known corpus defect in the frozen-record backlog; no repair "
+    "was applied."
+)
+
+
+class BaselineError(Exception):
+    """The baseline is missing, unparseable, or does not match the schema."""
+
+
+def _cycle_ledger(records: list[str]) -> str:
+    members = set(records)
+    if "evidence/FREEZE-b85c.json" in members:
+        return CYCLE_LEDGER_B85C
+    if ("evidence/etp/claims.json" in members
+            and "evidence/etp-t15/RECONCILIATION.json" in members):
+        return CYCLE_LEDGER_ETP
+    return BASELINE_DEFAULT_LEDGER
+
+
+def build_baseline(
+    cycles: list[list[str]], dangling: set[tuple[str, str]]
+) -> dict[str, Any]:
+    """Derive the known-deviation record from the current graph.
+
+    Members and edges come from the graph, not from a hand-written list, so the
+    baseline cannot misdescribe the state it was generated from. Only the
+    ledger ids and reasons are policy, not measurements.
+    """
+    cycle_entries = []
+    for records in sorted(sorted(members) for members in cycles):
+        ledger = _cycle_ledger(records)
+        cycle_entries.append({
+            "records": records,
+            "size": len(records),
+            "ledger_id": ledger,
+            "reason": _CYCLE_REASONS[ledger],
+        })
+    dangling_entries = [
+        {
+            "from": source,
+            "reference": target,
+            "ledger_id": DANGLING_LEDGER,
+            "reason": DANGLING_REASON,
+        }
+        for source, target in sorted(dangling)
+    ]
+    return {
+        "schema": BASELINE_SCHEMA,
+        "generated_by": (
+            "python3 forensics/tools/evidence_graph.py --write-baseline PATH"
+        ),
+        "note": (
+            "Record of known defects, not a certificate. A cycle or dangling "
+            "edge listed here is accepted-known, never a pass. An entry that "
+            "no longer occurs is reported as stale-baseline."
+        ),
+        "cycle_count": len(cycle_entries),
+        "cycles": cycle_entries,
+        "dangling_count": len(dangling_entries),
+        "dangling": dangling_entries,
+    }
+
+
+def load_baseline(
+    path: Path,
+) -> tuple[set[tuple[str, ...]], set[tuple[str, str]]]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BaselineError(f"cannot read {path}: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != BASELINE_SCHEMA:
+        raise BaselineError(f"{path} is not a {BASELINE_SCHEMA} baseline")
+    cycles = data.get("cycles")
+    dangling = data.get("dangling")
+    if not isinstance(cycles, list) or not isinstance(dangling, list):
+        raise BaselineError(f"{path} has no cycles/dangling lists")
+    cycle_signatures: set[tuple[str, ...]] = set()
+    for entry in cycles:
+        records = entry.get("records") if isinstance(entry, dict) else None
+        if not isinstance(records, list) or not all(
+                isinstance(record, str) for record in records):
+            raise BaselineError(f"{path} has a cycle entry without records")
+        cycle_signatures.add(tuple(sorted(records)))
+    dangling_edges: set[tuple[str, str]] = set()
+    for entry in dangling:
+        if not isinstance(entry, dict):
+            raise BaselineError(f"{path} has a malformed dangling entry")
+        source, target = entry.get("from"), entry.get("reference")
+        if not isinstance(source, str) or not isinstance(target, str):
+            raise BaselineError(
+                f"{path} has a dangling entry without from/reference")
+        dangling_edges.add((source, target))
+    return cycle_signatures, dangling_edges
+
+
+def _print_cycle(label: str, members: tuple[str, ...]) -> None:
+    print(f"    {label} [{len(members)}]:")
+    for record in members:
+        print(f"      {record}")
+
+
+def check_baseline(root: Path, baseline_path: Path) -> int:
+    """Pass only when no cycle or dangling edge is absent from the baseline.
+
+    Accepted-known cycles are reported as such, never as passes. A baseline
+    entry that no longer occurs is printed as ``STALE-BASELINE``; it is a
+    warning, because a baseline that outlives its defect hides that the defect
+    is fixed, but it does not fail the new-deviation test.
+
+    Exit codes: 0 no new deviation, 1 a new cycle or dangling edge (named),
+    2 cannot run (unreadable root or baseline).
+    """
+    try:
+        graph = build_graph(root)
+    except ToolError as exc:
+        print(f"evidence-graph: cannot run: {exc}", file=sys.stderr)
+        return 2
+    try:
+        known_cycles, known_dangling = load_baseline(baseline_path)
+    except BaselineError as exc:
+        print(f"evidence-graph: cannot run: {exc}", file=sys.stderr)
+        return 2
+
+    current_cycles = {tuple(sorted(members)) for members in cycles_of(graph)}
+    current_dangling = set(graph.dangling)
+
+    accepted_cycles = sorted(current_cycles & known_cycles)
+    new_cycles = sorted(current_cycles - known_cycles)
+    stale_cycles = sorted(known_cycles - current_cycles)
+    accepted_dangling = sorted(current_dangling & known_dangling)
+    new_dangling = sorted(current_dangling - known_dangling)
+    stale_dangling = sorted(known_dangling - current_dangling)
+
+    print(f"baseline: {baseline_path}")
+    print(f"  accepted-known cycles: {len(accepted_cycles)}")
+    for members in accepted_cycles:
+        _print_cycle("accepted-known cycle", members)
+    print(f"  accepted-known dangling edges: {len(accepted_dangling)}")
+    for source, target in accepted_dangling:
+        print(f"    accepted-known dangling: {source} -> {target}")
+
+    for members in stale_cycles:
+        _print_cycle("STALE-BASELINE (no longer occurs)", members)
+    for source, target in stale_dangling:
+        print(f"    STALE-BASELINE (no longer occurs): {source} -> {target}")
+
+    for members in new_cycles:
+        _print_cycle("NEW cycle", members)
+    for source, target in new_dangling:
+        print(f"    NEW dangling edge: {source} -> {target}")
+
+    if new_cycles or new_dangling:
+        print(
+            "RESULT: FAIL "
+            f"({len(new_cycles)} new cycle(s), "
+            f"{len(new_dangling)} new dangling edge(s) absent from the "
+            "baseline)"
+        )
+        return 1
+    print(
+        "RESULT: PASS (no cycle or dangling edge absent from the baseline; "
+        f"{len(accepted_cycles)} accepted-known cycle(s), "
+        f"{len(accepted_dangling)} accepted-known dangling edge(s), "
+        f"{len(stale_cycles) + len(stale_dangling)} stale-baseline entr(ies))"
+    )
+    return 0
+
+
+def baseline_control() -> int:
+    """Prove the baseline accepts known defects and refuses new ones.
+
+    Three synthetic corpora: an acyclic graph whose baseline is empty then
+    gains a cycle (must fail), a cyclic graph whose baseline records it (must
+    pass as accepted-known), and a cyclic graph whose baseline outlives the
+    defect once the cycle is removed (must warn as stale, not fail).
+    """
+    failures: list[str] = []
+
+    with tempfile.TemporaryDirectory() as temporary:
+        def prepare(name: str) -> Path:
+            root = Path(temporary) / name
+            (root / "evidence").mkdir(parents=True)
+            return root
+
+        def write(root: Path, name: str, payload: Any) -> None:
+            (root / "evidence" / name).write_text(
+                json.dumps(payload), encoding="utf-8"
+            )
+
+        def record(root: Path, name: str) -> Path:
+            graph = build_graph(root)
+            path = Path(temporary) / f"{name}-baseline.json"
+            path.write_text(
+                json.dumps(build_baseline(cycles_of(graph), graph.dangling)),
+                encoding="utf-8",
+            )
+            return path
+
+        def run(root: Path, baseline: Path) -> tuple[int, str]:
+            captured = io.StringIO()
+            with contextlib.redirect_stdout(captured):
+                code = check_baseline(root, baseline)
+            return code, captured.getvalue()
+
+        # 1. A new cycle, absent from a baseline generated before it existed.
+        root = prepare("new")
+        write(root, "a.json", {})
+        write(root, "b.json", {})
+        baseline = record(root, "new")
+        write(root, "a.json", {"inputs": [{"path": "evidence/b.json"}]})
+        write(root, "b.json", {"inputs": [{"path": "evidence/a.json"}]})
+        code, output = run(root, baseline)
+        if code != 1:
+            failures.append(f"a new cycle exited {code}, expected 1")
+        if "NEW cycle" not in output:
+            failures.append("a new cycle was not named")
+
+        # 2. An accepted-known cycle, recorded in a matching baseline.
+        root = prepare("known")
+        write(root, "a.json", {"inputs": [{"path": "evidence/b.json"}]})
+        write(root, "b.json", {"inputs": [{"path": "evidence/a.json"}]})
+        baseline = record(root, "known")
+        code, output = run(root, baseline)
+        if code != 0:
+            failures.append(
+                f"an accepted-known cycle exited {code}, expected 0")
+        if "accepted-known cycle" not in output:
+            failures.append(
+                "an accepted-known cycle was not reported as accepted-known")
+        if "RESULT: PASS" not in output:
+            failures.append("an accepted-known cycle did not report a no-new pass")
+
+        # 3. A stale baseline: the recorded cycle no longer occurs.
+        root = prepare("stale")
+        write(root, "a.json", {"inputs": [{"path": "evidence/b.json"}]})
+        write(root, "b.json", {"inputs": [{"path": "evidence/a.json"}]})
+        baseline = record(root, "stale")
+        write(root, "b.json", {})
+        code, output = run(root, baseline)
+        if code != 0:
+            failures.append(f"a stale baseline exited {code}, expected 0")
+        if "STALE-BASELINE" not in output:
+            failures.append(
+                "a no-longer-occurring baseline entry was not reported stale")
+
+    if failures:
+        for failure in failures:
+            print(f"baseline-control: FAIL: {failure}", file=sys.stderr)
+        return 1
+    print(
+        "baseline-control: PASS (a new cycle fails and is named; an "
+        "accepted-known cycle passes as accepted-known; a baseline entry that "
+        "no longer occurs is reported stale-baseline)"
+    )
+    return 0
+
+
 def negative_control() -> int:
     """Prove the instrument separates derivation cycles from coverage cycles."""
     failures: list[str] = []
@@ -1251,14 +1555,26 @@ def main(argv: list[str]) -> int:
                         help="run the synthetic cycle/DAG/dangling controls")
     parser.add_argument("--domain-control", action="store_true",
                         help="run the hash-domain four-bucket control")
+    parser.add_argument("--baseline-control", action="store_true",
+                        help="prove a new cycle fails and a stale baseline warns")
+    parser.add_argument("--write-baseline", metavar="PATH",
+                        help="write the known-deviation baseline from this graph")
+    parser.add_argument("--check-baseline", metavar="PATH",
+                        help="pass only when no cycle/dangling edge is new; "
+                             "stale baseline entries are reported as warnings")
     args = parser.parse_args(argv)
 
     if args.negative_control:
         return negative_control()
     if args.domain_control:
         return domain_control()
+    if args.baseline_control:
+        return baseline_control()
 
     root = Path(args.root)
+    if args.check_baseline:
+        return check_baseline(root, Path(args.check_baseline))
+
     try:
         root = root.resolve()
         graph = build_graph(root)
@@ -1267,6 +1583,23 @@ def main(argv: list[str]) -> int:
         return 2
 
     cycles = cycles_of(graph)
+
+    if args.write_baseline:
+        baseline = build_baseline(cycles, graph.dangling)
+        try:
+            with open(args.write_baseline, "w", encoding="utf-8") as handle:
+                json.dump(baseline, handle, indent=2, sort_keys=True)
+                handle.write("\n")
+        except OSError as exc:
+            print(f"evidence-graph: cannot write {args.write_baseline}: {exc}",
+                  file=sys.stderr)
+            return 2
+        print(
+            f"baseline: wrote {args.write_baseline} "
+            f"({baseline['cycle_count']} known cycle(s), "
+            f"{baseline['dangling_count']} known dangling edge(s))")
+        return 0
+
     claims = claims_at_head(root, graph) if args.claims_at_head else None
     report = _report_dict(root, graph, cycles, claims)
     _print_report(report, claims)
