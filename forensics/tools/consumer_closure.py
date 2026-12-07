@@ -102,8 +102,26 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+class ToolAbsent(RuntimeError):
+    """An external tool this analysis needs is not installed.
+
+    That is an environment gap, not a failed analysis: it is reported as
+    ``NOT_RUN`` (exit 2) and names the tool, instead of aborting as a
+    traceback. A tool that is present but exits nonzero is still a finding.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 def run(argv, *, env=None, stdin=None, check=False):
-    res = subprocess.run(argv, capture_output=True, text=True, env=env, input=stdin)
+    try:
+        res = subprocess.run(argv, capture_output=True, text=True, env=env, input=stdin)
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: nm/objdump/readelf/git is not installed here. Report
+        # NOT_RUN rather than turning an environment gap into a traceback.
+        raise ToolAbsent(argv[0]) from exc
     if check and res.returncode != 0:
         raise RuntimeError(f"{argv[0]} failed ({res.returncode}): {res.stderr.strip()}")
     return res
@@ -49867,7 +49885,12 @@ def main(argv=None) -> int:
     if not args.family or not args.artifact:
         ap.error("--family and --artifact are required unless --self-test is used")
 
-    receipt = build_receipt(args)
+    try:
+        receipt = build_receipt(args)
+    except ToolAbsent as absent:
+        print(f"NOT_RUN: external tool {absent.tool!r} is absent; the consumer "
+              "closure cannot be derived")
+        return 2
     if args.output:
         out = Path(args.output)
         if not out.is_absolute():

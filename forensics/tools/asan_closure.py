@@ -137,6 +137,19 @@ DOWNSTREAM = [
 # process helpers
 # ---------------------------------------------------------------------------
 
+class ToolAbsent(RuntimeError):
+    """An external tool this harness needs is not installed in the venue.
+
+    That is an environment gap, not a failed court: it is reported as
+    ``NOT_RUN`` (exit 2) and names the tool, instead of aborting as a
+    traceback. A tool that is present but exits nonzero is still a failure.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 def run(argv, *, env=None, timeout=None, cwd=None):
     full_env = os.environ.copy()
     if env:
@@ -147,6 +160,10 @@ def run(argv, *, env=None, timeout=None, cwd=None):
             capture_output=True, text=True, check=False, timeout=timeout,
         )
         return proc.returncode, proc.stdout, proc.stderr
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: cargo/nm/readelf/cc is not installed in this venue.
+        # Report NOT_RUN rather than turning an environment gap into a crash.
+        raise ToolAbsent(str(argv[0])) from exc
     except subprocess.TimeoutExpired as exc:
         out = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
         err = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
@@ -902,6 +919,15 @@ def ownership_layer() -> dict:
 # ---------------------------------------------------------------------------
 
 def main(argv: list[str]) -> int:
+    try:
+        return _main(argv)
+    except ToolAbsent as absent:
+        print(f"[asan_closure] NOT_RUN: external tool {absent.tool!r} is absent; "
+              "the ASan closure cannot be built")
+        return 2
+
+
+def _main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--skip-build", action="store_true",
                     help="reuse an existing instrumented archive/probe set")

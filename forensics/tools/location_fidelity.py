@@ -189,6 +189,19 @@ class Refusal(Exception):
         self.detail = detail
 
 
+class ToolAbsent(RuntimeError):
+    """An external tool the observation check needs is not installed.
+
+    That is an environment gap, not a refusal: it is reported as ``NOT_RUN``
+    (exit 2) and names the tool, instead of aborting as a traceback. A tool
+    that is present but exits nonzero is still a ``Refusal``.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 # --------------------------------------------------------------------------
 # The eight classes.
 # --------------------------------------------------------------------------
@@ -1364,12 +1377,17 @@ def _sha256_file(path: Path) -> str:
 
 
 def _symbol_table(dso: Path) -> dict[str, tuple[int, int]]:
-    completed = subprocess.run(
-        ["nm", "-C", "--defined-only", "--format=posix", str(dso)],
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
+    try:
+        completed = subprocess.run(
+            ["nm", "-C", "--defined-only", "--format=posix", str(dso)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: nm is not installed here. Report NOT_RUN rather than
+        # turning an environment gap into a traceback.
+        raise ToolAbsent("nm") from exc
     if completed.returncode != 0:
         raise Refusal(R_INSTANCE, f"nm failed on {dso}")
     table: dict[str, tuple[int, int]] = {}
@@ -1432,18 +1450,23 @@ def verify_observations(document: dict, artefact_root: Path) -> dict:
             elif observation.get("kind") == "instruction":
                 start = int(observation["offset"], 16)
                 length = len(observation["bytes"].split())
-                completed = subprocess.run(
-                    [
-                        "objdump",
-                        "-d",
-                        f"--start-address={start:#x}",
-                        f"--stop-address={start + length:#x}",
-                        str(path),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=120,
-                )
+                try:
+                    completed = subprocess.run(
+                        [
+                            "objdump",
+                            "-d",
+                            f"--start-address={start:#x}",
+                            f"--stop-address={start + length:#x}",
+                            str(path),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=120,
+                    )
+                except FileNotFoundError as exc:
+                    # ID-ABSENT-TOOL: objdump is not installed here. Report
+                    # NOT_RUN rather than a traceback.
+                    raise ToolAbsent("objdump") from exc
                 if completed.returncode != 0:
                     raise Refusal(R_INSTANCE, f"objdump failed on {path}")
                 body = completed.stdout
@@ -1529,6 +1552,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.observe is not None:
             try:
                 report["observations"] = verify_observations(document, args.observe)
+            except ToolAbsent as absent:
+                print(f"NOT_RUN: external tool {absent.tool!r} is absent; the "
+                      "observation check cannot run", file=sys.stderr)
+                return 2
             except Refusal as refusal:
                 print(str(refusal), file=sys.stderr)
                 return 2

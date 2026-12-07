@@ -88,11 +88,34 @@ from atlas_common import (  # noqa: E402
     InputRef,
     content_hash,
     envelope,
-    must_run,
+    must_run as _atlas_must_run,
     rel,
     resolve_authority,
     write_json,
 )
+
+
+class ToolAbsent(RuntimeError):
+    """An external tool this manifest needs is not installed.
+
+    That is an environment gap, not a failed manifest: it is reported as
+    ``NOT_RUN`` (exit 2) and names the tool. A tool that is present but exits
+    nonzero still raises the atlas error it always did.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
+def must_run(argv, **kwargs):
+    try:
+        return _atlas_must_run(argv, **kwargs)
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: readelf/make is not installed here. Report NOT_RUN
+        # rather than turning an environment gap into a traceback.
+        raise ToolAbsent(argv[0]) from exc
+
 
 GENERATOR = "forensics/tools/phase22_install_manifest.py"
 ARTEFACT_REL = "forensics/atlas/phase22/install-manifest.json"
@@ -681,6 +704,15 @@ def _meta(prefix: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
+    try:
+        return _main(argv)
+    except ToolAbsent as absent:
+        print(f"phase22-install-manifest: NOT_RUN: external tool "
+              f"{absent.tool!r} is absent")
+        return 2
+
+
+def _main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--authority", default=PRODUCTION_AUTHORITY)
     ap.add_argument("--scratch", default=SCRATCH_DEFAULT,
