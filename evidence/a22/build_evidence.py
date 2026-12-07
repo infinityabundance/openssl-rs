@@ -43,6 +43,13 @@ sys.path.insert(0, str(TOOLS))
 
 import adversarial_qualification as aq  # noqa: E402
 
+#: The historical candidate the committed records name (C24). It is passed to the
+#: builder *explicitly* so a reproduction over the same tree writes byte-identical
+#: bytes after the orchestrator commits. This is the only fixed identity left; the
+#: tool's default derives the measured HEAD and refuses a dirty measured tree, so a
+#: fresh measurement must omit ``base`` rather than inherit this pin.
+BASE_COMMIT = "97bde6560af86248114a116c8a355609e69f30b3"
+
 
 def serialise(document: dict) -> bytes:
     return (
@@ -90,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             f"the canary was not detected for {undetected}; the harness is not producing evidence",
         )
 
-    experiments = aq.experiments_document()
+    experiments = aq.experiments_document(base=BASE_COMMIT)
     declared = {
         entry["id"]: [witness["case"] for witness in entry["witnesses"]]
         for entry in experiments["experiments"]
@@ -106,14 +113,14 @@ def main(argv: list[str] | None = None) -> int:
 
     documents = {
         "EXPERIMENTS.json": serialise(experiments),
-        "RESULTS.json": serialise(aq.results_document(results, runs=args.runs)),
-        "CONTROLS.json": serialise(aq.controls_document(controls, results)),
+        "RESULTS.json": serialise(aq.results_document(results, runs=args.runs, base=BASE_COMMIT)),
+        "CONTROLS.json": serialise(aq.controls_document(controls, results, base=BASE_COMMIT)),
     }
     for name, payload in documents.items():
         write(out / name, payload)
 
     totals = aq.summary(results)
-    base = aq._base_commit()
+    base = BASE_COMMIT
     print(
         f"a22: base={base[:9]} experiments={totals['experiments']} "
         f"qualified={totals['qualified']} defect={totals['defect']} "

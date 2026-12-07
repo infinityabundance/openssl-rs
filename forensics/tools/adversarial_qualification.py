@@ -101,19 +101,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TOOL_PATH = "forensics/tools/adversarial_qualification.py"
+TOOLS_DIR = REPO_ROOT / "forensics" / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
 
-#: The worktree HEAD this item was measured on. Recording the constant, rather
-#: than the live HEAD, is what lets the producer re-run byte-identically after
-#: the orchestrator commits the item: the evidence is bound to the candidate it
-#: measured, not to whatever commit happens to be checked out later. The refresh
-#: after the E5/E6/E7 repairs re-measured the eight experiments at the repair
-#: commit; the later refresh that re-bound E8 to the A20 pin's current candidate
-#: re-measured them again; the C24 refresh after A20's C19/C20 regeneration did so
-#: once more. The earlier records named ``6e64e644c``, ``e4029e0d5`` and
-#: ``11f6a06f8``.
-BASE_COMMIT = "97bde6560"
-BASE_COMMIT_LONG = "97bde6560af86248114a116c8a355609e69f30b3"
+import identity_guard  # noqa: E402
+
+TOOL_PATH = "forensics/tools/adversarial_qualification.py"
 
 EXIT_OK = 0
 EXIT_REFUSED = 1
@@ -1743,6 +1737,19 @@ EXPERIMENTS: list[ExperimentSpec] = [
 ]
 
 
+#: The checkout-relative inputs these experiments measure: every instrument an
+#: experiment names, the datasets the harnesses read, and the register consumers
+#: the strict/permissive comparison exercises. The recorded base commit is derived
+#: from HEAD only when every one is tracked and clean. The output directory
+#: (``evidence/a22``) is deliberately absent: a producer must not refuse on the
+#: record a previous run wrote.
+MEASURED_PATHS = tuple(sorted(
+    {path for spec in EXPERIMENTS for path in spec.instruments}
+    | {DUDECT_HEADER, PREREG, SECRETS, POLICY, POLICY_PIN}
+    | {consumer["path"] for consumer in REGISTER_CONSUMERS}
+))
+
+
 # ---------------------------------------------------------------------------
 # Verdicts, canary, stability
 # ---------------------------------------------------------------------------
@@ -2281,7 +2288,8 @@ def build_controls() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def experiments_document() -> dict:
+def experiments_document(base: str | None = None) -> dict:
+    base_short, base_long = _base_commits(base)
     experiments = []
     for spec in EXPERIMENTS:
         experiments.append(
@@ -2313,8 +2321,8 @@ def experiments_document() -> dict:
     return {
         "schema": "openssl-rs/a22/experiments/1",
         "item": "A22",
-        "baseCommit": _base_commit(),
-        "baseCommitLong": BASE_COMMIT_LONG,
+        "baseCommit": base_short,
+        "baseCommitLong": base_long,
         "tool": {"path": TOOL_PATH, "sha256": sha256_file(Path(__file__))},
         "requiredExperiments": list(REQUIRED_EXPERIMENTS),
         "refusalCodes": {
@@ -2419,12 +2427,14 @@ def _declared_witnesses(spec: ExperimentSpec) -> list[tuple[str, str, dict]]:
     return table[spec.id]
 
 
-def results_document(results: list[ExperimentResult], *, runs: int) -> dict:
+def results_document(results: list[ExperimentResult], *, runs: int,
+                     base: str | None = None) -> dict:
+    base_short, base_long = _base_commits(base)
     return {
         "schema": "openssl-rs/a22/results/1",
         "item": "A22",
-        "baseCommit": _base_commit(),
-        "baseCommitLong": BASE_COMMIT_LONG,
+        "baseCommit": base_short,
+        "baseCommitLong": base_long,
         "detail": "measured",
         "runs": runs,
         "tool": {"path": TOOL_PATH, "sha256": sha256_file(Path(__file__))},
@@ -2436,13 +2446,15 @@ def results_document(results: list[ExperimentResult], *, runs: int) -> dict:
     }
 
 
-def controls_document(controls: dict, results: list[ExperimentResult]) -> dict:
+def controls_document(controls: dict, results: list[ExperimentResult],
+                      base: str | None = None) -> dict:
+    base_short, base_long = _base_commits(base)
     return {
         "schema": "openssl-rs/a22/controls/1",
         "item": "A22",
         "detail": "control-only",
-        "baseCommit": _base_commit(),
-        "baseCommitLong": BASE_COMMIT_LONG,
+        "baseCommit": base_short,
+        "baseCommitLong": base_long,
         "tool": {"path": TOOL_PATH, "sha256": sha256_file(Path(__file__))},
         "controls": controls["controls"],
         "coversEveryCode": controls["coversEveryCode"],
@@ -2459,8 +2471,33 @@ def controls_document(controls: dict, results: list[ExperimentResult]) -> dict:
     }
 
 
-def _base_commit() -> str:
-    return BASE_COMMIT
+def _measured_identity(root: Path | None = None) -> dict[str, str]:
+    """The identity of the tree whose instruments this run measured, or a refusal.
+
+    Derived from ``git rev-parse HEAD`` with every measured path required to be
+    tracked and clean. A fixed commit, or a dirty tree, is refused: either would
+    make ``baseCommit`` name bytes the run did not read.
+    """
+    root = REPO_ROOT if root is None else root
+    return identity_guard.resolve_identity(root, paths=MEASURED_PATHS)
+
+
+def _base_commit(root: Path | None = None) -> str:
+    """The measured candidate's short commit, or ``IdentityRefusal``."""
+    return _measured_identity(root)["short"]
+
+
+def _base_commits(base: str | None) -> tuple[str, str]:
+    """Return ``(short, long)`` for an explicit historical base or the measured tree.
+
+    ``base`` is only for a producer reproducing a record at the candidate that
+    record names (see ``evidence/a22/build_evidence.py``); the live default
+    derives the identity from the measured tree and refuses if it cannot.
+    """
+    if base is not None:
+        return base[:9], base
+    identity = _measured_identity()
+    return identity["short"], identity["commit"]
 
 
 # ---------------------------------------------------------------------------
@@ -2583,6 +2620,9 @@ def main(argv: list[str] | None = None) -> int:
     except Refusal as refusal:
         print(f"{refusal.code}: {refusal.message}", file=sys.stderr)
         return EXIT_REFUSED if refusal.code != CODE_USAGE else EXIT_USAGE
+    except identity_guard.IdentityRefusal as refusal:
+        print(f"{refusal.code}: {refusal.message}", file=sys.stderr)
+        return EXIT_REFUSED
 
 
 if __name__ == "__main__":

@@ -25,6 +25,8 @@ TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
+import adversarial_lab as lab  # noqa: E402
+import adversarial_qualification as aq  # noqa: E402
 import identity_guard as ig  # noqa: E402
 import ms_census as ms  # noqa: E402
 import verifier_formalisation as vf  # noqa: E402
@@ -181,14 +183,49 @@ class RepairedSitesTests(unittest.TestCase):
         finally:
             ms._CANDIDATE_COMMIT = saved
 
+    def test_adversarial_lab_derives_the_measured_identity_or_refuses(self) -> None:
+        with self.assertRaises(ig.IdentityRefusal):
+            lab._candidate_identity(self.not_a_repo)
+        commit = _tracked_repo(self.not_a_repo, lab.MEASURED_PATHS)
+        identity = lab._candidate_identity(self.not_a_repo)
+        self.assertEqual(identity["commit"], commit)
+        self.assertEqual(identity["short"], commit[:9])
+        # The lab's own source is a measured instrument; its output is not.
+        self.assertIn("forensics/tools/adversarial_lab.py", lab.MEASURED_PATHS)
+        self.assertNotIn(lab.RESULTS_PATH, lab.MEASURED_PATHS)
+
+    def test_adversarial_qualification_derives_the_measured_identity_or_refuses(self) -> None:
+        with self.assertRaises(ig.IdentityRefusal):
+            aq._measured_identity(self.not_a_repo)
+        commit = _tracked_repo(self.not_a_repo, aq.MEASURED_PATHS)
+        self.assertEqual(aq._measured_identity(self.not_a_repo)["commit"], commit)
+        self.assertEqual(aq._base_commit(self.not_a_repo), commit[:9])
+        # Only measured inputs are named; the producer's own output is excluded.
+        self.assertFalse(any(path.startswith("evidence/a22") for path in aq.MEASURED_PATHS))
+
+    def test_an_explicit_historical_base_is_used_verbatim(self) -> None:
+        # The a22 producer reproduces a frozen record by passing its candidate
+        # explicitly; that path must not re-derive or consult a checkout.
+        base = "a" * 40
+        document = aq.results_document([], runs=1, base=base)
+        self.assertEqual(document["baseCommit"], base[:9])
+        self.assertEqual(document["baseCommitLong"], base)
+
     def test_no_fixed_identity_literals_remain_in_the_repaired_producers(self) -> None:
         literals = {
             "vertical_slice.py": "8354cf34626292474b3d28203b8478f69ee1f634",
             "verifier_formalisation.py": "7c2b5f25fe55e6302b942ed124f4fbec5aff8888",
+            "adversarial_lab.py": "7622549773b5ad5bbcd1500d54a7b0a58ee5d856",
+            "adversarial_qualification.py":
+                "97bde6560af86248114a116c8a355609e69f30b3",
         }
         for name, literal in literals.items():
             source = (TOOLS / name).read_text(encoding="utf-8")
             self.assertNotIn(literal, source, f"{name} still stamps the fixed identity")
+        for name in ("adversarial_lab.py", "adversarial_qualification.py"):
+            source = (TOOLS / name).read_text(encoding="utf-8")
+            self.assertNotIn("BASE_COMMIT = ", source,
+                             f"{name} still carries a fixed base as its default")
         census = (TOOLS / "ms_census.py").read_text(encoding="utf-8")
         self.assertNotIn('_CANDIDATE_COMMIT = "unknown"', census)
         self.assertNotIn("return res.stdout.strip() if res.returncode == 0 else \"unknown\"", census)
@@ -203,7 +240,8 @@ class RepairedSitesTests(unittest.TestCase):
 
         try:
             ig.resolve_identity = refuse
-            for site in (vs.candidate_identity, vf._base_commit, ms._resolve_commit):
+            for site in (vs.candidate_identity, vf._base_commit, ms._resolve_commit,
+                         lab._candidate_identity, aq._measured_identity):
                 with self.subTest(site=site.__qualname__):
                     with self.assertRaises(ig.IdentityRefusal):
                         site()

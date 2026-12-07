@@ -24,6 +24,7 @@ or with `python3 -m unittest discover -s forensics/tools/tests -p 'test_*.py'`.
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import json
 import re
@@ -43,6 +44,20 @@ sys.path.insert(0, str(TOOLS))
 import adversarial_qualification as aq  # noqa: E402
 
 BASELINE: dict = {}
+
+
+def _builder_base_commit() -> str:
+    """The historical candidate ``evidence/a22/build_evidence.py`` pins explicitly.
+
+    The tool no longer carries a fixed base as its default; the reproduced records
+    name the candidate the builder declares, so the committed bytes are checked
+    against that declaration rather than a constant inside the tool.
+    """
+    spec = importlib.util.spec_from_file_location("a22_build_evidence", BUILDER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.BASE_COMMIT
 
 
 def _produce(out: Path) -> int:
@@ -407,7 +422,7 @@ class Determinism(unittest.TestCase):
         for name in ("EXPERIMENTS.json", "RESULTS.json", "CONTROLS.json"):
             document = json.loads((EVIDENCE / name).read_text())
             with self.subTest(document=name):
-                self.assertEqual(document["baseCommit"], aq.BASE_COMMIT)
+                self.assertEqual(document["baseCommit"], _builder_base_commit()[:9])
                 self.assertEqual(document["tool"]["path"], aq.TOOL_PATH)
                 self.assertRegex(document["tool"]["sha256"], r"^[0-9a-f]{64}$")
 
