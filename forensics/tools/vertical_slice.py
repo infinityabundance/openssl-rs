@@ -1543,6 +1543,24 @@ def check_stop_binding(root: Path, trace: list[dict[str, Any]]) -> list[str]:
     return codes
 
 
+def first_refusal(trace: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The first stage that refused, with the code and detail it recorded.
+
+    ``run_chain`` records a refused stage as a ``STATUS_REFUSED`` entry and then
+    marks the remaining stages ``NOT_REACHED``, so a refused trace has no
+    ``STOP``. A caller that requires a stop must report this refusal, not the
+    absence of a stop that the refusal caused.
+    """
+    for entry in trace:
+        if entry.get("status") != STATUS_REFUSED:
+            continue
+        recorded = (entry.get("detail") or {}).get("refusal") or {}
+        code = recorded.get("code") or (entry.get("codes") or [None])[0]
+        detail = recorded.get("detail") or (entry.get("detail") or {}).get("summary")
+        return {"stage": entry.get("stage"), "code": code, "detail": detail}
+    return None
+
+
 def first_stop(trace: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The first STOP and the record that establishes it, or None."""
     for entry in trace:
@@ -1646,6 +1664,13 @@ def build_slice(root: Path | None = None) -> dict[str, Any]:
         raise SliceRefusal(binding[0], "the stop is not bound to its record", "A12")
     stop = first_stop(trace)
     if stop is None:
+        refusal = first_refusal(trace)
+        if refusal is not None:
+            raise SliceRefusal(
+                refusal["code"],
+                f"the chain refused at {refusal['stage']}: {refusal['detail']}",
+                refusal["stage"],
+            )
         raise SliceRefusal(VS_REFUSED_STOP_NOT_RECORDED,
                            "the chain completed with no recorded stop", "trace")
     if stop["stage"] != "A12":
