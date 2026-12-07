@@ -95,10 +95,13 @@ if [ "$heavy" = 1 ]; then
     fi
 fi
 
-if [ "$TOOL" != "python3" ] && [ "$TOOL" != "python" ]; then
-    : "${CARGO_BUILD_JOBS:=4}"
-    export CARGO_BUILD_JOBS
-fi
+case "$TOOL" in
+    python*) ;;
+    *)
+        : "${CARGO_BUILD_JOBS:=4}"
+        export CARGO_BUILD_JOBS
+        ;;
+esac
 
 exec systemd-run --user --scope --quiet --collect \
     -p MemoryAccounting=yes \

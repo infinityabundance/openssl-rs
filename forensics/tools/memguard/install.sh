@@ -28,7 +28,18 @@ if [ ! -x "$BIN/rustup.real" ]; then
     fi
 fi
 
-for tool in cargo rustc rustup python3 python; do
+py_tools="python3 python"
+for candidate in /usr/bin/python3.*; do
+    [ -x "$candidate" ] || continue
+    base=$(basename "$candidate")
+    version=${base#python3.}
+    case "$version" in
+        ''|*[!0-9.]*) continue ;;
+    esac
+    py_tools="$py_tools $base"
+done
+
+for tool in cargo rustc rustup $py_tools; do
     if [ -L "$BIN/$tool" ] || { [ -f "$BIN/$tool" ] && ! grep -q 'memguard' "$BIN/$tool" 2>/dev/null; }; then
         rm -f "$BIN/$tool"
     fi

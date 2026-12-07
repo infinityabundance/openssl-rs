@@ -956,7 +956,7 @@ Memory protection that exists only as prose has been ignored; this section
 records the **kernel-enforced** mechanism and its exact interface. It is
 operational infrastructure, not crate behaviour, and adds no permission.
 
-- `~/.cargo/bin/{cargo,rustc,rustup,python3,python}` are wrappers
+- `~/.cargo/bin/{cargo,rustc,rustup,python3,python,python3.*}` are wrappers
   (`forensics/tools/memguard/`). Every non-nested invocation re-executes in a
   transient systemd user scope with `MemoryMax=<CAP>G` and `MemorySwapMax=0`,
   a sibling of the editor's `app-dev.zed.Zed@*.service`. Rust caps at 8 GiB,

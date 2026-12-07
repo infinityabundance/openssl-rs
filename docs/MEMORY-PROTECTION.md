@@ -19,7 +19,9 @@ Protection is enforced in the kernel, not by agent discipline.
 
 `~/.cargo/bin/{cargo,rustc,rustup,python3,python}` are wrappers. The real
 rustup proxy is preserved at `~/.cargo/bin/rustup.real`; Python resolves to
-`/usr/bin/python3`.
+`/usr/bin/python3`. The installer also wraps any `/usr/bin/python3.<version>`
+it finds (e.g. `python3.14`), so a versioned interpreter name cannot bypass the
+cap.
 
 Every non-nested invocation re-executes in a **transient systemd user scope**:
 

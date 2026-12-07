@@ -46,14 +46,22 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 97, result.stderr)
         self.assertIn("real tool missing", result.stderr)
 
+    @unittest.skipUnless(shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"),
+                         "needs a systemd user manager")
     def test_env_marker_alone_does_not_bypass(self):
-        # The old wrapper trusted OPENSSL_RS_MEMGUARDED=1; the 11.9 GiB Python
-        # event showed that a settable marker is not a boundary. Without the
-        # cgroup marker it must fall through to the cap path and refuse.
-        result = _run(["bash", str(WRAPPER), "x"],
-                      env={"MEMGUARD_FLOOR": "999999",
-                           "MEMGUARD_REAL": "/bin/echo",
-                           "OPENSSL_RS_MEMGUARDED": "1"})
+        # The old wrapper trusted OPENSSL_RS_MEMGUARDED=1. A service cgroup is
+        # deliberately not a /app.slice/run- scope, so the marker alone must be
+        # refused. (Run inside a run-scope, the cgroup half would legitimately
+        # pass, which is why this control uses a transient service.)
+        cmd = ["systemd-run", "--user", "--quiet", "--wait", "--pipe",
+               f"--unit=memguard-neg-{os.getpid()}",
+               "-p", "MemoryAccounting=yes",
+               "-p", "MemoryMax=1G", "-p", "MemorySwapMax=0",
+               "-E", "OPENSSL_RS_MEMGUARDED=1",
+               "-E", "MEMGUARD_FLOOR=999999",
+               "-E", "MEMGUARD_REAL=/bin/echo",
+               "--", "bash", str(WRAPPER), "x"]
+        result = _run(cmd)
         self.assertEqual(result.returncode, 97, result.stderr)
         self.assertIn("REFUSED", result.stderr)
         self.assertEqual(result.stdout, "")
