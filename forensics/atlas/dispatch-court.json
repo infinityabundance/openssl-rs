@@ -12,15 +12,19 @@
       "identities_authority_only": 39,
       "identities_checked": 238,
       "identities_mismatches": 0,
+      "linked": 358,
       "links_convention": 304,
       "links_documented": 25,
       "links_explicit": 29,
       "problems": 0,
       "signatures_authority_only": 282,
       "signatures_checked": 368,
+      "signatures_exempt_authority_exported_prototype": 10,
+      "signatures_exempt_crate_local": 3,
       "signatures_mismatches": 0,
-      "signatures_not_a_dispatch": 276,
-      "signatures_unlinked": 13,
+      "signatures_not_a_dispatch": 289,
+      "signatures_refused_exemptions": 0,
+      "signatures_unlinked": 0,
       "signatures_unmapped": 0
     },
     "identities": {
@@ -1497,7 +1501,7 @@
       ],
       "mismatches": []
     },
-    "link_rule": "an alias is resolved to its authority typedef by `NOT_A_DISPATCH` first, then `LINKS`, then the squashed name with an optional `OSSLFunc`/`OsslFunc` prefix and `Fn` suffix removed, then the `OSSL_FUNC_*_fn` names in its doc comment. An alias that none of them resolves must be exempted with a reason, so a typo cannot silently acquire no counterpart; the tables accept `Name@src/path.rs` for a name the crate declares twice with different types",
+    "link_rule": "an alias is resolved to its authority typedef by `NOT_A_DISPATCH` first, then `LINKS`, then the squashed name with an optional `OSSLFunc`/`OsslFunc` prefix and `Fn` suffix removed, then the `OSSL_FUNC_*_fn` names in its doc comment. An alias that none of them resolves must be exempted with a reason, so a typo cannot silently acquire no counterpart; the tables accept `Name@src/path.rs` for a name the crate declares twice with different types. An exemption that belongs to a named class also carries a category and the export it restates, reported as `exempt_authority_exported_prototype` or `exempt_crate_local`; a classified alias the convention still resolves to a real typedef is refused, so the category cannot hide a checkable dispatch callback",
     "note": "`signatures_authority_only` is coverage, not a defect: the authority declares the dispatch contract for every stratum and the crate has reached seven of them, so an unclaimed typedef is work not yet done rather than a disagreement. What is a defect is a claim that disagrees, an alias that links to nothing and is not exempted, and a link or exemption that names something that does not exist.",
     "problems": [],
     "sensitivity": {
@@ -4774,6 +4778,144 @@
           "how": "convention"
         }
       ],
+      "exempt_authority_exported_prototype": [
+        {
+          "alias": "ConfListCb",
+          "at": "src/crypto_abi.rs",
+          "authority": [
+            "CONF_parse_list"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "CleanupFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [
+            "OPENSSL_cleanup"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjCreateFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_create"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2NameFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2sn",
+            "OBJ_nid2ln"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjName2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_sn2nid",
+            "OBJ_ln2nid",
+            "OBJ_txt2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjObj2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_obj2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjTxt2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_txt2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNewNidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_new_nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjAddObjectFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_add_object"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        }
+      ],
+      "exempt_crate_local": [
+        {
+          "alias": "ThreadGetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_get_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadSetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_set_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadEventAccessorFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_event_key",
+            "openssl_rs_thread_event_register"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        }
+      ],
       "mismatches": [],
       "not_a_dispatch": [
         {
@@ -4820,6 +4962,16 @@
           "alias": "RecipientInfoPushFn",
           "at": "src/cms/cms_env.rs",
           "why": "not a provider dispatch: the prototype of the authority's exported `OPENSSL_sk_push` (`int OPENSSL_sk_push(OPENSSL_STACK *, const void *)`), named so the crate's `UnpublishedRecipient::publish_with` can take a test double for the push step; the authority declares a function rather than a callback typedef, so there is no typedef for the atlas to record"
+        },
+        {
+          "alias": "ConfListCb",
+          "at": "src/crypto_abi.rs",
+          "authority": [
+            "CONF_parse_list"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
         },
         {
           "alias": "DhGenerateKeyFn",
@@ -5747,6 +5899,16 @@
           "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
         },
         {
+          "alias": "CleanupFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [
+            "OPENSSL_cleanup"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
           "alias": "LibCtxGet0GlobalDefaultFn",
           "at": "src/runtime/dso_shared.rs",
           "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
@@ -5765,6 +5927,37 @@
           "alias": "LibCtxSetConfDiagnosticsFn",
           "at": "src/runtime/dso_shared.rs",
           "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "ThreadGetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_get_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadSetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_set_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadEventAccessorFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_event_key",
+            "openssl_rs_thread_event_register"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
         },
         {
           "alias": "ErrPrintCb",
@@ -5810,6 +6003,89 @@
           "alias": "DoallArgThunk",
           "at": "src/runtime/lhash.rs",
           "why": "not a provider dispatch: `lhash.h.in`'s `LHASH_HASH_FN` / `LHASH_COMP_FN` / `LHASH_DOALL*` macros generate it per type, so there is no single typedef"
+        },
+        {
+          "alias": "ObjCreateFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_create"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2NameFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2sn",
+            "OBJ_nid2ln"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjName2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_sn2nid",
+            "OBJ_ln2nid",
+            "OBJ_txt2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjObj2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_obj2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjTxt2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_txt2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNewNidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_new_nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjAddObjectFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_add_object"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
         },
         {
           "alias": "ObjNameHashFn",
@@ -6157,60 +6433,8 @@
           "why": "not a provider dispatch: `struct x509_trust_st`'s `check_trust` member and `X509_TRUST_set_default`'s argument (`include/openssl/x509_vfy.h.in:83-88,145`), declared inline as plain function pointers rather than through `OSSL_CORE_MAKE_FUNC`"
         }
       ],
-      "unlinked": [
-        {
-          "alias": "ConfListCb",
-          "at": "src/crypto_abi.rs"
-        },
-        {
-          "alias": "CleanupFn",
-          "at": "src/runtime/dso_shared.rs"
-        },
-        {
-          "alias": "ThreadGetLocalExFn",
-          "at": "src/runtime/dso_shared.rs"
-        },
-        {
-          "alias": "ThreadSetLocalExFn",
-          "at": "src/runtime/dso_shared.rs"
-        },
-        {
-          "alias": "ThreadEventAccessorFn",
-          "at": "src/runtime/dso_shared.rs"
-        },
-        {
-          "alias": "ObjCreateFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjNid2ObjFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjNid2NameFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjName2NidFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjObj2NidFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjTxt2ObjFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjNewNidFn",
-          "at": "src/runtime/obj.rs"
-        },
-        {
-          "alias": "ObjAddObjectFn",
-          "at": "src/runtime/obj.rs"
-        }
-      ],
+      "refused_exemptions": [],
+      "unlinked": [],
       "unmapped": []
     },
     "what": "every `OSSL_FUNC_*` dispatch identity the crate declares agrees with the authority's recorded macro value, and every Rust function-type alias the crate declares agrees with the canonical form of the authority function-type typedef it implements",

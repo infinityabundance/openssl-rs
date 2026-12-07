@@ -118,9 +118,108 @@ class GenuinelyAbsentAuthoritySymbol(unittest.TestCase):
         self.assertEqual(result["signatures"]["checked"], [])
 
     def test_exported_function_prototype_without_typedef_stays_unlinked(self) -> None:
-        """`OBJ_create` is an exported function; the atlas records no typedef for it."""
-        targets, how, _ = dc.resolve(alias("ObjCreateFn"), {})
+        """`OBJ_create` is an exported function; unclassified, it stays visible."""
+        targets, how, _ = dc.resolve(alias("ZzObjCreateFn"), {})
         self.assertEqual((targets, how), ([], "unlinked"))
+
+
+class ExplicitClassification(unittest.TestCase):
+    """The named exempt classes: each entry is consistent and is reported, not dropped."""
+
+    CATEGORIES = {dc.CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, dc.CATEGORY_CRATE_LOCAL}
+
+    def test_classification_tables_agree(self) -> None:
+        """Every classification names a `NOT_A_DISPATCH` entry and one known category."""
+        for key, cls in dc.EXEMPT_CLASSIFICATION.items():
+            self.assertIn(key, dc.NOT_A_DISPATCH, key)
+            self.assertIn(cls.category, self.CATEGORIES, key)
+            if cls.category == dc.CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE:
+                self.assertTrue(cls.authority, key)
+                self.assertEqual(cls.crate, (), key)
+            else:
+                self.assertTrue(cls.crate, key)
+                self.assertEqual(cls.authority, (), key)
+
+    def test_real_exported_prototypes_are_classified(self) -> None:
+        """The 13 aliases are a named class, not anonymous reason strings."""
+        expected = {
+            "ConfListCb", "CleanupFn@src/runtime/dso_shared.rs", "ObjCreateFn",
+            "ObjNid2ObjFn", "ObjNid2NameFn", "ObjName2NidFn", "ObjObj2NidFn",
+            "ObjTxt2ObjFn", "ObjNewNidFn", "ObjAddObjectFn", "ThreadGetLocalExFn",
+            "ThreadSetLocalExFn", "ThreadEventAccessorFn",
+        }
+        self.assertEqual(set(dc.EXEMPT_CLASSIFICATION), expected)
+
+    def test_classified_alias_is_exempt_and_reported_in_its_named_list(self) -> None:
+        cls = {"SyntheticLocalFn": dc.Exemption(dc.CATEGORY_CRATE_LOCAL,
+                                               crate=("openssl_rs_synthetic",))}
+        na = {"SyntheticLocalFn": dc.CRATE_LOCAL_EXPORT}
+        result = dc.compare({}, {}, {}, {}, [alias("SyntheticLocalFn")],
+                            classification=cls, not_a_dispatch=na)
+        self.assertEqual([r["alias"] for r in result["signatures"]["exempt_crate_local"]],
+                         ["SyntheticLocalFn"])
+        self.assertEqual(result["signatures"]["unlinked"], [])
+        self.assertEqual([p for p in result["problems"]
+                          if p.get("alias") == "SyntheticLocalFn"
+                          or p.get("key") == "SyntheticLocalFn"], [])
+
+    def test_an_unclassified_alias_is_still_unlinked(self) -> None:
+        """Classifications are exact-name entries; the resolver does not extrapolate."""
+        cls = {"SyntheticLocalFn": dc.Exemption(dc.CATEGORY_CRATE_LOCAL)}
+        na = {"SyntheticLocalFn": dc.CRATE_LOCAL_EXPORT}
+        result = dc.compare({}, {}, {}, {}, [alias("SyntheticLocalFn"),
+                                             alias("ZzFourteenthFn")],
+                            classification=cls, not_a_dispatch=na)
+        self.assertEqual(len(result["signatures"]["exempt_crate_local"]), 1)
+        self.assertEqual([r["alias"] for r in result["signatures"]["unlinked"]],
+                         ["ZzFourteenthFn"])
+
+    def test_classification_without_an_exemption_entry_is_a_problem(self) -> None:
+        """A classification that is missing from `NOT_A_DISPATCH` cannot silently exempt."""
+        cls = {"ZzOrphanFn": dc.Exemption(dc.CATEGORY_CRATE_LOCAL)}
+        result = dc.compare({}, {}, {}, {}, [alias("ZzOrphanFn")],
+                            classification=cls, not_a_dispatch={})
+        self.assertTrue([p for p in result["problems"]
+                         if p.get("key") == "ZzOrphanFn"
+                         and "not in `NOT_A_DISPATCH`" in p["problem"]])
+        self.assertEqual(result["signatures"]["exempt_crate_local"], [])
+
+
+class ExemptionNegativeControl(unittest.TestCase):
+    """A classification may not hide an alias the convention still resolves."""
+
+    def _hidden(self):
+        by_key = {dc.authority_key("OSSL_FUNC_zz_hidden_fn"): ["OSSL_FUNC_zz_hidden_fn"]}
+        na = {"ZzHiddenFn": dc.CRATE_LOCAL_EXPORT}
+        cls = {"ZzHiddenFn": dc.Exemption(dc.CATEGORY_CRATE_LOCAL)}
+        return by_key, na, cls
+
+    def test_classified_name_with_a_real_typedef_is_refused(self) -> None:
+        by_key, na, cls = self._hidden()
+        targets, how, reason = dc.resolve(alias("ZzHiddenFn"), by_key,
+                                          classification=cls, not_a_dispatch=na)
+        self.assertEqual((targets, how, reason), ([], "refused", None))
+
+    def test_refusal_is_reported_and_never_exempted(self) -> None:
+        _by_key, na, cls = self._hidden()
+        fn_types = {"OSSL_FUNC_zz_hidden_fn": AUTH}
+        typedefs = {"OSSL_FUNC_zz_hidden_fn": AUTH}
+        result = dc.compare({}, fn_types, typedefs, {}, [alias("ZzHiddenFn")],
+                            classification=cls, not_a_dispatch=na)
+        self.assertEqual([r["alias"] for r in result["signatures"]["refused_exemptions"]],
+                         ["ZzHiddenFn"])
+        self.assertEqual(result["signatures"]["not_a_dispatch"], [])
+        self.assertEqual(result["signatures"]["exempt_crate_local"], [])
+        self.assertTrue([p for p in result["problems"]
+                         if p.get("alias") == "ZzHiddenFn"])
+
+    def test_unclassified_hidden_name_would_but_does_not_exempt(self) -> None:
+        """Without a classification the name links by convention, so nothing is hidden."""
+        by_key, _na, _cls = self._hidden()
+        targets, how, reason = dc.resolve(alias("ZzHiddenFn"), by_key)
+        self.assertEqual(targets, ["OSSL_FUNC_zz_hidden_fn"])
+        self.assertEqual(how, "convention")
+        self.assertIsNone(reason)
 
 
 class Fast(unittest.TestCase):
