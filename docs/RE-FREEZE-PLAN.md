@@ -799,3 +799,48 @@ their declared base: the one whose digest agrees with the file at its
 introducing commit classifies `current-at-base`, the one whose digest is wrong
 classifies `inconsistent-at-base`, and both are `base-predates-record` under the
 default mode. `--negative-control` passes for both modes.
+
+## Why no bounded pass terminates — 2026-12-06
+
+The 2026-12-06 cascade diagnosis is decisive: the stale fields are not
+independent repairs, and there is no bounded pass that clears them.
+
+**Upstream grouping.** The stale fields trace to two upstream events —
+`evidence/etp-t4/SAFETY-SITES.json` regenerated in `ec5367166` and
+`evidence/a5/ADMISSION.json` in `512089eb4` — plus `evidence/a1/SARIF.json` and
+the A5 consumers never being re-emitted.
+
+**Producer classes.** Of the eight producers, four are `regen-safe`: the
+`a1/SARIF` adapter, A5, A9 and A27. Four are identity-stale with hardcoded
+bases: A12 (`BASE_COMMIT=1d571da35`), A20 (`a1c3fa61b`), A21 (`ad49d33f2`) and
+B4 (`dc5855733`).
+
+**Why bounded regeneration cannot terminate.** Each `regen-safe` output is
+itself quoted 9–76 times:
+
+| record | quotations |
+|---|---:|
+| `evidence/a1/SARIF.json` | 76 |
+| `evidence/etp-t4/SAFETY-SITES.json` | 59 |
+| `evidence/a5/ADMISSION.json` | 51 |
+| `evidence/a9/STATEMENTS/a1-sarif.json` | 21 |
+| `evidence/a27/SLICE.json` | 9 |
+
+Regenerating any one of them changes a digest that re-enters the same cascade,
+so every bounded pass creates at least one new stale consumer.
+
+**The terminating unit.** The smallest honest unit is one ordered whole-chain
+re-emission: `SAFETY-SITES` → A5 → `a1/SARIF` → A9 statements →
+A12/A13/A2/A8/A11 → A20 → A21 → A27 → B4, including the digest tables in
+`docs/` and the RECEIPTs. Nothing smaller closes.
+
+**The B8 hazard.** Before any re-emission, each record's identity field must be
+classified as **generated-at** or **observed-at**. B8 is the known
+`observed-at` case: its field records `2ed2cd79f` as the commit where its
+before-state gate counts were *observed*, not where the record was generated.
+Re-stamping B8 to a new commit would falsely claim the before-state was observed
+there, so a blanket identity rewrite is unsafe even though it would make the
+digests agree. The four identity-stale producers above must settle their
+hardcoded bases before the ordered pass starts.
+
+This section records a measurement, not a repair: no record was changed.
