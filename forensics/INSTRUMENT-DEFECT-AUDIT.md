@@ -30,7 +30,7 @@ defective.
 | `ID-STALE-PRODUCER` | hardcoded commit/count constant used as the expected identity; producer output not byte-compared to its record | 6 hardcoded-commit constants; 35 files mentioning `RECEIPT` | **1 candidate** (see below): `vertical_slice.py:86-87,1696-1698` and `verifier_formalisation.py:1402,1419` stamp a fixed `baseCommit`/`recordedAt` on every run. FRC and generated-table producers are byte-compared; these are not. |
 | `ID-ABSENT-TOOL` | `subprocess(..., check=True)` / `check_output` with no `rc==127` or `FileNotFoundError` path | 8 files match (several are fixtures or `git`) | **1 live**: `frc_callsites.py:136,148,154,1839-1841`. `_run` uses `check=True` for `readelf`/`objdump`/`nm`; an absent tool raises, it is never `NOT_RUN`. |
 | `ID-PROBE-INCOMPILE` | generated C calls `dlvsym` without `#define _GNU_SOURCE`; compile failure mapped to skip/pass | 3 files contain `dlvsym` without `_GNU_SOURCE`, all word-lists/docstrings (`ms_non_rust_tcb.py:131`, `phase20_courts.py:208,2347,2703`, `unsafe_footprint.py:136`) | **0**. `court_abi_load` emits `#define _GNU_SOURCE` first (`phase2_courts.py:461`) and maps compile failure to `fail` (`:486-488`). `probe_hygiene.py:151` compiles with `-D_GNU_SOURCE` and reports `compile-failed`. |
-| `ID-BASE-MARKER` | a checker compares digests/diff at a record's `baseCommit` with no `base-predates-record` class | 11 files mention `baseCommit`/`base_commit`; only `evidence_currency.py` classifies | **1 live** (see below): `callback_enumeration_gate.py:1662-1707,1858-1861`. |
+| `ID-BASE-MARKER` | a checker compares digests/diff at a record's `baseCommit` with no `base-predates-record` class | 11 files mention `baseCommit`/`base_commit`; `evidence_currency.py` and `callback_enumeration_gate.py` classify | **0**. `callback_enumeration_gate.py` now reports `SOURCE_PREDATES_RECORD` (commit `c88711d7a0fd`; controls `test_record_absent_at_base_is_source_predates_record`, `test_record_present_at_base_with_moved_src_is_source_changed`). |
 | `ID-SPLIT-WITNESS` | symbol dereferenced at a file offset with no `.symtab`/applicability check | 0 offset-dereference witnesses in tools; `split_artifact_check.py` uses `.symtab` | **0 in tools**. `split_artifact_check.py:282,428` fails closed when `.symtab` is absent. The C witness control lives in `forensics/rt-split/` (outside this audit's scope). |
 | `ID-LINK-PERMISSIVE` | `--allow-multiple-definition` (or equivalent) in a link recipe | 5 live sites + 1 counter-tool | **5 live** (see below). |
 | `ID-RECEIPT-OVERSHOOT` | receipt/record written from in-memory intent, then not re-read from the committed tree; no byte compare | 35 receipt-writing files; only FRC/generated-table/PFP producers are byte-compared | **1 candidate** (same `vertical_slice` fixed-identity record; plus any receipt whose values are computed before the transform). No generic control exists. |
@@ -90,9 +90,9 @@ used as a gate.
 
 ### 3. `ID-BASE-MARKER` — `src_tree_status` compares at the declared head with no pre-work class (misleading failure)
 
-- `forensics/tools/callback_enumeration_gate.py:1662-1707` classifies
+- `forensics/tools/callback_enumeration_gate.py:1703-1779` classifies
   `SOURCE_UNCHANGED` / `SOURCE_CHANGED` by `git diff --quiet <inventory_source_head>`;
-  `:1858-1861` turns `SOURCE_CHANGED` into a gate finding.
+  `:1935-1943` turns `SOURCE_CHANGED` into a gate finding.
 
 It distinguishes *unavailable* and *comparison-failed* honestly, but it has no
 `base-predates-record` equivalent. For any inventory whose `inventory_source_head`
@@ -101,6 +101,18 @@ records), `src/` necessarily differs and the gate reports `SOURCE_CHANGED` — a
 drift finding for a record that was never wrong.
 
 Presents as a **misleading failure**, repeated once per inventory.
+
+**Fixed (commit `c88711d7a0fd`).** `src_tree_status` now takes the declaring
+record's path and asks `git log --diff-filter=A` for its add commit; when that
+commit is not an ancestor of `inventory_source_head`, it returns
+`SOURCE_PREDATES_RECORD` (carrying `first_added`) instead of `SOURCE_CHANGED`.
+That verdict is excluded from gate enforcement, exactly as
+`evidence_currency`'s `base-predates-record` is excluded from `--check`. For
+this corpus the closure (`evidence/closure-ssh-b52-applied.json`, first added
+`3df962c4`, not an ancestor of declared head `a8716b4f`) now reports the marker,
+not drift. Controls pin both directions: a record absent at its declared head
+reports `SOURCE_PREDATES_RECORD`, while a record present at the head with a
+moved `src/` still reports `SOURCE_CHANGED`.
 
 ### 4. `ID-ABSENT-TOOL` — `frc_callsites` treats a missing binary as an exception (misleading failure)
 
