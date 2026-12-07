@@ -162,9 +162,12 @@ The split `libssl.so.3` is now tracked at `artifacts/split/libssl.so.3`, in
 line with the built DSOs already tracked under `artifacts/`, with a digest
 manifest beside it (`artifacts/split/IDENTITY.json`: sha256, size, source
 identity `c9eac5264`, the committed gating and `RUSTFLAGS`, the link recipe,
-and the paired libcrypto digest). `split_artifact_check.py --identity` compares
-the artifact's actual digest against that manifest before running any
-assertion; a mismatch is the distinct `identity-mismatch` failure (exit 1) and
+and **both** libcrypto partners, labelled: the provenance partner
+(`147b7b72…`, the gitignored artifact the link was measured against) and the
+tracked gate partner (`0ba5490f…`,
+`artifacts/phase2/install/lib/libcrypto.so.3`)).
+`split_artifact_check.py --identity` compares the artifact's actual digest
+against that manifest before running any assertion; a mismatch is the distinct `identity-mismatch` failure (exit 1) and
 the assertions do not run, so the tracked bytes cannot silently drift.
 
 > **This binary is a build product.** It is committed for provenance, not as a
@@ -173,13 +176,30 @@ the assertions do not run, so the tracked bytes cannot silently drift.
 
 It is wired into `forensics/tools/docs_consistency.py` as
 `split-artifact-link`, running at full `--scope split` against
-`artifacts/split/libssl.so.3` paired with `artifacts/phase2/libcrypto.so.3` and
-pinned by `--identity artifacts/split/IDENTITY.json`. All five assertions are
-now enforced on every gate run; the two split-only assertions are no longer
-`NOT_RUN`. The previous monolithic-scope run over the `artifacts/phase2` pair is
-replaced: that pair's `libssl` is gitignored (not a committed build output), and
-the full-scope split run covers the three pair-independent assertions as well as
-the two that only a split artifact satisfies.
+`artifacts/split/libssl.so.3` paired with the **tracked**
+`artifacts/phase2/install/lib/libcrypto.so.3` and pinned by
+`--identity artifacts/split/IDENTITY.json`. All five assertions are
+now enforced on every gate run, including on a clean checkout; the two
+split-only assertions are no longer `NOT_RUN`. The previous monolithic-scope
+run over the `artifacts/phase2` pair is replaced: that pair's `libssl` is
+gitignored (not a committed build output), and the full-scope split run covers
+the three pair-independent assertions as well as the two that only a split
+artifact satisfies.
+
+**Why the gate partner is not the provenance partner.** The milestone link was
+measured against `artifacts/phase2/libcrypto.so.3` (`147b7b72…`), but that path
+is gitignored (`.gitignore:41`, `/artifacts/phase2/*.so.*`) and is absent from a
+clean checkout, so a gate naming it reported `NOT_RUN` instead of enforcing the
+split properties. The tracked install-prefix copy
+`artifacts/phase2/install/lib/libcrypto.so.3` (`0ba5490f…`) is a **different
+artifact**; pairing it with the same tracked split libssl passes all five
+assertions (`needed-libcrypto`; `no-unresolved` 0; `no-crypto-implementation`
+0/645; `authority-surface` 603/603; `no-duplicate-definitions` 0), exit 0
+(measured 2026-12-06 at HEAD `0e4097560`). It is not the artifact the link
+measurement used, so `IDENTITY.json` labels the two roles separately rather than
+implying they are the same bytes; `--identity` still pins only the libssl
+digest. If the tracked partner is ever rebuilt, update its labelled digest
+rather than retargeting the gate silently.
 
 This is a link-property check, not a functional, safety or cryptographic
 result; it adds nothing to the three non-claims below.

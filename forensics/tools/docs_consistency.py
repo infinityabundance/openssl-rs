@@ -173,14 +173,20 @@ PAIR_CONTRACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
 # no libcrypto definition. `forensics/tools/split_artifact_check.py` turns those
 # into five ELF assertions. The split artifact is now tracked at
 # `artifacts/split/libssl.so.3` with a digest manifest, so this gate runs it at
-# full `--scope split` against the `artifacts/phase2` libcrypto: all five
-# assertions are enforced, including the two that were previously `NOT_RUN`
-# while the split lived under the ignored `court/` tree. The `--identity`
-# manifest pins the binary's digest, so a silent relink is `identity-mismatch`.
+# full `--scope split` against the *tracked* libcrypto at
+# `artifacts/phase2/install/lib/libcrypto.so.3`: all five assertions are
+# enforced on a clean checkout, including the two that were previously `NOT_RUN`
+# while the split lived under the ignored `court/` tree. The provenance partner
+# this libssl was built and tested against (`artifacts/phase2/libcrypto.so.3`,
+# `147b7b72…`) is gitignored and absent from a clean checkout; the tracked
+# partner is a different artifact (`0ba5490f…`) that still satisfies every
+# assertion. `artifacts/split/IDENTITY.json` records both roles separately. The
+# `--identity` manifest pins the libssl digest, so a silent relink is
+# `identity-mismatch`.
 SPLIT_ARTIFACT_CHECK = "split-artifact-link"
 SPLIT_ARTIFACT_CHECKER = "forensics/tools/split_artifact_check.py"
 SPLIT_ARTIFACT_LIBSSL = "artifacts/split/libssl.so.3"
-SPLIT_ARTIFACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
+SPLIT_ARTIFACT_LIBCRYPTO = "artifacts/phase2/install/lib/libcrypto.so.3"
 SPLIT_ARTIFACT_IDENTITY = "artifacts/split/IDENTITY.json"
 SPLIT_ARTIFACT_AUTHORITY = "forensics/atlas/openssl-3.6.4-production"
 
@@ -843,8 +849,9 @@ def split_artifact_seam() -> list[str]:
 
     Implementation lives in `forensics/tools/split_artifact_check.py`; this
     function wires it in against the tracked split `artifacts/split/libssl.so.3`
-    pair with the `artifacts/phase2` libcrypto, at full `--scope split`, so all
-    five milestone properties are enforced on every run. The `--identity`
+    paired with the tracked `artifacts/phase2/install/lib/libcrypto.so.3`, at
+    full `--scope split`, so all five milestone properties are enforced on a
+    clean checkout. The `--identity`
     manifest pins the target's digest: a rebuilt-but-unrecorded artifact is an
     `identity-mismatch` failure, never a silent pass against drifted bytes. A
     missing checker, a failure to start the subprocess, or a nonzero exit are

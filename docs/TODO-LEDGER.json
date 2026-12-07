@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-06",
-  "integration_head": "7e0249a58",
+  "integration_head": "0e4097560",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -11,8 +11,8 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 117,
-    "DONE": 76,
+    "total": 118,
+    "DONE": 77,
     "IN_PROGRESS": 0,
     "OPEN": 31,
     "BLOCKED": 3,
@@ -942,6 +942,14 @@
       "status": "OPEN",
       "evidence": "forensics/tools/abi_surface_fingerprint.py computes a SHA-256 over the 38 source files compiled into both artifacts (src/crypto_abi.rs plus the ungated shared leaves, derived from the one-sided cfg gates in src/lib.rs), records evidence/abi-surface/fingerprint.json (fingerprint 7169786f6689557a47797611fc715343e821f2d998edba185c5be1edd1d66b4e at source b7f29a8e5), and is wired into forensics/tools/docs_consistency.py as split-abi-surface-fingerprint (exit 0). pair_contract_check.py now accepts --fingerprint/--paired-fingerprint and refuses a disagreeing pair (exit 1), with a one-sided or absent manifest as NOT_RUN (exit 2). This binds the source tree, not the built pair: neither artifact records the fingerprint, so a pair built from a different source tree still loads until the build asserts it. See forensics/rt-split/SPLIT-L7.md (the 0.0.65 pairing failure) and RT-INTERNAL-EXPORT-NODE.",
       "next": "At the next canonical build, embed the ABI-surface fingerprint in the internal version-node name (e.g. OPENSSL_RS_INTERNAL_1.0+surface.<12 hex>) so a mismatched libssl/libcrypto pair fails at load, and extend pair_contract_check.py to read and compare the recorded value from the two artifacts."
+    },
+    {
+      "id": "SPLIT-GATE-TRACKED-PARTNER",
+      "area": "RUNTIME",
+      "item": "The split gate's paired libcrypto is in a gitignored path, so a clean checkout reports NOT_RUN rather than enforcing the split properties",
+      "status": "DONE",
+      "evidence": "Closed 2026-12-06 at staging HEAD 0e4097560. Repointed docs_consistency.py SPLIT_ARTIFACT_LIBCRYPTO from the gitignored artifacts/phase2/libcrypto.so.3 to the tracked artifacts/phase2/install/lib/libcrypto.so.3 (sha256 0ba5490f8e1a2d7b070714efd614b21fb7682a67f6e3a792091a3f37c2d7f3a9) without changing assertions, thresholds or scope. split_artifact_check.py --scope split --identity passes 5/5: needed-libcrypto; no-unresolved 0 (519 undefined, 334 libcrypto, 172 libc/system, 13 weak, 0 unresolved); no-crypto-implementation 0 of 645; authority-surface 603 vs 603 (0 missing, 0 extra); no-duplicate-definitions 0; exit 0. python3 forensics/tools/docs_consistency.py exits 0 with split-artifact-link enforced rather than NOT_RUN. git ls-files confirms both gate inputs are tracked: artifacts/split/libssl.so.3 (sha256 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a) and artifacts/phase2/install/lib/libcrypto.so.3. artifacts/split/IDENTITY.json now labels two distinct partners: provenance (147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4, the gitignored artifacts/phase2/libcrypto.so.3 the link was measured against) and gate (0ba5490f..., the tracked artifacts/phase2/install/lib/libcrypto.so.3), so the two digests are not conflated.",
+      "next": "Closed. If either tracked artifact is rebuilt, its digest changes and the manifest or gate evidence must be updated deliberately; do not silently retarget the gate."
     },
     {
       "id": "EVIDENCE-CURRENCY-CLASSIFICATION",
