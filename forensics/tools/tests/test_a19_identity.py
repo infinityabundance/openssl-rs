@@ -7,11 +7,12 @@ committed record already declares, and a missing or unreadable record is a
 refusal.  The historical ``BASE_COMMIT``/``BASE_COMMIT_SHORT`` constants are
 gone, so there is no value left to fall back to.
 
-The producer's *real* log builder (``real_specs``) is blocked in this working
-tree by a pre-existing live-evidence drift (``ETP0-CLM-032``), the same drift
-that fails ``test_corrections.Determinism``.  These controls therefore exercise
-the identity path directly and run ``main`` with a minimal empty log in place of
-the drifted builder; they never touch ``evidence/``.
+The producer's *real* log builder (``real_specs``) was once blocked in this
+working tree by the ``ETP0-CLM-032`` live-digest drift; that pin was advanced in
+``forensics/ETP0-CLM-032-PIN-CORRECTION.md`` and ``real_specs`` now succeeds
+(see ``test_a19_pin``).  These controls still exercise the identity path
+directly and run ``main`` with a minimal empty log, so they isolate identity
+from the correction log's contents; they never touch ``evidence/``.
 
 Run by name:
 
