@@ -45,8 +45,27 @@ DETACHED_DWARF = "libcrypto.so.3.debug"
 STRIPPED = "libcrypto.so.3.stripped"
 
 
+class ToolAbsent(RuntimeError):
+    """An ELF tool the scan needs is not installed.
+
+    That is an environment gap, not a verdict: it is reported as ``NOT_RUN``
+    and names the tool, instead of aborting as a traceback.  A tool that is
+    present but exits nonzero is still read through ``_run`` (the scan reports
+    the resulting absence of symbols), not treated as an environmental skip.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 def _run(argv: list[str]) -> str:
-    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: nm/readelf/strings is not installed here. Report
+        # NOT_RUN rather than turning an environment gap into a failed scan.
+        raise ToolAbsent(argv[0]) from exc
     return result.stdout
 
 
@@ -81,7 +100,7 @@ def scan(path: Path) -> dict:
     }
 
 
-def main(argv: list[str]) -> int:
+def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--candidate-dir", type=Path, required=True)
     parser.add_argument("--archive", type=Path, required=True)
@@ -104,9 +123,12 @@ def main(argv: list[str]) -> int:
     text_sha = None
     with tempfile.TemporaryDirectory() as tmp:
         dump = Path(tmp) / "text.bin"
-        result = subprocess.run(
-            ["objcopy", f"--dump-section=.text={dump}", str(stripped)],
-            capture_output=True, check=False)
+        try:
+            result = subprocess.run(
+                ["objcopy", f"--dump-section=.text={dump}", str(stripped)],
+                capture_output=True, check=False)
+        except FileNotFoundError as exc:
+            raise ToolAbsent("objcopy") from exc
         if result.returncode == 0 and dump.is_file():
             text_hits = _count_raw(dump)
             text_size = dump.stat().st_size
@@ -183,6 +205,15 @@ def main(argv: list[str]) -> int:
         print(f"FAIL: {failure}")
     print(f"SEAM_SCAN_{record['verdict']}")
     return 0 if not failures else 1
+
+
+def main(argv: list[str]) -> int:
+    try:
+        return _main(argv)
+    except ToolAbsent as absent:
+        print(f"NOT_RUN  frc-seam-scan: external tool {absent.tool!r} is absent; "
+              "the seam scan cannot run")
+        return 2
 
 
 if __name__ == "__main__":

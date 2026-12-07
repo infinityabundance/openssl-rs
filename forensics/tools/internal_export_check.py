@@ -265,6 +265,23 @@ def check_version_scripts() -> tuple[list[str], list[str]]:
     return findings, notes
 
 
+def _read_dynsyms_or_reason(dso: Path) -> tuple[list | None, str | None]:
+    """Read a DSO's dynamic symbol table, or explain why it cannot be read.
+
+    A present DSO is not enough: the table is read through ``readelf``.  When
+    that tool is absent (``FileNotFoundError``), is not a usable executable
+    (``ENOEXEC``) or otherwise cannot be started, an ``OSError`` is raised.  That
+    is an environment gap and must be recorded as ``NOT_RUN`` -- it is neither a
+    pass nor the source-level finding this gate exists to raise.  The exact same
+    class was previously mis-handled here, turning an absent ``readelf`` into a
+    crash instead of a negative result.
+    """
+    try:
+        return read_dynsyms(dso), None
+    except OSError as exc:
+        return None, str(exc) or exc.__class__.__name__
+
+
 def check_emitted_dso() -> tuple[list[str], list[str]]:
     findings: list[str] = []
     notes: list[str] = []
@@ -275,9 +292,14 @@ def check_emitted_dso() -> tuple[list[str], list[str]]:
         if not dso.is_file():
             notes.append(f"{dso.relative_to(REPO_ROOT)}: NOT_RUN (not built)")
             continue
+        symbols, unreadable = _read_dynsyms_or_reason(dso)
+        if symbols is None:
+            notes.append(f"{dso.relative_to(REPO_ROOT)}: NOT_RUN (dynamic symbol "
+                         f"table unreadable: {unreadable})")
+            continue
         actual = {
             sym.name: sym
-            for sym in read_dynsyms(dso)
+            for sym in symbols
             if sym.defined and sym.bind in ("GLOBAL", "WEAK") and sym.ndx != "ABS"
         }
         for sym in declared:

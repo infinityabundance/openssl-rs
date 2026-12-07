@@ -264,6 +264,53 @@ class InternalExportCheck(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertIn("NOT_RUN", notes[0])
 
+    def test_emitted_dso_absent_readelf_is_not_run(self) -> None:
+        # A present DSO is not enough: if the ELF reader is absent, the table
+        # cannot be read. That must be an explicit NOT_RUN note -- never a
+        # traceback and never a silent pass. `subprocess.run` raises
+        # FileNotFoundError when the executable is not installed.
+        exports = {"libcrypto": {"alpha"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports), mock.patch.object(
+                iec, "read_dynsyms", side_effect=FileNotFoundError("readelf")
+            ):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(findings, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("NOT_RUN", notes[0])
+        self.assertIn("readelf", notes[0])
+
+    def test_emitted_dso_unsupported_readelf_is_not_run(self) -> None:
+        # An ELF reader that is present but cannot be executed (ENOEXEC/wrong
+        # format) is the same environment gap, not a finding about the DSO.
+        exports = {"libcrypto": {"alpha"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports), mock.patch.object(
+                iec, "read_dynsyms",
+                side_effect=OSError(8, "Exec format error"),
+            ):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(findings, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("NOT_RUN", notes[0])
+
+    def test_emitted_dso_tool_present_synthetic_dump_passes(self) -> None:
+        # Control for the absent-tool cases: with the reader present and a
+        # synthetic dynamic-symbol dump, the gate reaches its real verdict.
+        exports = {"libcrypto": {"alpha"}}
+        symbols = [_dyn("alpha")]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports, symbols):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(findings, [])
+        self.assertEqual(notes, [])
+
     def test_missing_static_input_is_not_run_exit_two(self) -> None:
         def missing():
             raise FileNotFoundError("synthetic missing src tree")

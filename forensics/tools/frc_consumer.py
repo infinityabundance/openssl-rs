@@ -65,6 +65,19 @@ class Refusal(RuntimeError):
         self.detail = detail
 
 
+class ToolAbsent(RuntimeError):
+    """An external tool the witness needs is not installed.
+
+    That is an environment gap, not a failed witness: it is reported as
+    ``NOT_RUN`` and names the tool, instead of aborting as a traceback.  A tool
+    that is present but exits nonzero still raises ``Refusal`` and is a finding.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -74,7 +87,12 @@ def _sha256(path: Path) -> str:
 
 
 def _run(*args: str) -> str:
-    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: objdump/nm/readelf is not installed here. Report
+        # NOT_RUN rather than turning an environment gap into a failed witness.
+        raise ToolAbsent(args[0]) from exc
     if result.returncode != 0:
         raise Refusal(WC_NO_WITNESS, f"{' '.join(args)} failed: {result.stderr[:200]}")
     return result.stdout
@@ -310,6 +328,10 @@ def main(argv: list[str]) -> int:
                 print(site["imported_symbol"], site["witness_level"], site["callee"], site["depth"])
             return 0
         problems = check(REPO_ROOT)
+    except ToolAbsent as absent:
+        print(f"NOT_RUN: external tool {absent.tool!r} is absent; the consumer "
+              "witness cannot be derived")
+        return 2
     except Refusal as refusal:
         print(f"[{refusal.code}] {refusal.detail}")
         return 1
