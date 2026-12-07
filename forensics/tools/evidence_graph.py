@@ -260,6 +260,102 @@ class Graph:
     external_fields: dict[tuple[str, str], set[tuple[str, ...]]] = field(
         default_factory=dict, repr=False
     )
+    # Receipt-declaration projection, filled only when ``build_graph`` is asked
+    # for it.  ``None`` means "not collected" (the consumer must traverse the
+    # records itself); a list means "collected, possibly empty".  Collecting
+    # this during the graph's single corpus pass is what keeps the gate from
+    # re-traversing 2.6 GB of evidence JSON a second time.
+    receipt_declarations: list[tuple[str, str, str, str]] | None = field(
+        default=None, repr=False
+    )
+    receipt_unbacked_claims: list[tuple[str, str]] | None = field(
+        default=None, repr=False
+    )
+
+
+GRAPH_SNAPSHOT_SCHEMA = "evidence-graph-snapshot"
+
+
+def graph_snapshot(graph: Graph) -> dict[str, Any]:
+    """Serialise the compact graph needed by graph consumers (JSON-safe).
+
+    Only the data a consumer orders and compares survives: record ``nodes``, the
+    classified ``edge_fields`` (entry -> field chains) and ``claims_pairs``
+    (record -> declared ``(path, sha256)``).  The full-corpus parse is not
+    retained, so a gate can reuse one scan instead of repeating the 2.6 GB
+    corpus traversal per tool.
+    """
+    return {
+        "schema": GRAPH_SNAPSHOT_SCHEMA,
+        "nodes": list(graph.nodes),
+        "edge_fields": [
+            {"edge": list(edge), "fields": [list(chain) for chain in sorted(chains)]}
+            for edge, chains in sorted(graph.edge_fields.items())
+        ],
+        "claims_pairs": [
+            [source, [[reference, declared] for reference, declared in sorted(pairs)]]
+            for source, pairs in sorted(graph.claims_pairs.items())
+        ],
+        "receipt_declarations": (
+            None if graph.receipt_declarations is None
+            else [list(item) for item in graph.receipt_declarations]
+        ),
+        "receipt_unbacked_claims": (
+            None if graph.receipt_unbacked_claims is None
+            else [list(item) for item in graph.receipt_unbacked_claims]
+        ),
+    }
+
+
+def graph_from_snapshot(data: Any) -> Graph:
+    """Rebuild a :class:`Graph` from :func:`graph_snapshot`, refusing a foreign one."""
+    if not isinstance(data, dict) or data.get("schema") != GRAPH_SNAPSHOT_SCHEMA:
+        raise ToolError(f"not a {GRAPH_SNAPSHOT_SCHEMA} snapshot")
+    nodes = [node for node in data.get("nodes", []) if isinstance(node, str)]
+    edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
+    for item in data.get("edge_fields", []):
+        try:
+            edge = (str(item["edge"][0]), str(item["edge"][1]))
+            chains = {tuple(str(part) for part in chain)
+                      for chain in item.get("fields", [])}
+        except (KeyError, IndexError, TypeError):
+            raise ToolError("malformed edge_fields in graph snapshot")
+        edge_fields[edge] = chains
+    claims_pairs: dict[str, set[tuple[str, str]]] = {}
+    for entry in data.get("claims_pairs", []):
+        try:
+            source = str(entry[0])
+            pairs = {(str(reference), str(declared)) for reference, declared in entry[1]}
+        except (IndexError, TypeError, ValueError):
+            raise ToolError("malformed claims_pairs in graph snapshot")
+        claims_pairs[source] = pairs
+    declarations = data.get("receipt_declarations")
+    unbacked = data.get("receipt_unbacked_claims")
+    try:
+        receipt_declarations = (
+            None if declarations is None
+            else [(str(a), str(b), str(c), str(d)) for a, b, c, d in declarations]
+        )
+        receipt_unbacked = (
+            None if unbacked is None
+            else [(str(a), str(b)) for a, b in unbacked]
+        )
+    except (TypeError, ValueError):
+        raise ToolError("malformed receipt projection in graph snapshot")
+    return Graph(
+        nodes=nodes,
+        edges=set(edge_fields),
+        dangling=set(),
+        unparseable=[],
+        content_digest_unmatched=0,
+        digest_census={},
+        claims_pairs=claims_pairs,
+        edge_fields=edge_fields,
+        external=set(),
+        external_fields={},
+        receipt_declarations=receipt_declarations,
+        receipt_unbacked_claims=receipt_unbacked,
+    )
 
 
 def _sha256_file(path: str | Path) -> str | None:
@@ -576,23 +672,73 @@ class _DigestCensus:
         }
 
 
-def _embedded_digest_pairs(
-    record: Any, root: Path
-) -> set[tuple[str, str]]:
-    """Extract one record's ``{path, sha256}`` pairs and discard the record."""
+# ---------------------------------------------------------------------------
+# Receipt-declaration projection (shared with instrument_controls)
+# ---------------------------------------------------------------------------
+
+#: Fields that hold a declared content digest.  Defined next to the corpus
+#: scanner so the consumer that reuses the scanned declarations cannot drift
+#: from the traversal that produced them.
+DIGEST_FIELDS = ("sha256", "content_sha256", "digest")
+
+#: Explicit claim-kind keys.  Bare ``claim`` is not one: the corpus uses it for
+#: verdicts, fixture identities and prose, all backed by other fields.
+CLAIM_KIND_KEYS = ("claim_kind", "claimKind")
+
+#: A raw-observation field at the same level as a claim kind.
+OBSERVATION_KEYS = frozenset({
+    "observed", "observation", "observations", "measured", "measurement",
+    "measure", "raw", "raw_output", "raw_observation", "output", "outputs",
+    "evidence", "witness", "witnesses", "sample", "samples", "data",
+    "recorded", "result", "results", "subject", "expected", "site",
+    "checkable", "violation", "oracle_basis", "instrument", "canaries",
+    "audit", "rows", "records", "checks", "calls", "sites", "artefacts",
+    "artifacts", "inputs", "values", "readings", "transcript",
+})
+
+
+def _scan_record(
+    record: Any, root: Path, *, claims: bool, receipt: bool
+) -> tuple[
+    set[tuple[str, str]],
+    list[tuple[str, str, str]],
+    list[str],
+]:
+    """One ``_iter_dicts`` pass over a record for claims and/or receipt data.
+
+    Returns the ``(path, sha256)`` claim pairs, the ``(reference, field,
+    declared)`` digest declarations, and the bare claim-kind fields with no raw
+    observation.  ``_normalise_path`` runs once per path-bearing dict, so
+    collecting receipt data here costs no extra path normalisation over the
+    claim scan the graph already performs.
+    """
     pairs: set[tuple[str, str]] = set()
+    declarations: list[tuple[str, str, str]] = []
+    unbacked: list[str] = []
     for node in _iter_dicts(record):
         path = node.get("path")
-        recorded = node.get("sha256")
-        if not (isinstance(path, str) and isinstance(recorded, str)):
-            continue
-        if not HEX64.fullmatch(recorded.strip()):
-            continue
-        reference = _normalise_path(path, root)
-        if reference is None or os.path.isabs(reference):
-            continue
-        pairs.add((reference, recorded.lower()))
-    return pairs
+        reference = (
+            _normalise_path(path, root)
+            if (claims or receipt) and isinstance(path, str)
+            else None
+        )
+        if claims and reference is not None and not os.path.isabs(reference):
+            recorded = node.get("sha256")
+            if isinstance(recorded, str) and HEX64.fullmatch(recorded.strip()):
+                pairs.add((reference, recorded.lower()))
+        if receipt and reference is not None:
+            for field in DIGEST_FIELDS:
+                declared = node.get(field)
+                if isinstance(declared, str) and HEX64.fullmatch(declared.strip()):
+                    declarations.append(
+                        (reference, field, declared.strip().lower()))
+        if receipt:
+            for claim_key in CLAIM_KIND_KEYS:
+                value = node.get(claim_key)
+                if (isinstance(value, str) and value.strip()
+                        and not any(obs in node for obs in OBSERVATION_KEYS)):
+                    unbacked.append(claim_key)
+    return pairs, declarations, unbacked
 
 
 def build_graph(
@@ -601,6 +747,7 @@ def build_graph(
     digest_census: bool = True,
     collect_claims: bool = False,
     keep_fields: bool = True,
+    collect_receipt: bool = False,
 ) -> Graph:
     """Stream the records into a compact dependency graph.
 
@@ -642,6 +789,10 @@ def build_graph(
     content_unmatched: set[str] = set()
     unparseable: list[str] = []
     claims_pairs: dict[str, set[tuple[str, str]]] = {}
+    receipt_declarations: list[tuple[str, str, str, str]] | None = (
+        [] if collect_receipt else None)
+    receipt_unbacked: list[tuple[str, str]] | None = (
+        [] if collect_receipt else None)
 
     def note(source: str, target: str, chain: tuple[str, ...]) -> None:
         edges.add((source, target))
@@ -668,8 +819,21 @@ def build_graph(
 
         if census_acc is not None:
             census_acc.feed(record)
-        if collect_claims:
-            claims_pairs[source] = _embedded_digest_pairs(record, root)
+        if collect_claims or collect_receipt:
+            # One dict pass serves both the claim pairs and the receipt
+            # declarations, so collecting receipt data adds no second corpus
+            # traversal over the claim scan the graph already performs.
+            pairs, declarations, unbacked = _scan_record(
+                record, root, claims=collect_claims, receipt=collect_receipt)
+            if collect_claims:
+                claims_pairs[source] = pairs
+            if receipt_declarations is not None:
+                for reference, field, declared in declarations:
+                    receipt_declarations.append(
+                        (source, reference, field, declared))
+            if receipt_unbacked is not None:
+                for claim_key in unbacked:
+                    receipt_unbacked.append((source, claim_key))
 
         for chain, value, _parent in _iter_string_values(record):
             for token in HEX64.findall(value):
@@ -721,6 +885,8 @@ def build_graph(
         edge_fields=edge_fields,
         external=external,
         external_fields=external_fields,
+        receipt_declarations=receipt_declarations,
+        receipt_unbacked_claims=receipt_unbacked,
     )
 
 
@@ -1197,7 +1363,8 @@ def _print_cycle(label: str, members: tuple[str, ...]) -> None:
         print(f"      {record}")
 
 
-def check_baseline(root: Path, baseline_path: Path) -> int:
+def check_baseline(root: Path, baseline_path: Path,
+                   emit_graph: Path | None = None) -> int:
     """Pass only when no cycle or dangling edge is absent from the baseline.
 
     Accepted-known cycles are reported as such, never as passes. A baseline
@@ -1205,14 +1372,31 @@ def check_baseline(root: Path, baseline_path: Path) -> int:
     warning, because a baseline that outlives its defect hides that the defect
     is fixed, but it does not fail the new-deviation test.
 
+    ``emit_graph`` writes a compact snapshot of the same graph this check just
+    built (with edge fields and claims collected), so a caller that also needs
+    the graph pays the corpus scan once. The cycles and dangling findings are
+    identical either way; only the retained compact data differs.
+
     Exit codes: 0 no new deviation, 1 a new cycle or dangling edge (named),
     2 cannot run (unreadable root or baseline).
     """
+    observe = emit_graph is not None
     try:
-        graph = build_graph(root, digest_census=False, keep_fields=False)
+        graph = build_graph(root, digest_census=False,
+                            collect_claims=observe, keep_fields=observe,
+                            collect_receipt=observe)
     except ToolError as exc:
         print(f"evidence-graph: cannot run: {exc}", file=sys.stderr)
         return 2
+    if observe:
+        try:
+            with open(emit_graph, "w", encoding="utf-8") as handle:
+                json.dump(graph_snapshot(graph), handle)
+        except OSError as exc:
+            # The graph check is still authoritative without a snapshot; a
+            # caller that needed it will rebuild, not skip the check.
+            print(f"evidence-graph: cannot write graph snapshot {emit_graph}: "
+                  f"{exc}", file=sys.stderr)
     try:
         known_cycles, known_dangling = load_baseline(baseline_path)
     except BaselineError as exc:
@@ -1650,6 +1834,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--check-baseline", metavar="PATH",
                         help="pass only when no cycle/dangling edge is new; "
                              "stale baseline entries are reported as warnings")
+    parser.add_argument("--emit-graph", metavar="PATH",
+                        help="with --check-baseline, also write a compact graph "
+                             "snapshot (edge fields + claims) for reuse")
     args = parser.parse_args(argv)
 
     if args.negative_control:
@@ -1661,7 +1848,8 @@ def main(argv: list[str]) -> int:
 
     root = Path(args.root)
     if args.check_baseline:
-        return check_baseline(root, Path(args.check_baseline))
+        return check_baseline(root, Path(args.check_baseline),
+                              Path(args.emit_graph) if args.emit_graph else None)
 
     try:
         root = root.resolve()

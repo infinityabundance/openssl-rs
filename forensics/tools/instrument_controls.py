@@ -225,16 +225,33 @@ def check_link_permissive(root: Path) -> dict:
 # ID-CONSUMER-CASCADE — one upstream record invalidates every consumer
 # ---------------------------------------------------------------------------
 
-def _ensure_graph(root: Path, graph):
+def _ensure_graph(root: Path, graph, graph_path=None):
+    """Return the shared graph, reusing a snapshot when one was supplied.
+
+    ``docs_consistency`` already builds this graph for its evidence-graph check;
+    the 2.6 GB corpus scan must not be paid twice per gate run.  A snapshot
+    (written by ``evidence_graph --emit-graph`` in the same run, from the same
+    tree) is loaded here instead of rebuilding.  A damaged or absent snapshot
+    falls back to a full build, never to a skipped check.
+    """
     import evidence_graph as eg
     if graph is not None:
         return graph, None
+    if graph_path is not None:
+        try:
+            with open(graph_path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+            return eg.graph_from_snapshot(data), None
+        except (OSError, ValueError, eg.ToolError):
+            # A broken snapshot must not weaken the check: build instead.
+            pass
     try:
         # The digest-domain census is not consulted by either graph check, and
         # computing it would add a second classification pass over the whole
-        # corpus.  ``claims_pairs`` is the only model this tool needs.
+        # corpus.  ``claims_pairs`` and the receipt projection are collected in
+        # the same single pass this build already makes.
         return eg.build_graph(
-            root, collect_claims=True, digest_census=False
+            root, collect_claims=True, collect_receipt=True, digest_census=False
         ), None
     except eg.ToolError as exc:
         return None, str(exc)
@@ -362,30 +379,61 @@ def check_consumer_cascade(root: Path, graph=None) -> dict:
 # ID-RECEIPT-OVERSHOOT — a record asserts more than the observation supports
 # ---------------------------------------------------------------------------
 
-DIGEST_FIELDS = ("sha256", "content_sha256", "digest")
+#: Build-output roots whose declared digests are binary-artefact drift, not a
+#: record asserting an observation it does not have.  The cheap default never
+#: opens a path under these roots; verifying them is the ``--deep`` scope's job.
+#: Classification is by path prefix and extension (never by reading the file),
+#: so the default can *prove* it does not open an artefact: the test patches
+#: ``open`` and asserts no ``artifacts/`` path is touched.
+ARTIFACT_ROOTS = ("artifacts/", "court/")
 
-#: The explicit claim-kind keys.  Bare ``claim`` is not one: the corpus uses it
-#: for verdicts (``"claim": "ADMITTED"``), fixture identities
-#: (``"claim": "sha256:…"``) and prose, all of which are backed by fields with
-#: other names.  Treating it as a kind reported 186 false positives and no real
-#: overshoot, which is exactly the noise such a check must not add.
-CLAIM_KIND_KEYS = ("claim_kind", "claimKind")
-#: A raw-observation field at the same level as a claim kind.  ``subject``,
-#: ``expected`` and ``site`` are included because an audit row's observation is
-#: the (site, subject, expected) coordinate, not the word "observed".
-OBSERVATION_KEYS = frozenset({
-    "observed", "observation", "observations", "measured", "measurement",
-    "measure", "raw", "raw_output", "raw_observation", "output", "outputs",
-    "evidence", "witness", "witnesses", "sample", "samples", "data",
-    "recorded", "result", "results", "subject", "expected", "site",
-    "checkable", "violation", "oracle_basis", "instrument", "canaries",
-    "audit", "rows", "records", "checks", "calls", "sites", "artefacts",
-    "artifacts", "inputs", "values", "readings", "transcript",
+#: Suffixes that are build outputs or opaque blobs.  A digest over one is
+#: binary-artefact drift, deferred to ``--deep``.  An unfamiliar suffix is
+#: *checked* (fail-closed): the default may not miss a record/text overshoot
+#: merely because its extension is not on this list.
+BINARY_SUFFIXES = frozenset({
+    ".so", ".a", ".rlib", ".o", ".obj", ".dylib", ".dll", ".exe", ".bin",
+    ".der", ".gz", ".xz", ".zst", ".bz2", ".zip", ".tar", ".tgz", ".7z",
+    ".png", ".jpg", ".jpeg", ".gif", ".pdf", ".wasm", ".pdb", ".dmp",
+    ".data", ".points",
 })
 
 
-def check_receipt_overshoot(root: Path, graph=None) -> dict:
-    """Byte-compare declared content digests and refuse a claim with no observation."""
+def _is_binary_artifact(reference: str) -> bool:
+    """True when a declared-digest target is a binary artefact, not a record/text input.
+
+    The default scope checks record/text inputs and defers binary artefacts to
+    ``--deep``.  The predicate is deliberately path-based so that the decision
+    is made before any ``open``: the default mode must not touch an artefact.
+    """
+    if reference.startswith(ARTIFACT_ROOTS):
+        return True
+    return Path(reference).suffix.lower() in BINARY_SUFFIXES
+
+
+#: The explicit claim-kind keys and observation keys live with the corpus
+#: scanner (``evidence_graph``) together with the digest fields, so the one-pass
+#: projection and this check cannot drift.  See ``evidence_graph._scan_record``.
+
+
+def check_receipt_overshoot(root: Path, graph=None, *, deep: bool = False) -> dict:
+    """Byte-compare declared content digests and refuse a claim with no observation.
+
+    Two scopes, so the gate can stay cheap without deleting detection:
+
+    * **default** (``deep=False``) verifies declared digests of *record/text*
+      inputs and the claim-without-observation control.  Binary artefacts under
+      ``ARTIFACT_ROOTS`` or with a ``BINARY_SUFFIXES`` extension are not opened;
+      their count is reported in ``deferred_artifacts`` so the deferral is
+      visible, never silent.
+    * **``deep=True``** additionally verifies those binary-artefact digests.
+      Binary-artefact drift is therefore covered only by the deep scope.
+
+    The declarations are read from the graph's one-pass receipt projection when
+    present, so no second traversal of the 2.6 GB corpus is performed.  Hashing
+    is chunked (``evidence_graph._sha256_file``) and cached by path, so a target
+    is hashed at most once, and the default scope never opens an artefact.
+    """
     import evidence_graph as eg
 
     root = Path(root)
@@ -395,63 +443,86 @@ def check_receipt_overshoot(root: Path, graph=None) -> dict:
 
     findings: list[dict] = []
     digest_cache: dict[str, str | None] = {}
+    deferred: set[str] = set()
 
     def current_digest(reference: str) -> str | None:
         if reference not in digest_cache:
             digest_cache[reference] = eg._sha256_file(root / reference)
         return digest_cache[reference]
 
-    for source in sorted(graph.nodes):
-        try:
-            with open(root / source, "rb") as handle:
-                record = json.load(handle)
-        except (OSError, ValueError):
-            continue
+    def note_digest(source: str, reference: str, field: str,
+                    declared: str) -> None:
+        if not deep and _is_binary_artifact(reference):
+            # Default scope: a binary artefact is drift for --deep to verify.
+            # Record it (by path, not by hashing) so the deferral is counted,
+            # then leave the file unopened.
+            deferred.add(reference)
+            return
+        actual = current_digest(reference)
+        if actual is None:
+            return
+        if declared != actual:
+            findings.append({
+                "key": f"{source} :: {reference}",
+                "kind": "digest",
+                "record": source,
+                "target": reference,
+                "field": field,
+                "declared": declared,
+                "actual": actual,
+                "message": (f"{source}: {field} of {reference} is "
+                            f"{declared[:12]}…, but the actual bytes are "
+                            f"{actual[:12]}…"),
+            })
 
-        for node in eg._iter_dicts(record):
-            path = node.get("path")
-            reference = eg._normalise_path(path, root) if isinstance(path, str) else None
-            for field in DIGEST_FIELDS:
-                declared = node.get(field)
-                if not (isinstance(declared, str)
-                        and HEX64.fullmatch(declared.strip())):
-                    continue
-                declared = declared.strip().lower()
-                if reference is None:
-                    continue
-                actual = current_digest(reference)
-                if actual is None:
-                    continue
-                if declared != actual:
-                    findings.append({
-                        "key": f"{source} :: {reference}",
-                        "kind": "digest",
-                        "record": source,
-                        "target": reference,
-                        "field": field,
-                        "declared": declared,
-                        "actual": actual,
-                        "message": (f"{source}: {field} of {reference} is "
-                                    f"{declared[:12]}…, but the actual bytes are "
-                                    f"{actual[:12]}…"),
-                    })
+    def note_claim(source: str, claim_key: str) -> None:
+        findings.append({
+            "key": f"{source} :: claim:{claim_key}",
+            "kind": "claim",
+            "record": source,
+            "field": claim_key,
+            "message": (f"{source}: declares a claim kind under "
+                        f"{claim_key!r} with no raw observation field"),
+        })
 
-            for claim_key in CLAIM_KIND_KEYS:
-                value = node.get(claim_key)
-                if not (isinstance(value, str) and value.strip()):
-                    continue
-                if any(obs in node for obs in OBSERVATION_KEYS):
-                    continue
-                findings.append({
-                    "key": f"{source} :: claim:{claim_key}",
-                    "kind": "claim",
-                    "record": source,
-                    "field": claim_key,
-                    "message": (f"{source}: declares a claim kind under "
-                                f"{claim_key!r} with no raw observation field"),
-                })
+    if graph.receipt_declarations is not None:
+        # The graph already scanned every record in one pass; reuse it.
+        for source, reference, field, declared in graph.receipt_declarations:
+            note_digest(source, reference, field, declared)
+        for source, claim_key in graph.receipt_unbacked_claims or ():
+            note_claim(source, claim_key)
+    else:
+        # A graph supplied without the projection (e.g. a hand-built test
+        # fixture) still gets the full check; this is the only re-traversal.
+        for source in sorted(graph.nodes):
+            try:
+                with open(root / source, "rb") as handle:
+                    record = json.load(handle)
+            except (OSError, ValueError):
+                continue
+            for node in eg._iter_dicts(record):
+                path = node.get("path")
+                reference = (eg._normalise_path(path, root)
+                             if isinstance(path, str) else None)
+                if reference is not None:
+                    for field in eg.DIGEST_FIELDS:
+                        declared = node.get(field)
+                        if (isinstance(declared, str)
+                                and eg.HEX64.fullmatch(declared.strip())):
+                            note_digest(source, reference, field,
+                                        declared.strip().lower())
+                for claim_key in eg.CLAIM_KIND_KEYS:
+                    value = node.get(claim_key)
+                    if not (isinstance(value, str) and value.strip()):
+                        continue
+                    if any(obs in node for obs in eg.OBSERVATION_KEYS):
+                        continue
+                    note_claim(source, claim_key)
 
-    return _result("receipt-overshoot", _dedup(findings))
+    result = _result("receipt-overshoot", _dedup(findings))
+    result["deferred_artifacts"] = len(deferred)
+    result["deep"] = deep
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -480,13 +551,20 @@ def _dedup(findings: list[dict]) -> list[dict]:
     return out
 
 
-def run_checks(root: Path) -> list[dict]:
-    """Run the three checks, sharing one graph build across the two graph checks."""
+def run_checks(root: Path, *, deep: bool = False, graph_path=None,
+               graph=None) -> list[dict]:
+    """Run the three checks, sharing one graph across the two graph checks.
+
+    ``graph_path`` reuses a snapshot built elsewhere in the same gate run;
+    ``graph`` reuses an already-loaded graph (so a baseline can be written for
+    both scopes without a second traversal).  Without either, the graph is
+    built from the tree.
+    """
     root = Path(root)
     link = check_link_permissive(root)
-    graph, _error = _ensure_graph(root, None)
-    cascade = check_consumer_cascade(root, graph)
-    overshoot = check_receipt_overshoot(root, graph)
+    resolved, _error = _ensure_graph(root, graph, graph_path)
+    cascade = check_consumer_cascade(root, resolved)
+    overshoot = check_receipt_overshoot(root, resolved, deep=deep)
     return [link, cascade, overshoot]
 
 
@@ -495,9 +573,9 @@ def _check_keys(results: list[dict]) -> dict[str, set[str]]:
             for result in results}
 
 
-def build_baseline(results: list[dict]) -> dict:
+def build_baseline(results: list[dict], deep_results: list[dict] | None = None) -> dict:
     keys = _check_keys(results)
-    return {
+    baseline = {
         "schema": BASELINE_SCHEMA,
         "generated_by": (
             "python3 forensics/tools/instrument_controls.py --write-baseline PATH"
@@ -505,22 +583,30 @@ def build_baseline(results: list[dict]) -> dict:
         "note": (
             "Record of known instrument-control findings, not a certificate. A "
             "finding listed here is accepted-known, never a pass; one that no "
-            "longer occurs is reported as stale-baseline."
+            "longer occurs is reported as stale-baseline. ``receipt_overshoot`` "
+            "is the cheap default scope (record/text inputs); "
+            "``receipt_overshoot_deep`` additionally records binary-artefact "
+            "digests, which only --deep verifies."
         ),
         "link_permissive": sorted(keys.get("link-permissive", ())),
         "consumer_cascade": sorted(keys.get("consumer-cascade", ())),
         "receipt_overshoot": sorted(keys.get("receipt-overshoot", ())),
     }
+    if deep_results is not None:
+        deep_keys = _check_keys(deep_results)
+        baseline["receipt_overshoot_deep"] = sorted(
+            deep_keys.get("receipt-overshoot", ()))
+    return baseline
 
 
-def load_baseline(path: Path) -> dict[str, set[str]]:
+def load_baseline(path: Path) -> dict[str, set[str] | None]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise BaselineError(f"cannot read {path}: {exc}") from exc
     if not isinstance(data, dict) or data.get("schema") != BASELINE_SCHEMA:
         raise BaselineError(f"{path} is not a {BASELINE_SCHEMA} baseline")
-    out: dict[str, set[str]] = {}
+    out: dict[str, set[str] | None] = {}
     for field in ("link_permissive", "consumer_cascade", "receipt_overshoot"):
         value = data.get(field)
         if value is None:
@@ -529,6 +615,17 @@ def load_baseline(path: Path) -> dict[str, set[str]]:
                 isinstance(item, str) for item in value):
             raise BaselineError(f"{path} has a malformed {field} list")
         out[field] = set(value)
+    # Optional: the deep receipt scope.  ``None`` (absent) means fall back to
+    # the default set, so an older baseline still loads.
+    deep = data.get("receipt_overshoot_deep")
+    if deep is not None:
+        if not isinstance(deep, list) or not all(
+                isinstance(item, str) for item in deep):
+            raise BaselineError(
+                f"{path} has a malformed receipt_overshoot_deep list")
+        out["receipt_overshoot_deep"] = set(deep)
+    else:
+        out["receipt_overshoot_deep"] = None
     return out
 
 
@@ -536,8 +633,9 @@ class BaselineError(Exception):
     """The baseline is missing, unparseable, or foreign to this schema."""
 
 
-def check_baseline(root: Path, baseline_path: Path) -> int:
-    results = run_checks(root)
+def check_baseline(root: Path, baseline_path: Path, *, deep: bool = False,
+                   graph_path=None) -> int:
+    results = run_checks(root, deep=deep, graph_path=graph_path)
     for result in results:
         if result["status"] == "NOT_RUN":
             print(f"instrument-controls: cannot run {result['check']}: "
@@ -557,10 +655,16 @@ def check_baseline(root: Path, baseline_path: Path) -> int:
     print(f"baseline: {baseline_path}")
     for result in results:
         field = field_for[result["check"]]
+        if (result["check"] == "receipt-overshoot" and deep
+                and known.get("receipt_overshoot_deep") is not None):
+            # The deep scope compares against its own recorded set, so known
+            # binary-artefact findings are recorded, never reported as new.
+            field = "receipt_overshoot_deep"
         current_keys = current[result["check"]]
-        accepted = current_keys & known[field]
-        new = current_keys - known[field]
-        stale = known[field] - current_keys
+        known_keys = known[field] or set()
+        accepted = current_keys & known_keys
+        new = current_keys - known_keys
+        stale = known_keys - current_keys
         new_total += len(new)
         print(f"  {field}: {len(accepted)} accepted-known, {len(new)} new, "
               f"{len(stale)} stale-baseline")
@@ -635,15 +739,15 @@ def _negative_overshoot_control() -> bool:
         evidence.mkdir(parents=True)
         target_bytes = b"hello\n"
         good_digest = hashlib.sha256(target_bytes).hexdigest()
-        (evidence / "target.bin").write_bytes(target_bytes)
+        (evidence / "target.txt").write_bytes(target_bytes)
         (evidence / "bad.json").write_text(
             json.dumps({"inputs": [
-                {"path": "evidence/target.bin", "sha256": "0" * 64}]}),
+                {"path": "evidence/target.txt", "sha256": "0" * 64}]}),
             encoding="utf-8")
         bad = check_receipt_overshoot(root)
         (evidence / "bad.json").write_text(
             json.dumps({"inputs": [
-                {"path": "evidence/target.bin", "sha256": good_digest}]}),
+                {"path": "evidence/target.txt", "sha256": good_digest}]}),
             encoding="utf-8")
         good = check_receipt_overshoot(root)
     fired = bad["count"] == 1 and good["count"] == 0
@@ -696,6 +800,14 @@ def main(argv: list[str]) -> int:
                         help="pass only when no finding is absent from the baseline")
     parser.add_argument("--negative-control", action="store_true",
                         help="prove each check fires on a synthetic fixture")
+    parser.add_argument("--deep", action="store_true",
+                        help="also verify binary-artefact digests (default: "
+                             "record/text inputs only, never opening an "
+                             "artefact)")
+    parser.add_argument("--graph", metavar="PATH", default=None,
+                        help="reuse a compact graph snapshot emitted by "
+                             "evidence_graph --emit-graph instead of rebuilding "
+                             "the 2.6 GB evidence scan")
     args = parser.parse_args(argv)
 
     if args.negative_control:
@@ -703,13 +815,18 @@ def main(argv: list[str]) -> int:
 
     root = Path(args.root)
     if args.check_baseline:
-        return check_baseline(root, Path(args.check_baseline))
-
-    results = run_checks(root)
-    _print_results(results)
+        return check_baseline(root, Path(args.check_baseline),
+                              deep=args.deep, graph_path=args.graph)
 
     if args.write_baseline:
-        baseline = build_baseline(results)
+        # Record both receipt scopes: the default set is what the gate checks,
+        # and the deep set keeps the binary-artefact findings recorded so a
+        # deliberate --deep audit does not report known drift as new.  Resolve
+        # the graph once and run both scopes against it.
+        resolved, _error = _ensure_graph(root, None, args.graph)
+        default_results = run_checks(root, deep=False, graph=resolved)
+        deep_results = run_checks(root, deep=True, graph=resolved)
+        baseline = build_baseline(default_results, deep_results)
         try:
             with open(args.write_baseline, "w", encoding="utf-8") as handle:
                 json.dump(baseline, handle, indent=2, sort_keys=True)
@@ -719,6 +836,10 @@ def main(argv: list[str]) -> int:
                   file=sys.stderr)
             return 2
         print(f"baseline: wrote {args.write_baseline}")
+        results = default_results
+    else:
+        results = run_checks(root, deep=args.deep, graph_path=args.graph)
+    _print_results(results)
 
     not_run = [r for r in results if r["status"] == "NOT_RUN"]
     if not_run:

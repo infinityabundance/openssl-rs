@@ -55,10 +55,13 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -251,6 +254,31 @@ INSTRUMENT_CONTROLS_CHECK = "instrument-controls-baseline"
 INSTRUMENT_CONTROLS_TOOL = "forensics/tools/instrument_controls.py"
 INSTRUMENT_CONTROLS_BASELINE = "forensics/instrument-controls-baseline.json"
 TODO_LEDGER_STATUSES = ("DONE", "OPEN", "CLOSED", "NOT_RUN", "BLOCKED")
+
+#: Path of the compact evidence-graph snapshot written by the evidence-graph
+#: check and reused by the instrument-controls check in the same run.  Both
+#: need the graph; building it twice would re-traverse the 2.6 GB corpus, which
+#: the project deliberately removed.  The snapshot is bound to this run's tree.
+_EVIDENCE_GRAPH_SNAPSHOT: str | None = None
+
+
+def _claim_graph_snapshot() -> str | None:
+    """Return a fresh temp path the evidence-graph check may populate."""
+    try:
+        handle = tempfile.NamedTemporaryFile(
+            prefix="openssl-rs-evidence-graph-", suffix=".json", delete=False)
+        handle.close()
+    except OSError:
+        return None
+    atexit.register(_discard_snapshot, handle.name)
+    return handle.name
+
+
+def _discard_snapshot(path: str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
 
 # Spelled numerals, for the prose counts that are written as words.
 NUMBER_WORDS = {
@@ -1144,10 +1172,18 @@ def evidence_graph_baseline() -> list[str]:
     if not baseline.is_file():
         return [f"{EVIDENCE_GRAPH_BASELINE}: the known-deviation baseline is "
                 "missing"]
+    # Emit the graph this check already builds, so the instrument-controls
+    # check reuses it instead of re-traversing the whole corpus.
+    global _EVIDENCE_GRAPH_SNAPSHOT
+    snapshot = _claim_graph_snapshot()
+    _EVIDENCE_GRAPH_SNAPSHOT = snapshot
+    command = [sys.executable, str(tool), "--root", str(REPO_ROOT),
+               "--check-baseline", str(baseline)]
+    if snapshot is not None:
+        command += ["--emit-graph", snapshot]
     try:
         completed = subprocess.run(
-            [sys.executable, str(tool), "--root", str(REPO_ROOT),
-             "--check-baseline", str(baseline)],
+            command,
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
@@ -1156,6 +1192,10 @@ def evidence_graph_baseline() -> list[str]:
     except OSError as exc:
         return [f"{EVIDENCE_GRAPH_BASELINE}: the graph tool could not be "
                 f"started: {exc}"]
+    if snapshot is not None and not Path(snapshot).is_file():
+        # No snapshot means the instrument-controls check must rebuild; that is
+        # correct, just slower.  It never means the graph check is skipped.
+        _EVIDENCE_GRAPH_SNAPSHOT = None
     detail = (completed.stdout + completed.stderr).strip()
     for line in detail.splitlines():
         if "STALE-BASELINE" in line:
@@ -1191,9 +1231,15 @@ def instrument_controls_baseline() -> list[str]:
         return [f"{INSTRUMENT_CONTROLS_BASELINE}: the known-findings baseline "
                 "is missing"]
     try:
+        command = [sys.executable, str(tool), "--root", str(REPO_ROOT),
+                   "--check-baseline", str(baseline)]
+        snapshot = _EVIDENCE_GRAPH_SNAPSHOT
+        if snapshot is not None and Path(snapshot).is_file():
+            # Reuse the graph the evidence-graph check already built.  The
+            # cheap default scope (no --deep) never verifies binary artefacts.
+            command += ["--graph", snapshot]
         completed = subprocess.run(
-            [sys.executable, str(tool), "--root", str(REPO_ROOT),
-             "--check-baseline", str(baseline)],
+            command,
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,

@@ -233,15 +233,15 @@ class ReceiptOvershoot(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             evidence = _evidence_dir(root)
-            (evidence / "target.bin").write_bytes(target)
+            (evidence / "target.txt").write_bytes(target)
             (evidence / "record.json").write_text(
                 json.dumps({"inputs": [
-                    {"path": "evidence/target.bin", "sha256": "0" * 64}]}),
+                    {"path": "evidence/target.txt", "sha256": "0" * 64}]}),
                 encoding="utf-8")
             bad = ic.check_receipt_overshoot(root)
             (evidence / "record.json").write_text(
                 json.dumps({"inputs": [
-                    {"path": "evidence/target.bin", "sha256": good}]}),
+                    {"path": "evidence/target.txt", "sha256": good}]}),
                 encoding="utf-8")
             good_result = ic.check_receipt_overshoot(root)
         self.assertEqual(bad["count"], 1)
@@ -249,6 +249,60 @@ class ReceiptOvershoot(unittest.TestCase):
         self.assertEqual(bad["findings"][0]["actual"], good)
         self.assertEqual(good_result["count"], 0)
         self.assertEqual(good_result["status"], "PASS")
+
+    def test_default_does_not_open_artifact(self) -> None:
+        # The cheap default must prove it never touches a binary artefact: it
+        # patches every ``open`` and asserts no ``artifacts/`` path is opened,
+        # while a record/text target in the same record is still verified.
+        import builtins
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            evidence = _evidence_dir(root)
+            artifacts = root / "artifacts"
+            artifacts.mkdir()
+            (evidence / "target.txt").write_bytes(b"hi\n")
+            (artifacts / "lib.a").write_bytes(b"\x00binary")
+            (evidence / "record.json").write_text(
+                json.dumps({"inputs": [
+                    {"path": "evidence/target.txt", "sha256": "0" * 64},
+                    {"path": "artifacts/lib.a", "sha256": "0" * 64}]}),
+                encoding="utf-8")
+            opened: list[str] = []
+            real_open = builtins.open
+
+            def spy(file, *args, **kwargs):
+                opened.append(str(file))
+                return real_open(file, *args, **kwargs)
+
+            with mock.patch("builtins.open", side_effect=spy), \
+                    mock.patch("io.open", side_effect=spy):
+                result = ic.check_receipt_overshoot(root)
+        self.assertFalse(any("artifacts/" in path for path in opened), opened)
+        self.assertEqual(result["deferred_artifacts"], 1)
+        self.assertEqual(result["count"], 1)  # the text target is still checked
+        self.assertEqual(result["findings"][0]["target"], "evidence/target.txt")
+
+    def test_deep_catches_wrong_binary_digest(self) -> None:
+        # A wrong digest over a binary artefact is deferred by default and
+        # caught only under --deep: the deferral moves scope, it does not drop
+        # the detection.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            evidence = _evidence_dir(root)
+            artifacts = root / "artifacts"
+            artifacts.mkdir()
+            (artifacts / "lib.a").write_bytes(b"\x00binary")
+            (evidence / "record.json").write_text(
+                json.dumps({"inputs": [
+                    {"path": "artifacts/lib.a", "sha256": "0" * 64}]}),
+                encoding="utf-8")
+            default = ic.check_receipt_overshoot(root)
+            deep = ic.check_receipt_overshoot(root, deep=True)
+        self.assertEqual(default["count"], 0)
+        self.assertEqual(default["deferred_artifacts"], 1)
+        self.assertEqual(deep["count"], 1)
+        self.assertEqual(deep["findings"][0]["target"], "artifacts/lib.a")
 
     def test_claim_kind_without_observation_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -297,16 +351,44 @@ class ReceiptOvershoot(unittest.TestCase):
         self.assertEqual(result["count"], 0)
 
 
+class GraphSnapshot(unittest.TestCase):
+    def test_snapshot_roundtrip_preserves_cascade(self) -> None:
+        # The gate reuses one graph across two tools; a loaded snapshot must
+        # yield exactly the same cascade findings as the freshly built graph.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            evidence = _evidence_dir(root)
+            upstream = json.dumps({"v": 1}, sort_keys=True).encode("utf-8")
+            stale = _sha256(json.dumps({"v": 0}, sort_keys=True).encode("utf-8"))
+            (evidence / "upstream.json").write_bytes(upstream)
+            (evidence / "consumer.json").write_text(
+                json.dumps({"inputs": [
+                    {"path": "evidence/upstream.json", "sha256": stale}]}),
+                encoding="utf-8")
+            real = eg.build_graph(root, collect_claims=True, digest_census=False)
+            snap = root / "graph.snapshot.json"
+            snap.write_text(json.dumps(eg.graph_snapshot(real)), encoding="utf-8")
+            direct = ic.check_consumer_cascade(root, real)
+            loaded_graph = eg.graph_from_snapshot(json.loads(snap.read_text()))
+            loaded = ic.check_consumer_cascade(root, loaded_graph)
+            via_run = ic.run_checks(root, graph_path=snap)
+        self.assertEqual({f["key"] for f in direct["findings"]},
+                         {f["key"] for f in loaded["findings"]})
+        self.assertEqual(direct.get("groups"), loaded.get("groups"))
+        self.assertEqual({f["key"] for f in direct["findings"]},
+                         {f["key"] for f in via_run[1]["findings"]})
+
+
 class Baseline(unittest.TestCase):
     def _seed(self, root: Path) -> None:
         tools = _tools_dir(root)
         evidence = _evidence_dir(root)
         (tools / "bad.sh").write_text(
             "cc -Wl,--allow-multiple-definition x.o\n", encoding="utf-8")
-        (evidence / "target.bin").write_bytes(b"x")
+        (evidence / "target.txt").write_bytes(b"x")
         (evidence / "record.json").write_text(
             json.dumps({"inputs": [
-                {"path": "evidence/target.bin", "sha256": "0" * 64}]}),
+                {"path": "evidence/target.txt", "sha256": "0" * 64}]}),
             encoding="utf-8")
 
     def test_roundtrip_accepts_known_and_fails_on_new(self) -> None:
