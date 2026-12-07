@@ -68,6 +68,7 @@ Modes
     python3 forensics/tools/evidence_graph.py --claims-at-head # + HEAD observation
     python3 forensics/tools/evidence_graph.py --json PATH      # full JSON report
     python3 forensics/tools/evidence_graph.py --negative-control
+    python3 forensics/tools/evidence_graph.py --domain-control
 
 Exit codes: 0 clean, 1 a cycle or a dangling edge exists (they are named),
 2 cannot run (no evidence directory, unreadable root).
@@ -92,6 +93,41 @@ from typing import Any, Iterator
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_DIR = "evidence"
 HEX64 = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
+
+# A 64-hex token is not one kind of object. A SARIF fingerprint, a code-span
+# hash and a file content digest are different hash domains, and counting them
+# as one population lets a real stale-claim set hide behind benign noise. Every
+# token is tagged before it is counted; only content digests are claims about
+# a file's bytes. See ID-HASH-DOMAIN-CONFLATION in forensics/INSTRUMENT-DEFECTS.md.
+DOMAIN_CONTENT = "content-digest"
+DOMAIN_FINGERPRINT = "fingerprint"
+DOMAIN_SPAN = "span/section"
+DOMAIN_EPHEMERAL = "ephemeral"
+DOMAIN_UNKNOWN = "unknown"
+DOMAINS = (
+    DOMAIN_CONTENT,
+    DOMAIN_FINGERPRINT,
+    DOMAIN_SPAN,
+    DOMAIN_EPHEMERAL,
+    DOMAIN_UNKNOWN,
+)
+
+# SARIF ``partialFingerprints`` and baseline/delta ``exact``/``logical`` hashes.
+FINGERPRINT_FIELDS = frozenset({
+    "partialfingerprints", "partial_fingerprints", "fingerprints", "fingerprint",
+})
+FINGERPRINT_LEAVES = frozenset({"exact", "logical", "a1exact", "a1logical"})
+# Code-span and binary-section digests.
+SPAN_LEAVES = frozenset({
+    "span_hash", "span_current_hash", "spanhash", "spancurrenthash",
+})
+SECTION_FIELDS = frozenset({"sections", "section"})
+# Fields that describe a file, record or artefact by content.
+CONTENT_LEAVES = frozenset({"sha256", "digest", "recorddigest", "record_digest"})
+CONTENT_FIELDS = frozenset({"inputs", "artefacts", "artifacts"})
+# Paths under a declared experiment root are not tracked repository files: the
+# run that produced them is gone, so their digests can never be tested at HEAD.
+EXPERIMENT_ROOTS = ("subject/", "current/", "bridge/", "paired-main/", "court/")
 
 # Field-name tokens used to classify the edge an occurrence produces. The key
 # path is matched token-by-token; ``classify_edge`` records the precedence.
@@ -193,6 +229,7 @@ class Graph:
     dangling: set[tuple[str, str]]
     unparseable: list[str]
     digest_unmatched: int
+    digest_census: dict[str, Any] = field(default_factory=dict, repr=False)
     records: dict[str, Any] = field(default_factory=dict, repr=False)
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = field(
         default_factory=dict, repr=False
@@ -245,19 +282,26 @@ def _iter_dicts(node: Any) -> Iterator[dict[str, Any]]:
 
 def _iter_string_values(
     node: Any, prefix: tuple[str, ...] = ()
-) -> Iterator[tuple[tuple[str, ...], str]]:
-    """Yield ``(key_path, string)`` for every string in a JSON tree."""
-    stack: list[tuple[Any, tuple[str, ...]]] = [(node, prefix)]
+) -> Iterator[tuple[tuple[str, ...], str, dict[str, Any] | None]]:
+    """Yield ``(key_path, string, enclosing_dict)`` for every string.
+
+    The enclosing dict is needed to pair a digest token with its sibling
+    ``path`` without a second traversal: a hash's domain depends on the record
+    it describes, not only on the field that holds it.
+    """
+    stack: list[tuple[Any, tuple[str, ...], dict[str, Any] | None]] = [
+        (node, prefix, None)
+    ]
     while stack:
-        current, chain = stack.pop()
+        current, chain, parent = stack.pop()
         if isinstance(current, dict):
             for key, value in current.items():
-                stack.append((value, chain + (key,)))
+                stack.append((value, chain + (key,), current))
         elif isinstance(current, list):
             for value in current:
-                stack.append((value, chain))
+                stack.append((value, chain, parent))
         elif isinstance(current, str):
-            yield chain, current
+            yield chain, current, parent
 
 
 def _path_class(chain: tuple[str, ...]) -> str | None:
@@ -328,6 +372,183 @@ def _normalise_path(value: str, root: Path) -> str | None:
     return text
 
 
+def _sibling_path(parent: dict[str, Any] | None) -> str | None:
+    """Return the ``path`` recorded beside a digest, if there is one."""
+    if not isinstance(parent, dict):
+        return None
+    candidate = parent.get("path")
+    return candidate if isinstance(candidate, str) else None
+
+
+def _is_experiment_path(value: str) -> bool:
+    """True when a recorded path is under a declared experiment root."""
+    text = value.strip().replace("\\", "/")
+    while text.startswith("./"):
+        text = text[2:]
+    return text.startswith(EXPERIMENT_ROOTS)
+
+
+def _digest_domain(chain: tuple[str, ...], parent: dict[str, Any] | None) -> str:
+    """Tag one 64-hex token by hash domain before it is counted.
+
+    Precedence is fingerprint, span/section, then content. A content token is
+    ``ephemeral`` when its sibling ``path`` is under an experiment root, because
+    that path cannot be a tracked repository file.
+    """
+    lowered = tuple(part.lower() for part in chain)
+    leaf = lowered[-1] if lowered else ""
+    if any(part in FINGERPRINT_FIELDS for part in lowered):
+        return DOMAIN_FINGERPRINT
+    if leaf in FINGERPRINT_LEAVES:
+        return DOMAIN_FINGERPRINT
+    if leaf in SPAN_LEAVES:
+        return DOMAIN_SPAN
+    if leaf == "sha256" and any(part in SECTION_FIELDS for part in lowered):
+        return DOMAIN_SPAN
+    is_content = (
+        leaf in CONTENT_LEAVES
+        or any(part in CONTENT_FIELDS for part in lowered)
+    )
+    if is_content:
+        path = _sibling_path(parent)
+        if path is not None and _is_experiment_path(path):
+            return DOMAIN_EPHEMERAL
+        return DOMAIN_CONTENT
+    return DOMAIN_UNKNOWN
+
+
+def _classify_digest_sites(
+    records: dict[str, Any], root: Path, record_digests: set[str]
+) -> dict[str, Any]:
+    """Count every digest token by domain, then resolve content digests.
+
+    Content digests are tested against the bytes at the recorded path: matched,
+    stale (tracked but different bytes) or absent (path not resolvable/tracked).
+    Only the stale count is a claim that needs re-emission; the other domains
+    are not file digests and must not be added to it.
+    """
+    domains: dict[str, dict[str, Any]] = {
+        domain: {
+            "occurrences": 0,
+            "unique_tokens": set(),
+            "unmatched_unique": set(),
+        }
+        for domain in DOMAINS
+    }
+    unknown_fields: Counter[str] = Counter()
+    unknown_paths: Counter[str] = Counter()
+    # A claim is one (path, token) pair. The same pair repeated across records is
+    # one stale claim, not one per quoting record, so the claim sets are what the
+    # headline reports; occurrences stay visible beside them.
+    content_claims: dict[str, set[tuple[str, str]]] = {
+        "matched": set(),
+        "stale": set(),
+        "absent": set(),
+    }
+    stale_fields: dict[str, set[tuple[str, str]]] = {}
+    stale_paths: dict[str, set[str]] = {}
+    content = {
+        "matched": 0,
+        "stale": 0,
+        "absent": 0,
+        "without_recorded_path": 0,
+    }
+    hash_cache: dict[str, str | None] = {}
+
+    for source, record in records.items():
+        if record is None:
+            continue
+        for chain, value, parent in _iter_string_values(record):
+            for raw in HEX64.findall(value):
+                token = raw.lower()
+                domain = _digest_domain(chain, parent)
+                bucket = domains[domain]
+                bucket["occurrences"] += 1
+                bucket["unique_tokens"].add(token)
+                if token not in record_digests:
+                    bucket["unmatched_unique"].add(token)
+
+                if domain == DOMAIN_UNKNOWN:
+                    unknown_fields[".".join(chain)] += 1
+                    path = _sibling_path(parent)
+                    if path is not None:
+                        unknown_paths[path] += 1
+                    continue
+                if domain != DOMAIN_CONTENT:
+                    continue
+
+                path = _sibling_path(parent)
+                if path is None:
+                    content["absent"] += 1
+                    content["without_recorded_path"] += 1
+                    content_claims["absent"].add(("", token))
+                    continue
+                reference = _normalise_path(path, root)
+                if reference is None:
+                    content["absent"] += 1
+                    content_claims["absent"].add((path, token))
+                    continue
+                if reference not in hash_cache:
+                    hash_cache[reference] = _sha256_file(root / reference)
+                current = hash_cache[reference]
+                if current is None:
+                    content["absent"] += 1
+                    content_claims["absent"].add((reference, token))
+                elif current == token:
+                    content["matched"] += 1
+                    content_claims["matched"].add((reference, token))
+                else:
+                    content["stale"] += 1
+                    content_claims["stale"].add((reference, token))
+                    stale_fields.setdefault(".".join(chain), set()).add(
+                        (reference, token)
+                    )
+                    stale_paths.setdefault(reference, set()).add(token)
+
+    return {
+        "domains": {
+            domain: {
+                "occurrences": bucket["occurrences"],
+                "unique_tokens": len(bucket["unique_tokens"]),
+                "unmatched_unique": len(bucket["unmatched_unique"]),
+            }
+            for domain, bucket in domains.items()
+        },
+        "content_digest": {
+            **content,
+            "unique_matched": len(content_claims["matched"]),
+            "unique_stale": len(content_claims["stale"]),
+            "unique_absent": len(content_claims["absent"]),
+            "unique_stale_tokens": len(
+                {token for _path, token in content_claims["stale"]}
+            ),
+            "unique_matched_tokens": len(
+                {token for _path, token in content_claims["matched"]}
+            ),
+        },
+        "stale_content_fields": [
+            {"field": field, "claims": len(claims)}
+            for field, claims in sorted(
+                stale_fields.items(), key=lambda item: (-len(item[1]), item[0])
+            )[:15]
+        ],
+        "stale_content_paths": [
+            {"path": path, "claims": len(tokens)}
+            for path, tokens in sorted(
+                stale_paths.items(), key=lambda item: (-len(item[1]), item[0])
+            )[:15]
+        ],
+        "unknown_fields": [
+            {"field": field, "occurrences": count}
+            for field, count in unknown_fields.most_common(15)
+        ],
+        "unknown_paths": [
+            {"path": path, "occurrences": count}
+            for path, count in unknown_paths.most_common(15)
+        ],
+    }
+
+
 def _load_records(
     root: Path, paths: list[str]
 ) -> tuple[dict[str, Any], list[str]]:
@@ -359,6 +580,8 @@ def build_graph(root: Path) -> Graph:
         if digest is not None:
             digest_index.setdefault(digest, []).append(relpath)
 
+    census = _classify_digest_sites(records, root, set(digest_index))
+
     edges: set[tuple[str, str]] = set()
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
     dangling: set[tuple[str, str]] = set()
@@ -374,7 +597,7 @@ def build_graph(root: Path) -> Graph:
         record = records[source]
         if record is None:
             continue
-        for chain, value in _iter_string_values(record):
+        for chain, value, _parent in _iter_string_values(record):
             for token in HEX64.findall(value):
                 token = token.lower()
                 targets = digest_index.get(token)
@@ -409,6 +632,7 @@ def build_graph(root: Path) -> Graph:
         dangling=dangling,
         unparseable=sorted(unparseable),
         digest_unmatched=len(unmatched),
+        digest_census=census,
         records=records,
         edge_fields=edge_fields,
         external=external,
@@ -597,6 +821,15 @@ def _report_dict(
         "edges": len(graph.edges),
         "unparseable": graph.unparseable,
         "digest_tokens_unmatched": graph.digest_unmatched,
+        # Hash domains are counted separately: fingerprints, span hashes and
+        # content digests are not one population. ``content_digest`` is the
+        # subset that makes a claim about a file's current bytes.
+        "digest_domains": graph.digest_census.get("domains", {}),
+        "content_digest": graph.digest_census.get("content_digest", {}),
+        "stale_content_fields": graph.digest_census.get("stale_content_fields", []),
+        "stale_content_paths": graph.digest_census.get("stale_content_paths", []),
+        "unknown_digest_fields": graph.digest_census.get("unknown_fields", []),
+        "unknown_digest_paths": graph.digest_census.get("unknown_paths", []),
         "edge_classes": {
             "derivation": len(edge_sets["derivation"]),
             "coverage": len(edge_sets["coverage"]),
@@ -657,6 +890,31 @@ def _print_report(
         f"unparseable={len(report['unparseable'])} "
         f"unmatched-digest-tokens={report['digest_tokens_unmatched']}"
     )
+    print("  digest tokens by domain (occurrences / unique / unmatched-unique):")
+    for domain, counts in report["digest_domains"].items():
+        print(
+            f"    {domain:16s} {counts['occurrences']:7d} / "
+            f"{counts['unique_tokens']:6d} / {counts['unmatched_unique']:6d}"
+        )
+    content = report["content_digest"]
+    print(
+        "  content digests at HEAD (unique claims / occurrences): "
+        f"matched={content.get('unique_matched', 0)}/{content.get('matched', 0)} "
+        f"stale={content.get('unique_stale', 0)}/{content.get('stale', 0)} "
+        f"absent={content.get('unique_absent', 0)}/{content.get('absent', 0)}"
+    )
+    print(
+        "  genuine stale content-digest claims: "
+        f"{content.get('unique_stale', 0)} "
+        f"({content.get('unique_stale_tokens', 0)} distinct token(s))"
+    )
+    print("  stale content digests concentrate in (unique claims):")
+    for row in report["stale_content_fields"]:
+        print(f"    {row['claims']:6d}  {row['field']}")
+    if report["unknown_digest_fields"]:
+        print("  unknown-domain digest fields (field: occurrences):")
+        for row in report["unknown_digest_fields"]:
+            print(f"    {row['occurrences']:6d}  {row['field']}")
     print("  top out-degree:")
     for row in report["top_out_degree"]:
         print(f"    {row['out_degree']:6d}  {row['record']}")
@@ -903,6 +1161,79 @@ def negative_control() -> int:
     return 0
 
 
+def domain_control() -> int:
+    """Prove the digest census separates hash domains.
+
+    A synthetic record holds exactly one fingerprint, one span hash, one
+    ephemeral-path content digest and one genuinely stale content digest. Each
+    must land in its own bucket, and none may fall through to ``unknown``.
+    """
+    failures: list[str] = []
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        (root / "evidence").mkdir()
+        (root / "src").mkdir()
+        (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+        fingerprint = "a" * 64
+        span = "b" * 64
+        ephemeral = "c" * 64
+        stale = "0" * 64
+        record = {
+            "results": [{"partialFingerprints": {"a1Exact": fingerprint}}],
+            "spans": [{"span_hash": span}],
+            "experiments": [
+                {"path": "current/run/out.txt", "sha256": ephemeral}
+            ],
+            "inputs": [{"path": "src/lib.rs", "sha256": stale}],
+        }
+        (root / "evidence" / "rec.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+        census = build_graph(root).digest_census
+        domains = census["domains"]
+        content = census["content_digest"]
+
+        expected = {
+            DOMAIN_FINGERPRINT: 1,
+            DOMAIN_SPAN: 1,
+            DOMAIN_EPHEMERAL: 1,
+            DOMAIN_UNKNOWN: 0,
+        }
+        for domain, count in expected.items():
+            actual = domains[domain]["occurrences"]
+            if actual != count:
+                failures.append(
+                    f"{domain} bucket held {actual} token(s), expected {count}"
+                )
+        if content["stale"] != 1 or content["unique_stale"] != 1:
+            failures.append(
+                "stale content bucket held "
+                f"{content['unique_stale']} claim(s)/{content['stale']} "
+                "occurrence(s), expected 1/1"
+            )
+        if domains[DOMAIN_CONTENT]["occurrences"] != 1:
+            failures.append(
+                "content digest bucket held "
+                f"{domains[DOMAIN_CONTENT]['occurrences']} token(s), expected 1"
+            )
+        if content["matched"] or content["absent"]:
+            failures.append(
+                "stale control leaked into matched/absent: "
+                f"{content['matched']}/{content['absent']}"
+            )
+
+    if failures:
+        for failure in failures:
+            print(f"domain-control: FAIL: {failure}", file=sys.stderr)
+        return 1
+    print(
+        "domain-control: PASS (one fingerprint, one span hash, one ephemeral "
+        "and one stale content digest each land in exactly one bucket; "
+        "unknown empty)"
+    )
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=(
@@ -918,10 +1249,14 @@ def main(argv: list[str]) -> int:
                         help="also report whether embedded digests match the working tree")
     parser.add_argument("--negative-control", action="store_true",
                         help="run the synthetic cycle/DAG/dangling controls")
+    parser.add_argument("--domain-control", action="store_true",
+                        help="run the hash-domain four-bucket control")
     args = parser.parse_args(argv)
 
     if args.negative_control:
         return negative_control()
+    if args.domain_control:
+        return domain_control()
 
     root = Path(args.root)
     try:

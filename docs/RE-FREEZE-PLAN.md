@@ -1152,3 +1152,24 @@ The blockers are the two genuine non-coverage cycles above (ETP, b85c) and the
 batch removed 515 edge-classifications from unclassified (985 → 470); it did not
 resolve the cycles and did not zero the tail. No record was changed and nothing
 was compiled (Python only).
+
+## Hash domains, 2026-12-06
+
+The 18,930 "unmatched digest tokens" are not one population. `evidence_graph.py`
+now tags each token before counting: content-digest, fingerprint, span/section,
+ephemeral and unknown. At `f1ec6d612` the counts are 70,224 content-digest
+occurrences (6,612 unique), 42,346 fingerprint (9,254 unique), 275,169
+span/section (737 unique), 3,107 ephemeral (2,598 unique) and 161,800 unknown
+(7,164 unique). Only the content digests make a claim about a file's bytes:
+5,223 matched, **797 stale** (789 distinct tokens) and 1,715 absent.
+
+**Where the stale content digests concentrate.** The 797 stale claims are almost
+all record-input pins: `inputs.sha256` (578) and `families.inputs.sha256` (424)
+are the two dominant field paths, with `artefacts.sha256` (53),
+`nodes.source.sha256` (50) and `tool.sha256` (41) far behind (a claim can appear
+under more than one field path, so these sum above 797). The dominant stale
+paths are build/test inputs such as `forensics/tools/consumer_closure.py` (43
+claims) and `evidence/a16/INVENTORY.json` (15). This is the population that
+`EVIDENCE-REBASE-DECISION` governs; the other four domains are not stale claims
+and must not be re-emitted in its name. `--domain-control` proves one token per
+bucket on a synthetic four-bucket record. Nothing was compiled.

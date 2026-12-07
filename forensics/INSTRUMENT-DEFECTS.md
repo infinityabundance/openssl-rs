@@ -291,6 +291,38 @@ observed to fire is a check, not evidence.
 
 ---
 
+## ID-HASH-DOMAIN-CONFLATION — distinct hash domains counted as one population
+
+- **Presents:** an "unmatched digest tokens" metric reports a large number
+  (18,930 at `f1ec6d612`) that reads as a stale-claim backlog, so a genuine stale
+  set of a few hundred claims is indistinguishable from benign noise. Reported as
+  one figure, the metric says the corpus is far more stale than it is.
+- **Mechanism:** every 64-hex token is treated as a file digest and matched
+  against the same evidence-record index, but the corpus mixes domains: SARIF
+  `partialFingerprints` and baseline/delta `exact`/`logical` hashes; code-span and
+  binary-section hashes (`span_hash`, `sections.sha256`); paths under an
+  experiment root (`subject/`, `current/`, `bridge/`, `paired-main/`, `court/`)
+  that no longer exist; and genuine `{path, sha256}` content claims. A fingerprint
+  can never match a file's bytes, so it is counted "unmatched" forever and
+  inflates the same number as a stale claim.
+- **Instance:** at `f1ec6d612`, `forensics/tools/evidence_graph.py` reported
+  18,930 unmatched tokens. Domain tagging gives 70,224 content-digest occurrences
+  (6,612 unique), 42,346 fingerprint occurrences (9,254 unique), 275,169
+  span/section occurrences (737 unique), 3,107 ephemeral occurrences (2,598
+  unique) and 161,800 unknown occurrences (7,164 unique). The content digests are
+  5,223 matched claims, **797 stale claims** (789 distinct tokens) and 1,715 absent
+  claims. The stale set concentrates in `inputs.sha256` (578) and
+  `families.inputs.sha256` (424). The low-hundreds stale set was hidden behind
+  nearly two orders of magnitude more non-file tokens.
+- **Standing control:** `python3 forensics/tools/evidence_graph.py
+  --domain-control` builds a synthetic record with one fingerprint, one span
+  hash, one ephemeral-path digest and one genuinely stale content digest, and
+  requires exactly one in each bucket with `unknown` empty; it exits non-zero
+  otherwise. The report also prints the per-domain counts and the matched /
+  stale / absent claim sets.
+
+---
+
 ## Why these matter
 
 An instrument that silently passes, or a record that describes an identity it
@@ -308,6 +340,6 @@ a conflation of those three states.
 **Rule.** Every defect class must end in a control that can be observed to fail,
 or be explicitly marked `control pending` with the fix recorded in the ledger.
 A class is never closed by prose, and a class whose control has never fired is
-not evidence. On the current record, eleven of the thirteen classes above have a
+not evidence. On the current record, twelve of the fourteen classes above have a
 standing control; `ID-LINK-PERMISSIVE` and `ID-CONSUMER-CASCADE` are the two
 still `control pending`.
