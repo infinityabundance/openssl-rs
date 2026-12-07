@@ -239,6 +239,17 @@ TODO_LEDGER_MD = "docs/TODO-LEDGER.md"
 EVIDENCE_GRAPH_CHECK = "evidence-graph-baseline"
 EVIDENCE_GRAPH_TOOL = "forensics/tools/evidence_graph.py"
 EVIDENCE_GRAPH_BASELINE = "forensics/evidence-graph-baseline.json"
+
+# The three instrument-defect classes that had no proactive control
+# (``ID-LINK-PERMISSIVE``, ``ID-CONSUMER-CASCADE`` and
+# ``ID-RECEIPT-OVERSHOOT``) are checked by ``instrument_controls.py``.  The
+# real tree carries known findings (the five permissive link sites and the
+# stale consumer pins), so the enforceable property is "no finding absent from
+# the known-findings baseline".  The baseline is a record of known defects,
+# never a certificate; a new occurrence fails, and a stale entry is reported.
+INSTRUMENT_CONTROLS_CHECK = "instrument-controls-baseline"
+INSTRUMENT_CONTROLS_TOOL = "forensics/tools/instrument_controls.py"
+INSTRUMENT_CONTROLS_BASELINE = "forensics/instrument-controls-baseline.json"
 TODO_LEDGER_STATUSES = ("DONE", "OPEN", "CLOSED", "NOT_RUN", "BLOCKED")
 
 # Spelled numerals, for the prose counts that are written as words.
@@ -1159,6 +1170,52 @@ def evidence_graph_baseline() -> list[str]:
     return []
 
 
+def instrument_controls_baseline() -> list[str]:
+    """Run the three instrument-defect controls against their baseline.
+
+    ``forensics/tools/instrument_controls.py`` owns the checks for
+    ``ID-LINK-PERMISSIVE``, ``ID-CONSUMER-CASCADE`` and
+    ``ID-RECEIPT-OVERSHOOT``; this gate only wires it in.  A missing tool or
+    baseline, a failure to start the subprocess, or a nonzero exit are each a
+    finding.  Exit 0 means no finding is absent from the known-findings
+    baseline; ``STALE-BASELINE`` lines are surfaced as notes, because a
+    baseline that outlives its defect hides that the defect is fixed.
+    """
+    tool = REPO_ROOT / INSTRUMENT_CONTROLS_TOOL
+    baseline = REPO_ROOT / INSTRUMENT_CONTROLS_BASELINE
+    if not tool.is_file():
+        return [f"{INSTRUMENT_CONTROLS_BASELINE}: the instrument-controls tool "
+                f"{INSTRUMENT_CONTROLS_TOOL} is missing, so the three "
+                "unrepresented defect classes cannot be checked"]
+    if not baseline.is_file():
+        return [f"{INSTRUMENT_CONTROLS_BASELINE}: the known-findings baseline "
+                "is missing"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(tool), "--root", str(REPO_ROOT),
+             "--check-baseline", str(baseline)],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{INSTRUMENT_CONTROLS_BASELINE}: the instrument-controls tool "
+                f"could not be started: {exc}"]
+    detail = (completed.stdout + completed.stderr).strip()
+    for line in detail.splitlines():
+        if "STALE-BASELINE" in line:
+            print(f"[docs-consistency] NOTE: {INSTRUMENT_CONTROLS_CHECK}: "
+                  f"{line.strip()}")
+    if completed.returncode != 0:
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        return [f"{INSTRUMENT_CONTROLS_BASELINE}: {INSTRUMENT_CONTROLS_TOOL} "
+                f"exited {completed.returncode}; an instrument-defect finding "
+                f"is absent from the known-findings baseline: {summary}"]
+    return []
+
+
 def ledger_negative_control() -> int:
     """Perturb one count and one item id and prove both are detected.
 
@@ -1254,6 +1311,10 @@ def main(argv: list[str]) -> int:
         print(f"{EVIDENCE_GRAPH_BASELINE}: {EVIDENCE_GRAPH_CHECK}\n"
               f"    expect from {EVIDENCE_GRAPH_TOOL} (run as a subprocess; "
               "known cycles and dangling edges are accepted-known)")
+        print(f"{INSTRUMENT_CONTROLS_BASELINE}: {INSTRUMENT_CONTROLS_CHECK}\n"
+              f"    expect from {INSTRUMENT_CONTROLS_TOOL} (run as a subprocess; "
+              "known link/cascade/overshoot findings are accepted-known, a new "
+              "one fails)")
         return 0
 
     problems: list[str] = []
@@ -1472,6 +1533,19 @@ def main(argv: list[str]) -> int:
               "add it to the baseline with its ledger id and reason; the "
               "baseline is a record of known defects, not a certificate.")
 
+    instrument_problems = instrument_controls_baseline()
+    if instrument_problems:
+        print(f"[docs-consistency] FAIL: {len(instrument_problems)} "
+              f"{INSTRUMENT_CONTROLS_CHECK} problem(s)")
+        for line in instrument_problems:
+            print(f"  STALE: {line}")
+        print("  The three previously unrepresented instrument-defect classes "
+              "(permissive link flag, consumer cascade, receipt overshoot) may "
+              "keep their known findings, but a new one is a refusal. Repair "
+              "the new occurrence, or record it in "
+              f"{INSTRUMENT_CONTROLS_BASELINE} with its reason; the baseline "
+              "is a record of known defects, not a certificate.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -1496,7 +1570,8 @@ def main(argv: list[str]) -> int:
             or split_artifact_problems
             or abi_surface_problems
             or generated_obj_table_problems or registry_paths_problems
-            or ledger_problems or evidence_graph_problems):
+            or ledger_problems or evidence_graph_problems
+            or instrument_problems):
         return 1
 
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
@@ -1508,6 +1583,7 @@ def main(argv: list[str]) -> int:
           f"{ABI_SURFACE_CHECK} check, the "
           f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check, "
           f"the {TODO_LEDGER_CHECK} check and the {EVIDENCE_GRAPH_CHECK} check "
+          f"and the {INSTRUMENT_CONTROLS_CHECK} check "
           f"are wired")
     return 0
 

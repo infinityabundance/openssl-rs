@@ -6,9 +6,10 @@ below was verified against the repository (source, test, commit, or receipt) and
 names the citation that establishes it.
 
 The point of the document is narrow: the instruments that judge this campaign
-have themselves failed in recurring ways. Each failure class was converted into
-a standing control, and the classes that have **not** been converted are marked
-`none — control pending` rather than reported as green.
+have themselves failed in recurring ways. Each failure class has a standing
+control; where a control still reports live findings, the document says so and
+records them in `forensics/instrument-controls-baseline.json` rather than
+reporting the class as green.
 
 A class is only closed when a control can fail. A control that has never been
 observed to fire is a check, not evidence.
@@ -221,9 +222,16 @@ observed to fire is a check, not evidence.
   flag, then confirm no multiple-definition diagnostic and that
   `DT_NEEDED libcrypto.so.3` remains. The plan is recorded in
   `forensics/rt-split/CANONICAL-SPLIT-PLAN.md` step 1.
-- **Standing control:** `none — the flag is still present`. The fix is recorded
-  as `SPLIT-LINK-NO-MULTIPLE-DEFINITION`; until it lands, this class is a known
-  permissive harness, not a closed item.
+- **Standing control:** `check_link_permissive` in
+  `forensics/tools/instrument_controls.py` (static; no build, no link), wired
+  into `docs_consistency.py` as the `instrument-controls-baseline` check. It
+  fails on every `--allow-multiple-definition` / `-z muldefs` in the known link
+  producers, naming `path:line`; a negative control proves a synthetic flag
+  fires and a clean fixture passes. On the current tree it reports the **five
+  live sites** above, so the class is controlled but **not discharged**: the
+  fix remains `SPLIT-LINK-NO-MULTIPLE-DEFINITION` (`OPEN`), and the five
+  findings are accepted-known in `forensics/instrument-controls-baseline.json`,
+  never a pass.
 
 ## ID-RECEIPT-OVERSHOOT — a receipt describing work the tree lacks
 
@@ -247,6 +255,16 @@ observed to fire is a check, not evidence.
   byte-compared against its committed record; and the PFP-66 producer's output
   is byte-identical across runs and against the committed record. A receipt that
   disagrees with the bytes its producer emits now has a check that can fire.
+- **Proactive control:** `check_receipt_overshoot` in
+  `forensics/tools/instrument_controls.py` (wired into `docs_consistency.py`)
+  byte-compares every declared `sha256` / `content_sha256` / `digest` against
+  the file's actual bytes and fails on a mismatch, naming `path` and both
+  digests; it also fails an explicit `claim_kind` / `claimKind` with no
+  raw-observation field. Negative controls prove a wrong declared digest fails
+  and a correct one passes. The current tree still has **2,469 byte
+  mismatches**, accepted-known in
+  `forensics/instrument-controls-baseline.json`; the class is controlled but
+  **not discharged**.
 
 ## ID-CONSUMER-CASCADE — one upstream record invalidates every consumer
 
@@ -276,12 +294,18 @@ observed to fire is a check, not evidence.
   dependency order in one place and refuses to run when they disagree about the
   base identity, so a freeze can be ordered rather than repaired record by
   record.
-- **Standing control:** `none — control pending`. The ordering exists, but it
-  cannot be exercised until the identity question (`EVIDENCE-REBASE-DECISION`)
-  is settled; until then this class is control-pending alongside
-  `ID-LINK-PERMISSIVE`. `forensics/tools/evidence_graph.py` now reports the
-  cycle and dangling set; on the 2026-12-06 corpus it is not acyclic, so this
-  remains control-pending.
+- **Standing control:** `check_consumer_cascade` in
+  `forensics/tools/instrument_controls.py`, built on `evidence_graph.py`'s
+  derivation model and `freeze_all.py`'s declared generator order. It groups
+  stale upstream quotes **by upstream record** (a fan-out count, not N
+  independent defects) and fails any derivation edge whose consumer generator
+  precedes its producer. Negative controls prove a stale quote reports exactly
+  one cascade group and a matching digest passes. The current tree reports
+  **29 upstream groups (119 stale consumer quotes) and 13 order violations**
+  (for example `B2`'s timestamp records precede the `A9` statements they quote,
+  and `A19` precedes `TRACE`). The class is therefore controlled but **not
+  discharged**; every finding is accepted-known in
+  `forensics/instrument-controls-baseline.json`.
 - **Associated defect, same class:** `build_slice` in
   `forensics/tools/vertical_slice.py` reports a provenance refusal as "the chain
   completed with no recorded stop" (`VS_REFUSED_STOP_NOT_RECORDED`, ~L1649),
@@ -340,6 +364,10 @@ a conflation of those three states.
 **Rule.** Every defect class must end in a control that can be observed to fail,
 or be explicitly marked `control pending` with the fix recorded in the ledger.
 A class is never closed by prose, and a class whose control has never fired is
-not evidence. On the current record, twelve of the fourteen classes above have a
-standing control; `ID-LINK-PERMISSIVE` and `ID-CONSUMER-CASCADE` are the two
-still `control pending`.
+not evidence. On the current record, every one of the fourteen classes above has
+a standing control. Three — `ID-LINK-PERMISSIVE`, `ID-CONSUMER-CASCADE` and
+`ID-RECEIPT-OVERSHOOT` — are checked prospectively by
+`forensics/tools/instrument_controls.py`, wired into `docs_consistency.py` as
+`instrument-controls-baseline`. Each still reports live findings accepted-known
+in `forensics/instrument-controls-baseline.json`; a control is not a discharge,
+so none of the three is closed.
