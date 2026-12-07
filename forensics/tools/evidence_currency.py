@@ -144,6 +144,21 @@ class DigestRef:
 
 
 @dataclasses.dataclass
+class _RecordFacts:
+    """The minimal per-record state retained while the corpus is streamed.
+
+    The parsed JSON object is dropped once these fields are extracted; nothing
+    else is needed to classify a record or report on it.
+    """
+
+    path: str
+    identity_field: str
+    declared_base: str
+    declarations: dict[str, str]
+    refs: list[DigestRef]
+
+
+@dataclasses.dataclass
 class Disagreement:
     path: str
     reason: str
@@ -461,20 +476,6 @@ def _producer_constants(root: str) -> dict[str, int]:
     return counts
 
 
-def _collect_other_commit_fields(
-    loaded: list[tuple[str, dict[str, Any]]], already: set[str]
-) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for _relpath, record in loaded:
-        for node in _walk_json(record):
-            for key, value in node.items():
-                if key in already or not _commit_like(value):
-                    continue
-                if "commit" in key.lower():
-                    counts[key] = counts.get(key, 0) + 1
-    return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
-
-
 def classify(
     root: str, identity: str = "base"
 ) -> tuple[Repo, list[RecordResult], dict[str, Any]]:
@@ -483,27 +484,41 @@ def classify(
     repo = Repo(root)
     record_paths = _discover_records(root)
 
-    loaded: list[tuple[str, dict[str, Any]]] = []
+    # Stream the corpus: parse one record, extract only the facts that
+    # classification and reporting need, then drop the parsed object.  Nothing
+    # downstream needs the full record once its identity declarations and
+    # digest references have been taken, so retaining 1k+ parsed JSON trees is
+    # pure waste.
+    records_scanned = 0
     identity_field_counts: dict[str, int] = {}
+    other_commit_field_counts: dict[str, int] = {}
+    facts: list[_RecordFacts] = []
     for relpath in record_paths:
         record = _load_json(root, relpath)
         if not isinstance(record, dict):
             continue
-        loaded.append((relpath, record))
-        for field in _identity_declarations(record):
-            identity_field_counts[field] = identity_field_counts.get(field, 0) + 1
-
-    with_identity: list[tuple[str, dict[str, Any], str, str]] = []
-    declarations_by_record: dict[str, dict[str, str]] = {}
-    chosen_by_record: dict[str, str] = {}
-    for relpath, record in loaded:
+        records_scanned += 1
         declarations = _identity_declarations(record)
+        for field in declarations:
+            identity_field_counts[field] = identity_field_counts.get(field, 0) + 1
+        for node in _walk_json(record):
+            for key, value in node.items():
+                if _commit_like(value) and "commit" in key.lower():
+                    other_commit_field_counts[key] = (
+                        other_commit_field_counts.get(key, 0) + 1
+                    )
         chosen = _base_of(declarations)
-        if chosen is None:
-            continue
-        with_identity.append((relpath, record, chosen[0], chosen[1]))
-        declarations_by_record[relpath] = declarations
-        chosen_by_record[relpath] = chosen[1]
+        if chosen is not None:
+            facts.append(
+                _RecordFacts(
+                    path=relpath,
+                    identity_field=chosen[0],
+                    declared_base=chosen[1],
+                    declarations=declarations,
+                    refs=_digest_refs(record),
+                )
+            )
+        record = None
 
     # The identity revision each record is compared against.  Under ``base`` it
     # is the commit the record declares; under ``introducing`` it is the commit
@@ -511,26 +526,26 @@ def classify(
     # whatever ``baseCommit`` happens to name.
     first_added_by_record: dict[str, str | None] = {}
     if identity == "introducing":
-        for relpath, _record, _field, _declared in with_identity:
-            if relpath not in first_added_by_record:
-                first_added_by_record[relpath] = repo.first_added(relpath)
+        for fact in facts:
+            if fact.path not in first_added_by_record:
+                first_added_by_record[fact.path] = repo.first_added(fact.path)
 
     # Resolve declared bases once (only needed in ``base`` mode).
     base_cache: dict[str, str | None] = {}
     if identity == "base":
-        for _, _, _, declared in with_identity:
-            if declared not in base_cache:
-                base_cache[declared] = repo.rev_parse(declared)
+        for fact in facts:
+            if fact.declared_base not in base_cache:
+                base_cache[fact.declared_base] = repo.rev_parse(fact.declared_base)
 
     unverifiable_paths: dict[tuple[str, str], bool] = {}
     base_specs: list[str] = []
-    per_record_refs: list[tuple[str, str, str | None, list[DigestRef], list[DigestRef], int]] = []
-    for relpath, record, field, declared in with_identity:
+    per_record_refs: list[tuple[_RecordFacts, str | None, list[DigestRef], int]] = []
+    for fact in facts:
         if identity == "introducing":
-            resolved = first_added_by_record.get(relpath)
+            resolved = first_added_by_record.get(fact.path)
         else:
-            resolved = base_cache.get(declared)
-        refs = _digest_refs(record)
+            resolved = base_cache.get(fact.declared_base)
+        refs = fact.refs
         checkable: list[DigestRef] = []
         skipped = 0
         if resolved is not None and refs:
@@ -553,7 +568,7 @@ def classify(
                     skipped += 1
         else:
             skipped = len(refs)
-        per_record_refs.append((relpath, field, resolved, refs, checkable, skipped))
+        per_record_refs.append((fact, resolved, checkable, skipped))
 
     base_digests = repo.batch_sha256(s for s in base_specs if s)
 
@@ -562,21 +577,20 @@ def classify(
     dirty = repo.dirty_paths()
     head_specs: list[str] = []
     matched_pairs: list[tuple[str, str, str]] = []  # (record, path, recorded)
-    for relpath, _field, resolved, _refs, checkable, _skipped in per_record_refs:
+    for fact, resolved, checkable, _skipped in per_record_refs:
         if resolved is None:
             continue
         for ref in checkable:
             observed = base_digests.get(f"{resolved}:{ref.path}")
             if observed is not None and observed == ref.recorded:
-                matched_pairs.append((relpath, ref.path, ref.recorded))
+                matched_pairs.append((fact.path, ref.path, ref.recorded))
                 if resolved != head_commit:
                     head_specs.append(f"{head_commit}:{ref.path}")
 
     head_digests = repo.batch_sha256(head_specs)
 
     resolved_by_record = {
-        relpath: resolved
-        for relpath, _field, resolved, _refs, _checkable, _skipped in per_record_refs
+        fact.path: resolved for fact, resolved, _checkable, _skipped in per_record_refs
     }
     head_mismatch: dict[tuple[str, str], str] = {}
     for relpath, path, recorded in matched_pairs:
@@ -597,7 +611,8 @@ def classify(
     # A record added after its base was written under a pre-work HEAD marker;
     # comparing digests at that base would measure the wrong identity.
     predates_by_record: dict[str, bool] = {}
-    for relpath, _field, resolved, _refs, _checkable, _skipped in per_record_refs:
+    for fact, resolved, _checkable, _skipped in per_record_refs:
+        relpath = fact.path
         if resolved is None:
             first_added_by_record.setdefault(relpath, None)
             predates_by_record[relpath] = False
@@ -614,9 +629,12 @@ def classify(
         )
 
     results: list[RecordResult] = []
-    for relpath, field, resolved, refs, checkable, skipped in per_record_refs:
-        declarations = declarations_by_record[relpath]
-        chosen_base = chosen_by_record[relpath]
+    for fact, resolved, checkable, skipped in per_record_refs:
+        relpath = fact.path
+        field = fact.identity_field
+        refs = fact.refs
+        declarations = fact.declarations
+        chosen_base = fact.declared_base
         conflicts = sorted(
             f for f, value in declarations.items()
             if value != chosen_base and f in BASE_IDENTITY_FIELDS
@@ -685,13 +703,23 @@ def classify(
         )
 
     already = set(identity_field_counts) | set(REPORT_ONLY_FIELDS)
+    other_commit_fields = dict(
+        sorted(
+            (
+                (key, count)
+                for key, count in other_commit_field_counts.items()
+                if key not in already
+            ),
+            key=lambda kv: (-kv[1], kv[0]),
+        )
+    )
     metadata: dict[str, Any] = {
-        "records_scanned": len(loaded),
+        "records_scanned": records_scanned,
         "identity_fields": dict(
             sorted(identity_field_counts.items(), key=lambda kv: (-kv[1], kv[0]))
         ),
         "producer_constants": _producer_constants(root),
-        "other_commit_fields_observed": _collect_other_commit_fields(loaded, already),
+        "other_commit_fields_observed": other_commit_fields,
         "tree_clean": repo.is_clean(),
         "head": repo.head,
         "identity": identity,

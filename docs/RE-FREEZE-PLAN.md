@@ -1270,3 +1270,37 @@ output path. Controls still fire: `--check-baseline` exit 0 with 6
 accepted-known cycles and 38 dangling; `--baseline-control`, `--domain-control`
 and `--negative-control` all PASS. `docs_consistency.py` exits 0. Nothing was
 compiled; no build or court was started.
+
+### Memory: currency streaming, 2026-12-06 (HEAD `c78af3e8c`)
+
+The remaining half of the same disease, one size down. `evidence_currency.py`
+held every parsed evidence record (`loaded`, then `with_identity`) for the whole
+1,255-file corpus in order to answer a question about 74 records that declare
+an identity, of which 42 reference a digest. Classification needs only a
+record's identity declarations, its `{path, sha256}` references and its path;
+the parsed object is dead once those are extracted. `classify` now streams: it
+parses one record, folds its identity fields into `identity_field_counts` and
+its commit-like fields into `other_commit_field_counts`, builds a `_RecordFacts`
+(path, identity field, declared base, declarations, digest refs) for the 74 and
+then drops the object before opening the next file. No second pass was needed;
+`other_commit_fields_observed` is an aggregate, so it is counted inline rather
+than by revisiting retained records. `_collect_other_commit_fields` is gone.
+
+| command | before | after | ratio |
+|---|---|---|---|
+| `evidence_currency.py --check --list --receipt` | 25.95 s / 4,079 MB | 20.30 s / 256 MB | 1.28x faster / 15.9x less RSS |
+
+Outputs are unchanged: stdout is byte-identical and the receipt is identical
+except the `generated_at` wall-clock stamp, compared between the original tool
+and the streamed one on the same pristine `HEAD` worktree (so `tree_clean` was
+identical too). Both classification sets match: base mode
+`current-at-base=2, drifted-at-head=3, base-predates-record=63,
+inconsistent-at-base=5, no-recorded-digests=1, unverifiable=0,
+unresolvable-base=0`, exit 1; `--identity=introducing` gives
+`current-at-base=19, drifted-at-head=2, base-predates-record=0,
+inconsistent-at-base=19, no-recorded-digests=32, unverifiable=2,
+unresolvable-base=0`, exit 1. `--negative-control` exits 0 and both embedded
+controls PASS. After streaming, the peak is dominated by the largest single
+record and the git subprocesses, not the corpus; the wall time is now mostly
+`git cat-file`/`ls-tree` work. Nothing was compiled; no build or court was
+started.
