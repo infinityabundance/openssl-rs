@@ -26,16 +26,29 @@ directed graph over the committed evidence records and reports:
 
 Edge rule
 ---------
-``A -> B`` when record ``A`` embeds a digest of record ``B``. Digests are found
-by scanning every JSON string value for a 64-hex token and matching it against
-the SHA-256 of each evidence file's bytes. When a string value is an explicit
-path to another evidence record, that path is also an edge — including a
-``path`` paired with a stale digest, whose digest no longer matches ``B`` but
-whose path still names it. Self-edges are not dependencies and are dropped.
+``A -> B`` when record ``A`` embeds a digest of record ``B`` or names ``B`` by
+path. Digests are found by scanning every JSON string value for a 64-hex token
+and matching it against the SHA-256 of each evidence file's bytes. When a string
+value is an explicit path to another evidence record, that path is also an edge,
+including a ``path`` paired with a stale digest. Self-edges are dropped.
 
-The path-reference part deliberately includes inventory/status records that
-list other records by path. That is the point: a record that pins another
-record's path *has* declared a dependency on it, even when it carries no digest.
+**Every edge is then classified** by the JSON field that produced it, using the
+key path of the value (a digest lives under a leaf such as ``sha256``; the
+semantic field is the enclosing key). Two documented sets apply:
+
+* ``DERIVATION_FIELDS`` — the field says ``A`` consumes ``B``'s *content*, so
+  re-emitting ``B`` obliges re-emitting ``A``: ``inputs``, ``producer``,
+  ``sources``, ``reconstructedFrom``, ``observed``, ``subject``, ``evidence``,
+  and clear synonyms such as ``derived_from`` / ``depends_on``.
+* ``COVERAGE_FIELDS`` — the field merely *enumerates* ``B`` (a population list,
+  an inventory, a scan scope): ``population`` / ``members``, ``files``,
+  ``results``, ``inventory``, ``included``.
+
+A coverage field scopes its whole subtree, so coverage wins when a key path
+touches both sets. A key path that touches neither is **unclassified**: it is
+reported, never guessed into a side. Only the derivation subgraph defines the
+required regeneration order; coverage edges do not oblige a re-emission, and
+unclassified edges leave the order unproven.
 
 What it does and does not prove
 -------------------------------
@@ -76,6 +89,24 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_DIR = "evidence"
 HEX64 = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
 
+# Field-name tokens used to classify the edge an occurrence produces. The key
+# path is matched token-by-token; ``classify_edge`` records the precedence.
+DERIVATION_FIELDS: frozenset[str] = frozenset({
+    "inputs", "producer", "sources", "source", "reconstructedFrom",
+    "reconstructed_from", "observed", "subject", "evidence", "derived_from",
+    "derivedFrom", "depends_on", "dependencies", "carried_forward_from",
+    "carriedForwardFrom", "carry_forward", "carryForward", "carry_chain",
+    "carryChain", "closure_receipts", "closure", "closures", "ancestor",
+    "ancestors", "predecessor", "predecessors", "citations", "corroboration",
+    "reads",
+})
+COVERAGE_FIELDS: frozenset[str] = frozenset({
+    "population", "populations", "members", "member", "files", "file",
+    "results", "excluded", "inventory", "included", "scannedFiles",
+    "populationFiles", "entries", "bundleFiles", "candidateFiles",
+    "certificatePopulation", "superseded",
+})
+
 
 class ToolError(Exception):
     """The corpus cannot be read well enough to produce a verdict."""
@@ -89,6 +120,9 @@ class Graph:
     unparseable: list[str]
     digest_unmatched: int
     records: dict[str, Any] = field(default_factory=dict, repr=False)
+    edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = field(
+        default_factory=dict, repr=False
+    )
 
 
 def _sha256_file(path: str | Path) -> str | None:
@@ -126,6 +160,51 @@ def _iter_dicts(node: Any) -> Iterator[dict[str, Any]]:
             stack.extend(current.values())
         elif isinstance(current, list):
             stack.extend(current)
+
+
+def _iter_string_values(
+    node: Any, prefix: tuple[str, ...] = ()
+) -> Iterator[tuple[tuple[str, ...], str]]:
+    """Yield ``(key_path, string)`` for every string in a JSON tree."""
+    stack: list[tuple[Any, tuple[str, ...]]] = [(node, prefix)]
+    while stack:
+        current, chain = stack.pop()
+        if isinstance(current, dict):
+            for key, value in current.items():
+                stack.append((value, chain + (key,)))
+        elif isinstance(current, list):
+            for value in current:
+                stack.append((value, chain))
+        elif isinstance(current, str):
+            yield chain, current
+
+
+def classify_edge(chains: set[tuple[str, ...]]) -> str:
+    """Classify one edge by every field path that produced it.
+
+    A coverage field scopes its whole subtree, so coverage wins when a path
+    touches both sets. A path that touches neither is ``unclassified`` and is
+    reported rather than assigned.
+    """
+    tokens = {token for chain in chains for token in chain}
+    if tokens & COVERAGE_FIELDS:
+        return "coverage"
+    if tokens & DERIVATION_FIELDS:
+        return "derivation"
+    return "unclassified"
+
+
+def classified_edges(
+    graph: Graph,
+) -> dict[str, set[tuple[str, str]]]:
+    sets: dict[str, set[tuple[str, str]]] = {
+        "derivation": set(),
+        "coverage": set(),
+        "unclassified": set(),
+    }
+    for edge, chains in graph.edge_fields.items():
+        sets[classify_edge(chains)].add(edge)
+    return sets
 
 
 def _normalise_path(value: str, root: Path) -> str | None:
@@ -179,37 +258,39 @@ def build_graph(root: Path) -> Graph:
             digest_index.setdefault(digest, []).append(relpath)
 
     edges: set[tuple[str, str]] = set()
+    edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
     dangling: set[tuple[str, str]] = set()
     unmatched: set[str] = set()
+
+    def note(source: str, target: str, chain: tuple[str, ...]) -> None:
+        edges.add((source, target))
+        edge_fields.setdefault((source, target), set()).add(chain)
 
     for source in paths:
         record = records[source]
         if record is None:
             continue
-        for node in _iter_dicts(record):
-            for key, value in node.items():
-                if not isinstance(value, str):
+        for chain, value in _iter_string_values(record):
+            for token in HEX64.findall(value):
+                token = token.lower()
+                targets = digest_index.get(token)
+                if not targets:
+                    unmatched.add(token)
                     continue
-                for token in HEX64.findall(value):
-                    token = token.lower()
-                    targets = digest_index.get(token)
-                    if not targets:
-                        unmatched.add(token)
-                        continue
-                    for target in targets:
-                        if target != source:
-                            edges.add((source, target))
+                for target in targets:
+                    if target != source:
+                        note(source, target, chain)
 
-                if key == "sha256":
-                    continue
-                reference = _normalise_path(value, root)
-                if not reference or reference == source:
-                    continue
-                if reference in node_set:
-                    edges.add((source, reference))
-                elif (reference.startswith(EVIDENCE_DIR + "/")
-                      and reference.endswith(".json")):
-                    dangling.add((source, reference))
+            if chain and chain[-1] == "sha256":
+                continue
+            reference = _normalise_path(value, root)
+            if not reference or reference == source:
+                continue
+            if reference in node_set:
+                note(source, reference, chain)
+            elif (reference.startswith(EVIDENCE_DIR + "/")
+                  and reference.endswith(".json")):
+                dangling.add((source, reference))
 
     return Graph(
         nodes=sorted(paths),
@@ -218,6 +299,7 @@ def build_graph(root: Path) -> Graph:
         unparseable=sorted(unparseable),
         digest_unmatched=len(unmatched),
         records=records,
+        edge_fields=edge_fields,
     )
 
 
@@ -280,12 +362,22 @@ def strongly_connected_components(
     return components
 
 
-def cycles_of(graph: Graph) -> list[list[str]]:
+def cycles_in(
+    nodes: list[str], edges: set[tuple[str, str]]
+) -> list[list[str]]:
     return [
         members
-        for members in strongly_connected_components(graph.nodes, graph.edges)
+        for members in strongly_connected_components(nodes, edges)
         if len(members) > 1
     ]
+
+
+def cycles_of(graph: Graph) -> list[list[str]]:
+    return cycles_in(graph.nodes, graph.edges)
+
+
+def derivation_cycles(graph: Graph) -> list[list[str]]:
+    return cycles_in(graph.nodes, classified_edges(graph)["derivation"])
 
 
 def degree_tables(graph: Graph) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
@@ -366,12 +458,47 @@ def _report_dict(
     claims: dict[str, Any] | None,
 ) -> dict[str, Any]:
     top_out, top_in = degree_tables(graph)
+    edge_sets = classified_edges(graph)
+    deriv_cycles = cycles_in(graph.nodes, edge_sets["derivation"])
+
+    unclassified_fields: Counter[tuple[str, ...]] = Counter()
+    for edge in edge_sets["unclassified"]:
+        for chain in graph.edge_fields.get(edge, ()):
+            unclassified_fields[chain] += 1
+
+    derivation_in: Counter[str] = Counter()
+    for _source, target in edge_sets["derivation"]:
+        derivation_in[target] += 1
+    top_depended_on = sorted(
+        derivation_in.items(), key=lambda item: (-item[1], item[0])
+    )[:10]
+
     report: dict[str, Any] = {
         "root": str(root),
         "nodes": len(graph.nodes),
         "edges": len(graph.edges),
         "unparseable": graph.unparseable,
         "digest_tokens_unmatched": graph.digest_unmatched,
+        "edge_classes": {
+            "derivation": len(edge_sets["derivation"]),
+            "coverage": len(edge_sets["coverage"]),
+            "unclassified": len(edge_sets["unclassified"]),
+        },
+        "unclassified_fields": [
+            {"field": ".".join(field), "edges": count}
+            for field, count in unclassified_fields.most_common(10)
+        ],
+        "top_derivation_depended_on": [
+            {"record": record, "consumers": count}
+            for record, count in top_depended_on
+        ],
+        "derivation_cycles": [
+            {"size": len(members), "records": members}
+            for members in sorted(deriv_cycles, key=lambda item: (-len(item), item))
+        ],
+        "derivation_cycle_count": len(deriv_cycles),
+        "derivation_cycle_nodes": sum(len(members) for members in deriv_cycles),
+        "derivation_acyclic": not deriv_cycles,
         "top_out_degree": [
             {"record": record, "out_degree": degree} for record, degree in top_out
         ],
@@ -411,7 +538,29 @@ def _print_report(
     for row in report["top_in_degree"]:
         print(f"    {row['in_degree']:6d}  {row['record']}")
 
-    print(f"  cycles: {report['cycle_count']} "
+    print(
+        f"  edge classes: derivation={report['edge_classes']['derivation']} "
+        f"coverage={report['edge_classes']['coverage']} "
+        f"unclassified={report['edge_classes']['unclassified']}"
+    )
+    print("  top unclassified fields:")
+    for row in report["unclassified_fields"]:
+        print(f"    {row['edges']:6d}  {row['field']}")
+    print("  derivation fan-out (most derived-from, widest re-emission):")
+    for row in report["top_derivation_depended_on"]:
+        print(f"    {row['consumers']:6d}  {row['record']}")
+
+    print(
+        f"  derivation-only cycles: {report['derivation_cycle_count']} "
+        f"({report['derivation_cycle_nodes']} node(s)); "
+        f"acyclic={report['derivation_acyclic']}"
+    )
+    for cycle in report["derivation_cycles"]:
+        print(f"    derivation cycle [{cycle['size']}]:")
+        for record in cycle["records"]:
+            print(f"      {record}")
+
+    print(f"  cycles (full graph): {report['cycle_count']} "
           f"({report['cycle_nodes']} node(s) in cycles)")
     for cycle in report["cycles"]:
         print(f"    cycle [{cycle['size']}]:")
@@ -445,64 +594,81 @@ def _exit_code(graph: Graph, cycles: list[list[str]]) -> int:
 
 
 def negative_control() -> int:
-    """Prove the instrument detects a cycle and passes a DAG."""
+    """Prove the instrument separates derivation cycles from coverage cycles."""
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        evidence = root / "evidence"
-        evidence.mkdir()
 
-        (evidence / "a.json").write_text(
-            json.dumps({"depends_on": "evidence/b.json"}), encoding="utf-8"
-        )
-        (evidence / "b.json").write_text(
-            json.dumps({"depends_on": "evidence/a.json"}), encoding="utf-8"
-        )
-        cycle_graph = build_graph(root)
-        cycle_components = [
-            members
-            for members in strongly_connected_components(
-                cycle_graph.nodes, cycle_graph.edges
-            )
-            if len(members) > 1
-        ]
-        expected = [["evidence/a.json", "evidence/b.json"]]
-        if cycle_components != expected:
+        def graph_for(name: str, files: dict[str, Any]) -> Graph:
+            evidence = root / name / "evidence"
+            evidence.mkdir(parents=True)
+            for filename, payload in files.items():
+                (evidence / filename).write_text(
+                    json.dumps(payload), encoding="utf-8"
+                )
+            return build_graph(root / name)
+
+        # A derivation cycle: content-consuming fields on both sides.
+        derivation_case = graph_for("derivation-cycle", {
+            "a.json": {"inputs": [{"path": "evidence/b.json"}]},
+            "b.json": {"inputs": [{"path": "evidence/a.json"}]},
+        })
+        full_components = cycles_of(derivation_case)
+        derivation_components = derivation_cycles(derivation_case)
+        if len(full_components) != 1:
             failures.append(
-                f"two-node cycle not reported as one SCC: {cycle_components!r}"
+                f"derivation cycle not reported in the full graph: "
+                f"{full_components!r}"
             )
-        if _exit_code(cycle_graph, cycle_components) != 1:
-            failures.append("two-node cycle did not fail the exit code")
+        if len(derivation_components) != 1:
+            failures.append(
+                f"derivation cycle not reported as a derivation cycle: "
+                f"{derivation_components!r}"
+            )
+        if _exit_code(derivation_case, full_components) != 1:
+            failures.append("derivation cycle did not fail the exit code")
 
-        (evidence / "b.json").write_text(
-            json.dumps({"depends_on": "evidence/c.json"}), encoding="utf-8"
-        )
-        (evidence / "a.json").write_text(
-            json.dumps({"depends_on": "evidence/b.json"}), encoding="utf-8"
-        )
-        (evidence / "c.json").write_text(
-            json.dumps({"note": "leaf"}), encoding="utf-8"
-        )
-        dag_graph = build_graph(root)
-        dag_cycles = [
-            members
-            for members in strongly_connected_components(
-                dag_graph.nodes, dag_graph.edges
+        # A coverage cycle: enumeration fields only. It is a real full-graph
+        # cycle, but must NOT be counted as a derivation cycle.
+        coverage_case = graph_for("coverage-cycle", {
+            "c.json": {"population": {"members": [{"path": "evidence/d.json"}]}},
+            "d.json": {"population": {"members": [{"path": "evidence/c.json"}]}},
+        })
+        coverage_components = cycles_of(coverage_case)
+        coverage_derivation = derivation_cycles(coverage_case)
+        if len(coverage_components) != 1:
+            failures.append(
+                f"coverage cycle not reported in the full graph: "
+                f"{coverage_components!r}"
             )
-            if len(members) > 1
-        ]
-        if dag_cycles:
-            failures.append(f"acyclic control reported a cycle: {dag_cycles!r}")
-        if _exit_code(dag_graph, dag_cycles) != 0:
+        if coverage_derivation:
+            failures.append(
+                f"coverage cycle wrongly reported as a derivation cycle: "
+                f"{coverage_derivation!r}"
+            )
+
+        # An acyclic derivation graph must pass.
+        dag_case = graph_for("dag", {
+            "a.json": {"inputs": [{"path": "evidence/b.json"}]},
+            "b.json": {"inputs": [{"path": "evidence/c.json"}]},
+            "c.json": {"note": "leaf"},
+        })
+        if cycles_of(dag_case):
+            failures.append(
+                f"acyclic control reported a cycle: {cycles_of(dag_case)!r}"
+            )
+        if derivation_cycles(dag_case):
+            failures.append("acyclic control reported a derivation cycle")
+        if _exit_code(dag_case, []) != 0:
             failures.append("acyclic control did not pass the exit code")
 
-        (evidence / "d.json").write_text(
-            json.dumps({"depends_on": "evidence/missing.json"}), encoding="utf-8"
-        )
-        dangling_graph = build_graph(root)
-        if ("evidence/d.json", "evidence/missing.json") not in dangling_graph.dangling:
+        # A dangling reference must be reported and fail.
+        dangling_case = graph_for("dangling", {
+            "d.json": {"inputs": [{"path": "evidence/missing.json"}]},
+        })
+        if ("evidence/d.json", "evidence/missing.json") not in dangling_case.dangling:
             failures.append("dangling reference was not reported")
-        if _exit_code(dangling_graph, []) != 1:
+        if _exit_code(dangling_case, []) != 1:
             failures.append("dangling reference did not fail the exit code")
 
     if failures:
@@ -510,8 +676,9 @@ def negative_control() -> int:
             print(f"negative-control: FAIL: {failure}", file=sys.stderr)
         return 1
     print(
-        "negative-control: PASS (two-node cycle detected and failed; "
-        "three-node DAG passed; dangling reference detected and failed)"
+        "negative-control: PASS (derivation cycle detected as derivation; "
+        "coverage cycle detected in the full graph but not as derivation; "
+        "acyclic derivation DAG passed; dangling reference detected and failed)"
     )
     return 0
 
