@@ -1,0 +1,136 @@
+{
+  "schema": "openssl-rs.generator-pin-manifest/1",
+  "description": "Required source identities declared as observed_at in forensics/tools/freeze_all.py. The registry is the authority for which pins are required; this manifest records the full SHA and the provenance/facts observed for each. forensics/tools/pin_resolvability.py cross-checks the two: a declared pin absent here, or a full SHA that disagrees with the registry or the repository, is reported (and refused under --strict).",
+  "generated": "2026-12-07",
+  "remote": "origin",
+  "history_note": "A15, A17, B2, B4 and A13 resolve only after a by-SHA fetch; they form one linear abandoned/rewritten lineage (A13 -> A15 -> A17 -> B2 -> B4) that is not an ancestor of HEAD. Their producer and record are absent at the pin, so the declared identity is a pre-work base, not a producer commit. They were recovered from origin on 2026-12-07 and are NOT substituted.",
+  "abandoned_lineage": [
+    "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+    "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+    "731b066e261ebc64cf8acb909df18d23b9b11883",
+    "ebc539869f887ae5df9a93572ecc54fe79943830",
+    "dc5855733d6c98095425b4f1a36655afaec866ce"
+  ],
+  "identities": [
+    {
+      "generator": "A15",
+      "declared": "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+      "full": "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+      "producer": "evidence/a15/build_evidence.py",
+      "record": "evidence/a15",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/a15/build_evidence.py is absent at b099cd599"
+    },
+    {
+      "generator": "A17",
+      "declared": "731b066e261ebc64cf8acb909df18d23b9b11883",
+      "full": "731b066e261ebc64cf8acb909df18d23b9b11883",
+      "producer": "evidence/a17/build_evidence.py",
+      "record": "evidence/a17",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/a17/build_evidence.py is absent at 731b066e2"
+    },
+    {
+      "generator": "B2",
+      "declared": "ebc539869",
+      "full": "ebc539869f887ae5df9a93572ecc54fe79943830",
+      "producer": "evidence/b2/build_evidence.py",
+      "record": "evidence/b2",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "short pin resolved by gh api to ebc539869f887ae5df9a93572ecc54fe79943830, then fetched 2026-12-07; abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/b2/build_evidence.py is absent at ebc539869"
+    },
+    {
+      "generator": "A19",
+      "declared": "f45cacbd2ccd3b7804e16cdbc804c2cb9b373060",
+      "full": "f45cacbd2ccd3b7804e16cdbc804c2cb9b373060",
+      "producer": "evidence/a19/build_evidence.py",
+      "record": "evidence/a19",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin",
+      "reproduction": "measured in forensics/EVIDENCE-SNAPSHOT-RECEIPT.md (deterministic; record DIFFERS)"
+    },
+    {
+      "generator": "A20",
+      "declared": "a1c3fa61b4c225ea002e321e0ab50937253101e0",
+      "full": "a1c3fa61b4c225ea002e321e0ab50937253101e0",
+      "producer": "evidence/a20/build_evidence.py",
+      "record": "evidence/a20",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin",
+      "reproduction": "measured in forensics/EVIDENCE-SNAPSHOT-RECEIPT.md (deterministic; record DIFFERS)"
+    },
+    {
+      "generator": "B4",
+      "declared": "dc5855733d6c98095425b4f1a36655afaec866ce",
+      "full": "dc5855733d6c98095425b4f1a36655afaec866ce",
+      "producer": "evidence/b4/build_evidence.py",
+      "record": "evidence/b4",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/b4/build_evidence.py is absent at dc5855733"
+    },
+    {
+      "generator": "B8",
+      "declared": "2ed2cd79f",
+      "full": "2ed2cd79f3d87517cf457f55972dc2fa779f10ee",
+      "producer": "evidence/b8/build_evidence.py",
+      "record": "evidence/b8",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; ancestor of HEAD, but a pre-work marker commit: producer and record absent there",
+      "reproduction": "NOT_RUN: producer evidence/b8/build_evidence.py is absent at 2ed2cd79f (documented pre-work-marker case)"
+    },
+    {
+      "generator": "A13",
+      "declared": "6b33f1caa",
+      "full": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+      "producer": "evidence/a13/build_evidence.py",
+      "record": "evidence/a13",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "short pin resolved by gh api to 6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47, then fetched 2026-12-07; abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/a13/build_evidence.py is absent at 6b33f1caa; additionally NEEDS_BUILD (a Rust-built libcrypto.so.3) and no build was run"
+    },
+    {
+      "generator": "A16",
+      "declared": "e946294ff0950d704852d06e79abd2d2bf30d60a",
+      "full": "e946294ff0950d704852d06e79abd2d2bf30d60a",
+      "producer": "evidence/a16/build_evidence.py",
+      "record": "evidence/a16",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin",
+      "reproduction": "measured in forensics/EVIDENCE-SNAPSHOT-RECEIPT.md (deterministic; record DIFFERS)"
+    },
+    {
+      "generator": "A11",
+      "declared": "ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
+      "full": "ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
+      "producer": "evidence/a11/build_evidence.py",
+      "record": "evidence/a11",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin",
+      "reproduction": "measured in forensics/EVIDENCE-SNAPSHOT-RECEIPT.md (deterministic; record DIFFERS)"
+    }
+  ]
+}
