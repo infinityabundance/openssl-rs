@@ -50,7 +50,7 @@ describes may still be relied on today.
 | `b84` | 2 | `evidence/b84-adjudication.json`; `evidence/b84-l7-replay.json` | H |
 | `frc6` | 2 | `evidence/frc6/WITNESSES-836b3675.json`; `evidence/frc6/WITNESSES.json` | H |
 | `SAFE-COMPATIBLE` | 1 | `evidence/SAFE-COMPATIBLE-openssh-b85c.json` | H |
-| `a4` | 1 | `evidence/a4/INSTANCES.json` | U |
+| `a4` | 1 | `evidence/a4/INSTANCES.json` | H |
 | `a8` | 1 | `evidence/a8/PLAN.json` | N |
 | `b80` | 1 | `evidence/b80-l7-replay.json` | H |
 | `b81` | 1 | `evidence/b81-l7-replay.json` | H |
@@ -65,7 +65,7 @@ describes may still be relied on today.
 | `l7` | 1 | `evidence/l7-replay-049.json` | H |
 | `performance-frontier` | 1 | `evidence/performance-frontier/campaigns/PFP-54/raw/correspondence.json` | H |
 
-**Subtotal:** 162 H, 6 N (`b4` 3, `a9` 2, `a8` 1), 1 U (`a4`).
+**Subtotal:** 163 H, 6 N (`b4` 3, `a9` 2, `a8` 1), 0 U.
 
 ## 3. Partly stale, grouped by evidence family
 
@@ -77,7 +77,7 @@ stale `{path, sha256}` pairs. Categories are `SARIF`, `A5 admission`,
 | Family | Count | Moved artifact (top) | Representative paths | Class |
 |---|---:|---|---|---|
 | `closure` | 61 | tool `forensics/tools/consumer_closure.py` (61) | `evidence/closure-ssh-b59.json`; `evidence/closure-ssh-b60.json`; `evidence/closure-ssh-b61-tool6006c893.json` | H |
-| `performance-frontier` | 22 | tool `courts/performance-frontier/baseline/analyse_bench_api.py` (16); 5 `other`; 2 upstream | `evidence/performance-frontier/admission/ARMS.json`; `.../PFP-0-refreeze-2e9c4c5cf/build-identity.json`; `.../results.json` | H (21) / U (1: `admission/ARMS.json`) |
+| `performance-frontier` | 22 | tool `courts/performance-frontier/baseline/analyse_bench_api.py` (16); 5 `other`; 2 upstream | `evidence/performance-frontier/admission/ARMS.json`; `.../PFP-0-refreeze-2e9c4c5cf/build-identity.json`; `.../results.json` | H (21) / N (1: `admission/ARMS.json`) |
 | `etp5` | 12 | `forensics/authorities/AUTHORITIES.json` (12) | `evidence/etp5/probes/p1-openssh-graduation-promotion.json`; `p2-openssh-two-records.json`; `p3-counter-single-source.json` | H |
 | `sshd` | 10 | tool `forensics/tools/consumer_closure.py` (10) | `evidence/sshd-artifact-ledger-b76-rebind.json`; `b78-rebind.json`; `b79-rebind.json` | H |
 | `ssh` | 9 | tool `forensics/tools/consumer_closure.py` (9) | `evidence/ssh-artifact-ledger-b78-rebind.json`; `b79-rebind.json`; `b80-rebind.json` | H |
@@ -98,7 +98,7 @@ stale `{path, sha256}` pairs. Categories are `SARIF`, `A5 admission`,
 | `candidate` | 2 | tool `forensics/tools/phase2_shell.py` (2) | `evidence/candidate/7f8821ce/CANDIDATE-7f8821ce.json`; `8f61f271/CANDIDATE-8f61f271.json` | H |
 | `etp-t13` | 2 | tool `forensics/tools/etp6_verify.py` (1); upstream | `evidence/etp-t13/ARCHIVAL.json`; `FORMATS.json` | H |
 | `etp-t15` | 2 | docs `docs/ETP-TODO.md` (3); built binary; tool | `evidence/etp-t15/history/TRACEABILITY.before-reconciliation.json`; `claims.before-reconciliation.json` | H |
-| `frc` | 2 | tool `evidence/frc/build_evidence.py` (1) | `evidence/frc/PACKAGE.json`; `closure-reeval/CONSUMER-CLOSURE-NOTRUN.json` | H (1) / U (1: `PACKAGE.json`) |
+| `frc` | 2 | tool `evidence/frc/build_evidence.py` (1) | `evidence/frc/PACKAGE.json`; `closure-reeval/CONSUMER-CLOSURE-NOTRUN.json` | H (1) / N (1: `PACKAGE.json`) |
 | `FREEZE` | 1 | built binary `artifacts/phase2/install/bin/openssl`; `libcrypto.a`; `libcrypto.so.3` | `evidence/FREEZE-b85c.json` | H |
 | `a1` | 1 | SAFETY-SITES `evidence/etp-t4/SAFETY-SITES.json` (1) | `evidence/a1/SARIF.json` | N |
 | `a11` | 1 | upstream `evidence/a16/CONTROLS.json` (1); A5 admission; SAFETY-SITES | `evidence/a11/SCAN.json` | N |
@@ -126,7 +126,7 @@ stale `{path, sha256}` pairs. Categories are `SARIF`, `A5 admission`,
 | `etp6` | 1 | source `AGENTS.md`; `Cargo.lock`; `Cargo.toml` | `evidence/etp6/MANIFEST.json` | H |
 | `timing` | 1 | built binary `artifacts/phase2/install/lib/libcrypto.so.3` | `evidence/timing-bn-findings.json` | H |
 
-**Subtotal:** 160 H, 30 N, 2 U.
+**Subtotal:** 160 H, 32 N, 0 U.
 
 ## 4. Unresolvable paths
 
@@ -163,37 +163,58 @@ merely stale; it should be recorded as such, never as a pass.
 
 | Class | No observation | Partly stale | Total |
 |---|---:|---:|---:|
-| **Historical by design** | 162 | 160 | **322** |
-| **Needs a new observation** | 6 | 30 | **36** |
-| **Undecided** | 1 | 2 | **3** |
+| **Historical by design** | 163 | 160 | **323** |
+| **Needs a new observation** | 6 | 32 | **38** |
+| **Undecided** | 0 | 0 | **0** |
 | **Total** | **169** | **192** | **361** |
 
-**Historical by design — 322.** Candidate, batch, campaign and closure
+**Historical by design — 323.** Candidate, batch, campaign and closure
 snapshots that declare the identity they observed (`source_head`, `baseCommit`,
 `repository_head`, `candidate.commit`, or a candidate hash in the filename).
 They are retained; regenerating one would assert a measurement at an identity
 where it was not taken. This includes all 50 `closure` and 42 `inventory`
 no-observations, the `frc*` candidate families, `b75`–`b85`, `candidate/`,
 `build-window-*`, the performance-frontier campaign records, `b6` archive,
-`baseline`, `timing`, `FREEZE`, `SAFE-COMPATIBLE`, and the `etp-t15`/`etp-controls`
-history records.
+`baseline`, `timing`, `FREEZE`, `SAFE-COMPATIBLE`, `a4/INSTANCES.json`, and the
+`etp-t15`/`etp-controls` history records.
 
-**Needs a new observation — 36.** Derived or attestation records whose claim is
+**Needs a new observation — 38.** Derived or attestation records whose claim is
 meant to describe the current tree, and which therefore need a record emitted at
 HEAD (or an explicit "unmeasured" qualification). The largest are A15 (5), A16
 (3), A27 (3), A7 (3), A19 (2), A2 (2), A21 (2), and the A1/A9/A11/A12/A13/A3
 singletons; plus `evidence/etp/claims.json`, ETP-T1 traceability, ETP-T9
-dependencies and ETP-T10 aggregates, and the three `b4` bundle records. Several
-are the identity-stale producers already named in `EVIDENCE-REBASE-DECISION`
+dependencies and ETP-T10 aggregates, and the three `b4` bundle records. Two live
+views join them: `evidence/performance-frontier/admission/ARMS.json` and
+`evidence/frc/PACKAGE.json`. Several are the identity-stale producers already
+named in `EVIDENCE-REBASE-DECISION`
 (A12 `BASE_COMMIT=1d571da35`, A21 `ad49d33f2`, B4 `dc5855733`) whose base must be
 settled before re-emission is honest.
 
-**Undecided — 3.** The record does not say whether it is a frozen observation
-or a live view:
-`evidence/a4/INSTANCES.json` (no source identity; a model enumeration),
-`evidence/performance-frontier/admission/ARMS.json` (a programme definition, not
-an observation), and `evidence/frc/PACKAGE.json` (no declared identity; a
-package snapshot whose re-freeze policy is not stated).
+**Undecided — 0.** All three were settled on 2026-12-06 at HEAD `e161b45b3` by
+reading each record with its producer (Python and git only; nothing compiled).
+
+- `evidence/a4/INSTANCES.json` is a **frozen batch observation**. Its producer
+  `evidence/a4/build_instances.py` hashes the working tree at generation
+  (`SHA = {relpath: _sha256(relpath) ...}`), and all five recorded source
+  digests match commit `5f868b04f` exactly; the artefact digest is
+  `fd25cc9e…`, and the A4 receipt records that regeneration at `5f868b04f`
+  reproduces the current SHA-256 `4887d605…`. `nonClaims` states the
+  observations are "bound to the named artefact digest and ... re-checked only
+  where that artefact exists". It needs `generated_at = 5f868b04f`; the same
+  commit is its `observed_at`.
+- `evidence/performance-frontier/admission/ARMS.json` is a **live register**.
+  `performance_admission.py` reads it as `DEFAULT_REGISTER` and refuses a
+  measurement reused at a different identity; each arm carries its own
+  `candidate.source_commit`, so no single `observed_at` describes the file. It
+  needs a file-level `generated_at` (the clean tree it was assembled at); each
+  arm's `source_commit` is already that arm's `observed_at`.
+- `evidence/frc/PACKAGE.json` is a **live content index**. `frc_package.py`
+  `--write` overwrites it from `_collect(root)`, and `--check` recomputes the
+  same collection and raises `PKG_DRIFT` on any added, removed or changed file.
+  It needs `generated_at` = the clean tree from which its 1,873 files were
+  collected. Whether it is intended as a certificate or a cache is a human
+  policy question, but the producer's drift check settles its current mechanism
+  as a cache.
 
 The classes are a judgment about **claim intent**, which the digest mismatch
 cannot supply. The digest only proves that an upstream artifact moved. In
@@ -203,21 +224,21 @@ not rewritten.
 
 ## 6. What a migration to immutable records would do
 
-- **Historical by design (322).** Nothing is rewritten. Each record keeps its
+- **Historical by design (323).** Nothing is rewritten. Each record keeps its
   existing observation, is labelled `observed_at` (or `generated_at` where that
   is the true meaning), and is indexed as historical. If its claim is still
   asserted at the selected identity, a **new** record is added; the old one is
   not invalidated and its evidence is not reused for the new identity.
-- **Needs a new observation (36).** Migration cannot fill the gap: these need a
+- **Needs a new observation (38).** Migration cannot fill the gap: these need a
   measurement, or an explicit decline/qualification in the manifest. The
   terminating unit is the ordered re-emission chain already recorded in
   `EVIDENCE-REBASE-DECISION` (SAFETY-SITES → A5 → A1 SARIF → A9 statements →
-  A12/A13/A2/A8/A11 → A20 → A21 → A27 → B4), not 36 independent repairs. The
+  A12/A13/A2/A8/A11 → A20 → A21 → A27 → B4), not 38 independent repairs. The
   producers with hardcoded or absent identities (A12, A20, A21, B4) must settle
   `observed_at` vs `generated_at` first.
-- **Undecided (3).** Migration leaves them reported as unobserved at HEAD. A
-  human must decide whether each is an observation or a live view; until then
-  the manifest must not silently decline them.
+- **Undecided (0).** No record remains in this class; the three were settled
+  above. `ARMS.json` and `PACKAGE.json` are live views and re-emit at HEAD;
+  `a4/INSTANCES.json` is retained at `5f868b04f`.
 
 What remains genuinely unresolved after migration:
 
