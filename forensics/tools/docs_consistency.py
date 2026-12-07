@@ -165,6 +165,22 @@ PAIR_CONTRACT_CHECKER = "forensics/tools/pair_contract_check.py"
 PAIR_CONTRACT_LIBSSL = "artifacts/phase2/libssl.so.3"
 PAIR_CONTRACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
 
+# The split milestone's link properties were established once by hand: the
+# split libssl needs libcrypto, leaves nothing unresolved, defines no crypto
+# implementation, exports exactly the authority's 603 symbols, and duplicates
+# no libcrypto definition. `forensics/tools/split_artifact_check.py` turns those
+# into five ELF assertions. Because the split artifact lives under `court/`
+# (ignored, not a build output) and the monolithic `artifacts/phase2` pair is
+# still the canonical target, this gate runs it in `--scope monolithic`: the
+# three pair-independent assertions are enforced and the two split-only ones are
+# reported `NOT_RUN`, never `PASS`. They begin to bite when the split becomes
+# canonical and this wiring names the split libssl with the default scope.
+SPLIT_ARTIFACT_CHECK = "split-artifact-link"
+SPLIT_ARTIFACT_CHECKER = "forensics/tools/split_artifact_check.py"
+SPLIT_ARTIFACT_LIBSSL = "artifacts/phase2/libssl.so.3"
+SPLIT_ARTIFACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
+SPLIT_ARTIFACT_AUTHORITY = "forensics/atlas/openssl-3.6.4-production"
+
 # A split libssl and libcrypto must agree on the shared source ABI surface
 # (private structure layouts and ownership semantics), not only on symbol names.
 # The manifest is recorded from the files compiled into both artifacts by
@@ -819,6 +835,56 @@ def pair_contract_seam() -> list[str]:
     return []
 
 
+def split_artifact_seam() -> list[str]:
+    """Run the split-artifact link-property check, fail closed on refusal.
+
+    Implementation lives in `forensics/tools/split_artifact_check.py`; this
+    function only wires it in against the current default `artifacts/phase2`
+    pair, in `--scope monolithic` because that pair is the canonical but
+    monolithic artifact. The two split-only properties are reported `NOT_RUN`
+    (never `PASS`) until the split libssl is canonical. A missing checker, a
+    failure to start the subprocess, or a nonzero exit are each a finding.
+    Exit 2 means an artifact is absent (or `readelf`/`nm` is unavailable), so
+    the check could not run: that is reported as `NOT_RUN` and is still a
+    refusal, never a silent pass.
+    """
+    checker = REPO_ROOT / SPLIT_ARTIFACT_CHECKER
+    if not checker.is_file():
+        return [f"{SPLIT_ARTIFACT_CHECKER}: the checker is missing, so a relink "
+                "that reintroduces a crypto body or a duplicate definition "
+                "cannot be detected"]
+    try:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                str(checker),
+                "--scope",
+                "monolithic",
+                "--libssl",
+                str(REPO_ROOT / SPLIT_ARTIFACT_LIBSSL),
+                "--libcrypto",
+                str(REPO_ROOT / SPLIT_ARTIFACT_LIBCRYPTO),
+                "--authority",
+                str(REPO_ROOT / SPLIT_ARTIFACT_AUTHORITY),
+            ],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{SPLIT_ARTIFACT_CHECKER}: the checker could not be started: {exc}"]
+    if completed.returncode != 0:
+        detail = (completed.stdout + completed.stderr).strip()
+        lines = [line for line in detail.splitlines() if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        if completed.returncode == 2:
+            return [f"{SPLIT_ARTIFACT_CHECK}: NOT_RUN: {summary}"]
+        return [f"{SPLIT_ARTIFACT_CHECKER} exited {completed.returncode}; a "
+                f"split link property failed: {summary}"]
+    return []
+
+
 def abi_surface_fingerprint_seam() -> list[str]:
     """Verify the shared ABI-surface fingerprint against the current tree.
 
@@ -1102,6 +1168,10 @@ def main(argv: list[str]) -> int:
         print(f"{PAIR_CONTRACT_LIBSSL} + {PAIR_CONTRACT_LIBCRYPTO}: "
               f"{PAIR_CONTRACT_CHECK}\n"
               f"    expect from {PAIR_CONTRACT_CHECKER} (run as a subprocess)")
+        print(f"{SPLIT_ARTIFACT_LIBSSL} + {SPLIT_ARTIFACT_LIBCRYPTO}: "
+              f"{SPLIT_ARTIFACT_CHECK}\n"
+              f"    expect from {SPLIT_ARTIFACT_CHECKER} (run as a subprocess; "
+              "split-only assertions NOT_RUN until the split is canonical)")
         print(f"{ABI_SURFACE_MANIFEST}: {ABI_SURFACE_CHECK}\n"
               f"    expect from {ABI_SURFACE_CHECKER} (run as a subprocess)")
         print(f"src/runtime/obj_table.rs + src/nid_leaf.rs: {GENERATED_OBJ_TABLE_CHECK}\n"
@@ -1265,6 +1335,17 @@ def main(argv: list[str]) -> int:
               "pair contract). Build/point at a matching pair; do not bypass this "
               "check.")
 
+    split_artifact_problems = split_artifact_seam()
+    if split_artifact_problems:
+        print(f"[docs-consistency] FAIL: {len(split_artifact_problems)} "
+              f"{SPLIT_ARTIFACT_CHECK} problem(s)")
+        for line in split_artifact_problems:
+            print(f"  STALE: {line}")
+        print("  A relinked libssl must keep the split milestone's link properties "
+              "(needs libcrypto, no unresolved symbol, no crypto body, the "
+              "authority surface, no duplicate definition). Rebuild from the "
+              "current source; do not bypass this check.")
+
     abi_surface_problems = abi_surface_fingerprint_seam()
     if abi_surface_problems:
         print(f"[docs-consistency] FAIL: {len(abi_surface_problems)} "
@@ -1328,6 +1409,7 @@ def main(argv: list[str]) -> int:
     if (problems or constitution or kernel_problems or release_problems
             or campaign_b_problems or cbom_problems or source_bind_problems
             or internal_export_problems or pair_contract_problems
+            or split_artifact_problems
             or abi_surface_problems
             or generated_obj_table_problems or registry_paths_problems
             or ledger_problems):
@@ -1338,6 +1420,7 @@ def main(argv: list[str]) -> int:
           f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check, "
           f"the {CBOM_CHECK} check, the {SOURCE_BIND_CHECK} check, the "
           f"{INTERNAL_EXPORT_CHECK} check, the {PAIR_CONTRACT_CHECK} check, the "
+          f"{SPLIT_ARTIFACT_CHECK} check, the "
           f"{ABI_SURFACE_CHECK} check, the "
           f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check "
           f"and the {TODO_LEDGER_CHECK} check are wired")

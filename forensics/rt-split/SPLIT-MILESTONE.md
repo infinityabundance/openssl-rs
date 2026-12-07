@@ -132,6 +132,42 @@ property. The default build's exports, code/data layout and courts are
 unchanged. Recorded here rather than "fixed": no gate placement can make a
 hash-derived string table source-invariant.
 
+## The milestone properties now have a running check
+
+The five ELF-level properties above were originally measured once, by hand.
+`forensics/tools/split_artifact_check.py` now recomputes them with
+`readelf`/`nm` from the artifacts and exits 0 only when all applicable
+assertions pass:
+
+- `needed-libcrypto` — `DT_NEEDED` includes `libcrypto.so.3`;
+- `no-unresolved` — every undefined dynamic symbol resolves against the paired
+  libcrypto or a libc/system dependency;
+- `no-crypto-implementation` — the artifact defines none of a watched set
+  derived from the authority libcrypto export list through 11 documented
+  regexes (`SHA256*` … `OPENSSL_sk_*`; 645 symbols in the 3.6.4 list), read
+  from the full `.symtab` so a version-script-LOCAL body is still caught;
+- `authority-surface` — exports equal the authority libssl set (603, 0 missing,
+  0 extra);
+- `no-duplicate-definitions` — the count of libssl definitions that libcrypto
+  also exports, with the top 10 names (the property
+  `--allow-multiple-definition` can hide).
+
+Controls (2026-12-06): the split pair (`3dbc6e45…` libssl + phase2 libcrypto)
+passes 5/5 (exit 0); the monolithic `artifacts/phase2/libssl.so.3`
+(`0b1f22b8…`) fails `no-crypto-implementation` (all 645 watched symbols
+defined) and `no-duplicate-definitions` (5,910), exit 1 — the negative control
+that proves the assertion has teeth.
+
+It is wired into `forensics/tools/docs_consistency.py` as
+`split-artifact-link`, against the default `artifacts/phase2` pair in
+`--scope monolithic`: the three pair-independent assertions are enforced, and
+the two split-only assertions are reported `NOT_RUN`, never `PASS`, until the
+split libssl is the canonical target. The split artifact lives under `court/`,
+which is not committed, so that wiring cannot yet name it.
+
+This is a link-property check, not a functional, safety or cryptographic
+result; it adds nothing to the three non-claims below.
+
 ## What this does not establish
 
 - **Not a functional product.** `openssl version` and TLS object construction
