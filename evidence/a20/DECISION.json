@@ -1,7 +1,7 @@
 {
   "action": "release",
   "candidate": {
-    "commit": "a1c3fa61b4c225ea002e321e0ab50937253101e0",
+    "commit": "157ffc0cd",
     "producedBy": {
       "identity": "P-CAMPAIGN",
       "locator": "/actions/release/context/evidenceProducer",
@@ -53,7 +53,7 @@
           }
         ]
       },
-      "recordSha256": "d4871ec97ae3a27b8ec820896e292429e44b4db4d11d2671a69b9dc0230ddc0a",
+      "recordSha256": "333141b261b5269d3ce93a5bbd7c52008d960d44d737278cb80cdc2369b44216",
       "required": true,
       "source": {
         "locator": "/populations",
@@ -182,7 +182,7 @@
         "expected": "MET",
         "value": "UNREACHABLE"
       },
-      "recordSha256": "05984f5a876061135bc180d927f564dbc6a09f733d601c8efb28616a7e53a07c",
+      "recordSha256": "24e9ed02b08612f92f19f8b160ad1d6f0381375838e655247f0bfd3cb9e5ec51",
       "required": true,
       "source": {
         "locator": "/evaluations/release",
@@ -226,7 +226,7 @@
           }
         ]
       },
-      "recordSha256": "afffb2fd3c95477df4a326f46dbf6ca5650303509995195c0071282b8742b080",
+      "recordSha256": "d439297c769e4a1ac9d48c7eb769882352bdb4eeb804631c6e6d3c4e9ba6acd6",
       "required": true,
       "source": {
         "locator": "/forwardFreeze",
@@ -250,7 +250,7 @@
         "unevaluable": 0,
         "vacuous": false
       },
-      "recordSha256": "bc476f73e4d6ca9b3bd97b430c59c9dc60be973b43ed9db234060f0402de4dab",
+      "recordSha256": "4fb17ea9562d1f31275b049653f1ae527349b51d5cbd6591232c9c7ce508bbf3",
       "required": true,
       "source": {
         "locator": "/events",
@@ -271,7 +271,7 @@
     "A17.forward-freeze-closed",
     "A19.retraction-propagated"
   ],
-  "pinDigest": "db643bba63cdfe997b1bfdd55301c0dfc33baf9eac7ad3d7ed3f38d53e3d698b",
+  "pinDigest": "b3f86fec40c95a825a6a16860a9fcbba83c969f561905370dcddd5048da53760",
   "policyDigest": "a3fcce8f195216c714f7d7cca228ee4cbca001d986b8104b6d168ee9152afacf",
   "policyId": "release-policy",
   "policyVersion": 1,
