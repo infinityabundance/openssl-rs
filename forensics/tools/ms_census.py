@@ -1484,6 +1484,12 @@ def _derived_operation_sets(body: dict) -> dict[str, set[tuple]]:
     for c in contexts:
         by_file.setdefault(c.get("file"), []).append(c)
     raw_cache: dict[str, bytes] = {}
+    # The line-start table is a function of the file's bytes alone, so build it once per file
+    # rather than once per context. Rebuilding it inside the per-context loop below was
+    # O(contexts x file-size) and dominated the scan on large files (e.g. `src/ssl/ssl_lib.rs`:
+    # 1542 contexts x 607 KB); the cache bounds it to one scan per distinct file, matching
+    # `build_body`, which already precomputes `line_starts` per file.
+    starts_cache: dict[str, list[int]] = {}
     out: dict[str, set[tuple]] = {}
     for c in contexts:
         cid = c.get("context_id")
@@ -1501,7 +1507,10 @@ def _derived_operation_sets(body: dict) -> dict[str, set[tuple]]:
         children = [{"bs": (o.get("span") or [0, 0])[0], "be": (o.get("span") or [0, 0])[1]}
                     for o in by_file.get(file, []) if o is not c
                     and bs <= (o.get("span") or [0, 0])[0] and (o.get("span") or [0, 0])[1] <= be]
-        starts = _byte_line_starts(raw)
+        starts = starts_cache.get(file)
+        if starts is None:
+            starts = _byte_line_starts(raw)
+            starts_cache[file] = starts
         ops = _context_operations(file, raw, bs, be, children, c.get("kind"), starts)
         out[cid] = {(k, s, e) for k, s, e, _ln, _col in ops}
     _DERIVED_OPS_CACHE[key] = out

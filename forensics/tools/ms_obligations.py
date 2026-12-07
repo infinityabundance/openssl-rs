@@ -249,6 +249,10 @@ def _decode_codes(codes: str) -> list[str]:
     return [CODE_DIMENSIONS[codes[i:i + 2]] for i in range(0, len(codes), 2)]
 
 
+# Memoised per contract text: pure over the text, shared across sites and re-derivations.
+_NAMED_DIMENSIONS_CACHE: dict[str, frozenset[str]] = {}
+
+
 def _named_by(dimension: str, text: str) -> str | None:
     """The first keyword of `dimension` the contract text matches, or None."""
     for pattern in _NAMED_PATTERNS[dimension]:
@@ -257,9 +261,19 @@ def _named_by(dimension: str, text: str) -> str | None:
     return None
 
 
-def _named_dimensions(text: str) -> set[str]:
-    """Every dimension the source-stated contract text names."""
-    return {d for d in DIMENSIONS if _named_by(d, text) is not None}
+def _named_dimensions(text: str) -> frozenset[str]:
+    """Every dimension the source-stated contract text names.
+
+    Pure over `text`, so the result is memoised: a contract text is shared by several sites (the
+    census groups sites per context) and the sensitivity control re-derives the whole plane several
+    times, and the regex index is the dominant cost of `derive`.
+    """
+    cached = _NAMED_DIMENSIONS_CACHE.get(text)
+    if cached is not None:
+        return cached
+    found = frozenset(d for d in DIMENSIONS if _named_by(d, text) is not None)
+    _NAMED_DIMENSIONS_CACHE[text] = found
+    return found
 
 
 def _escapes(context_kind: str, text: str) -> bool:
@@ -352,7 +366,8 @@ def derive(census_body: dict) -> dict:
         text = ctx.get("safety_contract") or ""
         required = _canon(KIND_DIMENSIONS[op])
         if basis == "STATED":
-            named = [d for d in required if d in _named_dimensions(text)]
+            named_dims = _named_dimensions(text)
+            named = [d for d in required if d in named_dims]
         else:
             named = []
         named = _canon(named)
@@ -634,8 +649,11 @@ def obligation_findings(body: dict, census_body: dict, tcb_body: dict) -> list[s
         basis = str(ctx.get("contract_state") or "UNSTATED")
         text = ctx.get("safety_contract") or ""
         required = _canon(KIND_DIMENSIONS[op])
-        named = (_canon([x for x in required if x in _named_dimensions(text)])
-                 if basis == "STATED" else [])
+        if basis == "STATED":
+            named_dims = _named_dimensions(text)
+            named = _canon([x for x in required if x in named_dims])
+        else:
+            named = []
         escaping = _escapes(str(ctx.get("kind") or ""), text)
         exp = expected_by_site.get(sid)
         contract = by_contract.get(b.get("contract_id"))
