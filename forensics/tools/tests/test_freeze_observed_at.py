@@ -2,18 +2,22 @@
 """Synthetic tests for per-generator ``observed_at`` in ``freeze_all.py``.
 
 The migration needs each generator to reproduce at *its own* observation
-identity while ``--commit`` remains the run-wide fallback.  These tests are
+identity; the run-wide ``--commit`` is never substituted.  These tests are
 synthetic: temporary pin scripts and marker files, no record generator is
-executed and no real record is read or written.
+executed and no real record is read or written, except the real-registry tests
+that assert the declared identities still agree with the producers.
 
 Controls covered:
 
-* ``{commit}`` renders from ``observed_at`` when set, otherwise from the run
-  commit; a generator without the token is unaffected;
-* a pin disagreement is reported against the generator whose effective identity
-  disagrees, naming that identity;
+* ``{commit}`` renders from the generator's ``observed_at`` when set, otherwise
+  from its discovered pin; a generator without the token is unaffected;
+* a generator with no pin is withheld, never rendered at the run commit;
+* an explicit ``observed_at`` that disagrees with the pin is reported against
+  the generator whose effective identity disagrees, naming that identity;
 * one generator's mismatch does not mask another's in either the report or the
   refusal;
+* the real registry declares an ``observed_at`` for every pinned generator and
+  none for the seven no-pin generators, and the two agree;
 * ``--dry-run`` prints the effective identity and pin agreement and writes
   nothing (``git status --porcelain`` unchanged, marker absent).
 
@@ -49,40 +53,40 @@ def _head() -> str:
 
 
 class Rendering(unittest.TestCase):
-    def test_observed_at_overrides_run_commit(self) -> None:
+    def test_declared_observed_at_wins_over_the_pin(self) -> None:
         generator = fa.Generator(
             "G", "evidence/g", (), fa.MECHANICAL, ("x",), observed_at="a" * 40
         )
-        rendered = fa._render(("{python}", "build.py", "{commit}"), "b" * 40, generator)
+        identity, source = fa._effective_identity(generator, "b" * 40)
+        self.assertEqual((identity, source), ("a" * 40, "observed_at"))
+        rendered = fa._render(("{python}", "build.py", "{commit}"), identity)
         self.assertEqual(rendered[0], sys.executable)
         self.assertEqual(rendered[2], "a" * 40)
 
-    def test_run_commit_is_the_fallback(self) -> None:
+    def test_pin_is_the_identity_when_not_overridden(self) -> None:
         generator = fa.Generator("G", "evidence/g", (), fa.MECHANICAL, ("x",))
-        rendered = fa._render(("{python}", "build.py", "{commit}"), "b" * 40, generator)
-        self.assertEqual(rendered[2], "b" * 40)
+        identity, source = fa._effective_identity(generator, "b" * 40)
+        self.assertEqual((identity, source), ("b" * 40, "pinned"))
+
+    def test_no_pin_is_withheld_not_the_run_commit(self) -> None:
+        generator = fa.Generator("G", "evidence/g", (), fa.MECHANICAL, ("x",))
+        identity, source = fa._effective_identity(generator, None)
+        self.assertIsNone(identity)
+        self.assertEqual(source, "withheld")
 
     def test_generator_without_placeholder_is_unaffected(self) -> None:
-        generator = fa.Generator(
-            "G", "evidence/g", (), fa.MECHANICAL, ("x",), observed_at="a" * 40
-        )
         self.assertEqual(
-            fa._render(("{python}", "cbom.py", "--output", "out.json"), "b" * 40,
-                       generator),
+            fa._render(("{python}", "cbom.py", "--output", "out.json"), "a" * 40),
             [sys.executable, "cbom.py", "--output", "out.json"],
         )
 
-    def test_freeze_population_value_follows_observed_at(self) -> None:
-        # ``--freeze-population`` carries ``{commit}`` as its value, so it is
-        # generator-scoped by the same substitution.
-        generator = fa.Generator(
-            "G", "evidence/g", (), fa.MECHANICAL, ("x",), observed_at="a" * 40
-        )
+    def test_freeze_population_value_follows_the_identity(self) -> None:
+        # ``--freeze-population`` carries ``{commit}`` as its value, so it
+        # follows the same per-generator identity.
         rendered = fa._render(
             ("{python}", "b.py", "--source-commit", "{commit}",
              "--freeze-population", "{commit}"),
-            "b" * 40,
-            generator,
+            "a" * 40,
         )
         self.assertEqual(rendered[2:], ["--source-commit", "a" * 40,
                                         "--freeze-population", "a" * 40])
@@ -92,7 +96,9 @@ class Preflight(unittest.TestCase):
     RUN = "b" * 40
     OBS_GOOD = "a" * 40
     OBS_BAD = "c" * 40
-    RUN_BAD = "d" * 40
+    OBS_BAD2 = "d" * 40
+    RUN_BAD = "e" * 40
+    RUN_BAD2 = "f" * 40
 
     def _generators(self) -> tuple[fa.Generator, ...]:
         return (
@@ -101,7 +107,9 @@ class Preflight(unittest.TestCase):
                          observed_at=self.OBS_GOOD),
             fa.Generator("OBSBAD", "r", (), fa.MECHANICAL, ("x",),
                          observed_at=self.OBS_BAD),
-            fa.Generator("MISS", "r", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("OBSBAD2", "r", (), fa.MECHANICAL, ("x",),
+                         observed_at=self.OBS_BAD2),
+            fa.Generator("NOPIN", "r", (), fa.MECHANICAL, ("x",)),
         )
 
     def _answers(self, generator: fa.Generator) -> tuple[str | None, str]:
@@ -109,18 +117,19 @@ class Preflight(unittest.TestCase):
             "MATCH": (self.RUN, "constant"),
             "OBS": (self.OBS_GOOD, "constant"),
             "OBSBAD": (self.RUN_BAD, "constant"),
-            "MISS": (self.RUN_BAD, "constant"),
+            "OBSBAD2": (self.RUN_BAD2, "constant"),
+            "NOPIN": (None, "none declared"),
         }[generator.id]
 
     def test_effective_identity_and_status_are_per_generator(self) -> None:
         with mock.patch.object(fa, "GENERATORS", self._generators()), mock.patch.object(
             fa, "_discover_pin", self._answers
         ):
-            rows = {row.generator.id: row for row in fa._pin_rows(self.RUN)}
+            rows = {row.generator.id: row for row in fa._pin_rows()}
 
         self.assertEqual(rows["MATCH"].status, "match")
         self.assertEqual(rows["MATCH"].effective, self.RUN)
-        self.assertEqual(rows["MATCH"].identity, "run-commit")
+        self.assertEqual(rows["MATCH"].identity, "pinned")
 
         self.assertEqual(rows["OBS"].status, "match")
         self.assertEqual(rows["OBS"].effective, self.OBS_GOOD)
@@ -130,29 +139,50 @@ class Preflight(unittest.TestCase):
         self.assertEqual(rows["OBSBAD"].effective, self.OBS_BAD)
         self.assertEqual(rows["OBSBAD"].identity, "observed_at")
 
-        self.assertEqual(rows["MISS"].status, "MISMATCH")
-        self.assertEqual(rows["MISS"].effective, self.RUN)
-        self.assertEqual(rows["MISS"].identity, "run-commit")
+        self.assertEqual(rows["OBSBAD2"].status, "MISMATCH")
+        self.assertEqual(rows["OBSBAD2"].effective, self.OBS_BAD2)
+        self.assertEqual(rows["OBSBAD2"].identity, "observed_at")
+
+        self.assertEqual(rows["NOPIN"].status, "WITHHELD")
+        self.assertIsNone(rows["NOPIN"].effective)
+        self.assertEqual(rows["NOPIN"].identity, "withheld")
 
     def test_disagreement_names_the_generator_and_identity(self) -> None:
         with mock.patch.object(fa, "GENERATORS", self._generators()), mock.patch.object(
             fa, "_discover_pin", self._answers
         ):
-            rows = fa._pin_rows(self.RUN)
+            rows = fa._pin_rows()
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
             self.assertEqual(fa._identity_refusal(rows, self.RUN), 1)
         message = stderr.getvalue()
         self.assertIn(f"OBSBAD: effective {self.OBS_BAD}", message)
-        self.assertIn(f"MISS: effective {self.RUN}", message)
+        self.assertIn(f"OBSBAD2: effective {self.OBS_BAD2}", message)
         self.assertNotIn("OBS: effective", message)
         self.assertNotIn("MATCH: effective", message)
+        self.assertNotIn("NOPIN", message)
+
+    def test_withheld_is_not_a_refusal(self) -> None:
+        # A no-pin generator is a recorded decision, not a rebase: it appears in
+        # the plan as WITHHELD but never in the refusal.
+        with mock.patch.object(fa, "GENERATORS", self._generators()), mock.patch.object(
+            fa, "_discover_pin", self._answers
+        ):
+            rows = fa._pin_rows()
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            fa._print_pins(self.RUN, rows)
+            fa._identity_refusal(rows, self.RUN)
+        self.assertIn("NOPIN", stdout.getvalue())
+        self.assertIn("WITHHELD", stdout.getvalue())
+        self.assertNotIn("NOPIN", stderr.getvalue())
 
     def test_one_disagreement_does_not_mask_another(self) -> None:
         with mock.patch.object(fa, "GENERATORS", self._generators()), mock.patch.object(
             fa, "_discover_pin", self._answers
         ):
-            rows = fa._pin_rows(self.RUN)
+            rows = fa._pin_rows()
         stdout = io.StringIO()
         stderr = io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -161,7 +191,7 @@ class Preflight(unittest.TestCase):
         listing = stdout.getvalue()
         refusal = stderr.getvalue()
         for generator_id, effective in (("OBSBAD", self.OBS_BAD),
-                                        ("MISS", self.RUN)):
+                                        ("OBSBAD2", self.OBS_BAD2)):
             self.assertIn(f"{generator_id:<7}", listing)
             self.assertIn(f"effective={effective[:9]}", listing)
             self.assertIn(f"{generator_id}: effective {effective}", refusal)
@@ -191,6 +221,52 @@ class Preflight(unittest.TestCase):
             self.assertFalse(marker.exists(), "a refusing pre-flight wrote a record")
 
 
+class RealRegistry(unittest.TestCase):
+    """The registry must declare each pinned identity explicitly."""
+
+    #: The generators the pre-flight reports without a pin (and so withholds).
+    NO_PIN = {"UNSAFE", "TRACE", "A5", "A22", "A26", "CBOM", "RENDER"}
+
+    def test_every_pinned_generator_declares_its_own_identity(self) -> None:
+        declared: dict[str, str] = {}
+        for generator in fa.GENERATORS:
+            if generator.write is None or generator.classification == fa.DECISION:
+                continue
+            pinned, origin = fa._discover_pin(generator)
+            if pinned is None:
+                self.assertIsNone(
+                    generator.observed_at,
+                    f"{generator.id} has no pin but declares observed_at",
+                )
+                continue
+            self.assertIsNotNone(
+                generator.observed_at,
+                f"{generator.id} pins {pinned} ({origin}) but declares no observed_at",
+            )
+            self.assertTrue(
+                fa._matches(generator.observed_at, pinned),
+                f"{generator.id}: declared {generator.observed_at} != pinned {pinned}",
+            )
+            declared[generator.id] = generator.observed_at
+        self.assertEqual(len(declared), 10, declared)
+
+    def test_preflight_counts_and_withheld_set(self) -> None:
+        rows = fa._pin_rows()
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row.status] = counts.get(row.status, 0) + 1
+        self.assertEqual(
+            counts, {"match": 10, "WITHHELD": 7, "SKIP-DECISION": 2}
+        )
+        withheld = {row.generator.id for row in rows if row.status == "WITHHELD"}
+        self.assertEqual(withheld, self.NO_PIN)
+        for row in rows:
+            if row.status == "match":
+                self.assertEqual(row.effective, row.pinned)
+            if row.status == "WITHHELD":
+                self.assertIsNone(row.effective)
+
+
 class DryRun(unittest.TestCase):
     def test_dry_run_reports_identities_and_writes_nothing(self) -> None:
         head = _head()
@@ -205,22 +281,22 @@ class DryRun(unittest.TestCase):
                 "evidence/g",
                 (),
                 fa.MECHANICAL,
-                ("touch", str(marker)),
+                ("{python}", "build.py", "--source-commit", "{commit}",
+                 "--marker", str(marker)),
                 pin_source=str(script),
                 observed_at=head,
             )
-            mismatched = fa.Generator(
-                "OBSBAD",
+            withheld = fa.Generator(
+                "NOPIN",
                 "evidence/g2",
                 (),
                 fa.MECHANICAL,
-                ("touch", str(marker)),
-                pin_source=str(script),
-                observed_at="c" * 40,
+                ("{python}", "build2.py", "--source-commit", "{commit}",
+                 "--marker", str(marker)),
             )
             before = fa._git("status", "--porcelain").stdout
             stdout = io.StringIO()
-            with mock.patch.object(fa, "GENERATORS", (matched, mismatched)):
+            with mock.patch.object(fa, "GENERATORS", (matched, withheld)):
                 with contextlib.redirect_stdout(stdout):
                     code = fa.main(["--dry-run", "--commit", head])
             after = fa._git("status", "--porcelain").stdout
@@ -230,9 +306,10 @@ class DryRun(unittest.TestCase):
         self.assertEqual(before, after, "--dry-run changed the working tree")
         self.assertFalse(marker.exists(), "--dry-run executed a write command")
         self.assertIn(f"effective={short} (observed_at) match", output)
-        self.assertIn("effective=ccccccccc (observed_at) MISMATCH", output)
-        # The write command is printed, not run.
-        self.assertIn(f"write:  touch {marker}", output)
+        self.assertIn(f"--source-commit {head}", output)
+        self.assertIn("NOPIN", output)
+        self.assertIn("WITHHELD", output)
+        self.assertNotIn(f"build2.py --source-commit {head}", output)
 
 
 if __name__ == "__main__":

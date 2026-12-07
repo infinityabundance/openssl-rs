@@ -80,29 +80,33 @@ class FreezeAll(unittest.TestCase):
 
     def test_pin_rows_statuses(self) -> None:
         head = _head()
-        short = head[:9]
         generators = (
-            fa.Generator("MATCH", "r", (), fa.MECHANICAL, ("x",)),
-            fa.Generator("MISS", "r", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("PINNED", "r", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("DECLARED", "r", (), fa.MECHANICAL, ("x",),
+                         observed_at=head),
+            fa.Generator("OBSBAD", "r", (), fa.MECHANICAL, ("x",),
+                         observed_at="a" * 40),
             fa.Generator("NONE", "r", (), fa.MECHANICAL, ("x",)),
             fa.Generator("DEC", "r", (), fa.DECISION, ("x",), decision="D-1"),
         )
         answers = {
-            "MATCH": (head, "constant"),
-            "MISS": ("f" * 40, "constant"),
+            "PINNED": (head, "constant"),
+            "DECLARED": (head, "constant"),
+            "OBSBAD": ("f" * 40, "constant"),
             "NONE": (None, "none declared"),
             "DEC": (None, "none declared"),
         }
         with mock.patch.object(fa, "GENERATORS", generators), mock.patch.object(
             fa, "_discover_pin", lambda generator: answers[generator.id]
         ):
-            rows = {row.generator.id: row.status for row in fa._pin_rows(short)}
+            rows = {row.generator.id: row.status for row in fa._pin_rows()}
         self.assertEqual(
             rows,
             {
-                "MATCH": "match",
-                "MISS": "MISMATCH",
-                "NONE": "NO-PIN",
+                "PINNED": "match",
+                "DECLARED": "match",
+                "OBSBAD": "MISMATCH",
+                "NONE": "WITHHELD",
                 "DEC": "SKIP-DECISION",
             },
         )
@@ -127,12 +131,13 @@ class FreezeAll(unittest.TestCase):
             self.assertEqual(fa.main(["--dry-run"]), 0)
 
     def test_regression_refuses_before_the_first_write(self) -> None:
-        # A generator pins one base; the requested commit is another.  The write
-        # command would create `marker` if it ever ran.
+        # The generator declares an observed_at that disagrees with the base its
+        # producer pins.  The write command would create `marker` if it ran.
+        head = _head()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             script = root / "gen.py"
-            script.write_text("BASE_COMMIT = '" + "0" * 40 + "'\n", encoding="utf-8")
+            script.write_text("BASE_COMMIT = '" + head + "'\n", encoding="utf-8")
             marker = root / "marker"
             generator = fa.Generator(
                 "G",
@@ -141,12 +146,13 @@ class FreezeAll(unittest.TestCase):
                 fa.MECHANICAL,
                 ("touch", str(marker)),
                 pin_source=str(script),
+                observed_at="0" * 40,
             )
             with mock.patch.object(fa, "GENERATORS", (generator,)):
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(
                     io.StringIO()
                 ):
-                    code = fa.main(["--commit", _head()])
+                    code = fa.main(["--commit", head])
             self.assertEqual(code, 1)
             self.assertFalse(marker.exists(), "a refusing pre-flight wrote a record")
 
