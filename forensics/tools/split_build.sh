@@ -28,26 +28,32 @@
 # `-C panic=abort` change. The link line is the recorded one with only the
 # output path parameterised.
 #
-# What this does NOT do: it does not build the shell object. Both split
-# receipts assume court/phase2/libssl.shell.o already exists; neither records a
-# command producing it. Its recorded producer is the libssl branch of
-# forensics/tools/build_phase2.sh:
+# The shell object. The split receipts assumed court/phase2/libssl.shell.o
+# already existed and did not record a command producing it; its recorded
+# producer is the libssl branch of forensics/tools/build_phase2.sh. This script
+# now BUILDS that object itself (step 2) from the recorded invocation, rather
+# than consuming it from the gitignored court/ tree:
 #
 #   rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
 #     --crate-name libssl_shell -o court/phase2/libssl.shell.o \
 #     shell/libssl.shell.rs
 #
-# Note: CANONICAL-SPLIT-PLAN.md step 1 proposes a std-mode shell without
-# `-C panic=abort`. The milestone link used the existing abort-mode object, so
-# this script does not silently switch modes; it consumes the object as found.
+# The recorded working directory is artifacts/phase2, so from the repo root the
+# source is artifacts/phase2/shell/libssl.shell.rs. `-C panic=abort` is
+# transcribed as recorded -- it is the object's recorded mode, not a decision
+# made by this script. That shell source is itself a generated, gitignored
+# artifact (forensics/tools/phase2_shell.py); this script requires it to exist
+# and fails loudly if it does not.
 
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 
-# Prerequisites the recorded link assumed (all relative to the repo root).
+# Paths, all relative to the repo root. ARCHIVE and SHELL_OBJ are produced by
+# this script (steps 1 and 2); only VERSION_SCRIPT and LIBCRYPTO must pre-exist.
 ARCHIVE="target/release/libopenssl_rs.a"
 SHELL_OBJ="court/phase2/libssl.shell.o"
+SHELL_SRC="artifacts/phase2/shell/libssl.shell.rs"
 VERSION_SCRIPT="artifacts/phase2/libssl.ld"
 LIBCRYPTO="artifacts/phase2/libcrypto.so.3"
 
@@ -64,7 +70,9 @@ EOF
 
 check_inputs() {
 	missing=0
-	for rel in "$ARCHIVE" "$SHELL_OBJ" "$VERSION_SCRIPT" "$LIBCRYPTO"; do
+	# Only what the script does not build itself: the version script and the
+	# pinned libcrypto the link resolves against.
+	for rel in "$VERSION_SCRIPT" "$LIBCRYPTO"; do
 		if [ -f "$ROOT/$rel" ]; then
 			printf 'ok      %s\n' "$rel"
 		else
@@ -115,17 +123,40 @@ cd "$ROOT"
 # (src/lib.rs + build.rs), so no scratch tree rewriting is involved.
 RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo build --release
 
-# --- Step 2: link the split DSO --------------------------------------------
+# --- Step 2: build the libssl shell object ---------------------------------
+# Verbatim from the libssl branch of forensics/tools/build_phase2.sh (lines
+# 87-89), whose working directory is artifacts/phase2; hence the source path
+# below. Same flags, same -C panic=abort, same source. This object is an input
+# of the recorded link, not a link flag, so it is built here rather than taken
+# from a gitignored court/ path.
+mkdir -p court/phase2
+if [ ! -f "$SHELL_SRC" ]; then
+	echo "refusing: shell source '$SHELL_SRC' is absent" >&2
+	echo "generate it with: python3 forensics/tools/implemented_surface.py &&" >&2
+	echo "                  python3 forensics/tools/phase2_shell.py" >&2
+	exit 1
+fi
+if ! rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+	--crate-name libssl_shell -o "$SHELL_OBJ" "$SHELL_SRC"; then
+	echo "refusing: rustc failed to build the libssl shell object" >&2
+	exit 1
+fi
+if [ ! -f "$SHELL_OBJ" ]; then
+	echo "refusing: rustc produced no '$SHELL_OBJ'" >&2
+	exit 1
+fi
+
+# --- Step 3: link the split DSO --------------------------------------------
 # Verbatim from SPLIT-MILESTONE.md lines 95-101. Only the -o target is
 # parameterised; every flag is as recorded.
 cc -shared -o "$OUT/libssl.so.3" \
-	-Wl,--whole-archive target/release/libopenssl_rs.a -Wl,--no-whole-archive \
-	court/phase2/libssl.shell.o \
+	-Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive \
+	"$SHELL_OBJ" \
 	-Wl,--version-script=artifacts/phase2/libssl.ld -Wl,-soname,libssl.so.3 \
 	-Wl,--allow-multiple-definition -Wl,--no-as-needed \
 	-Lartifacts/phase2 -lcrypto -Wl,--as-needed -lpthread -ldl -lm -lrt -lutil
 
-# --- Step 3: verification ---------------------------------------------------
+# --- Step 4: verification ---------------------------------------------------
 # Instruments as recorded in the split receipts:
 #   readelf -d        DT_NEEDED      (build_phase2.sh echo; MILESTONE)
 #   ldd -r            unresolved     (SPLIT-OWNERSHIP.md line 22)
