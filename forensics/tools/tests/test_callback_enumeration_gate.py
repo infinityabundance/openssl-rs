@@ -10,6 +10,7 @@ verdict with a temporary local git repository (no network):
 
 * ``SOURCE_UNCHANGED`` -- resolvable base, ``src/`` identical;
 * ``SOURCE_CHANGED`` -- resolvable base, a ``src/`` file modified;
+* ``SOURCE_PREDATES_RECORD`` -- the record did not exist at the base it names;
 * ``SOURCE_UNAVAILABLE`` -- unresolvable base SHA;
 * ``SOURCE_COMPARISON_FAILED`` -- root is not a git repository.
 
@@ -47,6 +48,11 @@ class SourceDriftVerdictControls(unittest.TestCase):
         (self.root / "src").mkdir(parents=True)
         (self.root / "src" / "lib.rs").write_text(
             "pub fn f() {}\n", encoding="utf-8")
+        # A record that exists at the base commit, so the change control below
+        # exercises the genuine-drift path rather than the pre-work marker.
+        (self.root / "evidence").mkdir()
+        (self.root / "evidence" / "present.json").write_text(
+            "{}\n", encoding="utf-8")
         _git(self.root, "init", "-q")
         _git(self.root, "config", "user.email", "court@example.com")
         _git(self.root, "config", "user.name", "court")
@@ -68,6 +74,31 @@ class SourceDriftVerdictControls(unittest.TestCase):
         (self.root / "src" / "lib.rs").write_text(
             "pub fn f() {}\npub fn g() {}\n", encoding="utf-8")
         result = gate.src_tree_status(str(self.root), self.base)
+        self.assertEqual(result.verdict, gate.SOURCE_CHANGED)
+        self.assertEqual(result.base_commit, self.base)
+        self.assertEqual(result.git_exit_code, 1)
+
+    def test_record_absent_at_base_is_source_predates_record(self) -> None:
+        # The record is added *after* the base it declares, the pre-work-marker
+        # shape: src/ is unchanged, but no drift may be claimed.
+        later = self.root / "evidence" / "later.json"
+        later.write_text("{}\n", encoding="utf-8")
+        _git(self.root, "add", "evidence/later.json")
+        _git(self.root, "commit", "-q", "--no-gpg-sign", "-m", "record")
+        added = _git(self.root, "rev-parse", "HEAD").stdout.strip()
+        result = gate.src_tree_status(
+            str(self.root), self.base, "evidence/later.json")
+        self.assertEqual(result.verdict, gate.SOURCE_PREDATES_RECORD)
+        self.assertEqual(result.base_commit, self.base)
+        self.assertEqual(result.first_added, added)
+
+    def test_record_present_at_base_with_moved_src_is_source_changed(self) -> None:
+        # The record existed at the base and src/ has moved: a genuine change
+        # must still be reported, not excused by the pre-work-marker clause.
+        (self.root / "src" / "lib.rs").write_text(
+            "pub fn f() {}\npub fn g() {}\n", encoding="utf-8")
+        result = gate.src_tree_status(
+            str(self.root), self.base, "evidence/present.json")
         self.assertEqual(result.verdict, gate.SOURCE_CHANGED)
         self.assertEqual(result.base_commit, self.base)
         self.assertEqual(result.git_exit_code, 1)
