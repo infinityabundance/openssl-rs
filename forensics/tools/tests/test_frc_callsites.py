@@ -12,10 +12,14 @@ SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -307,6 +311,28 @@ class Derivation(unittest.TestCase):
         self.assertEqual(by_loc["0x200000"]["disposition"], "BLOCKED")
         self.assertEqual(by_loc["0x200005"]["disposition"], "BLOCKED")
         self.assertEqual(by_loc["src/bn/arith.rs:12"]["disposition"], "EXCLUDED")
+
+
+class MissingTool(unittest.TestCase):
+    """ID-ABSENT-TOOL: absent is NOT_RUN; present-but-failing is failure."""
+
+    def test_absent_tool_names_the_tool(self) -> None:
+        with self.assertRaises(f5.ToolAbsent) as caught:
+            f5._run(["frc5-no-such-tool-9c1f"])
+        self.assertEqual(caught.exception.tool, "frc5-no-such-tool-9c1f")
+
+    def test_present_but_failing_tool_is_a_failure(self) -> None:
+        with self.assertRaises(subprocess.CalledProcessError):
+            f5._run([sys.executable, "-c", "raise SystemExit(3)"])
+
+    def test_cli_reports_not_run_naming_the_tool(self) -> None:
+        with mock.patch.object(f5, "collect",
+                               side_effect=f5.ToolAbsent("objdump")):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = f5.main(["--write", "--root", "."])
+        self.assertEqual(code, f5.EXIT_NOT_RUN)
+        self.assertIn("NOT_RUN", out.getvalue())
+        self.assertIn("objdump", out.getvalue())
 
 
 class ModuleInventory(unittest.TestCase):

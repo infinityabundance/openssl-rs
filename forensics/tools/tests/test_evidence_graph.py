@@ -138,6 +138,37 @@ class EvidenceGraph(unittest.TestCase):
         self.assertIn(("evidence/d.json", "evidence/missing.json"), graph.dangling)
         self.assertEqual(eg._exit_code(graph, []), 1)
 
+    def test_legacy_counter_is_scoped_to_content_domain(self) -> None:
+        record = {
+            "results": [{"partialFingerprints": {"a1Exact": "a" * 64}}],
+            "spans": [{"span_hash": "b" * 64}],
+            "experiments": [{"path": "current/run/out.txt", "sha256": "c" * 64}],
+            "inputs": [{"path": "src/lib.rs", "sha256": "0" * 64}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _write(Path(tmp), {"rec.json": record})
+            (root / "src").mkdir()
+            (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+            graph = eg.build_graph(root)
+        domains = graph.digest_census["domains"]
+        self.assertEqual(graph.content_digest_unmatched, 1)
+        self.assertEqual(
+            graph.content_digest_unmatched,
+            domains[eg.DOMAIN_CONTENT]["unmatched_unique"],
+        )
+        report = eg._report_dict(root, graph, [], None)
+        self.assertNotIn("digest_tokens_unmatched", report)
+        self.assertEqual(report["content_digest_unmatched"], 1)
+        self.assertEqual(
+            report["content_digest_stale"],
+            graph.digest_census["content_digest"]["unique_stale"],
+        )
+        self.assertEqual(report["content_digest_stale"], 1)
+
+    def test_domain_control_passes(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(eg.domain_control(), 0)
+
     def test_control_passes(self) -> None:
         # The tool's synthetic derivation/coverage/supersedes controls, asserted
         # in the suite so a broken control fails here, not only its own flag.

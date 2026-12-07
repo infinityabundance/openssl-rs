@@ -69,6 +69,8 @@ DSO = REPO_ROOT / "artifacts/phase2/install/lib/libcrypto.so.3"
 OUT = REPO_ROOT / "evidence/frc5/CALL-SITES.json"
 SCHEMA = "openssl-rs.frc5.call-sites/v1"
 
+EXIT_NOT_RUN = 2
+
 EXPECTED_SHA256 = "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
 
 # The five kernels whose preconditions exist (FRC-1 / FRC-2) and which survive as
@@ -128,12 +130,33 @@ class Refusal(RuntimeError):
         self.detail = detail
 
 
+class ToolAbsent(RuntimeError):
+    """An external tool needed to derive the register is not installed.
+
+    This is an environment gap, not a failed check: it is reported as NOT_RUN
+    and names the tool, instead of aborting the whole register as a traceback.
+    A tool that is present but exits nonzero still raises
+    ``subprocess.CalledProcessError`` and is a failure.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 # ---------------------------------------------------------------------------
 # subprocess helpers (measured, never retyped)
 # ---------------------------------------------------------------------------
 
 def _run(argv: list[str]) -> str:
-    return subprocess.run(argv, capture_output=True, text=True, check=True).stdout
+    try:
+        return subprocess.run(
+            argv, capture_output=True, text=True, check=True
+        ).stdout
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: the executable is not installed here. Report NOT_RUN
+        # rather than turning an environment gap into a failed register.
+        raise ToolAbsent(argv[0]) from exc
 
 
 def sha256(path: Path) -> str:
@@ -1973,6 +1996,10 @@ def main(argv: list[str]) -> int:
                       f"{site['disposition']}")
             return 0
         refusals = _check(root)
+    except ToolAbsent as absent:
+        print(f"NOT_RUN  frc-callsites: external tool {absent.tool!r} is "
+              "absent; the call-site register cannot be derived")
+        return EXIT_NOT_RUN
     except Refusal as refusal:
         print(f"[{refusal.code}] {refusal.detail}")
         return 1

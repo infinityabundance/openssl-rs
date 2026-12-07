@@ -237,7 +237,12 @@ class Graph:
     edges: set[tuple[str, str]]
     dangling: set[tuple[str, str]]
     unparseable: list[str]
-    digest_unmatched: int
+    # Distinct 64-hex tokens in the content-digest domain that match no record
+    # file. This is not a file-digest or staleness count: the same token can be
+    # matched by the census via a sibling path, and stale claims are counted
+    # separately in ``digest_census['content_digest']``. Kept scoped to one
+    # domain so the legacy aggregate can never be reported as the stale total.
+    content_digest_unmatched: int
     digest_census: dict[str, Any] = field(default_factory=dict, repr=False)
     # The parsed corpus is never retained: ``build_graph`` streams one record at
     # a time. Only the compact ``(path, sha256)`` pairs needed by
@@ -634,7 +639,7 @@ def build_graph(
     dangling: set[tuple[str, str]] = set()
     external: set[tuple[str, str]] = set()
     external_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
-    unmatched: set[str] = set()
+    content_unmatched: set[str] = set()
     unparseable: list[str] = []
     claims_pairs: dict[str, set[tuple[str, str]]] = {}
 
@@ -671,7 +676,8 @@ def build_graph(
                 token = token.lower()
                 targets = digest_index.get(token)
                 if not targets:
-                    unmatched.add(token)
+                    if _digest_domain(chain, _parent) == DOMAIN_CONTENT:
+                        content_unmatched.add(token)
                     continue
                 for target in targets:
                     if target != source:
@@ -709,7 +715,7 @@ def build_graph(
         edges=edges,
         dangling=dangling,
         unparseable=sorted(unparseable),
-        digest_unmatched=len(unmatched),
+        content_digest_unmatched=len(content_unmatched),
         digest_census=census,
         claims_pairs=claims_pairs,
         edge_fields=edge_fields,
@@ -885,7 +891,12 @@ def _report_dict(
         "nodes": len(graph.nodes),
         "edges": len(graph.edges),
         "unparseable": graph.unparseable,
-        "digest_tokens_unmatched": graph.digest_unmatched,
+        # A content-digest-domain token count, not a stale-claim count. The
+        # meaningful figure is ``content_digest_stale`` below.
+        "content_digest_unmatched": graph.content_digest_unmatched,
+        "content_digest_stale": graph.digest_census.get("content_digest", {}).get(
+            "unique_stale", 0
+        ),
         # Hash domains are counted separately: fingerprints, span hashes and
         # content digests are not one population. ``content_digest`` is the
         # subset that makes a claim about a file's current bytes.
@@ -953,7 +964,8 @@ def _print_report(
     print(
         f"evidence-graph: nodes={report['nodes']} edges={report['edges']} "
         f"unparseable={len(report['unparseable'])} "
-        f"unmatched-digest-tokens={report['digest_tokens_unmatched']}"
+        f"content-digest-unmatched={report['content_digest_unmatched']} "
+        f"stale-content-digest-claims={report['content_digest_stale']}"
     )
     print("  digest tokens by domain (occurrences / unique / unmatched-unique):")
     for domain, counts in report["digest_domains"].items():
@@ -1549,9 +1561,29 @@ def domain_control() -> int:
         (root / "evidence" / "rec.json").write_text(
             json.dumps(record), encoding="utf-8"
         )
-        census = build_graph(root).digest_census
+        graph = build_graph(root)
+        census = graph.digest_census
         domains = census["domains"]
         content = census["content_digest"]
+
+        # The legacy count must be the content-digest-domain total, never the
+        # all-domain aggregate that used to sit beside the census. If the two
+        # paths disagree, the headline is conflating domains again.
+        legacy = graph.content_digest_unmatched
+        census_content = domains[DOMAIN_CONTENT]["unmatched_unique"]
+        if legacy != census_content:
+            failures.append(
+                "legacy content-digest counter reported "
+                f"{legacy}, but the per-domain content-digest total is "
+                f"{census_content}"
+            )
+        report = _report_dict(root, graph, [], None)
+        if report["content_digest_stale"] != content["unique_stale"]:
+            failures.append(
+                "headline stale figure reported "
+                f"{report['content_digest_stale']}, but the per-domain content "
+                f"total is {content['unique_stale']}"
+            )
 
         expected = {
             DOMAIN_FINGERPRINT: 1,
