@@ -1091,3 +1091,64 @@ their reverse edges (`boundary_contract_review.review`,
 
 **Controls.** `--negative-control` passes, including both trap controls above;
 no record was changed and nothing was compiled (Python only).
+
+### Bounded unclassified-edge classification — 2026-12-06 (HEAD `6dc7938a8`)
+
+Sixteen full-field-path rules were added for the highest-count unclassified
+paths (the top 15 plus the tie at 10). No bare-component rule was added: every
+new rule is a multi-component key-path window, so `artefacts.path` is not
+`path` and `records.citedBy` is not `citedBy`.
+
+| field path | count (pairs) | class | why |
+|---|---:|---|---|
+| `artefacts.path` | 153 | derivation | the record measured the artefact's digest/identity; record targets are consumed bytes, not a population. Non-record artefacts are external references (367). |
+| `runs.artefacts.records.path` | 126 | coverage | per-run artefact population; the verdict comes from the change set, not the artefact's content (171 non-record artefacts are external). |
+| `defect_1_acceptance_predicate.receipts_whose_verdict_changes.now_refused_receipts` | 111 | derivation | the repair recomputed each receipt's verdict from that receipt's content. |
+| `artefacts.sha256` | 85 | derivation | artefact digest is a measurement; unmatched non-record digests remain in `digest_tokens_unmatched`. |
+| `runs.refusals.where` | 76 | derivation | `where` names the record whose state produced the refusal; re-emitting requires re-evaluating it. |
+| `runs.artefacts.records.dependency.id` | 65 | derivation | names a content input of the artefact the run analysed (106 non-record dependencies are external). |
+| `steps.evidence_identity.path` | 21 | derivation | the evidence a step consumed; replay requires its bytes. |
+| `rebind.ledger_source` | 19 | derivation | the rebind record reproduces/rebinds records derived from that source ledger. |
+| `ledger_record.ledger_source` | 19 | derivation | same source-ledger content dependency. |
+| `steps.evidence_identity.sha256` | 17 | derivation | digest half of the step's consumed evidence. |
+| `leaves.sha256` | 14 | derivation | Merkle leaf digest; the enclosing fixture/statement root is computed from it. |
+| `conditions.artefacts` | 13 | coverage | a static refusal condition enumerates the artefacts it ranges over; the condition text is not derived from them (12 non-record artefacts are external). |
+| `conditions.probes.document` | 12 | derivation | the condition is evaluated against that probe document. |
+| `probes.document` | 12 | derivation | the probe result is produced from that document. |
+| `perArtefact.path` | 10 | derivation | per-artefact measurement table; each row's counts are measured from that artefact. |
+| `records.citedBy` | 10 | coverage | reverse citation list (consumers); the cost measurement is not derived from the citer (24 non-record citers are external). |
+
+**Trap handled.** `artefacts.path`/`artefacts.sha256` are not coverage. Record
+targets are derivation (measured bytes); the `artefacts.path` values that name
+non-record artefacts (367) are counted as **external** references, and the
+`artefacts.sha256` values that match no record (201) remain
+`digest_tokens_unmatched`. Neither is silently promoted to a population list.
+
+**Measured after the batch:** 1,291 records, 5,567 edges — derivation **1,531**,
+coverage **3,566**, unclassified **470**, external references **130,833**
+(18,930 unmatched digest tokens). The 470 residual edges span 425 distinct
+full field paths, mostly singletons; the largest are `records.record` 9,
+`scan.referenceScan.absolutePathExamples` 8, `gaps.artefacts` 8,
+`records.producedSha256` 8, `records.expectedSha256` 8, `aggregates.path` 7,
+`aggregates.sha256` 7 and `change_sets.by_class.paths` 7.
+
+**Cycles.** The derivation subgraph remains **0 cycles**. The full graph remains
+6 components / 52 nodes. On derivation + unclassified the non-coverage set is
+unchanged: **2 components / 13 nodes** — ETP (8) and b85c ledgers (5). The new
+rules moved the b85c `rebind.ledger_source` / `ledger_record.ledger_source`
+edges into derivation, but the completing direction (`freeze`, `rebind.freeze`)
+remains unclassified, so the component is still a non-coverage cycle. No cycle
+count increased.
+
+**External control.** `--negative-control` now proves that a record referencing a
+non-record file (`src/lib.rs`, `Cargo.toml` in a synthetic repo) is reported as
+an external reference, is **not** recorded as an edge, does not become dangling,
+and does not change the exit code. External references are therefore reported
+rather than lost as "an edge to nothing".
+
+**Order statement.** An unconditional topological order still does **not** exist.
+The blockers are the two genuine non-coverage cycles above (ETP, b85c) and the
+470 residual unclassified edges, whose derivation status remains unproven. This
+batch removed 515 edge-classifications from unclassified (985 → 470); it did not
+resolve the cycles and did not zero the tail. No record was changed and nothing
+was compiled (Python only).

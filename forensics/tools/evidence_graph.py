@@ -50,6 +50,10 @@ reported, never guessed into a side. Only the derivation subgraph defines the
 required regeneration order; coverage edges do not oblige a re-emission, and
 unclassified edges leave the order unproven.
 
+A reference to a file that is not an evidence record (a source file, a tool, a
+build artefact) is **external**: it is not a node, so it is counted as an
+external reference rather than turned into an edge or silently dropped.
+
 What it does and does not prove
 -------------------------------
 It proves whether the corpus, under the rule above, is acyclic and whether its
@@ -130,6 +134,51 @@ PATH_CLASSIFICATION_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     # Population list (B4): an 83-entry publication-rule enumeration that names
     # every evidence file. An enumeration, not a regeneration input.
     (("policy", "rules"), "coverage"),
+    # Artefact measurement: the record recorded the artefact's digest/identity
+    # (the sibling `sha256`), so its content depends on those bytes. Record
+    # targets are therefore derivation, never a population list. Non-record
+    # artefacts are reported as external references, not as edges.
+    (("artefacts", "path"), "derivation"),
+    (("artefacts", "sha256"), "derivation"),
+    # Per-run artefact population: HISTORY-RUNS lists every artefact with a
+    # verdict computed from the change set, not from the target's content. An
+    # enumeration, so coverage; the many non-record artefacts are external.
+    (("runs", "artefacts", "records", "path"), "coverage"),
+    # Dependency of an artefact record: `dependency.id` names a content input of
+    # the artefact the run analysed, so it is a derivation when it resolves to a
+    # record (an `unresolved` dependency resolves to nothing and is external).
+    (("runs", "artefacts", "records", "dependency", "id"), "derivation"),
+    # Refusal locus: `where` names the record whose state produced the refusal;
+    # re-emitting the refusal requires re-evaluating that record's content.
+    (("runs", "refusals", "where"), "derivation"),
+    # Verdict-change population: the repair record recomputed each receipt's
+    # verdict from the receipt's content, so the list is derived from them.
+    (("defect_1_acceptance_predicate", "receipts_whose_verdict_changes",
+      "now_refused_receipts"), "derivation"),
+    # Evidence identity bound to a step: path + digest name the evidence the
+    # step consumed, so replaying the step requires that record's bytes.
+    (("steps", "evidence_identity", "path"), "derivation"),
+    (("steps", "evidence_identity", "sha256"), "derivation"),
+    # Rebind source ledger: the rebind record reproduces/rebinds ledger records
+    # derived from this source ledger, so its content depends on it.
+    (("rebind", "ledger_source"), "derivation"),
+    (("ledger_record", "ledger_source"), "derivation"),
+    # Merkle leaf digest: the enclosing fixture/statement root is computed from
+    # the leaf's bytes, so the digest is a measurement (derivation).
+    (("leaves", "sha256"), "derivation"),
+    # Refusal-condition artefact population: a static condition enumerates the
+    # artefacts it ranges over; the condition text is not derived from them.
+    (("conditions", "artefacts"), "coverage"),
+    # Probe document: the probe result and the condition it tests are both
+    # evaluated against that document, so its content is consumed.
+    (("conditions", "probes", "document"), "derivation"),
+    (("probes", "document"), "derivation"),
+    # Reverse citation list: `citedBy` enumerates the consumers of a cost record;
+    # the cost measurement is not derived from the citer's content.
+    (("records", "citedBy"), "coverage"),
+    # Per-artefact measurement table: each row's bytes/token counts are measured
+    # from that artefact, so regenerating it requires the artefact's content.
+    (("perArtefact", "path"), "derivation"),
 )
 
 
@@ -146,6 +195,13 @@ class Graph:
     digest_unmatched: int
     records: dict[str, Any] = field(default_factory=dict, repr=False)
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = field(
+        default_factory=dict, repr=False
+    )
+    # (source record, repo-relative non-record path) references. These are not
+    # graph edges: the target is not an evidence record, so it cannot be ordered
+    # against the records, but the coupling is reported instead of dropped.
+    external: set[tuple[str, str]] = field(default_factory=set, repr=False)
+    external_fields: dict[tuple[str, str], set[tuple[str, ...]]] = field(
         default_factory=dict, repr=False
     )
 
@@ -306,6 +362,8 @@ def build_graph(root: Path) -> Graph:
     edges: set[tuple[str, str]] = set()
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
     dangling: set[tuple[str, str]] = set()
+    external: set[tuple[str, str]] = set()
+    external_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
     unmatched: set[str] = set()
 
     def note(source: str, target: str, chain: tuple[str, ...]) -> None:
@@ -337,6 +395,13 @@ def build_graph(root: Path) -> Graph:
             elif (reference.startswith(EVIDENCE_DIR + "/")
                   and reference.endswith(".json")):
                 dangling.add((source, reference))
+            elif (root / reference).is_file():
+                # A reference to a non-record repo file (source, tool, artefact).
+                # It cannot be ordered against the records, but the coupling is
+                # real, so report it as external rather than as an edge to
+                # nothing.
+                external.add((source, reference))
+                external_fields.setdefault((source, reference), set()).add(chain)
 
     return Graph(
         nodes=sorted(paths),
@@ -346,6 +411,8 @@ def build_graph(root: Path) -> Graph:
         digest_unmatched=len(unmatched),
         records=records,
         edge_fields=edge_fields,
+        external=external,
+        external_fields=external_fields,
     )
 
 
@@ -512,6 +579,11 @@ def _report_dict(
         for chain in graph.edge_fields.get(edge, ()):
             unclassified_fields[chain] += 1
 
+    external_fields: Counter[tuple[str, ...]] = Counter()
+    for reference in graph.external:
+        for chain in graph.external_fields.get(reference, ()):
+            external_fields[chain] += 1
+
     derivation_in: Counter[str] = Counter()
     for _source, target in edge_sets["derivation"]:
         derivation_in[target] += 1
@@ -530,9 +602,17 @@ def _report_dict(
             "coverage": len(edge_sets["coverage"]),
             "unclassified": len(edge_sets["unclassified"]),
         },
+        # External references are not edges: the target is a non-record file, so
+        # it cannot be ordered against the records. The count keeps the coupling
+        # visible instead of letting it disappear as an edge to nothing.
+        "external_references": len(graph.external),
+        "external_fields": [
+            {"field": ".".join(field), "references": count}
+            for field, count in external_fields.most_common(10)
+        ],
         "unclassified_fields": [
             {"field": ".".join(field), "edges": count}
-            for field, count in unclassified_fields.most_common(10)
+            for field, count in unclassified_fields.most_common(15)
         ],
         "top_derivation_depended_on": [
             {"record": record, "consumers": count}
@@ -587,11 +667,15 @@ def _print_report(
     print(
         f"  edge classes: derivation={report['edge_classes']['derivation']} "
         f"coverage={report['edge_classes']['coverage']} "
-        f"unclassified={report['edge_classes']['unclassified']}"
+        f"unclassified={report['edge_classes']['unclassified']} "
+        f"external={report['external_references']}"
     )
     print("  top unclassified fields:")
     for row in report["unclassified_fields"]:
         print(f"    {row['edges']:6d}  {row['field']}")
+    print("  top external-reference fields:")
+    for row in report["external_fields"]:
+        print(f"    {row['references']:6d}  {row['field']}")
     print("  derivation fan-out (most derived-from, widest re-emission):")
     for row in report["top_derivation_depended_on"]:
         print(f"    {row['consumers']:6d}  {row['record']}")
@@ -775,6 +859,35 @@ def negative_control() -> int:
         if _exit_code(dangling_case, []) != 1:
             failures.append("dangling reference did not fail the exit code")
 
+        # External control: a reference to a file that is not an evidence record
+        # (a source file or artefact) must be reported as external, not turned
+        # into an edge and not dropped as "an edge to nothing".
+        external_root = root / "external"
+        (external_root / "evidence").mkdir(parents=True)
+        (external_root / "src").mkdir()
+        (external_root / "src" / "lib.rs").write_text(
+            "pub fn f() {}\n", encoding="utf-8"
+        )
+        (external_root / "Cargo.toml").write_text(
+            "[package]\n", encoding="utf-8"
+        )
+        (external_root / "evidence" / "e.json").write_text(
+            json.dumps({"artefacts": [
+                {"path": "src/lib.rs"},
+                {"path": "Cargo.toml"},
+            ]}),
+            encoding="utf-8",
+        )
+        external_case = build_graph(external_root)
+        if ("evidence/e.json", "src/lib.rs") not in external_case.external:
+            failures.append("external reference to a non-record file was dropped")
+        if external_case.edges:
+            failures.append("external reference was wrongly recorded as an edge")
+        if external_case.dangling:
+            failures.append("external reference was wrongly recorded as dangling")
+        if _exit_code(external_case, []) != 0:
+            failures.append("external reference wrongly failed the exit code")
+
     if failures:
         for failure in failures:
             print(f"negative-control: FAIL: {failure}", file=sys.stderr)
@@ -784,7 +897,8 @@ def negative_control() -> int:
         "coverage cycle detected in the full graph but not as derivation; "
         "prior-version supersession not counted as derivation; "
         "forward supersession counted as derivation; "
-        "acyclic derivation DAG passed; dangling reference detected and failed)"
+        "acyclic derivation DAG passed; dangling reference detected and failed; "
+        "external reference to a non-record reported without becoming an edge)"
     )
     return 0
 
