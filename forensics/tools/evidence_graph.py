@@ -239,7 +239,12 @@ class Graph:
     unparseable: list[str]
     digest_unmatched: int
     digest_census: dict[str, Any] = field(default_factory=dict, repr=False)
-    records: dict[str, Any] = field(default_factory=dict, repr=False)
+    # The parsed corpus is never retained: ``build_graph`` streams one record at
+    # a time. Only the compact ``(path, sha256)`` pairs needed by
+    # ``claims_at_head`` survive a record, and only when that mode is requested.
+    claims_pairs: dict[str, set[tuple[str, str]]] = field(
+        default_factory=dict, repr=False
+    )
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = field(
         default_factory=dict, repr=False
     )
@@ -426,161 +431,188 @@ def _digest_domain(chain: tuple[str, ...], parent: dict[str, Any] | None) -> str
     return DOMAIN_UNKNOWN
 
 
-def _classify_digest_sites(
-    records: dict[str, Any], root: Path, record_digests: set[str]
-) -> dict[str, Any]:
-    """Count every digest token by domain, then resolve content digests.
+class _DigestCensus:
+    """Accumulate the hash-domain census one streamed record at a time.
 
-    Content digests are tested against the bytes at the recorded path: matched,
-    stale (tracked but different bytes) or absent (path not resolvable/tracked).
-    Only the stale count is a claim that needs re-emission; the other domains
-    are not file digests and must not be added to it.
+    Folding a record in and dropping it keeps the full parsed corpus out of
+    memory. The accumulator retains only counters, token sets and the small
+    per-domain summaries the report presents; it never keeps a record.
     """
-    domains: dict[str, dict[str, Any]] = {
-        domain: {
-            "occurrences": 0,
-            "unique_tokens": set(),
-            "unmatched_unique": set(),
-        }
-        for domain in DOMAINS
-    }
-    unknown_fields: Counter[str] = Counter()
-    unknown_paths: Counter[str] = Counter()
-    # A claim is one (path, token) pair. The same pair repeated across records is
-    # one stale claim, not one per quoting record, so the claim sets are what the
-    # headline reports; occurrences stay visible beside them.
-    content_claims: dict[str, set[tuple[str, str]]] = {
-        "matched": set(),
-        "stale": set(),
-        "absent": set(),
-    }
-    stale_fields: dict[str, set[tuple[str, str]]] = {}
-    stale_paths: dict[str, set[str]] = {}
-    content = {
-        "matched": 0,
-        "stale": 0,
-        "absent": 0,
-        "without_recorded_path": 0,
-    }
-    hash_cache: dict[str, str | None] = {}
 
-    for source, record in records.items():
+    def __init__(self, root: Path, record_digests: set[str]) -> None:
+        self.root = root
+        self.record_digests = record_digests
+        self.domains: dict[str, dict[str, Any]] = {
+            domain: {
+                "occurrences": 0,
+                "unique_tokens": set(),
+                "unmatched_unique": set(),
+            }
+            for domain in DOMAINS
+        }
+        self.unknown_fields: Counter[str] = Counter()
+        self.unknown_paths: Counter[str] = Counter()
+        # A claim is one (path, token) pair. The same pair repeated across
+        # records is one stale claim, not one per quoting record, so the claim
+        # sets are what the headline reports; occurrences stay visible beside
+        # them.
+        self.content_claims: dict[str, set[tuple[str, str]]] = {
+            "matched": set(),
+            "stale": set(),
+            "absent": set(),
+        }
+        self.stale_fields: dict[str, set[tuple[str, str]]] = {}
+        self.stale_paths: dict[str, set[str]] = {}
+        self.content = {
+            "matched": 0,
+            "stale": 0,
+            "absent": 0,
+            "without_recorded_path": 0,
+        }
+        self.hash_cache: dict[str, str | None] = {}
+
+    def feed(self, record: Any) -> None:
+        """Count every digest token in one record, then forget the record."""
         if record is None:
-            continue
+            return
         for chain, value, parent in _iter_string_values(record):
             for raw in HEX64.findall(value):
                 token = raw.lower()
                 domain = _digest_domain(chain, parent)
-                bucket = domains[domain]
+                bucket = self.domains[domain]
                 bucket["occurrences"] += 1
                 bucket["unique_tokens"].add(token)
-                if token not in record_digests:
+                if token not in self.record_digests:
                     bucket["unmatched_unique"].add(token)
 
                 if domain == DOMAIN_UNKNOWN:
-                    unknown_fields[".".join(chain)] += 1
+                    self.unknown_fields[".".join(chain)] += 1
                     path = _sibling_path(parent)
                     if path is not None:
-                        unknown_paths[path] += 1
+                        self.unknown_paths[path] += 1
                     continue
                 if domain != DOMAIN_CONTENT:
                     continue
 
                 path = _sibling_path(parent)
                 if path is None:
-                    content["absent"] += 1
-                    content["without_recorded_path"] += 1
-                    content_claims["absent"].add(("", token))
+                    self.content["absent"] += 1
+                    self.content["without_recorded_path"] += 1
+                    self.content_claims["absent"].add(("", token))
                     continue
-                reference = _normalise_path(path, root)
+                reference = _normalise_path(path, self.root)
                 if reference is None:
-                    content["absent"] += 1
-                    content_claims["absent"].add((path, token))
+                    self.content["absent"] += 1
+                    self.content_claims["absent"].add((path, token))
                     continue
-                if reference not in hash_cache:
-                    hash_cache[reference] = _sha256_file(root / reference)
-                current = hash_cache[reference]
+                if reference not in self.hash_cache:
+                    self.hash_cache[reference] = _sha256_file(
+                        self.root / reference
+                    )
+                current = self.hash_cache[reference]
                 if current is None:
-                    content["absent"] += 1
-                    content_claims["absent"].add((reference, token))
+                    self.content["absent"] += 1
+                    self.content_claims["absent"].add((reference, token))
                 elif current == token:
-                    content["matched"] += 1
-                    content_claims["matched"].add((reference, token))
+                    self.content["matched"] += 1
+                    self.content_claims["matched"].add((reference, token))
                 else:
-                    content["stale"] += 1
-                    content_claims["stale"].add((reference, token))
-                    stale_fields.setdefault(".".join(chain), set()).add(
+                    self.content["stale"] += 1
+                    self.content_claims["stale"].add((reference, token))
+                    self.stale_fields.setdefault(".".join(chain), set()).add(
                         (reference, token)
                     )
-                    stale_paths.setdefault(reference, set()).add(token)
+                    self.stale_paths.setdefault(reference, set()).add(token)
 
-    return {
-        "domains": {
-            domain: {
-                "occurrences": bucket["occurrences"],
-                "unique_tokens": len(bucket["unique_tokens"]),
-                "unmatched_unique": len(bucket["unmatched_unique"]),
-            }
-            for domain, bucket in domains.items()
-        },
-        "content_digest": {
-            **content,
-            "unique_matched": len(content_claims["matched"]),
-            "unique_stale": len(content_claims["stale"]),
-            "unique_absent": len(content_claims["absent"]),
-            "unique_stale_tokens": len(
-                {token for _path, token in content_claims["stale"]}
-            ),
-            "unique_matched_tokens": len(
-                {token for _path, token in content_claims["matched"]}
-            ),
-        },
-        "stale_content_fields": [
-            {"field": field, "claims": len(claims)}
-            for field, claims in sorted(
-                stale_fields.items(), key=lambda item: (-len(item[1]), item[0])
-            )[:15]
-        ],
-        "stale_content_paths": [
-            {"path": path, "claims": len(tokens)}
-            for path, tokens in sorted(
-                stale_paths.items(), key=lambda item: (-len(item[1]), item[0])
-            )[:15]
-        ],
-        "unknown_fields": [
-            {"field": field, "occurrences": count}
-            for field, count in unknown_fields.most_common(15)
-        ],
-        "unknown_paths": [
-            {"path": path, "occurrences": count}
-            for path, count in unknown_paths.most_common(15)
-        ],
-    }
-
-
-def _load_records(
-    root: Path, paths: list[str]
-) -> tuple[dict[str, Any], list[str]]:
-    records: dict[str, Any] = {}
-    unparseable: list[str] = []
-    for relpath in paths:
-        try:
-            with open(root / relpath, "rb") as handle:
-                records[relpath] = json.load(handle)
-        except (OSError, ValueError):
-            unparseable.append(relpath)
-            records[relpath] = None
-    return records, unparseable
+    def result(self) -> dict[str, Any]:
+        return {
+            "domains": {
+                domain: {
+                    "occurrences": bucket["occurrences"],
+                    "unique_tokens": len(bucket["unique_tokens"]),
+                    "unmatched_unique": len(bucket["unmatched_unique"]),
+                }
+                for domain, bucket in self.domains.items()
+            },
+            "content_digest": {
+                **self.content,
+                "unique_matched": len(self.content_claims["matched"]),
+                "unique_stale": len(self.content_claims["stale"]),
+                "unique_absent": len(self.content_claims["absent"]),
+                "unique_stale_tokens": len(
+                    {token for _path, token in self.content_claims["stale"]}
+                ),
+                "unique_matched_tokens": len(
+                    {token for _path, token in self.content_claims["matched"]}
+                ),
+            },
+            "stale_content_fields": [
+                {"field": field, "claims": len(claims)}
+                for field, claims in sorted(
+                    self.stale_fields.items(),
+                    key=lambda item: (-len(item[1]), item[0]),
+                )[:15]
+            ],
+            "stale_content_paths": [
+                {"path": path, "claims": len(tokens)}
+                for path, tokens in sorted(
+                    self.stale_paths.items(),
+                    key=lambda item: (-len(item[1]), item[0]),
+                )[:15]
+            ],
+            "unknown_fields": [
+                {"field": field, "occurrences": count}
+                for field, count in self.unknown_fields.most_common(15)
+            ],
+            "unknown_paths": [
+                {"path": path, "occurrences": count}
+                for path, count in self.unknown_paths.most_common(15)
+            ],
+        }
 
 
-def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
+def _embedded_digest_pairs(
+    record: Any, root: Path
+) -> set[tuple[str, str]]:
+    """Extract one record's ``{path, sha256}`` pairs and discard the record."""
+    pairs: set[tuple[str, str]] = set()
+    for node in _iter_dicts(record):
+        path = node.get("path")
+        recorded = node.get("sha256")
+        if not (isinstance(path, str) and isinstance(recorded, str)):
+            continue
+        if not HEX64.fullmatch(recorded.strip()):
+            continue
+        reference = _normalise_path(path, root)
+        if reference is None or os.path.isabs(reference):
+            continue
+        pairs.add((reference, recorded.lower()))
+    return pairs
+
+
+def build_graph(
+    root: Path,
+    *,
+    digest_census: bool = True,
+    collect_claims: bool = False,
+    keep_fields: bool = True,
+) -> Graph:
+    """Stream the records into a compact dependency graph.
+
+    The corpus is gigabytes of JSON across ~1,300 records, so holding every
+    parsed object at once is what drove peak RSS into the gigabytes. Each
+    record is parsed, folded into the census and edge accumulators, and dropped
+    before the next is opened; only compact tuples survive. The one whole-corpus
+    pass that is genuinely required runs first: a ``digest -> record path``
+    index, built by hashing each file without parsing it, so a hash token in one
+    record can be resolved to the record(s) whose bytes it names.
+    """
     try:
         root = root.resolve()
     except OSError as exc:
         raise ToolError(f"cannot resolve root {root}: {exc}") from exc
 
     paths = _discover(root)
-    records, unparseable = _load_records(root, paths)
     node_set = set(paths)
 
     digest_index: dict[str, list[str]] = {}
@@ -588,13 +620,14 @@ def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
         digest = _sha256_file(root / relpath)
         if digest is not None:
             digest_index.setdefault(digest, []).append(relpath)
+    record_digests = set(digest_index)
 
     if digest_census:
-        census = _classify_digest_sites(records, root, set(digest_index))
+        census_acc: _DigestCensus | None = _DigestCensus(root, record_digests)
     else:
         # ``--check-baseline`` compares cycles and dangling edges only; the hash
         # domain census is not consulted there, so it is not computed.
-        census = {}
+        census_acc = None
 
     edges: set[tuple[str, str]] = set()
     edge_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
@@ -602,10 +635,13 @@ def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
     external: set[tuple[str, str]] = set()
     external_fields: dict[tuple[str, str], set[tuple[str, ...]]] = {}
     unmatched: set[str] = set()
+    unparseable: list[str] = []
+    claims_pairs: dict[str, set[tuple[str, str]]] = {}
 
     def note(source: str, target: str, chain: tuple[str, ...]) -> None:
         edges.add((source, target))
-        edge_fields.setdefault((source, target), set()).add(chain)
+        if keep_fields:
+            edge_fields.setdefault((source, target), set()).add(chain)
 
     # The same reference string recurs across many records; the working tree is
     # fixed for the duration of a run, so one ``is_file`` test per distinct
@@ -618,9 +654,18 @@ def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
         return file_exists[reference]
 
     for source in paths:
-        record = records[source]
-        if record is None:
+        try:
+            with open(root / source, "rb") as handle:
+                record = json.load(handle)
+        except (OSError, ValueError):
+            unparseable.append(source)
             continue
+
+        if census_acc is not None:
+            census_acc.feed(record)
+        if collect_claims:
+            claims_pairs[source] = _embedded_digest_pairs(record, root)
+
         for chain, value, _parent in _iter_string_values(record):
             for token in HEX64.findall(value):
                 token = token.lower()
@@ -648,7 +693,16 @@ def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
                 # real, so report it as external rather than as an edge to
                 # nothing.
                 external.add((source, reference))
-                external_fields.setdefault((source, reference), set()).add(chain)
+                if keep_fields:
+                    external_fields.setdefault(
+                        (source, reference), set()
+                    ).add(chain)
+
+        # Release the parsed record before opening the next one. This is the
+        # whole point of the streaming build.
+        del record
+
+    census = census_acc.result() if census_acc is not None else {}
 
     return Graph(
         nodes=sorted(paths),
@@ -657,7 +711,7 @@ def build_graph(root: Path, *, digest_census: bool = True) -> Graph:
         unparseable=sorted(unparseable),
         digest_unmatched=len(unmatched),
         digest_census=census,
-        records=records,
+        claims_pairs=claims_pairs,
         edge_fields=edge_fields,
         external=external,
         external_fields=external_fields,
@@ -761,21 +815,8 @@ def claims_at_head(root: Path, graph: Graph) -> dict[str, Any]:
     unresolvable_files = 0
     without_digests = 0
 
-    for source, record in sorted(graph.records.items()):
-        if record is None:
-            continue
-        pairs: set[tuple[str, str]] = set()
-        for node in _iter_dicts(record):
-            path = node.get("path")
-            recorded = node.get("sha256")
-            if not (isinstance(path, str) and isinstance(recorded, str)):
-                continue
-            if not HEX64.fullmatch(recorded.strip()):
-                continue
-            reference = _normalise_path(path, root)
-            if reference is None or os.path.isabs(reference):
-                continue
-            pairs.add((reference, recorded.lower()))
+    for source in sorted(graph.claims_pairs):
+        pairs = graph.claims_pairs[source]
         if not pairs:
             without_digests += 1
             continue
@@ -1156,7 +1197,7 @@ def check_baseline(root: Path, baseline_path: Path) -> int:
     2 cannot run (unreadable root or baseline).
     """
     try:
-        graph = build_graph(root, digest_census=False)
+        graph = build_graph(root, digest_census=False, keep_fields=False)
     except ToolError as exc:
         print(f"evidence-graph: cannot run: {exc}", file=sys.stderr)
         return 2
@@ -1592,7 +1633,7 @@ def main(argv: list[str]) -> int:
 
     try:
         root = root.resolve()
-        graph = build_graph(root)
+        graph = build_graph(root, collect_claims=args.claims_at_head)
     except ToolError as exc:
         print(f"evidence-graph: cannot run: {exc}", file=sys.stderr)
         return 2

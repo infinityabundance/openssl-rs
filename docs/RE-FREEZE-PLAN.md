@@ -1239,3 +1239,34 @@ Peak RSS did **not** drop: 4.09-4.15 GB before, 4.08-4.11 GB after (ratios
 1.00-1.02x). The resident set is dominated by holding every parsed evidence
 record plus the edge metadata until the report is emitted, not by the removed
 census or the repeated `stat` calls; that peak is a separate item.
+
+### Memory: streaming build, 2026-12-06 (HEAD `b73730aca`)
+
+The "separate item" above is now done, and the prior RSS conclusion is kept as
+history: it was true of that candidate. `evidence_graph.py` no longer holds the
+parsed corpus. `build_graph` reads one record, folds it into a `_DigestCensus`
+accumulator and the edge accumulators, and drops it before opening the next;
+only compact tuples survive. `Graph.records` (the whole parsed corpus) is gone,
+replaced by `claims_pairs` — per-record `(path, sha256)` tuples, collected only
+when `--claims-at-head` asks for them. `--check-baseline` also passes
+`keep_fields=False`, because that path reads only cycles and dangling edges.
+The one whole-corpus pass that remains is the genuinely required
+`digest -> record path` index, built by hashing each file without parsing it.
+
+Nothing that was retained before is needed once a record has been walked: the
+parsed object was used only by the census and `claims_at_head`, both of which
+now consume the record in the same streaming pass.
+
+| command | before | after | ratio |
+|---|---|---|---|
+| `evidence_graph.py --check-baseline` | 37.52 s / 4108 MB | 34.34 s / 199 MB | 1.09x faster / 20.6x less RSS |
+| `evidence_graph.py --json` (report) | 49.39 s / 4113 MB | 47.72 s / 251 MB | 1.03x faster / 16.4x less RSS |
+| `docs_consistency.py` | not re-measured before (its `--check-baseline` child peaked at 4.11 GB) | 39.20 s / 199 MB | peak tracks the child |
+
+Outputs are unchanged: `--check-baseline` stdout is byte-identical; the
+`--json` report is byte-identical under `PYTHONHASHSEED=0` (both with and
+without `--claims-at-head`); the only stdout difference is the echoed `--json`
+output path. Controls still fire: `--check-baseline` exit 0 with 6
+accepted-known cycles and 38 dangling; `--baseline-control`, `--domain-control`
+and `--negative-control` all PASS. `docs_consistency.py` exits 0. Nothing was
+compiled; no build or court was started.
