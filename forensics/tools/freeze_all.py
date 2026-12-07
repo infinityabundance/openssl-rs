@@ -151,6 +151,12 @@ class Generator:
     #: pinned-identity pre-flight; generators without one keep the run-wide
     #: identity.  It is a statement about the record, not a rebase authority.
     observed_at: str | None = None
+    #: The static pin a converted producer no longer hardcodes.  When set it is
+    #: the identity the pre-flight compares ``observed_at`` against, and the
+    #: producer's legacy ``BASE_COMMIT`` (if any) is historical provenance (for
+    #: example the base the ``before`` counts were observed at), not the record
+    #: identity.  Used where ``--source-commit`` makes the identity an input.
+    declared_pin: str | None = None
 
 
 def _g(
@@ -166,9 +172,11 @@ def _g(
     pin_source: str | None = None,
     copy_aliases: tuple[str, ...] = (),
     observed_at: str | None = None,
+    declared_pin: str | None = None,
 ) -> Generator:
     return Generator(gen_id, record, requires, classification, write, verify,
-                     decision, note, pin_source, copy_aliases, observed_at)
+                     decision, note, pin_source, copy_aliases, observed_at,
+                     declared_pin)
 
 
 # The declared order.  ``requires`` is checked by ``_check_order`` so the
@@ -178,10 +186,14 @@ def _g(
 # that consumes another generator's record must be written after it.
 #
 # ``observed_at`` states, per generator, the historical identity the record
-# describes.  It mirrors the ``BASE_COMMIT`` the producer pins and is checked
-# against that pin by the pre-flight: the driver does not infer an identity
-# from the run commit.  A generator with no pinned identity (UNSAFE, TRACE, A5,
-# A22, A26, CBOM, RENDER) declares none and is withheld from a write pass.
+# describes.  For a producer that still hardcodes its identity it mirrors the
+# ``BASE_COMMIT`` the producer pins and is checked against that pin by the
+# pre-flight.  A producer converted to take ``--source-commit`` no longer
+# hardcodes the record identity; its pin is stated explicitly as
+# ``declared_pin`` and the legacy ``BASE_COMMIT`` (if retained) is historical
+# provenance.  The driver does not infer an identity from the run commit.  A
+# generator with no pinned identity (UNSAFE, TRACE, A5, A22, A26, CBOM, RENDER)
+# declares none and is withheld from a write pass.
 GENERATORS: tuple[Generator, ...] = (
     # SAFETY-SITES is upstream of A5, FRC and TRACE, so it is first.
     _g(
@@ -249,20 +261,24 @@ GENERATORS: tuple[Generator, ...] = (
     _g(
         "A19",
         "evidence/a19",
-        ("{python}", "evidence/a19/build_evidence.py", "--out", "evidence/a19"),
+        ("{python}", "evidence/a19/build_evidence.py", "--out", "evidence/a19",
+         "--source-commit", "{commit}"),
         None,
         requires=("TRACE",),
         note="corrections; PROPAGATION consumes TRACEABILITY; no --check mode",
         observed_at="f45cacbd2ccd3b7804e16cdbc804c2cb9b373060",
+        declared_pin="f45cacbd2ccd3b7804e16cdbc804c2cb9b373060",
     ),
     _g(
         "A20",
         "evidence/a20",
-        ("{python}", "evidence/a20/build_evidence.py", "--out", "evidence/a20"),
+        ("{python}", "evidence/a20/build_evidence.py", "--out", "evidence/a20",
+         "--source-commit", "{commit}"),
         None,
         requires=("A5", "A15", "A17", "A19"),
         note="policy decision over the A5/A15/A17/A19 records; no --check mode",
         observed_at="a1c3fa61b4c225ea002e321e0ab50937253101e0",
+        declared_pin="a1c3fa61b4c225ea002e321e0ab50937253101e0",
     ),
     _g(
         "B4",
@@ -293,10 +309,13 @@ GENERATORS: tuple[Generator, ...] = (
     _g(
         "B8",
         "evidence/b8",
-        ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8"),
-        ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8", "--check"),
+        ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8",
+         "--source-commit", "{commit}"),
+        ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8",
+         "--source-commit", "{commit}", "--check"),
         note="continuous enforcement",
-        observed_at="2ed2cd79f",
+        observed_at="81ca3efdd",
+        declared_pin="81ca3efdd",
     ),
     _g(
         "FRC",
@@ -485,6 +504,8 @@ def _record_pins(record: str) -> list[str]:
 
 
 def _discover_pin(generator: Generator) -> tuple[str | None, str]:
+    if generator.declared_pin:
+        return generator.declared_pin, "declared in freeze_all"
     script = _pin_script(generator)
     if script is not None:
         values = _constant_pins(REPO_ROOT / script)

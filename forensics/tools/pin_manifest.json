@@ -112,15 +112,15 @@
     },
     {
       "generator": "B8",
-      "declared": "2ed2cd79f",
-      "full": "2ed2cd79f3d87517cf457f55972dc2fa779f10ee",
+      "declared": "81ca3efdd",
+      "full": "81ca3efdd4a748f8e7ba829f14f1cc62302b5545",
       "producer": "evidence/b8/build_evidence.py",
       "record": "evidence/b8",
-      "producerPresent": false,
-      "recordPresent": false,
+      "producerPresent": true,
+      "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; ancestor of HEAD, but a pre-work marker commit: producer and record absent there",
-      "reproduction": "NOT_RUN: producer evidence/b8/build_evidence.py is absent at 2ed2cd79f (documented pre-work-marker case)"
+      "provenance": "resolved in the clone; HEAD; producer and record present at the pin. The executed producer is the flag-aware 81ca3efdd revision (it accepts --source-commit); the records were committed by 81ca3efdd, while the older ca0dae55e tree holds the pre-conversion producer, so 81ca3efdd is the source identity that contains the executed producer.",
+      "reproduction": "measured in forensics/B8-REOBSERVATION-RECEIPT.md (deterministic); the before counts remain observed at 2ed2cd79f and are not re-stamped"
     },
     {
       "generator": "A13",

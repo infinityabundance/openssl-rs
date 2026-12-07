@@ -23,7 +23,11 @@ are byte-identical; the producer reads the real records for their digests and
 citations and never rewrites another item's evidence.
 
 Usage:
-    python3 evidence/a19/build_evidence.py [--out DIR]
+    python3 evidence/a19/build_evidence.py --source-commit COMMIT [--out DIR]
+
+``--source-commit`` is the identity the records describe.  When it is absent the
+identity the committed ``CONTROLS.json`` already declares is used; a missing or
+invalid record is a refusal, never a fallback to a hardcoded base.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -32,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -44,8 +49,9 @@ sys.path.insert(0, str(TOOLS))
 import corrections as cr  # noqa: E402
 import dsse  # noqa: E402
 
-BASE_COMMIT = "f45cacbd2ccd3b7804e16cdbc804c2cb9b373060"
-BASE_COMMIT_SHORT = "f45cacbd2"
+#: An identity is a 7-40 character hex commit; a non-commit is refused before
+#: any record is written.
+_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 ITEM = "A19"
 AS_OF = "2026-11-24"
 
@@ -55,12 +61,39 @@ T2 = "2026-11-24T00:00:00Z"
 
 P_CAMPAIGN = "P-CAMPAIGN"
 
-CANDIDATE = {
-    "baseCommit": BASE_COMMIT,
-    "baseCommitShort": BASE_COMMIT_SHORT,
-    "branch": "staging",
-    "recordedAt": AS_OF,
-}
+def candidate_record(source_commit: str) -> dict[str, Any]:
+    """The ``candidate`` block every A19 record carries, for one identity."""
+    return {
+        "baseCommit": source_commit,
+        "baseCommitShort": source_commit[:9],
+        "branch": "staging",
+        "recordedAt": AS_OF,
+    }
+
+
+def _declared_identity(record: Path) -> str:
+    """The commit the committed record declares; never a hardcoded base.
+
+    Used only when ``--source-commit`` is absent.  A missing explicit identity
+    is taken from the record under observation; a record that is absent,
+    unreadable or declares no valid commit is a refusal, not a fallback.
+    """
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise SystemExit(
+            f"a19: no --source-commit was given and {record} declares no readable "
+            f"identity: {error}"
+        )
+    candidate = document.get("candidate") if isinstance(document, dict) else None
+    identity = candidate.get("baseCommit") if isinstance(candidate, dict) else None
+    if not isinstance(identity, str) or not _COMMIT_RE.match(identity):
+        raise SystemExit(
+            f"a19: no --source-commit was given and {record} declares no valid "
+            "candidate.baseCommit; refusing rather than defaulting to a "
+            "hardcoded base"
+        )
+    return identity
 
 
 def write_json(path: Path, document: Mapping[str, Any]) -> None:
@@ -791,27 +824,28 @@ INPUTS = [
 ]
 
 
-def source_identity() -> dict[str, Any]:
+def source_identity(source_commit: str) -> dict[str, Any]:
     inputs = []
     for rel in INPUTS:
         path = REPO_ROOT / rel
         if path.is_file():
             inputs.append({"path": rel, "sha256": cr.sha256_file(path)})
+    candidate = candidate_record(source_commit)
     return {
         "item": ITEM,
         "asOf": AS_OF,
-        "baseCommit": BASE_COMMIT,
-        "baseCommitShort": BASE_COMMIT_SHORT,
+        "baseCommit": candidate["baseCommit"],
+        "baseCommitShort": candidate["baseCommitShort"],
         "branch": "staging",
         "tool": cr.tool_identity(),
         "inputs": inputs,
     }
 
 
-def build_real_log() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def build_real_log(source_commit: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     specs = real_specs()
     log = cr.new_log(
-        source_identity=source_identity(),
+        source_identity=source_identity(source_commit),
         authentication={
             "status": "SELF_ISSUED",
             "authenticated": False,
@@ -873,7 +907,7 @@ def build_real_log() -> tuple[dict[str, Any], list[dict[str, Any]]]:
 # ---------------------------------------------------------------------------
 
 
-def build_propagation(log: Mapping[str, Any]) -> dict[str, Any]:
+def build_propagation(log: Mapping[str, Any], source_commit: str) -> dict[str, Any]:
     dependents = cr.derive_dependents(log, REPO_ROOT)
     report = cr.propagate_report(log, dependents)
     by_digest: dict[str, list[dict[str, Any]]] = {}
@@ -913,8 +947,8 @@ def build_propagation(log: Mapping[str, Any]) -> dict[str, Any]:
     document: dict[str, Any] = {
         "schema": cr.PROPAGATION_SCHEMA,
         "model": cr.MODEL_ID,
-        "candidate": CANDIDATE,
-        "sourceIdentity": {"baseCommit": BASE_COMMIT, "item": ITEM},
+        "candidate": candidate_record(source_commit),
+        "sourceIdentity": {"baseCommit": source_commit, "item": ITEM},
         "method": {
             "supersededDigest": (
                 "a correct/retract supersedes its oldValue.digest (the exact "
@@ -978,7 +1012,7 @@ def build_propagation(log: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def build_status(
-    log: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]
+    log: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], source_commit: str
 ) -> dict[str, Any]:
     subjects: list[dict[str, Any]] = []
     for row in rows:
@@ -1028,7 +1062,7 @@ def build_status(
     return {
         "schema": cr.STATUS_SCHEMA,
         "model": cr.MODEL_ID,
-        "candidate": CANDIDATE,
+        "candidate": candidate_record(source_commit),
         "subjects": subjects,
         "summary": {
             "subjects": len(subjects),
@@ -1149,7 +1183,7 @@ def _observed(fn: Callable[[], Any]) -> dict[str, Any]:
     return {"code": cr.CODE_OK}
 
 
-def build_controls() -> dict[str, Any]:
+def build_controls(source_commit: str) -> dict[str, Any]:
     controls: list[dict[str, Any]] = []
     positive: list[dict[str, Any]] = []
 
@@ -1440,7 +1474,7 @@ def build_controls() -> dict[str, Any]:
     return {
         "schema": cr.CONTROLS_SCHEMA,
         "model": cr.MODEL_ID,
-        "candidate": CANDIDATE,
+        "candidate": candidate_record(source_commit),
         "controls": controls,
         "positive": positive,
         "coverage": {
@@ -1462,15 +1496,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Deterministic producer of the A19 correction records.",
     )
     parser.add_argument("--out", type=Path, default=EVIDENCE)
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help=(
+            "the commit the records describe; default: the candidate.baseCommit "
+            "the committed evidence/a19/CONTROLS.json already declares"
+        ),
+    )
     arguments = parser.parse_args(argv)
+    source_commit = arguments.source_commit
+    if source_commit is None:
+        source_commit = _declared_identity(EVIDENCE / "CONTROLS.json")
+    elif not _COMMIT_RE.match(source_commit):
+        parser.error("--source-commit must be a 7-40 character hex commit")
     output = arguments.out
     output.mkdir(parents=True, exist_ok=True)
 
-    log, rows = build_real_log()
+    log, rows = build_real_log(source_commit)
     cr.verify_log(log)
-    propagation = build_propagation(log)
-    status = build_status(log, rows)
-    controls = build_controls()
+    propagation = build_propagation(log, source_commit)
+    status = build_status(log, rows, source_commit)
+    controls = build_controls(source_commit)
 
     write_json(output / "EVENTS.json", log)
     write_json(output / "PROPAGATION.json", propagation)
@@ -1492,7 +1539,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"spurious={propagation['summary']['spurious']} "
         f"controls={controls['coverage']['controls']} "
         f"codes={controls['coverage']['refusalCodes']} "
-        f"commit={BASE_COMMIT_SHORT}"
+        f"commit={source_commit[:9]}"
     )
     return 0
 
