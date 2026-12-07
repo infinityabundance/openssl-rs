@@ -442,6 +442,22 @@ LINKS: dict[str, tuple[str, ...]] = {
     "EncoderCleanupFn": ("OSSL_ENCODER_CLEANUP",),
     "DecoderConstructFn": ("OSSL_DECODER_CONSTRUCT",),
     "DecoderCleanupFn": ("OSSL_DECODER_CLEANUP",),
+    # `crypto_abi.rs` restates the exported ABI's public `crypto.h` callbacks under short local
+    # names (`ExNewFn` for `CRYPTO_EX_new`, `MemMallocFn` for `CRYPTO_malloc_fn`, ...). The names
+    # carry no `CRYPTO_` prefix and do not end in a form the convention rule can match, so the
+    # authority typedef has to be recorded here. The allocator shapes are spelled in both the
+    # public `crypto.h` and the provider's `OSSL_FUNC_CRYPTO_*` dispatch header; the two agree on
+    # the signature and both are checked, exactly as a convention link to the shared squashed key
+    # would check them.
+    "ExNewFn": ("CRYPTO_EX_new",),
+    "ExDupFn": ("CRYPTO_EX_dup",),
+    "MemMallocFn": ("CRYPTO_malloc_fn", "OSSL_FUNC_CRYPTO_malloc_fn"),
+    "MemReallocFn": ("CRYPTO_realloc_fn", "OSSL_FUNC_CRYPTO_realloc_fn"),
+    "MemFreeFn": ("CRYPTO_free_fn", "OSSL_FUNC_CRYPTO_free_fn"),
+    # `store.h`'s libcrypto-side post-process callback. Its `OSSL_STORE_` prefix is not the
+    # `OSSL_FUNC_` prefix `authority_key` strips, so the convention rule cannot reach it even
+    # though the crate spells the typedef out in the alias's doc comment.
+    "StorePostProcessInfoFn": ("OSSL_STORE_post_process_info_fn",),
 }
 
 # Phase 13's legacy cipher statics and TXT_DB codec declare function-pointer typedefs local to
