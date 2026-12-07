@@ -230,6 +230,46 @@ class RecordIdentity(unittest.TestCase):
             self.assertEqual(result.classification, "DRIFTED")
             self.assertEqual(result.changed_inputs, ["data.txt"])
 
+    def test_sibling_lineage_observation_is_not_inconsistent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            base = _commit(root, "base")
+            _git(root, "checkout", "-q", "-b", "sibling")
+            (root / "sibling-only.txt").write_bytes(b"sibling\n")
+            sibling = _commit(root, "sibling observation")
+            # Return to the base, detached: `sibling` is now a non-ancestor.
+            _git(root, "checkout", "-q", base)
+            _write(root, "other-lineage.json", {
+                "observed_at": sibling,
+                "input_digests": {"data.txt": GOOD},
+            })
+            _commit(root, "record an observation on the sibling line")
+
+            result = _classify(root, "other-lineage.json")
+            self.assertEqual(result.classification, "OBSERVED_ON_OTHER_LINEAGE")
+            self.assertEqual(result.observed_commit, sibling)
+            self.assertNotIn("INCONSISTENT", result.reasons)
+
+    def test_sibling_lineage_with_wrong_input_is_still_inconsistent(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            base = _commit(root, "base")
+            _git(root, "checkout", "-q", "-b", "sibling")
+            (root / "sibling-only.txt").write_bytes(b"sibling\n")
+            sibling = _commit(root, "sibling observation")
+            _git(root, "checkout", "-q", base)
+            _write(root, "other-lineage-bad.json", {
+                "observed_at": sibling,
+                "input_digests": {"data.txt": WRONG},
+            })
+            _commit(root, "record a contradictory observation")
+
+            result = _classify(root, "other-lineage-bad.json")
+            self.assertEqual(result.classification, "INCONSISTENT")
+            self.assertTrue(result.differing_inputs)
+
     def test_freshness_query_is_read_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

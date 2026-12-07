@@ -5,6 +5,36 @@ reported by `forensics/tools/evidence_currency.py --freshness` at source
 `6c66151e5` (`staging`, tree clean). **No evidence record was modified, added,
 re-stamped or superseded by this analysis.**
 
+## Correction (2026-12-07): lineage is now separated from inconsistency
+
+`evidence_currency.py --freshness` no longer treats a non-ancestor
+`observed_at` as `INCONSISTENT`. It adds a distinct class
+**`OBSERVED_ON_OTHER_LINEAGE`**: `observed_at` resolves to a real commit that is
+neither `HEAD` nor an ancestor of it, `record_identity.validate` reports no
+reasons, no recorded input contradicts the observation
+(`digest-mismatch-at-observed` / `absent-at-observed`), and the observation is
+not wholly unattested (it records no input, or at least one recorded input
+resolves and matches at `observed_at`). Ancestry of `HEAD` is not part of an
+observation's validity under Option D.
+
+`INCONSISTENT` is now reserved for an unresolvable `observed_at`, a digest
+mismatch or absent input at `observed_at`, every declared input being
+unverifiable there, or a `record_identity.validate` failure. Non-ancestry alone
+is never an inconsistency.
+
+Re-run read-only at `b233925e5` (1255 records scanned; no record edited): the 52
+`INCONSISTENT` records separate as **`INCONSISTENT 30`** (17
+`absent-at-observed`, 12 `digest-mismatch-at-observed`, 1
+`inputs-unverifiable-at-observed`: `evidence/b6/ARCHIVE.json`) and
+**`OBSERVED_ON_OTHER_LINEAGE 22`**. The 22 are exactly the records §1 below
+bucket as `history-divergence`; the single `alias-path` record remains
+`INCONSISTENT` because none of its inputs resolves. Counts overall:
+`CURRENT 0 / DRIFTED 22 / OBSERVED_ON_OTHER_LINEAGE 22 / NO_OBSERVATION 1181 /
+INCONSISTENT 30`.
+
+The historical classification below is unchanged and remains the record of what
+was believed under the former single-`INCONSISTENT` vocabulary.
+
 ## 0. Admission and reproduction
 
 - Host admission: `free -g` → `available = 33` GiB (≥ 8, so Python tooling was

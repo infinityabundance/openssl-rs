@@ -56,8 +56,11 @@ Freshness query (read-only)
 ``--freshness`` answers a different question: *is this observation current at
 HEAD?*  It consumes ``forensics/tools/record_identity.py`` and classifies each
 record as ``CURRENT`` (observed at HEAD and recorded inputs match), ``DRIFTED``
-(observed at an older commit; the changed inputs are reported), ``NO_OBSERVATION``
-(no ``observed_at``; never rendered as current) or ``INCONSISTENT`` (the declared
+(observed at an older ancestor commit; the changed inputs are reported),
+``OBSERVED_ON_OTHER_LINEAGE`` (observed at a real commit that is not an ancestor
+of HEAD, with every resolvable input matching there: a valid observation of
+another candidate, not an inconsistency), ``NO_OBSERVATION`` (no
+``observed_at``; never rendered as current) or ``INCONSISTENT`` (the declared
 identity does not describe the hashed bytes).  It writes nothing, re-pins no
 record and regenerates nothing; ``--freshness`` refuses ``--receipt``.
 
@@ -133,6 +136,7 @@ SCOPE = "evidence/**/*.json"
 FRESHNESS_CLASSES: tuple[str, ...] = (
     "CURRENT",
     "DRIFTED",
+    "OBSERVED_ON_OTHER_LINEAGE",
     "NO_OBSERVATION",
     "INCONSISTENT",
 )
@@ -826,16 +830,28 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
         ``observed_at`` is an ancestor of ``HEAD`` (older), the recorded inputs
         still match at ``observed_at``, and ``changed_inputs`` names the inputs
         whose content has since changed.
+    ``OBSERVED_ON_OTHER_LINEAGE``
+        ``observed_at`` resolves to a real commit that is neither ``HEAD`` nor an
+        ancestor of it (a sibling or abandoned lineage, typically after a
+        history rewrite).  Every recorded input that resolves at ``observed_at``
+        matches there -- no ``digest-mismatch-at-observed`` and no
+        ``absent-at-observed`` -- and the observation is not wholly unattested:
+        either it records no input, or at least one recorded input resolves and
+        matches.  Ancestry of ``HEAD`` is not part of an observation's validity,
+        so this is a valid observation of another candidate, not an
+        inconsistency.
     ``NO_OBSERVATION``
         No ``observed_at`` (no commit declaration), or a record that declares
         only ``generated_at``.  Never rendered as current.
     ``INCONSISTENT``
-        The declared identity does not describe the hashed bytes: the
-        observation commit is unresolvable, a recorded digest does not match at
-        ``observed_at``, a recorded input was absent there, the observation is
-        not an ancestor of ``HEAD``, or the record fails ``record_identity``
-        validation (a ``generated_at`` substitution, a self/forward
-        ``supersedes``, or a conflicting input digest).
+        The declared identity does not describe the hashed bytes, or nothing
+        can establish it: the observation commit is unresolvable, a recorded
+        digest does not match at ``observed_at``, a recorded input was absent
+        there, every declared input is unverifiable at ``observed_at``, or the
+        record fails ``record_identity`` validation (a ``generated_at``
+        substitution, a self/forward ``supersedes``, or a conflicting input
+        digest).  Non-ancestry alone is never an inconsistency; that is
+        ``OBSERVED_ON_OTHER_LINEAGE``.
     """
     repo = Repo(root)
     record_paths = _discover_records(root)
@@ -988,9 +1004,19 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
             classification = "CURRENT"
         elif is_ancestor(resolved, head):
             classification = "DRIFTED"
+        elif recorded == 0 or checked > 0:
+            # The observation commit is real but sits on a lineage that is not
+            # an ancestor of HEAD.  No recorded input contradicts it
+            # (``differing`` is empty) and at least one was verified there (or
+            # none is recorded), so lineage is the only divergence: this is a
+            # valid observation of another candidate, not an inconsistency.
+            classification = "OBSERVED_ON_OTHER_LINEAGE"
         else:
+            # Every declared input is absent/unverifiable at ``observed_at``:
+            # nothing establishes that the recorded measurement matches the
+            # observation, so it is not established as lineage-only.
             classification = "INCONSISTENT"
-            reasons.append("observed-at-not-ancestor-of-head")
+            reasons.append("inputs-unverifiable-at-observed")
 
         results.append(
             FreshnessResult(
