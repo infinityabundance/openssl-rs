@@ -95,6 +95,12 @@ class Generator:
     decision: str | None = None
     note: str = ""
     pin_source: str | None = None
+    #: Repository-relative prefixes under ``record`` whose files are byte-identical
+    #: payload copies of *another* generator's records.  They are the artefact under
+    #: test, not output this generator derives, so ownership checks must not
+    #: attribute them to it: doing so invents a digest edge from an upstream record
+    #: to its own copy.
+    copy_aliases: tuple[str, ...] = ()
 
 
 def _g(
@@ -108,8 +114,10 @@ def _g(
     decision: str | None = None,
     note: str = "",
     pin_source: str | None = None,
+    copy_aliases: tuple[str, ...] = (),
 ) -> Generator:
-    return Generator(gen_id, record, requires, classification, write, verify, decision, note, pin_source)
+    return Generator(gen_id, record, requires, classification, write, verify,
+                     decision, note, pin_source, copy_aliases)
 
 
 # The declared order.  ``requires`` is checked by ``_check_order`` so the
@@ -202,6 +210,7 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A5", "A9", "A17"),
         note=("publication bundle over A5/A9/A17; bundle members are payload "
               "copies, not independent records"),
+        copy_aliases=("evidence/b4/BUNDLE/",),
     ),
     _g(
         "A22",

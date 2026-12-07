@@ -225,6 +225,96 @@ class ConsumerCascade(unittest.TestCase):
                 findings = ic._order_findings(root, graph)
         self.assertEqual(findings, [])
 
+    @staticmethod
+    def _single_edge_graph(consumer: str, producer: str) -> eg.Graph:
+        return eg.Graph(
+            nodes=[consumer, producer],
+            edges={(consumer, producer)},
+            dangling=set(),
+            unparseable=[],
+            content_digest_unmatched=0,
+            digest_census={},
+            claims_pairs={},
+            edge_fields={(consumer, producer): {("inputs",)}},
+            external=set(),
+            external_fields={},
+        )
+
+    @staticmethod
+    def _touch(root: Path, *relative: str) -> None:
+        for path in relative:
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("{}", encoding="utf-8")
+
+    def test_bundle_copy_edge_is_not_an_order_violation(self) -> None:
+        # B4 is last in the order.  A file under evidence/b4/BUNDLE is a
+        # byte-identical copy of another generator's record, not B4's output,
+        # so a consumer of the copy is not a consumer of B4.  Attributing the
+        # copy to B4 would invent an edge whose producer runs last.
+        consumer = "evidence/a/r.json"
+        copy = "evidence/b4/BUNDLE/members/a5-admission.json"
+        graph = self._single_edge_graph(consumer, copy)
+        aligned = (
+            fa.Generator("A", "evidence/a", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("B4", "evidence/b4", (), fa.MECHANICAL, ("x",),
+                         copy_aliases=("evidence/b4/BUNDLE/",)),
+        )
+        # Control: the same edge with the alias undeclared is a violation, so
+        # the fixture is sharp and the declaration is what silences it.
+        unaligned = (
+            fa.Generator("A", "evidence/a", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("B4", "evidence/b4", (), fa.MECHANICAL, ("x",)),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._touch(root, consumer, copy)
+            with mock.patch.object(fa, "GENERATORS", aligned):
+                aligned_findings = ic._order_findings(root, graph)
+            with mock.patch.object(fa, "GENERATORS", unaligned):
+                unaligned_findings = ic._order_findings(root, graph)
+        self.assertEqual(aligned_findings, [])
+        self.assertEqual(len(unaligned_findings), 1)
+        self.assertEqual(unaligned_findings[0]["producer_generator"], "B4")
+
+    def test_real_consumer_before_producer_still_violates(self) -> None:
+        # The bundle exclusion is scoped: a genuine consumer-before-producer
+        # edge between two ordinary records must still be reported.
+        generators = (
+            fa.Generator("A", "evidence/a", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("B", "evidence/b", (), fa.MECHANICAL, ("x",)),
+        )
+        consumer = "evidence/a/r.json"
+        producer = "evidence/b/s.json"
+        graph = self._single_edge_graph(consumer, producer)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._touch(root, consumer, producer)
+            with mock.patch.object(fa, "GENERATORS", generators):
+                findings = ic._order_findings(root, graph)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["consumer_generator"], "A")
+        self.assertEqual(findings[0]["producer_generator"], "B")
+
+    def test_non_bundle_b4_record_is_still_owned(self) -> None:
+        # The alias exclusion removes only evidence/b4/BUNDLE/**; B4's own
+        # top-level records remain owned, so an edge into one is still judged.
+        generators = (
+            fa.Generator("A", "evidence/a", (), fa.MECHANICAL, ("x",)),
+            fa.Generator("B4", "evidence/b4", (), fa.MECHANICAL, ("x",),
+                         copy_aliases=("evidence/b4/BUNDLE/",)),
+        )
+        consumer = "evidence/a/r.json"
+        producer = "evidence/b4/VERIFICATION.json"
+        graph = self._single_edge_graph(consumer, producer)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._touch(root, consumer, producer)
+            with mock.patch.object(fa, "GENERATORS", generators):
+                findings = ic._order_findings(root, graph)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["producer_generator"], "B4")
+
 
 class ReceiptOvershoot(unittest.TestCase):
     def test_wrong_declared_digest_fails_correct_passes(self) -> None:

@@ -281,10 +281,19 @@ def _order_findings(root: Path, graph) -> list[dict]:
         if not record.startswith(EVIDENCE_DIR + "/"):
             continue
         record_path = root / record
+        # A copy-alias subtree under this record holds byte-identical payload
+        # copies of other generators' records; it is the artefact under test,
+        # not output this generator derives.  Attributing it here would make the
+        # copying generator look like a producer of the upstream record.
+        copy_aliases = tuple(generator.copy_aliases)
         if record_path.is_dir():
             for sub in record_path.rglob("*.json"):
-                if sub.is_file():
-                    owner[sub.relative_to(root).as_posix()] = generator.id
+                if not sub.is_file():
+                    continue
+                relative = sub.relative_to(root).as_posix()
+                if any(relative.startswith(prefix) for prefix in copy_aliases):
+                    continue
+                owner[relative] = generator.id
         elif record.endswith(".json") and record_path.is_file():
             owner[record] = generator.id
     # ``UNSAFE``'s ``record`` names the producer, not its output.
