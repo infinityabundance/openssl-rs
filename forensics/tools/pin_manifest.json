@@ -112,15 +112,15 @@
     },
     {
       "generator": "B8",
-      "declared": "81ca3efdd",
-      "full": "81ca3efdd4a748f8e7ba829f14f1cc62302b5545",
+      "declared": "4c5bc67fa",
+      "full": "4c5bc67faef989992c0f0e514bf161523d7bd61b",
       "producer": "evidence/b8/build_evidence.py",
       "record": "evidence/b8",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; HEAD; producer and record present at the pin. The executed producer is the flag-aware 81ca3efdd revision (it accepts --source-commit); the records were committed by 81ca3efdd, while the older ca0dae55e tree holds the pre-conversion producer, so 81ca3efdd is the source identity that contains the executed producer.",
-      "reproduction": "measured in forensics/B8-REOBSERVATION-RECEIPT.md (deterministic); the before counts remain observed at 2ed2cd79f and are not re-stamped"
+      "provenance": "resolved in the clone; HEAD; producer and record present at the pin. The records were re-emitted deterministically at 4c5bc67fa (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 4c5bc67fa, which contains both the executed producer and the re-emitted records.",
+      "reproduction": "re-emitted deterministically at 4c5bc67fa (two identical scratch runs, byte-identical to the written records) in forensics/BOUNDED-REEMISSION-RECEIPT.md; the before counts remain observed at 2ed2cd79f and are not re-stamped"
     },
     {
       "generator": "A13",

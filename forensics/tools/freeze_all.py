@@ -314,8 +314,8 @@ GENERATORS: tuple[Generator, ...] = (
         ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8",
          "--source-commit", "{commit}", "--check"),
         note="continuous enforcement",
-        observed_at="81ca3efdd",
-        declared_pin="81ca3efdd",
+        observed_at="4c5bc67fa",
+        declared_pin="4c5bc67fa",
     ),
     _g(
         "FRC",
