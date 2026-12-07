@@ -18,6 +18,8 @@ from __future__ import annotations
 import contextlib
 import io
 import sys
+import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -43,6 +45,46 @@ def _check(texts, exports, extra=frozenset()):
         iec, "_authority_symbols", lambda: EMPTY_AUTHORITY
     ), mock.patch.object(iec, "INTERNAL_EXPORTS", exports):
         return iec.check_static(extra)
+
+
+def _dyn(name, *, stype="FUNC", bind="GLOBAL", ndx="12",
+         version=iec.INTERNAL_EXPORT_NODE):
+    """A synthetic ``DynSym``; no ELF tooling is invoked."""
+    return types.SimpleNamespace(
+        name=name, defined=ndx != "UND", stype=stype, bind=bind, ndx=ndx,
+        version=version,
+    )
+
+
+def _write_script(root: Path, lib: str, symbols) -> None:
+    body = "\n".join(f"        {sym};" for sym in symbols)
+    (root / f"{lib}.ld").write_text(
+        f"{iec.INTERNAL_EXPORT_NODE} {{\n"
+        "    global:\n"
+        f"{body}\n"
+        "    local: *;\n"
+        "};\n",
+        encoding="utf-8",
+    )
+
+
+def _write_dso(root: Path, lib: str) -> None:
+    dso = root / "install" / "lib" / iec.LIBS[lib]
+    dso.parent.mkdir(parents=True, exist_ok=True)
+    dso.write_bytes(b"")
+
+
+@contextlib.contextmanager
+def _synthetic_phase2(root: Path, exports, symbols=None):
+    """Patch the gate's phase2 paths/exports; ``read_dynsyms`` stays synthetic."""
+    with mock.patch.object(iec, "PHASE2", root), mock.patch.object(
+        iec, "REPO_ROOT", root
+    ), mock.patch.object(iec, "INTERNAL_EXPORTS", exports):
+        if symbols is None:
+            yield
+        else:
+            with mock.patch.object(iec, "read_dynsyms", lambda _p: symbols):
+                yield
 
 
 class InternalExportCheck(unittest.TestCase):
@@ -116,6 +158,111 @@ class InternalExportCheck(unittest.TestCase):
         ):
             findings, _ = iec.check_static()
         self.assertTrue(any("authority symbol" in finding for finding in findings))
+
+    def test_version_script_passes_when_every_declared_symbol_is_emitted(self) -> None:
+        exports = {"libcrypto": {"alpha", "beta"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_script(root, "libcrypto", ["alpha", "beta"])
+            with _synthetic_phase2(root, exports):
+                findings, notes = iec.check_version_scripts()
+        self.assertEqual(findings, [])
+        self.assertEqual(notes, [])
+
+    def test_version_script_missing_symbol_is_a_finding(self) -> None:
+        # A declared internal symbol absent from the emitted node is the defect
+        # this gate exists to catch; it must name the symbol.
+        exports = {"libcrypto": {"alpha", "beta"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_script(root, "libcrypto", ["alpha"])
+            with _synthetic_phase2(root, exports):
+                findings, notes = iec.check_version_scripts()
+        self.assertEqual(notes, [])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("beta", findings[0])
+        self.assertIn("not emitted", findings[0])
+
+    def test_version_script_without_internal_node_is_a_finding(self) -> None:
+        exports = {"libcrypto": {"alpha"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "libcrypto.ld").write_text(
+                "OPENSSL_3.0.0 {\n    global:\n        alpha;\n};\n",
+                encoding="utf-8",
+            )
+            with _synthetic_phase2(root, exports):
+                findings, notes = iec.check_version_scripts()
+        self.assertEqual(notes, [])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("absent", findings[0])
+
+    def test_absent_version_script_is_not_run(self) -> None:
+        exports = {"libcrypto": {"alpha"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            with _synthetic_phase2(Path(tmp), exports):
+                findings, notes = iec.check_version_scripts()
+        self.assertEqual(findings, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("NOT_RUN", notes[0])
+
+    def test_emitted_dso_passes_when_expected_exports_match(self) -> None:
+        exports = {"libcrypto": {"alpha", "beta"}}
+        symbols = [_dyn("alpha"), _dyn("beta")]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports, symbols):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(findings, [])
+        self.assertEqual(notes, [])
+
+    def test_emitted_dso_missing_export_is_a_finding(self) -> None:
+        exports = {"libcrypto": {"alpha", "beta"}}
+        symbols = [_dyn("alpha")]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports, symbols):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(notes, [])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("beta", findings[0])
+        self.assertIn("absent", findings[0])
+
+    def test_emitted_dso_version_node_disagreement_is_a_finding(self) -> None:
+        exports = {"libcrypto": {"alpha"}}
+        symbols = [_dyn("alpha", version="OPENSSL_3.0.0")]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports, symbols):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(notes, [])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("OPENSSL_3.0.0", findings[0])
+        self.assertIn(iec.INTERNAL_EXPORT_NODE, findings[0])
+
+    def test_emitted_dso_wrong_symbol_kind_is_a_finding(self) -> None:
+        exports = {"libcrypto": {"alpha"}}
+        symbols = [_dyn("alpha", stype="OBJECT")]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_dso(root, "libcrypto")
+            with _synthetic_phase2(root, exports, symbols):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(notes, [])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("OBJECT/GLOBAL", findings[0])
+
+    def test_absent_emitted_dso_is_not_run(self) -> None:
+        exports = {"libcrypto": {"alpha"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            with _synthetic_phase2(Path(tmp), exports):
+                findings, notes = iec.check_emitted_dso()
+        self.assertEqual(findings, [])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("NOT_RUN", notes[0])
 
     def test_missing_static_input_is_not_run_exit_two(self) -> None:
         def missing():
