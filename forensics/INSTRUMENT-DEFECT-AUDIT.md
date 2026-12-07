@@ -32,7 +32,7 @@ defective.
 | `ID-PROBE-INCOMPILE` | generated C calls `dlvsym` without `#define _GNU_SOURCE`; compile failure mapped to skip/pass | 3 files contain `dlvsym` without `_GNU_SOURCE`, all word-lists/docstrings (`ms_non_rust_tcb.py:131`, `phase20_courts.py:208,2347,2703`, `unsafe_footprint.py:136`) | **0**. `court_abi_load` emits `#define _GNU_SOURCE` first (`phase2_courts.py:461`) and maps compile failure to `fail` (`:486-488`). `probe_hygiene.py:151` compiles with `-D_GNU_SOURCE` and reports `compile-failed`. |
 | `ID-BASE-MARKER` | a checker compares digests/diff at a record's `baseCommit` with no `base-predates-record` class | 11 files mention `baseCommit`/`base_commit`; `evidence_currency.py` and `callback_enumeration_gate.py` classify | **0**. `callback_enumeration_gate.py` now reports `SOURCE_PREDATES_RECORD` (commit `c88711d7a0fd`; controls `test_record_absent_at_base_is_source_predates_record`, `test_record_present_at_base_with_moved_src_is_source_changed`). |
 | `ID-SPLIT-WITNESS` | symbol dereferenced at a file offset with no `.symtab`/applicability check | 0 offset-dereference witnesses in tools; `split_artifact_check.py` uses `.symtab` | **0 in tools**. `split_artifact_check.py:282,428` fails closed when `.symtab` is absent. The C witness control lives in `forensics/rt-split/` (outside this audit's scope). |
-| `ID-LINK-PERMISSIVE` | `--allow-multiple-definition` (or equivalent) in a link recipe | 5 live sites + 1 counter-tool | **5 live** (see below). |
+| `ID-LINK-PERMISSIVE` | `--allow-multiple-definition` (or equivalent) in a link recipe | 5 live sites + 1 counter-tool | **5 live** (see below). Duplicate-definition detection is now wired post-link in the four libssl link paths (2026-12-06); flag removal remains `OPEN` under `SPLIT-LINK-NO-MULTIPLE-DEFINITION`. |
 | `ID-RECEIPT-OVERSHOOT` | receipt/record written from in-memory intent, then not re-read from the committed tree; no byte compare | 35 receipt-writing files; only FRC/generated-table/PFP producers are byte-compared | **1 candidate** (same `vertical_slice` fixed-identity record; plus any receipt whose values are computed before the transform). No generic control exists. |
 | `ID-CONSUMER-CASCADE` | records embed other records' digests; regeneration ordered but consumers not re-derived/verified | `freeze_all.py` declares order (`:105,269`); `evidence_graph.py` exits 1 on cycle/dangling (`:76-78`) | **0 check**. Document itself says control pending; the corpus is not acyclic. |
 | `ID-HASH-DOMAIN-CONFLATION` | every 64-hex token matched against one evidence index, counted in one aggregate | 1 tool | **1 live** (see below): `evidence_graph.py:637,674,712,956`. |
@@ -57,11 +57,27 @@ defective.
 - `forensics/tools/downstream_build_link.py:4857` — `nbase` recipe; lower risk
   because a third-party downstream recipe, but it is the same class.
 
-What goes wrong: the linker silently chooses one of two definitions. `frc_canonical_build.sh`
-does **not** invoke `split_artifact_check.py`, so no duplicate-definition count is
-taken on the canonical artifact; every downstream measurement inherits a binary
-whose collision was never diagnosed. This is the class the document calls the
-worst kind of defect — a clean-looking build.
+What goes wrong: the linker silently chooses one of two definitions. Before
+2026-12-06 `frc_canonical_build.sh` did **not** invoke `split_artifact_check.py`,
+so no duplicate-definition count was taken on the canonical artifact, and every
+downstream measurement inherited a binary whose collision was never diagnosed.
+This is the class the document calls the worst kind of defect — a clean-looking
+build.
+
+**Status (2026-12-06): detection is now at the point of production.**
+`split_artifact_check.py` exposes `--duplicate-baseline N|recorded` and
+`--assertion ID`, and `forensics/tools/post_link_duplicate_check.sh` invokes it
+on the freshly linked DSO in all four libssl link paths —
+`frc_canonical_build.sh`, `build_phase2_asan.sh`, `build_phase2.sh` and
+`split_build.sh`. A split build requires zero duplicates; a monolithic build
+reports the count and fails only when it grows beyond the recorded baseline
+(5910, taken from `artifacts/phase2`). Inability to run (no `nm`, missing
+artifact) prints `NOT_RUN` and a warning naming what was skipped and aborts the
+build — never a pass. **The permissive flag itself is not removed**: that
+remains `OPEN` under `SPLIT-LINK-NO-MULTIPLE-DEFINITION` (`docs/TODO-LEDGER.md`)
+because removing it requires a relink. The fifth site,
+`downstream_build_link.py:4857`, is an ncrack `make` recipe that does not link
+`libssl.so.3` itself, so the DSO-level check does not apply to it.
 
 How it presents: a **wrong pass** on the link, and any FRC receipt bound to that
 artifact carries the wrong confidence. It does not fail or hang.

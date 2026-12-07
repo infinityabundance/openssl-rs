@@ -200,9 +200,13 @@ rm -f "$LDD_OUT"
 # crypto-implementation, authority-surface and duplicate-definition counts.
 # NOTE: no --identity here, because a rebuild intentionally produces a new
 # digest; IDENTITY.json must be regenerated deliberately afterwards.
+# A split libssl must define none of libcrypto's bodies, so a duplicate is a
+# failure; the tool exits 1 on one and `set -e` aborts. Inability to run is also
+# fail-closed: it prints NOT_RUN naming what was skipped and aborts, never a pass.
 if [ -f "forensics/tools/split_artifact_check.py" ] && [ -f "$LIBCRYPTO" ]; then
 	python3 forensics/tools/split_artifact_check.py \
 		--libssl "$ART" --libcrypto "$LIBCRYPTO"
 else
-	echo "split_artifact_check.py: NOT RUN (tool or pinned libcrypto absent)" >&2
+	echo "split_artifact_check.py: NOT_RUN — WARNING: duplicate-definition (and the other four link properties) NOT verified on $ART: tool or pinned libcrypto absent; not a pass" >&2
+	exit 2
 fi

@@ -48,9 +48,21 @@ Modes
         --libcrypto artifacts/phase2/libcrypto.so.3 --json out.json
     python3 forensics/tools/split_artifact_check.py --scope monolithic   # wire-up
     python3 forensics/tools/split_artifact_check.py \\
+        --scope monolithic --duplicate-baseline recorded   # post-link (monolithic)
+    python3 forensics/tools/split_artifact_check.py \\
         --libssl artifacts/split/libssl.so.3 \\
         --identity artifacts/split/IDENTITY.json
 ```
+
+`--duplicate-baseline N|recorded` makes `no-duplicate-definitions` a
+regression threshold instead of an absolute zero: a monolithic build expects
+duplicates because libssl is linked from the same whole archive as libcrypto, so
+the count is reported and the assertion fails only when it **grows** beyond the
+baseline. `recorded` uses `RECORDED_MONOLITHIC_DUPLICATE_BASELINE` (5910, taken
+from `artifacts/phase2/libssl.so.3` on 2026-12-06). Without the flag the
+assertion keeps the split semantics (zero duplicates) and a duplicate is a
+failure. The flag is refused outside `--scope monolithic`: a split build must
+never silently allow a duplicate.
 
 `--identity PATH` pins the artifact to a JSON manifest (see
 `artifacts/split/IDENTITY.json`).  The manifest's `sha256` is compared with the
@@ -67,8 +79,11 @@ monolithic pair, where `no-crypto-implementation` and
 
 `--scope monolithic` (used by `docs_consistency.py` while the monolithic pair is
 canonical) reports those two split-only properties `NOT_RUN`, never `PASS`; the
-other three are still enforced.  They are enforced again when the split becomes
-the canonical target and the caller switches to the default `--scope split`.
+other three are still enforced.  With `--duplicate-baseline`, the duplicate
+assertion is instead enforced as a growth check and is not reported `NOT_RUN`;
+`no-crypto-implementation` stays `NOT_RUN`.  They are enforced again when the
+split becomes the canonical target and the caller switches to the default
+`--scope split`.
 
 Exit codes: 0 every applicable assertion passes; 1 at least one fails (the
 failing assertion is named); 2 the check cannot run (missing artifact, missing
@@ -145,6 +160,16 @@ ASSERTION_IDS = (
 # reported NOT_RUN, never PASS, and are enforced again once the split is
 # canonical.
 SPLIT_ONLY_ASSERTIONS = ("no-crypto-implementation", "no-duplicate-definitions")
+
+# A monolithic build links libssl from the same whole archive as libcrypto, so
+# every libcrypto export that libssl also defines is a legitimate duplicate.
+# The number below was recorded on 2026-12-06 from
+# `artifacts/phase2/libssl.so.3` paired with `artifacts/phase2/libcrypto.so.3`
+# (`--scope monolithic --duplicate-baseline recorded`). It is a regression
+# threshold, not a target: `--duplicate-baseline` fails only when the count grows
+# beyond it. If a deliberate change alters the archive's symbol set, re-record
+# this value with the run that established it.
+RECORDED_MONOLITHIC_DUPLICATE_BASELINE = 5910
 
 
 class CannotRun(Exception):
@@ -520,7 +545,7 @@ def _result(assertion_id: str, passed: bool, detail: str, **extra) -> dict:
     }
 
 
-def evaluate(data: dict) -> list[dict]:
+def evaluate(data: dict, duplicate_baseline: int | None = None) -> list[dict]:
     results: list[dict] = []
 
     needed = data["needed"]
@@ -587,34 +612,64 @@ def evaluate(data: dict) -> list[dict]:
         )
     )
 
+    duplicate_count = data["duplicate_count"]
+    duplicate_top = data["duplicate_top10"]
+    if duplicate_baseline is None:
+        duplicate_pass = duplicate_count == 0
+        duplicate_detail = (
+            f"{duplicate_count} symbol(s) defined in libssl that libcrypto "
+            f"also exports"
+            + ("; top: " + ", ".join(duplicate_top) if duplicate_top else "")
+        )
+    else:
+        growth = duplicate_count - duplicate_baseline
+        duplicate_pass = growth <= 0
+        if growth > 0:
+            verdict = f"GROWTH +{growth} beyond baseline {duplicate_baseline}"
+        elif growth == 0:
+            verdict = f"at recorded baseline {duplicate_baseline}"
+        else:
+            verdict = f"{-growth} below recorded baseline {duplicate_baseline}"
+        duplicate_detail = (
+            f"{duplicate_count} duplicate definition(s) expected in a monolithic "
+            f"build; {verdict}"
+            + ("; top: " + ", ".join(duplicate_top) if duplicate_top else "")
+        )
     results.append(
         _result(
             "no-duplicate-definitions",
-            data["duplicate_count"] == 0,
-            f"{data['duplicate_count']} symbol(s) defined in libssl that libcrypto "
-            f"also exports"
-            + (
-                "; top: " + ", ".join(data["duplicate_top10"])
-                if data["duplicate_top10"]
-                else ""
-            ),
-            duplicate_count=data["duplicate_count"],
-            duplicate_top10=data["duplicate_top10"],
+            duplicate_pass,
+            duplicate_detail,
+            duplicate_count=duplicate_count,
+            duplicate_top10=duplicate_top,
+            duplicate_baseline=duplicate_baseline,
         )
     )
     return results
 
 
-def _apply_scope(results: list[dict], scope: str) -> None:
+def _apply_scope(
+    results: list[dict], scope: str, duplicate_baseline: int | None = None
+) -> None:
     if scope != "monolithic":
         return
     for result in results:
-        if result["id"] in SPLIT_ONLY_ASSERTIONS:
-            result["status"] = "NOT_RUN"
+        if result["id"] not in SPLIT_ONLY_ASSERTIONS:
+            continue
+        # A baseline turns the duplicate assertion into a growth check, which is
+        # meaningful for a monolithic artifact. `no-crypto-implementation` stays
+        # NOT_RUN: a monolithic libssl is expected to define crypto bodies.
+        if result["id"] == "no-duplicate-definitions" and duplicate_baseline is not None:
             result["detail"] = (
-                "NOT_RUN: split-only property, not asserted against the monolithic "
-                "canonical artifact (--scope monolithic); " + result["detail"]
+                "baseline-checked (monolithic duplicates expected): "
+                + result["detail"]
             )
+            continue
+        result["status"] = "NOT_RUN"
+        result["detail"] = (
+            "NOT_RUN: split-only property, not asserted against the monolithic "
+            "canonical artifact (--scope monolithic); " + result["detail"]
+        )
 
 
 def _print_report(
@@ -657,9 +712,18 @@ def _print_report(
 
 
 def _write_json(path: Path, data: dict, results: list[dict], code: int, scope: str) -> None:
+    duplicate_baseline = next(
+        (
+            result.get("duplicate_baseline")
+            for result in results
+            if result["id"] == "no-duplicate-definitions"
+        ),
+        None,
+    )
     report = {
         "tool": "split_artifact_check",
         "scope": scope,
+        "duplicate_baseline": duplicate_baseline,
         "exit_code": code,
         "assertions": results,
         "artifacts": {
@@ -730,7 +794,43 @@ def main(argv: list[str]) -> int:
         "two split-only properties NOT_RUN because a monolithic pair is expected "
         "to violate them",
     )
+    ap.add_argument(
+        "--duplicate-baseline",
+        default=None,
+        metavar="N|recorded",
+        help="monolithic only: expected duplicate-definition count. 'recorded' "
+        f"uses the recorded baseline ({RECORDED_MONOLITHIC_DUPLICATE_BASELINE}); "
+        "the assertion then fails only when the count grows beyond it. Without "
+        "this flag the assertion requires zero duplicates (split semantics).",
+    )
+    ap.add_argument(
+        "--assertion",
+        action="append",
+        choices=ASSERTION_IDS,
+        default=None,
+        metavar="ID",
+        help="report only this assertion (repeatable); default all five. Post-link "
+        "callers select no-duplicate-definitions so an unrelated environment "
+        "difference cannot mask the duplicate check",
+    )
     args = ap.parse_args(argv)
+
+    duplicate_baseline: int | None = None
+    if args.duplicate_baseline is not None:
+        if args.scope != "monolithic":
+            ap.error(
+                "--duplicate-baseline is a monolithic-build allowance; a split "
+                "build must pass --scope split and require zero duplicates"
+            )
+        if args.duplicate_baseline == "recorded":
+            duplicate_baseline = RECORDED_MONOLITHIC_DUPLICATE_BASELINE
+        else:
+            try:
+                duplicate_baseline = int(args.duplicate_baseline)
+            except ValueError:
+                ap.error("--duplicate-baseline must be an integer or 'recorded'")
+            if duplicate_baseline < 0:
+                ap.error("--duplicate-baseline must be non-negative")
 
     libssl = _resolve(args.libssl, DEFAULT_LIBSL)
     libcrypto = _resolve(args.libcrypto, DEFAULT_LIBCRYPTO)
@@ -778,8 +878,11 @@ def main(argv: list[str]) -> int:
             return 1
         data["identity_manifest"] = str(identity_path)
 
-    results = evaluate(data)
-    _apply_scope(results, args.scope)
+    results = evaluate(data, duplicate_baseline)
+    _apply_scope(results, args.scope, duplicate_baseline)
+    if args.assertion:
+        selected = set(args.assertion)
+        results = [result for result in results if result["id"] in selected]
     code = 0 if all(result["status"] != "FAIL" for result in results) else 1
     _print_report(data, results, code)
     if json_path is not None:

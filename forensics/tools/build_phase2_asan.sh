@@ -107,6 +107,16 @@ for lib in libcrypto libssl; do
   echo "  undefined ASan refs: $(nm --undefined-only "$OUT/$lib.so.3" 2>/dev/null | grep -c __asan || true)"
 done
 
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). The ASan DSOs
+# are linked from the same whole archive as the normal build, so libssl expects
+# the monolithic duplicate count; the helper fails only if it grows beyond the
+# recorded baseline. Only the duplicate assertion is selected, so the
+# instrumented DSO's intentionally unresolved `__asan_*` references cannot mask
+# it. Inability to run prints NOT_RUN and aborts (fail-closed) under `set -e`.
+. /work/forensics/tools/post_link_duplicate_check.sh
+post_link_duplicate_check "$OUT/libssl.so.3" "$OUT/libcrypto.so.3" monolithic \
+  /work/forensics/tools/split_artifact_check.py
+
 # --- provider module (legacy.so) ---------------------------------------------
 echo "--- legacy.so (ASan) ---"
 rustc "+$NIGHTLY" --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \

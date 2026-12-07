@@ -238,6 +238,16 @@ cc -shared -o "$DEST/libssl.so.3" \
   -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
   -lpthread -ldl -lm -lrt -lutil
 
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). The link flag
+# still masks a duplicate, so the count is checked on the artifact just linked,
+# before any receipt or downstream measurement binds to it. This is a monolithic
+# build: duplicates are expected, so the helper reports the count and fails only
+# if it grows beyond the recorded baseline. Inability to run prints NOT_RUN and
+# aborts (fail-closed) under `set -e`.
+. "$ROOT/forensics/tools/post_link_duplicate_check.sh"
+post_link_duplicate_check "$DEST/libssl.so.3" "$DEST/libcrypto.so.3" monolithic \
+  "$ROOT/forensics/tools/split_artifact_check.py"
+
 # Restore the tracked seed the packaging step regenerated; it is not a product of
 # this build and both builds must see the same declared seed.
 ( cd "$ROOT" && git checkout -- forensics/atlas/implemented-surface.json )
