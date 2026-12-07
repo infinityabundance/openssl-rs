@@ -64,6 +64,12 @@ unless ``--allow-rebase`` is passed, which records the identity change for revie
 first.  Rebasing a record onto another base is a decision about which identity
 the evidence should describe, never an engineering convenience.
 
+The check is **per generator**.  A generator that declares ``observed_at`` is
+compared against (and rendered at) that identity; the run-wide ``--commit`` is
+only the fallback for generators that do not.  A generator's ``observed_at``
+does not authorise a rebase: if it disagrees with the identity the producer
+pins, the run still refuses, naming the generator and the effective identity.
+
 SPDX-License-Identifier: Apache-2.0
 """
 
@@ -101,6 +107,11 @@ class Generator:
     #: attribute them to it: doing so invents a digest edge from an upstream record
     #: to its own copy.
     copy_aliases: tuple[str, ...] = ()
+    #: The identity at which this generator's observation was taken.  When set it
+    #: replaces the run-wide ``--commit`` for ``{commit}`` rendering and for the
+    #: pinned-identity pre-flight; generators without one keep the run-wide
+    #: identity.  It is a statement about the record, not a rebase authority.
+    observed_at: str | None = None
 
 
 def _g(
@@ -115,9 +126,10 @@ def _g(
     note: str = "",
     pin_source: str | None = None,
     copy_aliases: tuple[str, ...] = (),
+    observed_at: str | None = None,
 ) -> Generator:
     return Generator(gen_id, record, requires, classification, write, verify,
-                     decision, note, pin_source, copy_aliases)
+                     decision, note, pin_source, copy_aliases, observed_at)
 
 
 # The declared order.  ``requires`` is checked by ``_check_order`` so the
@@ -307,9 +319,20 @@ DECISION_REVIEW: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def _render(argv: tuple[str, ...], commit: str) -> list[str]:
+def _render(
+    argv: tuple[str, ...], commit: str, generator: Generator | None = None
+) -> list[str]:
+    """Render ``{python}`` and ``{commit}`` for one generator.
+
+    ``{commit}`` is ``generator.observed_at or commit``: a generator that declares
+    its own observation identity is rendered at that identity, and the run-wide
+    commit remains the fallback.  A generator with no ``{commit}`` token (for
+    example CBOM or RENDER) is unaffected.  ``--freeze-population`` carries the
+    token as its *value*, so it follows the same per-generator identity.
+    """
+    identity = (generator.observed_at if generator is not None else None) or commit
     return [
-        sys.executable if part == "{python}" else commit if part == "{commit}" else part
+        sys.executable if part == "{python}" else identity if part == "{commit}" else part
         for part in argv
     ]
 
@@ -355,6 +378,11 @@ class PinRow:
     pinned: str | None
     origin: str
     status: str
+    #: The identity this generator is actually checked and rendered at.
+    effective: str | None = None
+    #: ``observed_at`` or ``run-commit``; printed so a reader can tell which
+    #: identity the comparison used.
+    identity: str = "run-commit"
 
 
 def _pin_script(generator: Generator) -> str | None:
@@ -424,31 +452,40 @@ def _matches(requested: str, pinned: str) -> bool:
     return bool(pinned) and (wanted.startswith(pinned) or pinned.startswith(wanted))
 
 
+def _effective_identity(generator: Generator, commit: str) -> tuple[str, str]:
+    """Return ``(identity, source)`` for a generator's pre-flight."""
+    if generator.observed_at:
+        return generator.observed_at, "observed_at"
+    return commit, "run-commit"
+
+
 def _pin_rows(commit: str) -> list[PinRow]:
     rows: list[PinRow] = []
     for generator in GENERATORS:
         if generator.write is None:
             continue
         pinned, origin = _discover_pin(generator)
+        effective, identity = _effective_identity(generator, commit)
         if generator.classification == DECISION:
             status = "SKIP-DECISION"
         elif pinned is None:
             status = "NO-PIN"
-        elif _matches(commit, pinned):
+        elif _matches(effective, pinned):
             status = "match"
         else:
             status = "MISMATCH"
-        rows.append(PinRow(generator, pinned, origin, status))
+        rows.append(PinRow(generator, pinned, origin, status, effective, identity))
     return rows
 
 
 def _print_pins(commit: str, rows: list[PinRow]) -> None:
-    print(f"freeze_all: pinned-identity pre-flight (requested {commit}):")
+    print(f"freeze_all: pinned-identity pre-flight (run commit {commit}):")
     for row in rows:
         pinned = row.pinned or "<none>"
+        effective = row.effective or commit
         print(
             f"  {row.generator.id:<7} pinned={pinned:<42} "
-            f"requested={commit[:9]} {row.status}"
+            f"effective={effective[:9]} ({row.identity}) {row.status}"
         )
         if row.status == "MISMATCH":
             print(f"      origin: {row.origin}")
@@ -456,15 +493,16 @@ def _print_pins(commit: str, rows: list[PinRow]) -> None:
 
 def _identity_refusal(rows: list[PinRow], commit: str) -> int:
     print(
-        "freeze_all: REFUSED: --commit disagrees with the base commit a generator "
-        "pins; no record was written.",
+        "freeze_all: REFUSED: a generator's effective identity disagrees with the "
+        "base commit it pins; no record was written.",
         file=sys.stderr,
     )
     for row in rows:
         if row.status == "MISMATCH":
+            effective = row.effective or commit
             print(
-                f"  {row.generator.id}: requested {commit} != pinned {row.pinned} "
-                f"({row.origin})",
+                f"  {row.generator.id}: effective {effective} ({row.identity}) "
+                f"!= pinned {row.pinned} ({row.origin})",
                 file=sys.stderr,
             )
     print(
@@ -480,7 +518,8 @@ def _print_rebase(rows: list[PinRow], commit: str) -> None:
     print("freeze_all: --allow-rebase: the base identity of these records will move:")
     for row in rows:
         if row.status == "MISMATCH":
-            print(f"  {row.generator.id}: {row.pinned} -> {commit}")
+            effective = row.effective or commit
+            print(f"  {row.generator.id}: {row.pinned} -> {effective} ({row.identity})")
 
 
 def _record_rebase(rows: list[PinRow], commit: str) -> Path:
@@ -499,6 +538,8 @@ def _record_rebase(rows: list[PinRow], commit: str) -> Path:
             {
                 "id": row.generator.id,
                 "previousPinnedBase": row.pinned,
+                "effectiveIdentity": row.effective,
+                "identitySource": row.identity,
                 "origin": row.origin,
             }
             for row in rows
@@ -531,9 +572,9 @@ def _print_plan(commit: str) -> None:
         if generator.classification == DECISION:
             print(f"    SKIP (DECISION {generator.decision}): not run")
         if generator.write is not None:
-            print(f"    write:  {' '.join(_render(generator.write, commit))}")
+            print(f"    write:  {' '.join(_render(generator.write, commit, generator))}")
         if generator.verify is not None:
-            print(f"    verify: {' '.join(_render(generator.verify, commit))}")
+            print(f"    verify: {' '.join(_render(generator.verify, commit, generator))}")
         elif generator.write is not None:
             print("    verify: NONE (no producer verification mode)")
     if DECISION_REVIEW:
@@ -542,8 +583,10 @@ def _print_plan(commit: str) -> None:
             print(f"  - {decision} {items}: {question}")
 
 
-def _run(label: str, argv: tuple[str, ...], commit: str) -> int:
-    command = _render(argv, commit)
+def _run(
+    label: str, argv: tuple[str, ...], commit: str, generator: Generator
+) -> int:
+    command = _render(argv, commit, generator)
     print(f"freeze_all: run {label}: {' '.join(command)}", flush=True)
     result = subprocess.run(command, cwd=str(REPO_ROOT), capture_output=True, text=True)
     if result.returncode != 0:
@@ -578,6 +621,10 @@ def main(argv: list[str] | None = None) -> int:
             print("freeze_all: --commit is required for a write pass", file=sys.stderr)
             return 2
         _print_plan("<commit>")
+        print(
+            "freeze_all: dry-run without --commit: pin agreement is not evaluated; "
+            "pass --commit <ref> for the per-generator pre-flight"
+        )
         return 0
 
     resolved = _git("rev-parse", "--verify", "--quiet", f"{arguments.commit}^{{commit}}")
@@ -632,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if generator.write is None:
             continue
-        code = _run(generator.id, generator.write, commit)
+        code = _run(generator.id, generator.write, commit, generator)
         if code != 0:
             print(f"freeze_all: stopped at {generator.id}; no later record was written",
                   file=sys.stderr)
@@ -645,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
         if generator.verify is None:
             no_verify.append(generator.id)
             continue
-        code = _run(f"{generator.id} verify", generator.verify, commit)
+        code = _run(f"{generator.id} verify", generator.verify, commit, generator)
         if code != 0:
             print(f"freeze_all: verification failed: {generator.id}", file=sys.stderr)
             return 1
