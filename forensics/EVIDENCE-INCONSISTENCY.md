@@ -35,6 +35,17 @@ INCONSISTENT 30`.
 The historical classification below is unchanged and remains the record of what
 was believed under the former single-`INCONSISTENT` vocabulary.
 
+### The lineage population can no longer grow
+
+The 22 `OBSERVED_ON_OTHER_LINEAGE` records came from one event: `staging` was
+rewritten and records were re-emitted against the new tree while retaining old
+base commits. On 2026-12-07 a repository ruleset (`protect-staging-history`, id
+`28945261`, enforcement `active`, rule `non_fast_forward`, target
+`refs/heads/staging`, no bypass actors) was created. `staging` now rejects
+force-pushes and deletion while still accepting ordinary fast-forward pushes,
+so this class cannot grow from another rewrite. This is a GitHub state change,
+not a record edit; the 22 historical observations remain valid and untouched.
+
 ## 0. Admission and reproduction
 
 - Host admission: `free -g` → `available = 33` GiB (≥ 8, so Python tooling was
