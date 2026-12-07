@@ -59,6 +59,7 @@ class WrapperTests(unittest.TestCase):
         self.assertIn("MemorySwapMax=0", text)
         self.assertIn("OPENSSL_RS_MEMGUARDED=1", text)
         self.assertIn("CARGO_BUILD_JOBS:=4", text)
+        self.assertIn("flock -w 1800", text)
         self.assertIn("exit 97", text)
 
 

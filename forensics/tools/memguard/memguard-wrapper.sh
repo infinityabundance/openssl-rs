@@ -60,6 +60,19 @@ fi
 : "${CARGO_BUILD_JOBS:=4}"
 export CARGO_BUILD_JOBS
 
+# Serialize heavy commands: two concurrent 8 GiB scopes could still exhaust the
+# host between them. The lock is held for the life of the scope (fd inherited)
+# and released automatically if the process dies.
+if ! command -v flock >/dev/null 2>&1; then
+    echo "memguard: REFUSED: flock unavailable; cannot serialize heavy commands" >&2
+    exit 97
+fi
+exec 9>"${MEMGUARD_LOCK:-$HOME/.cargo/memguard.lock}"
+if ! flock -w 1800 9; then
+    echo "memguard: REFUSED: another memguard command holds the lock" >&2
+    exit 97
+fi
+
 exec systemd-run --user --scope --quiet --collect \
     -p MemoryAccounting=yes \
     -p "MemoryMax=${CAP}G" \

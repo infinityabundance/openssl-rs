@@ -32,6 +32,10 @@ systemd-run --user --scope -p MemoryAccounting=yes \
   tighter.
 - `CARGO_BUILD_JOBS` defaults to 4; `OPENSSL_RS_MEMGUARDED=1` prevents
   `cargo -> rustc` nesting from creating a scope per compiler invocation.
+- **One heavy command at a time**, enforced: the wrapper holds an exclusive
+  `flock` on `~/.cargo/memguard.lock` for the life of the scope, so two 8 GiB
+  builds cannot run concurrently. The lock is released automatically if the
+  process dies; waiting beyond 30 minutes refuses with exit 97.
 
 **Fail-closed.** If `systemd-run` is unavailable, the real proxy is missing,
 `free -g` is unreadable, `available < 12 GiB`, or no ≥ 2 GiB cap can be
