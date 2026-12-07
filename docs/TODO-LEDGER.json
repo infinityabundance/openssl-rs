@@ -11,10 +11,10 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 118,
+    "total": 120,
     "DONE": 77,
     "IN_PROGRESS": 0,
-    "OPEN": 31,
+    "OPEN": 33,
     "BLOCKED": 3,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -974,6 +974,22 @@
       "status": "OPEN",
       "evidence": "Verified 2026-12-06 against courts/performance-frontier/pfp5/bench_pfp5.c (1272 lines): 8 of the 9 registry workloads agree with the harness timed region - modexp2048/modexp8192 mx_step L391-395 (BN_mod_exp_mont_consttime); dh-synth2048/dh-synth3072/dh-ffdhe2048/dh-ffdhe3072/dh-modp2048 dh_step L468-471 (DH_compute_key); rsa2048 rsa_step L771-775 (RSA_private_encrypt); ecdsa256 ec_step L927-935 is the exception. ecdsa256 declares [\"ECDSA_do_sign\"], but the timed step calls api.ECDSA_do_sign at L929 AND api.ECDSA_SIG_free(s) at L933, and ECDSA_SIG_free is a dynamically loaded exported symbol (LOAD at L225), so under the registry's own rule - exported operations whose calls are inside the timed region - the declaration is incomplete. The PFP-11 record declares a different pair for the same workload_id, [\"ECDSA_do_sign\",\"ECDSA_do_verify\"], from a different harness (phase2-three-arm, bench_p256.c:104-121), even though bench_pfp5.c verifies nothing inside the timed region: ECDSA_do_verify appears only in setup/cross-verification (L1031, L1137). The two honest resolutions are (a) correct the registry to the harness's actual timed region, or (b) document result disposal as a deliberate, explicit exclusion; which is right is a measurement-semantics decision, not a mechanical edit. A re-pin now would assert the incomplete declaration.",
       "next": "Do not advance the five stale reference pins until the declaration is settled: evidence/performance-frontier/admission/ARMS.json producer.inputs[5].sha256; evidence/performance-frontier/claims/PFP-0.claim.json producer.inputs[3].sha256; evidence/performance-frontier/claims/PFP-0-refreeze-2e9c4c5cf.claim.json producer.inputs[3].sha256; evidence/performance-frontier/claims/PFP-1.claim.json producer.inputs[3].sha256; evidence/performance-frontier/claims/PFP-2.claim.json producer.inputs[7].sha256 (all currently 1d33143a...; WORKLOADS.json now 2b933c3f...). Never replace the two ARMS.json fields arms[6].measurement.identity.population and arms[6].measurement.population.digest: they are PFP-5's measurement-time identity. Correcting the registry changes its digest again, so the pins must be generated from the final file. See docs/RE-FREEZE-PLAN.md, \"Timed-operation declaration before any re-pin\" (under the performance items)."
+    },
+    {
+      "id": "EVIDENCE-CIRCULAR-DEPENDENCY-ETP",
+      "area": "EVIDENCE",
+      "item": "The ETP evidence corpus has a self-settling claim plus a TRACEABILITY/HAZARDS content cycle",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-06 by forensics/tools/evidence_graph.py at HEAD b8740c1ae (Python only; nothing compiled). The 8-node ETP SCC is genuine: evidence/etp/claims.json embeds the digest of evidence/etp-t15/RECONCILIATION.json as the record that supersedes it, while RECONCILIATION derives from TRACEABILITY and TRACEABILITY sources the claims, so a claim is settled by a record derived from it. TRACEABILITY and HAZARDS form a second content loop: HAZARDS references 16 TRACEABILITY obligation ids, while TRACEABILITY.hazard_register pins the current HAZARDS digest. Three digests that would close the derivation loop on current bytes are stale: R->T 8ce6881f vs current 84d65171 and T->C 65d8105b vs current e11c2e4e. Smallest correct fix (not applied): drop reconciliation.superseding_record.sha256 from the claim record so settlement is recorded only in RECONCILIATION; drop sha256 from TRACEABILITY.hazard_register so the register is a forward reference; then refresh the stale digests in the order claims -> TRACEABILITY -> RECONCILIATION. Not applied because every edit changes record bytes and re-enters the consumer cascade, so it belongs to the ordered whole-chain re-emission tracked under EVIDENCE-REBASE-DECISION. The other three classifier gaps are recorded in docs/RE-FREEZE-PLAN.md and would remove those components from the non-coverage set: identity/supersedes as coverage, binary_identity/verified_against as coverage, and adding rules (for policy.rules.path) to coverage.",
+      "next": "Do not refresh any single digest in isolation. Apply the two record edits only as part of one ordered whole-chain re-emission (claims -> TRACEABILITY -> RECONCILIATION), after the identity classification in EVIDENCE-REBASE-DECISION. See forensics/EVIDENCE-MODEL.md (proposal, not adopted) for the structural alternative."
+    },
+    {
+      "id": "EVIDENCE-LATENT-CYCLE-B85C",
+      "area": "EVIDENCE",
+      "item": "The b85c freeze/ledger binding is a latent two-way content cycle behind a stale digest",
+      "status": "OPEN",
+      "evidence": "Found 2026-12-06 by forensics/tools/evidence_graph.py at HEAD b8740c1ae. evidence/FREEZE-b85c.json pins both ledgers and both rebind receipts by current digest, while each ledger pins FREEZE by freeze_sha256, which is stale (63169cd1 vs current b08131b1); each rebind names the freeze by path only. Refreshing that digest would turn the binding into a true two-way content cycle, so this is a latent cycle rather than a data refresh. Smallest correct fix (not applied): keep freeze as an identity path and drop freeze_sha256 from both ledgers, so the freeze remains the sole parent; that is a producer fix, not a data refresh. The stale digest is already recorded in evidence/etp-t9/IDENTITY-TRIAGE.json. Not applied because it changes record bytes and re-enters the consumer cascade. The other three classifier gaps are recorded in docs/RE-FREEZE-PLAN.md and would remove those components from the non-coverage set: identity/supersedes as coverage, binary_identity/verified_against as coverage, and adding rules to coverage.",
+      "next": "Change the ledger producers to drop freeze_sha256 and keep the freeze path; never refresh the stale digest. Apply with the ordered whole-chain re-emission under EVIDENCE-REBASE-DECISION. See forensics/EVIDENCE-MODEL.md (proposal, not adopted)."
     }
   ]
 }
