@@ -51,6 +51,16 @@ for records whose declared base predates them (the ``base-predates-record``
 case).  The default is unchanged, so the ``--check`` gate keeps its meaning; the
 ``introducing`` result is reported separately and is informational.
 
+Freshness query (read-only)
+---------------------------
+``--freshness`` answers a different question: *is this observation current at
+HEAD?*  It consumes ``forensics/tools/record_identity.py`` and classifies each
+record as ``CURRENT`` (observed at HEAD and recorded inputs match), ``DRIFTED``
+(observed at an older commit; the changed inputs are reported), ``NO_OBSERVATION``
+(no ``observed_at``; never rendered as current) or ``INCONSISTENT`` (the declared
+identity does not describe the hashed bytes).  It writes nothing, re-pins no
+record and regenerates nothing; ``--freshness`` refuses ``--receipt``.
+
 What it does not do
 -------------------
 It classifies; it does not repair a record, edit a test, or re-pin anything.  It
@@ -104,9 +114,28 @@ import tempfile
 from datetime import datetime, timezone
 from typing import Any, Iterable, Iterator
 
+# The canonical observation identity (``forensics/EVIDENCE-MODEL.md`` Option
+# D/B).  Imported both as a sibling module (when run as a script) and as a
+# package member (when imported as ``forensics.tools.evidence_currency``).
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import record_identity as _record_identity
+except (ImportError, ValueError):  # pragma: no cover
+    import record_identity as _record_identity  # type: ignore[no-redef]
+
 SCHEMA = "evidence-currency/1"
 ITEM = "EVIDENCE-CURRENCY-CLASSIFICATION"
 SCOPE = "evidence/**/*.json"
+
+# Read-only freshness classes (``--freshness``).  These are deliberately a
+# different vocabulary from the ``base``/``introducing`` classification above:
+# freshness answers ``is this observation current at HEAD?``, not ``does this
+# record reproduce at the commit it declares?``.
+FRESHNESS_CLASSES: tuple[str, ...] = (
+    "CURRENT",
+    "DRIFTED",
+    "NO_OBSERVATION",
+    "INCONSISTENT",
+)
 
 # Identity fields that can name the commit a record describes.  The order is the
 # precedence used when a record declares more than one.
@@ -198,6 +227,42 @@ class RecordResult:
             "disagreements": [dataclasses.asdict(d) for d in self.disagreements],
             "head_drift": self.head_drift,
             "conflicting_fields": self.conflicting_fields,
+        }
+
+
+@dataclasses.dataclass
+class FreshnessResult:
+    """Per-record outcome of the read-only freshness query."""
+
+    path: str
+    classification: str
+    observed_at: str | None
+    observed_source_field: str | None
+    observed_commit: str | None
+    generated_at: str | None
+    legacy: bool
+    inputs_recorded: int
+    inputs_checked: int
+    inputs_unverifiable: int
+    changed_inputs: list[str]
+    differing_inputs: list[Disagreement]
+    reasons: list[str]
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "path": self.path,
+            "classification": self.classification,
+            "observed_at": self.observed_at,
+            "observed_source_field": self.observed_source_field,
+            "observed_commit": self.observed_commit,
+            "generated_at": self.generated_at,
+            "legacy": self.legacy,
+            "inputs_recorded": self.inputs_recorded,
+            "inputs_checked": self.inputs_checked,
+            "inputs_unverifiable": self.inputs_unverifiable,
+            "changed_inputs": self.changed_inputs,
+            "differing_inputs": [dataclasses.asdict(d) for d in self.differing_inputs],
+            "reasons": self.reasons,
         }
 
 
@@ -736,6 +801,299 @@ def summarise(results: list[RecordResult]) -> dict[str, int]:
     return counts
 
 
+def _freshness_counts(results: list[FreshnessResult]) -> dict[str, int]:
+    counts = {name: 0 for name in FRESHNESS_CLASSES}
+    for result in results:
+        counts[result.classification] = counts.get(result.classification, 0) + 1
+    return counts
+
+
+def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
+    """Classify every evidence record by observation currency.  Read-only.
+
+    The query compares each record's immutable observation identity (see
+    ``record_identity.py``) against ``HEAD``.  It never writes, re-pins or
+    regenerates a record; it only reads git blobs and the working tree.
+
+    Classes (exactly one per record):
+
+    ``CURRENT``
+        ``observed_at`` resolves to ``HEAD`` and every recorded input digest
+        matches the content at ``HEAD``.  A record that records no checkable
+        input is current only vacuously; ``vacuous_current`` is reported
+        separately so that is not hidden.
+    ``DRIFTED``
+        ``observed_at`` is an ancestor of ``HEAD`` (older), the recorded inputs
+        still match at ``observed_at``, and ``changed_inputs`` names the inputs
+        whose content has since changed.
+    ``NO_OBSERVATION``
+        No ``observed_at`` (no commit declaration), or a record that declares
+        only ``generated_at``.  Never rendered as current.
+    ``INCONSISTENT``
+        The declared identity does not describe the hashed bytes: the
+        observation commit is unresolvable, a recorded digest does not match at
+        ``observed_at``, a recorded input was absent there, the observation is
+        not an ancestor of ``HEAD``, or the record fails ``record_identity``
+        validation (a ``generated_at`` substitution, a self/forward
+        ``supersedes``, or a conflicting input digest).
+    """
+    repo = Repo(root)
+    record_paths = _discover_records(root)
+    head = repo.head
+
+    facts: list[tuple[str, Any, list[str]]] = []
+    scanned = 0
+    with_observation = 0
+    for relpath in record_paths:
+        record = _load_json(root, relpath)
+        if not isinstance(record, dict):
+            continue
+        scanned += 1
+        identity = _record_identity.read_identity(record)
+        if identity.has_observation:
+            with_observation += 1
+        validation = _record_identity.validate(
+            record,
+            own_digest=_record_identity.canonical_record_digest(record),
+            root=root,
+        )
+        facts.append((relpath, identity, validation))
+        record = None
+
+    # Resolve every distinct observed_at once.
+    commit_cache: dict[str, str | None] = {}
+    for _relpath, identity, _validation in facts:
+        if identity.observed_at is not None and identity.observed_at not in commit_cache:
+            commit_cache[identity.observed_at] = repo.rev_parse(identity.observed_at)
+
+    # Build the blob-digest specs for the observation commit and HEAD.
+    specs: list[str] = []
+    spec_seen: set[str] = set()
+    normalised: list[list[tuple[str | None, str]]] = []
+    for _relpath, identity, _validation in facts:
+        entries: list[tuple[str | None, str]] = []
+        resolved = commit_cache.get(identity.observed_at) if identity.observed_at else None
+        for path, recorded in identity.input_digests.items():
+            norm = _normalise_path(path) if resolved is not None else None
+            if norm is None:
+                entries.append((None, recorded))
+                continue
+            for spec in (f"{resolved}:{norm}", f"{head}:{norm}"):
+                if spec not in spec_seen:
+                    spec_seen.add(spec)
+                    specs.append(spec)
+            entries.append((norm, recorded))
+        normalised.append(entries)
+
+    digests = repo.batch_sha256(specs)
+
+    ancestor_cache: dict[tuple[str, str], bool] = {}
+
+    def is_ancestor(ancestor: str, descendant: str) -> bool:
+        key = (ancestor, descendant)
+        if key not in ancestor_cache:
+            ancestor_cache[key] = repo.is_ancestor(ancestor, descendant)
+        return ancestor_cache[key]
+
+    results: list[FreshnessResult] = []
+    for (relpath, identity, validation), entries in zip(facts, normalised):
+        reasons: list[str] = list(validation)
+        changed: list[str] = []
+        differing: list[Disagreement] = []
+        checked = 0
+        unverifiable = 0
+        recorded = len(identity.input_digests)
+
+        if identity.observed_at is None:
+            results.append(
+                FreshnessResult(
+                    path=relpath,
+                    classification="NO_OBSERVATION",
+                    observed_at=None,
+                    observed_source_field=identity.observed_source_field,
+                    observed_commit=None,
+                    generated_at=identity.generated_at,
+                    legacy=identity.legacy,
+                    inputs_recorded=recorded,
+                    inputs_checked=0,
+                    inputs_unverifiable=recorded,
+                    changed_inputs=[],
+                    differing_inputs=[],
+                    reasons=reasons,
+                )
+            )
+            continue
+
+        resolved = commit_cache.get(identity.observed_at)
+        if resolved is None:
+            if "observed-at-unresolvable" not in reasons:
+                reasons.append("observed-at-unresolvable")
+            results.append(
+                FreshnessResult(
+                    path=relpath,
+                    classification="INCONSISTENT",
+                    observed_at=identity.observed_at,
+                    observed_source_field=identity.observed_source_field,
+                    observed_commit=None,
+                    generated_at=identity.generated_at,
+                    legacy=identity.legacy,
+                    inputs_recorded=recorded,
+                    inputs_checked=0,
+                    inputs_unverifiable=recorded,
+                    changed_inputs=[],
+                    differing_inputs=[],
+                    reasons=reasons,
+                )
+            )
+            continue
+
+        for norm, digest in entries:
+            if norm is None:
+                unverifiable += 1
+                continue
+            at_observation = digests.get(f"{resolved}:{norm}")
+            at_head = digests.get(f"{head}:{norm}")
+            if at_observation is None:
+                if at_head is None:
+                    # Not in git at either identity: the tool cannot attest it.
+                    unverifiable += 1
+                    continue
+                differing.append(
+                    Disagreement(
+                        path=norm,
+                        reason="absent-at-observed",
+                        recorded=digest,
+                        observed=None,
+                    )
+                )
+                continue
+            checked += 1
+            if at_observation != digest:
+                differing.append(
+                    Disagreement(
+                        path=norm,
+                        reason="digest-mismatch-at-observed",
+                        recorded=digest,
+                        observed=at_observation,
+                    )
+                )
+            elif at_head != digest:
+                changed.append(norm)
+
+        if differing:
+            classification = "INCONSISTENT"
+        elif reasons:
+            classification = "INCONSISTENT"
+        elif resolved == head:
+            classification = "CURRENT"
+        elif is_ancestor(resolved, head):
+            classification = "DRIFTED"
+        else:
+            classification = "INCONSISTENT"
+            reasons.append("observed-at-not-ancestor-of-head")
+
+        results.append(
+            FreshnessResult(
+                path=relpath,
+                classification=classification,
+                observed_at=identity.observed_at,
+                observed_source_field=identity.observed_source_field,
+                observed_commit=resolved,
+                generated_at=identity.generated_at,
+                legacy=identity.legacy,
+                inputs_recorded=recorded,
+                inputs_checked=checked,
+                inputs_unverifiable=unverifiable,
+                changed_inputs=sorted(changed),
+                differing_inputs=differing,
+                reasons=reasons,
+            )
+        )
+
+    counts = _freshness_counts(results)
+    vacuous_current = sum(
+        1 for r in results
+        if r.classification == "CURRENT" and r.inputs_checked == 0
+    )
+    generated_at_only = sum(
+        1 for _relpath, identity, _validation in facts
+        if identity.observed_at is None and identity.generated_at is not None
+    )
+    without_commit = sum(
+        1 for _relpath, identity, _validation in facts if identity.observed_at is None
+    )
+    metadata: dict[str, Any] = {
+        "head": head,
+        "tree_clean": repo.is_clean(),
+        "records_scanned": scanned,
+        "records_with_observation": with_observation,
+        "records_without_observation": without_commit,
+        "generated_at_without_observed_at": generated_at_only,
+        "records_with_checkable_inputs": sum(1 for r in results if r.inputs_checked > 0),
+        "vacuous_current": vacuous_current,
+        "classifications": counts,
+        "changed_inputs_total": sum(len(r.changed_inputs) for r in results),
+        "query": "freshness",
+    }
+    return results, metadata
+
+
+def _print_freshness(
+    results: list[FreshnessResult], metadata: dict[str, Any], *, listing: bool = False
+) -> dict[str, int]:
+    counts = metadata["classifications"]
+    print(
+        f"FRESHNESS HEAD {metadata['head']}  "
+        f"tree={'clean' if metadata['tree_clean'] else 'dirty'}"
+    )
+    print(f"records scanned: {metadata['records_scanned']}")
+    print(f"records with an observation: {metadata['records_with_observation']}")
+    print(
+        f"  of which declare no commit: {metadata['records_without_observation']} "
+        f"(generated_at only: {metadata['generated_at_without_observed_at']})"
+    )
+    print(
+        "classifications: "
+        + ", ".join(f"{name}={counts.get(name, 0)}" for name in FRESHNESS_CLASSES)
+    )
+    if metadata["vacuous_current"]:
+        print(
+            f"  CURRENT without checkable inputs: {metadata['vacuous_current']} "
+            "(observed at HEAD but nothing measured to verify)"
+        )
+    drifted = [r for r in results if r.classification == "DRIFTED"]
+    if drifted:
+        changed = sum(1 for r in drifted if r.changed_inputs)
+        print(f"DRIFTED records with changed inputs: {changed}/{len(drifted)}")
+    inconsistent = [r for r in results if r.classification == "INCONSISTENT"]
+    if inconsistent:
+        print("first INCONSISTENT:")
+        for result in inconsistent[:10]:
+            detail = result.reasons[0] if result.reasons else (
+                f"{result.differing_inputs[0].path} ({result.differing_inputs[0].reason})"
+                if result.differing_inputs else "unspecified"
+            )
+            print(
+                f"  {result.path} | observed_at={str(result.observed_at)[:9]} "
+                f"| {detail}"
+            )
+        if len(inconsistent) > 10:
+            print(f"  ... and {len(inconsistent) - 10} more")
+    if listing:
+        print("records:")
+        for result in sorted(results, key=lambda r: r.path):
+            changed = (
+                " changed=" + ",".join(result.changed_inputs[:3])
+                if result.changed_inputs else ""
+            )
+            print(
+                f"  {result.classification:14s} {result.path} "
+                f"[observed_at={str(result.observed_at)[:9]}"
+                f" via {result.observed_source_field}]{changed}"
+            )
+    return counts
+
+
 def _print_summary(results: list[RecordResult], metadata: dict[str, Any]) -> dict[str, int]:
     counts = summarise(results)
     print(
@@ -1097,9 +1455,29 @@ def main(argv: list[str] | None = None) -> int:
                         help="write a JSON receipt of the classification")
     parser.add_argument("--negative-control", action="store_true",
                         help="perturb one recorded digest and confirm detection")
+    parser.add_argument("--freshness", action="store_true",
+                        help="read-only query: classify each record as CURRENT, "
+                             "DRIFTED, NO_OBSERVATION or INCONSISTENT; writes "
+                             "nothing and never re-pins a record")
     args = parser.parse_args(argv)
 
     root = os.path.abspath(args.root or os.getcwd())
+    if args.freshness:
+        if args.receipt:
+            print(
+                "evidence_currency: --freshness is a read-only query and will not "
+                "write --receipt; choose one",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            fresh_results, fresh_metadata = freshness_report(root)
+        except ToolError as exc:
+            print(f"evidence_currency: cannot run: {exc}", file=sys.stderr)
+            return 2
+        _print_freshness(fresh_results, fresh_metadata, listing=args.list)
+        return 0
+
     try:
         if args.negative_control:
             return negative_control(root, args.identity)

@@ -1,9 +1,15 @@
 # Evidence model — a content-addressed proposal
 
-> **STATUS: PROPOSAL, NOT ADOPTED.** This document describes a possible
-> replacement for the current frozen-record model. It changes no record, no
-> producer and no gate. Nothing in it is evidence, and no claim may cite it as
-> though it were. Adopting it requires the human decisions listed in §7.
+> **STATUS: PROPOSAL; OPTION D/B ADOPTED FOR TOOLING ONLY (2026-12-07).** This
+> document describes a possible replacement for the current frozen-record model.
+> The *tooling* half of Option D/B (records are immutable observations; keep
+> `observed_at`, add `generated_at`, verify currency by querying `observed_at`)
+> is implemented in `forensics/tools/record_identity.py` and
+> `forensics/tools/evidence_currency.py --freshness`; see §8. **No record, no
+> producer output and no gate has changed.** Nothing in this document is
+> evidence, and no claim may cite it as though it were. Any record migration,
+> and any claim about the backlog, still requires the human decisions in §7; the
+> 38 re-emissions are **NOT_RUN**.
 
 Date: 2026-12-06. Basis: the measurements in `docs/RE-FREEZE-PLAN.md` and
 `forensics/tools/evidence_graph.py` at HEAD `b8740c1ae`/`a3688ec5a`. No code
@@ -241,4 +247,53 @@ At minimum:
 6. Whether historical observations of withdrawn claims are retained
    (recommended) or archived outside the active store.
 
-Until those decisions are recorded, this document is a proposal only.
+Until those decisions are recorded, this document is a proposal for any change
+that would touch a record, a producer or a gate.
+
+---
+
+## 8. Adoption for tooling (2026-12-07)
+
+Option D — the "two fields" option, also called B in the re-emission plan — is
+adopted **for tooling only**. It changes no record, no producer output and no
+gate. It makes the distinction between an observation time and a generation
+time machine-checkable and queryable.
+
+### 8.1 Field semantics
+
+`forensics/tools/record_identity.py` defines seven identity fields:
+
+| field | meaning |
+|---|---|
+| `subject_source` | commit whose measured bytes were observed |
+| `subject_artifact` | optional sha256 of the measured binary/archive |
+| `observed_at` | commit of the measurement |
+| `generated_at` | commit/date at which the record file was written |
+| `producer_digest` | sha256 of the producing tool |
+| `input_digests` | measured input path → sha256 |
+| `supersedes` | a **backward** reference to a prior record's content address |
+
+`identity_key(record)` is the content address over the immutable observation
+fields; `generated_at` is deliberately excluded, so rewriting metadata does not
+change the identity of the observation. `validate` rejects a `generated_at`
+substituted for `observed_at`, a self- or forward-referencing `supersedes`, and
+a `subject_source` that equals `generated_at` while the measured inputs differ
+from that commit. The backward-compatible reader maps legacy `baseCommit` /
+`identity.baseCommit` onto `observed_at`, and marks a record with no commit
+declaration `NO_OBSERVATION`; it never invents an observation time.
+
+### 8.2 The rule
+
+**Regenerating an upstream record creates a new observation object; it never
+invalidates a historical claim.** A consumer that needs a current observation
+queries for one at the selected identity; it does not re-stamp the old record.
+The read-only freshness query (`evidence_currency.py --freshness`) classifies
+records as `CURRENT`, `DRIFTED`, `NO_OBSERVATION` or `INCONSISTENT` and writes
+nothing.
+
+### 8.3 What is not claimed
+
+The 38 re-emissions recorded in `docs/TODO-LEDGER.md` remain **NOT_RUN**. No
+record has been re-based, re-pinned or migrated, and no item in the ledger is
+closed by this adoption. The freshness query is a report; it is not evidence
+that the backlog is cleared.
