@@ -307,7 +307,7 @@ three nodes are **candidate-only with no dependents**:
 - `impact.py --assumption CODE_DECODING` and `--assumption LWE` report
   `AFFECTED_MECHANISMS (0)`, `AFFECTED_OBLIGATIONS (0)`,
   `AFFECTED_CONSUMERS (0)` and enumerate the full unaffected set
-  (29 mechanisms / 14 obligations / 5 consumers / 23 assumptions). Captures:
+  (31 mechanisms / 14 obligations / 5 consumers / 23 assumptions). Captures:
   `impact-CODE_DECODING.log`, `impact-LWE.log`.
 - A weakening of any of them therefore implies **nothing** about the implemented
   schemes today. It is a statement about a candidate that does not exist in
@@ -318,7 +318,7 @@ three nodes are **candidate-only with no dependents**:
   impact path.
 
 Updated graph counts (including §4.3 and the `SLHDSA_RANDOMIZED_SIGNING`
-obligation): **24 assumptions / 19 edges / 29 mechanisms / 68 properties / 14
+obligation): **24 assumptions / 19 edges / 31 mechanisms / 72 properties / 14
 obligations / 5 consumers / 15 sources**; `validate.py` exits 0 with 0
 violations.
 
@@ -410,7 +410,7 @@ ML-KEM, ML-DSA and the four hybrids are transitively affected; SLH-DSA's twelve
 mechanisms and its obligations are unaffected; consumers `HAPROXY`, `NGINX`,
 `REDIS` are affected through observed hybrid ML-KEM exposure, while `CURL` and
 `OPENSSH` are unaffected because no PQC negotiation was observed for them. In
-contrast, `ALLOC_ROUTING` reaches all 29 mechanisms and all five consumers,
+contrast, `ALLOC_ROUTING` reaches all 31 mechanisms and all five consumers,
 because every mechanism's `IMPLEMENTATION_SOUNDNESS` cites it (common-mode).
 `EC_DLOG` reaches `EC_DH_CDH` through `SECURITY_DEPENDENCE`; `RSA_FACTORING`
 reaches `RSA_INVERSION` only through `ATTACK_IMPLICATION`, so `AFFECTED_MECHANISMS`

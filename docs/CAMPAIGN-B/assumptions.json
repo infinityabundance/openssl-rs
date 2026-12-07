@@ -1526,6 +1526,46 @@
       "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
     },
     {
+      "id": "X448",
+      "family": "ECDH",
+      "parameter_set": "X448",
+      "standard_ref": "STD-RFC7748",
+      "evidence_refs": [
+        "src/ec/curve448.rs",
+        "src/provider/ecx_exch.rs",
+        "src/provider/ecx_kmgmt.rs",
+        "src/ssl/t1_lib.rs"
+      ],
+      "source_refs": [
+        "src/ec/curve448.rs::ossl_x448",
+        "src/provider/ecx_exch.rs::X448_KEYEXCH_FUNCTIONS",
+        "src/provider/ecx_kmgmt.rs::X448_KEYMGMT_FUNCTIONS",
+        "src/ssl/t1_lib.rs::DEFAULT_GROUPS"
+      ],
+      "properties": [
+        {
+          "name": "KEY_AGREEMENT",
+          "assumptions": [
+            "EC_DH_CDH"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
+    },
+    {
       "id": "P256_ECDH",
       "family": "ECDH",
       "parameter_set": "NIST P-256",
@@ -1539,6 +1579,46 @@
         "src/ec/p256.rs::P256Scalar",
         "src/ec/ecdh_ossl.rs::ossl_ecdh_simple_compute_key",
         "src/provider/ecdh_exch.rs::ECDH_KEYEXCH_FUNCTIONS"
+      ],
+      "properties": [
+        {
+          "name": "KEY_AGREEMENT",
+          "assumptions": [
+            "EC_DH_CDH"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "UNVERIFIED"
+        },
+        {
+          "name": "IMPLEMENTATION_SOUNDNESS",
+          "assumptions": [
+            "ALLOC_ROUTING",
+            "DSO_STATE_OWNERSHIP",
+            "ENTROPY"
+          ],
+          "reduction_ref": "UNVERIFIED",
+          "status": "OPEN"
+        }
+      ],
+      "implementation_dependency_provenance": "DECLARED",
+      "implementation_dependency_provenance_note": "Declared binding, not a witnessed execution-path dependency. SOURCE-AUDIT-PQ-BOUNDARIES.json is source-only and does not witness cross-DSO allocator routing, single-owner runtime state, or OS entropy sufficiency. DECLARED is not evidence that the dependency executes."
+    },
+    {
+      "id": "P384_ECDH",
+      "family": "ECDH",
+      "parameter_set": "NIST P-384",
+      "standard_ref": "STD-FIPS186-5",
+      "evidence_refs": [
+        "src/ec/p384.rs",
+        "src/ec/ecdh_ossl.rs",
+        "src/provider/ecdh_exch.rs",
+        "src/ssl/t1_lib.rs"
+      ],
+      "source_refs": [
+        "src/ec/p384.rs::admits",
+        "src/ec/ecdh_ossl.rs::ossl_ecdh_simple_compute_key",
+        "src/provider/ecdh_exch.rs::ECDH_KEYEXCH_FUNCTIONS",
+        "src/ssl/t1_lib.rs::DEFAULT_GROUPS"
       ],
       "properties": [
         {

@@ -23,8 +23,8 @@ JSON document with:
 | `bomFormat` / `specVersion` / `version` | `"CycloneDX"` / `"1.6"` / `1` |
 | `serialNumber` | deterministic `urn:uuid:` derived from the graph's SHA-256 (§4) |
 | `metadata` | present; `component` is the crate root `root:openssl-rs` read from `Cargo.toml` (name, version, `pkg:cargo/` purl); `timestamp` only when `SOURCE_DATE_EPOCH` is set (§4) |
-| `components[]` | **one `cryptographic-asset` component per mechanism** (29 today) |
-| `dependencies[]` | one root entry (`root:openssl-rs`) naming the 29 bundled mechanisms in `dependsOn`, plus one entry per mechanism whose `dependsOn` is explicitly empty (§3) |
+| `components[]` | **one `cryptographic-asset` component per mechanism** (31 today) |
+| `dependencies[]` | one root entry (`root:openssl-rs`) naming the 31 bundled mechanisms in `dependsOn`, plus one entry per mechanism whose `dependsOn` is explicitly empty (§3) |
 | `properties[]` (top level) | graph SHA-256, validator result, `generated-by`, and the omission/non-claim notes |
 
 Each component carries:
@@ -78,7 +78,7 @@ the only dev dependency is `loom` under `cfg(loom)`, which is not linked into th
 product). The BOM therefore has no external Cargo component to name.
 
 The root component `root:openssl-rs` is read from `Cargo.toml` and its
-`dependsOn` lists the 29 mechanism components. That edge expresses
+`dependsOn` lists the 31 mechanism components. That edge expresses
 **containment**: the single staticlib bundles those in-tree implementations, and
 each mechanism's `source_refs` in `assumptions.json` names the `src/` files that
 implement it. It is not an external link and adds no component the manifests do
@@ -88,18 +88,21 @@ Mechanism → mechanism edges remain explicitly empty. The graph models
 dependency as **assumption → assumption** edges (`edges[]`, e.g.
 `EC_DH_CDH → EC_DLOG`); it contains no mechanism → mechanism edge. The four hybrid
 mechanisms name *assumption* ids (`combiner.components = [EC_DH_CDH]`,
-`combiner.pq_components = [MLKEM_INDCCA_REDUCTION]`), not mechanism ids, and two
-of their classical halves (X448, P-384 ECDH) are **not components** in this BOM
-(the graph lists `X25519` and `P256_ECDH`, not those). Drawing hybrid → base
-edges would therefore require inventing a component the graph does not list, so
-it is not done. Every mechanism component carries an explicit empty `dependsOn`,
-which is the schema's way to say "declared to have no dependencies".
+`combiner.pq_components = [MLKEM_INDCCA_REDUCTION]`), not mechanism ids. The
+classical halves of the RFC 10024 hybrids are now their own components: `X448`
+(the base of `X448MLKEM1024`) and `P384_ECDH` (the base of
+`SecP384r1MLKEM1024`), each with a graph mechanism record and `source_refs`
+naming the `src/` implementation. No hybrid → base edge is derived, because the
+graph still records no mechanism → mechanism edge; deriving one would invent an
+edge the graph does not state. Every mechanism component carries an explicit
+empty `dependsOn`, which is the schema's way to say "declared to have no
+dependencies".
 
-This is why the ledger item `CBOM-DEPS` remains open: the hybrid edges the item
-names cannot be populated from the current graph without adding X448 and P-384
-ECDH components. Adding those components is a separate, evidence-bearing change
-(each would need `source_refs` and a graph mechanism record), not a mechanical
-edit.
+This is why the ledger item `CBOM-DEPS` remains open: the X448 and P-384 ECDH
+components it required now exist, but the hybrid → base edges it also names are
+not derivable from the current graph, which models only assumption-level
+dependencies. Deriving them is a separate, evidence-bearing modelling change,
+not a mechanical edit.
 
 ## 4. Reproducibility
 
@@ -119,9 +122,9 @@ The output is byte-identical across runs:
 Measured on the current graph:
 
 ```
-sha256(assumptions.json) = 40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764
-serialNumber             = urn:uuid:40fa502f-d609-5102-888e-e2b885361c21
-sha256(cbom.cdx.json)    = 836f2cd3e36c73112b7c5ab9027b1d80052960a0ba13bafaa8240760988b27d8
+sha256(assumptions.json) = 46246f3b18442c67dbe842a2be5ab0f6713ca1f99c162acfc0e9ea6aea967993
+serialNumber             = urn:uuid:46246f3b-1844-5c67-9be8-42a2be5ab0f6
+sha256(cbom.cdx.json)    = fff6f1eebdcfc7eb93d1bbde2dba055b2147904ee0e4ff9daa63a870e198f3a6
 ```
 
 A second export produced the identical file (`cmp` silent, equal SHA-256); the
@@ -149,7 +152,7 @@ python3 forensics/tools/cbom_schema_check.py docs/CAMPAIGN-B/cbom.cdx.json \
 ```
 
 The schema does **not** require `version` or `purl` on a component (only `type`
-and `name`); the 29 mechanism components therefore carry neither, and that is not
+and `name`); the 31 mechanism components therefore carry neither, and that is not
 a violation. The root component does carry both, read from `Cargo.toml`.
 
 **Schema conformance is not conformance to CycloneDX semantics, and neither is a

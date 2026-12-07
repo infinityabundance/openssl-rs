@@ -20,7 +20,7 @@ consumer transcript is not a cryptographic proof (AGENTS.md §8, §23 Articles 1
 ## 0. Identity, vocabulary, and limits
 
 - **Graph read:** `docs/CAMPAIGN-B/assumptions.json` as it exists in the working
-  tree (24 assumptions, 19 edges, 29 mechanisms). `docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.json`
+  tree (24 assumptions, 19 edges, 31 mechanisms). `docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.json`
   records an earlier graph identity (22 assumptions, 39 properties), and
   `docs/HANDOFF-2026-12-02-INCIDENT.md` records 24 assumptions and 68 properties.
   Those are not the same evidence identity. This document is bound to the

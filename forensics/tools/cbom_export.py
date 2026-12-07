@@ -98,11 +98,11 @@ DEPENDENCY_SEMANTICS = (
     "source_refs name src/ files); this is containment, not an external link. "
     "Mechanism-to-mechanism edges are absent by construction: the graph models "
     "assumption->assumption edges, and its hybrid combiners name assumption ids "
-    "(EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids. The base algorithms "
-    "for X448MLKEM1024 and SecP384r1MLKEM1024 (X448, P-384 ECDH) are not "
-    "components here, so drawing hybrid edges would require inventing a "
-    "component. Every mechanism component therefore carries an explicit empty "
-    "dependsOn. See docs/CAMPAIGN-B/CBOM.md section 3."
+    "(EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids. X448 and P384_ECDH "
+    "are now their own components (the classical halves of X448MLKEM1024 and "
+    "SecP384r1MLKEM1024), but the graph records no mechanism->mechanism edge, so "
+    "no hybrid-to-base edge is derived here. Every mechanism component therefore "
+    "carries an explicit empty dependsOn. See docs/CAMPAIGN-B/CBOM.md section 3."
 )
 
 

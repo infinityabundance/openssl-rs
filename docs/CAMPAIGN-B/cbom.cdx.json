@@ -1316,6 +1316,64 @@
       "type": "cryptographic-asset"
     },
     {
+      "bom-ref": "mechanism:X448",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "X448",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "X448",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ECDH"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "X448"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-RFC7748"
+        },
+        {
+          "name": "openssl-rs:property_status:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
       "bom-ref": "mechanism:P256_ECDH",
       "cryptoProperties": {
         "algorithmProperties": {
@@ -1333,6 +1391,64 @@
         {
           "name": "openssl-rs:parameter_set",
           "value": "NIST P-256"
+        },
+        {
+          "name": "openssl-rs:standard_ref",
+          "value": "STD-FIPS186-5"
+        },
+        {
+          "name": "openssl-rs:property_status:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:KEY_AGREEMENT",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "openssl-rs:property_status:IMPLEMENTATION_SOUNDNESS",
+          "value": "OPEN"
+        },
+        {
+          "name": "openssl-rs:reduction_ref:IMPLEMENTATION_SOUNDNESS",
+          "value": "UNVERIFIED"
+        },
+        {
+          "name": "assumption:EC_DH_CDH",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:ALLOC_ROUTING",
+          "value": "ASSUMED_HARD"
+        },
+        {
+          "name": "assumption:DSO_STATE_OWNERSHIP",
+          "value": "ACTIVE_DEVELOPMENT"
+        },
+        {
+          "name": "assumption:ENTROPY",
+          "value": "UNKNOWN"
+        }
+      ],
+      "type": "cryptographic-asset"
+    },
+    {
+      "bom-ref": "mechanism:P384_ECDH",
+      "cryptoProperties": {
+        "algorithmProperties": {
+          "parameterSetIdentifier": "NIST P-384",
+          "primitive": "key-agree"
+        },
+        "assetType": "algorithm"
+      },
+      "name": "P384_ECDH",
+      "properties": [
+        {
+          "name": "openssl-rs:family",
+          "value": "ECDH"
+        },
+        {
+          "name": "openssl-rs:parameter_set",
+          "value": "NIST P-384"
         },
         {
           "name": "openssl-rs:standard_ref",
@@ -1864,7 +1980,9 @@
         "mechanism:AES_128_GCM",
         "mechanism:AES_256_GCM",
         "mechanism:X25519",
+        "mechanism:X448",
         "mechanism:P256_ECDH",
+        "mechanism:P384_ECDH",
         "mechanism:P256_ECDSA",
         "mechanism:RSA_2048",
         "mechanism:RSA_3072",
@@ -1961,7 +2079,15 @@
     },
     {
       "dependsOn": [],
+      "ref": "mechanism:X448"
+    },
+    {
+      "dependsOn": [],
       "ref": "mechanism:P256_ECDH"
+    },
+    {
+      "dependsOn": [],
+      "ref": "mechanism:P384_ECDH"
     },
     {
       "dependsOn": [],
@@ -2008,7 +2134,7 @@
     },
     {
       "name": "openssl-rs:graph_sha256",
-      "value": "40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764"
+      "value": "46246f3b18442c67dbe842a2be5ab0f6713ca1f99c162acfc0e9ea6aea967993"
     },
     {
       "name": "openssl-rs:validator",
@@ -2020,7 +2146,7 @@
     },
     {
       "name": "openssl-rs:mechanism_count",
-      "value": "29"
+      "value": "31"
     },
     {
       "name": "openssl-rs:asset_type",
@@ -2036,14 +2162,14 @@
     },
     {
       "name": "openssl-rs:dependency-semantics",
-      "value": "Cargo.toml declares no [dependencies] and no [build-dependencies], so the root library root:openssl-rs has no external dependency component to name. Its dependsOn lists the mechanism components only because the single staticlib bundles those in-tree implementations (each mechanism's source_refs name src/ files); this is containment, not an external link. Mechanism-to-mechanism edges are absent by construction: the graph models assumption->assumption edges, and its hybrid combiners name assumption ids (EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids. The base algorithms for X448MLKEM1024 and SecP384r1MLKEM1024 (X448, P-384 ECDH) are not components here, so drawing hybrid edges would require inventing a component. Every mechanism component therefore carries an explicit empty dependsOn. See docs/CAMPAIGN-B/CBOM.md section 3."
+      "value": "Cargo.toml declares no [dependencies] and no [build-dependencies], so the root library root:openssl-rs has no external dependency component to name. Its dependsOn lists the mechanism components only because the single staticlib bundles those in-tree implementations (each mechanism's source_refs name src/ files); this is containment, not an external link. Mechanism-to-mechanism edges are absent by construction: the graph models assumption->assumption edges, and its hybrid combiners name assumption ids (EC_DH_CDH, MLKEM_INDCCA_REDUCTION), not mechanism ids. X448 and P384_ECDH are now their own components (the classical halves of X448MLKEM1024 and SecP384r1MLKEM1024), but the graph records no mechanism->mechanism edge, so no hybrid-to-base edge is derived here. Every mechanism component therefore carries an explicit empty dependsOn. See docs/CAMPAIGN-B/CBOM.md section 3."
     },
     {
       "name": "openssl-rs:root-depends-on",
       "value": "in-tree mechanism implementations bundled by the staticlib; no external Cargo dependency"
     }
   ],
-  "serialNumber": "urn:uuid:40fa502f-d609-5102-888e-e2b885361c21",
+  "serialNumber": "urn:uuid:46246f3b-1844-5c67-9be8-42a2be5ab0f6",
   "specVersion": "1.6",
   "version": 1
 }

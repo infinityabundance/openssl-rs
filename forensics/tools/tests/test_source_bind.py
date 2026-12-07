@@ -64,7 +64,10 @@ class SourceBindTests(unittest.TestCase):
                          f"graph_source_bind refused the committed graph:\n{output}")
         self.assertIn("RESULT: PASS", output)
         self.assertIn("unbound=0 failed=0", output)
-        self.assertIn("bound=29", output)
+        expected_bound = len(
+            json.loads(GRAPH.read_text(encoding="utf-8"))["mechanisms"]
+        )
+        self.assertIn(f"bound={expected_bound}", output)
         # The four hybrids carry an explicit ABSENT TLS-layer note.
         self.assertIn("absence_notes=4", output)
 

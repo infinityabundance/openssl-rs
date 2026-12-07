@@ -305,7 +305,7 @@ relabelled `MODELLED` or silently promoted to `SOURCE_AUDIT_ONLY`.
 ## 8. Relation to the assumption graph
 
 The register is additive documentation. It does not change
-`assumptions.json`, its 29 mechanisms, 14 obligations or their states. The
+`assumptions.json`, its 31 mechanisms, 14 obligations or their states. The
 integration point is the `mechanism` id: a consumer can join the register to the
 graph and to `impact.py` output on that field alone. The `open_obligations` list
 preserves the graph's ids verbatim and keeps register-local findings visibly

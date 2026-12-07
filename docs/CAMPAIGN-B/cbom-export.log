@@ -1,16 +1,16 @@
 [cbom-export] graph: /home/user/openssl-rs/docs/CAMPAIGN-B/assumptions.json
-[cbom-export] graph sha256: 40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764
-[cbom-export] mechanisms: 29
-[cbom-export] components: 29
-[cbom-export] serialNumber: urn:uuid:40fa502f-d609-5102-888e-e2b885361c21
+[cbom-export] graph sha256: 46246f3b18442c67dbe842a2be5ab0f6713ca1f99c162acfc0e9ea6aea967993
+[cbom-export] mechanisms: 31
+[cbom-export] components: 31
+[cbom-export] serialNumber: urn:uuid:46246f3b-1844-5c67-9be8-42a2be5ab0f6
 [cbom-export] validator: PASS
 [cbom-export] output: /home/user/openssl-rs/docs/CAMPAIGN-B/cbom.cdx.json
 [cbom-export] ok
 [cbom-export] graph: /home/user/openssl-rs/docs/CAMPAIGN-B/assumptions.json
-[cbom-export] graph sha256: 40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764
-[cbom-export] mechanisms: 29
-[cbom-export] components: 29
-[cbom-export] serialNumber: urn:uuid:40fa502f-d609-5102-888e-e2b885361c21
+[cbom-export] graph sha256: 46246f3b18442c67dbe842a2be5ab0f6713ca1f99c162acfc0e9ea6aea967993
+[cbom-export] mechanisms: 31
+[cbom-export] components: 31
+[cbom-export] serialNumber: urn:uuid:46246f3b-1844-5c67-9be8-42a2be5ab0f6
 [cbom-export] validator: PASS
 [cbom-export] output: /tmp/cbom-second.json
 [cbom-export] ok

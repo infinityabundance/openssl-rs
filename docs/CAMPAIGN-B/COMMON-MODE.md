@@ -6,7 +6,7 @@ one-page finding behind the `IMPLEMENTATION_SOUNDNESS` binding in
 `docs/CAMPAIGN-B/assumptions.json`.
 
 Identity: graph `docs/CAMPAIGN-B/assumptions.json`, SHA-256
-`40fa502fd6096102088ee2b885361c21e86cab7b9896a87dc8580d260c453764`;
+`46246f3b18442c67dbe842a2be5ab0f6713ca1f99c162acfc0e9ea6aea967993`;
 allocator-routing commit `b587a5704` ("runtime: allocator routing is
 all-or-nothing, once, and never revised").
 
@@ -23,7 +23,7 @@ distinguishes:
 |---|---|---|
 | kind | `MODULE_LWE` (mathematical) | `IMPLEMENTATION` |
 | cited by | the ML-KEM and ML-DSA security reductions | every mechanism's `IMPLEMENTATION_SOUNDNESS` |
-| affected mechanisms | **10 / 29** | **29 / 29** |
+| affected mechanisms | **10 / 31** | **31 / 31** |
 | affected obligations | 8 / 14 | **14 / 14** |
 | affected consumers | 3 / 5 (`NGINX`, `HAPROXY`, `REDIS`) | **5 / 5** (adds `CURL`, `OPENSSH`) |
 
@@ -33,7 +33,7 @@ The counts are produced by the existing dependency-driven tool, not asserted:
 python3 docs/CAMPAIGN-B/impact.py --assumption MODULE_LWE
 # SUMMARY: ... affected_mechanisms=10 ... affected_consumers=3 ...
 python3 docs/CAMPAIGN-B/impact.py --assumption ALLOC_ROUTING
-# SUMMARY: ... affected_mechanisms=29 ... affected_consumers=5 ...
+# SUMMARY: ... affected_mechanisms=31 ... affected_consumers=5 ...
 ```
 
 The reach is a property of the dependency, not a blanket all-to-all rule:
