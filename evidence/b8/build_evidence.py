@@ -13,13 +13,17 @@ records:
                        state a live check derives and the reason it was written;
     CONTROLS.json      one control per refusal code.
 
-    python3 evidence/b8/build_evidence.py [--out DIR] [--check]
+    python3 evidence/b8/build_evidence.py --source-commit COMMIT [--out DIR] [--check]
 
 The default output directory is this file's directory.  ``--out`` exists so the
 gate can compare two runs; ``--check`` re-derives the records in memory and
-compares them with the committed bytes.  No clock, environment variable or
-absolute path is written, every array is built in a deterministic order, and two
-runs over the same tree reproduce the same bytes.
+compares them with the committed bytes.  ``--source-commit`` is the identity the
+records describe: it is honoured when supplied, and when it is absent the
+identity the committed ``ENFORCEMENT.json`` already declares is used.  The
+historical ``BASE_COMMIT`` constant is never used as a default identity -- an
+absent or invalid identity is a refusal, not a fallback.  No clock, environment
+variable or absolute path is written, every array is built in a deterministic
+order, and two runs over the same tree reproduce the same bytes.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -29,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -41,7 +46,14 @@ sys.path.insert(0, str(TOOLS))
 import continuous_enforcement as ce  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+#: The historical base at which the before-counts below were observed, and the
+#: declared pin the freeze driver reports.  It is **not** a default record
+#: identity: the record's ``baseCommit`` comes from ``--source-commit`` or, when
+#: that is absent, from the identity the committed ``ENFORCEMENT.json`` declares.
+#: A missing explicit identity and a missing record is a refusal, never a
+#: fallback to this value.
 BASE_COMMIT = "2ed2cd79f"
+_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 TOOL = "forensics/tools/continuous_enforcement.py"
 GATE = "forensics/tools/release_gate.py"
 DOCUMENT = "docs/CONTINUOUS-ENFORCEMENT.md"
@@ -77,6 +89,30 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _declared_identity(record: Path) -> str:
+    """The commit the committed record declares; never the historical base.
+
+    Used only when ``--source-commit`` is absent.  A missing explicit identity
+    is taken from the record under observation rather than silently defaulted
+    to ``BASE_COMMIT``; a record that is absent, unreadable or declares no valid
+    commit is a refusal, not a fallback.
+    """
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise SystemExit(
+            f"b8: no --source-commit was given and {record} declares no readable "
+            f"identity: {error}"
+        )
+    identity = document.get("baseCommit") if isinstance(document, dict) else None
+    if not isinstance(identity, str) or not _COMMIT_RE.match(identity):
+        raise SystemExit(
+            f"b8: no --source-commit was given and {record} declares no valid "
+            "baseCommit; refusing rather than defaulting to the historical base"
+        )
+    return identity
+
+
 def _git_apply_check(patch: Path) -> bool:
     run = subprocess.run(
         ["git", "--no-optional-locks", "apply", "--check", str(patch)],
@@ -100,7 +136,7 @@ def _run_check(tool: str) -> tuple[int, str]:
     return run.returncode, (run.stdout + run.stderr).strip()
 
 
-def enforcement_record() -> dict[str, Any]:
+def enforcement_record(source_commit: str) -> dict[str, Any]:
     """The gate item, its codes, its wiring and the observed/derived counts."""
     provisional = {"refusalCodes": list(ce.REFUSAL_CODES)}
     result = ce.check(enforcement_record=provisional)
@@ -111,7 +147,7 @@ def enforcement_record() -> dict[str, Any]:
     return {
         "schema": ce.SCHEMA_ENFORCEMENT,
         "item": "B8",
-        "baseCommit": BASE_COMMIT,
+        "baseCommit": source_commit,
         "tool": TOOL,
         "document": DOCUMENT,
         "gate": GATE,
@@ -186,7 +222,7 @@ def enforcement_record() -> dict[str, Any]:
     }
 
 
-def schema_record() -> dict[str, Any]:
+def schema_record(source_commit: str) -> dict[str, Any]:
     """The field, the closed enum and the (zero) population."""
     schema = ce.load_json(REPO / SCHEMA)
     fields, states = ce.transparency_definition(schema)
@@ -209,7 +245,7 @@ def schema_record() -> dict[str, Any]:
     return {
         "schema": "openssl-rs/b8/schema/1",
         "item": "B8",
-        "baseCommit": BASE_COMMIT,
+        "baseCommit": source_commit,
         "path": SCHEMA,
         "definition": "$defs/transparency",
         "fields": list(fields),
@@ -288,7 +324,7 @@ def _section10_state(applies: bool) -> dict[str, Any]:
     return derived
 
 
-def pending_record() -> dict[str, Any]:
+def pending_record(source_commit: str) -> dict[str, Any]:
     """The applications this batch may not make, with their state and reason."""
     agents = REPO / "forensics/etp8/agents-patch.diff"
     ci = REPO / "forensics/etp8/ci-transparency-job.patch"
@@ -317,7 +353,7 @@ def pending_record() -> dict[str, Any]:
     return {
         "schema": "openssl-rs/b8/pending/1",
         "item": "B8",
-        "baseCommit": BASE_COMMIT,
+        "baseCommit": source_commit,
         "applications": [
             {
                 "id": "agents-continuous-enforcement",
@@ -350,11 +386,11 @@ def pending_record() -> dict[str, Any]:
     }
 
 
-def build_records() -> dict[str, dict[str, Any]]:
+def build_records(source_commit: str) -> dict[str, dict[str, Any]]:
     return {
-        "ENFORCEMENT.json": enforcement_record(),
-        "SCHEMA.json": schema_record(),
-        "PENDING.json": pending_record(),
+        "ENFORCEMENT.json": enforcement_record(source_commit),
+        "SCHEMA.json": schema_record(source_commit),
+        "PENDING.json": pending_record(source_commit),
         "CONTROLS.json": ce.controls_record(),
     }
 
@@ -403,11 +439,24 @@ def main(argv: list[str] | None = None) -> int:
         description="Produce the B8 enforcement, schema, pending and control records."
     )
     parser.add_argument("--out", default=str(HERE), help="output directory (default: this directory)")
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help=(
+            "the commit the records describe; default: the baseCommit the "
+            "committed evidence/b8/ENFORCEMENT.json already declares"
+        ),
+    )
     parser.add_argument("--check", action="store_true",
                         help="compare the committed records with a fresh derivation")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
+    source_commit = arguments.source_commit
+    if source_commit is None:
+        source_commit = _declared_identity(HERE / "ENFORCEMENT.json")
+    elif not _COMMIT_RE.match(source_commit):
+        parser.error("--source-commit must be a 7-40 character hex commit")
     out = Path(arguments.out)
-    records = build_records()
+    records = build_records(source_commit)
     if arguments.check:
         problems = check_records(records, out)
         if problems:
