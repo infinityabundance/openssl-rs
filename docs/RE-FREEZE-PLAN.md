@@ -1031,3 +1031,63 @@ DAG remains and a topological order exists.
 
 Node counts: genuine 13 (ETP 8, b85c 5); mixed but not a cycle 4 (b82 2, FRC-6
 2); not a dependency 2 (B4); total 19.
+
+*(The "Classifier tightening" note and the "Order statement" above are
+superseded by the path-precise measurement below; the historical text is kept
+because it records what was believed at `b8740c1ae`.)*
+
+### Path-precise edge classification — 2026-12-06 (HEAD `05d6adb3d`)
+
+Classification is now by **full field path**, matched as a contiguous key-path
+window (`PATH_CLASSIFICATION_RULES` in `forensics/tools/evidence_graph.py`),
+never by the last component of the path. A bare `supersedes` token is not used:
+`identity.supersedes` and `reconciliation.superseding_record` are opposite
+relationships, and collapsing them would hide the self-settling record.
+
+| field path | class | why |
+|---|---|---|
+| `identity.supersedes` | coverage | prior-version reference; the prior record's bytes are not read to regenerate this record |
+| `reconciliation.superseding_record` | derivation | forward supersession: the record that supersedes this one is derived from it, and the edge can be self-referential |
+| `binary_identity.verified_against` | coverage | an execution witness naming the witness record it was checked against; no content consumed |
+| `policy.rules` | coverage | an 83-entry publication-rule population |
+
+**Trap controls.** `--negative-control` now proves the two `supersedes` paths are
+distinguished: a synthetic `identity.supersedes.prior_sha256` cycle is reported
+in the full graph but **not** as a derivation cycle, while a synthetic
+`reconciliation.superseding_record.sha256` cycle **is** reported as a derivation
+cycle. Either control failing would mean the classifier collapsed the two
+meanings.
+
+**Measured at `05d6adb3d`:** 1,291 records, 5,567 edges — derivation **1,165**,
+coverage **3,417**, unclassified **985**. The four rules moved 22 edges out of
+unclassified: `policy.rules` 18 → coverage (of 28 edges it touches; 10 were
+already coverage), `identity.supersedes` 1 → coverage,
+`binary_identity.verified_against` 1 → coverage, and
+`reconciliation.superseding_record` 2 → derivation.
+
+The classified derivation subgraph remains acyclic (1,165 edges, 0 cycles). The
+full graph still has 6 cyclic components / 52 nodes because it includes coverage
+edges. On derivation + unclassified edges only **2** non-coverage components
+remain, 13 nodes:
+
+| component | nodes | status |
+|---|---:|---|
+| ETP | 8 | **genuine**, unchanged: the self-settling claim and `TRACEABILITY <-> HAZARDS` |
+| b85c ledgers | 5 | **latent** two-way content cycle behind a stale digest, unchanged |
+
+B4, b82 and FRC-6 have left the non-coverage set: in each the forward edge is now
+coverage, which breaks the two-node non-coverage cycle even though the reverse
+edge remains unclassified. They remain full-graph cycles (through coverage
+edges), which is expected and is not a regeneration dependency.
+
+**Order statement (corrected).** An unconditional topological order for the
+whole corpus is still **not established**. The blockers are the two genuine
+non-coverage cycles above (ETP, b85c), plus the 985 unclassified edges, whose
+derivation status is unproven; the digest-only graph remains the
+unconditionally acyclic part. The b82, FRC-6 and B4 components no longer block
+the non-coverage order, but they are not a licence to regenerate anything:
+their reverse edges (`boundary_contract_review.review`,
+`execution_witness.record`) are still unclassified.
+
+**Controls.** `--negative-control` passes, including both trap controls above;
+no record was changed and nothing was compiled (Python only).

@@ -107,6 +107,31 @@ COVERAGE_FIELDS: frozenset[str] = frozenset({
     "certificatePopulation", "superseded",
 })
 
+# Field-path rules that a bare token cannot express. Classification is by the
+# full key path, matched as a contiguous window so a prefixed path such as
+# ``claims.reconciliation.superseding_record.sha256`` still matches. None of
+# these is triggered by a component name alone: two paths can end in the same
+# word and mean opposite things, and a bare ``supersedes`` rule would collapse
+# them.
+PATH_CLASSIFICATION_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    # Prior-version reference (b82): names the record this one replaced. The
+    # prior record's bytes are not read to regenerate this record, so it is an
+    # identity reference, not a content dependency.
+    (("identity", "supersedes"), "coverage"),
+    # Forward supersession (ETP): the record that supersedes this one is
+    # derived from it, and the edge can be self-referential. This is what makes
+    # a self-settling claim visible, so it must remain a derivation. It is the
+    # opposite relationship from `identity.supersedes` above.
+    (("reconciliation", "superseding_record"), "derivation"),
+    # Verification reference (FRC-6): an execution witness naming the witness
+    # record it was checked against. Regeneration consumes no content from that
+    # record, so this is a reference.
+    (("binary_identity", "verified_against"), "coverage"),
+    # Population list (B4): an 83-entry publication-rule enumeration that names
+    # every evidence file. An enumeration, not a regeneration input.
+    (("policy", "rules"), "coverage"),
+)
+
 
 class ToolError(Exception):
     """The corpus cannot be read well enough to produce a verdict."""
@@ -179,13 +204,34 @@ def _iter_string_values(
             yield chain, current
 
 
+def _path_class(chain: tuple[str, ...]) -> str | None:
+    """Return the class of the first field-path rule matching ``chain``."""
+    for window, edge_class in PATH_CLASSIFICATION_RULES:
+        size = len(window)
+        for start in range(len(chain) - size + 1):
+            if chain[start:start + size] == window:
+                return edge_class
+    return None
+
+
 def classify_edge(chains: set[tuple[str, ...]]) -> str:
     """Classify one edge by every field path that produced it.
 
-    A coverage field scopes its whole subtree, so coverage wins when a path
-    touches both sets. A path that touches neither is ``unclassified`` and is
-    reported rather than assigned.
+    Path rules are consulted first and matched against the whole key path, so
+    the classification distinguishes paths that share a final word. A coverage
+    path still wins when an edge is both enumerated and consumed. Only then do
+    the token sets apply. A path that matches neither is ``unclassified`` and
+    is reported rather than assigned.
     """
+    path_classes = {
+        edge_class
+        for edge_class in (_path_class(chain) for chain in chains)
+        if edge_class is not None
+    }
+    if "coverage" in path_classes:
+        return "coverage"
+    if path_classes:
+        return "derivation"
     tokens = {token for chain in chains for token in chain}
     if tokens & COVERAGE_FIELDS:
         return "coverage"
@@ -647,6 +693,64 @@ def negative_control() -> int:
                 f"{coverage_derivation!r}"
             )
 
+        # Trap control 1: a prior-version reference must not be a derivation.
+        # `identity.supersedes.prior_sha256` names the version this record
+        # replaced; the reverse edge is a content input. Together they form a
+        # real full-graph cycle, but the derivation subgraph must stay acyclic.
+        prior_reverse = {"inputs": [{"path": "evidence/prior-a.json"}]}
+        prior_forward = {
+            "identity": {
+                "supersedes": {
+                    "prior_sha256": hashlib.sha256(
+                        json.dumps(prior_reverse).encode("utf-8")
+                    ).hexdigest()
+                }
+            }
+        }
+        prior_case = graph_for("prior-version-cycle", {
+            "prior-a.json": prior_forward,
+            "prior-b.json": prior_reverse,
+        })
+        if len(cycles_of(prior_case)) != 1:
+            failures.append(
+                "prior-version control did not form a full-graph cycle: "
+                f"{cycles_of(prior_case)!r}"
+            )
+        if derivation_cycles(prior_case):
+            failures.append(
+                "prior-version reference wrongly reported as a derivation "
+                f"cycle: {derivation_cycles(prior_case)!r}"
+            )
+
+        # Trap control 2: a forward supersession is a derivation and must be
+        # reported. `reconciliation.superseding_record` is the record that
+        # supersedes this one, derived from it; the same word that control 1
+        # must not treat as a derivation closes this cycle.
+        superseded_reverse = {"inputs": [{"path": "evidence/sup-c.json"}]}
+        superseding_forward = {
+            "reconciliation": {
+                "superseding_record": {
+                    "sha256": hashlib.sha256(
+                        json.dumps(superseded_reverse).encode("utf-8")
+                    ).hexdigest()
+                }
+            }
+        }
+        supersede_case = graph_for("superseding-cycle", {
+            "sup-c.json": superseding_forward,
+            "sup-d.json": superseded_reverse,
+        })
+        if len(cycles_of(supersede_case)) != 1:
+            failures.append(
+                "superseding control did not form a full-graph cycle: "
+                f"{cycles_of(supersede_case)!r}"
+            )
+        if len(derivation_cycles(supersede_case)) != 1:
+            failures.append(
+                "forward supersession not reported as a derivation cycle: "
+                f"{derivation_cycles(supersede_case)!r}"
+            )
+
         # An acyclic derivation graph must pass.
         dag_case = graph_for("dag", {
             "a.json": {"inputs": [{"path": "evidence/b.json"}]},
@@ -678,6 +782,8 @@ def negative_control() -> int:
     print(
         "negative-control: PASS (derivation cycle detected as derivation; "
         "coverage cycle detected in the full graph but not as derivation; "
+        "prior-version supersession not counted as derivation; "
+        "forward supersession counted as derivation; "
         "acyclic derivation DAG passed; dangling reference detected and failed)"
     )
     return 0
