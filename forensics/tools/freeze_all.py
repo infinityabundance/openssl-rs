@@ -52,6 +52,13 @@ commit a generator pins (no record is written);
 ``2`` the driver cannot run (no commit, the commit does not resolve, a dirty
 work tree when a population is re-pinned, or a producer is absent).
 
+For ``--reproduce`` the status measures the reproduction, not the driver:
+``0`` no generator ran into non-determinism or a difference from its pinned
+record; ``1`` at least one generator ran and was non-deterministic or differed
+(``DIFFERS``/``NONDETERMINISTIC``); ``NOT_RUN`` and ``WITHHELD`` are recorded in
+the matrix but do not by themselves fail the command.  ``--reproduce`` never
+writes the working tree and does not require ``--commit``.
+
 Pre-flight identity check
 -------------------------
 Each generator pins a ``BASE_COMMIT`` (a module constant, a ``--source-commit``
@@ -73,6 +80,26 @@ recorded decision.  An explicit ``observed_at`` does not authorise a rebase: if
 it disagrees with the identity the producer pins, the run refuses, naming the
 generator and the effective identity.
 
+Reproduction from an immutable snapshot (``--reproduce``)
+----------------------------------------------------------
+Rendering an invocation at a pin does not make the producer *read* the pin: a
+producer started in the working tree hashes the working tree, whatever
+``--source-commit`` says.  ``--reproduce`` therefore materialises each pinned
+identity as an isolated, read-only ``git worktree`` (``git worktree add
+--detach``), starts that snapshot's own producer with the snapshot as its
+working directory and as the directory the executable path names, and writes
+only to a separate writable output directory.  The measured inputs are the
+snapshot tree; the live working tree is never read and never written, and the
+driver refuses an invocation whose script is not inside the snapshot.
+
+Each run is executed twice into fresh output directories and compared byte for
+byte.  The produced bytes are also compared with the committed record at the
+pin when that record exists there.  A pin that does not resolve in this object
+database, a producer absent at its pin, or a producer that cannot run is
+reported as ``NOT_RUN`` with the exact blocker; it is never reported as a pass.
+Snapshots are removed after the generator is measured unless
+``--keep-snapshots`` is given.
+
 SPDX-License-Identifier: Apache-2.0
 """
 
@@ -81,9 +108,13 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
+import shutil
+import stat
 import subprocess
 import sys
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -581,12 +612,16 @@ def _record_rebase(rows: list[PinRow], commit: str) -> Path:
     return path
 
 
-def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
+def _git_in(repo: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", "-c", "safe.directory=*", "-C", str(REPO_ROOT), *arguments],
+        ["git", "-c", "safe.directory=*", "-C", str(repo), *arguments],
         capture_output=True,
         text=True,
     )
+
+
+def _git(*arguments: str) -> subprocess.CompletedProcess[str]:
+    return _git_in(REPO_ROOT, *arguments)
 
 
 def _print_plan(commit: str | None, rows: list[PinRow]) -> None:
@@ -642,11 +677,501 @@ def _run(label: str, argv: tuple[str, ...], identity: str) -> int:
     return result.returncode
 
 
+# ---------------------------------------------------------------------------
+# Immutable input snapshots and bounded reproduction
+# ---------------------------------------------------------------------------
+
+#: Repository-relative producer scripts.  ``argv[1]`` is the producer for every
+#: generator that writes a record; the token ``{python}`` is ``argv[0]``.
+
+def _producer_script(argv: tuple[str, ...] | None) -> str | None:
+    """The repository-relative producer a generator's ``write`` argv names."""
+    if not argv or len(argv) < 2:
+        return None
+    candidate = argv[1]
+    if candidate.endswith(".py"):
+        return candidate
+    return None
+
+
+def _resolve_identity(identity: str, repo: Path = REPO_ROOT) -> tuple[str | None, str]:
+    """Resolve ``identity`` to a full commit, or return ``(None, reason)``."""
+    result = _git_in(repo, "rev-parse", "--verify", "--quiet", f"{identity}^{{commit}}")
+    if result.returncode != 0 or not result.stdout.strip():
+        return None, f"identity {identity} is not in this object database"
+    return result.stdout.strip(), ""
+
+
+def _object_exists(identity: str, relative: str, repo: Path = REPO_ROOT) -> bool:
+    return _git_in(repo, "cat-file", "-e", f"{identity}:{relative}").returncode == 0
+
+
+def _make_read_only(root: Path) -> None:
+    """Remove every write bit below ``root``, children first.
+
+    A snapshot is a *read-only* input: a producer that tries to repair, create
+    or delete an input in place must fail rather than silently mutate the
+    measured tree.  Symlinks are left alone so ``git worktree remove`` can
+    still resolve them.
+    """
+    paths = sorted(root.rglob("*"), key=lambda path: len(path.parts), reverse=True)
+    for path in paths:
+        if path.is_symlink():
+            continue
+        mode = path.stat().st_mode
+        path.chmod(mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    mode = root.stat().st_mode
+    root.chmod(mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+
+
+def _make_writable(root: Path) -> None:
+    """Restore owner write permission so a snapshot can be removed."""
+    for path in [root, *root.rglob("*")]:
+        if path.is_symlink():
+            continue
+        try:
+            mode = path.stat().st_mode
+        except OSError:
+            continue
+        path.chmod(mode | stat.S_IWUSR)
+
+
+def snapshot_create(identity: str, base: Path, name: str, repo: Path = REPO_ROOT) -> Path:
+    """Materialise ``identity`` as an isolated read-only worktree under ``base``.
+
+    Raises ``SystemExit`` (never returns a partial tree) when the identity does
+    not resolve or ``git worktree add`` fails.  The checkout is made read-only
+    before it is returned; ``base`` must not be the working tree.
+    """
+    commit, reason = _resolve_identity(identity, repo)
+    if commit is None:
+        raise SystemExit(f"freeze_all: snapshot: {reason}")
+    repo = repo.resolve()
+    directory = (base / name).resolve()
+    if directory == repo or repo in directory.parents:
+        raise SystemExit(
+            f"freeze_all: snapshot: refusing to materialise inside the working "
+            f"tree: {directory}"
+        )
+    if directory.exists():
+        raise SystemExit(f"freeze_all: snapshot: {directory} already exists")
+    base.mkdir(parents=True, exist_ok=True)
+    result = _git_in(repo, "worktree", "add", "--detach", str(directory), commit)
+    if result.returncode != 0:
+        raise SystemExit(
+            "freeze_all: snapshot: git worktree add failed: "
+            + (result.stderr or result.stdout).strip()
+        )
+    try:
+        _make_read_only(directory)
+    except OSError as error:
+        try:
+            snapshot_remove(directory, repo)
+        except SystemExit:
+            pass
+        raise SystemExit(f"freeze_all: snapshot: cannot make read-only: {error}") from error
+    return directory
+
+
+def snapshot_remove(directory: Path, repo: Path = REPO_ROOT) -> None:
+    """Remove a snapshot and its worktree registration.  Explicit, never implicit.
+
+    ``git worktree remove`` refuses a dirty tree, and a read-only tree reads as
+    dirty to the removal path; permissions are restored first.  If the git
+    removal still fails, the directory is deleted and the registration is
+    pruned, so a failed cleanup is reported rather than left behind.
+    """
+    directory = directory.resolve()
+    if not directory.exists():
+        return
+    _make_writable(directory)
+    result = _git_in(repo, "worktree", "remove", "--force", str(directory))
+    if result.returncode != 0:
+        shutil.rmtree(directory, ignore_errors=True)
+    _git_in(repo, "worktree", "prune")
+    if directory.exists():
+        raise SystemExit(f"freeze_all: snapshot: cannot remove {directory}")
+
+
+def _rewrite_out(argv: list[str], out_dir: Path) -> list[str]:
+    """Point the producer's ``--out`` at the writable output directory.
+
+    The snapshot is read-only by construction, so the producer must never be
+    left with an output default that resolves inside it.  A ``--out=`` form is
+    handled too; an argv with no ``--out`` is not silently accepted.
+    """
+    rewritten = list(argv)
+    for index, part in enumerate(rewritten):
+        if part == "--out":
+            if index + 1 >= len(rewritten):
+                raise SystemExit("freeze_all: --out has no value")
+            rewritten[index + 1] = str(out_dir)
+            return rewritten
+        if part.startswith("--out="):
+            rewritten[index] = f"--out={out_dir}"
+            return rewritten
+    raise SystemExit(
+        "freeze_all: reproduction requires an explicit --out; "
+        "the producer would otherwise write inside the snapshot"
+    )
+
+
+def reproduction_argv(
+    generator: Generator,
+    identity: str,
+    snapshot: Path,
+    out_dir: Path,
+) -> list[str]:
+    """Render ``generator.write`` against an explicit snapshot and output path.
+
+    The script path that is executed is the snapshot's own copy, so every
+    module the producer derives its repository root from lives in the snapshot;
+    the live working tree is not named anywhere in the command.  This is the
+    explicit input hand-off: the driver chooses the snapshot, not the producer's
+    current working directory.
+    """
+    if generator.write is None:
+        raise SystemExit(f"freeze_all: {generator.id} has no write command")
+    rendered = _render(generator.write, identity)
+    script = _producer_script(generator.write)
+    if script is None:
+        raise SystemExit(
+            f"freeze_all: {generator.id} has no repository-relative .py producer"
+        )
+    target = (snapshot / script).resolve()
+    try:
+        target.relative_to(snapshot.resolve())
+    except ValueError as error:
+        raise SystemExit(
+            f"freeze_all: {generator.id}: producer {script} is outside the snapshot"
+        ) from error
+    if not target.is_file():
+        raise SystemExit(
+            f"freeze_all: {generator.id}: producer {script} is absent at "
+            f"{identity} (snapshot {snapshot})"
+        )
+    rendered[1] = str(target)
+    return _rewrite_out(rendered, out_dir)
+
+
+def _tree_bytes(root: Path) -> dict[str, bytes]:
+    """Every regular file below ``root``, keyed by relative POSIX path."""
+    root = root.resolve()
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file() and not path.is_symlink()
+    }
+
+
+def compare_trees(
+    left: dict[str, bytes], right: dict[str, bytes]
+) -> tuple[bool, list[str]]:
+    """Byte-for-byte comparison; returns ``(equal, differences)``."""
+    differences: list[str] = []
+    for name in sorted(set(left) | set(right)):
+        if name not in left:
+            differences.append(f"missing in first: {name}")
+        elif name not in right:
+            differences.append(f"missing in second: {name}")
+        elif left[name] != right[name]:
+            differences.append(f"differs: {name}")
+    return (not differences, differences)
+
+
+def compare_with_record(
+    produced: dict[str, bytes], committed: dict[str, bytes]
+) -> tuple[bool, list[str], list[str]]:
+    """Compare produced bytes with the record committed at the pin.
+
+    Returns ``(equal, differences, record_only)``.  A produced file that is
+    absent at the pin or differs is a fatal difference.  A file that exists in
+    the record directory but that the producer does not write (a ``RECEIPT.md``,
+    for example) is *record-only*: it is reported, but it does not by itself
+    mean the producer failed to reproduce its own output.
+    """
+    differences: list[str] = []
+    for name, data in sorted(produced.items()):
+        if name not in committed:
+            differences.append(f"produced but absent at pin: {name}")
+        elif committed[name] != data:
+            differences.append(f"differs from pin: {name}")
+    record_only = sorted(set(committed) - set(produced))
+    return (not differences, differences, record_only)
+
+
+@dataclass
+class ReproRow:
+    """One generator's bounded reproduction outcome.
+
+    ``status`` is one of ``REPRODUCED``, ``DIFFERS``, ``NONDETERMINISTIC``,
+    ``WITHHELD`` (no declared identity) or ``NOT_RUN`` (with ``blocker``).
+    ``deterministic`` and ``reproduced`` are ``None`` when the corresponding
+    comparison could not be made; ``None`` is never reported as a pass.
+    """
+
+    generator: str
+    identity: str | None
+    status: str
+    blocker: str = ""
+    snapshot: str | None = None
+    producer_present: bool | None = None
+    runs: list[int] = field(default_factory=list)
+    deterministic: bool | None = None
+    reproduced: bool | None = None
+    differences: list[str] = field(default_factory=list)
+    record_only: list[str] = field(default_factory=list)
+
+    def document(self) -> dict[str, object]:
+        return {
+            "generator": self.generator,
+            "identity": self.identity,
+            "status": self.status,
+            "blocker": self.blocker,
+            "snapshot": self.snapshot,
+            "producerPresent": self.producer_present,
+            "runs": self.runs,
+            "deterministic": self.deterministic,
+            "reproducedAtPin": self.reproduced,
+            "differences": self.differences,
+            "recordOnly": self.record_only,
+        }
+
+
+def _run_in_snapshot(
+    argv: list[str], snapshot: Path, timeout: int
+) -> tuple[int, str]:
+    """Run one producer with the snapshot as its working directory."""
+    environment = dict(os.environ)
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        result = subprocess.run(
+            argv,
+            cwd=str(snapshot),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, f"timed out after {timeout}s"
+    except OSError as error:
+        return 126, str(error)
+    output = (result.stderr or "").strip() or (result.stdout or "").strip()
+    return result.returncode, "\n".join(output.splitlines()[-20:])
+
+
+def reproduce_generator(
+    generator: Generator,
+    identity: str | None,
+    *,
+    snapshot_base: Path,
+    output_base: Path,
+    timeout: int,
+    keep_snapshots: bool,
+    repo: Path = REPO_ROOT,
+) -> ReproRow:
+    """Reproduce one generator from an immutable snapshot, twice."""
+    row = ReproRow(generator.id, identity, "NOT_RUN")
+    if identity is None:
+        row.status = "WITHHELD"
+        row.blocker = "no pinned identity; the run commit is not substituted"
+        return row
+    commit, reason = _resolve_identity(identity, repo)
+    if commit is None:
+        row.blocker = reason
+        return row
+    script = _producer_script(generator.write)
+    if script is None:
+        row.blocker = "no repository-relative .py producer in the write argv"
+        return row
+    if not _object_exists(commit, script, repo):
+        row.producer_present = False
+        row.blocker = f"producer {script} is absent at {identity[:9]}"
+        return row
+    row.producer_present = True
+
+    snapshot_name = f"{generator.id}-{commit[:9]}"
+    try:
+        snapshot = snapshot_create(commit, snapshot_base, snapshot_name, repo)
+    except SystemExit as error:
+        row.blocker = str(error)
+        return row
+    row.snapshot = str(snapshot)
+
+    run_dirs = [output_base / generator.id / f"run{index}" for index in (1, 2)]
+    trees: list[dict[str, bytes] | None] = [None, None]
+    try:
+        for index, out_dir in enumerate(run_dirs):
+            out_dir.mkdir(parents=True, exist_ok=True)
+            argv = reproduction_argv(generator, commit, snapshot, out_dir)
+            print(
+                f"freeze_all: reproduce {generator.id} run{index + 1}: "
+                + " ".join(argv),
+                flush=True,
+            )
+            code, output = _run_in_snapshot(argv, snapshot, timeout)
+            row.runs.append(code)
+            if code != 0:
+                row.status = "NOT_RUN"
+                row.blocker = f"run{index + 1} exited {code}: {output}"
+                return row
+            trees[index] = _tree_bytes(out_dir)
+        equal, differences = compare_trees(trees[0] or {}, trees[1] or {})
+        row.deterministic = equal
+        row.differences = differences
+        if not equal:
+            row.status = "NONDETERMINISTIC"
+            return row
+
+        record = snapshot / generator.record
+        if not record.exists():
+            row.status = "REPRODUCED"
+            row.reproduced = None
+            row.blocker = (
+                f"record {generator.record} is absent at the pin; determinism "
+                "established, reproduction against a committed record not testable"
+            )
+            return row
+        committed = (
+            _tree_bytes(record) if record.is_dir() else {record.name: record.read_bytes()}
+        )
+        same, record_differences, record_only = compare_with_record(
+            trees[0] or {}, committed
+        )
+        row.reproduced = same
+        row.differences = record_differences
+        row.record_only = record_only
+        row.status = "REPRODUCED" if same else "DIFFERS"
+        return row
+    finally:
+        if not keep_snapshots:
+            snapshot_remove(snapshot, repo)
+            row.snapshot = None
+
+
+def _print_repro(row: ReproRow) -> None:
+    identity = row.identity[:9] if row.identity else "<none>"
+    print(
+        f"  {row.generator:<7} identity={identity:<10} {row.status}"
+        + (f" runs={row.runs}" if row.runs else "")
+        + (f" deterministic={row.deterministic}" if row.deterministic is not None else "")
+        + (f" reproduced={row.reproduced}" if row.reproduced is not None else "")
+    )
+    if row.blocker:
+        print(f"      blocker: {row.blocker}")
+    for difference in row.differences[:10]:
+        print(f"      {difference}")
+    if len(row.differences) > 10:
+        print(f"      ... {len(row.differences) - 10} more difference(s)")
+    if row.record_only:
+        print(f"      record-only (not written by the producer): {len(row.record_only)}")
+
+
+def _reproduce(
+    rows: list[PinRow],
+    *,
+    snapshot_base: Path,
+    output_base: Path,
+    timeout: int,
+    only: set[str] | None,
+    keep_snapshots: bool,
+    matrix_out: Path | None,
+) -> int:
+    results: list[ReproRow] = []
+    for row in rows:
+        if row.generator.write is None:
+            continue
+        if only is not None and row.generator.id not in only:
+            continue
+        if row.generator.classification == DECISION:
+            results.append(
+                ReproRow(
+                    row.generator.id,
+                    row.effective,
+                    "NOT_RUN",
+                    blocker=f"DECISION {row.generator.decision}; never run by the driver",
+                )
+            )
+            continue
+        results.append(
+            reproduce_generator(
+                row.generator,
+                row.effective,
+                snapshot_base=snapshot_base,
+                output_base=output_base,
+                timeout=timeout,
+                keep_snapshots=keep_snapshots,
+            )
+        )
+
+    print("freeze_all: reproduction matrix (snapshots are read-only worktrees):")
+    for result in results:
+        _print_repro(result)
+
+    if matrix_out is not None:
+        matrix_out.parent.mkdir(parents=True, exist_ok=True)
+        matrix_out.write_text(
+            json.dumps([result.document() for result in results], indent=2,
+                       sort_keys=True)
+            + "\n",
+            encoding="utf-8",
+        )
+        print(f"freeze_all: wrote reproduction matrix: {matrix_out}")
+
+    failures = [
+        result
+        for result in results
+        if result.status in ("NONDETERMINISTIC", "DIFFERS")
+    ]
+    return 1 if failures else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--commit", default=None, help="the identity every record is bound to")
     parser.add_argument("--dry-run", action="store_true",
                         help="list the order, pinned identities and commands without running them")
+    parser.add_argument(
+        "--reproduce",
+        action="store_true",
+        help=(
+            "reproduce each pinned generator from a read-only snapshot of its own "
+            "identity, twice into separate output directories; never writes the "
+            "working tree"
+        ),
+    )
+    parser.add_argument(
+        "--snapshot-base",
+        default=None,
+        help="directory for read-only snapshot worktrees (default: a fresh temp dir, not the tree)",
+    )
+    parser.add_argument(
+        "--output-base",
+        default=None,
+        help="directory for writable reproduction outputs (default: a fresh temp dir)",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        default=1800,
+        help="per-run wall-clock bound in seconds for --reproduce (default 1800)",
+    )
+    parser.add_argument(
+        "--only",
+        default=None,
+        help="comma-separated generator ids to reproduce (default: every pinned generator)",
+    )
+    parser.add_argument(
+        "--keep-snapshots",
+        action="store_true",
+        help="leave read-only snapshots in place (default: remove each after measurement)",
+    )
+    parser.add_argument(
+        "--matrix-out",
+        default=None,
+        help="write the reproduction matrix as JSON to this path",
+    )
     parser.add_argument(
         "--allow-rebase",
         action="store_true",
@@ -658,6 +1183,37 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     _check_order()
+
+    if arguments.reproduce:
+        rows = _pin_rows()
+        _print_pins(arguments.commit or "<per-generator>", rows)
+        snapshot_base = (
+            Path(arguments.snapshot_base)
+            if arguments.snapshot_base is not None
+            else Path(tempfile.mkdtemp(prefix="openssl-rs-freeze-snap-"))
+        )
+        output_base = (
+            Path(arguments.output_base)
+            if arguments.output_base is not None
+            else Path(tempfile.mkdtemp(prefix="openssl-rs-freeze-out-"))
+        )
+        print(
+            f"freeze_all: snapshots under {snapshot_base}; outputs under {output_base}"
+        )
+        only = (
+            {item.strip() for item in arguments.only.split(",") if item.strip()}
+            if arguments.only is not None
+            else None
+        )
+        return _reproduce(
+            rows,
+            snapshot_base=snapshot_base,
+            output_base=output_base,
+            timeout=arguments.timeout,
+            only=only,
+            keep_snapshots=arguments.keep_snapshots,
+            matrix_out=Path(arguments.matrix_out) if arguments.matrix_out else None,
+        )
 
     if arguments.commit is None:
         if not arguments.dry_run:
