@@ -667,6 +667,86 @@ class CommandLine(unittest.TestCase):
         self.assertIn("CR_USAGE", completed.stdout + completed.stderr)
 
 
+class IdentityBinding(unittest.TestCase):
+    """A short value literal is a citation only with an identity reference.
+
+    The literal alone is incidental; the same record must also name the event
+    or the artifact that carries the superseded value.  The citation and the
+    identity are read from the log, deliberately not restated here, so that
+    this test module cannot become a dependent of the value it exercises.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.log = load_json(EVENTS)
+        cls.correction = next(
+            event for event in cls.log["events"] if event["eventId"] == "A19-E02"
+        )
+        cls.citation = cls.correction["oldValue"]["citation"]
+        cls.superseded = cls.correction["oldValue"]["digest"]
+        cls.identity = cls.correction["eventId"]
+        cls.artifact = cls.correction["oldValue"]["record"]["path"]
+
+    def derive(self, text: str) -> list[dict[str, Any]]:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "docs" / "canary.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+            return cr.derive_dependents(self.log, directory)
+
+    def test_the_literal_without_an_identity_is_incidental(self) -> None:
+        rows = self.derive(f"The callback writes {self.citation} over the buffer.")
+        self.assertEqual(rows, [])
+
+    def test_the_literal_with_the_event_identity_is_a_dependency(self) -> None:
+        rows = self.derive(
+            f"When {self.identity} was recorded the size was {self.citation}."
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["cites"], [self.superseded])
+        self.assertEqual(rows[0]["declared"], "VALID")
+
+    def test_the_literal_with_the_artifact_identity_is_a_dependency(self) -> None:
+        rows = self.derive(f"{self.artifact} recorded the size {self.citation}.")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["cites"], [self.superseded])
+
+    def test_a_dependency_left_valid_is_still_refused(self) -> None:
+        # Negative control for the genuine defect class: a record that depends
+        # on the superseded value, names the event that carried it, and omits
+        # the invalidation marker.
+        rows = self.derive(
+            f"When {self.identity} was recorded the size was {self.citation}."
+        )
+        expect(
+            cr.CR_REFUSED_INVALIDATION_NOT_PROPAGATED,
+            lambda: cr.propagate(self.log, rows),
+        )
+
+    def test_a_dependency_with_a_marker_still_propagates(self) -> None:
+        rows = self.derive(
+            f"The old value {self.citation} in {self.identity} is superseded."
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["declared"], "INVALIDATED")
+        report = cr.propagate(self.log, rows)
+        self.assertEqual(report["code"], cr.CODE_OK)
+
+    def test_an_identity_without_the_literal_is_not_a_dependency(self) -> None:
+        rows = self.derive(f"{self.identity} was recorded at 2026-11-24.")
+        self.assertEqual(rows, [])
+
+    def test_the_mldsa_record_is_not_a_dependency(self) -> None:
+        dependents = cr.derive_dependents(self.log, REPO)
+        ids = {row["id"] for row in dependents}
+        self.assertNotIn(
+            "evidence/build-window-2026-12-02/mldsa-rng-cleanup.md", ids
+        )
+        report = cr.propagate_report(self.log, dependents)
+        self.assertEqual(report["code"], cr.CODE_OK)
+        self.assertEqual(report["codes"], [])
+
+
 class DocumentSynchronisation(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
