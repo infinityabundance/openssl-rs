@@ -86,3 +86,14 @@ Basis: read-only analysis of `evidence/release-0.0.65/CT-MATRIX.md`, `forensics/
 2. No future change moves crypto execution back into libssl. Re-run the export/definition check (`internal_export_check.py`, the archive gate) after any edit to the `src/lib.rs` cfg gates or `dso_shared.rs`; step 7 must preserve this property.
 
 **This is not a measurement.** The argument concerns which artifact a measurement describes. The matrix must still be re-run at libcrypto `147b7b72…` to bind it; until then the split pair has no constant-time evidence of its own and `SPLIT-EVIDENCE-REBIND` remains open.
+
+## 6. Step-1/step-2 commands are now scripted (2026-12-06)
+
+The manual split build has been performed several times by hand, with the exact commands recorded across `SPLIT-MILESTONE.md`, `SPLIT-LINK-ATTEMPT.md` and the receipts. Those step-1/step-2 commands are now transcribed into `forensics/tools/split_build.sh`, so a later authorised build is one reviewed command rather than a re-derivation.
+
+- **What is scripted.** `RUSTFLAGS="--cfg ossl_rs_artifact_ssl" cargo build --release` and the `cc -shared` link line from `SPLIT-MILESTONE.md` lines 94-101, with flags exactly as recorded (no added optimisation, no change to `--allow-multiple-definition`, no extra options). The output path is the only parameterised part.
+- **Modes.** An output directory argument (refused when it exists and is non-empty), plus `--check-inputs`, which exits 2 when the archive, shell object, version script or pinned libcrypto is absent, so a partial environment is refused rather than half-built.
+- **The shell object is an input, not a step.** Neither split receipt records producing `court/phase2/libssl.shell.o`; both assume it exists. Its recorded producer is the libssl branch of `forensics/tools/build_phase2.sh` (with `-C panic=abort`). Step 1 above proposes a std-mode shell without `-C panic=abort`; the milestone used the abort-mode object, and the script consumes the object as found rather than switching modes silently.
+- **Verification.** The script prints the resulting artifact's sha256, size, `DT_NEEDED` and unresolved count, and runs `split_artifact_check.py`. That is a link-property check, not functional, safety or cryptographic evidence.
+- **UNVERIFIED END-TO-END.** The script has been checked only with `sh -n`; it has not been run. Running it requires the AGENTS.md §6.1/§24 memory admission floor and the court container.
+- **Identity.** Running the script is the point at which `artifacts/split/IDENTITY.json` must be regenerated. A rebuild changes the artifact digest, so the sha256, size and source identity must be updated deliberately; the split-artifact gate must never be retargeted silently.
