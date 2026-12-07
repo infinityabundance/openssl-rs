@@ -158,12 +158,28 @@ passes 5/5 (exit 0); the monolithic `artifacts/phase2/libssl.so.3`
 defined) and `no-duplicate-definitions` (5,910), exit 1 — the negative control
 that proves the assertion has teeth.
 
+The split `libssl.so.3` is now tracked at `artifacts/split/libssl.so.3`, in
+line with the built DSOs already tracked under `artifacts/`, with a digest
+manifest beside it (`artifacts/split/IDENTITY.json`: sha256, size, source
+identity `c9eac5264`, the committed gating and `RUSTFLAGS`, the link recipe,
+and the paired libcrypto digest). `split_artifact_check.py --identity` compares
+the artifact's actual digest against that manifest before running any
+assertion; a mismatch is the distinct `identity-mismatch` failure (exit 1) and
+the assertions do not run, so the tracked bytes cannot silently drift.
+
+> **This binary is a build product.** It is committed for provenance, not as a
+> source artefact. A rebuild changes the digest and therefore requires updating
+> `IDENTITY.json` deliberately; never retarget the gate silently.
+
 It is wired into `forensics/tools/docs_consistency.py` as
-`split-artifact-link`, against the default `artifacts/phase2` pair in
-`--scope monolithic`: the three pair-independent assertions are enforced, and
-the two split-only assertions are reported `NOT_RUN`, never `PASS`, until the
-split libssl is the canonical target. The split artifact lives under `court/`,
-which is not committed, so that wiring cannot yet name it.
+`split-artifact-link`, running at full `--scope split` against
+`artifacts/split/libssl.so.3` paired with `artifacts/phase2/libcrypto.so.3` and
+pinned by `--identity artifacts/split/IDENTITY.json`. All five assertions are
+now enforced on every gate run; the two split-only assertions are no longer
+`NOT_RUN`. The previous monolithic-scope run over the `artifacts/phase2` pair is
+replaced: that pair's `libssl` is gitignored (not a committed build output), and
+the full-scope split run covers the three pair-independent assertions as well as
+the two that only a split artifact satisfies.
 
 This is a link-property check, not a functional, safety or cryptographic
 result; it adds nothing to the three non-claims below.

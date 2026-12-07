@@ -157,9 +157,11 @@ INTERNAL_EXPORT_CHECKER = "forensics/tools/internal_export_check.py"
 # real load failure from a mismatched pair). The check
 # (forensics/tools/pair_contract_check.py) uses `readelf`/`nm` on the built
 # artifacts and is run here as a subprocess, fail-closed; an absent artifact is
-# reported as NOT_RUN, never passed. Wired against the current default
-# `artifacts/phase2` pair only: the split `libssl` (`3dbc6e45…`) lives under
-# `court/` and is not a build output this gate may assume.
+# reported as NOT_RUN, never passed. Wired against the `artifacts/phase2` pair
+# only. The split `libssl` (`3dbc6e45…`) is now tracked at
+# `artifacts/split/libssl.so.3`, but this pair-contract seam still names the
+# phase2 pair; the split artifact's link properties are enforced by
+# `split_artifact_seam` below.
 PAIR_CONTRACT_CHECK = "pair-contract-seam"
 PAIR_CONTRACT_CHECKER = "forensics/tools/pair_contract_check.py"
 PAIR_CONTRACT_LIBSSL = "artifacts/phase2/libssl.so.3"
@@ -169,16 +171,17 @@ PAIR_CONTRACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
 # split libssl needs libcrypto, leaves nothing unresolved, defines no crypto
 # implementation, exports exactly the authority's 603 symbols, and duplicates
 # no libcrypto definition. `forensics/tools/split_artifact_check.py` turns those
-# into five ELF assertions. Because the split artifact lives under `court/`
-# (ignored, not a build output) and the monolithic `artifacts/phase2` pair is
-# still the canonical target, this gate runs it in `--scope monolithic`: the
-# three pair-independent assertions are enforced and the two split-only ones are
-# reported `NOT_RUN`, never `PASS`. They begin to bite when the split becomes
-# canonical and this wiring names the split libssl with the default scope.
+# into five ELF assertions. The split artifact is now tracked at
+# `artifacts/split/libssl.so.3` with a digest manifest, so this gate runs it at
+# full `--scope split` against the `artifacts/phase2` libcrypto: all five
+# assertions are enforced, including the two that were previously `NOT_RUN`
+# while the split lived under the ignored `court/` tree. The `--identity`
+# manifest pins the binary's digest, so a silent relink is `identity-mismatch`.
 SPLIT_ARTIFACT_CHECK = "split-artifact-link"
 SPLIT_ARTIFACT_CHECKER = "forensics/tools/split_artifact_check.py"
-SPLIT_ARTIFACT_LIBSSL = "artifacts/phase2/libssl.so.3"
+SPLIT_ARTIFACT_LIBSSL = "artifacts/split/libssl.so.3"
 SPLIT_ARTIFACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
+SPLIT_ARTIFACT_IDENTITY = "artifacts/split/IDENTITY.json"
 SPLIT_ARTIFACT_AUTHORITY = "forensics/atlas/openssl-3.6.4-production"
 
 # A split libssl and libcrypto must agree on the shared source ABI surface
@@ -839,14 +842,15 @@ def split_artifact_seam() -> list[str]:
     """Run the split-artifact link-property check, fail closed on refusal.
 
     Implementation lives in `forensics/tools/split_artifact_check.py`; this
-    function only wires it in against the current default `artifacts/phase2`
-    pair, in `--scope monolithic` because that pair is the canonical but
-    monolithic artifact. The two split-only properties are reported `NOT_RUN`
-    (never `PASS`) until the split libssl is canonical. A missing checker, a
-    failure to start the subprocess, or a nonzero exit are each a finding.
-    Exit 2 means an artifact is absent (or `readelf`/`nm` is unavailable), so
-    the check could not run: that is reported as `NOT_RUN` and is still a
-    refusal, never a silent pass.
+    function wires it in against the tracked split `artifacts/split/libssl.so.3`
+    pair with the `artifacts/phase2` libcrypto, at full `--scope split`, so all
+    five milestone properties are enforced on every run. The `--identity`
+    manifest pins the target's digest: a rebuilt-but-unrecorded artifact is an
+    `identity-mismatch` failure, never a silent pass against drifted bytes. A
+    missing checker, a failure to start the subprocess, or a nonzero exit are
+    each a finding. Exit 2 means an artifact is absent (or `readelf`/`nm` is
+    unavailable), so the check could not run: that is reported as `NOT_RUN` and
+    is still a refusal, never a silent pass.
     """
     checker = REPO_ROOT / SPLIT_ARTIFACT_CHECKER
     if not checker.is_file():
@@ -859,11 +863,13 @@ def split_artifact_seam() -> list[str]:
                 sys.executable,
                 str(checker),
                 "--scope",
-                "monolithic",
+                "split",
                 "--libssl",
                 str(REPO_ROOT / SPLIT_ARTIFACT_LIBSSL),
                 "--libcrypto",
                 str(REPO_ROOT / SPLIT_ARTIFACT_LIBCRYPTO),
+                "--identity",
+                str(REPO_ROOT / SPLIT_ARTIFACT_IDENTITY),
                 "--authority",
                 str(REPO_ROOT / SPLIT_ARTIFACT_AUTHORITY),
             ],
@@ -880,6 +886,10 @@ def split_artifact_seam() -> list[str]:
         summary = "; ".join(lines[-12:]) if lines else "(no output)"
         if completed.returncode == 2:
             return [f"{SPLIT_ARTIFACT_CHECK}: NOT_RUN: {summary}"]
+        if "identity-mismatch" in detail:
+            return [f"{SPLIT_ARTIFACT_CHECK}: identity-mismatch: the tracked "
+                    f"artifact's sha256 does not match {SPLIT_ARTIFACT_IDENTITY}; "
+                    f"rebuild and update the manifest deliberately: {summary}"]
         return [f"{SPLIT_ARTIFACT_CHECKER} exited {completed.returncode}; a "
                 f"split link property failed: {summary}"]
     return []

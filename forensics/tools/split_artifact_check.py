@@ -47,7 +47,17 @@ Modes
         --libssl court/split-link/libssl.so.3 \\
         --libcrypto artifacts/phase2/libcrypto.so.3 --json out.json
     python3 forensics/tools/split_artifact_check.py --scope monolithic   # wire-up
+    python3 forensics/tools/split_artifact_check.py \\
+        --libssl artifacts/split/libssl.so.3 \\
+        --identity artifacts/split/IDENTITY.json
 ```
+
+`--identity PATH` pins the artifact to a JSON manifest (see
+`artifacts/split/IDENTITY.json`).  The manifest's `sha256` is compared with the
+actual `libssl` digest **before** any assertion runs.  A mismatch is reported as
+the distinct `identity-mismatch` failure (exit 1) and the assertions are not
+run, because they would describe a different binary.  An unreadable or
+malformed manifest is `CannotRun` (exit 2), never a pass.
 
 Defaults are the current `artifacts/phase2` pair, because the split artifact
 lives under `court/`, which is not committed.  Point `--libssl` at the split
@@ -171,6 +181,21 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _load_identity(path: Path) -> dict:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise CannotRun(f"identity manifest is unreadable: {path}: {exc}") from exc
+    except (ValueError, TypeError) as exc:
+        raise CannotRun(f"identity manifest is not valid JSON: {path}: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise CannotRun(f"identity manifest is not a JSON object: {path}")
+    digest = manifest.get("sha256")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest):
+        raise CannotRun(f"identity manifest has no valid sha256: {path}")
+    return manifest
 
 
 def _split_version(rendered: str) -> tuple[str, str | None]:
@@ -598,6 +623,8 @@ def _print_report(
     print("split-artifact-check: artifact report")
     print(f"  libssl    {data['libssl']}\n    sha256 {data['libssl_sha256']}")
     print(f"  libcrypto {data['libcrypto']}\n    sha256 {data['libcrypto_sha256']}")
+    if data.get("identity_manifest"):
+        print(f"  identity  {data['identity_manifest']} (sha256 matches)")
     print(f"  authority {data['authority_source']}")
     print(
         "  watched set derived from "
@@ -689,6 +716,13 @@ def main(argv: list[str]) -> int:
     )
     ap.add_argument("--json", default=None, metavar="PATH", help="write a JSON report")
     ap.add_argument(
+        "--identity",
+        default=None,
+        metavar="PATH",
+        help="JSON manifest whose sha256 must match the libssl artifact before "
+        "the assertions run; a mismatch is reported as identity-mismatch",
+    )
+    ap.add_argument(
         "--scope",
         choices=("split", "monolithic"),
         default="split",
@@ -702,9 +736,11 @@ def main(argv: list[str]) -> int:
     libcrypto = _resolve(args.libcrypto, DEFAULT_LIBCRYPTO)
     authority = _resolve(args.authority, DEFAULT_AUTHORITY)
     json_path = Path(args.json) if args.json else None
+    identity_path = Path(args.identity) if args.identity else None
 
     try:
         data = collect(libssl, libcrypto, authority)
+        identity = _load_identity(identity_path) if identity_path is not None else None
     except CannotRun as exc:
         print(f"split-artifact-check: NOT_RUN: {exc}")
         if json_path is not None:
@@ -720,6 +756,27 @@ def main(argv: list[str]) -> int:
             except OSError:
                 pass
         return 2
+
+    if identity is not None:
+        expected = identity["sha256"].lower()
+        actual = data["libssl_sha256"].lower()
+        if expected != actual:
+            results = [
+                _result(
+                    "identity-mismatch",
+                    False,
+                    f"artifact sha256 {actual} != manifest {expected} "
+                    f"({identity_path}); assertions not run against a different "
+                    "binary; rebuild, or update the manifest deliberately",
+                    expected=expected,
+                    actual=actual,
+                )
+            ]
+            _print_report(data, results, 1)
+            if json_path is not None:
+                _write_json(json_path, data, results, 1, args.scope)
+            return 1
+        data["identity_manifest"] = str(identity_path)
 
     results = evaluate(data)
     _apply_scope(results, args.scope)

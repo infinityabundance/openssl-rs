@@ -1,0 +1,18 @@
+{
+  "schema": "openssl-rs/split-artifact-identity/v1",
+  "artifact": "artifacts/split/libssl.so.3",
+  "soname": "libssl.so.3",
+  "sha256": "3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a",
+  "size_bytes": 6999760,
+  "source_identity": "c9eac5264",
+  "built_by": {
+    "gating": "committed gating: 71 #[cfg(not(ossl_rs_artifact_ssl))] module gates in src/lib.rs plus the build.rs adapter gates",
+    "rustflags": "--cfg ossl_rs_artifact_ssl",
+    "link_recipe": "forensics/rt-split/SPLIT-MILESTONE.md"
+  },
+  "paired": {
+    "artifact": "artifacts/phase2/libcrypto.so.3",
+    "sha256": "147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4"
+  },
+  "note": "This is a build product. A rebuild changes the digest; update this manifest deliberately (never silently retarget the gate)."
+}
