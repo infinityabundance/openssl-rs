@@ -262,6 +262,12 @@ A release candidate passes only when all eleven items pass:
    root or the `.tar.gz`, and an absent package is `RG_PACKAGE_MISSING` rather
    than "not applicable";
 6. **documentation consistency** — `forensics/tools/docs_consistency.py` holds.
+   A required build input that is absent (a gitignored `artifacts/` pair, an
+   unbuilt authority source) is reported as `UNAVAILABLE`, never as a pass: the
+   default run exits 0 for it so a clean checkout can run the portable gates, and
+   release qualification must run `python3 forensics/tools/docs_consistency.py
+   --require-inputs`, which fails closed on any `UNAVAILABLE`. A present-but-wrong
+   input remains a `FAIL` in both modes.
 7. **role authorisation** — the `release` action is `AUTHORISED` under
    `forensics/tools/authorisation.py` over its role record and action policy; a
    refused or not-run decision is `RG_AUTHORISATION_REFUSED`.

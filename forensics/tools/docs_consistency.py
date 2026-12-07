@@ -48,6 +48,17 @@ Usage
 -----
     python3 forensics/tools/docs_consistency.py          # check
     python3 forensics/tools/docs_consistency.py --list    # print the registry
+    python3 forensics/tools/docs_consistency.py --require-inputs  # strict, release
+
+Absent build inputs are `UNAVAILABLE`, never `PASS`
+----------------------------------------------------
+A gate whose required build input is absent (a gitignored `artifacts/` pair, an
+unbuilt authority source tree) cannot run. It is reported as `UNAVAILABLE`, never
+as a pass. The default run still exits 0 for it, so a clean checkout without the
+built artifacts can run every portable gate. Release qualification must run with
+`--require-inputs`, which fails closed on any `UNAVAILABLE`. A present-but-wrong
+input is still a `FAIL` in both modes; only absence is downgraded to a reported
+non-pass.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -63,7 +74,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -160,15 +171,19 @@ INTERNAL_EXPORT_CHECKER = "forensics/tools/internal_export_check.py"
 # real load failure from a mismatched pair). The check
 # (forensics/tools/pair_contract_check.py) uses `readelf`/`nm` on the built
 # artifacts and is run here as a subprocess, fail-closed; an absent artifact is
-# reported as NOT_RUN, never passed. Wired against the `artifacts/phase2` pair
-# only. The split `libssl` (`3dbc6e45…`) is now tracked at
-# `artifacts/split/libssl.so.3`, but this pair-contract seam still names the
-# phase2 pair; the split artifact's link properties are enforced by
-# `split_artifact_seam` below.
+# reported as `UNAVAILABLE`, never passed.
+#
+# Subject: the *tracked* split pair. The historical `artifacts/phase2` pair is
+# gitignored, so naming it here made this seam `NOT_RUN` on every clean checkout
+# (including CI). `artifacts/split/libssl.so.3` (`3dbc6e45…`) and its tracked
+# `libcrypto` partner are the same symbol interface this seam exists to enforce,
+# and they are present in a clean checkout. The substitution is deliberate and
+# named in the gate output; the split artifact's link properties are separately
+# enforced by `split_artifact_seam` below.
 PAIR_CONTRACT_CHECK = "pair-contract-seam"
 PAIR_CONTRACT_CHECKER = "forensics/tools/pair_contract_check.py"
-PAIR_CONTRACT_LIBSSL = "artifacts/phase2/libssl.so.3"
-PAIR_CONTRACT_LIBCRYPTO = "artifacts/phase2/libcrypto.so.3"
+PAIR_CONTRACT_LIBSSL = "artifacts/split/libssl.so.3"
+PAIR_CONTRACT_LIBCRYPTO = "artifacts/phase2/install/lib/libcrypto.so.3"
 
 # The split milestone's link properties were established once by hand: the
 # split libssl needs libcrypto, leaves nothing unresolved, defines no crypto
@@ -213,7 +228,8 @@ ABI_SURFACE_MANIFEST = "evidence/abi-surface/fingerprint.json"
 # regenerated from its generator is a data-integrity defect. The static check
 # (forensics/tools/generated_obj_table_check.py) needs no build and is run here
 # as a subprocess, fail-closed; missing authority inputs or a generator that
-# cannot run are reported as NOT_RUN rather than passed.
+# cannot run (the checker's exit 2 / `NOT_RUN`) are reported here as
+# `UNAVAILABLE`, never passed.
 GENERATED_OBJ_TABLE_CHECK = "generated-obj-table"
 GENERATED_OBJ_TABLE_CHECKER = "forensics/tools/generated_obj_table_check.py"
 
@@ -849,21 +865,56 @@ def live_registry_paths() -> list[str]:
     return []
 
 
-def pair_contract_seam() -> list[str]:
+def _unavailable_fails(require_inputs: bool, unavailable: list[str]) -> bool:
+    """True only when a strict run is asked for and something was unavailable.
+
+    `UNAVAILABLE` is never a pass: it is always reported. In the default mode an
+    absent build input does not fail the run, so a clean checkout can run the
+    portable gates (the artifacts and authority sources are gitignored/unbuilt).
+    Release qualification must pass `--require-inputs`, which fails closed.
+    """
+    return bool(require_inputs and unavailable)
+
+
+def _verdict(hard_failure: bool, require_inputs: bool,
+             unavailable: list[str]) -> int:
+    """Map a definite failure and the unavailable inputs to an exit code."""
+    if hard_failure or _unavailable_fails(require_inputs, unavailable):
+        return 1
+    return 0
+
+
+@dataclass
+class SeamResult:
+    """Outcome of a subprocess-backed gate.
+
+    ``problems`` are definite failures — a present input disagreed, or the gate
+    itself is broken — and fail the run. ``unavailable`` records a gate whose
+    required input or tool is absent, so it could not run: that is
+    ``UNAVAILABLE`` (never a pass). The default run reports it and exits 0;
+    ``--require-inputs`` fails closed on it.
+    """
+
+    problems: list[str]
+    unavailable: list[str] = field(default_factory=list)
+
+
+def pair_contract_seam() -> SeamResult:
     """Run the split-pair symbol-contract check, fail closed on any refusal.
 
     Implementation lives in `forensics/tools/pair_contract_check.py`; this
-    function only wires it in against the current default `artifacts/phase2`
-    pair. A missing checker, a failure to start the subprocess, or a nonzero
-    exit are each a finding. Exit 2 means an artifact is absent (or
-    `readelf`/`nm` is unavailable), so the check could not run: that is
-    reported as `NOT_RUN` and is still a refusal, never a silent pass.
+    function only wires it in against the tracked split pair (see
+    `PAIR_CONTRACT_LIBSSL`). A missing checker, a failure to start the
+    subprocess, or a nonzero exit are each a finding. Exit 2 means an artifact
+    is absent (or `readelf`/`nm` is unavailable), so the check could not run:
+    that is `UNAVAILABLE` — a refusal, never a silent pass — and only
+    `--require-inputs` makes it fail the run.
     """
     checker = REPO_ROOT / PAIR_CONTRACT_CHECKER
     if not checker.is_file():
-        return [f"{PAIR_CONTRACT_CHECKER}: the checker is missing, so a "
+        return SeamResult([f"{PAIR_CONTRACT_CHECKER}: the checker is missing, so a "
                 "libssl/libcrypto pair that disagrees on its symbol interface "
-                "cannot be detected"]
+                "cannot be detected"])
     try:
         completed = subprocess.run(
             [
@@ -880,16 +931,16 @@ def pair_contract_seam() -> list[str]:
             check=False,
         )
     except OSError as exc:
-        return [f"{PAIR_CONTRACT_CHECKER}: the checker could not be started: {exc}"]
+        return SeamResult([f"{PAIR_CONTRACT_CHECKER}: the checker could not be started: {exc}"])
     if completed.returncode != 0:
         detail = (completed.stdout + completed.stderr).strip()
         lines = [line for line in detail.splitlines() if line.strip()]
         summary = "; ".join(lines[-12:]) if lines else "(no output)"
         if completed.returncode == 2:
-            return [f"{PAIR_CONTRACT_CHECK}: NOT_RUN: {summary}"]
-        return [f"{PAIR_CONTRACT_CHECKER} exited {completed.returncode}; the "
-                f"libssl/libcrypto pair disagrees on its symbol interface: {summary}"]
-    return []
+            return SeamResult([], [f"{PAIR_CONTRACT_CHECK}: {summary}"])
+        return SeamResult([f"{PAIR_CONTRACT_CHECKER} exited {completed.returncode}; the "
+                f"libssl/libcrypto pair disagrees on its symbol interface: {summary}"])
+    return SeamResult([])
 
 
 def split_artifact_seam() -> list[str]:
@@ -987,7 +1038,7 @@ def abi_surface_fingerprint_seam() -> list[str]:
     return []
 
 
-def generated_obj_table() -> list[str]:
+def generated_obj_table() -> SeamResult:
     """Regenerate every generated source and compare it byte-for-byte.
 
     Implementation lives in `forensics/tools/generated_obj_table_check.py`; this
@@ -997,14 +1048,14 @@ def generated_obj_table() -> list[str]:
     `src/ml_dsa/tables.rs` and `src/ml_kem/tables.rs`. A missing checker, a
     failure to start the subprocess, or a nonzero exit are each a finding. Exit
     2 means a generator or its inputs are unavailable, so the check could not
-    run: that is reported as `NOT_RUN` and is still a refusal, never a silent
-    pass.
+    run: that is `UNAVAILABLE` — a refusal, never a silent pass — and only
+    `--require-inputs` makes it fail the run.
     """
     checker = REPO_ROOT / GENERATED_OBJ_TABLE_CHECKER
     if not checker.is_file():
-        return [f"{GENERATED_OBJ_TABLE_CHECKER}: the checker is missing, so a "
+        return SeamResult([f"{GENERATED_OBJ_TABLE_CHECKER}: the checker is missing, so a "
                 "generated object/NID table that cannot be reproduced from its "
-                "generator cannot be detected"]
+                "generator cannot be detected"])
     try:
         completed = subprocess.run(
             [sys.executable, str(checker)],
@@ -1014,17 +1065,17 @@ def generated_obj_table() -> list[str]:
             check=False,
         )
     except OSError as exc:
-        return [f"{GENERATED_OBJ_TABLE_CHECKER}: the checker could not be started: {exc}"]
+        return SeamResult([f"{GENERATED_OBJ_TABLE_CHECKER}: the checker could not be started: {exc}"])
     if completed.returncode != 0:
         detail = (completed.stdout + completed.stderr).strip()
         lines = [line for line in detail.splitlines() if line.strip()]
         summary = "; ".join(lines[-12:]) if lines else "(no output)"
         if completed.returncode == 2:
-            return [f"{GENERATED_OBJ_TABLE_CHECK}: NOT_RUN: {summary}"]
-        return [f"{GENERATED_OBJ_TABLE_CHECKER} exited {completed.returncode}; a "
+            return SeamResult([], [f"{GENERATED_OBJ_TABLE_CHECK}: {summary}"])
+        return SeamResult([f"{GENERATED_OBJ_TABLE_CHECKER} exited {completed.returncode}; a "
                 f"committed generated source is not reproducible from its "
-                f"generator: {summary}"]
-    return []
+                f"generator: {summary}"])
+    return SeamResult([])
 
 
 def _ledger_json(text: str) -> tuple[dict, list[dict]]:
@@ -1312,6 +1363,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--negative-control", action="store_true",
                     help="perturb one ledger count and one item id and prove both are "
                          "detected")
+    ap.add_argument("--require-inputs", action="store_true",
+                    help="fail closed when a required build input (a gitignored "
+                         "artifact pair or an unbuilt authority source) is absent: "
+                         "UNAVAILABLE then fails the run. Release qualification must "
+                         "use this mode; the default run reports UNAVAILABLE and still "
+                         "exits 0 for a clean checkout.")
     args = ap.parse_args(argv)
 
     if args.self_test:
@@ -1504,7 +1561,15 @@ def main(argv: list[str]) -> int:
               "in forensics/tools/internal_exports.py, or the linker makes it LOCAL. "
               "Add it and regenerate the version script; do not bypass this check.")
 
-    pair_contract_problems = pair_contract_seam()
+    unavailable: list[str] = []
+
+    pair_contract_result = pair_contract_seam()
+    unavailable.extend(pair_contract_result.unavailable)
+    pair_contract_problems = pair_contract_result.problems
+    print(f"[docs-consistency] NOTE: {PAIR_CONTRACT_CHECK} subject: "
+          f"{PAIR_CONTRACT_LIBSSL} + {PAIR_CONTRACT_LIBCRYPTO} "
+          "(tracked split pair; the historical artifacts/phase2 pair is "
+          "gitignored and absent on a clean checkout)")
     if pair_contract_problems:
         print(f"[docs-consistency] FAIL: {len(pair_contract_problems)} "
               f"{PAIR_CONTRACT_CHECK} problem(s)")
@@ -1537,7 +1602,9 @@ def main(argv: list[str]) -> int:
               "the current tree and re-record "
               f"{ABI_SURFACE_MANIFEST}; do not hand-edit the manifest.")
 
-    generated_obj_table_problems = generated_obj_table()
+    generated_obj_table_result = generated_obj_table()
+    unavailable.extend(generated_obj_table_result.unavailable)
+    generated_obj_table_problems = generated_obj_table_result.problems
     if generated_obj_table_problems:
         print(f"[docs-consistency] FAIL: {len(generated_obj_table_problems)} "
               f"{GENERATED_OBJ_TABLE_CHECK} problem(s)")
@@ -1610,16 +1677,35 @@ def main(argv: list[str]) -> int:
               "docs/RELEASE_GATES.md; an article with no enforcement must say so rather "
               "than imply an enforcement that does not exist.")
 
-    if (problems or constitution or kernel_problems or release_problems
-            or campaign_b_problems or cbom_problems or source_bind_problems
-            or internal_export_problems or pair_contract_problems
-            or split_artifact_problems
-            or abi_surface_problems
-            or generated_obj_table_problems or registry_paths_problems
-            or ledger_problems or evidence_graph_problems
-            or instrument_problems):
+    if unavailable:
+        for detail in unavailable:
+            print(f"[docs-consistency] UNAVAILABLE: {detail}")
+        if args.require_inputs:
+            print("[docs-consistency] FAIL: --require-inputs is set and a required "
+                  "build input is absent; UNAVAILABLE fails closed in release "
+                  "qualification.")
+        else:
+            print("[docs-consistency] NOTE: UNAVAILABLE is not a pass; the default "
+                  "run tolerates an absent build input. Release qualification must "
+                  "run with --require-inputs.")
+
+    hard_failure = bool(
+        problems or constitution or kernel_problems or release_problems
+        or campaign_b_problems or cbom_problems or source_bind_problems
+        or internal_export_problems or pair_contract_problems
+        or split_artifact_problems
+        or abi_surface_problems
+        or generated_obj_table_problems or registry_paths_problems
+        or ledger_problems or evidence_graph_problems
+        or instrument_problems
+    )
+    if _verdict(hard_failure, args.require_inputs, unavailable):
         return 1
 
+    suffix = ""
+    if unavailable:
+        suffix = (f" ({len(unavailable)} input(s) UNAVAILABLE \u2014 reported, not a "
+                  "pass; release qualification must run --require-inputs)")
     print(f"[docs-consistency] ok: {len(CHECKS)} hand-written claim(s) agree with "
           f"their generated sources; the earned-trust constitution, the kernel "
           f"register, the release-state checker, the {CAMPAIGN_B_CHECK} check, "
@@ -1630,7 +1716,7 @@ def main(argv: list[str]) -> int:
           f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check, "
           f"the {TODO_LEDGER_CHECK} check and the {EVIDENCE_GRAPH_CHECK} check "
           f"and the {INSTRUMENT_CONTROLS_CHECK} check "
-          f"are wired")
+          f"are wired{suffix}")
     return 0
 
 
