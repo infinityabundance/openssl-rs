@@ -251,13 +251,16 @@ observed to fire is a check, not evidence.
 ## ID-CONSUMER-CASCADE — one upstream record invalidates every consumer
 
 - **Presents:** modules that were green turn red after an *unrelated* record is
-  regenerated, and re-fixing them turns other modules red. The repair does not
-  terminate: each fix rewrites a record whose digest another module quotes.
+  regenerated, and re-fixing them turns other modules red. Independent repairs
+  do not converge: each fix rewrites a record whose digest another module
+  quotes, so the repairer needs an order. This does not imply nontermination —
+  a finite acyclic graph can be regenerated in topological order — but an
+  unordered repair pass leaves stale consumers.
 - **Mechanism:** the records embed the digests of other records. One upstream
   regeneration moves those digests, so every consumer that pins them is stale
   even though the consumer's own subject did not change. A corpus of mutually
-  quoting records cannot be repaired evidence-by-evidence, because each repair
-  invalidates its consumers.
+  quoting records cannot be repaired reliably evidence-by-evidence *without an
+  order*, because each repair invalidates its consumers.
 - **Instance:** three upstream regenerations in the 2026-12-06 session — the
   SARIF population `evidence/a1/SARIF.json` (SECRETS 51→49) at `73eb63760`, the
   A5 admission `evidence/a5/ADMISSION.json` at `512089eb4`, and
@@ -276,7 +279,9 @@ observed to fire is a check, not evidence.
 - **Standing control:** `none — control pending`. The ordering exists, but it
   cannot be exercised until the identity question (`EVIDENCE-REBASE-DECISION`)
   is settled; until then this class is control-pending alongside
-  `ID-LINK-PERMISSIVE`.
+  `ID-LINK-PERMISSIVE`. `forensics/tools/evidence_graph.py` now reports the
+  cycle and dangling set; on the 2026-12-06 corpus it is not acyclic, so this
+  remains control-pending.
 - **Associated defect, same class:** `build_slice` in
   `forensics/tools/vertical_slice.py` reports a provenance refusal as "the chain
   completed with no recorded stop" (`VS_REFUSED_STOP_NOT_RECORDED`, ~L1649),

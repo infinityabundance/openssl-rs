@@ -800,10 +800,19 @@ introducing commit classifies `current-at-base`, the one whose digest is wrong
 classifies `inconsistent-at-base`, and both are `base-predates-record` under the
 default mode. `--negative-control` passes for both modes.
 
-## Why no bounded pass terminates — 2026-12-06
+## Why independent bounded passes do not converge — 2026-12-06
+
+> **Correction (later 2026-12-06).** This section originally said "no bounded
+> pass terminates" and described the corpus as an infinite regress. That is too
+> strong. A finite acyclic dependency graph can be regenerated in topological
+> order, and high fan-out does not imply nontermination. The narrower finding is
+> that independent local repairs do not reliably produce a coherent root: each
+> repair invalidates its consumers, and the repairer has no ordering. Whether
+> this corpus is acyclic is now measured, not assumed
+> (`forensics/tools/evidence_graph.py`).
 
 The 2026-12-06 cascade diagnosis is decisive: the stale fields are not
-independent repairs, and there is no bounded pass that clears them.
+independent repairs, and an unordered pass does not clear them.
 
 **Upstream grouping.** The stale fields trace to two upstream events —
 `evidence/etp-t4/SAFETY-SITES.json` regenerated in `ec5367166` and
@@ -815,8 +824,8 @@ the A5 consumers never being re-emitted.
 bases: A12 (`BASE_COMMIT=1d571da35`), A20 (`a1c3fa61b`), A21 (`ad49d33f2`) and
 B4 (`dc5855733`).
 
-**Why bounded regeneration cannot terminate.** Each `regen-safe` output is
-itself quoted 9–76 times:
+**Why independent bounded regeneration does not converge.** Each `regen-safe`
+output is itself quoted 9–76 times:
 
 | record | quotations |
 |---|---:|
@@ -827,7 +836,11 @@ itself quoted 9–76 times:
 | `evidence/a27/SLICE.json` | 9 |
 
 Regenerating any one of them changes a digest that re-enters the same cascade,
-so every bounded pass creates at least one new stale consumer.
+so a bounded pass that regenerates one record without re-emitting its consumers
+creates a new stale consumer. That is an ordering failure, not a proof of
+nontermination: a finite acyclic graph can be regenerated in topological order.
+Whether this graph is acyclic is a measured property, not an assumption
+(`forensics/tools/evidence_graph.py`).
 
 **The terminating unit.** The smallest honest unit is one ordered whole-chain
 re-emission: `SAFETY-SITES` → A5 → `a1/SARIF` → A9 statements →
