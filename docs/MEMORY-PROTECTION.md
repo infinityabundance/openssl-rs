@@ -2,47 +2,57 @@
 
 This document is **operational infrastructure**, not a property of the crate.
 It exists because memory protection that lives only in prose was repeatedly
-ignored: a build launched from the editor inherited the editor's systemd
-service cgroup, shared its 20 GiB `MemoryMax`, and the resulting spike either
-exhausted host swap or caused the kernel to OOM-kill the editor (the session).
+ignored. Two observed failures defined the mechanism:
 
-Protection is therefore enforced in the kernel, not by agent discipline.
+- A build launched from the editor inherited the editor's systemd service
+  cgroup and shared its 20 GiB `MemoryMax`.
+- On 2026-12-07 at 11:32, an **unwrapped `python3` reached 11.93 GiB RSS inside
+  the editor's own cgroup**; the cgroup hit its 20 GiB max and the kernel
+  OOM-killed both the Python process and `zed-editor` (`oom_score_adj=200`).
+  The user-session cgroup had peaked at 46.05 GB with 14 OOM kills.
+
+Protection is enforced in the kernel, not by agent discipline.
 
 ## Two mechanisms
 
-### 1. Rust tooling runs in its own capped scope
+### 1. Rust and Python tooling run in their own capped scopes
 
-`~/.cargo/bin/{cargo,rustc,rustup}` are wrappers. The real rustup proxy is
-preserved at `~/.cargo/bin/rustup.real`.
+`~/.cargo/bin/{cargo,rustc,rustup,python3,python}` are wrappers. The real
+rustup proxy is preserved at `~/.cargo/bin/rustup.real`; Python resolves to
+`/usr/bin/python3`.
 
 Every non-nested invocation re-executes in a **transient systemd user scope**:
 
 ```
-systemd-run --user --scope -p MemoryAccounting=yes \
+systemd-run --user --scope --collect -p MemoryAccounting=yes \
     -p MemoryMax=<CAP>G -p MemorySwapMax=0 -E OPENSSL_RS_MEMGUARDED=1 ...
 ```
 
-- The scope lives under `user@1000.service/app.slice/run-*.scope`, a sibling
-  of the editor's `app-dev.zed.Zed@*.service`, so a build cannot consume the
+- Caps: Rust 8 GiB, Python 6 GiB. Both shrink to `available - 8` only when the
+  host is tighter.
+- The scope lives under `user@1000.service/app.slice/run-*.scope`, a sibling of
+  the editor's `app-dev.zed.Zed@*.service`, so a spike cannot consume the
   editor's cgroup.
-- `MemorySwapMax=0`: a runaway build is killed inside its own cgroup and
+- `MemorySwapMax=0`: a runaway process is killed inside its own cgroup and
   cannot touch host swap.
-- `CAP` defaults to 8 GiB (debug-test peak measured at 4.88 GiB; release
-  `debug=2` peak 3.56 GiB). It shrinks to `available - 8` only when the host is
-  tighter.
-- `CARGO_BUILD_JOBS` defaults to 4; `OPENSSL_RS_MEMGUARDED=1` prevents
-  `cargo -> rustc` nesting from creating a scope per compiler invocation.
-- **One heavy command at a time**, enforced: the wrapper holds an exclusive
-  `flock` on `~/.cargo/memguard.lock` for the life of the scope, so two 8 GiB
-  builds cannot run concurrently. The lock is released automatically if the
-  process dies; waiting beyond 30 minutes refuses with exit 97.
+- `CARGO_BUILD_JOBS` defaults to 4 for Rust.
+- **One heavy command at a time:** all `cargo` invocations, and Python invoked
+  on project evidence (`forensics/`, `evidence/`, `openssl-rs`, `-m`, `-c`),
+  hold an exclusive `flock` on `~/.cargo/memguard.lock` for the life of the
+  scope. Incidental Python (language servers, one-liners that do not match) is
+  still capped but does not hold the lock.
 
-**Fail-closed.** If `systemd-run` is unavailable, the real proxy is missing,
+**Pass-through is not env-trust.** The wrapper passes straight through only
+when `OPENSSL_RS_MEMGUARDED=1` **and** `/proc/self/cgroup` shows
+`/app.slice/run-`. The environment marker alone falls through to the cap path
+and is refused if no cap can be established — a control test asserts this.
+
+**Fail-closed.** If `systemd-run` is unavailable, the real tool is missing,
 `free -g` is unreadable, `available < 12 GiB`, or no ≥ 2 GiB cap can be
 established, the wrapper prints `REFUSED` and exits **97**. It never runs the
 tool unprotected.
 
-### 2. The editor's swap is bounded persistently
+### 2. The editor cannot be the preferred OOM victim
 
 `~/.config/systemd/user/app-dev.zed.Zed@.service.d/limits.conf`:
 
@@ -50,12 +60,18 @@ tool unprotected.
 [Service]
 MemoryMax=20G
 MemorySwapMax=4G
+MemoryHigh=14G
+OOMScoreAdjust=-500
+ManagedOOMPreference=avoid
 ```
 
-`MemoryMax` alone bounds RAM only; the earlier incident had
-`MemorySwapMax=infinity`, 37 GiB in swap, and a dead host. The template drop-in
-persists across restarts, and the installer also applies the cap to the
-running instance with `systemctl --user set-property`.
+- `MemoryHigh=14G` throttles and reclaims before the hard 20 GiB max.
+- `OOMScoreAdjust=-500` makes the editor the **least** attractive target for
+  the kernel OOM killer, so a child that escapes a scope dies first instead of
+  taking the editor with it. (`OOMScoreAdjust` is a service property; it is not
+  accepted on user scopes. It is supported for the editor's user service.)
+- The template drop-in persists across restarts; the installer also applies the
+  properties to the running instance with `systemctl --user set-property`.
 
 ## Install
 
@@ -63,17 +79,19 @@ running instance with `systemctl --user set-property`.
 bash forensics/tools/memguard/install.sh
 ```
 
-Idempotent. Re-run after `rustup self update`, which can overwrite the
-`rustup` wrapper.
+Idempotent. Re-run after `rustup self update`, which can overwrite the `rustup`
+wrapper.
 
 ## Verify
 
 ```
-ls -l ~/.cargo/bin/{cargo,rustc,rustup,rustup.real}
-cargo --version          # succeeds inside a scope
-rustc --version          # passes through (OPENSSL_RS_MEMGUARDED=1)
-MEMGUARD_FLOOR=999999 ~/.cargo/bin/cargo --version; echo $?   # 97, not run
-systemctl --user show 'app-dev.zed.Zed@<id>.service' -p MemoryMax -p MemorySwapMax
+ls -l ~/.cargo/bin/{cargo,rustc,rustup,python3,python,rustup.real}
+cargo --version                  # succeeds inside a scope
+python3 -c 'print("pyok")'       # succeeds inside a scope
+MEMGUARD_FLOOR=999999 ~/.cargo/bin/cargo --version; echo $?    # 97, not run
+MEMGUARD_FLOOR=999999 ~/.cargo/bin/python3 -c 'print(1)'; echo $?  # 97
+systemctl --user show 'app-dev.zed.Zed@<id>.service' \
+  -p MemoryMax -p MemorySwapMax -p MemoryHigh -p OOMScoreAdjust
 ```
 
 A kernel-enforcement control (run only on an idle host):
@@ -86,16 +104,14 @@ echo $?    # 137: SIGKILL inside the scope; host unaffected
 
 ## Scope and caveats
 
-- **Court container:** unaffected. Its PATH is `/usr/local/cargo/bin` and the
+- **Court container:** unaffected. Its `PATH` is `/usr/local/cargo/bin` and the
   launcher already caps its cgroup; inside the court the wrappers are not on
-  `PATH`. The host wrappers still refuse an unprotected host invocation.
-- **Absolute-path bypass:** invoking a toolchain binary by absolute path is not
-  routed through the wrapper. This is a deliberate, audited escape hatch for
-  maintenance; it is not used by the campaign.
-- **Python tooling** is not wrapped (per-invocation scope creation would add
-  latency to every subprocess). The evidence tools were bounded separately
-  (256 MiB / 47 s for `docs_consistency`). Any Python tool that loads the full
-  evidence corpus must be run under `systemd-run --user --scope` with the same
-  properties.
+  `PATH`.
+- **Absolute-path bypass:** invoking a toolchain or interpreter by absolute
+  path is not routed through the wrapper. This is a deliberate,
+  audited maintenance escape hatch; it is not a campaign path.
+- **Docker:** `docker`/container memory is charged outside the user session and
+  is governed by the court launcher's cgroup. A direct `docker run` outside the
+  launcher is not covered here and must not be used.
 - **This does not change any crate artifact or evidence record.** It changes
   how host commands are admitted.

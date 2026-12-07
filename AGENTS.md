@@ -956,18 +956,22 @@ Memory protection that exists only as prose has been ignored; this section
 records the **kernel-enforced** mechanism and its exact interface. It is
 operational infrastructure, not crate behaviour, and adds no permission.
 
-- `~/.cargo/bin/{cargo,rustc,rustup}` are wrappers (`forensics/tools/memguard/`).
-  Every non-nested invocation re-executes in a transient systemd user scope
-  with `MemoryMax=<CAP>G` and `MemorySwapMax=0`, a sibling of the editor's
-  `app-dev.zed.Zed@*.service`. The real proxy is `~/.cargo/bin/rustup.real`.
-- **Fail-closed:** if `systemd-run` is absent, the proxy is missing, `free -g`
-  is unreadable, `available < 12 GiB`, or no >=2 GiB cap can be established,
-  the wrapper exits **97** and runs nothing. Exit 97 means "refused for lack of
-  a cap", never "the tool failed".
+- `~/.cargo/bin/{cargo,rustc,rustup,python3,python}` are wrappers
+  (`forensics/tools/memguard/`). Every non-nested invocation re-executes in a
+  transient systemd user scope with `MemoryMax=<CAP>G` and `MemorySwapMax=0`,
+  a sibling of the editor's `app-dev.zed.Zed@*.service`. Rust caps at 8 GiB,
+  Python at 6 GiB; heavy project work holds an exclusive `flock`. The real
+  proxy is `~/.cargo/bin/rustup.real`; Python is `/usr/bin/python3`.
+- **Pass-through is not env-trust:** `OPENSSL_RS_MEMGUARDED=1` is honoured only
+  together with a `/app.slice/run-` cgroup marker. The marker alone is refused.
+- **Fail-closed:** if `systemd-run` is absent, the real tool is missing,
+  `free -g` is unreadable, `available < 12 GiB`, or no >=2 GiB cap can be
+  established, the wrapper exits **97** and runs nothing.
 - The editor's persistent drop-in
   `~/.config/systemd/user/app-dev.zed.Zed@.service.d/limits.conf` sets
-  `MemoryMax=20G` and `MemorySwapMax=4G`, so the editor cannot exhaust host
-  swap.
+  `MemoryMax=20G`, `MemorySwapMax=4G`, `MemoryHigh=14G`,
+  `OOMScoreAdjust=-500` and `ManagedOOMPreference=avoid`, so a child that
+  escapes a scope is killed before the editor.
 - Install/reinstall: `bash forensics/tools/memguard/install.sh` (re-run after
   `rustup self update`). Verify refusal:
   `MEMGUARD_FLOOR=999999 cargo --version; echo $?` must print 97.

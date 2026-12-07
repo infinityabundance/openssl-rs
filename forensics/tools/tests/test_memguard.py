@@ -8,6 +8,7 @@ against a temporary CARGO_BIN_DIR/XDG_CONFIG_HOME with a fake systemctl.
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -43,14 +44,32 @@ class WrapperTests(unittest.TestCase):
                            "MEMGUARD_REAL": "/nonexistent/rustup.real",
                            "OPENSSL_RS_MEMGUARDED": "0"})
         self.assertEqual(result.returncode, 97, result.stderr)
-        self.assertIn("real toolchain proxy missing", result.stderr)
+        self.assertIn("real tool missing", result.stderr)
 
-    def test_passthrough_executes_when_already_guarded(self):
-        result = _run(["bash", str(WRAPPER), "alpha", "beta"],
-                      env={"MEMGUARD_REAL": "/bin/echo",
+    def test_env_marker_alone_does_not_bypass(self):
+        # The old wrapper trusted OPENSSL_RS_MEMGUARDED=1; the 11.9 GiB Python
+        # event showed that a settable marker is not a boundary. Without the
+        # cgroup marker it must fall through to the cap path and refuse.
+        result = _run(["bash", str(WRAPPER), "x"],
+                      env={"MEMGUARD_FLOOR": "999999",
+                           "MEMGUARD_REAL": "/bin/echo",
                            "OPENSSL_RS_MEMGUARDED": "1"})
+        self.assertEqual(result.returncode, 97, result.stderr)
+        self.assertIn("REFUSED", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    @unittest.skipUnless(shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"),
+                         "needs a systemd user manager")
+    def test_passthrough_inside_real_scope(self):
+        cmd = ["systemd-run", "--user", "--scope", "--quiet",
+               "-p", "MemoryAccounting=yes",
+               "-p", "MemoryMax=1G", "-p", "MemorySwapMax=0",
+               "-E", "OPENSSL_RS_MEMGUARDED=1",
+               "-E", "MEMGUARD_REAL=/bin/echo",
+               "--", "bash", str(WRAPPER), "x"]
+        result = _run(cmd)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "alpha beta")
+        self.assertEqual(result.stdout.strip(), "x")
 
     def test_cap_and_nesting_flags_are_present(self):
         text = WRAPPER.read_text()
@@ -58,6 +77,9 @@ class WrapperTests(unittest.TestCase):
         self.assertIn('MemoryMax=${CAP}G', text)
         self.assertIn("MemorySwapMax=0", text)
         self.assertIn("OPENSSL_RS_MEMGUARDED=1", text)
+        self.assertIn("/app.slice/run-", text)
+        self.assertIn("cat /proc/self/cgroup", text)
+        self.assertIn("MEMGUARD_PY_CAP", text)
         self.assertIn("CARGO_BUILD_JOBS:=4", text)
         self.assertIn("flock -w 1800", text)
         self.assertIn("exit 97", text)
@@ -90,7 +112,7 @@ class InstallerTests(unittest.TestCase):
             real = bin_dir / "rustup.real"
             self.assertTrue(real.is_file() and os.access(real, os.X_OK))
             before = real.read_bytes()
-            for tool in ("cargo", "rustc", "rustup"):
+            for tool in ("cargo", "rustc", "rustup", "python3", "python"):
                 path = bin_dir / tool
                 self.assertTrue(path.is_file(), tool)
                 self.assertIn("memguard", path.read_text(), tool)
@@ -100,17 +122,27 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(second.returncode, 0, second.stderr)
             self.assertEqual(real.read_bytes(), before)
             dropin = tmp / "config" / "systemd" / "user" / "app-dev.zed.Zed@.service.d" / "limits.conf"
-            self.assertIn("MemorySwapMax=4G", dropin.read_text())
+            body = dropin.read_text()
+            self.assertIn("MemorySwapMax=4G", body)
+            self.assertIn("MemoryHigh=14G", body)
+            self.assertIn("OOMScoreAdjust=-500", body)
+            self.assertIn("ManagedOOMPreference=avoid", body)
 
-    def test_installed_wrapper_passes_through_to_fake_proxy(self):
+    @unittest.skipUnless(shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"),
+                         "needs a systemd user manager")
+    def test_installed_wrapper_passes_through_in_real_scope(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             env = self._installer_env(tmp)
             self.assertEqual(_run(["bash", str(INSTALLER)], env=env).returncode, 0)
             bin_dir = Path(env["CARGO_BIN_DIR"])
-            result = _run(["bash", str(bin_dir / "cargo"), "x"],
-                          env={"MEMGUARD_REAL": str(bin_dir / "rustup.real"),
-                               "OPENSSL_RS_MEMGUARDED": "1"})
+            cmd = ["systemd-run", "--user", "--scope", "--quiet",
+                   "-p", "MemoryAccounting=yes",
+                   "-p", "MemoryMax=1G", "-p", "MemorySwapMax=0",
+                   "-E", "OPENSSL_RS_MEMGUARDED=1",
+                   "-E", f"MEMGUARD_REAL={bin_dir / 'rustup.real'}",
+                   "--", "bash", str(bin_dir / "cargo"), "x"]
+            result = _run(cmd)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("real-rustup x", result.stdout)
 

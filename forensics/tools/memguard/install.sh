@@ -28,7 +28,7 @@ if [ ! -x "$BIN/rustup.real" ]; then
     fi
 fi
 
-for tool in cargo rustc rustup; do
+for tool in cargo rustc rustup python3 python; do
     if [ -L "$BIN/$tool" ] || { [ -f "$BIN/$tool" ] && ! grep -q 'memguard' "$BIN/$tool" 2>/dev/null; }; then
         rm -f "$BIN/$tool"
     fi
@@ -39,11 +39,17 @@ install -d "$DROPIN_DIR"
 cat > "$DROPIN" <<'EOF'
 # Persistent resource caps for the Zed editor's systemd user scope.
 # See docs/MEMORY-PROTECTION.md. MemoryMax alone bounds RAM only; the editor
-# must not be able to exhaust host swap. Builds run in separate memguard
-# scopes, so this budget belongs to the editor and its tooling alone.
+# must not be able to exhaust host swap. Builds and project Python run in
+# separate memguard scopes, so this budget belongs to the editor alone.
 [Service]
 MemoryMax=20G
 MemorySwapMax=4G
+# Throttle/reclaim before the hard max.
+MemoryHigh=14G
+# The editor must not be the kernel OOM killer's preferred victim: a child
+# that escapes a scope should die first.
+OOMScoreAdjust=-500
+ManagedOOMPreference=avoid
 EOF
 
 systemctl --user daemon-reload
@@ -53,7 +59,10 @@ systemctl --user daemon-reload
 unit=$(systemctl --user list-units --type=service --all --no-legend 'app-dev.zed.Zed@*' 2>/dev/null | awk '{print $1; exit}')
 if [ -n "${unit:-}" ]; then
     systemctl --user set-property "$unit" MemorySwapMax=4G 2>/dev/null || true
+    systemctl --user set-property "$unit" MemoryHigh=14G 2>/dev/null || true
+    systemctl --user set-property "$unit" OOMScoreAdjust=-500 2>/dev/null || true
+    systemctl --user set-property "$unit" ManagedOOMPreference=avoid 2>/dev/null || true
 fi
 
-echo "memguard installed: $BIN/{cargo,rustc,rustup} (real proxy: $BIN/rustup.real)"
+echo "memguard installed: $BIN/{cargo,rustc,rustup,python3,python} (real proxy: $BIN/rustup.real)"
 echo "editor drop-in: $DROPIN"

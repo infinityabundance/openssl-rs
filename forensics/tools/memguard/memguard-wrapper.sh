@@ -1,9 +1,10 @@
 #!/bin/bash
-# memguard — run Rust tooling inside an isolated, kernel-enforced cgroup.
+# memguard — run Rust and Python tooling inside an isolated, kernel-enforced
+# cgroup.
 #
-# Installed as ~/.cargo/bin/{cargo,rustc,rustup}. Every PATH invocation is
-# re-executed in a transient systemd user scope with a MemoryMax and
-# MemorySwapMax=0. The scope is a *sibling* of the editor service, so a build
+# Installed as ~/.cargo/bin/{cargo,rustc,rustup,python3,python}. Every PATH
+# invocation is re-executed in a transient systemd user scope with a MemoryMax
+# and MemorySwapMax=0. The scope is a *sibling* of the editor service, so a
 # spike cannot consume the editor's cgroup or the host's swap.
 #
 # Fail-closed: if a cap cannot be established, the command does not run.
@@ -14,17 +15,30 @@
 set -u
 
 TOOL=${0##*/}
-REAL=${MEMGUARD_REAL:-$HOME/.cargo/bin/rustup.real}
 FLOOR=${MEMGUARD_FLOOR:-12}
 
-# Already inside a memguard scope (cargo -> rustc) or a capped supervisor:
-# pass straight through, preserving the argv[0] the rustup proxy dispatches on.
+case "$TOOL" in
+    python*)
+        REAL=${MEMGUARD_PYTHON_REAL:-/usr/bin/python3}
+        CAP=${MEMGUARD_PY_CAP:-6}
+        ;;
+    *)
+        REAL=${MEMGUARD_REAL:-$HOME/.cargo/bin/rustup.real}
+        CAP=${MEMGUARD_RUST_CAP:-8}
+        ;;
+esac
+
+# Already inside a memguard scope: pass straight through, preserving argv[0].
+# The environment marker alone is not trusted; the process must also actually
+# be in a transient scope under app.slice.
 if [ "${OPENSSL_RS_MEMGUARDED:-0}" = "1" ]; then
-    exec -a "$TOOL" "$REAL" "$@"
+    case "$(cat /proc/self/cgroup 2>/dev/null)" in
+        *"/app.slice/run-"*) exec -a "$TOOL" "$REAL" "$@" ;;
+    esac
 fi
 
 if [ ! -x "$REAL" ]; then
-    echo "memguard: REFUSED: real toolchain proxy missing at $REAL" >&2
+    echo "memguard: REFUSED: real tool missing at $REAL" >&2
     exit 97
 fi
 
@@ -41,9 +55,6 @@ case "$avail" in
         ;;
 esac
 
-# Default cap 8 GiB: above the measured debug-test peak (4.88 GiB) and the
-# release debug=2 peak (3.56 GiB). Shrink only when the host is tighter.
-CAP=8
 if [ "$avail" -lt "$FLOOR" ]; then
     echo "memguard: REFUSED: available=${avail}GiB < floor ${FLOOR}GiB" >&2
     exit 97
@@ -56,21 +67,37 @@ if [ "$avail" -lt $((CAP + 12)) ]; then
     fi
 fi
 
-# Never inherit an unbounded job count.
-: "${CARGO_BUILD_JOBS:=4}"
-export CARGO_BUILD_JOBS
+# Heavy project work is serialized; incidental Python (language servers,
+# one-liners) keeps its own cap but does not hold the lock.
+heavy=0
+case "$TOOL" in
+    python*)
+        for arg in "$@"; do
+            case "$arg" in
+                *forensics/*|*evidence/*|*openssl-rs*|-m|-c) heavy=1 ;;
+            esac
+        done
+        ;;
+    *)
+        heavy=1
+        ;;
+esac
 
-# Serialize heavy commands: two concurrent 8 GiB scopes could still exhaust the
-# host between them. The lock is held for the life of the scope (fd inherited)
-# and released automatically if the process dies.
-if ! command -v flock >/dev/null 2>&1; then
-    echo "memguard: REFUSED: flock unavailable; cannot serialize heavy commands" >&2
-    exit 97
+if [ "$heavy" = 1 ]; then
+    if ! command -v flock >/dev/null 2>&1; then
+        echo "memguard: REFUSED: flock unavailable; cannot serialize heavy commands" >&2
+        exit 97
+    fi
+    exec 9>"${MEMGUARD_LOCK:-$HOME/.cargo/memguard.lock}"
+    if ! flock -w 1800 9; then
+        echo "memguard: REFUSED: another memguard command holds the lock" >&2
+        exit 97
+    fi
 fi
-exec 9>"${MEMGUARD_LOCK:-$HOME/.cargo/memguard.lock}"
-if ! flock -w 1800 9; then
-    echo "memguard: REFUSED: another memguard command holds the lock" >&2
-    exit 97
+
+if [ "$TOOL" != "python3" ] && [ "$TOOL" != "python" ]; then
+    : "${CARGO_BUILD_JOBS:=4}"
+    export CARGO_BUILD_JOBS
 fi
 
 exec systemd-run --user --scope --quiet --collect \
