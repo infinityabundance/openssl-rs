@@ -1304,3 +1304,18 @@ controls PASS. After streaming, the peak is dominated by the largest single
 record and the git subprocesses, not the corpus; the wall time is now mostly
 `git cat-file`/`ls-tree` work. Nothing was compiled; no build or court was
 started.
+
+## Claims without an observation at HEAD — 2026-12-06 (HEAD `afdf9a227`)
+
+The currency question is now answered per claim, not per red record.
+`python3 forensics/tools/evidence_graph.py --claims-at-head` reports 437
+records with embedded digests: **76 fully current, 192 partly stale, 169 with
+no observation at HEAD**, and 284 naming at least one unresolvable path (854
+records embed no digests). The grouped, actionable inventory is
+`forensics/CLAIMS-WITHOUT-OBSERVATION.md`: 28 no-observation families, 49
+partly-stale families, the top unresolvable-path prefixes, and a three-class
+split of **322 historical by design, 36 needing a new observation, 3
+undecided**. "No observation" means no embedded digest matches HEAD, not that
+the record embeds none; ephemeral `court/`, `subject/`, `current/`, `bridge/`
+and `paired-main/` subjects are unverifiable at any identity. Python only;
+nothing compiled, no court.
