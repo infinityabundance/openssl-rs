@@ -609,26 +609,59 @@ For each selected generator, in dependency order, the driver:
 5. installs only deterministic output into `evidence/<g>/` (`added`/`changed`/
    `unchanged`) and removes the worktree in a `finally`.
 
-The `--only` order must be topological over `requires`; a generator may run only
-after every selected generator it consumes has been re-emitted in the same
-invocation. Each installed output is overlaid into the snapshot (`HEAD` stays
-the identity), so a later producer reads the bytes it is meant to consume.
+The `--only` order must be topological over `requires`; a reversed pair is
+refused. Independence is stricter than order: **a generator and any generator it
+depends on, directly or transitively, may not share an invocation**. A
+downstream producer binds its inputs to `--identity`'s committed blobs (A16
+reads them directly) and A11 records a population that must agree with that
+identity, so an upstream re-emission installed only in the working tree cannot
+be absorbed: the two records would describe different bytes under one identity.
+The driver refuses such a selection before creating a snapshot, naming the pair
+(and the intermediate generators of a transitive chain) and instructing the
+caller to commit the upstream re-emission and re-run at the new identity.
+Independent generators (for example `B8,A19`, which have no edge) and any single
+generator remain valid in one invocation.
 
 ### Exact ordered re-emission (next)
 
 `S` must be the commit that carries the converted producers and this driver.
-A16 and A11 read the candidate commit's blobs, so the upstream re-emission must
-be committed as `S1` before they run; A21 must run immediately after A20,
-because its identity is A20's decision candidate.
+Every upstream re-emission must be committed before the generator that consumes
+it runs. That is one commit per dependency boundary, not one pass:
 
 ```sh
-# phase 1 — one invocation, one snapshot identity
-git worktree list            # no reemit- worktree may remain
-python3 forensics/tools/freeze_all.py --reemit --identity "$S" \
-    --only A19,A20,A21
-# commit phase 1 as S1 (the orchestrator's step), then
-python3 forensics/tools/freeze_all.py --reemit --identity "$S1" \
-    --only A16,A11
+S=$(git rev-parse HEAD)            # the commit carrying this driver
+# phase 1 — A19
+python3 forensics/tools/freeze_all.py --reemit --identity "$S" --only A19
+# orchestrator commits evidence/a19 as S1, then
+S1=$(git rev-parse HEAD)
+python3 forensics/tools/freeze_all.py --reemit --identity "$S1" --only A20
+# orchestrator commits evidence/a20 as S2, then
+S2=$(git rev-parse HEAD)
+python3 forensics/tools/freeze_all.py --reemit --identity "$S2" --only A21
+# orchestrator commits evidence/a21 as S3, then
+S3=$(git rev-parse HEAD)
+python3 forensics/tools/freeze_all.py --reemit --identity "$S3" --only A16
+# orchestrator commits evidence/a16 as S4, then
+S4=$(git rev-parse HEAD)
+python3 forensics/tools/freeze_all.py --reemit --identity "$S4" --only A11
+```
+
+A combined `--only A19,A20,A21` or `--only B8,A16,A11` is refused: the
+downstream generator would freeze the previous commit's bytes. The earlier
+combined command is **not** a valid invocation.
+
+### Remaining corrective for the `5a62e28ee` phase-2 residual
+
+The B8/A16/A11 pass at `5a62e28ee` was one uncommitted chain, so A16 froze
+`5a62e28ee`'s pre-re-emission B8. Commit that pass's records first, then run the
+terminal freezers one per commit:
+
+```sh
+S2=$(git rev-parse HEAD)           # commit carrying the B8/A16/A11 records
+python3 forensics/tools/freeze_all.py --reemit --identity "$S2" --only A16
+# orchestrator commits evidence/a16 as S3, then
+S3=$(git rev-parse HEAD)
+python3 forensics/tools/freeze_all.py --reemit --identity "$S3" --only A11
 ```
 
 The B8 demonstration at `c6de127b3` is recorded in

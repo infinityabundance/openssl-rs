@@ -18,7 +18,9 @@ Controls covered:
 * deterministic output installs (``added``/``changed``/``unchanged``) and the
   worktree is removed;
 * a selection whose order violates ``requires`` is refused, and the same
-  generators in dependency order install.
+  generators in dependency order are refused as a same-pass dependency pair;
+* a generator and anything it transitively requires are refused together, while
+  independent generators and a single generator in one selection are allowed.
 
 Run by name:
 
@@ -172,6 +174,12 @@ def _make_repo(root: Path) -> tuple[Path, str, str, str]:
            ORDER_PRODUCER.replace("__NAME__", repr("C.json"))
            .replace("__PAYLOAD__", repr('{"c": 1}\n')))
     _write(repo / "evidence/c/C.json", '{"c": 1}\n')
+    for name in ("b", "m", "t"):
+        _write(repo / f"evidence/{name}/build_evidence.py",
+               ORDER_PRODUCER.replace("__NAME__", repr(f"{name.upper()}.json"))
+               .replace("__PAYLOAD__", repr(f'{{"{name}": 1}}\n')))
+        _write(repo / f"evidence/{name}/{name.upper()}.json",
+               f'{{"{name}": 1}}\n')
     c1 = _commit(repo, "first")
 
     _write(repo / "evidence/g/build_evidence.py",
@@ -300,7 +308,7 @@ class Reemit(unittest.TestCase):
         )
         self._assert_no_snapshot()
 
-    def test_out_of_order_invocation_is_refused(self) -> None:
+    def test_out_of_order_and_same_pass_dependency_selections_are_refused(self) -> None:
         producer = _generator("P", "evidence/p")
         consumer = _generator("C", "evidence/c", requires=("P",))
         code, stdout, stderr = self._invoke(
@@ -312,13 +320,83 @@ class Reemit(unittest.TestCase):
         self.assertIn("C requires P", stderr)
         self._assert_no_snapshot()
 
+        before_p = (self.repo / "evidence/p/P.json").read_bytes()
+        before_c = (self.repo / "evidence/c/C.json").read_bytes()
         code, stdout, stderr = self._invoke(
             (producer, consumer),
             "--identity", self.c2, "--only", "P,C",
         )
+        self.assertEqual(code, 2)
+        self.assertIn("refusing a same-pass re-emission", stderr)
+        self.assertIn("C depends on P", stderr)
+        self.assertIn("C -> P", stderr)
+        self.assertIn("Commit the P re-emission first", stderr)
+        self.assertIn("--only C", stderr)
+        self.assertEqual((self.repo / "evidence/p/P.json").read_bytes(), before_p)
+        self.assertEqual((self.repo / "evidence/c/C.json").read_bytes(), before_c)
+        self._assert_no_snapshot()
+
+    def test_transitive_dependency_in_one_selection_is_refused(self) -> None:
+        base = _generator("B", "evidence/b")
+        middle = _generator("M", "evidence/m", requires=("B",))
+        top = _generator("T", "evidence/t", requires=("M",))
+        code, stdout, stderr = self._invoke(
+            (base, middle, top),
+            "--identity", self.c2, "--only", "B,T",
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("refusing a same-pass re-emission", stderr)
+        self.assertIn("T depends on B (via M)", stderr)
+        self.assertIn("T -> M -> B", stderr)
+        self.assertIn("Commit the B re-emission first", stderr)
+        self.assertIn("--only T", stderr)
+        self.assertEqual((self.repo / "evidence/b/B.json").read_text(), '{"b": 1}\n')
+        self.assertEqual((self.repo / "evidence/t/T.json").read_text(), '{"t": 1}\n')
+        self._assert_no_snapshot()
+
+    def test_independent_generators_are_allowed_in_one_selection(self) -> None:
+        producer = _generator("P", "evidence/p")
+        fixed = _generator("F", "evidence/f")
+        code, stdout, stderr = self._invoke(
+            (producer, fixed),
+            "--identity", self.c2, "--only", "P,F",
+        )
         self.assertEqual(code, 0, stderr + stdout)
+        self.assertEqual(stdout.count("INSTALLED"), 2)
         self.assertEqual((self.repo / "evidence/p/P.json").read_text(), '{"p": 1}\n')
-        self.assertEqual((self.repo / "evidence/c/C.json").read_text(), '{"c": 1}\n')
+        self.assertEqual(
+            (self.repo / "evidence/f/NEW.json").read_text(), '{"new": 1}\n'
+        )
+        self._assert_no_snapshot()
+
+    def test_single_generator_selection_is_allowed(self) -> None:
+        code, stdout, stderr = self._invoke(
+            (_generator("P", "evidence/p"),),
+            "--identity", self.c2, "--only", "P",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        self.assertIn("INSTALLED", stdout)
+        self.assertEqual((self.repo / "evidence/p/P.json").read_text(), '{"p": 1}\n')
+        self._assert_no_snapshot()
+
+    def test_real_registry_edges_are_enforced(self) -> None:
+        self.assertEqual(fa._reemit_selection("B8"), ["B8"])
+        self.assertEqual(fa._reemit_selection("A16"), ["A16"])
+        self.assertEqual(fa._reemit_selection("B8,A19"), ["B8", "A19"])
+        for selection, dependent, dependency in (
+            ("B8,A16", "A16", "B8"),
+            ("A16,A11", "A11", "A16"),
+            ("A19,A20", "A20", "A19"),
+            ("A19,A21", "A21", "A19"),
+            ("B8,A16,A11", "A16", "B8"),
+        ):
+            with self.assertRaises(SystemExit) as raised:
+                fa._reemit_selection(selection)
+            message = str(raised.exception)
+            self.assertIn("refusing a same-pass re-emission", message)
+            self.assertIn(f"{dependent} depends on {dependency}", message)
+            self.assertIn(f"Commit the {dependency} re-emission first", message)
+            self.assertIn(f"--only {dependent}", message)
 
     def test_producer_without_source_commit_is_refused(self) -> None:
         generator = fa.Generator(

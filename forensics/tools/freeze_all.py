@@ -112,9 +112,10 @@ commit and requires it to be an ancestor of ``HEAD``, (2) refuses a tracked
 working tree that is dirty outside the selected generators' declared output
 paths and names every dirty path, and (3) refuses a generator whose producer
 cannot take ``--source-commit`` or is absent at the identity.  The caller's
-``--only`` order must be topological over ``requires``: a generator may run only
-after every selected generator it consumes has been re-emitted in the same
-invocation.  Each producer is executed from the snapshot's own file with the
+``--only`` order must be topological over ``requires`` (a reversed pair is
+refused), but order is not sufficient: a generator may not share an invocation
+with anything it transitively ``requires`` (see below).  Each producer is
+executed from the snapshot's own file with the
 snapshot as its working directory, ``--source-commit <identity>`` and a
 writable ``--out`` outside the snapshot, twice into fresh directories.  The two
 runs are compared byte for byte: a difference installs nothing and reports
@@ -124,10 +125,21 @@ into the snapshot (``HEAD`` stays the identity) so the next selected producer
 reads the bytes it is meant to consume; the snapshot is always removed in a
 ``finally`` and the driver raises if it survives.
 
+An invocation may select only generators that are independent.  A generator and
+any generator it depends on, directly or transitively, may not be re-emitted in
+the same pass: a downstream producer binds its inputs to ``--identity``'s
+committed blobs (A16 reads ``_blob_reader(identity)``), or records a population
+that must agree with that identity (A11), so an upstream re-emission installed
+only in the working tree is invisible to it and the resulting records describe
+different bytes under one identity.  Such a pair (or chain) is refused before
+any snapshot is created, naming the pair; the remedy is to commit the upstream
+re-emission and re-run the downstream generator at the new identity.
+
 Exit status: ``0`` every selected generator installed; ``1`` a run failed or
 was non-deterministic (nothing from that generator was installed); ``2`` a
 precondition refused (identity, ancestor, dirty tree, unusable producer,
-out-of-order selection) before any record was written.
+out-of-order selection, same-pass dependency selection) before any record was
+written.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -1301,6 +1313,31 @@ def _is_under(path: str, prefix: str) -> bool:
     return path == prefix or path.startswith(prefix + "/")
 
 
+def _dependency_paths(
+    generator_id: str, by_id: dict[str, Generator]
+) -> dict[str, tuple[str, ...]]:
+    """Every transitive dependency of ``generator_id`` and one path to it.
+
+    The path starts at ``generator_id`` and ends at the dependency, so a refusal
+    can show either a direct pair or the intermediate generators of a transitive
+    chain.  Breadth-first, so the shortest path is chosen deterministically.
+    """
+    paths: dict[str, tuple[str, ...]] = {}
+    queue: list[tuple[str, ...]] = [
+        (generator_id, dependency) for dependency in by_id[generator_id].requires
+    ]
+    cursor = 0
+    while cursor < len(queue):
+        path = queue[cursor]
+        cursor += 1
+        dependency = path[-1]
+        if dependency in paths:
+            continue
+        paths[dependency] = path
+        queue.extend(path + (child,) for child in by_id[dependency].requires)
+    return paths
+
+
 def _reemit_selection(only: str | None) -> list[str]:
     """Validate the requested generator order against ``requires``.
 
@@ -1308,11 +1345,18 @@ def _reemit_selection(only: str | None) -> list[str]:
     selected generator may run only after every selected generator it
     ``requires`` has already appeared: the downstream producer reads the
     upstream records, so a reversed pair would bind stale bytes.
+
+    Independence is stricter than order.  Even in dependency order, a generator
+    may not share a pass with anything it transitively ``requires``: the
+    downstream producer freezes the dependency's bytes at ``--identity`` (the
+    committed blobs), so an upstream record installed only in the working tree
+    would leave the two records describing different bytes under one identity.
     """
     if not only:
         raise SystemExit(
-            "freeze_all: --reemit requires --only with an explicit ordered list "
-            "of generator ids (for example --only A19,A20,A21,A16,A11)"
+            "freeze_all: --reemit requires --only with one independent generator "
+            "or an independent pair (for example --only A16 or --only B8,A19); "
+            "a generator and anything it requires may not share a pass"
         )
     requested = [item.strip() for item in only.split(",") if item.strip()]
     if not requested:
@@ -1340,6 +1384,27 @@ def _reemit_selection(only: str | None) -> list[str]:
                 f"invocation; got {' -> '.join(requested)}"
             )
         seen.add(generator_id)
+
+    selected = set(requested)
+    for generator_id in requested:
+        for dependency, path in _dependency_paths(generator_id, by_id).items():
+            if dependency not in selected:
+                continue
+            chain = " -> ".join(path)
+            via = (
+                ""
+                if len(path) == 2
+                else f" (via {' -> '.join(path[1:-1])})"
+            )
+            raise SystemExit(
+                f"freeze_all: --reemit: refusing a same-pass re-emission: "
+                f"{generator_id} depends on {dependency}{via}: {chain}.  A "
+                f"downstream producer freezes its dependency's committed bytes, "
+                f"not the working-tree output just installed, so the pair cannot "
+                f"share one identity.  Commit the {dependency} re-emission first, "
+                f"then re-run at the new identity: --reemit --identity "
+                f"<new-commit> --only {generator_id}"
+            )
     return requested
 
 
