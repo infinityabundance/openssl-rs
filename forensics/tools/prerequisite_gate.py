@@ -128,6 +128,19 @@ _RUST_DEFS = re.compile(
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
+# Identity-aware reference lenses, used by check A only. A spelling is not a
+# reference: `let has = |..| ..` introduces a local binding named `has`, and a
+# macro is reached through the macro namespace (`NAME!`) or a qualified path
+# (`::NAME`), never by a bare identifier. Without these, any authority name whose
+# spelling collides with a Rust local (safe_math.h's `has`, aes_local.h's `u8`)
+# is reported as an unwired prerequisite.
+_RUST_LET = re.compile(r"\blet[ \t]+(?:mut[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)")
+_RUST_MACRO_INVOKED = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)[ \t]*!")
+_RUST_PATH_SEGMENT = re.compile(r"::[ \t]*([A-Za-z_][A-Za-z0-9_]*)")
+# Kinds in macro-owners.json that name a macro rather than an enumerator. A
+# macro name can only be referenced from the macro namespace.
+_MACRO_KINDS = frozenset({"macro", "object-like", "function-like"})
+
 # Code markers that cannot appear inside a comment or a string literal. A blanked
 # span containing one at the start of a line means the cleaner mis-paired a
 # delimiter and blanked real code, which would hide a real prerequisite.
@@ -276,6 +289,87 @@ def strip_rust(text: str, *, strings: bool = True) -> str:
     return blank_out(text, spans) if spans else text
 
 
+def local_binding_shadowing(
+    stripped: str,
+) -> tuple[set[int], dict[str, list[tuple[int, int]]]]:
+    """Offsets that *introduce* a binding and the ranges the binding shadows.
+
+    A `let NAME` shadows a crate-level item of the same spelling from the end of
+    its statement to the end of the enclosing block, so a bare occurrence in that
+    range resolves to the local, not to the authority name. The initialiser is
+    deliberately outside the range: `let x = x + 1` reads the outer `x`. Only the
+    simple `let` form is modelled; leaving other pattern bindings alone can only
+    make the reference set *more* inclusive, never hide a genuine reference.
+    """
+    n = len(stripped)
+    block_end: dict[int, int] = {}
+    stack: list[int] = []
+    for i, c in enumerate(stripped):
+        if c == "{":
+            stack.append(i)
+        elif c == "}" and stack:
+            block_end[stack.pop()] = i
+
+    bound_at: set[int] = set()
+    ranges: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    stack = []
+    pos = 0
+    for m in _RUST_LET.finditer(stripped):
+        # Advance the brace stack to this `let` so its enclosing block is known.
+        for j in range(pos, m.start()):
+            if stripped[j] == "{":
+                stack.append(j)
+            elif stripped[j] == "}" and stack:
+                stack.pop()
+        pos = m.start()
+        bound_at.add(m.start(1))
+        end_block = block_end[stack[-1]] if stack else n
+        # The binding starts after its statement: find the `;` at this nesting
+        # level, or the `}` that closes the enclosing block.
+        depth = 0
+        k = m.end(1)
+        while k < n:
+            c = stripped[k]
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif c == ";" and depth == 0:
+                k += 1
+                break
+            k += 1
+        ranges[m.group(1)].append((k, end_block))
+    return bound_at, ranges
+
+
+def _authority_references(stripped: str, macro_names: set[str]) -> set[str]:
+    bound_at, ranges = local_binding_shadowing(stripped)
+    out: set[str] = set()
+    for m in _IDENT.finditer(stripped):
+        name = m.group(0)
+        if name in macro_names:
+            continue
+        if m.start() in bound_at:
+            continue
+        if any(start <= m.start() <= end for start, end in ranges.get(name, ())):
+            continue
+        out.add(name)
+    # A macro name is reached only from the macro namespace or a qualified path;
+    # a bare identifier of the same spelling is a local, a field, or an import.
+    out |= macro_names & (
+        set(_RUST_MACRO_INVOKED.findall(stripped))
+        | set(_RUST_PATH_SEGMENT.findall(stripped))
+    )
+    return out
+
+
+def authority_reference_names(text: str, macro_names: set[str]) -> set[str]:
+    """Names a module references *as the authority's*, not merely lexically."""
+    return _authority_references(strip_rust(text), macro_names)
+
+
 def load(path: Path, what: str) -> dict:
     if not path.is_file():
         print(f"[{GENERATOR}] fatal: {rel(path)} is absent ({what})", file=sys.stderr)
@@ -287,26 +381,37 @@ def load(path: Path, what: str) -> dict:
         raise SystemExit(1) from exc
 
 
-def crate_source() -> tuple[dict[str, set[str]], dict[str, list[str]]]:
+def crate_source(
+    root: Path | None = None,
+    *,
+    macro_names: set[str] | None = None,
+    authority_out: set[str] | None = None,
+) -> tuple[dict[str, set[str]], dict[str, list[str]]]:
     """Return (references by module, definitions by name -> modules).
 
-    Two lenses, on purpose. A reference must be blind to comments *and* to string
+    Three lenses, on purpose. A reference must be blind to comments *and* to string
     literals, so a name that appears only in prose or in a `c"ossl_..."` reason-site
     table does not count as a use. A definition must be blind only to comments:
     blanking `"C"` would break the `extern "C" fn name(` form that almost every
-    export in this crate is written in.
+    export in this crate is written in. When `authority_out` and `macro_names` are
+    supplied, the third lens -- a reference that actually reaches the authority
+    name rather than a same-spelling local -- is accumulated into `authority_out`.
     """
+    root = SRC if root is None else root
     refs: dict[str, set[str]] = {}
     defs: dict[str, list[str]] = defaultdict(list)
-    for path in sorted(SRC.rglob("*.rs")):
+    for path in sorted(root.rglob("*.rs")):
         text = path.read_text(encoding="utf-8")
         module = rel(path)
         try:
-            refs[module] = set(_IDENT.findall(strip_rust(text)))
+            stripped = strip_rust(text)
+            refs[module] = set(_IDENT.findall(stripped))
             definition_lens = strip_rust(text, strings=False)
         except ValueError as exc:
             print(f"[{GENERATOR}] fatal: {module}: {exc}", file=sys.stderr)
             raise SystemExit(1) from exc
+        if authority_out is not None and macro_names is not None:
+            authority_out |= _authority_references(stripped, macro_names)
         for name in sorted(set(_RUST_DEFS.findall(definition_lens))):
             defs[name].append(module)
     return refs, defs
@@ -347,6 +452,19 @@ def main(argv: list[str]) -> int:
         for r in ownership_doc["body"]["records"]
         if r["owner_phase"] is not None
     }
+    # A macro is referenced from the macro namespace, not by a bare spelling, so
+    # the identity of that class is needed by check A. A name that is *also* an
+    # internal function, an export or a typedef keeps that other identity: those
+    # can be referenced by a bare identifier and must not be filtered here.
+    macro_names = (
+        {
+            r["name"] for r in macro_doc["body"]["records"]
+            if r.get("kind") in _MACRO_KINDS
+        }
+        - set(symbol_tu)
+        - set(export_phase)
+        - {r["name"] for r in typedef_doc["body"]["records"]}
+    )
     surface = surface_doc["body"]
     implemented = set()
     for lib in ("libcrypto", "libssl"):
@@ -366,7 +484,10 @@ def main(argv: list[str]) -> int:
         ps = [modules[m]["phase"] for m in unit_modules.get(tu, []) if modules.get(m, {}).get("phase") is not None]
         return min(ps) if ps else None
 
-    refs, defs = crate_source()
+    # `authority_refs` is the identity-aware subset of `refs`: names actually
+    # reached, not every same-spelt local binding or bare macro spelling.
+    authority_refs: set[str] = set()
+    refs, defs = crate_source(macro_names=macro_names, authority_out=authority_refs)
     built = set(defs) | implemented
     refs_anywhere: set[str] = set()
     for names in refs.values():
@@ -442,6 +563,9 @@ def main(argv: list[str]) -> int:
         finding("deferral_blocker_is_stale", direction="E", detail=msg)
 
     # --- A: what the crate references and does not build --------------------
+    # `referenced` stays a lexical bag: it is what the coverage check observes, so
+    # a divergence record keeps matching names the crate spells. Only
+    # `authority_refs` may produce a finding.
     referenced: dict[str, set[str]] = defaultdict(set)
     for module, names in refs.items():
         for n in names:
@@ -456,6 +580,13 @@ def main(argv: list[str]) -> int:
         observed.add(name)
         if name in covered:
             census["covered_by_a_divergence"].append(name)
+            continue
+        if name not in authority_refs:
+            # Every occurrence is a local binding or a bare spelling of a macro:
+            # not a reference to the authority name. Counted, never failed.
+            census["spelling_without_a_reference"].append(
+                f"{sorted(referenced[name])[0]}:{name}"
+            )
             continue
         rec = deferrals.get(name)
         if rec is None:
