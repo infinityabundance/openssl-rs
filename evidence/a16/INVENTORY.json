@@ -17,7 +17,7 @@
     "basis": "the explicit member list below, declared at the candidate; not a live glob",
     "binding": "FROZEN",
     "files": 42,
-    "frozenAtCandidate": "983d1ef20b0452bae177c12a5f0e26525990a988",
+    "frozenAtCandidate": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
     "glob": [
       "evidence/*.pem",
       "evidence/*.crt",
@@ -254,8 +254,8 @@
       "reason": "mutual digest binding: A11's scan population is every tracked evidence JSON and therefore contains this item's records, so this population cannot also contain A11's three records without a digest cycle. A11 absorbs this item's records; these three are declared excluded here and are reported NEW_SINCE_RECORD by growth_report, never absorbed into the frozen count.",
       "result": "NEW_SINCE_RECORD"
     },
-    "files": 1282,
-    "frozenAtCandidate": "983d1ef20b0452bae177c12a5f0e26525990a988",
+    "files": 1285,
+    "frozenAtCandidate": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
     "glob": "evidence/*.json",
     "globSemantics": "tracked files matched with fnmatch.fnmatchcase; '*' matches across '/', so this covers evidence/**/*.json",
     "growthPolicy": "a verification re-hashes every member and reports a glob match that is not a member as NEW_SINCE_RECORD, counted separately; growth never changes this count, and a removed or changed member is refused with PH_REFUSED_POPULATION_DRIFT",
@@ -446,22 +446,22 @@
       {
         "bytes": 6408,
         "path": "evidence/a19/CONTROLS.json",
-        "sha256": "3b24f73b267f2e726e40b34e8edc4447a806ac63c8a239bdbdbb7e1d96cf596c"
+        "sha256": "18de972cff3b4774db3f504324350f4f9856e53e7eeaebf91ab94a9ccc122c6d"
       },
       {
         "bytes": 807886,
         "path": "evidence/a19/EVENTS.json",
-        "sha256": "d779168c8786ec9bd735d66a5efc804ddd0f2104937d0fd55256c357c52e479e"
+        "sha256": "0228c09acfc947c45e0629b3839a4c844a37e372049f405e9aa17499feaa3552"
       },
       {
         "bytes": 41948,
         "path": "evidence/a19/PROPAGATION.json",
-        "sha256": "bc476f73e4d6ca9b3bd97b430c59c9dc60be973b43ed9db234060f0402de4dab"
+        "sha256": "582eb518561036bbe46d78e948d6d8de106f83c93f5e6dfc51e38c64f0e5038d"
       },
       {
         "bytes": 14269,
         "path": "evidence/a19/STATUS.json",
-        "sha256": "033880573c9529e6ff281fe5c033a720cdb44e0c4c9de48292e4a7eb327731b9"
+        "sha256": "c579c594e86e14cf1b72d5055e3fa020438780df973142c8e7ab92c2de7d13aa"
       },
       {
         "bytes": 49241,
@@ -481,12 +481,12 @@
       {
         "bytes": 8032,
         "path": "evidence/a20/DECISION.json",
-        "sha256": "af85267933550ffd0886f8c9c641db308a4a1d1cd1bf1dfb3cfe54ea34720e95"
+        "sha256": "8357c448e9f5b669fb2c9870852e22761540b4ac906ca2ee6fd9ffb87fc6f7d9"
       },
       {
         "bytes": 699,
         "path": "evidence/a20/POLICY-PIN.json",
-        "sha256": "54bd7da35a80b5d6ddd821b12731d362fbe779a4067fd6b19cc57e08b73b1c51"
+        "sha256": "473791fd11b461e36f81aeb3c95d824c91b8522bb288da0ac1a7400ba29e8efa"
       },
       {
         "bytes": 6868,
@@ -501,17 +501,17 @@
       {
         "bytes": 4652,
         "path": "evidence/a21/RECONSTRUCTION.json",
-        "sha256": "78e972152d849658dfcea9fbef8bb35c68a054213cb55ad0c817954746a67bbf"
+        "sha256": "2f656b38c56a4ed5bbd9ea4ebb04adf2d4799a4be0611fe9ebbd8b06d735ee1a"
       },
       {
         "bytes": 4914,
         "path": "evidence/a21/SUMMARY.envelope.json",
-        "sha256": "8e3793abdf520ad88af92c32a7c4a2514ba2d367e44ffc4d4a4f87eac8c722c0"
+        "sha256": "b69fe735d2ea9c6259f94dacaf6184c6f32337dc9ac9da829688004e555f1192"
       },
       {
         "bytes": 3568,
         "path": "evidence/a21/SUMMARY.json",
-        "sha256": "2eeafc3582e7d5f14fd5bc636b924fa89a331ad0761e65028ad5a42c6b1bbba3"
+        "sha256": "220d7a94f7a5c85e98b35ca782ac300f9b089e0bec92f17a9b6cf37dea0d0992"
       },
       {
         "bytes": 13570,
@@ -536,7 +536,7 @@
       {
         "bytes": 4761,
         "path": "evidence/a23/DIFFERENTIAL.json",
-        "sha256": "517752afb584014564017ab136fdd4464c902a19fd71dd0d9e234b5dd89e03ef"
+        "sha256": "c9a60b0e3e76febdda2b578d06a1e1fcba3af44b193e7b6c0daae807bd4a502c"
       },
       {
         "bytes": 2380,
@@ -681,7 +681,7 @@
       {
         "bytes": 5120,
         "path": "evidence/a5/ADMISSION.json",
-        "sha256": "1999010d960534520e53390a41d4868a6fa67eb862e457090fc04e0266a0644e"
+        "sha256": "333141b261b5269d3ce93a5bbd7c52008d960d44d737278cb80cdc2369b44216"
       },
       {
         "bytes": 5596,
@@ -691,7 +691,7 @@
       {
         "bytes": 31050,
         "path": "evidence/a5/POPULATIONS.json",
-        "sha256": "87d3cc82f8ef4e2ccaabdc4cf5c0f53c5cc89e35287b0ef5180824e6af64242b"
+        "sha256": "c4534b80ab8cce17093e3cdcf8de8e5ffff475185e65c5b1facc33508abcca00"
       },
       {
         "bytes": 5832,
@@ -779,9 +779,9 @@
         "sha256": "f863b280e52240efc28ec8ddfaa10a073dbf3058c09685e21ea3593cb75eb7a0"
       },
       {
-        "bytes": 20737,
+        "bytes": 20739,
         "path": "evidence/b0/SERVICE-CONFIGURATION.json",
-        "sha256": "b9257332f8f99ee39b3255642c32375da74ac67d0cf3cc54b9000ac6f4f1655a"
+        "sha256": "643d04330cac4a0882b6de0a896b8a8be1f7e8e4f138ccaf4f522b1624cc02fc"
       },
       {
         "bytes": 15274,
@@ -1149,19 +1149,19 @@
         "sha256": "4c858ab1867cfc14e5394daecd092f9247035e81c23575cfb96eb1fd253878db"
       },
       {
-        "bytes": 5505,
+        "bytes": 5536,
         "path": "evidence/b8/ENFORCEMENT.json",
-        "sha256": "add8b0b6bad41c0e75dd2ba4f21720d01d9c5d431f7a5d937947f87e9fcbdf11"
+        "sha256": "124bb949016f95e528a5665b1b2ae5846e03ea0f62e70c9225fd937e6a5414cb"
       },
       {
-        "bytes": 2869,
+        "bytes": 2900,
         "path": "evidence/b8/PENDING.json",
-        "sha256": "4adfb27818925cf28a755622bdc43b2e039bc48f15901daf32bc99015b23a58d"
+        "sha256": "c5379c914e3db156758744ff18423e0830c2bcb8b112f6a2209911f90e497e01"
       },
       {
-        "bytes": 1030,
+        "bytes": 1061,
         "path": "evidence/b8/SCHEMA.json",
-        "sha256": "01b0513426b71b981c809cb39ec1e4683d51ca1573171f2dfc292268ba7fc1ec"
+        "sha256": "5ed6f3235ef73e1bee45b2c60c04a43be7a2dae9a3b6d50ac23e56122f651421"
       },
       {
         "bytes": 25073,
@@ -2404,9 +2404,9 @@
         "sha256": "edbf1a01a4e30c93ae1513d5b1f96a0d475ecbf1656428928720911bd73e4ee0"
       },
       {
-        "bytes": 15629485,
+        "bytes": 15948593,
         "path": "evidence/etp-t4/SAFETY-SITES.json",
-        "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+        "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
       },
       {
         "bytes": 1106117,
@@ -2496,7 +2496,7 @@
       {
         "bytes": 258174,
         "path": "evidence/etp/claims.json",
-        "sha256": "2968ffd6976f19bd701c58636b51cceed192e42c928dd2116217449a7b85a1bb"
+        "sha256": "e11c2e4eeef2531f0b32e19ef94687495eb33e8652c0c159ae3556c2f884d3b1"
       },
       {
         "bytes": 8712,
@@ -4079,9 +4079,9 @@
         "sha256": "e7f61248b37d850b145bc58677c2e2955f0feb318cf961a5e995e96ceffe9e80"
       },
       {
-        "bytes": 6368,
+        "bytes": 7845,
         "path": "evidence/performance-frontier/campaigns/M-A1/timing/raw/timing-summary.json",
-        "sha256": "67916c5fc103b91ef578e0374ca78ffab2ff7d66aa144952d2ab4f024ab2d6d5"
+        "sha256": "48ccfcc79e28df4143c15e9b043ba398e4987639447775043c44fa8f4f25e260"
       },
       {
         "bytes": 47910,
@@ -6444,6 +6444,21 @@
         "sha256": "721b14af5469489a7790f1bafd7feea1d2f4a0a080e65b427765d61db39e069d"
       },
       {
+        "bytes": 1116173,
+        "path": "evidence/release-split/runs/first.json",
+        "sha256": "fa9e73f1e0ce2fe78320c3ed4c94449558b7ce3f1688ce82d8d99ad4eac71398"
+      },
+      {
+        "bytes": 1186641,
+        "path": "evidence/release-split/runs/second.json",
+        "sha256": "03631b96fc26e47fe55396b4fac1499ac998f137c515de9b75cb8d63fabaea1a"
+      },
+      {
+        "bytes": 45869,
+        "path": "evidence/release-split/runs/witnesses-147b7b72.json",
+        "sha256": "6b3227ed94b70fc8b9578848bb3c91c250bfd1cb6052bc4ff0c6ffa23a6e2060"
+      },
+      {
         "bytes": 498863,
         "path": "evidence/safe-compatible/SPLIT-SURFACE.json",
         "sha256": "4d5116d81c832dd0811423ad2188f06c4099a6ca198f3ab766f49db5f3602e2c"
@@ -6939,18 +6954,38 @@
             "sha256": "bfc207eb4afef059547dc83d619da2dbe5fe861211bc5fad0459865dce80115e"
           }
         ]
+      },
+      {
+        "files": 1282,
+        "frozenAtCandidate": "983d1ef20b0452bae177c12a5f0e26525990a988",
+        "memberCount": 1282,
+        "reason": "an explicit re-freeze replaced the prior population at a new candidate; the prior freeze, member count and record digests are preserved here rather than silently overwritten.",
+        "recordDigests": [
+          {
+            "path": "evidence/a16/INVENTORY.json",
+            "sha256": "66468efc40c1306dd80f0e087997cd39c9958865757af51c581ad89ec13618f6"
+          },
+          {
+            "path": "evidence/a16/PROFILE.json",
+            "sha256": "fdb3b682edb6ae812a44f69e8076e916af0dc217abdb5bddf1355efc7fb98408"
+          },
+          {
+            "path": "evidence/a16/CONTROLS.json",
+            "sha256": "af999d811e864987783ab13234b8ea01e4f4a0a5f465c620a8c5a788c8410ace"
+          }
+        ]
       }
     ]
   },
-  "populationFiles": 1282,
+  "populationFiles": 1285,
   "populationGlob": [
     "evidence/**/*.json"
   ],
   "schema": "openssl-rs/a16/bundle-inventory/2",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "983d1ef20b0452bae177c12a5f0e26525990a988",
-    "baseCommitShort": "983d1ef20",
+    "baseCommit": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+    "baseCommitShort": "5a62e28ee",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",
@@ -6964,7 +6999,7 @@
     "item": "A16",
     "tool": {
       "path": "forensics/tools/sigstore_bundle.py",
-      "sha256": "91d93f1dde456af174e9d63354375122d76a51d66ffd1aecee7d037deee54282"
+      "sha256": "19cf994d27fb6510b820ba3fcf9e43f4908484577aad24205a983da685092874"
     }
   },
   "transparencyLogs": 0

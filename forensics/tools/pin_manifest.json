@@ -112,15 +112,15 @@
     },
     {
       "generator": "B8",
-      "declared": "4c5bc67fa",
-      "full": "4c5bc67faef989992c0f0e514bf161523d7bd61b",
+      "declared": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+      "full": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
       "producer": "evidence/b8/build_evidence.py",
       "record": "evidence/b8",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; HEAD; producer and record present at the pin. The records were re-emitted deterministically at 4c5bc67fa (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 4c5bc67fa, which contains both the executed producer and the re-emitted records.",
-      "reproduction": "re-emitted deterministically at 4c5bc67fa (two identical scratch runs, byte-identical to the written records) in forensics/BOUNDED-REEMISSION-RECEIPT.md; the before counts remain observed at 2ed2cd79f and are not re-stamped"
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 5a62e28ee through the enforcing snapshot driver (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 5a62e28ee, which contains both the executed producer and the re-emitted records.",
+      "reproduction": "re-emitted deterministically at 5a62e28ee (driver runs [0, 0], byte-identical to the written records) in forensics/PHASE2-REEMISSION-5A62E28EE.md; the before counts remain observed at 2ed2cd79f and are not re-stamped"
     },
     {
       "generator": "A13",
@@ -142,27 +142,27 @@
     },
     {
       "generator": "A16",
-      "declared": "e946294ff0950d704852d06e79abd2d2bf30d60a",
-      "full": "e946294ff0950d704852d06e79abd2d2bf30d60a",
+      "declared": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+      "full": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
       "producer": "evidence/a16/build_evidence.py",
       "record": "evidence/a16",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin",
-      "reproduction": "measured in forensics/EVIDENCE-SNAPSHOT-RECEIPT.md (deterministic; record DIFFERS)"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S with 1285 members (1282 -> 1285, 3 added, 19 changed), every member digest read from S's committed blobs (1285/1285 match)",
+      "reproduction": "re-emitted deterministically at 5a62e28ee (driver runs [0, 0]) in forensics/PHASE2-REEMISSION-5A62E28EE.md; A16 binds member digests to S's blobs, so the 3 B8 members re-emitted in the same uncommitted pass differ from the working tree and must be closed by re-emitting A16 at the commit carrying B8"
     },
     {
       "generator": "A11",
-      "declared": "ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
-      "full": "ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
+      "declared": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+      "full": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin",
-      "reproduction": "measured in forensics/EVIDENCE-SNAPSHOT-RECEIPT.md (deterministic; record DIFFERS)"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S with 1288 members, every member digest hashed from the working tree (1288/1288 match) and the frozen scan verified PH_OK",
+      "reproduction": "re-emitted deterministically at 5a62e28ee (driver runs [0, 0]) in forensics/PHASE2-REEMISSION-5A62E28EE.md; harden.py scan --frozen reports PH_OK files=1288 examined=1109 refused=0 newSinceRecord=0"
     }
   ]
 }

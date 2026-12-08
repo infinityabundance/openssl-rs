@@ -358,8 +358,12 @@ GENERATORS: tuple[Generator, ...] = (
         ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8",
          "--source-commit", "{commit}", "--check"),
         note="continuous enforcement",
-        observed_at="4c5bc67fa",
-        declared_pin="4c5bc67fa",
+        # Re-emitted deterministically at 5a62e28ee through the snapshot driver;
+        # the declared identity is the full SHA the record itself carries
+        # (baseCommit), naming source commit S.  See
+        # forensics/PHASE2-REEMISSION-5A62E28EE.md.
+        observed_at="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+        declared_pin="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
     ),
     _g(
         "FRC",
@@ -393,10 +397,15 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4", "A22",
                   "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
-        observed_at="e946294ff0950d704852d06e79abd2d2bf30d60a",
-        # The producer no longer hardcodes the identity; it is an input
-        # (--source-commit) or the record's sourceIdentity.baseCommit.
-        declared_pin="e946294ff0950d704852d06e79abd2d2bf30d60a",
+        # Re-emitted deterministically at 5a62e28ee after the phase-1 A19->A20->A21
+        # records; the producer takes the identity as --source-commit/
+        # --freeze-population and the record's sourceIdentity.baseCommit carries
+        # the full SHA.  A16 binds every member digest to the declared commit's
+        # blobs (never the working tree), so a same-pass uncommitted upstream
+        # re-emission (e.g. B8) is not absorbed -- see
+        # forensics/PHASE2-REEMISSION-5A62E28EE.md.
+        observed_at="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+        declared_pin="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
     ),
     _g(
         "A11",
@@ -407,10 +416,13 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4",
                   "A22", "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
-        observed_at="ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
-        # The producer no longer hardcodes the identity; it is an input
-        # (--source-commit) or the record's sourceIdentity.baseCommit.
-        declared_pin="ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
+        # Re-emitted deterministically at 5a62e28ee after A16; the producer takes
+        # the identity as --source-commit/--freeze-population and the record's
+        # sourceIdentity.baseCommit carries the full SHA.  A11's freeze path hashes
+        # the working tree, so the driver's overlay feeds it the same-pass
+        # re-emissions -- see forensics/PHASE2-REEMISSION-5A62E28EE.md.
+        observed_at="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+        declared_pin="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
     ),
     _g(
         "CBOM",
