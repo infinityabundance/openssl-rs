@@ -4321,8 +4321,8 @@
   "schema": "openssl-rs/a16/controls/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
-    "baseCommitShort": "ffb7ec426",
+    "baseCommit": "950513ae2d5e98ebe30ea8b026bc9444314a664a",
+    "baseCommitShort": "950513ae2",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",

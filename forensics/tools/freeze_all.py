@@ -432,19 +432,21 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4", "A22",
                   "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
-        # Re-emitted deterministically at ffb7ec426 through the enforcing
+        # Re-emitted deterministically at 950513ae2 through the enforcing
         # snapshot driver, after the location-independent producer was committed,
         # so every member digest is read from that commit's blobs (1285/1285) and
-        # agrees with the working tree, and no emitted record carries an absolute
-        # repository path.  The producer takes the identity as
+        # agrees with the installed working tree, and no emitted record carries
+        # an absolute repository path.  The producer takes the identity as
         # --source-commit/--freeze-population and the record's
         # sourceIdentity.baseCommit carries the full SHA.  A16 binds member
         # digests to the declared commit's blobs (never the working tree); the
         # earlier same-pass collapse is closed by
         # forensics/PHASE2-REEMISSION-F06188280.md and the location dependence by
-        # forensics/PHASE2-REEMISSION-FFB7EC426.md.
-        observed_at="ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
-        declared_pin="ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
+        # forensics/PHASE2-REEMISSION-FFB7EC426.md.  This pass advances the pin
+        # from ffb7ec426 so the A19/A20/A21/B8 member digests track their
+        # re-emissions; the prior freeze is preserved in INVENTORY.superseded.
+        observed_at="950513ae2d5e98ebe30ea8b026bc9444314a664a",
+        declared_pin="950513ae2d5e98ebe30ea8b026bc9444314a664a",
     ),
     _g(
         "A11",

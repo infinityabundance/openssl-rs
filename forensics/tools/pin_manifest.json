@@ -142,15 +142,15 @@
     },
     {
       "generator": "A16",
-      "declared": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
-      "full": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
+      "declared": "950513ae2d5e98ebe30ea8b026bc9444314a664a",
+      "full": "950513ae2d5e98ebe30ea8b026bc9444314a664a",
       "producer": "evidence/a16/build_evidence.py",
       "record": "evidence/a16",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = ffb7ec426 through the enforcing snapshot driver after the location-independent producer was committed, with 1285 members, every member digest read from S's committed blobs (1285/1285 match, 0 missing) and 1285/1285 against the working tree; no emitted record carries an absolute repository path",
-      "reproduction": "re-emitted deterministically at ffb7ec426 (driver runs [0, 0], byte-identical to the written records) in forensics/PHASE2-REEMISSION-FFB7EC426.md; the input-absent control now records control-only/absent.sigstore.json repository-relative, so the committed CONTROLS.json is location-independent"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 950513ae2 through the enforcing snapshot driver after the location-independent producer was committed, with 1285 members, every member digest read from S's committed blobs (1285/1285 match, 0 missing) and 1285/1285 against the installed working tree; no emitted record carries an absolute repository path; the prior freeze at ffb7ec426 is preserved in INVENTORY.superseded",
+      "reproduction": "re-emitted deterministically at 950513ae2 (driver runs [0, 0], byte-identical to the written records) in the A16 re-emission following the A20/A21 overlay pass; the pin moves from ffb7ec426 so the A19/A20/A21/B8 member digests track their re-emissions; forensics/PHASE2-REEMISSION-FFB7EC426.md records the location-independence that this pass preserves"
     },
     {
       "generator": "A11",
