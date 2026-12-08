@@ -457,16 +457,16 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4",
                   "A22", "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
-        # Re-emitted deterministically at cdc20ef25 through the enforcing
-        # snapshot driver from the tree carrying the phase-1 A19/A20/A21
-        # re-emission, so the population path set is read from that commit's
-        # tree (1288 members) and every digest is recomputed in the snapshot
-        # (1288/1288 against S's blobs and the working tree).  The producer
-        # takes the identity as --source-commit/--freeze-population and the
-        # record's sourceIdentity.baseCommit carries the full SHA -- see
-        # forensics/CLAIM-MIGRATION-INVENTORY-2026-12-08.md.
-        observed_at="cdc20ef2540b0ddf5f2cfac3010a3b0b83feba2c",
-        declared_pin="cdc20ef2540b0ddf5f2cfac3010a3b0b83feba2c",
+        # Re-emitted deterministically at 579d1a91c through the enforcing
+        # snapshot driver, after the A16 re-emission commit advanced HEAD, so
+        # the population path set is read from that commit's tree (1288
+        # members) and every digest is recomputed in the snapshot (1288/1288
+        # against S's blobs and the working tree).  The producer takes the
+        # identity as --source-commit/--freeze-population and the record's
+        # sourceIdentity.baseCommit carries the full SHA -- see
+        # forensics/A11-REEMISSION-579D1A91C.md.
+        observed_at="579d1a91c9de8cbb5abbb35e865b475b7be1655a",
+        declared_pin="579d1a91c9de8cbb5abbb35e865b475b7be1655a",
     ),
     _g(
         "CBOM",

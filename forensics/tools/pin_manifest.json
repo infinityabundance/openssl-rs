@@ -154,15 +154,15 @@
     },
     {
       "generator": "A11",
-      "declared": "cdc20ef2540b0ddf5f2cfac3010a3b0b83feba2c",
-      "full": "cdc20ef2540b0ddf5f2cfac3010a3b0b83feba2c",
+      "declared": "579d1a91c9de8cbb5abbb35e865b475b7be1655a",
+      "full": "579d1a91c9de8cbb5abbb35e865b475b7be1655a",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = cdc20ef25 through the enforcing snapshot driver from the tree carrying the phase-1 A19/A20/A21 re-emission, with 1288 members, every member digest read from S's committed blobs (1288/1288 match, 0 missing) and 1288/1288 against the working tree; the member digests are unchanged (0 added, 0 removed, 0 digest-changed) and only the identity fields move",
-      "reproduction": "re-emitted deterministically at cdc20ef25 (driver runs [0, 0], byte-identical to the written records) in forensics/CLAIM-MIGRATION-INVENTORY-2026-12-08.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 579d1a91c through the enforcing snapshot driver after the A16 re-emission commit advanced HEAD, with 1288 members, every member digest read from S's committed blobs (1288/1288 match, 0 missing) and 1288/1288 against the working tree; the member digests are unchanged (0 added, 0 removed, 0 digest-changed) and only the identity fields move",
+      "reproduction": "re-emitted deterministically at 579d1a91c (driver runs [0, 0], byte-identical to the written records) in forensics/A11-REEMISSION-579D1A91C.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0"
     }
   ]
 }
