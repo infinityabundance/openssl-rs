@@ -432,13 +432,16 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4",
                   "A22", "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
-        # Re-emitted deterministically at 5a62e28ee after A16; the producer takes
-        # the identity as --source-commit/--freeze-population and the record's
-        # sourceIdentity.baseCommit carries the full SHA.  A11's freeze path hashes
-        # the working tree, so the driver's overlay feeds it the same-pass
-        # re-emissions -- see forensics/PHASE2-REEMISSION-5A62E28EE.md.
-        observed_at="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
-        declared_pin="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+        # Re-emitted deterministically at e37a68db3 through the enforcing
+        # snapshot driver, after A16's location-independent re-emission at
+        # ffb7ec426 was committed, so the population path set is read from that
+        # commit's tree (1288 members) and every digest is recomputed in the
+        # snapshot (1288/1288 against S's blobs and the working tree).  The
+        # producer takes the identity as --source-commit/--freeze-population and
+        # the record's sourceIdentity.baseCommit carries the full SHA -- see
+        # forensics/PHASE2-REEMISSION-E37A68DB3.md.
+        observed_at="e37a68db3f61a6d85c7840873d612a9cbd3db89e",
+        declared_pin="e37a68db3f61a6d85c7840873d612a9cbd3db89e",
     ),
     _g(
         "CBOM",
