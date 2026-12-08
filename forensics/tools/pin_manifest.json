@@ -70,27 +70,27 @@
     },
     {
       "generator": "A19",
-      "declared": "157ffc0cd",
-      "full": "157ffc0cd04dd92a45980924a2d8f633a0e5f201",
+      "declared": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
+      "full": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
       "producer": "evidence/a19/build_evidence.py",
       "record": "evidence/a19",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 157ffc0cd; the declared identity is the short SHA the record itself carries (candidate.baseCommit), and full names the traceable source commit S.",
-      "reproduction": "re-emitted deterministically at 157ffc0cd (two identical scratch runs, byte-identical to the written records) in forensics/BOUNDED-REEMISSION-RECEIPT.md; PROPAGATION is CR_OK with 14 dependents and no mldsa false positive"
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 918575ed1 through the enforcing snapshot driver; the declared identity is the full SHA the record itself carries (candidate.baseCommit), naming source commit S.",
+      "reproduction": "re-emitted deterministically at 918575ed1 (driver runs [0, 0], byte-identical to the written records) in forensics/A19-A20-A21-REEMISSION-918575ED1.md; PROPAGATION is CR_OK with 14 dependents"
     },
     {
       "generator": "A20",
-      "declared": "157ffc0cd",
-      "full": "157ffc0cd04dd92a45980924a2d8f633a0e5f201",
+      "declared": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
+      "full": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
       "producer": "evidence/a20/build_evidence.py",
       "record": "evidence/a20",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 157ffc0cd after A19; the declared identity is the short SHA the record itself carries (candidate.commit), and full names the traceable source commit S.",
-      "reproduction": "re-emitted deterministically at 157ffc0cd (two identical scratch runs, byte-identical to the written records) in forensics/BOUNDED-REEMISSION-RECEIPT.md; every DECISION source recordSha256 matches its live source (including live A5)"
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 918575ed1 after A19; the declared identity is the full SHA the record itself carries (candidate.commit), naming source commit S.",
+      "reproduction": "re-emitted deterministically at 918575ed1 (driver runs [0, 0], byte-identical to the written records) in forensics/A19-A20-A21-REEMISSION-918575ED1.md; every DECISION source recordSha256 matches its live source"
     },
     {
       "generator": "B4",

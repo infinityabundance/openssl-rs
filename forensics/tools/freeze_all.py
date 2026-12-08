@@ -295,10 +295,11 @@ GENERATORS: tuple[Generator, ...] = (
         None,
         requires=("TRACE",),
         note="corrections; PROPAGATION consumes TRACEABILITY; no --check mode",
-        # Re-emitted deterministically at 157ffc0cd; the declared identity is the
-        # short SHA the record itself carries (candidate.baseCommit).
-        observed_at="157ffc0cd",
-        declared_pin="157ffc0cd",
+        # Re-emitted deterministically at 918575ed1 through the snapshot driver;
+        # the declared identity is the full SHA the record itself carries
+        # (candidate.baseCommit).
+        observed_at="918575ed1a6e82406ccf68b0497ee4c7572409d6",
+        declared_pin="918575ed1a6e82406ccf68b0497ee4c7572409d6",
     ),
     _g(
         "A20",
@@ -308,10 +309,10 @@ GENERATORS: tuple[Generator, ...] = (
         None,
         requires=("A5", "A15", "A17", "A19"),
         note="policy decision over the A5/A15/A17/A19 records; no --check mode",
-        # Re-emitted deterministically at 157ffc0cd after A19; the declared
-        # identity is the short SHA the record itself carries (candidate.commit).
-        observed_at="157ffc0cd",
-        declared_pin="157ffc0cd",
+        # Re-emitted deterministically at 918575ed1 after A19; the declared
+        # identity is the full SHA the record itself carries (candidate.commit).
+        observed_at="918575ed1a6e82406ccf68b0497ee4c7572409d6",
+        declared_pin="918575ed1a6e82406ccf68b0497ee4c7572409d6",
     ),
     _g(
         "A21",

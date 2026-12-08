@@ -1,7 +1,7 @@
 {
   "candidate": {
-    "baseCommit": "157ffc0cd",
-    "baseCommitShort": "157ffc0cd",
+    "baseCommit": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
+    "baseCommitShort": "918575ed1",
     "branch": "staging",
     "recordedAt": "2026-11-24"
   },
@@ -1075,7 +1075,7 @@
   "model": "a19/v1",
   "schema": "openssl-rs/a19/propagation/1",
   "sourceIdentity": {
-    "baseCommit": "157ffc0cd",
+    "baseCommit": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
     "item": "A19"
   },
   "summary": {
