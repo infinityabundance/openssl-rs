@@ -100,6 +100,35 @@ reported as ``NOT_RUN`` with the exact blocker; it is never reported as a pass.
 Snapshots are removed after the generator is measured unless
 ``--keep-snapshots`` is given.
 
+Re-emission into the working tree (``--reemit``)
+------------------------------------------------
+``--reproduce`` measures a generator and never writes the working tree.
+``--reemit`` is the production path: it runs each *selected* generator (an
+ordered ``--only`` list) in dependency order from one read-only snapshot of
+``--identity`` and installs only deterministic output into ``evidence/<g>/``.
+
+Before any snapshot is created the driver (1) resolves ``--identity`` to a
+commit and requires it to be an ancestor of ``HEAD``, (2) refuses a tracked
+working tree that is dirty outside the selected generators' declared output
+paths and names every dirty path, and (3) refuses a generator whose producer
+cannot take ``--source-commit`` or is absent at the identity.  The caller's
+``--only`` order must be topological over ``requires``: a generator may run only
+after every selected generator it consumes has been re-emitted in the same
+invocation.  Each producer is executed from the snapshot's own file with the
+snapshot as its working directory, ``--source-commit <identity>`` and a
+writable ``--out`` outside the snapshot, twice into fresh directories.  The two
+runs are compared byte for byte: a difference installs nothing and reports
+``NONDETERMINISTIC``.  Only deterministic output is installed, with a per-file
+``added``/``changed``/``unchanged`` report.  Each installed output is overlaid
+into the snapshot (``HEAD`` stays the identity) so the next selected producer
+reads the bytes it is meant to consume; the snapshot is always removed in a
+``finally`` and the driver raises if it survives.
+
+Exit status: ``0`` every selected generator installed; ``1`` a run failed or
+was non-deterministic (nothing from that generator was installed); ``2`` a
+precondition refused (identity, ancestor, dirty tree, unusable producer,
+out-of-order selection) before any record was written.
+
 SPDX-License-Identifier: Apache-2.0
 """
 
@@ -285,6 +314,16 @@ GENERATORS: tuple[Generator, ...] = (
         declared_pin="157ffc0cd",
     ),
     _g(
+        "A21",
+        "evidence/a21",
+        ("{python}", "evidence/a21/build_evidence.py", "--out", "evidence/a21",
+         "--source-commit", "{commit}"),
+        None,
+        requires=("A20",),
+        note=("summary of A20's decision; its identity is the decision's "
+              "candidate.commit, not a field of its own"),
+    ),
+    _g(
         "B4",
         "evidence/b4",
         ("{python}", "evidence/b4/build_evidence.py", "--out", "evidence/b4"),
@@ -350,8 +389,8 @@ GENERATORS: tuple[Generator, ...] = (
         ("{python}", "evidence/a16/build_evidence.py", "--out", "evidence/a16",
          "--source-commit", "{commit}", "--freeze-population", "{commit}"),
         None,
-        requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "B4", "A22", "A26",
-                  "B8", "FRC", "A13", "UNSAFE", "TRACE"),
+        requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4", "A22",
+                  "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
         observed_at="e946294ff0950d704852d06e79abd2d2bf30d60a",
         # The producer no longer hardcodes the identity; it is an input
@@ -364,8 +403,8 @@ GENERATORS: tuple[Generator, ...] = (
         ("{python}", "evidence/a11/build_evidence.py", "--out", "evidence/a11",
          "--source-commit", "{commit}", "--freeze-population", "{commit}"),
         ("{python}", "forensics/tools/harden.py", "scan", "--frozen", "evidence/a11/SCAN.json"),
-        requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "B4", "A22",
-                  "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
+        requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4",
+                  "A22", "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
         observed_at="ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
         # The producer no longer hardcodes the identity; it is an input
@@ -1193,6 +1232,469 @@ def _reproduce(
     return 1 if failures else 0
 
 
+# ---------------------------------------------------------------------------
+# Snapshot re-emission into the working tree (--reemit)
+# ---------------------------------------------------------------------------
+
+
+def _declared_output_paths(generator: Generator) -> tuple[str, ...]:
+    """The repository-relative paths a generator's write argv declares it owns.
+
+    ``--out`` is the output the producer is told to write; the record path is
+    where the driver installs it.  Both are treated as owned so a re-emission
+    may leave the *previous* generator's records dirty without being refused.
+    """
+    paths: list[str] = []
+    if generator.write is not None:
+        for index, part in enumerate(generator.write):
+            if part == "--out" and index + 1 < len(generator.write):
+                paths.append(generator.write[index + 1])
+            elif part.startswith("--out="):
+                paths.append(part.split("=", 1)[1])
+    if generator.record:
+        paths.append(generator.record)
+    cleaned = [
+        path.rstrip("/")
+        for path in paths
+        if path and not path.startswith("{") and not path.startswith("/")
+    ]
+    return tuple(dict.fromkeys(cleaned))
+
+
+def _output_directory(generator: Generator, root: Path) -> Path:
+    """The directory under ``root`` the producer's files are installed into."""
+    record = root / generator.record
+    if record.is_dir() or not record.suffix:
+        return record
+    return record.parent
+
+
+def _status_paths(porcelain: str) -> list[str]:
+    """The paths ``git status --porcelain`` reports, rename-aware."""
+    paths: list[str] = []
+    for line in porcelain.splitlines():
+        if len(line) <= 3:
+            continue
+        path = line[3:]
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        path = path.strip().strip('"')
+        if path:
+            paths.append(path)
+    return paths
+
+
+def _is_under(path: str, prefix: str) -> bool:
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def _reemit_selection(only: str | None) -> list[str]:
+    """Validate the requested generator order against ``requires``.
+
+    The caller's comma-separated order is the declared execution order.  A
+    selected generator may run only after every selected generator it
+    ``requires`` has already appeared: the downstream producer reads the
+    upstream records, so a reversed pair would bind stale bytes.
+    """
+    if not only:
+        raise SystemExit(
+            "freeze_all: --reemit requires --only with an explicit ordered list "
+            "of generator ids (for example --only A19,A20,A21,A16,A11)"
+        )
+    requested = [item.strip() for item in only.split(",") if item.strip()]
+    if not requested:
+        raise SystemExit("freeze_all: --reemit: --only names no generator")
+    if len(set(requested)) != len(requested):
+        raise SystemExit("freeze_all: --reemit: --only names a generator twice")
+    by_id = {generator.id: generator for generator in GENERATORS}
+    unknown = [item for item in requested if item not in by_id]
+    if unknown:
+        raise SystemExit(
+            "freeze_all: --reemit: unknown generator(s): " + ", ".join(unknown)
+        )
+    seen: set[str] = set()
+    for generator_id in requested:
+        generator = by_id[generator_id]
+        late = [
+            dependency
+            for dependency in generator.requires
+            if dependency in requested and dependency not in seen
+        ]
+        if late:
+            raise SystemExit(
+                f"freeze_all: --reemit: out-of-order invocation: {generator_id} "
+                f"requires {', '.join(late)} to be re-emitted before it in this "
+                f"invocation; got {' -> '.join(requested)}"
+            )
+        seen.add(generator_id)
+    return requested
+
+
+def _reemit_preconditions(
+    selected: list[str], commit: str, repo: Path
+) -> None:
+    """Refuse a re-emission that cannot be sound, before creating a snapshot."""
+    by_id = {generator.id: generator for generator in GENERATORS}
+    unusable: list[str] = []
+    missing: list[str] = []
+    for generator_id in selected:
+        generator = by_id[generator_id]
+        if generator.classification == DECISION:
+            unusable.append(f"{generator_id} (DECISION {generator.decision})")
+            continue
+        if generator.write is None:
+            unusable.append(f"{generator_id} (no write command)")
+            continue
+        if not any(
+            part == "--source-commit" or part.startswith("--source-commit=")
+            for part in generator.write
+        ):
+            unusable.append(
+                f"{generator_id} (producer does not take --source-commit)"
+            )
+            continue
+        script = _producer_script(generator.write)
+        if script is None:
+            unusable.append(f"{generator_id} (no repository-relative .py producer)")
+            continue
+        if not _object_exists(commit, script, repo):
+            missing.append(f"{generator_id} ({script} absent at {commit[:9]})")
+    if unusable:
+        raise SystemExit(
+            "freeze_all: --reemit: cannot re-emit these generators: "
+            + "; ".join(unusable)
+        )
+    if missing:
+        raise SystemExit(
+            "freeze_all: --reemit: producer absent at the identity: "
+            + "; ".join(missing)
+        )
+
+
+def _reemit_argv(
+    generator: Generator, commit: str, snapshot: Path, out_dir: Path, repo: Path
+) -> list[str]:
+    """Render the producer against the snapshot with an explicit identity."""
+    argv = reproduction_argv(generator, commit, snapshot, out_dir)
+    if "--source-commit" in argv:
+        value = argv[argv.index("--source-commit") + 1]
+    else:
+        value = next(
+            part.split("=", 1)[1]
+            for part in argv
+            if part.startswith("--source-commit=")
+        )
+    resolved, _ = _resolve_identity(value, repo)
+    if resolved != commit:
+        raise SystemExit(
+            f"freeze_all: {generator.id}: rendered --source-commit {value} does "
+            f"not resolve to the snapshot identity {commit}"
+        )
+    return argv
+
+
+def _overlay_outputs(
+    snapshot: Path, generator: Generator, produced: dict[str, bytes]
+) -> None:
+    """Install one generator's deterministic bytes into the snapshot tree.
+
+    The snapshot stays at ``identity`` (its ``HEAD`` is unchanged); its tree is
+    identity plus the declared output of the generators already re-emitted in
+    this invocation.  That is the only difference from the identity the
+    producer checks -- the declared output set -- so a later producer reads the
+    bytes it is supposed to consume.  The written files are read-only again
+    before the next producer runs.
+    """
+    target = _output_directory(generator, snapshot)
+    target.mkdir(parents=True, exist_ok=True)
+    chain: list[Path] = []
+    current = target
+    while True:
+        chain.append(current)
+        if current == snapshot or current.parent == current:
+            break
+        current = current.parent
+    for path in chain:
+        path.chmod(path.stat().st_mode | stat.S_IWUSR)
+    for name, data in sorted(produced.items()):
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            destination.chmod(destination.stat().st_mode | stat.S_IWUSR)
+        destination.write_bytes(data)
+    remove_write = ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)
+    for path in sorted(target.rglob("*"), key=lambda item: len(item.parts),
+                       reverse=True):
+        if not path.is_symlink():
+            path.chmod(path.stat().st_mode & remove_write)
+    for path in chain:
+        path.chmod(path.stat().st_mode & remove_write)
+
+
+def _install_outputs(
+    generator: Generator, produced: dict[str, bytes], repo: Path
+) -> dict[str, str]:
+    """Install deterministic bytes into the working tree; report per file."""
+    target = _output_directory(generator, repo)
+    target.mkdir(parents=True, exist_ok=True)
+    statuses: dict[str, str] = {}
+    for name, data in sorted(produced.items()):
+        destination = target / name
+        if not destination.exists():
+            statuses[name] = "added"
+        elif destination.is_file() and destination.read_bytes() == data:
+            statuses[name] = "unchanged"
+            continue
+        else:
+            statuses[name] = "changed"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(data)
+    return statuses
+
+
+@dataclass
+class ReemitRow:
+    """One generator's re-emission outcome.
+
+    ``status`` is ``INSTALLED``, ``NONDETERMINISTIC``, ``FAILED`` or
+    ``REFUSED``.  Only ``INSTALLED`` has written output.
+    """
+
+    generator: str
+    identity: str
+    status: str = "REFUSED"
+    runs: list[int] = field(default_factory=list)
+    deterministic: bool | None = None
+    differences: list[str] = field(default_factory=list)
+    files: dict[str, str] = field(default_factory=dict)
+    blocker: str = ""
+    produced: dict[str, bytes] = field(default_factory=dict, repr=False)
+
+
+def reemit_generator(
+    generator: Generator,
+    commit: str,
+    *,
+    snapshot: Path,
+    staging_base: Path,
+    repo: Path,
+    timeout: int,
+) -> ReemitRow:
+    """Run one producer twice inside ``snapshot``; install only if stable."""
+    row = ReemitRow(generator.id, commit)
+    script = _producer_script(generator.write)
+    if script is None or not _object_exists(commit, script, repo):
+        row.blocker = f"producer {script} is absent at {commit[:9]}"
+        return row
+    run_dirs = [staging_base / generator.id / f"run{index}" for index in (1, 2)]
+    trees: list[dict[str, bytes]] = []
+    for index, out_dir in enumerate(run_dirs):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        argv = _reemit_argv(generator, commit, snapshot, out_dir, repo)
+        print(
+            f"freeze_all: reemit {generator.id} run{index + 1}: " + " ".join(argv),
+            flush=True,
+        )
+        code, output = _run_in_snapshot(argv, snapshot, timeout)
+        row.runs.append(code)
+        if code != 0:
+            row.status = "FAILED"
+            row.blocker = f"run{index + 1} exited {code}: {output}"
+            return row
+        trees.append(_tree_bytes(out_dir))
+    if not trees[0]:
+        row.status = "FAILED"
+        row.blocker = "producer wrote no files"
+        return row
+    equal, differences = compare_trees(trees[0], trees[1])
+    row.deterministic = equal
+    row.differences = differences
+    if not equal:
+        row.status = "NONDETERMINISTIC"
+        return row
+    row.produced = trees[0]
+    row.files = _install_outputs(generator, row.produced, repo)
+    row.status = "INSTALLED"
+    return row
+
+
+def _print_reemit(row: ReemitRow) -> None:
+    print(
+        f"  {row.generator:<7} identity={row.identity[:9]:<10} {row.status}"
+        + (f" runs={row.runs}" if row.runs else "")
+        + (f" deterministic={row.deterministic}"
+           if row.deterministic is not None else "")
+    )
+    for name, status in sorted(row.files.items()):
+        print(f"      {status:<9} {name}")
+    for difference in row.differences[:10]:
+        print(f"      {difference}")
+    if len(row.differences) > 10:
+        print(f"      ... {len(row.differences) - 10} more difference(s)")
+    if row.blocker:
+        print(f"      blocker: {row.blocker}")
+
+
+def _reemit(
+    selected: list[str],
+    commit: str,
+    *,
+    repo: Path,
+    snapshot_base: Path,
+    timeout: int,
+) -> int:
+    """Re-emit every selected generator from one snapshot of ``commit``."""
+    by_id = {generator.id: generator for generator in GENERATORS}
+    staging = Path(tempfile.mkdtemp(prefix="openssl-rs-reemit-"))
+    snapshot: Path | None = None
+    rows: list[ReemitRow] = []
+    try:
+        snapshot = snapshot_create(commit, snapshot_base, f"reemit-{commit[:9]}", repo)
+        print(f"freeze_all: reemit snapshot {snapshot} at {commit}")
+        for generator_id in selected:
+            generator = by_id[generator_id]
+            row = reemit_generator(
+                generator,
+                commit,
+                snapshot=snapshot,
+                staging_base=staging,
+                repo=repo,
+                timeout=timeout,
+            )
+            rows.append(row)
+            if row.status != "INSTALLED":
+                break
+            _overlay_outputs(snapshot, generator, row.produced)
+        completed = {row.generator for row in rows if row.status == "INSTALLED"}
+        for generator_id in selected:
+            if generator_id not in completed and all(
+                row.generator != generator_id for row in rows
+            ):
+                rows.append(
+                    ReemitRow(
+                        generator_id,
+                        commit,
+                        "REFUSED",
+                        blocker="not run: an earlier generator in this invocation "
+                        "did not install",
+                    )
+                )
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        if snapshot is not None:
+            snapshot_remove(snapshot, repo)
+            if snapshot.exists():
+                raise SystemExit(
+                    f"freeze_all: reemit: snapshot {snapshot} survived removal"
+                )
+
+    print("freeze_all: re-emission matrix (snapshots are read-only worktrees):")
+    for row in rows:
+        _print_reemit(row)
+
+    if any(row.status in ("FAILED", "NONDETERMINISTIC") for row in rows):
+        return 1
+    if any(row.status == "REFUSED" for row in rows):
+        return 2
+    return 0
+
+
+def _reemit_main(arguments: argparse.Namespace) -> int:
+    """Entry point for ``--reemit``; returns the documented exit status."""
+    if arguments.identity is None:
+        print("freeze_all: --reemit requires --identity <commit>", file=sys.stderr)
+        return 2
+    repo = Path(arguments.repo).resolve() if arguments.repo else REPO_ROOT
+    try:
+        selected = _reemit_selection(arguments.only)
+    except SystemExit as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    commit, reason = _resolve_identity(arguments.identity, repo)
+    if commit is None:
+        print(f"freeze_all: --reemit: {reason}", file=sys.stderr)
+        return 2
+    ancestor = _git_in(repo, "merge-base", "--is-ancestor", commit, "HEAD")
+    if ancestor.returncode != 0:
+        detail = "not an ancestor of HEAD" if ancestor.returncode == 1 else (
+            ancestor.stderr.strip() or f"git merge-base exited {ancestor.returncode}"
+        )
+        print(
+            f"freeze_all: --reemit: identity {commit[:9]} is {detail}; the snapshot "
+            f"must be on the line the working tree descends from",
+            file=sys.stderr,
+        )
+        return 2
+
+    by_id = {generator.id: generator for generator in GENERATORS}
+    allowed = tuple(
+        dict.fromkeys(
+            path
+            for generator_id in selected
+            for path in _declared_output_paths(by_id[generator_id])
+        )
+    )
+    status = _git_in(repo, "status", "--porcelain")
+    if status.returncode != 0:
+        print(
+            "freeze_all: --reemit: git status failed: "
+            + (status.stderr or status.stdout).strip(),
+            file=sys.stderr,
+        )
+        return 2
+    dirty = [
+        path
+        for path in _status_paths(status.stdout)
+        if not any(_is_under(path, prefix) for prefix in allowed)
+    ]
+    if dirty:
+        print(
+            "freeze_all: --reemit: REFUSED: the tracked working tree is dirty "
+            "outside the generators' declared output paths:",
+            file=sys.stderr,
+        )
+        for path in dirty:
+            print(f"  dirty: {path}", file=sys.stderr)
+        print(
+            "freeze_all: --reemit: allowed output paths: "
+            + (", ".join(allowed) if allowed else "<none>"),
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        _reemit_preconditions(selected, commit, repo)
+    except SystemExit as error:
+        print(str(error), file=sys.stderr)
+        return 2
+
+    if arguments.dry_run:
+        print(
+            f"freeze_all: --reemit dry-run: identity {commit} is an ancestor of "
+            f"HEAD; the tracked tree is clean outside {', '.join(allowed)}"
+        )
+        for generator_id in selected:
+            print(f"  reemit {generator_id}: " + " ".join(by_id[generator_id].write or ()))
+        return 0
+
+    snapshot_base = (
+        Path(arguments.snapshot_base)
+        if arguments.snapshot_base is not None
+        else Path(tempfile.mkdtemp(prefix="openssl-rs-reemit-snap-"))
+    )
+    try:
+        return _reemit(
+            selected,
+            commit,
+            repo=repo,
+            snapshot_base=snapshot_base,
+            timeout=arguments.timeout,
+        )
+    except SystemExit as error:
+        print(str(error), file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--commit", default=None, help="the identity every record is bound to")
@@ -1206,6 +1708,26 @@ def main(argv: list[str] | None = None) -> int:
             "identity, twice into separate output directories; never writes the "
             "working tree"
         ),
+    )
+    parser.add_argument(
+        "--reemit",
+        action="store_true",
+        help=(
+            "re-emit selected generators from a read-only snapshot of --identity "
+            "into the working tree, twice into separate output directories, and "
+            "install only deterministic output; refuses an unverified identity or "
+            "a tracked tree dirty outside the declared output paths"
+        ),
+    )
+    parser.add_argument(
+        "--identity",
+        default=None,
+        help="the commit --reemit executes from (must resolve and be an ancestor of HEAD)",
+    )
+    parser.add_argument(
+        "--repo",
+        default=None,
+        help="repository --reemit reads and installs into (default: this repository)",
     )
     parser.add_argument(
         "--snapshot-base",
@@ -1249,6 +1771,22 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     _check_order()
+
+    if arguments.reemit:
+        if arguments.reproduce:
+            print("freeze_all: --reemit and --reproduce are mutually exclusive",
+                  file=sys.stderr)
+            return 2
+        if arguments.commit is not None:
+            print("freeze_all: --reemit takes its identity from --identity, not --commit",
+                  file=sys.stderr)
+            return 2
+        return _reemit_main(arguments)
+
+    if arguments.identity is not None or arguments.repo is not None:
+        print("freeze_all: --identity/--repo are only valid with --reemit",
+              file=sys.stderr)
+        return 2
 
     if arguments.reproduce:
         rows = _pin_rows()

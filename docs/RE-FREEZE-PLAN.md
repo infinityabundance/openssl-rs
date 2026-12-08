@@ -588,6 +588,56 @@ commit so the disagreement is visible without running anything. `--allow-rebase`
 is the explicit opt-in: a write pass first records the rebase as a change of
 identity for review, and never proceeds silently.
 
+## Snapshot re-emission driver mode, 2026-12-08 (`--reemit`)
+
+The canonical write path for a converted generator is now
+`freeze_all.py --reemit`, not a bare producer invocation. It supersedes the
+manual `--out <scratch>` + copy sequence for A19, A20, A21, A16 and A11: a
+producer started in the working tree hashes the working tree, whatever
+`--source-commit` says.
+
+For each selected generator, in dependency order, the driver:
+
+1. resolves `--identity` to a commit and requires it to be an ancestor of HEAD;
+2. refuses a tracked working tree dirty outside the selected generators'
+   declared output paths (`--out` and the record), naming every dirty path;
+3. materialises a detached, read-only `git worktree` at the identity and runs
+   the snapshot's own producer with `cwd=<snapshot>`, `--source-commit
+   <identity>` and a writable `--out` outside the snapshot, twice;
+4. byte-compares the two runs; a difference installs nothing and reports
+   `NONDETERMINISTIC`;
+5. installs only deterministic output into `evidence/<g>/` (`added`/`changed`/
+   `unchanged`) and removes the worktree in a `finally`.
+
+The `--only` order must be topological over `requires`; a generator may run only
+after every selected generator it consumes has been re-emitted in the same
+invocation. Each installed output is overlaid into the snapshot (`HEAD` stays
+the identity), so a later producer reads the bytes it is meant to consume.
+
+### Exact ordered re-emission (next)
+
+`S` must be the commit that carries the converted producers and this driver.
+A16 and A11 read the candidate commit's blobs, so the upstream re-emission must
+be committed as `S1` before they run; A21 must run immediately after A20,
+because its identity is A20's decision candidate.
+
+```sh
+# phase 1 — one invocation, one snapshot identity
+git worktree list            # no reemit- worktree may remain
+python3 forensics/tools/freeze_all.py --reemit --identity "$S" \
+    --only A19,A20,A21
+# commit phase 1 as S1 (the orchestrator's step), then
+python3 forensics/tools/freeze_all.py --reemit --identity "$S1" \
+    --only A16,A11
+```
+
+The B8 demonstration at `c6de127b3` is recorded in
+`forensics/REEMIT-DRIVER-RECEIPT.md`: `--only B8` installed only
+`ENFORCEMENT.json`, `PENDING.json` and `SCHEMA.json` (`baseCommit`
+`4c5bc67fa → c6de127b3`); `CONTROLS.json` was unchanged and the worktree was
+removed. The Phase-1 bare invocations in steps 4, 5 and 7 above are superseded
+by this mode.
+
 ## Currency classification, 2026-12-06
 
 **Identity:** `f8653346f08a7938bfa1cd9a0a2de970f8e41769` (`staging`), clean

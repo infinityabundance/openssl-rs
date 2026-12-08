@@ -17,7 +17,7 @@ Controls covered:
 * one generator's mismatch does not mask another's in either the report or the
   refusal;
 * the real registry declares an ``observed_at`` for every pinned generator and
-  none for the seven no-pin generators, and the two agree;
+  none for the eight no-pin generators, and the two agree;
 * ``--dry-run`` prints the effective identity and pin agreement and writes
   nothing (``git status --porcelain`` unchanged, marker absent).
 
@@ -225,7 +225,11 @@ class RealRegistry(unittest.TestCase):
     """The registry must declare each pinned identity explicitly."""
 
     #: The generators the pre-flight reports without a pin (and so withholds).
-    NO_PIN = {"UNSAFE", "TRACE", "A5", "A22", "A26", "CBOM", "RENDER"}
+    #: A21 is here because its records carry no identity of their own: its
+    #: summary is about A20's decision, whose ``candidate.commit`` is the
+    #: identity.  It can therefore be re-emitted only with an explicit
+    #: ``--reemit --identity``, never from a pinned write pass.
+    NO_PIN = {"UNSAFE", "TRACE", "A5", "A21", "A22", "A26", "CBOM", "RENDER"}
 
     def test_every_pinned_generator_declares_its_own_identity(self) -> None:
         declared: dict[str, str] = {}
@@ -260,7 +264,7 @@ class RealRegistry(unittest.TestCase):
             {
                 "match": 5,
                 "PRE_WORK_MARKER": 5,
-                "WITHHELD": 7,
+                "WITHHELD": 8,
                 "SKIP-DECISION": 2,
             },
         )

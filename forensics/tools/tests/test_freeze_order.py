@@ -66,6 +66,7 @@ PRODUCED: dict[str, tuple[str, ...]] = {
     "B2": ("evidence/b2/*.json",),
     "A19": ("evidence/a19/*.json",),
     "A20": ("evidence/a20/*.json",),
+    "A21": ("evidence/a21/*.json",),
     "B4": ("evidence/b4/*.json",),
     "A22": ("evidence/a22/*.json",),
     "A26": ("evidence/a26/*.json",),
