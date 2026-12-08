@@ -179,7 +179,8 @@ attempt skipped step 3 and the `static gates` job's
 that a gate is not a procedure.
 
 Step 0 is `python3 forensics/tools/release_gate.py --candidate "$(git rev-parse
-HEAD)" --require-clean --package <etp6-unpacked>` in the court venue. A refusal
+HEAD)" --require-clean --require-docs-inputs --package <etp6-unpacked>` in the
+court venue. A refusal
 stops the sequence; the output is retained. The later steps make the candidate
 green on its own account; they do not substitute for the gate.
 
@@ -267,7 +268,10 @@ A release candidate passes only when all eleven items pass:
    default run exits 0 for it so a clean checkout can run the portable gates, and
    release qualification must run `python3 forensics/tools/docs_consistency.py
    --require-inputs`, which fails closed on any `UNAVAILABLE`. A present-but-wrong
-   input remains a `FAIL` in both modes.
+   input remains a `FAIL` in both modes. The admission gate takes that mode by
+   `--require-docs-inputs` (and only then appends `--require-inputs`); without it
+   the gate's own item 6 is the portable default, which reports but tolerates
+   `UNAVAILABLE`.
 7. **role authorisation** — the `release` action is `AUTHORISED` under
    `forensics/tools/authorisation.py` over its role record and action policy; a
    refused or not-run decision is `RG_AUTHORISATION_REFUSED`.
@@ -295,7 +299,7 @@ A release candidate passes only when all eleven items pass:
 
 ```bash
 python3 forensics/tools/release_gate.py \
-  --candidate "$(git rev-parse HEAD)" --require-clean \
+  --candidate "$(git rev-parse HEAD)" --require-clean --require-docs-inputs \
   --package /tmp/etp6-unpacked --json > release-gate.json
 ```
 
@@ -365,6 +369,15 @@ workflow that (a) runs `release_gate.py` in the qualified court image, (b)
 requires the ETP-6 package as an uploaded artefact, and (c) protects the release
 tag on the gate's check. That is CI/infrastructure work with its own
 justification, and it is recorded here rather than implied to exist.
+
+Because no release workflow exists, the strict documentation command is the one
+the operator runs: the Step 0 invocation above carries `--require-docs-inputs`,
+which makes item 6 fail closed on an `UNAVAILABLE` input. When the tag-triggered
+workflow is created it must pass the same flag. Strict mode must **not** be added
+to `qualification.yml`'s `static` job: that job stands the authority source tree
+down before its static steps, so `generated-obj-table` is `UNAVAILABLE` there by
+design and the strict flag would refuse on an intentional absence rather than a
+defect.
 
 ## 8a. Constant-time artefact gate (`ct_release_gate.py`)
 

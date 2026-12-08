@@ -37,7 +37,10 @@ one refused item refuses the release.
                           package's recorded `candidate.commit`/`candidate.tree`
                           equal the candidate the gate resolved (or an explicit
                           `--package-supersedes` identity the gate records);
-  6. documentation        `forensics/tools/docs_consistency.py` holds.
+  6. documentation        `forensics/tools/docs_consistency.py` holds. Under
+                          `--require-docs-inputs` (the release-admission mode) an
+                          absent required build input is a refusal, not an
+                          `UNAVAILABLE` note that the default run tolerates.
   7. role authorisation   the `release` action is `AUTHORISED` under
                           `forensics/tools/authorisation.py`, its role record and
                           its action policy; a refused or not-run release
@@ -790,18 +793,43 @@ def check_package(
 # ---------------------------------------------------------------------------
 # 6. Documentation consistency
 # ---------------------------------------------------------------------------
-def check_docs(root: Path, timeout: int = 600, command: list[str] | None = None) -> Results:
+def check_docs(
+    root: Path,
+    timeout: int = 600,
+    command: list[str] | None = None,
+    require_inputs: bool = False,
+) -> Results:
+    """Run ``docs_consistency.py`` and map its exit to one refusal row.
+
+    ``require_inputs`` is release admission: it appends ``--require-inputs`` so
+    an absent required build input fails closed instead of being reported and
+    tolerated.  The default (``False``) is the portable mode a clean checkout
+    uses, and is unchanged; the self-test's shims accept an extra argument.
+    """
     if command is None:
         if not DOCS_TOOL.is_file():
             return Results([_missing_tool("RG_DOCS_TOOL_MISSING", DOCS_TOOL)], [])
         command = [PYTHON, str(DOCS_TOOL)]
+    if require_inputs:
+        command = [*command, "--require-inputs"]
     run = _run(command, root, timeout)
     if run.returncode == 0:
         recorded = [line for line in run.stdout.splitlines() if line.strip()][-1:]
         return Results([], recorded)
     problems = [line.strip() for line in run.stdout.splitlines() if "STALE:" in line]
     if not problems:
-        problems = _bounded((run.stderr or run.stdout).splitlines())
+        diagnostic = (run.stderr or run.stdout).splitlines()
+        if require_inputs:
+            # Admission fails closed on an absent required input. Name that
+            # cause, not the checker's leading informational notes, which the
+            # bounded view would otherwise report instead.
+            unavailable = [
+                line.strip() for line in diagnostic
+                if "UNAVAILABLE" in line or "--require-inputs" in line
+            ]
+            if unavailable:
+                diagnostic = unavailable
+        problems = _bounded(diagnostic)
     if not problems:
         problems = [f"documentation checker exited {run.returncode} with no diagnostic"]
     return Results([Refusal("RG_DOCS", "docs/", p) for p in problems], [])
@@ -1523,7 +1551,9 @@ def evaluate(args: argparse.Namespace) -> Results:
     refusals.extend(result.refusals)
     recorded.extend(result.recorded)
 
-    result = check_docs(root)
+    result = check_docs(
+        root, require_inputs=getattr(args, "require_docs_inputs", False)
+    )
     refusals.extend(result.refusals)
     recorded.extend(result.recorded)
 
@@ -2235,6 +2265,9 @@ def main(argv: list[str]) -> int:
                              "(default evidence/performance-frontier/campaigns/PFP-34/coverage.json)")
     parser.add_argument("--branch-audit-dso-sha256", default=None,
                         help="optional claimed DSO sha256 the record must match")
+    parser.add_argument("--require-docs-inputs", action="store_true",
+                        help="admission mode: docs_consistency.py --require-inputs, so an "
+                             "absent required build input refuses instead of UNAVAILABLE")
     parser.add_argument("--json", action="store_true", help="emit one machine-readable decision")
     parser.add_argument("--self-test", action="store_true",
                         help="prove the gate refuses each named failure class")
