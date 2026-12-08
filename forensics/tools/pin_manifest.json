@@ -142,15 +142,15 @@
     },
     {
       "generator": "A16",
-      "declared": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
-      "full": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+      "declared": "f06188280cc482f86570f7ed35df22338e122357",
+      "full": "f06188280cc482f86570f7ed35df22338e122357",
       "producer": "evidence/a16/build_evidence.py",
       "record": "evidence/a16",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S with 1285 members (1282 -> 1285, 3 added, 19 changed), every member digest read from S's committed blobs (1285/1285 match)",
-      "reproduction": "re-emitted deterministically at 5a62e28ee (driver runs [0, 0]) in forensics/PHASE2-REEMISSION-5A62E28EE.md; A16 binds member digests to S's blobs, so the 3 B8 members re-emitted in the same uncommitted pass differ from the working tree and must be closed by re-emitting A16 at the commit carrying B8"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = f06188280 after the B8 re-emission was committed, with 1285 members, every member digest read from S's committed blobs (1285/1285 match, 0 missing) and 1285/1285 against the working tree",
+      "reproduction": "re-emitted deterministically at f06188280 (driver runs [0, 0], byte-identical to the written records) in forensics/PHASE2-REEMISSION-F06188280.md; the three B8 members previously frozen from the same-pass pre-re-emission blobs now match both S's blobs and the working tree"
     },
     {
       "generator": "A11",

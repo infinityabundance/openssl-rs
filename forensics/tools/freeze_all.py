@@ -409,15 +409,16 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4", "A22",
                   "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
-        # Re-emitted deterministically at 5a62e28ee after the phase-1 A19->A20->A21
-        # records; the producer takes the identity as --source-commit/
-        # --freeze-population and the record's sourceIdentity.baseCommit carries
-        # the full SHA.  A16 binds every member digest to the declared commit's
-        # blobs (never the working tree), so a same-pass uncommitted upstream
-        # re-emission (e.g. B8) is not absorbed -- see
-        # forensics/PHASE2-REEMISSION-5A62E28EE.md.
-        observed_at="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
-        declared_pin="5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+        # Re-emitted deterministically at f06188280 after the B8 re-emission was
+        # committed, so every member digest is read from that commit's blobs
+        # (1285/1285) and now agrees with the working tree.  The producer takes
+        # the identity as --source-commit/--freeze-population and the record's
+        # sourceIdentity.baseCommit carries the full SHA.  A16 binds member
+        # digests to the declared commit's blobs (never the working tree); the
+        # earlier same-pass collapse is closed by
+        # forensics/PHASE2-REEMISSION-F06188280.md.
+        observed_at="f06188280cc482f86570f7ed35df22338e122357",
+        declared_pin="f06188280cc482f86570f7ed35df22338e122357",
     ),
     _g(
         "A11",
