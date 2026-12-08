@@ -12,7 +12,7 @@
     ],
     "excludedReason": "the records this item emits are excluded so the scan cannot depend on its own bytes",
     "files": 1288,
-    "frozenAtCandidate": "e37a68db3f61a6d85c7840873d612a9cbd3db89e",
+    "frozenAtCandidate": "cdc20ef2540b0ddf5f2cfac3010a3b0b83feba2c",
     "glob": "evidence/*.json",
     "globSemantics": "tracked files matched with fnmatch.fnmatchcase; '*' matches across '/'",
     "growthPolicy": "a later verification re-hashes every member and reports a glob match that is not a member as NEW_SINCE_RECORD, counted separately; growth never changes this count, and a removed or changed member is refused with PH_REFUSED_POPULATION_DRIFT",
@@ -16588,7 +16588,7 @@
   ],
   "schema": "openssl-rs/a11/scan/2",
   "sourceIdentity": {
-    "baseCommit": "e37a68db3f61a6d85c7840873d612a9cbd3db89e",
+    "baseCommit": "cdc20ef2540b0ddf5f2cfac3010a3b0b83feba2c",
     "tool": {
       "bytes": 54477,
       "path": "forensics/tools/harden.py",
