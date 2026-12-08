@@ -109,6 +109,21 @@ EXEMPT_EDGES: dict[tuple[str, str], str] = {
         "evidence/a16/INVENTORY.json",
     ): "A19 EVENTS records old/new bound digests of A16 INVENTORY versions at "
        "pinned commits; the values are literals, not read at regeneration",
+    (
+        "evidence/a21/SUMMARY.json",
+        "evidence/a20/DECISION.json",
+    ): "A21's summary carries A20's decision as a content digest "
+       "(decisionDigest = sha256 of DECISION.json). The field is a digest "
+       "reference into A20's bytes, not a second producer-ordering constraint: "
+       "the order it reflects is declared by 'A21 requires A20' and asserted by "
+       "test_a21_digest_reference_is_ordered_by_the_registry, so the "
+       "unclassified field is exempted rather than treated as an ordering edge",
+    (
+        "evidence/a21/RECONSTRUCTION.json",
+        "evidence/a20/DECISION.json",
+    ): "A21's reconstruction records the same decisionDigest reference to A20's "
+       "decision; the order (A20 before A21) is declared by 'A21 requires A20' "
+       "and asserted by test_a21_digest_reference_is_ordered_by_the_registry",
 }
 
 
@@ -255,6 +270,17 @@ class RealRegistry(unittest.TestCase):
                 EXEMPT_EDGES,
                 f"unclassified cross-generator edge needs an explicit exemption: {edge}",
             )
+
+    def test_a21_digest_reference_is_ordered_by_the_registry(self) -> None:
+        # The A21 records reference A20's decision by content digest. That edge
+        # is exempted from the generic classifier walk only because the field
+        # (``decisionDigest``) has no classification rule; the order it implies
+        # is real, so it is asserted here rather than assumed: A21 describes
+        # A20's decision and must therefore run after A20.
+        order = [generator.id for generator in fa.GENERATORS]
+        self.assertLess(order.index("A20"), order.index("A21"))
+        a21 = next(generator for generator in fa.GENERATORS if generator.id == "A21")
+        self.assertIn("A20", a21.requires)
 
 
 class SyntheticControl(unittest.TestCase):

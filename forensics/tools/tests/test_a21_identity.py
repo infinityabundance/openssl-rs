@@ -53,6 +53,23 @@ def decision_candidate() -> str:
     return json.loads(DECISION.read_text(encoding="utf-8"))["candidate"]["commit"]
 
 
+def _resolve(rev: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(REPO), "rev-parse", "--verify", f"{rev}^{{commit}}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+#: A real commit that is *not* the A20 decision candidate.  The re-emission
+#: writes the decision *at* HEAD, so ``HEAD`` is not a stable "other" identity:
+#: on the re-emission commit it equals the candidate and a mismatch control
+#: built from it would silently become a match.  The candidate's parent is a
+#: resolvable, distinct commit regardless of where HEAD has since moved.
+OTHER_COMMIT = _resolve(f"{decision_candidate()}^")
+
+
 class DeclaredIdentity(unittest.TestCase):
     def test_the_identity_is_read_from_the_committed_decision(self) -> None:
         builder = load_builder()
@@ -97,9 +114,9 @@ class IdentityGate(unittest.TestCase):
     def test_a_different_identity_is_refused(self) -> None:
         builder = load_builder()
         decision = builder.load_json(DECISION)
-        self.assertNotEqual(HEAD, decision_candidate())
+        self.assertNotEqual(OTHER_COMMIT, decision_candidate())
         with self.assertRaises(SystemExit):
-            builder._require_identity(HEAD, decision)
+            builder._require_identity(OTHER_COMMIT, decision)
 
     def test_a_syntactically_valid_non_commit_is_refused(self) -> None:
         builder = load_builder()
@@ -130,7 +147,7 @@ class MainPath(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             target = Path(out) / "a21"
             with self.assertRaises(SystemExit):
-                builder.main(["--out", str(target), "--source-commit", HEAD])
+                builder.main(["--out", str(target), "--source-commit", OTHER_COMMIT])
             self.assertFalse(target.exists() and any(target.iterdir()))
 
     def test_a_non_hex_flag_is_refused(self) -> None:
