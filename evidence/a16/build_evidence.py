@@ -321,6 +321,21 @@ def _policy_without(*keys: str) -> dict[str, Any]:
     return {key: value for key, value in POLICY.items() if key not in keys}
 
 
+def _repo_relative(text: str) -> str:
+    """Rewrite the checkout root out of recorded text.
+
+    The producer is regenerated both from the repository and from a read-only
+    snapshot copied to another path.  A record that embedded ``REPO_ROOT``
+    would then differ between the two locations.  The one path-carrying detail
+    is the ``input-absent`` message from ``sigstore_bundle.validate_paths``,
+    which quotes the path it was given; recording that path relative to the
+    repository keeps the information (which absent input) without the
+    machine-specific prefix.
+    """
+    root = str(REPO_ROOT)
+    return text.replace(root + "/", "").replace(root, ".")
+
+
 def _observed(report: dict[str, Any]) -> dict[str, Any]:
     return {
         "outcome": report["outcome"],
@@ -330,7 +345,7 @@ def _observed(report: dict[str, Any]) -> dict[str, Any]:
                 "check": check["check"],
                 "status": check["status"],
                 "code": check["code"],
-                "detail": check["detail"],
+                "detail": _repo_relative(check["detail"]),
             }
             for check in report["checks"]
         ],
@@ -973,11 +988,22 @@ def build(source_commit: str, population: dict[str, Any] | None = None) -> dict[
         "positive": positive,
         "boundaries": boundaries,
     }
-    return {
+    records = {
         "INVENTORY.json": measured,
         "PROFILE.json": profile,
         "CONTROLS.json": controls_document,
     }
+    # Location independence is a property of the emitted bytes, not a promise
+    # about one call site: a record restored from a snapshot at another path
+    # must be byte-identical.  Refuse to write a record that names this
+    # checkout's absolute root.
+    for name, value in records.items():
+        if str(REPO_ROOT) in _dump(value).decode("utf-8"):
+            raise SystemExit(
+                f"a16: {name} embeds the repository root {str(REPO_ROOT)!r}; a "
+                "record must be reproducible from a snapshot at another path"
+            )
+    return records
 
 
 def _dump(value: Any) -> bytes:

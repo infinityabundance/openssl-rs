@@ -18,6 +18,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -104,6 +105,64 @@ def git_control_repo(root: Path) -> None:
         "commit",
         "-qm",
         "control",
+    )
+
+
+def snapshot_copy(root: Path) -> None:
+    """Materialise a producer tree at ``root``, away from the checkout.
+
+    Git objects are shared with the checkout through alternates, so the
+    producer can read the declared commit's blobs while the files it executes
+    and reads live under a different absolute path.  The index is set to the
+    candidate's tree, so growth discovery sees the same population, and only
+    the files the producer needs are copied into the working tree (the A16 and
+    A11 records that ``git ls-files`` reports as growth).
+    """
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "safe.directory=*",
+            "clone",
+            "-q",
+            "--shared",
+            "--no-checkout",
+            str(REPO),
+            str(root),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "safe.directory=*",
+            "-C",
+            str(root),
+            "read-tree",
+            FULL_COMMIT,
+        ],
+        check=True,
+        capture_output=True,
+    )
+    shutil.copytree(
+        TOOLS,
+        root / "forensics/tools",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__", "tests"),
+    )
+    shutil.copytree(
+        EVIDENCE,
+        root / "evidence/a16",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copytree(
+        REPO / "evidence/a11",
+        root / "evidence/a11",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
     )
 
 
@@ -502,6 +561,59 @@ class DeterminismAndRecords(unittest.TestCase):
                 committed = (EVIDENCE / name).read_bytes()
                 self.assertEqual(left, right, f"two runs differ: {name}")
                 self.assertEqual(left, committed, f"committed differs: {name}")
+
+    def test_the_producer_is_location_independent(self) -> None:
+        """A producer tree at another path emits the same bytes.
+
+        The ``input-absent`` detail used to embed ``REPO_ROOT``, so a record
+        regenerated from a snapshot at another path embedded the snapshot
+        path and differed from a checkout run.  Each copy here executes its
+        own producer from a different absolute path while reading the same
+        declared commit from shared git objects; the emitted bytes must agree
+        and must not contain either copy's root.
+        """
+        names = ("INVENTORY.json", "PROFILE.json", "CONTROLS.json")
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            roots = [Path(first), Path(second)]
+            emitted: list[dict[str, bytes]] = []
+            for root in roots:
+                snapshot_copy(root)
+                out = root / "out"
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(root / "evidence/a16/build_evidence.py"),
+                        "--out",
+                        str(out),
+                        "--source-commit",
+                        FULL_COMMIT,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    cwd=str(root),
+                    env={"PYTHONDONTWRITEBYTECODE": "1"},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                emitted.append({name: (out / name).read_bytes() for name in names})
+            for name in names:
+                self.assertEqual(emitted[0][name], emitted[1][name], name)
+                for root in roots:
+                    self.assertNotIn(
+                        str(root).encode(), emitted[0][name], f"{name}: {root}"
+                    )
+                    self.assertNotIn(
+                        str(root.resolve()).encode(),
+                        emitted[0][name],
+                        f"{name}: {root}",
+                    )
+            controls = json.loads(emitted[0]["CONTROLS.json"])
+            absent = next(
+                control for control in controls["controls"] if control["id"] == "input-absent"
+            )
+            detail = absent["observed"]["checks"][0]["detail"]
+            self.assertIn("control-only/absent.sigstore.json", detail)
+            self.assertEqual(absent["bundlePath"], "control-only/absent.sigstore.json")
+            self.assertEqual(absent["artefactPath"], "control-only/absent.artefact")
 
     def test_every_record_parses_and_is_bound(self) -> None:
         schemas = {
