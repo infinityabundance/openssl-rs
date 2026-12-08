@@ -54,9 +54,11 @@ case).  The default is unchanged, so the ``--check`` gate keeps its meaning; the
 Freshness query (read-only)
 ---------------------------
 ``--freshness`` answers a different question: *is this observation current at
-HEAD?*  It consumes ``forensics/tools/record_identity.py`` and classifies each
-record as ``CURRENT`` (observed at HEAD and recorded inputs match), ``DRIFTED``
-(observed at an older ancestor commit; the changed inputs are reported),
+the candidate?*  It consumes ``forensics/tools/record_identity.py`` and
+classifies each record as ``CURRENT`` (observed at the newest commit at or
+before HEAD that changed a build-relevant input -- the frozen source candidate
+``S`` of AGENTS.md section 22 -- with recorded inputs matching), ``DRIFTED``
+(observed at any other ancestor commit; the changed inputs are reported),
 ``OBSERVED_ON_OTHER_LINEAGE`` (observed at a real commit that is not an ancestor
 of HEAD, with every resolvable input matching there: a valid observation of
 another candidate, not an inconsistency), ``NO_OBSERVATION`` (no
@@ -145,6 +147,25 @@ FRESHNESS_CLASSES: tuple[str, ...] = (
     "OBSERVED_ON_OTHER_LINEAGE",
     "NO_OBSERVATION",
     "INCONSISTENT",
+)
+
+# Build-relevant inputs defining the frozen source candidate ``S``.
+#
+# AGENTS.md section 22 (candidate freeze) defines ``S`` as "the commit
+# containing every build-relevant input: src/, Cargo.toml, Cargo.lock, build.rs,
+# the build scripts, the verification tools, the recipes and the test
+# definitions".  A commit after ``S`` that touches only evidence is the evidence
+# commit ``E`` and must not change the candidate.  This set is deliberately
+# explicit and minimal: the newest commit at or before HEAD touching any of
+# these pathspecs is ``candidate(HEAD)``.  ``build.rs`` is matched at any depth;
+# an evidence producer is build-relevant because it derives the evidence.
+BUILD_RELEVANT_PATHS: tuple[str, ...] = (
+    "src",
+    "Cargo.toml",
+    "Cargo.lock",
+    "build.rs",
+    ":(glob)**/build.rs",
+    ":(glob)evidence/*/build_evidence.py",
 )
 
 # Identity fields that can name the commit a record describes.  The order is the
@@ -283,6 +304,7 @@ class Repo:
     def __init__(self, root: str) -> None:
         self.root = root
         self._tree_paths: dict[str, set[str]] = {}
+        self._candidate_cache: dict[str, str | None] = {}
         self._head = self.rev_parse("HEAD")
         if self._head is None:
             raise ToolError("HEAD does not resolve; this is not a usable git checkout")
@@ -345,6 +367,30 @@ class Repo:
             "git merge-base --is-ancestor failed: "
             + proc.stderr.decode("utf-8", "replace").strip()
         )
+
+    def candidate(self, rev: str) -> str | None:
+        """Newest commit at or before ``rev`` that changed a build-relevant input.
+
+        This is the frozen source candidate ``S`` (AGENTS.md section 22).  An
+        evidence-only commit after ``S`` is the evidence commit ``E`` and does
+        not move it.  Returns ``None`` when no commit at or before ``rev``
+        touched a path in ``BUILD_RELEVANT_PATHS``; the caller must not treat
+        that absence as a current candidate.  Cached per run.
+        """
+        if rev not in self._candidate_cache:
+            proc = subprocess.run(
+                ["git", "log", "-1", "--format=%H", rev, "--", *BUILD_RELEVANT_PATHS],
+                cwd=self.root,
+                capture_output=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                raise ToolError(
+                    "git log for the candidate failed: "
+                    + proc.stderr.decode("utf-8", "replace").strip()
+                )
+            self._candidate_cache[rev] = proc.stdout.decode().strip() or None
+        return self._candidate_cache[rev]
 
     def is_clean(self) -> bool:
         # Untracked files (e.g. the tool itself) are not a working-tree change to
@@ -834,14 +880,18 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
     Classes (exactly one per record):
 
     ``CURRENT``
-        ``observed_at`` resolves to ``HEAD`` and every recorded input digest
-        matches the content at ``HEAD``.  A record that records no checkable
+        ``observed_at`` is the newest commit at or before HEAD that changed a
+        build-relevant input (the frozen candidate ``S`` of AGENTS.md
+        section 22), it is an ancestor of ``HEAD``, and every recorded input
+        digest matches the content there.  A record that records no checkable
         input is current only vacuously; ``vacuous_current`` is reported
-        separately so that is not hidden.
+        separately so that is not hidden.  Evidence-only commits after ``S``
+        do not change this classification; a build-relevant change does.
     ``DRIFTED``
-        ``observed_at`` is an ancestor of ``HEAD`` (older), the recorded inputs
-        still match at ``observed_at``, and ``changed_inputs`` names the inputs
-        whose content has since changed.
+        ``observed_at`` is any other ancestor of ``HEAD`` (including an
+        evidence-only commit after ``S``), the recorded inputs still match at
+        ``observed_at``, and ``changed_inputs`` names the inputs whose content
+        has since changed.
     ``OBSERVED_ON_OTHER_LINEAGE``
         ``observed_at`` resolves to a real commit that is neither ``HEAD`` nor an
         ancestor of it (a sibling or abandoned lineage, typically after a
@@ -868,6 +918,7 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
     repo = Repo(root)
     record_paths = _discover_records(root)
     head = repo.head
+    candidate = repo.candidate(head)
 
     # The explicit pre-work-marker decision record.  A listed record is not an
     # observation: its declared base predates it and its producer/record are
@@ -1034,9 +1085,13 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
             classification = "INCONSISTENT"
         elif reasons:
             classification = "INCONSISTENT"
-        elif resolved == head:
+        elif resolved == candidate and is_ancestor(resolved, head):
+            # The frozen candidate ``S``: an evidence-only commit after it does
+            # not move the candidate, so the observation stays CURRENT.
             classification = "CURRENT"
         elif is_ancestor(resolved, head):
+            # Any other ancestor, including an evidence commit after ``S`` and
+            # any commit after a build-relevant change.
             classification = "DRIFTED"
         elif recorded == 0 or checked > 0:
             # The observation commit is real but sits on a lineage that is not
@@ -1084,6 +1139,7 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
     )
     metadata: dict[str, Any] = {
         "head": head,
+        "candidate": candidate,
         "tree_clean": repo.is_clean(),
         "records_scanned": scanned,
         "records_with_observation": with_observation,
@@ -1106,6 +1162,10 @@ def _print_freshness(
     print(
         f"FRESHNESS HEAD {metadata['head']}  "
         f"tree={'clean' if metadata['tree_clean'] else 'dirty'}"
+    )
+    print(
+        "candidate (newest build-relevant commit at or before HEAD): "
+        f"{metadata['candidate'] or 'none'}"
     )
     print(f"records scanned: {metadata['records_scanned']}")
     print(f"records with an observation: {metadata['records_with_observation']}")

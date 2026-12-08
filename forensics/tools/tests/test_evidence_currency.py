@@ -22,8 +22,10 @@ import json
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -185,6 +187,121 @@ class EvidenceCurrency(unittest.TestCase):
             self.assertNotIn(
                 "evidence/demo/unknown.json", {r.path for r in results}
             )
+
+
+class FreshnessCandidate(unittest.TestCase):
+    """CURRENT is bound to the frozen candidate, not merely to HEAD.
+
+    The observation record schema is owned by ``record_identity``; these tests
+    pin the ``freshness_report`` classification rule with a test double so the
+    identity of a declared observation is controlled exactly.  Each fixture is
+    a throwaway git repository, as above.
+    """
+
+    def _observe(self, root: Path, name: str, commit: str) -> None:
+        path = root / "evidence" / "demo" / name
+        path.write_text(json.dumps({"observed_at": commit}), encoding="utf-8")
+
+    def _freshness(self, root: Path, observed_at: str, digest: str):
+        identity = types.SimpleNamespace(
+            observed_at=observed_at,
+            observed_source_field="observed_at",
+            has_observation=True,
+            generated_at=None,
+            legacy=False,
+            input_digests={"data.txt": digest},
+            subject_source=None,
+        )
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(
+                mock.patch.object(ec._record_identity, "read_identity", return_value=identity)
+            )
+            stack.enter_context(
+                mock.patch.object(ec._record_identity, "validate", return_value=[])
+            )
+            stack.enter_context(
+                mock.patch.object(
+                    ec._record_identity, "canonical_record_digest", return_value=""
+                )
+            )
+            return ec.freshness_report(str(root))
+
+    def _write_build_input(self, root: Path) -> None:
+        (root / "src").mkdir(exist_ok=True)
+        (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+
+    def test_evidence_only_commit_after_candidate_stays_current(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._write_build_input(root)
+            s = _commit(root, "S: build input")
+            self._observe(root, "rec.json", s)
+            _commit(root, "E: evidence only")
+            results, metadata = self._freshness(root, s, GOOD)
+            self.assertEqual(metadata["candidate"], s)
+            self.assertEqual(results[0].classification, "CURRENT")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                ec._print_freshness(results, metadata)
+            self.assertIn(s, out.getvalue())
+
+    def test_src_change_after_candidate_makes_record_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._write_build_input(root)
+            s = _commit(root, "S: build input")
+            self._observe(root, "rec.json", s)
+            _commit(root, "E: evidence only")
+            (root / "src" / "lib.rs").write_text("pub fn f() { 1 }\n", encoding="utf-8")
+            _commit(root, "build-relevant change")
+            results, metadata = self._freshness(root, s, GOOD)
+            self.assertNotEqual(metadata["candidate"], s)
+            self.assertEqual(results[0].classification, "DRIFTED")
+
+    def test_producer_change_after_candidate_makes_record_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._write_build_input(root)
+            s = _commit(root, "S: build input")
+            self._observe(root, "rec.json", s)
+            _commit(root, "E: evidence only")
+            (root / "evidence" / "demo" / "build_evidence.py").write_text(
+                "print('produce')\n", encoding="utf-8"
+            )
+            _commit(root, "producer change")
+            results, metadata = self._freshness(root, s, GOOD)
+            self.assertNotEqual(metadata["candidate"], s)
+            self.assertEqual(results[0].classification, "DRIFTED")
+
+    def test_head_equal_to_candidate_stays_current(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._write_build_input(root)
+            self._observe(root, "rec.json", "0" * 40)
+            s = _commit(root, "S: build input plus record")
+            results, metadata = self._freshness(root, s, GOOD)
+            self.assertEqual(metadata["candidate"], s)
+            self.assertEqual(results[0].classification, "CURRENT")
+
+    def test_non_ancestor_observation_is_not_current(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._write_build_input(root)
+            s = _commit(root, "S: build input")
+            branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+            _git(root, "checkout", "-q", "-b", "other")
+            (root / "Cargo.toml").write_text("[package]\nname='x'\n", encoding="utf-8")
+            other = _commit(root, "other lineage build input")
+            _git(root, "checkout", "-q", branch)
+            self._observe(root, "rec.json", other)
+            _commit(root, "E: evidence only")
+            results, _metadata = self._freshness(root, other, GOOD)
+            self.assertEqual(results[0].classification, "OBSERVED_ON_OTHER_LINEAGE")
+            self.assertNotEqual(results[0].classification, "CURRENT")
 
 
 if __name__ == "__main__":
