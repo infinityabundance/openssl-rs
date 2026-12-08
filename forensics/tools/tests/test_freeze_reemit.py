@@ -19,8 +19,10 @@ Controls covered:
   worktree is removed;
 * a selection whose order violates ``requires`` is refused, and the same
   generators in dependency order are refused as a same-pass dependency pair;
-* a generator and anything it transitively requires are refused together, while
-  independent generators and a single generator in one selection are allowed.
+* a generator and anything it transitively requires are refused together when
+  the downstream generator is ``clean``, while an ``overlay`` generator may
+  share a pass with its dependency (``A20,A21`` is allowed) and independent
+  generators and a single generator remain allowed.
 
 Run by name:
 
@@ -109,6 +111,21 @@ out.mkdir(parents=True, exist_ok=True)
 (out / __NAME__).write_text(__PAYLOAD__, encoding="utf-8")
 """
 
+#: An overlay consumer: it reads a sibling record from the snapshot working tree
+#: (relative to the producer's cwd) and copies it into its own output.  When the
+#: dependency was overlaid earlier in the same pass, the new bytes are visible.
+OVERLAY_READER_PRODUCER = """\
+import argparse, pathlib
+parser = argparse.ArgumentParser()
+parser.add_argument("--out")
+parser.add_argument("--source-commit")
+arguments = parser.parse_args()
+out = pathlib.Path(arguments.out)
+out.mkdir(parents=True, exist_ok=True)
+source = pathlib.Path("evidence/o/O.json").read_text(encoding="utf-8")
+(out / "N.json").write_text(source, encoding="utf-8")
+"""
+
 
 def _git(repo: Path, *arguments: str) -> str:
     result = subprocess.run(
@@ -136,7 +153,9 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _generator(generator_id: str, record: str, *, requires=()) -> fa.Generator:
+def _generator(
+    generator_id: str, record: str, *, requires=(), read_mode: str = "clean"
+) -> fa.Generator:
     return fa.Generator(
         generator_id,
         record,
@@ -144,6 +163,7 @@ def _generator(generator_id: str, record: str, *, requires=()) -> fa.Generator:
         fa.MECHANICAL,
         ("{python}", f"{record}/build_evidence.py", "--out", record,
          "--source-commit", "{commit}"),
+        read_mode=read_mode,
     )
 
 
@@ -180,6 +200,21 @@ def _make_repo(root: Path) -> tuple[Path, str, str, str]:
                .replace("__PAYLOAD__", repr(f'{{"{name}": 1}}\n')))
         _write(repo / f"evidence/{name}/{name.upper()}.json",
                f'{{"{name}": 1}}\n')
+
+    # Overlay fixture: ``O`` re-emits different bytes than the committed record,
+    # ``N`` (overlay) copies whatever O.json the snapshot working tree carries,
+    # and ``Q`` (clean) only writes a constant.  The stale committed outputs let
+    # the tests distinguish overlay bytes from committed bytes.
+    _write(repo / "evidence/o/build_evidence.py",
+           ORDER_PRODUCER.replace("__NAME__", repr("O.json"))
+           .replace("__PAYLOAD__", repr('{"o": 2}\n')))
+    _write(repo / "evidence/o/O.json", '{"o": 1}\n')
+    _write(repo / "evidence/n/build_evidence.py", OVERLAY_READER_PRODUCER)
+    _write(repo / "evidence/n/N.json", '{"o": 1}\n')
+    _write(repo / "evidence/q/build_evidence.py",
+           ORDER_PRODUCER.replace("__NAME__", repr("Q.json"))
+           .replace("__PAYLOAD__", repr('{"q": 1}\n')))
+    _write(repo / "evidence/q/Q.json", '{"q": 1}\n')
     c1 = _commit(repo, "first")
 
     _write(repo / "evidence/g/build_evidence.py",
@@ -383,11 +418,12 @@ class Reemit(unittest.TestCase):
         self.assertEqual(fa._reemit_selection("B8"), ["B8"])
         self.assertEqual(fa._reemit_selection("A16"), ["A16"])
         self.assertEqual(fa._reemit_selection("B8,A19"), ["B8", "A19"])
+        # A20 is clean w.r.t. A19, so the pair is refused.
         for selection, dependent, dependency in (
             ("B8,A16", "A16", "B8"),
             ("A16,A11", "A11", "A16"),
             ("A19,A20", "A20", "A19"),
-            ("A19,A21", "A21", "A19"),
+            ("A19,A20,A21", "A20", "A19"),
             ("B8,A16,A11", "A16", "B8"),
         ):
             with self.assertRaises(SystemExit) as raised:
@@ -397,6 +433,44 @@ class Reemit(unittest.TestCase):
             self.assertIn(f"{dependent} depends on {dependency}", message)
             self.assertIn(f"Commit the {dependency} re-emission first", message)
             self.assertIn(f"--only {dependent}", message)
+
+    def test_real_registry_allows_overlay_dependency_pair(self) -> None:
+        # A21 reads the overlaid A20 DECISION and corroborates --source-commit,
+        # so it may share the pass with A20.  A19 is a transitive dependency
+        # rather than A21's direct input, but A21's overlay mode does not force
+        # a refusal for it either.
+        self.assertEqual(fa._reemit_selection("A20,A21"), ["A20", "A21"])
+        self.assertEqual(fa._reemit_selection("A19,A21"), ["A19", "A21"])
+        self.assertEqual(fa._reemit_selection("A21"), ["A21"])
+
+    def test_overlay_generator_consumes_overlaid_dependency_bytes(self) -> None:
+        base = _generator("O", "evidence/o")
+        consumer = _generator("N", "evidence/n", requires=("O",),
+                              read_mode="overlay")
+        code, stdout, stderr = self._invoke(
+            (base, consumer), "--identity", self.c2, "--only", "O,N",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        self.assertEqual(stdout.count("INSTALLED"), 2)
+        # O re-emitted {"o": 2}; N copied the overlaid bytes, not the committed
+        # {"o": 1}.  That is the property the read mode claims.
+        self.assertEqual((self.repo / "evidence/o/O.json").read_text(), '{"o": 2}\n')
+        self.assertEqual((self.repo / "evidence/n/N.json").read_text(), '{"o": 2}\n')
+        self._assert_no_snapshot()
+
+    def test_clean_generator_alone_with_dependency_is_refused(self) -> None:
+        base = _generator("O", "evidence/o")
+        consumer = _generator("Q", "evidence/q", requires=("O",))
+        code, stdout, stderr = self._invoke(
+            (base, consumer), "--identity", self.c2, "--only", "O,Q",
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("refusing a same-pass re-emission", stderr)
+        self.assertIn("Q depends on O", stderr)
+        self.assertIn("Commit the O re-emission first", stderr)
+        self.assertEqual((self.repo / "evidence/o/O.json").read_text(), '{"o": 1}\n')
+        self.assertEqual((self.repo / "evidence/q/Q.json").read_text(), '{"q": 1}\n')
+        self._assert_no_snapshot()
 
     def test_producer_without_source_commit_is_refused(self) -> None:
         generator = fa.Generator(

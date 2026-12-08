@@ -610,45 +610,58 @@ For each selected generator, in dependency order, the driver:
    `unchanged`) and removes the worktree in a `finally`.
 
 The `--only` order must be topological over `requires`; a reversed pair is
-refused. Independence is stricter than order: **a generator and any generator it
-depends on, directly or transitively, may not share an invocation**. A
-downstream producer binds its inputs to `--identity`'s committed blobs (A16
-reads them directly) and A11 records a population that must agree with that
-identity, so an upstream re-emission installed only in the working tree cannot
-be absorbed: the two records would describe different bytes under one identity.
-The driver refuses such a selection before creating a snapshot, naming the pair
-(and the intermediate generators of a transitive chain) and instructing the
-caller to commit the upstream re-emission and re-run at the new identity.
-Independent generators (for example `B8,A19`, which have no edge) and any single
-generator remain valid in one invocation.
+refused. For a **`clean`** generator (the default) independence is stricter than
+order: **a generator and any generator it depends on, directly or transitively,
+may not share an invocation**. A clean downstream producer binds its inputs to
+`--identity`'s committed blobs (A16 reads them directly) and A11 records a
+population that must agree with that identity, so an upstream re-emission
+installed only in the working tree cannot be absorbed: the two records would
+describe different bytes under one identity. The driver refuses such a selection
+before creating a snapshot, naming the pair (and the intermediate generators of
+a transitive chain) and instructing the caller to commit the upstream
+re-emission and re-run at the new identity.
+
+An **`overlay`** generator instead reads the snapshot working tree after the
+driver has overlaid earlier selected output there, and corroborates
+`--source-commit` against that output, so it may share one pass with its
+dependencies. A21 is the declared overlay: its producer reads A20's overlaid
+`DECISION` and requires `candidate.commit == --source-commit`, which the overlay
+satisfies. A20, A16 and A11 remain `clean`, so `--only A19,A20`,
+`--only A16,A11` and `--only B8,A16` are still refused; `--only A20,A21` is
+allowed. Independent generators (for example `B8,A19`, which have no edge) and
+any single generator remain valid in one invocation.
 
 ### Exact ordered re-emission (next)
 
 `S` must be the commit that carries the converted producers and this driver.
-Every upstream re-emission must be committed before the generator that consumes
-it runs. That is one commit per dependency boundary, not one pass:
+Every **clean** generator's upstream re-emission must be committed before it
+runs. That is one commit per clean dependency boundary; the overlay pair
+A20+A21 is the one exception:
 
 ```sh
 S=$(git rev-parse HEAD)            # the commit carrying this driver
-# phase 1 — A19
+# phase 1 — A19 (clean): commit before A20 runs
 python3 forensics/tools/freeze_all.py --reemit --identity "$S" --only A19
 # orchestrator commits evidence/a19 as S1, then
 S1=$(git rev-parse HEAD)
-python3 forensics/tools/freeze_all.py --reemit --identity "$S1" --only A20
-# orchestrator commits evidence/a20 as S2, then
+# phase 2 — A20 is clean w.r.t. A19, so it runs at the commit carrying A19;
+# A21 is overlay w.r.t. A20, so both share one snapshot in this pass.
+python3 forensics/tools/freeze_all.py --reemit --identity "$S1" --only A20,A21
+# orchestrator commits evidence/a20 and evidence/a21 as S2, then
 S2=$(git rev-parse HEAD)
-python3 forensics/tools/freeze_all.py --reemit --identity "$S2" --only A21
-# orchestrator commits evidence/a21 as S3, then
+# phase 3 — A16 (clean): commit before A11 runs
+python3 forensics/tools/freeze_all.py --reemit --identity "$S2" --only A16
+# orchestrator commits evidence/a16 as S3, then
 S3=$(git rev-parse HEAD)
-python3 forensics/tools/freeze_all.py --reemit --identity "$S3" --only A16
-# orchestrator commits evidence/a16 as S4, then
-S4=$(git rev-parse HEAD)
-python3 forensics/tools/freeze_all.py --reemit --identity "$S4" --only A11
+# phase 4 — A11 (clean)
+python3 forensics/tools/freeze_all.py --reemit --identity "$S3" --only A11
+# orchestrator commits evidence/a11 as S4
 ```
 
-A combined `--only A19,A20,A21` or `--only B8,A16,A11` is refused: the
-downstream generator would freeze the previous commit's bytes. The earlier
-combined command is **not** a valid invocation.
+`--only A19,A20` and `--only A19,A20,A21` are refused: A20 is clean w.r.t. A19
+and would freeze the previous commit's bytes. `--only A20,A21` is the supported
+overlay pair and is **not** refused. A20 may still be committed alone and A21
+re-run afterwards; the one-pass overlay pair simply removes that extra boundary.
 
 ### Remaining corrective for the `5a62e28ee` phase-2 residual
 

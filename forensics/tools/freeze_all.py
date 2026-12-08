@@ -113,9 +113,9 @@ working tree that is dirty outside the selected generators' declared output
 paths and names every dirty path, and (3) refuses a generator whose producer
 cannot take ``--source-commit`` or is absent at the identity.  The caller's
 ``--only`` order must be topological over ``requires`` (a reversed pair is
-refused), but order is not sufficient: a generator may not share an invocation
-with anything it transitively ``requires`` (see below).  Each producer is
-executed from the snapshot's own file with the
+refused), but order is not sufficient: a ``clean`` generator may not share an
+invocation with anything it transitively ``requires`` (see below).  Each
+producer is executed from the snapshot's own file with the
 snapshot as its working directory, ``--source-commit <identity>`` and a
 writable ``--out`` outside the snapshot, twice into fresh directories.  The two
 runs are compared byte for byte: a difference installs nothing and reports
@@ -125,15 +125,19 @@ into the snapshot (``HEAD`` stays the identity) so the next selected producer
 reads the bytes it is meant to consume; the snapshot is always removed in a
 ``finally`` and the driver raises if it survives.
 
-An invocation may select only generators that are independent.  A generator and
-any generator it depends on, directly or transitively, may not be re-emitted in
-the same pass: a downstream producer binds its inputs to ``--identity``'s
-committed blobs (A16 reads ``_blob_reader(identity)``), or records a population
-that must agree with that identity (A11), so an upstream re-emission installed
-only in the working tree is invisible to it and the resulting records describe
-different bytes under one identity.  Such a pair (or chain) is refused before
-any snapshot is created, naming the pair; the remedy is to commit the upstream
-re-emission and re-run the downstream generator at the new identity.
+An invocation may select generators with a dependency only when the downstream
+generator's ``read_mode`` allows it.  A ``clean`` generator binds its inputs to
+``--identity``'s committed blobs (A16 reads ``_blob_reader(identity)``), or
+records a population that must agree with that identity (A11), so it may not be
+re-emitted in the same pass as anything it depends on, directly or transitively:
+an upstream re-emission installed only in the working tree is invisible to it and
+the resulting records describe different bytes under one identity.  Such a pair
+(or chain) is refused before any snapshot is created, naming the pair; the
+remedy is to commit the upstream re-emission and re-run the downstream generator
+at the new identity.  An ``overlay`` generator instead reads the snapshot
+working tree after the driver has overlaid earlier selected output there and
+corroborates ``--source-commit`` against it, so it may share a pass with its
+dependencies (A21 is the declared overlay; see ``GENERATORS``).
 
 Exit status: ``0`` every selected generator installed; ``1`` a run failed or
 was non-deterministic (nothing from that generator was installed); ``2`` a
@@ -198,6 +202,17 @@ class Generator:
     #: example the base the ``before`` counts were observed at), not the record
     #: identity.  Used where ``--source-commit`` makes the identity an input.
     declared_pin: str | None = None
+    #: How the producer consumes the records it ``requires``.  ``"clean"``
+    #: (the default) binds those inputs to ``--identity``'s committed blobs, so
+    #: it may not share a pass with anything it transitively requires -- the
+    #: upstream re-emission installed only in the working tree is invisible to
+    #: it.  ``"overlay"`` reads the snapshot working tree after earlier selected
+    #: output has been overlaid there and corroborates ``--source-commit``
+    #: against that output, so it may be selected together with its
+    #: dependencies in one pass.  A21 is ``overlay``: its producer reads the
+    #: overlaid A20 ``DECISION`` and checks ``candidate.commit ==
+    #: --source-commit``, which the overlay satisfies.
+    read_mode: str = "clean"
 
 
 def _g(
@@ -214,10 +229,11 @@ def _g(
     copy_aliases: tuple[str, ...] = (),
     observed_at: str | None = None,
     declared_pin: str | None = None,
+    read_mode: str = "clean",
 ) -> Generator:
     return Generator(gen_id, record, requires, classification, write, verify,
                      decision, note, pin_source, copy_aliases, observed_at,
-                     declared_pin)
+                     declared_pin, read_mode)
 
 
 # The declared order.  ``requires`` is checked by ``_check_order`` so the
@@ -336,6 +352,12 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A20",),
         note=("summary of A20's decision; its identity is the decision's "
               "candidate.commit, not a field of its own"),
+        # A21 reads A20's DECISION from the snapshot working tree (including an
+        # A20 re-emitted earlier in the same pass) and requires
+        # candidate.commit == --source-commit; an overlaid A20 satisfies that.
+        # It does not freeze A20's committed blobs, so it may share a pass with
+        # A20, unlike the clean freezers A16/A11.
+        read_mode="overlay",
     ),
     _g(
         "B4",
@@ -488,10 +510,18 @@ def _render(argv: tuple[str, ...], identity: str) -> list[str]:
     ]
 
 
+READ_MODES = ("clean", "overlay")
+
+
 def _check_order() -> None:
     """Refuse a declared order that violates a ``requires`` edge."""
     seen: set[str] = set()
     for generator in GENERATORS:
+        if generator.read_mode not in READ_MODES:
+            raise SystemExit(
+                f"freeze_all: {generator.id} declares unknown read_mode "
+                f"{generator.read_mode!r}; expected one of {', '.join(READ_MODES)}"
+            )
         missing = [dependency for dependency in generator.requires if dependency not in seen]
         if missing:
             raise SystemExit(
@@ -1354,17 +1384,20 @@ def _reemit_selection(only: str | None) -> list[str]:
     ``requires`` has already appeared: the downstream producer reads the
     upstream records, so a reversed pair would bind stale bytes.
 
-    Independence is stricter than order.  Even in dependency order, a generator
-    may not share a pass with anything it transitively ``requires``: the
-    downstream producer freezes the dependency's bytes at ``--identity`` (the
-    committed blobs), so an upstream record installed only in the working tree
-    would leave the two records describing different bytes under one identity.
+    Independence is stricter than order for ``clean`` generators.  Even in
+    dependency order, a ``clean`` generator may not share a pass with anything it
+    transitively ``requires``: the producer freezes the dependency's bytes at
+    ``--identity`` (the committed blobs), so an upstream record installed only in
+    the working tree would leave the two records describing different bytes under
+    one identity.  A generator declared ``overlay`` consumes the snapshot working
+    tree, which already carries the selected upstream output the driver overlaid,
+    so it may share the pass with its dependencies (for example ``A20,A21``).
     """
     if not only:
         raise SystemExit(
-            "freeze_all: --reemit requires --only with one independent generator "
-            "or an independent pair (for example --only A16 or --only B8,A19); "
-            "a generator and anything it requires may not share a pass"
+            "freeze_all: --reemit requires --only with one generator or a pair; "
+            "a clean generator may not share a pass with anything it requires "
+            "(an overlay generator, such as A21, may; see --only A20,A21)"
         )
     requested = [item.strip() for item in only.split(",") if item.strip()]
     if not requested:
@@ -1395,6 +1428,12 @@ def _reemit_selection(only: str | None) -> list[str]:
 
     selected = set(requested)
     for generator_id in requested:
+        generator = by_id[generator_id]
+        if generator.read_mode == "overlay":
+            # The producer reads the snapshot working tree after earlier output
+            # was overlaid and corroborates --source-commit against it, so a
+            # selected dependency's re-emission is visible to it.
+            continue
         for dependency, path in _dependency_paths(generator_id, by_id).items():
             if dependency not in selected:
                 continue
@@ -1407,10 +1446,10 @@ def _reemit_selection(only: str | None) -> list[str]:
             raise SystemExit(
                 f"freeze_all: --reemit: refusing a same-pass re-emission: "
                 f"{generator_id} depends on {dependency}{via}: {chain}.  A "
-                f"downstream producer freezes its dependency's committed bytes, "
-                f"not the working-tree output just installed, so the pair cannot "
-                f"share one identity.  Commit the {dependency} re-emission first, "
-                f"then re-run at the new identity: --reemit --identity "
+                f"clean downstream producer freezes its dependency's committed "
+                f"bytes, not the working-tree output just installed, so the pair "
+                f"cannot share one identity.  Commit the {dependency} re-emission "
+                f"first, then re-run at the new identity: --reemit --identity "
                 f"<new-commit> --only {generator_id}"
             )
     return requested
