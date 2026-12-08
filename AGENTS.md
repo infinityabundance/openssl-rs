@@ -257,7 +257,11 @@ Rules, all mandatory:
      (`test_the_producer_is_deterministic_in_process`) peaked at **4.30 GiB**
      (4,621,193,216 B) at a 12 GiB cap.
    - `evidence_currency.py --freshness` peaked at **9.83 GiB**
-     (10,553,618,432 B) at a 24 GiB cap.
+     (10,553,618,432 B) at a 24 GiB cap. A later run at HEAD `d61f3b959`
+     observed a cgroup `memory.peak` of **14.08 GiB** (14.06 GiB RSS) at a
+     24 GiB cap, exit 0, no OOM (`forensics/A11-HARDEN-CANDIDATE-INVARIANT.md`);
+     the 9.83 GiB figure is a lower bound and the cap must be derived from
+     the larger measurement.
 
    For these named profiles the cap is derived from the measurement — at or
    above the observed peak, using the §24.4 host-reserve arithmetic
