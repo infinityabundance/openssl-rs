@@ -1,6 +1,6 @@
 {
  "additionalProperties": false,
- "baseCommit": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+ "baseCommit": "93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
  "definition": "$defs/transparency",
  "fields": [
   "bundleDigest",

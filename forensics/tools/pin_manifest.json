@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.generator-pin-manifest/1",
   "description": "Required source identities declared as observed_at in forensics/tools/freeze_all.py. The registry is the authority for which pins are required; this manifest records the full SHA and the provenance/facts observed for each. forensics/tools/pin_resolvability.py cross-checks the two: a declared pin absent here, or a full SHA that disagrees with the registry or the repository, is reported (and refused under --strict).",
-  "generated": "2026-12-07",
+  "generated": "2026-12-08",
   "preWorkMarkerRegistry": "forensics/PRE-WORK-MARKERS.json",
   "preWorkMarkerDecision": "forensics/PRE-WORK-MARKERS.md",
   "remote": "origin",
@@ -70,15 +70,15 @@
     },
     {
       "generator": "A19",
-      "declared": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
-      "full": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
+      "declared": "93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
+      "full": "93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
       "producer": "evidence/a19/build_evidence.py",
       "record": "evidence/a19",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 918575ed1 through the enforcing snapshot driver; the declared identity is the full SHA the record itself carries (candidate.baseCommit), naming source commit S.",
-      "reproduction": "re-emitted deterministically at 918575ed1 (driver runs [0, 0], byte-identical to the written records) in forensics/A19-A20-A21-REEMISSION-918575ED1.md; PROPAGATION is CR_OK with 14 dependents"
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 93d42fc5e through the enforcing snapshot driver in the same independent pass as B8; the declared identity is the full SHA the record itself carries (candidate.baseCommit), naming source commit S.",
+      "reproduction": "re-emitted deterministically at 93d42fc5e (driver runs [0, 0], byte-identical to the written records) in forensics/PHASE2-REEMISSION-93D42FC5E.md; PROPAGATION is CR_OK with 14 dependents (invalidated=14, spurious=0, stale=0)"
     },
     {
       "generator": "A20",
@@ -112,15 +112,15 @@
     },
     {
       "generator": "B8",
-      "declared": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
-      "full": "5a62e28ee31ba3b8a95ea19c1c02432471b2b807",
+      "declared": "93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
+      "full": "93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
       "producer": "evidence/b8/build_evidence.py",
       "record": "evidence/b8",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 5a62e28ee through the enforcing snapshot driver (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 5a62e28ee, which contains both the executed producer and the re-emitted records.",
-      "reproduction": "re-emitted deterministically at 5a62e28ee (driver runs [0, 0], byte-identical to the written records) in forensics/PHASE2-REEMISSION-5A62E28EE.md; the before counts remain observed at 2ed2cd79f and are not re-stamped"
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 93d42fc5e through the enforcing snapshot driver (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 93d42fc5e, which contains both the executed producer and the re-emitted records.",
+      "reproduction": "re-emitted deterministically at 93d42fc5e (driver runs [0, 0], byte-identical to the written records) in forensics/PHASE2-REEMISSION-93D42FC5E.md; the before counts remain observed at 2ed2cd79f and are not re-stamped; --check reports code=CE_OK files=4"
     },
     {
       "generator": "A13",
