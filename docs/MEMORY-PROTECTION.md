@@ -104,6 +104,45 @@ systemd-run --user --scope -p MemoryMax=256M -p MemorySwapMax=0 -- \
 echo $?    # 137: SIGKILL inside the scope; host unaffected
 ```
 
+## Environment status (measured 2026-12-08)
+
+The wrappers described above are **not installed in this environment**. Measured
+on 2026-12-08:
+
+- `~/.cargo/bin/` holds plain symlinks (`cargo`, `rustc`, … → `rustup`) and no
+  `rustup.real`; `cargo` resolves to `/home/user/.cargo/bin/rustup`.
+- There is no `python3` wrapper; `python3` resolves to `/usr/bin/python3` →
+  `/usr/bin/python3.14`.
+
+Consequences:
+
+- A PATH invocation of `cargo`, `rustc` or `python3` is **not capped** here. A
+  command must establish the cap explicitly, by either
+  - invoking the repo wrapper `forensics/tools/memguard/memguard-wrapper.sh`
+    through a `python3`/`cargo`-named entry (the wrapper selects the real tool
+    and the cap from `${0##*/}`); or
+  - running under
+    `systemd-run --user --scope -p MemoryMax=<cap>G -p MemorySwapMax=0 --
+    /usr/bin/python3 …`. The bare scope is used when `sys.executable` must be
+    the real interpreter, because a wrapper as `sys.executable` breaks
+    subprocess-based tests (see
+    `forensics/PHASE2-REEMISSION-E37A68DB3.md` §D).
+
+Fail-closed behaviour was verified in this environment with the repo wrapper
+exposed as a `python3`-named entry:
+
+```
+$ MEMGUARD_FLOOR=999999 <wrapper-as-python3> --version
+memguard: REFUSED: available=46GiB < floor 999999GiB
+$ echo $?
+97
+```
+
+That is the §26 fail-closed contract: with no admissible cap, the tool is not
+run. Installing the wrappers remains an infrastructure action and was **not**
+performed here; this section records their absence, it does not claim an
+installation.
+
 ## Scope and caveats
 
 - **Court container:** unaffected. Its `PATH` is `/usr/local/cargo/bin` and the

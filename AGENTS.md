@@ -244,6 +244,31 @@ Rules, all mandatory:
    applies to it. A profile that has never been attempted in this repository stays
    at 24 GiB.
 
+   **Measured Python profiles that exceed the 4 GiB court cap (2026-12-08).** Two
+   Python workloads were measured during the A11 re-emission at `S = e37a68db3`,
+   recorded in `evidence/incidents/2026-12-08-1/RECEIPT.md` through
+   `evidence/incidents/2026-12-08-4/RECEIPT.md` and
+   `forensics/PHASE2-REEMISSION-E37A68DB3.md` §F. Each exceeds the 4 GiB cap and
+   so takes a larger, measured cap rather than 4 GiB:
+
+   - `test_sigstore_bundle` (all 61 tests; it hashes a 2,275,645,166-byte
+     ≈ 2.28 GB population) peaked at **6.50 GiB** (6,984,380,416 B) at an 8 GiB
+     cap; its in-process determinism test
+     (`test_the_producer_is_deterministic_in_process`) peaked at **4.30 GiB**
+     (4,621,193,216 B) at a 12 GiB cap.
+   - `evidence_currency.py --freshness` peaked at **9.83 GiB**
+     (10,553,618,432 B) at a 24 GiB cap.
+
+   For these named profiles the cap is derived from the measurement — at or
+   above the observed peak, using the §24.4 host-reserve arithmetic
+   (`available - 8g`, floor `2g`) and the `available >= cap + headroom` admission
+   rule — and the recorded runs used 8 GiB for the module (12 GiB for the
+   in-process test) and 24 GiB for the freshness scan (re-run OK at 12 GiB, above
+   the measured peak). A 4 GiB cap is known-insufficient for these two profiles
+   and must not be used for them. This is the "miscalibration is corrected by
+   measuring" amendment above, scoped to these measured profiles; it does not
+   relax the cap, floor, admission or one-at-a-time rules for any other profile.
+
    Report four distinct quantities, never one: **observed peak RSS** (what the
    process used), **cgroup memory.peak** (aggregate court consumption), the
    **cgroup cap** (the enforced ceiling), and **host reserve** (what was left
