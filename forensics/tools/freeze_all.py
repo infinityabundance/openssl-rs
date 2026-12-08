@@ -354,6 +354,9 @@ GENERATORS: tuple[Generator, ...] = (
                   "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
         observed_at="e946294ff0950d704852d06e79abd2d2bf30d60a",
+        # The producer no longer hardcodes the identity; it is an input
+        # (--source-commit) or the record's sourceIdentity.baseCommit.
+        declared_pin="e946294ff0950d704852d06e79abd2d2bf30d60a",
     ),
     _g(
         "A11",
@@ -365,6 +368,9 @@ GENERATORS: tuple[Generator, ...] = (
                   "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
         observed_at="ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
+        # The producer no longer hardcodes the identity; it is an input
+        # (--source-commit) or the record's sourceIdentity.baseCommit.
+        declared_pin="ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde",
     ),
     _g(
         "CBOM",

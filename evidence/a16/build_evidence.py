@@ -39,8 +39,13 @@ edit to a member cannot be absorbed.  This item's own records
 (``INVENTORY.json``, ``PROFILE.json``, ``CONTROLS.json``) are excluded by
 identity because each embeds ``sourceIdentity.baseCommit``.
 
-``BASE_COMMIT`` is the declared default candidate.  The tests pin it separately;
-see the comment beside it.
+``--source-commit`` is the identity the records describe; it is validated as a
+commit and the tool that executes must be the tool that commit carries.  When
+the flag is absent the identity is read from the committed
+``evidence/a16/INVENTORY.json`` (``sourceIdentity.baseCommit``) and a missing or
+invalid record is a refusal, never a hardcoded base.  Every digest is read from
+the declared commit's tree, so a syntactically valid id that is not a commit is
+refused before any write.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -51,6 +56,7 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -66,14 +72,11 @@ sys.path.insert(0, str(TOOLS))
 import harden as h  # noqa: E402
 import sigstore_bundle as sb  # noqa: E402
 
-# The record's declared default candidate: the commit that carries the
-# identity-exclusion contract and the candidate-blob reader.  The records name
-# it as ``sourceIdentity.baseCommit`` and ``population.frozenAtCandidate``, and
-# every member digest is read from its tree.  A later build-relevant change to
-# the generator or the tool invalidates that binding and requires a new
-# candidate, not an edit here alone.
-BASE_COMMIT = "e946294ff0950d704852d06e79abd2d2bf30d60a"
-BASE_COMMIT_SHORT = "e946294ff"
+# The record's declared identity is an input, never a module constant: it is
+# taken from ``--source-commit`` or from the committed record's
+# ``sourceIdentity.baseCommit``.  Every member digest is read from that commit's
+# tree; a later build-relevant change requires a new candidate, not an edit here.
+_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 RECORD_PATHS = (
     "evidence/a16/INVENTORY.json",
     "evidence/a16/PROFILE.json",
@@ -814,6 +817,78 @@ def _blob_reader(commit: str):
     return read
 
 
+def _resolved_commit(commit: str) -> str:
+    """The full object id of ``commit``; a non-commit is a refusal."""
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "safe.directory=*",
+            "-C",
+            str(REPO_ROOT),
+            "rev-parse",
+            "--verify",
+            f"{commit}^{{commit}}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            f"a16: {commit} is not a readable commit: {result.stderr.strip()}; a "
+            "syntactically valid id is not accepted on the caller's word"
+        )
+    return result.stdout.strip()
+
+
+def _declared_identity(record: Path) -> str:
+    """The commit the committed record declares; never a hardcoded base.
+
+    Used only when ``--source-commit`` is absent.  A missing explicit identity
+    is taken from the record under observation (``sourceIdentity.baseCommit``);
+    a record that is absent, unreadable or declares no valid commit is a
+    refusal, not a fallback.
+    """
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise SystemExit(
+            f"a16: no --source-commit was given and {record} declares no readable "
+            f"identity: {error}"
+        )
+    identity = (
+        document.get("sourceIdentity") if isinstance(document, dict) else None
+    )
+    declared = identity.get("baseCommit") if isinstance(identity, dict) else None
+    if not isinstance(declared, str) or not _COMMIT_RE.match(declared):
+        raise SystemExit(
+            f"a16: no --source-commit was given and {record} declares no valid "
+            "sourceIdentity.baseCommit; refusing rather than defaulting to a "
+            "hardcoded base"
+        )
+    return declared
+
+
+def _require_executed_tools(source_commit: str) -> None:
+    """The tool that ran must be the tool the declared identity carries.
+
+    ``source_identity`` records tool digests read from ``source_commit``'s
+    blobs.  The module that actually executes is imported from the working
+    tree, so a different working-tree tool would make the record name a tool
+    that did not produce it.  That is a refusal, not a note.
+    """
+    for relative in (TOOL_PATH, *DELEGATED_TOOLS):
+        declared = _candidate_blob(source_commit, relative)
+        executed = (REPO_ROOT / relative).read_bytes()
+        if executed != declared:
+            raise SystemExit(
+                f"a16: the executed {relative} differs from the tool at "
+                f"{source_commit}; the record would name a tool that did not "
+                "produce it"
+            )
+
+
 def source_identity(source_commit: str) -> dict[str, Any]:
     return {
         "baseCommit": source_commit,
@@ -1162,7 +1237,15 @@ def _declared_population(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(A16))
-    parser.add_argument("--source-commit", default=None)
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help=(
+            "the commit the records describe; default: the "
+            "sourceIdentity.baseCommit the committed evidence/a16/INVENTORY.json "
+            "already declares"
+        ),
+    )
     parser.add_argument(
         "--freeze-population",
         metavar="CANDIDATE",
@@ -1173,6 +1256,12 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     args = parser.parse_args(argv)
+    if args.source_commit is not None and not _COMMIT_RE.match(args.source_commit):
+        parser.error("--source-commit must be a 7-40 character hex commit")
+    if args.freeze_population is not None and not _COMMIT_RE.match(
+        args.freeze_population
+    ):
+        parser.error("--freeze-population must be a 7-40 character hex commit")
     if args.freeze_population is not None:
         source_commit = args.source_commit or args.freeze_population
         if source_commit != args.freeze_population:
@@ -1183,8 +1272,14 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
+    elif args.source_commit is not None:
+        source_commit = args.source_commit
     else:
-        source_commit = args.source_commit or BASE_COMMIT
+        source_commit = _declared_identity(A16 / "INVENTORY.json")
+    # A syntactically valid id is not accepted blindly: it must resolve to a
+    # commit, and the tool that runs must be that commit's tool.
+    _resolved_commit(source_commit)
+    _require_executed_tools(source_commit)
     try:
         declared = _declared_population(args.freeze_population, source_commit)
         records = build(source_commit, declared)
