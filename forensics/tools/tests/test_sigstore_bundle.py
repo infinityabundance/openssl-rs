@@ -43,8 +43,8 @@ DOCUMENT = REPO / "docs/SIGSTORE-BUNDLES.md"
 # nine-character hashes: every record declares ``baseCommit ==
 # frozenAtCandidate == that commit`` and every member digest is read from its
 # tree.
-FULL_COMMIT = "f06188280cc482f86570f7ed35df22338e122357"
-SHORT_COMMIT = "f06188280"
+FULL_COMMIT = "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80"
+SHORT_COMMIT = "ffb7ec426"
 POPULATION_SELF = "evidence/a16/INVENTORY.json"
 
 

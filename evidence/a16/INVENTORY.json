@@ -17,7 +17,7 @@
     "basis": "the explicit member list below, declared at the candidate; not a live glob",
     "binding": "FROZEN",
     "files": 42,
-    "frozenAtCandidate": "f06188280cc482f86570f7ed35df22338e122357",
+    "frozenAtCandidate": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
     "glob": [
       "evidence/*.pem",
       "evidence/*.crt",
@@ -255,7 +255,7 @@
       "result": "NEW_SINCE_RECORD"
     },
     "files": 1285,
-    "frozenAtCandidate": "f06188280cc482f86570f7ed35df22338e122357",
+    "frozenAtCandidate": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
     "glob": "evidence/*.json",
     "globSemantics": "tracked files matched with fnmatch.fnmatchcase; '*' matches across '/', so this covers evidence/**/*.json",
     "growthPolicy": "a verification re-hashes every member and reports a glob match that is not a member as NEW_SINCE_RECORD, counted separately; growth never changes this count, and a removed or changed member is refused with PH_REFUSED_POPULATION_DRIFT",
@@ -6994,6 +6994,26 @@
             "sha256": "ccfa66766a055e5aa01234e4ce24c62a757109010322ddc36912062e4fd4320c"
           }
         ]
+      },
+      {
+        "files": 1285,
+        "frozenAtCandidate": "f06188280cc482f86570f7ed35df22338e122357",
+        "memberCount": 1285,
+        "reason": "an explicit re-freeze replaced the prior population at a new candidate; the prior freeze, member count and record digests are preserved here rather than silently overwritten.",
+        "recordDigests": [
+          {
+            "path": "evidence/a16/INVENTORY.json",
+            "sha256": "b5c9d96f44c68eaf96d092bc1c0c4a9bb178a1515961586e118b71fe95575d80"
+          },
+          {
+            "path": "evidence/a16/PROFILE.json",
+            "sha256": "9d16e87b57d8edf426ed615f4994b3875c7606ea05569dacb715edaf7b456c7d"
+          },
+          {
+            "path": "evidence/a16/CONTROLS.json",
+            "sha256": "d719fcc69b6a8b719cbc2c9a0df6a8c214b0ace4255498b69ad44f9eff02aef7"
+          }
+        ]
       }
     ]
   },
@@ -7004,8 +7024,8 @@
   "schema": "openssl-rs/a16/bundle-inventory/2",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "f06188280cc482f86570f7ed35df22338e122357",
-    "baseCommitShort": "f06188280",
+    "baseCommit": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
+    "baseCommitShort": "ffb7ec426",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",

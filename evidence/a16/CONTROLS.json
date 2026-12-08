@@ -4052,7 +4052,7 @@
           {
             "check": "input-present",
             "code": "SB_REFUSED_INPUT_ABSENT",
-            "detail": "the bundle '/home/user/DEV/reemit-snaps-f06188280/reemit-f06188280/control-only/absent.sigstore.json' does not exist; absence is NOT_RUN",
+            "detail": "the bundle 'control-only/absent.sigstore.json' does not exist; absence is NOT_RUN",
             "status": "not-run"
           }
         ],
@@ -4321,8 +4321,8 @@
   "schema": "openssl-rs/a16/controls/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "f06188280cc482f86570f7ed35df22338e122357",
-    "baseCommitShort": "f06188280",
+    "baseCommit": "ffb7ec426d65d813dbcd82f1ab2bd3a81dfd9c80",
+    "baseCommitShort": "ffb7ec426",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",
