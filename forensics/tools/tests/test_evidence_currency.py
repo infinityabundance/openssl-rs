@@ -190,10 +190,14 @@ class EvidenceCurrency(unittest.TestCase):
 
 
 class FreshnessCandidate(unittest.TestCase):
-    """CURRENT is bound to the frozen candidate, not merely to HEAD.
+    """CURRENT is bound to the candidate, not merely to an ancestor commit.
 
-    The observation record schema is owned by ``record_identity``; these tests
-    pin the ``freshness_report`` classification rule with a test double so the
+    A record is current when no build-relevant input changed between its
+    declared observation ``S`` and HEAD -- that is, when
+    ``candidate(S) == candidate(HEAD)``.  An evidence-only commit after the
+    candidate therefore does not make an observation stale.  The observation
+    record schema is owned by ``record_identity``; these tests pin the
+    ``freshness_report`` classification rule with a test double so the
     identity of a declared observation is controlled exactly.  Each fixture is
     a throwaway git repository, as above.
     """
@@ -230,20 +234,43 @@ class FreshnessCandidate(unittest.TestCase):
         (root / "src").mkdir(exist_ok=True)
         (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
 
-    def test_evidence_only_commit_after_candidate_stays_current(self) -> None:
+    def test_evidence_only_observation_after_candidate_stays_current(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._write_build_input(root)
+            candidate = _commit(root, "C: build input")
+            notes = root / "evidence" / "demo" / "notes.txt"
+            notes.write_text("e1\n", encoding="utf-8")
+            observation = _commit(root, "E1: evidence only")
+            self._observe(root, "rec.json", observation)
+            notes.write_text("e2\n", encoding="utf-8")
+            _commit(root, "E2: evidence only")
+            results, metadata = self._freshness(root, observation, GOOD)
+            # S is an evidence-only commit later than the candidate, yet no
+            # build-relevant input changed between S and HEAD: CURRENT.
+            self.assertEqual(metadata["candidate"], candidate)
+            self.assertEqual(results[0].candidate_commit, candidate)
+            self.assertEqual(results[0].classification, "CURRENT")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                ec._print_freshness(results, metadata, listing=True)
+            self.assertIn(candidate, out.getvalue())
+            self.assertIn(observation[:9], out.getvalue())
+
+    def test_build_relevant_change_after_observation_is_not_current(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _repo(root)
             self._write_build_input(root)
             s = _commit(root, "S: build input")
             self._observe(root, "rec.json", s)
-            _commit(root, "E: evidence only")
+            (root / "Cargo.toml").write_text(
+                "[package]\nname='x'\n", encoding="utf-8"
+            )
+            _commit(root, "build-relevant change after S")
             results, metadata = self._freshness(root, s, GOOD)
-            self.assertEqual(metadata["candidate"], s)
-            self.assertEqual(results[0].classification, "CURRENT")
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                ec._print_freshness(results, metadata)
-            self.assertIn(s, out.getvalue())
+            self.assertNotEqual(metadata["candidate"], s)
+            self.assertEqual(results[0].classification, "DRIFTED")
 
     def test_src_change_after_candidate_makes_record_stale(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

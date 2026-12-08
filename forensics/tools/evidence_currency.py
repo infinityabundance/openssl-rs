@@ -55,10 +55,12 @@ Freshness query (read-only)
 ---------------------------
 ``--freshness`` answers a different question: *is this observation current at
 the candidate?*  It consumes ``forensics/tools/record_identity.py`` and
-classifies each record as ``CURRENT`` (observed at the newest commit at or
-before HEAD that changed a build-relevant input -- the frozen source candidate
-``S`` of AGENTS.md section 22 -- with recorded inputs matching), ``DRIFTED``
-(observed at any other ancestor commit; the changed inputs are reported),
+classifies each record as ``CURRENT`` (the observation commit is an ancestor of
+HEAD and the newest build-relevant commit at or before it -- the frozen source
+candidate ``S`` of AGENTS.md section 22 -- is the same candidate as at HEAD,
+with recorded inputs matching; an evidence-only commit after the candidate does
+not make the observation stale), ``DRIFTED`` (an ancestor observation whose
+candidate differs from HEAD's; the changed inputs are reported),
 ``OBSERVED_ON_OTHER_LINEAGE`` (observed at a real commit that is not an ancestor
 of HEAD, with every resolvable input matching there: a valid observation of
 another candidate, not an inconsistency), ``NO_OBSERVATION`` (no
@@ -279,6 +281,7 @@ class FreshnessResult:
     changed_inputs: list[str]
     differing_inputs: list[Disagreement]
     reasons: list[str]
+    candidate_commit: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -287,6 +290,7 @@ class FreshnessResult:
             "observed_at": self.observed_at,
             "observed_source_field": self.observed_source_field,
             "observed_commit": self.observed_commit,
+            "candidate_commit": self.candidate_commit,
             "generated_at": self.generated_at,
             "legacy": self.legacy,
             "inputs_recorded": self.inputs_recorded,
@@ -880,18 +884,21 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
     Classes (exactly one per record):
 
     ``CURRENT``
-        ``observed_at`` is the newest commit at or before HEAD that changed a
-        build-relevant input (the frozen candidate ``S`` of AGENTS.md
-        section 22), it is an ancestor of ``HEAD``, and every recorded input
-        digest matches the content there.  A record that records no checkable
-        input is current only vacuously; ``vacuous_current`` is reported
-        separately so that is not hidden.  Evidence-only commits after ``S``
-        do not change this classification; a build-relevant change does.
+        ``observed_at`` is an ancestor of ``HEAD`` and the newest
+        build-relevant commit at or before it (the frozen candidate ``S`` of
+        AGENTS.md section 22) is the same commit as the candidate at HEAD,
+        with every recorded input digest matching the content there.  An
+        evidence-only commit after the candidate does not move it, so an
+        observation declared at such a commit is still current; a
+        build-relevant change after the observation is not.  A record that
+        records no checkable input is current only vacuously;
+        ``vacuous_current`` is reported separately so that is not hidden.
     ``DRIFTED``
-        ``observed_at`` is any other ancestor of ``HEAD`` (including an
-        evidence-only commit after ``S``), the recorded inputs still match at
-        ``observed_at``, and ``changed_inputs`` names the inputs whose content
-        has since changed.
+        ``observed_at`` is an ancestor of ``HEAD`` whose candidate differs
+        from HEAD's (a build-relevant change since the observation, or an
+        observation before the newest candidate); the recorded inputs still
+        match at ``observed_at``, and ``changed_inputs`` names the inputs whose
+        content has since changed.
     ``OBSERVED_ON_OTHER_LINEAGE``
         ``observed_at`` resolves to a real commit that is neither ``HEAD`` nor an
         ancestor of it (a sibling or abandoned lineage, typically after a
@@ -1048,6 +1055,13 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
             )
             continue
 
+        # Ancestry and the observation's own candidate.  CURRENT requires the
+        # candidate at the observation to equal the candidate at HEAD: no
+        # build-relevant input changed between them, so an evidence-only ``S``
+        # after the candidate stays current.
+        ancestor_of_head = is_ancestor(resolved, head)
+        observed_candidate = repo.candidate(resolved)
+
         for norm, digest in entries:
             if norm is None:
                 unverifiable += 1
@@ -1085,13 +1099,18 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
             classification = "INCONSISTENT"
         elif reasons:
             classification = "INCONSISTENT"
-        elif resolved == candidate and is_ancestor(resolved, head):
-            # The frozen candidate ``S``: an evidence-only commit after it does
-            # not move the candidate, so the observation stays CURRENT.
+        elif (
+            ancestor_of_head
+            and candidate is not None
+            and observed_candidate == candidate
+        ):
+            # candidate(observed_at) == candidate(HEAD): no build-relevant
+            # input changed between the observation and HEAD.  An evidence-only
+            # commit after the candidate therefore does not make it stale.
             classification = "CURRENT"
-        elif is_ancestor(resolved, head):
-            # Any other ancestor, including an evidence commit after ``S`` and
-            # any commit after a build-relevant change.
+        elif ancestor_of_head:
+            # An ancestor whose build-relevant inputs have moved since the
+            # observation (a later candidate, or a build-relevant change).
             classification = "DRIFTED"
         elif recorded == 0 or checked > 0:
             # The observation commit is real but sits on a lineage that is not
@@ -1122,6 +1141,7 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
                 changed_inputs=sorted(changed),
                 differing_inputs=differing,
                 reasons=reasons,
+                candidate_commit=observed_candidate,
             )
         )
 
@@ -1216,10 +1236,15 @@ def _print_freshness(
                 " pre-work-marker"
                 if "pre-work-marker" in result.reasons else ""
             )
+            candidate_short = (
+                str(result.candidate_commit)[:9]
+                if result.candidate_commit else "none"
+            )
             print(
                 f"  {result.classification:14s} {result.path} "
                 f"[observed_at={str(result.observed_at)[:9]}"
-                f" via {result.observed_source_field}]{changed}{marker}"
+                f" via {result.observed_source_field}"
+                f" candidate={candidate_short}]{changed}{marker}"
             )
     return counts
 
