@@ -30,7 +30,7 @@ EVIDENCE = REPO / "evidence/a20"
 BUILDER = EVIDENCE / "build_evidence.py"
 DOCUMENT = REPO / "docs/POLICY-ENGINE.md"
 POLICY_PATH = "evidence/a20/POLICY.json"
-BASE_COMMIT = "918575ed1a6e82406ccf68b0497ee4c7572409d6"
+BASE_COMMIT = "5d7be7a6e32df92956a2eea9b281cc80d30ccde4"
 
 CLOSED = {"facts": {"state": "CLOSED"}}
 OPEN = {"facts": {"state": "OPEN"}}

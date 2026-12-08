@@ -82,15 +82,15 @@
     },
     {
       "generator": "A20",
-      "declared": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
-      "full": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
+      "declared": "5d7be7a6e32df92956a2eea9b281cc80d30ccde4",
+      "full": "5d7be7a6e32df92956a2eea9b281cc80d30ccde4",
       "producer": "evidence/a20/build_evidence.py",
       "record": "evidence/a20",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 918575ed1 after A19; the declared identity is the full SHA the record itself carries (candidate.commit), naming source commit S.",
-      "reproduction": "re-emitted deterministically at 918575ed1 (driver runs [0, 0], byte-identical to the written records) in forensics/A19-A20-A21-REEMISSION-918575ED1.md; every DECISION source recordSha256 matches its live source"
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 5d7be7a6e after A19; the declared identity is the full SHA the record itself carries (candidate.commit), naming source commit S.",
+      "reproduction": "re-emitted deterministically at 5d7be7a6e (driver runs [0, 0], byte-identical to the written records) in forensics/A20-REEMISSION-5D7BE7A6E.md; every DECISION source recordSha256 (9/9 sources, 8 obligations) matches its live source and the installed diff is bounded to the identity fields"
     },
     {
       "generator": "B4",

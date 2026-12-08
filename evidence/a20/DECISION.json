@@ -1,7 +1,7 @@
 {
   "action": "release",
   "candidate": {
-    "commit": "918575ed1a6e82406ccf68b0497ee4c7572409d6",
+    "commit": "5d7be7a6e32df92956a2eea9b281cc80d30ccde4",
     "producedBy": {
       "identity": "P-CAMPAIGN",
       "locator": "/actions/release/context/evidenceProducer",
@@ -250,7 +250,7 @@
         "unevaluable": 0,
         "vacuous": false
       },
-      "recordSha256": "582eb518561036bbe46d78e948d6d8de106f83c93f5e6dfc51e38c64f0e5038d",
+      "recordSha256": "9f3b99e1271a7f03e6d05c313c0904752ce791d2d931e890248c1f597f12d1ff",
       "required": true,
       "source": {
         "locator": "/events",
@@ -271,7 +271,7 @@
     "A17.forward-freeze-closed",
     "A19.retraction-propagated"
   ],
-  "pinDigest": "91e95b229137162755cb7868e85d4a10bfa4d615b3e248b332e2c8254667df69",
+  "pinDigest": "917f32603c84ad34c05932a48f1ed09b9ea8aeaa57bf486dc126b84e90876c15",
   "policyDigest": "a3fcce8f195216c714f7d7cca228ee4cbca001d986b8104b6d168ee9152afacf",
   "policyId": "release-policy",
   "policyVersion": 1,
