@@ -512,16 +512,16 @@
       "area": "ACCEPTANCE",
       "item": "Section 51 minimum criteria",
       "status": "OPEN",
-      "evidence": "3 demonstrated / 3 partial / 4 not run",
-      "next": "close vertical chain"
+      "evidence": "3 demonstrated / 3 partial / 4 not run (matrix at abe2078d8); checklist compiled at docs/ACCEPTANCE-52-MAPPING-2026-12-08.md; one missing link is candidate-bound consumer execution",
+      "next": "close the consumer-bound artifact link in the build/court venue"
     },
     {
       "id": "ACC-52",
       "area": "ACCEPTANCE",
       "item": "Section 52 frontier criteria",
       "status": "NOT_RUN",
-      "evidence": "0 demonstrated",
-      "next": "after 51"
+      "evidence": "0 demonstrated (matrix at abe2078d8); mapping at docs/ACCEPTANCE-52-MAPPING-2026-12-08.md: 0 satisfied / 2 partial / 3 not-demonstrated / 1 not-run; closure build-gated",
+      "next": "build/court venue: consumer-bound transcript for 52-d; no ACC-52 completion claim"
     },
     {
       "id": "RECEIPT",
