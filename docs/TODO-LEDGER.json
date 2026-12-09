@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-08",
-  "integration_head": "b198cbdf3",
+  "integration_head": "2cd99cbca",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,10 +13,10 @@
   ],
   "summary": {
     "total": 161,
-    "DONE": 77,
+    "DONE": 87,
     "IN_PROGRESS": 0,
-    "OPEN": 61,
-    "PARTIAL": 8,
+    "OPEN": 44,
+    "PARTIAL": 15,
     "BLOCKED": 8,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -1032,153 +1032,153 @@
       "id": "MEM-01",
       "area": "MEMORY",
       "item": "Remove unbounded raw-blob caching in evidence/a16/build_evidence.py",
-      "status": "OPEN",
-      "evidence": "build_evidence.py:802 @lru_cache(maxsize=None) on _candidate_blob; :825 returns result.stdout, so every blob stays resident for the process lifetime.",
-      "next": "Replace with a bounded cache or none; add a memory test. See docs/TASKS-2026-12-08-MEMORY-RELEASE.md MEM-01."
+      "status": "DONE",
+      "evidence": "Removed: @lru_cache(maxsize=None) and _candidate_blob are gone; immutable bytes-refusing BlobFacts held in a 256-entry population-independent OrderedDict LRU. Producer VmHWM 88.7 MiB for the ~2.28 GB population (forensics/A16-BOUNDED-CACHE-2026-12-08.md section B/D; test_a16_fact_cache 10 OK).",
+      "next": "None; bounded facts are the A16 path and were re-emitted at 6ec302378 (forensics/A16-REEMISSION-MEMORY-2026-12-08.md). See MEM-01."
     },
     {
       "id": "MEM-02",
       "area": "MEMORY",
       "item": "Stream Git subprocess output in evidence_currency.py::batch_sha256",
-      "status": "OPEN",
-      "evidence": "evidence_currency.py:440-481; subprocess.run capture_output=True at :448-454; io.BytesIO(completed.stdout) at :455. The chunk loop :471-479 chunks memory, not the pipe.",
-      "next": "Use a persistent cat-file reader (MEM-14); preserve identical digests. See MEM-02."
+      "status": "DONE",
+      "evidence": "batch_sha256 drives one GitBlobStream.sha256_object (any object type); dicts equal to the old path on 304 specs (303 unique; tree, commit, missing, duplicate); test_evidence_currency 11 OK (forensics/CURRENCY-STREAMING-MIGRATION-2026-12-08.md).",
+      "next": "None; classify, freshness_report and negative_control share the one change. See MEM-02."
     },
     {
       "id": "MEM-03",
       "area": "MEMORY",
       "item": "Stream Git subprocess output in record_identity.py::_blob_digests",
-      "status": "OPEN",
-      "evidence": "record_identity.py:390-430; _git_bytes :366-379 with capture_output at :371-373; io.BytesIO(out) at :401.",
-      "next": "Route through MEM-14; missing or short reads still return None. See MEM-03."
+      "status": "DONE",
+      "evidence": "_blob_digests drives one GitBlobStream.sha256_object; equal on 5 specs (tree/missing/duplicate); the old non-blob desync defect is removed; test_record_identity 17 OK (forensics/RECORD-IDENTITY-STREAMING-2026-12-08.md).",
+      "next": "None; consumer_closure.git_blob_hashes uses the same reader. See MEM-03."
     },
     {
       "id": "MEM-04",
       "area": "MEMORY",
       "item": "Route evidence_currency.py --freshness through the existing streaming code path",
-      "status": "OPEN",
-      "evidence": "freshness_report :877 calls buffered repo.batch_sha256(specs) at :994; the afdf9a227 4.08 GB to 256 MiB streaming is the corpus parse in classify :611-645, not the blob path. --freshness measured 14.08 GiB (forensics/A11-HARDEN-CANDIDATE-INVARIANT.md).",
-      "next": "Share a streaming blob reader with classify; re-measure against the 1.00 GiB target (MEM-19). See MEM-04."
+      "status": "DONE",
+      "evidence": "freshness_report reaches the streaming batch_sha256/GitBlobStream, not a buffered blob path; --freshness cold 331 MiB / warm 103 MiB at a 4 GiB cap, was 14.08 GiB (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section E).",
+      "next": "None; the opt-in --incremental-index builds on the same path. See MEM-04."
     },
     {
       "id": "MEM-05",
       "area": "MEMORY",
       "item": "Fuse hashing with media-type detection",
-      "status": "OPEN",
-      "evidence": "Hash and media-type detection are separate passes; no fused reader exists.",
-      "next": "Add one streaming pass that hashes and sniffs media type; preserve harden.loads refusals. See MEM-05."
+      "status": "PARTIAL",
+      "evidence": "evidence_stream.hash_stream fuses SHA-256, size and media type in one pass across chunk boundaries (35 tests OK); not imported by any production caller (forensics/STREAM-MODULES-SCALING-2026-12-08.md section B/D).",
+      "next": "Wire hash_stream into the A16/freshness fact path, one consumer at a time, with the existing differential. See MEM-05."
     },
     {
       "id": "MEM-06",
       "area": "MEMORY",
       "item": "Streaming canonical JSON hashing",
-      "status": "OPEN",
-      "evidence": "record_identity.py:356-358 canonical_record_digest materialises the record via _canonical_bytes :338-341 (json.dumps).",
-      "next": "Hash canonical JSON incrementally; prove digests identical. See MEM-06."
+      "status": "PARTIAL",
+      "evidence": "evidence_stream.canonical_json_digest reuses harden.loads + record_identity.canonical_record_digest (no parser reimplementation); identical on 9 accepted fixtures and 11 refused fixtures with the same code; not wired into a consumer (forensics/STREAM-MODULES-SCALING-2026-12-08.md section C).",
+      "next": "Switch record_identity/evidence_currency per-record hashing to canonical_json_digest behind the differential. See MEM-06."
     },
     {
       "id": "MEM-07",
       "area": "MEMORY",
       "item": "Release parsed objects immediately after extracting required facts",
       "status": "PARTIAL",
-      "evidence": "Done for evidence_graph (b73730aca) and evidence_currency.classify (afdf9a227); not audited across all producers, e.g. build_evidence.py.",
-      "next": "Audit remaining producers for retained parsed trees. See MEM-07."
+      "evidence": "Done for evidence_graph (b73730aca), evidence_currency.classify (afdf9a227) and the bounded A16 path; not yet audited across the remaining producers.",
+      "next": "Audit every remaining producer for retained parsed trees. See MEM-07."
     },
     {
       "id": "MEM-08",
       "area": "MEMORY",
       "item": "Deduplicate hashing by immutable Git object identity",
-      "status": "OPEN",
-      "evidence": "batch_sha256 dedupes spec strings only (:442); identical blobs at different paths are re-hashed.",
-      "next": "Dedupe by blob oid, not path; prove identical digests. See MEM-08."
+      "status": "PARTIAL",
+      "evidence": "Object-level dedup demonstrated in the opt-in evidence_index: cold hashed 3,548 unique objects for 7,779 specs; warm hashed 0 with 7,779 hits (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section E). The default freshness path still dedupes spec strings only.",
+      "next": "Make oid-keyed dedup the default, independent of --incremental-index. See MEM-08."
     },
     {
       "id": "MEM-09",
       "area": "MEMORY",
       "item": "Bounded metadata caches",
-      "status": "OPEN",
-      "evidence": "Unbounded lru_cache at build_evidence.py:802 is the concrete case; Repo._tree_paths and _candidate_cache (evidence_currency.py:310-311) are unbounded per run.",
-      "next": "Introduce bounded_cache (MEM-13). See MEM-09."
+      "status": "PARTIAL",
+      "evidence": "The concrete unbounded lru_cache is gone (A16 bounded at 256); bounded_cache.BoundedCache (LRU + byte bound + bytes-free validation) is implemented and tested (35 tests) but unwired; Repo._tree_paths and _candidate_cache remain per-run unbounded (evidence_currency.py:310-311).",
+      "next": "Adopt BoundedCache for the writer/reader caches. See MEM-09."
     },
     {
       "id": "MEM-10",
       "area": "MEMORY",
       "item": "Out-of-core evidence indexing (SQLite) if needed",
-      "status": "OPEN",
-      "evidence": "Conditional on MEM-17 measurements; no index exists.",
-      "next": "Adopt only if MEM-17 shows the in-memory index dominates. See MEM-10."
+      "status": "DONE",
+      "evidence": "evidence_index.py implements the evidence-index/1 SQLite facts store (WAL, synchronous=FULL, one transaction per put; an interrupted write leaves no row); opt-in --incremental-index, 13 tests (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section A/D). A cache, not an authority.",
+      "next": "None; extend coverage beyond full-commit specs under MEM-12. See MEM-10."
     },
     {
       "id": "MEM-11",
       "area": "MEMORY",
       "item": "Merkle-based incremental verification",
-      "status": "OPEN",
-      "evidence": "No Merkle structure exists in the currency tools.",
-      "next": "Design after MEM-17. See MEM-11."
+      "status": "PARTIAL",
+      "evidence": "merkle.py implements a domain-separated (0x00/0x01/0x02) tree, positional inclusion proofs and an O(log n) streaming root (13 tests; 1,000-leaf proofs verify). Roots are not persisted and no verification consumer uses it.",
+      "next": "Persist roots and bind them into the currency verification path. See MEM-11."
     },
     {
       "id": "MEM-12",
       "area": "MEMORY",
       "item": "Verified incremental dependency invalidation",
-      "status": "OPEN",
-      "evidence": "EVIDENCE-REBASE-DECISION is OPEN; invalidation is whole-corpus today.",
-      "next": "Bind invalidation to changed input digests. See MEM-12."
+      "status": "PARTIAL",
+      "evidence": "incremental.py implements reverse closure, affected_plan (dependencies-first order; SCC/self-loop cycles) and deterministic ordering (13 tests; a 2,000-node cycle terminates). Not yet used to skip unaffected records; edges are caller-supplied and no path-to-leaf map exists (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section C).",
+      "next": "Derive edges from the freeze graph plus a path-to-leaf map and consume the plan. See MEM-12."
     },
     {
       "id": "MEM-13",
       "area": "MEMORY",
       "item": "New shared modules forensics/tools/{git_blob_stream,evidence_stream,bounded_cache}.py with tests",
-      "status": "OPEN",
-      "evidence": "None of the six files exist (observed absent): git_blob_stream.py, evidence_stream.py, bounded_cache.py, test_git_blob_stream.py, test_evidence_stream.py, test_memory_scaling.py.",
-      "next": "Create modules and tests. See MEM-13."
+      "status": "DONE",
+      "evidence": "All six files exist with tests: git_blob_stream.py, evidence_stream.py, bounded_cache.py, test_git_blob_stream.py, test_evidence_stream.py, test_memory_scaling.py (forensics/GIT-BLOB-STREAM-2026-12-08.md; forensics/STREAM-MODULES-SCALING-2026-12-08.md; 15 + 35 tests OK).",
+      "next": "None. See MEM-13."
     },
     {
       "id": "MEM-14",
       "area": "MEMORY",
       "item": "Persistent git cat-file --batch reader with bounded scheduling, exact-length reads, protocol validation, checked exit status, cleanup, no unbounded buffer, no pipe deadlock",
-      "status": "OPEN",
-      "evidence": "No persistent reader exists; callers buffer (evidence_currency.py:448-455, record_identity.py:398-401).",
-      "next": "Implement and test under MEM-13. See MEM-14."
+      "status": "DONE",
+      "evidence": "GitBlobStream is the persistent cat-file --batch reader: 4096-B header bound, exact-length reads, protocol validation, checked exit, 10 s terminate/kill reap, distinct fail-closed exceptions (forensics/GIT-BLOB-STREAM-2026-12-08.md; 15 tests).",
+      "next": "None. See MEM-14."
     },
     {
       "id": "MEM-15",
       "area": "MEMORY",
       "item": "Preserve hardened JSON parser and refusal semantics; stream only after equivalence",
-      "status": "OPEN",
-      "evidence": "forensics/tools/harden.py (54477 B) defines PH_REFUSED_* (:89-101) and loads (:576); a16 duplicate-key control build_evidence.py:456-465. The equivalence gate is not built.",
-      "next": "Prove equivalence for malformed input, duplicate keys, numeric forms and all negative controls before streaming. See MEM-15."
+      "status": "PARTIAL",
+      "evidence": "Equivalence gate built: canonical_json_digest equals record_identity.canonical_record_digest(harden.loads(...)) on 9 accepted fixtures and raises the same harden.Refusal code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, -0, +, invalid UTF-8, lone surrogate); 2**80 refused at 64-bit and equal at 128-bit (forensics/STREAM-MODULES-SCALING-2026-12-08.md section C). Hardened parser reused, not reimplemented; no consumer switched yet.",
+      "next": "Switch a streaming consumer only after the gate stays green for its inputs. See MEM-15."
     },
     {
       "id": "MEM-16",
       "area": "MEMORY",
       "item": "Memory-conversion invariants: coverage, digests, classifications, controls, determinism, identity enforcement, fail-closed, reference verification, reduced peak",
-      "status": "OPEN",
-      "evidence": "Acceptance set for MEM-01..MEM-15; baselines in docs/RE-FREEZE-PLAN.md streaming tables.",
-      "next": "Demonstrate each invariant on the converted tools. See MEM-16."
+      "status": "DONE",
+      "evidence": "Every invariant demonstrated with per-invariant citations in docs/TASKS-2026-12-08-MEMORY-RELEASE.md section 6.3: coverage 1285/1285 and 1288/1288; digests equal; classifications identical; controls retained; deterministic; identity enforced; fail-closed; reference verification retained; peak reduced; identity drift accounted for in section 6.4.",
+      "next": "None; re-check per candidate when the ordered chain moves. See MEM-16."
     },
     {
       "id": "MEM-17",
       "area": "MEMORY",
       "item": "Memory scalability court over synthetic populations: peak RSS, cgroup peak, anonymous, file-cache, time, bytes, cache effectiveness, cold and warm",
-      "status": "OPEN",
-      "evidence": "No court exists; AGENTS.md 6.1 names the required quantities.",
-      "next": "Build the court in forensics/tools/tests/test_memory_scaling.py. See MEM-17."
+      "status": "PARTIAL",
+      "evidence": "Synthetic court test_memory_scaling (tracemalloc) peak flat at ~209 KB from 10 to 1,000 members, with bytes/elapsed/cache entries-evictions (forensics/STREAM-MODULES-SCALING-2026-12-08.md section D); cold/warm freshness measured in forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section E (331/103 MiB; warm hashed 0). The one court does not yet record cgroup peak, anonymous memory, file-cache or per-population RSS.",
+      "next": "Add cgroup peak, anonymous memory, file-cache and per-population RSS plus cold/warm to test_memory_scaling.py. See MEM-17."
     },
     {
       "id": "MEM-18",
       "area": "MEMORY",
       "item": "Adopt maturity levels M0-M7 with immediate target M3-M4",
-      "status": "OPEN",
-      "evidence": "No M0-M7 definition found in the tracked docs.",
-      "next": "Write the level definitions and the current level. See MEM-18."
+      "status": "DONE",
+      "evidence": "M0-M7 defined in docs/TASKS-2026-12-08-MEMORY-RELEASE.md section 6.1; current level M4. M3 bounded streaming and M4 bounded caches + object-level dedup demonstrated by test_git_blob_stream, test_memory_scaling, test_bounded_cache, test_evidence_index. M5-M7 defined but not claimed.",
+      "next": "None for the M3-M4 target; M5-M7 remain future work. See MEM-18."
     },
     {
       "id": "MEM-19",
       "area": "MEMORY",
       "item": "Ratify targets by controlled benchmarking: freshness 9.83 to 1.00 GiB, full sigstore 6.50 to 1.00 GiB, in-process 4.30 to 0.50 GiB",
-      "status": "PARTIAL",
-      "evidence": "Starting points in AGENTS.md 6.1 (freshness 9.83 GiB, later 14.08 GiB; sigstore 6.50 GiB; in-process 4.30 GiB). Targets not ratified.",
-      "next": "Measure the converted implementation per MEM-17. See MEM-19."
+      "status": "DONE",
+      "evidence": "Measured and met for this candidate/toolchain (docs/TASKS-2026-12-08-MEMORY-RELEASE.md section 6.2): freshness 331/103 MiB, sigstore 353.6 MiB, in-process 266 MiB, A11 producer 39.26 MiB cgroup / 51.39 MiB RSS, against 1.00/1.00/0.50/1.00 GiB. Candidate-scoped, not universal.",
+      "next": "None; re-ratify only for a new candidate/toolchain. See MEM-19."
     },
     {
       "id": "REL-01",

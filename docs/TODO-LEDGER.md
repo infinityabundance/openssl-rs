@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-08. Integration head: `staging` @ `b198cbdf3`. Summary (counted from the JSON, not by hand): **DONE 77 / OPEN 61 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
+Last updated: 2026-12-08. Integration head: `staging` @ `2cd99cbca`. Summary (counted from the JSON, not by hand): **DONE 87 / OPEN 44 / PARTIAL 15 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -264,30 +264,32 @@ and the Minerva-class leaks are implicit by nature.
 New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
 copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
 `statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
-status); counts are **DONE 77 / OPEN 61 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 /
-BLOCKED 8** (161 items).
+status); counts are **DONE 87 / OPEN 44 / PARTIAL 15 / CLOSED 4 / NOT_RUN 3 /
+BLOCKED 8** (161 items). Evidence for each MEM status is in `TODO-LEDGER.json`
+and `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §1–§6 (with §6.1 maturity, §6.2
+targets, §6.3 invariants, §6.4 identity drift).
 
 | ID | Status | Requirement | Venue |
 |---|---|---|---|
-| MEM-01 | OPEN | Remove unbounded raw-blob caching in `evidence/a16/build_evidence.py` | none |
-| MEM-02 | OPEN | Stream Git subprocess output in `evidence_currency.py::batch_sha256` | none |
-| MEM-03 | OPEN | Stream Git subprocess output in `record_identity.py::_blob_digests` | none |
-| MEM-04 | OPEN | Route `--freshness` through the existing streaming code path | none |
-| MEM-05 | OPEN | Fuse hashing with media-type detection | none |
-| MEM-06 | OPEN | Streaming canonical JSON hashing | none |
+| MEM-01 | DONE | Remove unbounded raw-blob caching in `evidence/a16/build_evidence.py` | none |
+| MEM-02 | DONE | Stream Git subprocess output in `evidence_currency.py::batch_sha256` | none |
+| MEM-03 | DONE | Stream Git subprocess output in `record_identity.py::_blob_digests` | none |
+| MEM-04 | DONE | Route `--freshness` through the existing streaming code path | none |
+| MEM-05 | PARTIAL | Fuse hashing with media-type detection | none |
+| MEM-06 | PARTIAL | Streaming canonical JSON hashing | none |
 | MEM-07 | PARTIAL | Release parsed objects immediately after extracting facts | none |
-| MEM-08 | OPEN | Deduplicate hashing by immutable Git object identity | none |
-| MEM-09 | OPEN | Bounded metadata caches | none |
-| MEM-10 | OPEN | Out-of-core evidence indexing (SQLite) if needed | none |
-| MEM-11 | OPEN | Merkle-based incremental verification | none |
-| MEM-12 | OPEN | Verified incremental dependency invalidation | none |
-| MEM-13 | OPEN | Shared `git_blob_stream`/`evidence_stream`/`bounded_cache` modules and tests | none |
-| MEM-14 | OPEN | Persistent `git cat-file --batch` reader (bounded, exact-length, checked) | none |
-| MEM-15 | OPEN | Preserve hardened JSON refusals; stream only after equivalence | none |
-| MEM-16 | OPEN | Memory-conversion invariants (coverage, digests, controls, determinism) | none |
-| MEM-17 | OPEN | Memory scalability court (RSS, cgroup, anon, cache, cold/warm) | none |
-| MEM-18 | OPEN | Adopt maturity levels M0-M7, target M3-M4 | none |
-| MEM-19 | PARTIAL | Ratify 1.00/1.00/0.50 GiB targets by controlled benchmarking | none |
+| MEM-08 | PARTIAL | Deduplicate hashing by immutable Git object identity | none |
+| MEM-09 | PARTIAL | Bounded metadata caches | none |
+| MEM-10 | DONE | Out-of-core evidence indexing (SQLite) if needed | none |
+| MEM-11 | PARTIAL | Merkle-based incremental verification | none |
+| MEM-12 | PARTIAL | Verified incremental dependency invalidation | none |
+| MEM-13 | DONE | Shared `git_blob_stream`/`evidence_stream`/`bounded_cache` modules and tests | none |
+| MEM-14 | DONE | Persistent `git cat-file --batch` reader (bounded, exact-length, checked) | none |
+| MEM-15 | PARTIAL | Preserve hardened JSON refusals; stream only after equivalence | none |
+| MEM-16 | DONE | Memory-conversion invariants (coverage, digests, controls, determinism) | none |
+| MEM-17 | PARTIAL | Memory scalability court (RSS, cgroup, anon, cache, cold/warm) | none |
+| MEM-18 | DONE | Adopt maturity levels M0-M7, target M3-M4 | none |
+| MEM-19 | DONE | Ratify 1.00/1.00/0.50 GiB targets by controlled benchmarking | none |
 | REL-01 | OPEN | Bring the constant-time gate into the identity model | none (audit) |
 | REL-02 | PARTIAL | The 1000-family corpus | build venue |
 | REL-03 | PARTIAL | curl and OpenSSH courts | build venue |

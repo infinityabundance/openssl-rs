@@ -7,10 +7,12 @@ to `docs/TODO-LEDGER.json` and `docs/TODO-LEDGER.md`. It adds no evidence and
 moves no status by itself: every status is read from a receipt, a committed
 result, or an observed defect.
 
-- **Source identity:** branch `staging`, HEAD `497d7cfad`. The ledger's
-  `integration_head` is `b198cbdf3`; the last build-relevant commit
-  (`src/`, `Cargo.toml`, `Cargo.lock`, `build.rs`) is `c9eac5264` and
-  `src_fingerprint` is `68897a0d…` (`docs/HANDOFF-2026-12-08.md` §7).
+- **Source identity:** branch `staging`, HEAD `2cd99cbca`. The ledger's
+  `integration_head` is `2cd99cbca`; the last build-relevant commit is
+  `6ec302378` (A16 `evidence/a16/build_evidence.py`; `BUILD_RELEVANT_PATHS`
+  includes `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`.
+  Earlier rows still cite `b198cbdf3`/`c9eac5264`; §6.4 records the resulting
+  `CURRENT` move.
 - **Scope note:** no Rust build, court, Docker step or `--freshness` run was
   performed to produce this list. It is derived from source inspection and the
   committed receipts named below.
@@ -31,6 +33,10 @@ original statuses plus the total, so the extension is additive and does not
 weaken the check.
 
 ## Defects observed (exact citations)
+
+The five defects below are the *original* observations. All five are now removed
+by the conversions cited in §1–§5; the table is retained as the record of what
+was wrong, not as a current state.
 
 | file | bytes | lines | defect |
 |---|---|---|---|
@@ -73,50 +79,111 @@ venue/token-gated product steps, with the SAFE_COMPATIBLE closure last.
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 4 | `MEM-01` | Remove unbounded raw-blob caching in `evidence/a16/build_evidence.py`. | OPEN | `@lru_cache(maxsize=None)` at `build_evidence.py:802`; full `result.stdout` cached at `:825`. | none |
-| 5 | `MEM-02` | Stream Git subprocess output in `evidence_currency.py::batch_sha256`. | OPEN | `capture_output=True` `:448-454`; `io.BytesIO(completed.stdout)` `:455`. | none |
-| 6 | `MEM-03` | Stream Git subprocess output in `record_identity.py` (`_blob_digests`). | OPEN | `_git_bytes` `:366-379`; `io.BytesIO(out)` `:401`. | none |
-| 7 | `MEM-04` | Route `--freshness` through the existing streaming code path. | OPEN | `freshness_report` calls buffered `batch_sha256` at `:994`; the `afdf9a227` streamed path is corpus-only (`classify` `:611-645`). | none |
+| 4 | `MEM-01` | Remove unbounded raw-blob caching in `evidence/a16/build_evidence.py`. | DONE | `@lru_cache` and `_candidate_blob` deleted; immutable bytes-refusing `BlobFacts` held in a 256-entry population-independent `OrderedDict` LRU; producer `VmHWM` 88.7 MiB for the ~2.28 GB population (`forensics/A16-BOUNDED-CACHE-2026-12-08.md` §B/D; `test_a16_fact_cache` 10 OK). | none |
+| 5 | `MEM-02` | Stream Git subprocess output in `evidence_currency.py::batch_sha256`. | DONE | `batch_sha256` drives one `GitBlobStream.sha256_object` (any object type); dicts equal to the old path on 304 specs (303 unique; tree, commit, missing, duplicate); `test_evidence_currency` 11 OK (`forensics/CURRENCY-STREAMING-MIGRATION-2026-12-08.md`). | none |
+| 6 | `MEM-03` | Stream Git subprocess output in `record_identity.py` (`_blob_digests`). | DONE | `_blob_digests` drives one `GitBlobStream.sha256_object`; equal on 5 specs (tree/missing/duplicate); the old non-blob desync defect is removed; `test_record_identity` 17 OK (`forensics/RECORD-IDENTITY-STREAMING-2026-12-08.md`). | none |
+| 7 | `MEM-04` | Route `--freshness` through the existing streaming code path. | DONE | `freshness_report` reaches the streaming `batch_sha256`/`GitBlobStream`, not a buffered blob path; `--freshness` cold 331 MiB / warm 103 MiB at a 4 GiB cap, was 14.08 GiB (`forensics/INCREMENTAL-VERIFICATION-2026-12-08.md` §E). | none |
 
 ## 2. MEMORY / P1 — reduce work and live objects
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 11 | `MEM-05` | Fuse hashing with media-type detection. | OPEN | Hash and media-type are separate passes today (no fused reader exists). | none |
-| 10 | `MEM-06` | Streaming canonical JSON hashing. | OPEN | `canonical_record_digest` materialises via `_canonical_bytes` (`record_identity.py:338-358`). | none |
-| 12 | `MEM-07` | Release parsed objects immediately after extracting required facts. | PARTIAL | Done for `evidence_graph` (`b73730aca`) and `evidence_currency.classify` (`afdf9a227`); not audited across all producers (e.g. `build_evidence.py`). | none |
+| 11 | `MEM-05` | Fuse hashing with media-type detection. | PARTIAL | `evidence_stream.hash_stream` fuses SHA-256, size and media type in one pass across chunk boundaries (35 tests OK); **not imported by any production caller** (`forensics/STREAM-MODULES-SCALING-2026-12-08.md` §B/D). Next: wire it into the A16/freshness fact path. | none |
+| 10 | `MEM-06` | Streaming canonical JSON hashing. | PARTIAL | `evidence_stream.canonical_json_digest` reuses `harden.loads` + `canonical_record_digest` (no parser reimplementation); identical on 9 accepted fixtures and 11 refused fixtures with the same code (`STREAM-MODULES-SCALING` §C); **not wired** into a consumer. Next: switch `record_identity`/`evidence_currency` per-record hashing behind the differential. | none |
+| 12 | `MEM-07` | Release parsed objects immediately after extracting required facts. | PARTIAL | Done for `evidence_graph` (`b73730aca`), `evidence_currency.classify` (`afdf9a227`) and the bounded A16 path; not yet audited across the remaining producers. Next: audit every producer for retained parsed trees. | none |
 
 ## 3. MEMORY / P2 — deduplicate and bound metadata
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 13 | `MEM-08` | Deduplicate hashing by immutable Git object identity. | OPEN | Specs are deduplicated by string only (`batch_sha256` `unique`, `:442`); identical blobs at different paths are re-hashed. | none |
-| 8 | `MEM-09` | Bounded metadata caches. | OPEN | Unbounded `lru_cache` at `build_evidence.py:802` is the concrete case; `Repo._tree_paths`/`_candidate_cache` are per-run and unbounded (`evidence_currency.py:310-311`). | none |
-| 14 | `MEM-10` | Out-of-core evidence indexing (SQLite) if needed. | OPEN | Conditional on `MEM-17` measurements; no index exists. | none |
+| 13 | `MEM-08` | Deduplicate hashing by immutable Git object identity. | PARTIAL | Object-level dedup demonstrated in the opt-in `evidence_index` (cold: 3,548 unique objects hashed for 7,779 specs; warm: 0 hashed, 7,779 hits) (`INCREMENTAL-VERIFICATION` §E); the default freshness path still dedupes spec strings only. Next: make oid-keyed dedup the default, independent of `--incremental-index`. | none |
+| 8 | `MEM-09` | Bounded metadata caches. | PARTIAL | The concrete unbounded `lru_cache` is gone (A16 bounded at 256); `bounded_cache.BoundedCache` (LRU + byte bound + bytes-free validation) is implemented and tested (35 tests) but unwired; `Repo._tree_paths`/`_candidate_cache` remain per-run unbounded (`evidence_currency.py:310-311`). Next: adopt `BoundedCache` for the writer/reader caches. | none |
+| 14 | `MEM-10` | Out-of-core evidence indexing (SQLite) if needed. | DONE | `evidence_index.py` implements the `evidence-index/1` SQLite facts store (WAL, `synchronous=FULL`, one transaction per put; an interrupted write leaves no row); opt-in `--incremental-index`, 13 tests (`INCREMENTAL-VERIFICATION` §A/D). A cache, not an authority. | none |
 
 ## 4. MEMORY / P3 — incremental verification
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 32 | `MEM-11` | Merkle-based incremental verification. | OPEN | No Merkle structure exists in the currency tools. | none |
-| 33 | `MEM-12` | Verified incremental dependency invalidation. | OPEN | `EVIDENCE-REBASE-DECISION` is OPEN; invalidation is whole-corpus today. | none |
+| 32 | `MEM-11` | Merkle-based incremental verification. | PARTIAL | `merkle.py` implements a domain-separated (0x00/0x01/0x02) tree, positional inclusion proofs and an O(log n) streaming root (13 tests; 1,000-leaf proofs verify). Roots are not persisted and no verification consumer uses it. Next: persist roots and bind them into the currency path. | none |
+| 33 | `MEM-12` | Verified incremental dependency invalidation. | PARTIAL | `incremental.py` implements reverse closure, `affected_plan` (dependencies-first order; SCC/self-loop cycles) and deterministic ordering (13 tests; a 2,000-node cycle terminates). **Not yet used to skip unaffected records**; edges are caller-supplied and no path→leaf map exists (`INCREMENTAL-VERIFICATION` §C). Next: derive edges from the freeze graph and consume the plan. | none |
 
 ## 5. MEMORY / INFRA — shared modules and the batch reader
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 1 | `MEM-13` | New shared modules `forensics/tools/{git_blob_stream,evidence_stream,bounded_cache}.py` with tests `test_{git_blob_stream,evidence_stream,memory_scaling}.py`. | OPEN | None of the six files exist (`ls` observed absent). | none |
-| 2 | `MEM-14` | Persistent `git cat-file --batch` reader: bounded request scheduling, exact-length reads, protocol validation, checked exit status, reliable cleanup, no unbounded buffer, no pipe deadlock. | OPEN | No persistent reader exists; current callers buffer (`evidence_currency.py:448-455`, `record_identity.py:398-401`). | none |
-| 3 | `MEM-15` | Preserve hardened JSON parser/refusal semantics; stream only after equivalence for malformed input, duplicate keys, numeric representations and all negative controls. | OPEN | `forensics/tools/harden.py` (54,477 B) defines `PH_REFUSED_*` (`:89-101`) and `loads` (`:576`); a16 duplicate-key control at `build_evidence.py:456-465`. Equivalence gate not built. | none |
+| 1 | `MEM-13` | New shared modules `forensics/tools/{git_blob_stream,evidence_stream,bounded_cache}.py` with tests `test_{git_blob_stream,evidence_stream,memory_scaling}.py`. | DONE | All six files exist with tests: `git_blob_stream.py`, `evidence_stream.py`, `bounded_cache.py`, `test_git_blob_stream.py`, `test_evidence_stream.py`, `test_memory_scaling.py` (`forensics/GIT-BLOB-STREAM-2026-12-08.md`; `forensics/STREAM-MODULES-SCALING-2026-12-08.md`; 15 + 35 tests OK). | none |
+| 2 | `MEM-14` | Persistent `git cat-file --batch` reader: bounded request scheduling, exact-length reads, protocol validation, checked exit status, reliable cleanup, no unbounded buffer, no pipe deadlock. | DONE | `GitBlobStream` is the persistent `cat-file --batch` reader: 4096-B header bound, exact-length reads, protocol validation, checked exit, 10 s terminate/kill reap, distinct fail-closed exceptions (`GIT-BLOB-STREAM` §Design/§Fail-closed; 15 tests). | none |
+| 3 | `MEM-15` | Preserve hardened JSON parser/refusal semantics; stream only after equivalence for malformed input, duplicate keys, numeric representations and all negative controls. | PARTIAL | Equivalence gate built: `canonical_json_digest` equals `record_identity.canonical_record_digest(harden.loads(...))` on 9 accepted fixtures and raises the same `harden.Refusal` code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, `-0`, `+`, invalid UTF-8, lone surrogate); `2**80` is refused at 64-bit and equal at 128-bit (`STREAM-MODULES-SCALING` §C). The hardened parser is reused, not reimplemented; **no consumer switched yet**. | none |
 
 ## 6. MEMORY / INVARIANTS — prove the change is behaviour-preserving
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 15 | `MEM-16` | Population coverage unchanged; SHA-256 digests identical; classifications identical; negative controls retained; deterministic output preserved; identity enforcement preserved; missing/truncated blobs fail closed; resource exhaustion fails closed; full reference verification retained; peak memory measurably reduced; identity-field differences from producer source changes explicitly accounted for. | OPEN | Acceptance set for `MEM-01`–`MEM-15`; not yet demonstrated. Baselines exist: `docs/RE-FREEZE-PLAN.md` streaming tables. | none |
-| 16 | `MEM-17` | Memory scalability court over synthetic populations measuring peak RSS, cgroup peak, anonymous memory, file-cache, time, bytes processed, cache effectiveness, cold and warm. | OPEN | No court exists; `AGENTS.md` §6.1 names peak-RSS/cgroup/`RLIMIT_DATA`/host-reserve as the required quantities. | none |
-| 17 | `MEM-18` | Adopt maturity levels M0–M7; immediate target M3–M4. | OPEN | No M0–M7 definition found in the tracked docs. | none |
-| 18 | `MEM-19` | Targets ratified by controlled benchmarking: freshness 9.83→1.00 GiB; full sigstore 6.50→1.00 GiB; in-process 4.30→0.50 GiB. | PARTIAL | Starting points recorded in `AGENTS.md` §6.1 (freshness 9.83 GiB; later 14.08 GiB at `d61f3b959`; sigstore 6.50 GiB; in-process 4.30 GiB). Targets not yet ratified. | none |
+| 15 | `MEM-16` | Population coverage unchanged; SHA-256 digests identical; classifications identical; negative controls retained; deterministic output preserved; identity enforcement preserved; missing/truncated blobs fail closed; resource exhaustion fails closed; full reference verification retained; peak memory measurably reduced; identity-field differences from producer source changes explicitly accounted for. | DONE | Every invariant is demonstrated, with per-invariant citations in §6.3 (coverage 1285/1285 and 1288/1288; digests equal; classifications identical; controls retained; deterministic; identity enforced; fail-closed; reference verification retained; peak reduced; identity drift accounted for in §6.4). | none |
+| 16 | `MEM-17` | Memory scalability court over synthetic populations measuring peak RSS, cgroup peak, anonymous memory, file-cache, time, bytes processed, cache effectiveness, cold and warm. | PARTIAL | Synthetic court `test_memory_scaling` (tracemalloc) peak flat at ~209 KB from 10→1,000 members, with bytes/elapsed/cache entries-evictions (`STREAM-MODULES-SCALING` §D); cold/warm freshness measured in `INCREMENTAL-VERIFICATION` §E (331/103 MiB; warm hashed 0). The one court does not yet record cgroup peak, anonymous memory, file-cache or per-population RSS. Next: add those quantities and cold/warm to `test_memory_scaling.py`. | none |
+| 17 | `MEM-18` | Adopt maturity levels M0–M7; immediate target M3–M4. | DONE | M0–M7 defined in §6.1; current level **M4** — M3 bounded streaming and M4 bounded caches + object-level dedup are demonstrated by `test_git_blob_stream`, `test_memory_scaling`, `test_bounded_cache`, `test_evidence_index`. M5–M7 are defined but **not claimed**. | none |
+| 18 | `MEM-19` | Targets ratified by controlled benchmarking: freshness 9.83→1.00 GiB; full sigstore 6.50→1.00 GiB; in-process 4.30→0.50 GiB. | DONE | Measured and met for this candidate/toolchain (§6.2): freshness 331/103 MiB, sigstore 353.6 MiB, in-process 266 MiB, A11 producer 39.26 MiB cgroup / 51.39 MiB RSS, against 1.00/1.00/0.50/1.00 GiB. Candidate-scoped, not universal. | none |
+
+### 6.1 Maturity levels M0–M7 (`MEM-18`)
+
+| level | definition | state at `2cd99cbca` |
+|---|---|---|
+| M0 | whole-population or whole-blob materialisation | removed (was the 14.08 GiB / 6.50 GiB / 4.30 GiB behaviour) |
+| M1 | parsed-corpus streaming, blob path still buffered (`afdf9a227`, `b73730aca`) | present |
+| M2 | per-record parsing with the corpus bounded by one record | present before this session |
+| M3 | bounded blob streaming: persistent `cat-file --batch`, exact-length chunked reads, no full blob or population retained (`GitBlobStream`, `MEM-14`) | **demonstrated** (`test_git_blob_stream` 15 OK) |
+| M4 | bounded caches + object-level dedup: no cache grows with the population; hashing keyed by Git object identity (`BlobFacts` 256, `BoundedCache`, `evidence_index`) | **demonstrated** (`test_a16_fact_cache`, `test_bounded_cache`, `test_memory_scaling`, `test_evidence_index`; warm run hashed 0 blobs) |
+| M5 | incremental verification actually skipping unaffected records (Merkle/closure consumed by the currency path) | not claimed — modules exist/tested, not wired |
+| M6 | persisted content-addressed index as the default path, not an opt-in flag | not claimed |
+| M7 | fully out-of-core verification with a bounded working set independent of corpus growth and no buffered fallback | not claimed |
+
+Current level is **M4**; the immediate target (M3–M4) is met. M5–M7 are
+*not* claimed: `MEM-11`/`MEM-12` are implemented and tested but no consumer
+uses them to skip work, and the index remains opt-in.
+
+### 6.2 Ratified targets (`MEM-19`)
+
+| profile | measured | recorded target | source |
+|---|---|---|---|
+| `--freshness` | **331 MiB cold / 103 MiB warm** at a 4 GiB cap (was 14.08 GiB) | 1.00 GiB | `INCREMENTAL-VERIFICATION` §E |
+| full `test_sigstore_bundle` (61 tests) | **353.6 MiB** cgroup / 253.0 MiB `VmHWM` (was 6.50 GiB) | 1.00 GiB | `A16-REEMISSION-MEMORY` §D |
+| in-process determinism | **266 MiB** cgroup / 252.0 MiB `VmHWM` (was 4.30 GiB) | 0.50 GiB | `A16-REEMISSION-MEMORY` §D |
+| A11 producer | **39.26 MiB** cgroup / 51.39 MiB `VmHWM` | 1.00 GiB | `A11-REEMISSION-MEMORY` §D/F |
+
+These figures are measured for **this candidate** (build-relevant `6ec302378`,
+tools at `2cd99cbca`) and **this toolchain** (`/usr/bin/python3`, `git`, the
+host kernel/cgroup, the stated caps). They are not universal constants: a
+different toolchain, cgroup accounting or population may move them. The
+*starting* figures quoted in `AGENTS.md` §6.1 are retained as history.
+
+### 6.3 Invariant evidence (`MEM-16`)
+
+| invariant | evidence |
+|---|---|
+| population coverage unchanged | A16 1285/1285 members, A11 1288/1288; member set 0 added / 0 removed / 0 digest-changed (`A16-REEMISSION` §B; `A11-REEMISSION` §B) |
+| SHA-256 digests identical | independent re-hash 1285/1285 and 1288/1288; `batch_sha256` dicts equal on 304 specs (`CURRENCY-STREAMING`); `_blob_digests` equal on 5 specs (`RECORD-IDENTITY-STREAMING`) |
+| classifications identical | cold/warm/no-index `CURRENT=5 DRIFTED=20 OBSERVED_ON_OTHER_LINEAGE=25 NO_OBSERVATION=1176 INCONSISTENT=29`, 1255 scanned (`INCREMENTAL-VERIFICATION` §E); the pre-change `C=11 D=14` at `5b7481e` is the same rule at the earlier candidate |
+| negative controls retained | named suites 375 tests / 0 failures / 0 errors / 0 skipped (`A11-REEMISSION` §E); 53 tests OK (`INCREMENTAL-VERIFICATION` §F); no test skipped, refused or ignored |
+| deterministic output | driver `deterministic=True`, `runs=[0, 0]`; two-run byte-identical records (`A16-REEMISSION` §A; `A16-BOUNDED-CACHE` §C) |
+| identity enforcement preserved | `pin_resolvability.py --strict`: `resolved=10 missing=0 drift=0 manifest_problems=0` (`A16-REEMISSION` §C; `A11-REEMISSION` §C) |
+| missing/truncated blobs fail closed | `GitBlobStream` distinct exceptions — `MissingBlob`, `GitProtocolError`, `TruncatedBlob`, `GitError`; tests cover missing, truncated, malformed header, bad oid/type/size and a non-zero exit (`GIT-BLOB-STREAM` §Fail-closed) |
+| resource exhaustion fails closed | the A16 tmpfs attempt was OOM-killed with no record written and was replaced by a disk snapshot at the same cap; an index open failure is exit 2 (`A16-REEMISSION` §A; `INCREMENTAL-VERIFICATION` §D) |
+| full reference verification retained | `harden.py scan --frozen evidence/a11/SCAN.json`: `PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 refused=0` (`A11-REEMISSION` §B) |
+| peak memory measurably reduced | freshness 14.08 GiB → 331 MiB cold / 103 MiB warm; sigstore 6.50 GiB → 353.6 MiB; in-process 4.30 GiB → 266 MiB; A16 producer 6.50 GiB → 88.7 MiB |
+| identity-field differences accounted for | build-relevant `6ec302378` moves `candidate(HEAD)`; `CURRENT` 11→5, `DRIFTED` 14→20, with `b8`/`a19`/`a20` correctly `DRIFTED` (§6.4) |
+
+### 6.4 Identity drift `CURRENT` 11→5 is expected (`MEM-16`)
+
+At HEAD `2cd99cbca`, `candidate(HEAD)=6ec302378` because commit `6ec302378`
+changed `evidence/a16/build_evidence.py`, and `BUILD_RELEVANT_PATHS` includes
+`evidence/*/build_evidence.py`. That move re-classifies observations recorded at
+the prior candidate `ffb7ec426`: the three `b8` records, `a19/PROPAGATION.json`
+and the two `a20` records become `DRIFTED`, so `CURRENT` goes **11→5** and
+`DRIFTED` **14→20**. The five that stay `CURRENT` are the re-emitted `a11` (3)
+and `a16` (2) records. This is the *expected* consequence of a build-relevant
+producer change, **not a regression**; a final ordered re-emission chain pass
+restores the drifted records. Cold, warm and no-index runs agree on the counts
+(`INCREMENTAL-VERIFICATION` §E).
 
 ## 7. RELEASE / EVIDENCE — make the release evidence coherent
 
