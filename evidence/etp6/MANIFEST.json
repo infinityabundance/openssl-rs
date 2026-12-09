@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T17:52:33-05:00",
+  "generated_utc": "2026-12-09T18:10:59-05:00",
   "candidate": {
-    "commit": "4a9e13b89e0fb02189e994902767056bbf76c793",
+    "commit": "c988f20845c4e439aefc2e03e1609c516fad0f7d",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "20ee84d8e4d9237727b582c109f60b93642b189b",
+    "tree": "298c6baa4733dcb21155b2f2c71b37a358fe2902",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29184,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 4a9e13b89e0fb02189e994902767056bbf76c793 -- <paths> (never a copy of the working tree)",
+    "method": "git archive c988f20845c4e439aefc2e03e1609c516fad0f7d -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3225,14 +3225,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 252967,
-      "sha256": "c22391e2918561e6c418c12d06fe16b945fa2c5526814fddccbc08446f6eeb4d"
+      "bytes": 255042,
+      "sha256": "edbf2cbe16a173e180e0387e467ed48850374db71505ec7d521a0c227930c12a"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 175841,
-      "sha256": "939d6e7fc50d18a5a70d9b5e6693976c567f13c9046d8adecdbaec80cf4cf785"
+      "bytes": 176952,
+      "sha256": "dd9a41b678e65b5b95baf7ad4aa9138ebe1c6bfda30a6b377da9c76ea0893641"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
