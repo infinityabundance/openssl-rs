@@ -28,7 +28,12 @@ Controls covered:
 * a producer cannot write into its snapshot, and inherited git/Python overrides
   are absent from the stable minimal environment it receives;
 * the overlay identity is content-addressed (commit plus sorted path/digest
-  entries), is stable when the bytes are, and is reported for each generator.
+  entries), is stable when the bytes are, and is reported for each generator;
+* each selected generator's transitive dependency closure is digest-bound: a
+  clean dependency is resolved from the identity's committed record files, an
+  overlay dependency from the staged bytes, a missing record and an overlay
+  dependency without staged entries are refused, a cycle terminates and is
+  reported, and the transaction manifest records the closure.
 
 Run by name:
 
@@ -727,6 +732,157 @@ class Reemit(unittest.TestCase):
         self.assertIn("Commit the O re-emission first", stderr)
         self.assertEqual((self.repo / "evidence/o/O.json").read_text(), '{"o": 1}\n')
         self.assertEqual((self.repo / "evidence/q/Q.json").read_text(), '{"q": 1}\n')
+        self._assert_no_snapshot()
+
+    def test_dependency_closure_binds_committed_record_files(self) -> None:
+        producer = _generator("P", "evidence/p")
+        consumer = _generator("C", "evidence/c", requires=("P",))
+        with mock.patch.object(fa, "GENERATORS", (producer, consumer)):
+            closure = fa._dependency_closure(["C"], self.c2, self.repo, {})
+        row = closure["C"]
+        self.assertEqual(row["cycles"], [])
+        self.assertEqual(
+            [dependency["dependency"] for dependency in row["dependencies"]],
+            ["P"],
+        )
+        dependency = row["dependencies"][0]
+        self.assertEqual(dependency["source"], fa.CLOSURE_COMMITTED)
+        expected = {
+            path: fa._sha256((self.repo / path).read_bytes())
+            for path in (
+                "evidence/p/P.json",
+                "evidence/p/build_evidence.py",
+            )
+        }
+        self.assertEqual(
+            {entry["path"]: entry["sha256"] for entry in dependency["entries"]},
+            expected,
+        )
+
+    def test_dependency_closure_binds_overlay_dependency_to_staged_bytes(self) -> None:
+        base = _generator("O", "evidence/o")
+        consumer = _generator("N", "evidence/n", requires=("O",),
+                              read_mode="overlay")
+        overlays = {"evidence/o/O.json": b'{"o": 2}\n'}
+        with mock.patch.object(fa, "GENERATORS", (base, consumer)):
+            closure = fa._dependency_closure(["O", "N"], self.c2, self.repo, overlays)
+            changed = fa._dependency_closure(
+                ["O", "N"], self.c2, self.repo,
+                {"evidence/o/O.json": b'{"o": 3}\n'},
+            )
+        dependency = closure["N"]["dependencies"][0]
+        self.assertEqual(dependency["dependency"], "O")
+        self.assertEqual(dependency["source"], fa.CLOSURE_OVERLAY)
+        self.assertEqual(
+            dependency["entries"],
+            [{"path": "evidence/o/O.json",
+              "sha256": fa._sha256(b'{"o": 2}\n')}],
+        )
+        # A changed staged byte changes both the recorded digest and the
+        # derived overlay identity; the bytes, not the path, are bound.
+        self.assertNotEqual(
+            dependency["entries"],
+            changed["N"]["dependencies"][0]["entries"],
+        )
+        self.assertNotEqual(
+            fa._overlay_identity(self.c2, overlays),
+            fa._overlay_identity(self.c2, {"evidence/o/O.json": b'{"o": 3}\n'}),
+        )
+
+    def test_dependency_closure_refuses_a_missing_committed_record(self) -> None:
+        missing = fa.Generator(
+            "MISSING", "evidence/missing", (), fa.MECHANICAL,
+            ("{python}", "evidence/missing/build_evidence.py",
+             "--out", "evidence/missing", "--source-commit", "{commit}"),
+        )
+        consumer = _generator("C", "evidence/c", requires=("MISSING",))
+        code, stdout, stderr = self._invoke(
+            (missing, consumer), "--identity", self.c2, "--only", "C",
+        )
+        self.assertEqual(code, 2, stderr + stdout)
+        self.assertIn("requires MISSING", stderr)
+        self.assertIn("missing or unreadable", stderr)
+        self.assertIn("evidence/missing", stderr)
+        self._assert_no_snapshot()
+
+    def test_dependency_closure_refuses_overlay_dependency_without_staged_entries(
+        self,
+    ) -> None:
+        base = _generator("O", "evidence/o")
+        consumer = _generator("N", "evidence/n", requires=("O",),
+                              read_mode="overlay")
+        by_id = {"O": base, "N": consumer}
+        self.assertIn(
+            "no staged overlay entries",
+            fa._overlay_dependency_refusal(
+                consumer, by_id, {"O", "N"}, {}, self.repo
+            ),
+        )
+        with mock.patch.object(fa, "GENERATORS", (base, consumer)):
+            with self.assertRaises(SystemExit) as raised:
+                fa._dependency_closure(["O", "N"], self.c2, self.repo, {})
+        self.assertIn("no staged overlay entries", str(raised.exception))
+
+    def test_dependency_cycle_terminates_and_is_reported(self) -> None:
+        # A synthetic cycle: P requires C and C requires P.  The BFS closure
+        # terminates (visited set) and incremental's SCC search names it.
+        first = _generator("P", "evidence/p", requires=("C",))
+        second = _generator("C", "evidence/c", requires=("P",))
+        overlays = {
+            "evidence/p/P.json": b'{"p": 1}\n',
+            "evidence/c/C.json": b'{"c": 1}\n',
+        }
+        with mock.patch.object(fa, "GENERATORS", (first, second)):
+            closure = fa._dependency_closure(
+                ["P", "C"], self.c2, self.repo, overlays
+            )
+        self.assertEqual(closure["P"]["cycles"], [["C", "P"]])
+        self.assertEqual(closure["C"]["cycles"], [["C", "P"]])
+        # Both members of the cycle are selected, so their staged bytes are the
+        # closure source (not the committed blobs).
+        self.assertEqual(
+            {dependency["source"] for dependency in closure["P"]["dependencies"]},
+            {fa.CLOSURE_STAGED},
+        )
+
+    def test_manifest_records_the_digest_bound_closure(self) -> None:
+        def fail(source: Path, destination: Path) -> None:
+            raise OSError("injected promotion failure")
+
+        # C is clean and requires P (not selected).  The promotion fails after
+        # the closure was digest-bound, so the retained journal carries it.
+        with mock.patch.object(fa, "_promote_replace", side_effect=fail):
+            code, stdout, stderr = self._invoke(
+                (_generator("P", "evidence/p"),
+                 _generator("C", "evidence/c", requires=("P",))),
+                "--identity", self.c2, "--only", "C",
+            )
+        self.assertEqual(code, 1, stderr + stdout)
+        self.assertIn(
+            "reemit dependency closure: generators=1 dependencies=1 entries=2 "
+            "committed=1 overlay=0",
+            stdout,
+        )
+        journals = list((self.repo / ".git/freeze-transactions").iterdir())
+        self.assertEqual(len(journals), 1)
+        manifest = json.loads((journals[0] / "manifest.json").read_text())
+        self.assertEqual(manifest["state"], "ROLLED_BACK")
+        row = manifest["closure"]["C"]
+        self.assertEqual(row["cycles"], [])
+        dependency = row["dependencies"][0]
+        self.assertEqual(dependency["dependency"], "P")
+        self.assertEqual(dependency["source"], fa.CLOSURE_COMMITTED)
+        expected = {
+            path: fa._sha256((self.repo / path).read_bytes())
+            for path in (
+                "evidence/p/P.json",
+                "evidence/p/build_evidence.py",
+            )
+        }
+        self.assertEqual(
+            {entry["path"]: entry["sha256"] for entry in dependency["entries"]},
+            expected,
+        )
         self._assert_no_snapshot()
 
     def test_success_commits_all_files_and_cleans_the_journal(self) -> None:

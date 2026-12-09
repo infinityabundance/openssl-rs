@@ -143,8 +143,14 @@ read-only (``HEAD`` stays the identity) so the next selected producer reads the
 bytes it is meant to consume.  The overlay is content-addressed: its sorted
 ``(path, sha256)`` entries plus the identity derive an ``overlayIdentity`` that
 is reported per generator (the input state its runs read) and recorded with the
-overlay entries in the transaction manifest.  Every snapshot is removed in a
-``finally`` and the driver raises if one survives.
+overlay entries in the transaction manifest.  Each selected generator's
+transitive dependency closure is digest-bound too: a dependency not selected in
+the invocation is digested from ``--identity``'s committed record files, while a
+selected dependency is digested from the staged bytes the overlay carries.  The
+closure is recorded per generator in the manifest beside ``overlayIdentity``,
+and a missing record, an empty closure, or an overlay dependency with no staged
+entries is refused.  Every snapshot is removed in a ``finally`` and the driver
+raises if one survives.
 
 An invocation may select generators with a dependency only when the downstream
 generator's ``read_mode`` allows it.  A ``clean`` generator binds its inputs to
@@ -195,6 +201,13 @@ try:  # pragma: no cover - the two arms are exercised by different runners
     from . import git_status as _git_status
 except (ImportError, ValueError):  # pragma: no cover
     import git_status as _git_status  # type: ignore[no-redef]
+
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import git_blob_stream as _git_blob_stream
+    from . import incremental as _incremental
+except (ImportError, ValueError):  # pragma: no cover
+    import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
+    import incremental as _incremental  # type: ignore[no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -1633,6 +1646,259 @@ def _dependency_paths(
     return paths
 
 
+#: How a dependency's closure entries were obtained.  ``committed`` is a
+#: dependency not selected in this invocation, digested from ``--identity``'s
+#: committed record files.  ``overlay`` is a selected dependency whose staged
+#: bytes the overlay reader consumed from the snapshot working tree.  ``staged``
+#: is a selected dependency whose bytes are the transaction's staged output but
+#: are not read through an overlay; the current selection rules refuse that case,
+#: so it is retained for a future non-overlay shared pass.
+CLOSURE_COMMITTED = "committed"
+CLOSURE_OVERLAY = "overlay"
+CLOSURE_STAGED = "staged"
+
+
+def _committed_record_paths(
+    record: str, commit: str, repo: Path
+) -> list[str] | None:
+    """Every committed file of a dependency's record at ``commit``.
+
+    A file record is that one path; a directory record is every file below it.
+    ``None`` means the record is absent at the identity (a refusal, not an
+    empty directory), so a producer whose declared record was never committed
+    cannot enter a closure.
+    """
+    kind = _git_in(repo, "cat-file", "-t", f"{commit}:{record}")
+    if kind.returncode != 0:
+        return None
+    object_type = kind.stdout.strip()
+    if object_type == "blob":
+        return [record]
+    if object_type != "tree":
+        return None
+    listing = _git_in(
+        repo, "ls-tree", "-r", "-z", "--name-only", commit, "--", record
+    )
+    if listing.returncode != 0:
+        return None
+    paths = sorted(path for path in listing.stdout.split("\0") if path)
+    return paths or None
+
+
+def _committed_record_entries(
+    record: str, commit: str, repo: Path
+) -> list[dict[str, object]] | None:
+    """Digest every committed file of ``record`` at ``commit``.
+
+    The blobs are streamed through :class:`git_blob_stream.GitBlobStream`, one
+    at a time.  ``None`` covers both an absent record and an unreadable one so
+    the caller refuses rather than recording a partial or guessed closure.
+    """
+    paths = _committed_record_paths(record, commit, repo)
+    if not paths:
+        return None
+    entries: list[dict[str, object]] = []
+    try:
+        with _git_blob_stream.GitBlobStream(repo) as stream:
+            for path in paths:
+                digest = stream.sha256(f"{commit}:{path}")
+                entries.append({"path": path, "sha256": digest.digest})
+    except (_git_blob_stream.GitError, OSError):
+        return None
+    return entries
+
+
+def _overlay_prefix(generator: Generator, repo: Path) -> str:
+    """The repository-relative prefix the driver overlays this generator under."""
+    return _output_directory(generator, repo).relative_to(repo).as_posix()
+
+
+def _overlay_entries(
+    prefix: str, overlays: dict[str, bytes]
+) -> list[dict[str, object]]:
+    """The staged overlay entries under ``prefix`` with their digests."""
+    return [
+        {"path": relative, "sha256": _sha256(overlays[relative])}
+        for relative in sorted(overlays)
+        if _is_under(relative, prefix)
+    ]
+
+
+def _dependency_cycles(
+    generator_id: str, by_id: dict[str, Generator]
+) -> list[tuple[str, ...]]:
+    """Non-trivial dependency cycles reachable from ``generator_id``.
+
+    The BFS in :func:`_dependency_paths` already terminates on a cycle because
+    it carries a visited set.  This reuses ``incremental``'s SCC search to name
+    the cycles it crossed instead of silently flattening them.
+    """
+    edges = _incremental.normalise_edges(
+        {generator.id: generator.requires for generator in by_id.values()}
+    )
+    nodes = {generator_id} | set(_dependency_paths(generator_id, by_id))
+    _, cycles = _incremental._scc_order(edges, nodes)
+    return list(cycles)
+
+
+def _dependency_closure(
+    selected: list[str],
+    commit: str,
+    repo: Path,
+    overlays: dict[str, bytes],
+) -> dict[str, dict[str, object]]:
+    """The digest-bound transitive dependency closure of every selected generator.
+
+    A dependency not selected here is resolved from its committed record files
+    at ``commit``; a selected dependency is resolved from the staged bytes the
+    overlay carries (a selected dependency with no overlay entries is refused).
+    The result is keyed by generator and is recorded verbatim in the transaction
+    manifest, so the bytes a record was derived from are named by digest rather
+    than by ordering alone.
+    """
+    by_id = {generator.id: generator for generator in GENERATORS}
+    selected_set = set(selected)
+    closure: dict[str, dict[str, object]] = {}
+    for generator_id in selected:
+        generator = by_id[generator_id]
+        dependencies = _dependency_paths(generator_id, by_id)
+        if generator.requires and not dependencies:
+            raise SystemExit(
+                f"freeze_all: --reemit: {generator_id} declares dependencies "
+                f"({', '.join(generator.requires)}) but its closure is empty"
+            )
+        records: list[dict[str, object]] = []
+        for dependency_id in sorted(dependencies):
+            dependency = by_id[dependency_id]
+            if dependency_id in selected_set:
+                prefix = _overlay_prefix(dependency, repo)
+                entries = _overlay_entries(prefix, overlays)
+                if not entries:
+                    raise SystemExit(
+                        f"freeze_all: --reemit: overlay generator "
+                        f"{generator_id} depends on selected {dependency_id}, "
+                        f"but no staged overlay entries exist under {prefix}"
+                    )
+                source = (
+                    CLOSURE_OVERLAY
+                    if generator.read_mode == "overlay"
+                    else CLOSURE_STAGED
+                )
+            else:
+                entries = _committed_record_entries(
+                    dependency.record, commit, repo
+                )
+                if entries is None:
+                    raise SystemExit(
+                        f"freeze_all: --reemit: {generator_id} requires "
+                        f"{dependency_id}, but its record {dependency.record} "
+                        f"is missing or unreadable at {commit[:9]}"
+                    )
+                source = CLOSURE_COMMITTED
+            records.append(
+                {"dependency": dependency_id, "source": source,
+                 "entries": entries}
+            )
+        closure[generator_id] = {
+            "dependencies": records,
+            "cycles": [list(cycle) for cycle in _dependency_cycles(
+                generator_id, by_id
+            )],
+        }
+    return closure
+
+
+def _closure_preconditions(
+    selected: list[str], commit: str, repo: Path
+) -> None:
+    """Refuse a closure that cannot be digest-bound, before any snapshot.
+
+    Only dependencies *not* selected in this invocation can be resolved now;
+    a selected dependency's staged entries do not exist until earlier selected
+    generators have prepared, so that check runs per generator in ``_reemit``.
+    """
+    by_id = {generator.id: generator for generator in GENERATORS}
+    selected_set = set(selected)
+    for generator_id in selected:
+        generator = by_id[generator_id]
+        dependencies = _dependency_paths(generator_id, by_id)
+        if generator.requires and not dependencies:
+            raise SystemExit(
+                f"freeze_all: --reemit: {generator_id} declares dependencies "
+                f"({', '.join(generator.requires)}) but its closure is empty"
+            )
+        for dependency_id in sorted(dependencies):
+            if dependency_id in selected_set:
+                continue
+            dependency = by_id[dependency_id]
+            if _committed_record_entries(dependency.record, commit, repo) is None:
+                raise SystemExit(
+                    f"freeze_all: --reemit: {generator_id} requires "
+                    f"{dependency_id}, but its record {dependency.record} is "
+                    f"missing or unreadable at {commit[:9]}"
+                )
+
+
+def _overlay_dependency_refusal(
+    generator: Generator,
+    by_id: dict[str, Generator],
+    selected: set[str],
+    overlays: dict[str, bytes],
+    repo: Path,
+) -> str | None:
+    """Why an overlay generator's selected dependency has no staged entries."""
+    if generator.read_mode != "overlay":
+        return None
+    for dependency_id in sorted(_dependency_paths(generator.id, by_id)):
+        if dependency_id not in selected:
+            continue
+        prefix = _overlay_prefix(by_id[dependency_id], repo)
+        if not _overlay_entries(prefix, overlays):
+            return (
+                f"freeze_all: --reemit: overlay generator {generator.id} "
+                f"depends on selected {dependency_id}, but no staged overlay "
+                f"entries exist under {prefix}"
+            )
+    return None
+
+
+def _print_closure(closure: dict[str, dict[str, object]]) -> None:
+    """Print a compact summary of the digest-bound closure."""
+    dependencies = sum(len(row["dependencies"]) for row in closure.values())
+    entries = sum(
+        len(dependency["entries"])
+        for row in closure.values()
+        for dependency in row["dependencies"]
+    )
+    committed = sum(
+        1
+        for row in closure.values()
+        for dependency in row["dependencies"]
+        if dependency["source"] == CLOSURE_COMMITTED
+    )
+    overlay = sum(
+        1
+        for row in closure.values()
+        for dependency in row["dependencies"]
+        if dependency["source"] == CLOSURE_OVERLAY
+    )
+    print(
+        f"freeze_all: reemit dependency closure: generators={len(closure)} "
+        f"dependencies={dependencies} entries={entries} committed={committed} "
+        f"overlay={overlay}"
+    )
+    for generator_id in sorted(closure):
+        row = closure[generator_id]
+        line = (
+            f"  closure {generator_id}: "
+            f"dependencies={len(row['dependencies'])} entries="
+            f"{sum(len(dependency['entries']) for dependency in row['dependencies'])}"
+        )
+        if row["cycles"]:
+            line += f" cycles={row['cycles']}"
+        print(line)
+
+
 def _reemit_selection(only: str | None) -> list[str]:
     """Validate the requested generator order against ``requires``.
 
@@ -1981,6 +2247,7 @@ def _stage_and_promote(
     identity: str,
     overlay: dict[str, bytes] | None = None,
     overlay_identity: str | None = None,
+    closure: dict[str, dict[str, object]] | None = None,
 ) -> None:
     """Stage every output, then publish all of them or none.
 
@@ -2065,6 +2332,7 @@ def _stage_and_promote(
                 {"path": relative, "sha256": _sha256((overlay or {})[relative])}
                 for relative in sorted(overlay or {})
             ],
+            "closure": closure or {},
             "state": "PREPARED",
             "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "created_directories": created,
@@ -2188,6 +2456,7 @@ def _promote_prepared(
     identity: str,
     overlay: dict[str, bytes] | None = None,
     overlay_identity: str | None = None,
+    closure: dict[str, dict[str, object]] | None = None,
 ) -> None:
     """Turn prepared rows into one validated, all-or-nothing publication."""
     by_id = {generator.id: generator for generator in GENERATORS}
@@ -2218,6 +2487,7 @@ def _promote_prepared(
         identity=identity,
         overlay=overlay,
         overlay_identity=overlay_identity,
+        closure=closure,
     )
 
 
@@ -2366,6 +2636,11 @@ def _reemit(
     try:
         for generator_id in selected:
             generator = by_id[generator_id]
+            refusal = _overlay_dependency_refusal(
+                generator, by_id, set(selected), overlays, repo
+            )
+            if refusal is not None:
+                raise SystemExit(refusal)
             row = reemit_generator(
                 generator,
                 commit,
@@ -2409,7 +2684,10 @@ def _reemit(
             row.status == "PREPARED" for row in rows
         ):
             # Nothing has been written to the working tree yet; the whole
-            # invocation succeeds or is rolled back together.
+            # invocation succeeds or is rolled back together.  The closure is
+            # digest-bound before promotion so a refusal still installs nothing.
+            closure = _dependency_closure(selected, commit, repo, overlays)
+            _print_closure(closure)
             try:
                 _promote_prepared(
                     rows,
@@ -2417,6 +2695,7 @@ def _reemit(
                     identity=commit,
                     overlay=overlays,
                     overlay_identity=overlay_identity,
+                    closure=closure,
                 )
             except _TransactionError as error:
                 transaction_failed = True
@@ -2523,6 +2802,7 @@ def _reemit_main(arguments: argparse.Namespace) -> int:
 
     try:
         _reemit_preconditions(selected, commit, repo)
+        _closure_preconditions(selected, commit, repo)
     except SystemExit as error:
         print(str(error), file=sys.stderr)
         return 2
