@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T00:24:41-05:00",
+  "generated_utc": "2026-12-09T13:30:30-05:00",
   "candidate": {
-    "commit": "a28e704862ad3c7ed8f1bb747cdeeade990c7ee2",
+    "commit": "865ddaf421a19c2b210edfe6a50dac1724c65461",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "9539cfa25618e02d117c1e1f8eab29691347020d",
+    "tree": "31b72f8fd6d1fb3588b146f38b37654d34bc80e5",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29136,
+    "tracked_file_count_at_commit": 29154,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive a28e704862ad3c7ed8f1bb747cdeeade990c7ee2 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 865ddaf421a19c2b210edfe6a50dac1724c65461 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2155,
+  "input_count": 2160,
   "inputs": [
     {
       "path": ".git",
@@ -1615,6 +1615,12 @@
       "sha256": "7a2586c94ce27329a49c9fc34146a5c7b0d326db73cc23993fc48d23e38403f2"
     },
     {
+      "path": "docs/ACCEPTANCE-52-MAPPING-2026-12-08.md",
+      "role": "doc",
+      "bytes": 12399,
+      "sha256": "9a7850a5c2de201917b10ac9b42311487a285f115a48b1e8291d780919ae185f"
+    },
+    {
       "path": "docs/ADJUDICATION-RECONCILIATION.md",
       "role": "doc",
       "bytes": 19998,
@@ -1719,8 +1725,8 @@
     {
       "path": "docs/CAMPAIGN-B/CBOM.md",
       "role": "doc",
-      "bytes": 12572,
-      "sha256": "6f2d4db81ad91c27f1040ff06477c0a928b401fde1486a57a55f008c2aa26d17"
+      "bytes": 14561,
+      "sha256": "2ea58d0f779070ead121854ce2bd19900103b9bc19db5872dcd22a549cb2a027"
     },
     {
       "path": "docs/CAMPAIGN-B/COMMON-MODE.md",
@@ -2235,14 +2241,14 @@
     {
       "path": "docs/CANDIDATE-2026-12-08.md",
       "role": "doc",
-      "bytes": 10943,
-      "sha256": "34493c440ab1331398ff31ab93f70836ff720f60b10a27ef9084a6f6466fd292"
+      "bytes": 11834,
+      "sha256": "763839d304dea37995d1b71f0ab637917a13fffe139f43e09b036aa01256f608"
     },
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 153385,
-      "sha256": "fe9e97584a0fbe5968c54e108d6e1db84ad3b0a162600e7d585b670c04d54898"
+      "bytes": 154542,
+      "sha256": "6baecf58eeed80b19eab05546c90ab93b36683d9a0fabef347d5133dc20fc518"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2309,6 +2315,12 @@
       "role": "doc",
       "bytes": 3973,
       "sha256": "6affd66a5d789b09c08aed05cc33e7cb4d17e97574e7bc0a9cbd105871d291c0"
+    },
+    {
+      "path": "docs/CURL-CLOSURE-2026-12-08.md",
+      "role": "doc",
+      "bytes": 5493,
+      "sha256": "ed770d27ea23b9af55b9833a2e8861db57f8f015abad10e85f3b1199bc6bb510"
     },
     {
       "path": "docs/CUSTODIAN_CONTRACT.md",
@@ -2407,6 +2419,12 @@
       "sha256": "c36e0a0e1349e1f6101cd15783867d8af03a0b4f9e258e0debdb86b558d4b92b"
     },
     {
+      "path": "docs/FORMAL-ARITH-LEMMAS-2026-12-08.md",
+      "role": "doc",
+      "bytes": 27076,
+      "sha256": "8d49cb534e36b745b557327d59046e15d5d3d7bf785f25a081195b49f798791f"
+    },
+    {
       "path": "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
       "role": "doc",
       "bytes": 19077,
@@ -2481,8 +2499,8 @@
     {
       "path": "docs/HANDOFF-2026-12-08.md",
       "role": "doc",
-      "bytes": 15815,
-      "sha256": "d3b0d2c74ff4a5a15c535d36b875749b544a9863aa845bdab28f937d4c852b74"
+      "bytes": 16252,
+      "sha256": "ad6b47dbbd8f62afad658940f07aca8a045d235b4189a491d950877050b73bce"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
@@ -2591,6 +2609,12 @@
       "role": "doc",
       "bytes": 6552,
       "sha256": "e82f849271fd8994dbb0fa6684b1aac51e998f52146a345743ec82db401fabc8"
+    },
+    {
+      "path": "docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md",
+      "role": "doc",
+      "bytes": 9086,
+      "sha256": "f557455e45742e14c2e2df2f6bd6b10fb9033a7605e38fb80bd5a1b5f8ddc088"
     },
     {
       "path": "docs/OWNERSHIP_MODEL.md",
@@ -3091,6 +3115,12 @@
       "sha256": "6b1b2c20140c8a3bf0ef4ff99252a35ea45445d0f295bb26c28537b1d1bc470a"
     },
     {
+      "path": "docs/REMAINING-TODOS-2026-12-08.md",
+      "role": "doc",
+      "bytes": 25918,
+      "sha256": "733e4b7df153339450b6a22b0dee793305b07ed4c9b0fdb5e2bcc60bead2994b"
+    },
+    {
       "path": "docs/REPRODUCE-0.0.59.md",
       "role": "doc",
       "bytes": 3833,
@@ -3171,8 +3201,8 @@
     {
       "path": "docs/STATUS-2026-12-08.md",
       "role": "doc",
-      "bytes": 16540,
-      "sha256": "1e5ad8ea8c755abf4468040e7cb7beccbdfe25df453d7ee48977490e7f08b7de"
+      "bytes": 21153,
+      "sha256": "d5dad16ff49d7ea0b645cda4a79da6d8d159eb2134cd1e24ad0ab832583e457c"
     },
     {
       "path": "docs/SUPPRESSION-GOVERNANCE.md",
@@ -3183,20 +3213,20 @@
     {
       "path": "docs/TASKS-2026-12-08-MEMORY-RELEASE.md",
       "role": "doc",
-      "bytes": 34479,
-      "sha256": "e3df66500723fcb573dc7164a6e1f058fcc7417f98e2c1b8c18efac745487da0"
+      "bytes": 35624,
+      "sha256": "45a6412e929d742f8b03734527d21d7b84756f8a7112b562d5f67c92a89a011d"
     },
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 233573,
-      "sha256": "503b942152f31b314b4afb3773aeeb6b19c8a58956906abc1abee39852eb21fc"
+      "bytes": 243270,
+      "sha256": "6d2eaabe42f95700c94b16260502b59902dc6e76561575fd1dd57c64cb776328"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 169831,
-      "sha256": "c5e61e8db08d4266989d1be154eae36e7a2b59dec4098c9865429f7688f39055"
+      "bytes": 171605,
+      "sha256": "2e14465dbd85ae8c2bd0fb3b6f1d8620ec3e0738b2eb4a4bb5eb3e5337f29998"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -6315,8 +6345,8 @@
     {
       "path": "forensics/tools/tests/test_benchmark_trend.py",
       "role": "tool",
-      "bytes": 5073,
-      "sha256": "1fb32ad5919a46104ac4d8b8d6eda489162155cc8a20d6eda0f6cc782191597d"
+      "bytes": 5113,
+      "sha256": "163df235b2814b2a5c3c6604ea45f8011b03ef5a3ded656a8b54acf6deae6f75"
     },
     {
       "path": "forensics/tools/tests/test_binary_assurance.py",
@@ -13082,8 +13112,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4601,
-    "tracked_textual_occurrences": 357488,
+    "tracked_files_referencing_court_tmp": 4602,
+    "tracked_textual_occurrences": 357489,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
