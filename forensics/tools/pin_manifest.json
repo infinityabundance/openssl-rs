@@ -1,6 +1,6 @@
 {
   "schema": "openssl-rs.generator-pin-manifest/1",
-  "description": "Required source identities declared as observed_at in forensics/tools/freeze_all.py. The registry is the authority for which pins are required; this manifest records the full SHA and the provenance/facts observed for each. forensics/tools/pin_resolvability.py cross-checks the two: a declared pin absent here, or a full SHA that disagrees with the registry or the repository, is reported (and refused under --strict).",
+  "description": "The authority for each generator's declared source identity. forensics/tools/freeze_all.py and forensics/tools/pin_resolvability.py resolve a generator's declared/observed identity from this manifest first, falling back to the code constant only when the manifest has no entry, so advancing a pin edits this file alone. Advancing a pin with `python3 forensics/tools/pin_resolvability.py --advance GENERATOR=<40-hex>` sets declared/full and appends the previous identity to `superseded`; the guard cross-checks that `full` extends `declared` and that the named object resolves, and refuses under --strict otherwise. This file is excluded by exact path from the ETP6 package selection (etp6_package.SELECTION_EXCLUDED), so a pin advance cannot dirty the package manifest it feeds.",
   "generated": "2026-12-08",
   "preWorkMarkerRegistry": "forensics/PRE-WORK-MARKERS.json",
   "preWorkMarkerDecision": "forensics/PRE-WORK-MARKERS.md",

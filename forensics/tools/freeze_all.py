@@ -80,6 +80,19 @@ recorded decision.  An explicit ``observed_at`` does not authorise a rebase: if
 it disagrees with the identity the producer pins, the run refuses, naming the
 generator and the effective identity.
 
+Pins are data, not code
+-----------------------
+``pin_manifest.json`` beside this tool is the **authority** for a generator's
+declared identity.  When it carries an entry, both the identity the pre-flight
+compares against and the identity the record is rendered at come from the
+manifest; the ``observed_at``/``declared_pin`` constants below are the fallback
+only when the manifest has no entry.  Advancing a pin is therefore a data edit
+(``pin_resolvability.py --advance``), not an edit to this file -- and this file
+is package-selected, so a code edit would invalidate the package manifest and
+force a full re-emission chain.  A missing manifest falls back to the
+constants; a present-but-invalid manifest refuses rather than degrading
+silently to stale constants.
+
 Reproduction from an immutable snapshot (``--reproduce``)
 ----------------------------------------------------------
 Rendering an invocation at a pin does not make the producer *read* the pin: a
@@ -210,6 +223,11 @@ except (ImportError, ValueError):  # pragma: no cover
     import incremental as _incremental  # type: ignore[no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+#: The mutable pin data this driver consumes.  It is deliberately excluded by
+#: exact path from the ETP6 package selection (``etp6_package.SELECTION_EXCLUDED``)
+#: so advancing a pin cannot dirty the package manifest it feeds.
+PIN_MANIFEST = REPO_ROOT / "forensics" / "tools" / "pin_manifest.json"
 
 MECHANICAL = "MECHANICAL"
 NEEDS_BUILD = "NEEDS_BUILD"
@@ -667,6 +685,80 @@ def _record_pins(record: str) -> list[str]:
     ]
 
 
+class PinManifestError(ValueError):
+    """The pin manifest exists but is not a usable pin authority."""
+
+
+def _pin_text(value: object) -> str | None:
+    """``value`` as a non-empty trimmed string, or ``None``."""
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def load_pin_manifest(path: Path | str | None = None) -> dict[str, dict[str, object]]:
+    """Load the generator pin manifest, keyed by generator id.
+
+    The manifest is the authority for each generator's declared identity, so a
+    pin advance is a data edit rather than a tool edit.  A **missing** manifest
+    returns an empty mapping: the driver then falls back to the registry's
+    ``observed_at``/``declared_pin`` constants exactly as it did before the
+    manifest existed.  A manifest that is present but unparseable or
+    structurally invalid raises :class:`PinManifestError`: a broken authority
+    must refuse rather than silently degrade to stale code constants.
+    """
+    path = PIN_MANIFEST if path is None else Path(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except OSError as error:
+        raise PinManifestError(f"cannot read pin manifest {path}: {error}") from error
+    try:
+        document = json.loads(text)
+    except ValueError as error:
+        raise PinManifestError(
+            f"pin manifest {path} is not valid JSON: {error}"
+        ) from error
+    if not isinstance(document, dict):
+        raise PinManifestError(f"pin manifest {path} is not a JSON object")
+    identities = document.get("identities")
+    if not isinstance(identities, list):
+        raise PinManifestError(f"pin manifest {path} has no 'identities' list")
+    by_generator: dict[str, dict[str, object]] = {}
+    for entry in identities:
+        if not isinstance(entry, dict):
+            raise PinManifestError(f"pin manifest {path} carries a non-object identity")
+        generator = entry.get("generator")
+        if not isinstance(generator, str) or not generator:
+            raise PinManifestError(
+                f"pin manifest {path} has an identity without a generator"
+            )
+        if generator in by_generator:
+            raise PinManifestError(f"pin manifest {path} declares {generator} twice")
+        if (
+            _pin_text(entry.get("declared")) is None
+            and _pin_text(entry.get("full")) is None
+        ):
+            raise PinManifestError(
+                f"pin manifest {path} declares {generator} without a declared or full identity"
+            )
+        by_generator[generator] = entry
+    return by_generator
+
+
+def manifest_identity(entry: dict[str, object]) -> tuple[str | None, str | None]:
+    """Return ``(declared, effective)`` for one manifest entry.
+
+    ``declared`` is what the pre-flight compares against and ``effective`` is
+    what a record is rendered at.  Both come from the manifest, so a pin
+    advanced there cannot be overruled by a stale code constant.
+    """
+    declared = _pin_text(entry.get("declared"))
+    full = _pin_text(entry.get("full"))
+    return declared or full, full or declared
+
+
 def _discover_pin(generator: Generator) -> tuple[str | None, str]:
     if generator.declared_pin:
         return generator.declared_pin, "declared in freeze_all"
@@ -711,28 +803,36 @@ def _pin_rows() -> list[PinRow]:
         )
     except _pre_work_markers.RegistryError as error:
         raise SystemExit(f"freeze_all: pre-work-marker registry is invalid: {error}")
+    try:
+        by_generator = load_pin_manifest()
+    except PinManifestError as error:
+        raise SystemExit(f"freeze_all: pin manifest is invalid: {error}")
     pre_work = set(markers["byGenerator"])
     rows: list[PinRow] = []
     for generator in GENERATORS:
         if generator.write is None:
             continue
-        pinned, origin = _discover_pin(generator)
-        if generator.classification == DECISION:
+        entry = by_generator.get(generator.id)
+        if entry is None:
+            # No manifest entry: the code constant is the established fallback.
+            pinned, origin = _discover_pin(generator)
             effective, identity = _effective_identity(generator, pinned)
+        else:
+            pinned, effective = manifest_identity(entry)
+            origin, identity = "pin_manifest.json", "manifest"
+        if generator.classification == DECISION:
             status = "SKIP-DECISION"
         elif generator.id in pre_work:
             # A pre-work marker is not an observation identity: the declared
             # base predates the record and the producer/record are absent there.
             # The identity is retained for the reproduce path's diagnostic, but
             # it is never rendered or run as a write identity.
-            effective, identity = _effective_identity(generator, pinned)
             status = "PRE_WORK_MARKER"
         elif pinned is None:
             # No declared identity: the run commit is not a substitute.
             effective, identity = None, "withheld"
             status = "WITHHELD"
         else:
-            effective, identity = _effective_identity(generator, pinned)
             status = "match" if _matches(effective, pinned) else "MISMATCH"
         rows.append(PinRow(generator, pinned, origin, status, effective, identity))
     return rows

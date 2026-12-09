@@ -17,9 +17,9 @@ Two modes
     Reporting is the point; development mode does not refuse.
 
 ``--strict``
-    Exit ``1`` when a required pin is missing, when the manifest and the
-    ``freeze_all`` registry disagree (silent identity drift), or when a manifest
-    entry is malformed.  This is the release-gating mode.
+    Exit ``1`` when a required pin is missing, when a manifest entry is absent or
+    malformed, or when an entry disagrees with the object it names (silent
+    identity drift).  This is the release-gating mode.
 
 Recovery is explicit
 --------------------
@@ -34,9 +34,20 @@ that, ``git rev-parse <sha>`` over a promisor remote can fetch the object and
 turn a real identity-loss report into a false ``RESOLVED``.  The explicit
 fetch path is the only place a fetch is permitted.
 
-The declared pins are read from ``freeze_all.GENERATORS[*].observed_at`` (the
-single source of truth); the manifest is a durable record of the required full
-identities and their provenance, cross-checked against that registry.
+The declared pins are read from the manifest first, then from
+``freeze_all.GENERATORS[*].observed_at`` only when the manifest has no entry.
+The manifest is therefore the *authority* for an identity, which is what makes
+a pin advance a data edit; the code constant is the fallback for a generator the
+manifest does not name (and for a driver run without a manifest, where this
+guard instead refuses).
+
+Pin advance
+-----------
+``--advance GEN=<40-hex>`` rewrites only ``pin_manifest.json``: it sets the
+generator's ``declared``/``full`` identity and appends the previous identity to
+that entry's ``superseded`` list, so a correction preserves what was believed.
+It edits no tool, reads no repository and runs no generator.  Every other mode
+is read-only (``--fetch-missing`` writes only the object database).
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -49,6 +60,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -183,30 +195,77 @@ def registry_pins(registry: Iterable[object] | None = None) -> list[tuple[str, s
 
 
 def load_manifest(path: Path | str = MANIFEST) -> dict[str, dict[str, object]]:
-    """Load the pin manifest, keyed by generator id, or raise :class:`ManifestError`."""
+    """Load the pin manifest, keyed by generator id, or raise :class:`ManifestError`.
+
+    The schema check is shared with the driver so the two cannot disagree about
+    what a valid manifest is.  Unlike the driver, this guard refuses a **missing**
+    manifest: it has nothing to fall back to, and reporting a release-gating
+    identity loss as "no manifest" would hide the loss.
+    """
+    import freeze_all
+
     path = Path(path)
+    if not path.exists():
+        raise ManifestError(f"cannot read manifest {path}: file is absent")
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise ManifestError(f"cannot read manifest {path}: {error}") from error
-    except ValueError as error:
-        raise ManifestError(f"manifest {path} is not valid JSON: {error}") from error
-    if not isinstance(document, dict):
-        raise ManifestError(f"manifest {path} is not a JSON object")
-    identities = document.get("identities")
-    if not isinstance(identities, list):
-        raise ManifestError(f"manifest {path} has no 'identities' list")
-    by_generator: dict[str, dict[str, object]] = {}
+        return freeze_all.load_pin_manifest(path)
+    except freeze_all.PinManifestError as error:
+        raise ManifestError(str(error)) from error
+
+
+def _write_manifest(path: Path, document: dict[str, object]) -> None:
+    """Replace ``path`` atomically with ``document`` rendered in the file's style."""
+    text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    handle = tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=str(path.parent), prefix=path.name + ".", delete=False
+    )
+    try:
+        with handle:
+            handle.write(text)
+        os.replace(handle.name, path)
+    except BaseException:
+        Path(handle.name).unlink(missing_ok=True)
+        raise
+
+
+def advance_pin(
+    generator: str, identity: str, path: Path | str = MANIFEST
+) -> dict[str, object]:
+    """Advance one pin in the manifest and nothing else.
+
+    The manifest is the authority for pins, so this is the whole advance
+    mechanism: no tool, no driver and no record is edited.  ``identity`` must be
+    the full 40-hex commit.  The previous identity is appended to the entry's
+    ``superseded`` list, so an advance preserves what was believed instead of
+    overwriting it.  A missing or malformed manifest, or an absent entry, is
+    refused before any write.
+    """
+    cleaned = identity.strip().lower()
+    if not _HEX40.match(cleaned):
+        raise ManifestError(f"pin identity {identity!r} is not a full 40-hex commit")
+    path = Path(path)
+    load_manifest(path)  # refuse a missing or malformed authority before writing
+    document = json.loads(path.read_text(encoding="utf-8"))
+    identities = document["identities"]
     for entry in identities:
-        if not isinstance(entry, dict):
-            raise ManifestError(f"manifest {path} carries a non-object identity")
-        generator = entry.get("generator")
-        if not isinstance(generator, str) or not generator:
-            raise ManifestError(f"manifest {path} has an identity without a generator")
-        if generator in by_generator:
-            raise ManifestError(f"manifest {path} declares {generator} twice")
-        by_generator[generator] = entry
-    return by_generator
+        if isinstance(entry, dict) and entry.get("generator") == generator:
+            previous = {"declared": entry.get("declared"), "full": entry.get("full")}
+            superseded = entry.get("superseded")
+            entry["superseded"] = list(superseded) if isinstance(superseded, list) else []
+            if previous["declared"] != cleaned or previous["full"] != cleaned:
+                entry["superseded"].append(previous)
+            entry["declared"] = cleaned
+            entry["full"] = cleaned
+            break
+    else:
+        raise ManifestError(f"pin manifest {path} has no entry for {generator}")
+    _write_manifest(path, document)
+    return {
+        "generator": generator,
+        "declared": cleaned,
+        "full": cleaned,
+        "previous": previous,
+    }
 
 
 def _matches(declared: str, full: str) -> bool:
@@ -217,28 +276,54 @@ def _matches(declared: str, full: str) -> bool:
 
 def _entry_drift(
     generator: str,
-    declared: str,
     entry: dict[str, object] | None,
     full: str | None,
 ) -> list[str]:
-    """Identity disagreements between the registry, the manifest and the object."""
+    """Identity disagreements *within* the authoritative manifest entry.
+
+    The manifest is the authority, so a disagreement between it and the code
+    constant is not drift: the constant is the documented fallback and a pin
+    advance deliberately supersedes it.  What is drift is the manifest
+    disagreeing with itself (``declared`` not extending ``full``) or with the
+    object it names.
+    """
     drift: list[str] = []
     if entry is None:
         return [f"{generator}: no manifest entry"]
     manifest_declared = entry.get("declared")
     manifest_full = entry.get("full")
-    if manifest_declared != declared:
-        drift.append(
-            f"manifest declared {manifest_declared!r} != registry {declared!r}"
-        )
+    if not isinstance(manifest_declared, str) or not manifest_declared.strip():
+        manifest_declared = None
     if not isinstance(manifest_full, str) or not _HEX40.match(manifest_full):
         drift.append(f"manifest full {manifest_full!r} is not 40-hex")
         return drift
-    if not _matches(declared, manifest_full):
-        drift.append(f"manifest full {manifest_full} does not extend declared {declared}")
+    if manifest_declared is None:
+        drift.append(f"manifest declares no declared identity for {generator}")
+    elif not _matches(manifest_declared, manifest_full):
+        drift.append(
+            f"manifest full {manifest_full} does not extend declared {manifest_declared}"
+        )
     if full is not None and full != manifest_full:
         drift.append(f"resolved {full} != manifest full {manifest_full}")
     return drift
+
+
+def _entry_identity(
+    entry: dict[str, object], fallback: str
+) -> tuple[str, str]:
+    """``(declared, revision)`` from a manifest entry, manifest first."""
+    declared = entry.get("declared")
+    full = entry.get("full")
+    declared_text = (
+        declared.strip()
+        if isinstance(declared, str) and declared.strip()
+        else None
+    )
+    full_text = full.strip() if isinstance(full, str) and full.strip() else None
+    return (
+        declared_text or full_text or fallback,
+        full_text or declared_text or fallback,
+    )
 
 
 def evaluate(
@@ -262,10 +347,16 @@ def evaluate(
         problems.append(f"manifest entry {extra} has no declared pin in the registry")
 
     rows: list[PinFacts] = []
-    for generator, declared, producer, record in pins:
+    for generator, registry_declared, producer, record in pins:
         entry = by_generator.get(generator)
-        full = _resolve(repo, declared)
-        drift = tuple(_entry_drift(generator, declared, entry, full))
+        if entry is None:
+            # No manifest entry: the registry constant is the documented
+            # fallback, and the absence itself is reported as row drift.
+            declared, revision = registry_declared, registry_declared
+        else:
+            declared, revision = _entry_identity(entry, registry_declared)
+        full = _resolve(repo, revision)
+        drift = tuple(_entry_drift(generator, entry, full))
         rows.append(
             PinFacts(
                 generator=generator,
@@ -369,9 +460,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--strict", action="store_true", help="exit non-zero on any missing or drifted pin")
     parser.add_argument("--json", action="store_true", help="emit the status list as JSON")
     parser.add_argument("--fetch-missing", action="store_true", help="fetch missing pins by full SHA (opt-in)")
+    parser.add_argument(
+        "--advance",
+        metavar="GENERATOR=40HEX",
+        help=(
+            "advance one pin by editing only the manifest entry (no code, driver "
+            "or record edit); other modes are ignored"
+        ),
+    )
     parser.add_argument("--remote", default="origin", help="remote used by --fetch-missing")
     parser.add_argument("--timeout", type=int, default=120, help="per-fetch wall-clock bound")
     arguments = parser.parse_args(argv)
+
+    if arguments.advance:
+        generator, separator, identity = arguments.advance.partition("=")
+        if not separator or not generator or not identity:
+            print(
+                "pin_resolvability: --advance expects GENERATOR=<40-hex commit>",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            summary = advance_pin(generator, identity, arguments.manifest)
+        except ManifestError as error:
+            print(f"pin_resolvability: {error}", file=sys.stderr)
+            return 2
+        print(
+            f"pin_resolvability: advanced {summary['generator']} "
+            f"declared={summary['declared']} full={summary['full']} "
+            "(manifest only; no code edited)"
+        )
+        return 0
 
     repo = Path(arguments.repo)
     try:

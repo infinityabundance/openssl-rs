@@ -109,8 +109,22 @@ class RealCorpus(unittest.TestCase):
         }
         by_generator = pr.load_manifest(pr.MANIFEST)
         self.assertEqual(set(by_generator), set(declared))
+        # The manifest is the authority: a generator's effective identity is its
+        # entry's ``full``, and the code constant it superseded remains recorded
+        # in the entry's history rather than being silently dropped.
+        rows = {row.generator.id: row for row in fa._pin_rows()}
         for generator, pin in declared.items():
-            self.assertEqual(by_generator[generator]["declared"], pin)
+            entry = by_generator[generator]
+            self.assertEqual(rows[generator].effective, entry["full"], generator)
+            recorded = [entry.get("declared")]
+            recorded += [
+                item.get("declared")
+                for item in entry.get("superseded", [])
+                if isinstance(item, dict)
+            ]
+            self.assertIn(
+                pin, recorded, f"{generator}: code constant {pin} is not recorded"
+            )
 
     def test_manifest_full_shas_are_full_and_extend_the_declared_pin(self) -> None:
         for generator, entry in pr.load_manifest(pr.MANIFEST).items():
@@ -130,6 +144,152 @@ class RealCorpus(unittest.TestCase):
         for row in rows:
             self.assertIn(row.status, {pr.RESOLVED, pr.MISSING})
             # A missing historical pin is a reported status, not a refusal.
+
+
+class ManifestAuthority(unittest.TestCase):
+    """The manifest, not the code constant, is the authority for a pin.
+
+    The fixtures are one synthetic repository and one generator whose code
+    constant is the *older* commit.  A manifest that names the newer commit must
+    win everywhere: the driver's pre-flight and the guard's resolution.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.repo = self.root / "repo"
+        self.old, self.new = _make_two_pins(self.repo)
+        self.manifest = self.root / "manifest.json"
+        self.generator = _gen("G1", self.old)
+        _manifest(
+            self.manifest,
+            [{"generator": "G1", "declared": self.new, "full": self.new}],
+        )
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _driver_rows(self) -> dict[str, fa.PinRow]:
+        with mock.patch.object(fa, "GENERATORS", (self.generator,)), mock.patch.object(
+            fa, "PIN_MANIFEST", self.manifest
+        ):
+            return {row.generator.id: row for row in fa._pin_rows()}
+
+    def _run(self, *extra: str, manifest: Path | None = None) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(fa, "GENERATORS", (self.generator,)), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = pr.main(
+                [
+                    "--repo", str(self.repo),
+                    "--manifest", str(manifest or self.manifest),
+                    *extra,
+                ]
+            )
+        return code, out.getvalue(), err.getvalue()
+
+    def test_driver_prefers_the_manifest_over_the_code_constant(self) -> None:
+        row = self._driver_rows()["G1"]
+        self.assertEqual(row.effective, self.new)
+        self.assertEqual(row.pinned, self.new)
+        self.assertEqual(row.identity, "manifest")
+        self.assertEqual(row.origin, "pin_manifest.json")
+        self.assertEqual(row.status, "match")
+        # The code constant was not edited to make this true.
+        self.assertEqual(self.generator.observed_at, self.old)
+
+    def test_guard_resolves_from_the_manifest_and_strict_passes(self) -> None:
+        rows, problems = pr.evaluate(
+            self.repo, self.manifest, registry=(self.generator,)
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(rows[0].declared, self.new)
+        self.assertEqual(rows[0].full, self.new)
+        self.assertEqual(rows[0].drift, ())
+        code, _, err = self._run("--strict")
+        self.assertEqual((code, err), (0, ""))
+
+    def test_missing_manifest_falls_back_to_the_code_constant_in_the_driver(self) -> None:
+        missing = self.root / "absent.json"
+        with mock.patch.object(fa, "GENERATORS", (self.generator,)), mock.patch.object(
+            fa, "PIN_MANIFEST", missing
+        ), mock.patch.object(fa, "_discover_pin", lambda generator: (self.old, "constant")):
+            rows = {row.generator.id: row for row in fa._pin_rows()}
+        self.assertEqual(rows["G1"].effective, self.old)
+        self.assertEqual(rows["G1"].identity, "observed_at")
+        self.assertEqual(rows["G1"].status, "match")
+
+    def test_missing_manifest_is_refused_by_the_guard(self) -> None:
+        missing = self.root / "absent.json"
+        with self.assertRaises(pr.ManifestError):
+            pr.load_manifest(missing)
+        code, _, err = self._run(manifest=missing)
+        self.assertEqual(code, 2)
+        self.assertIn("file is absent", err)
+
+    def test_malformed_manifest_is_refused_by_the_driver(self) -> None:
+        self.manifest.write_text("{not json", encoding="utf-8")
+        with mock.patch.object(fa, "GENERATORS", (self.generator,)), mock.patch.object(
+            fa, "PIN_MANIFEST", self.manifest
+        ):
+            with self.assertRaises(SystemExit) as raised:
+                fa._pin_rows()
+        self.assertIn("pin manifest is invalid", str(raised.exception))
+        code, _, err = self._run()
+        self.assertEqual(code, 2)
+        self.assertIn("not valid JSON", err)
+
+    def test_advance_edits_only_the_manifest_and_moves_the_effective_identity(self) -> None:
+        _manifest(
+            self.manifest,
+            [{"generator": "G1", "declared": self.old, "full": self.old}],
+        )
+        tools_before = Path(fa.__file__).read_bytes()
+        summary = pr.advance_pin("G1", self.new, self.manifest)
+
+        self.assertEqual(summary["previous"], {"declared": self.old, "full": self.old})
+        self.assertEqual(Path(fa.__file__).read_bytes(), tools_before)
+        self.assertEqual(self.generator.observed_at, self.old)
+        entry = pr.load_manifest(self.manifest)["G1"]
+        self.assertEqual((entry["declared"], entry["full"]), (self.new, self.new))
+        self.assertEqual(
+            entry["superseded"], [{"declared": self.old, "full": self.old}]
+        )
+
+        row = self._driver_rows()["G1"]
+        self.assertEqual(row.effective, self.new)
+        self.assertEqual(row.status, "match")
+        rows, problems = pr.evaluate(
+            self.repo, self.manifest, registry=(self.generator,)
+        )
+        self.assertEqual((problems, rows[0].declared, rows[0].drift), ([], self.new, ()))
+
+    def test_advance_cli_writes_only_the_manifest(self) -> None:
+        _manifest(
+            self.manifest,
+            [{"generator": "G1", "declared": self.old, "full": self.old}],
+        )
+        code, out, _ = self._run("--advance", f"G1={self.new}")
+        self.assertEqual(code, 0)
+        self.assertIn("manifest only", out)
+        self.assertEqual(
+            pr.load_manifest(self.manifest)["G1"]["full"], self.new
+        )
+
+    def test_advance_refuses_short_identity_unknown_generator_and_absence(self) -> None:
+        _manifest(
+            self.manifest,
+            [{"generator": "G1", "declared": self.old, "full": self.old}],
+        )
+        with self.assertRaises(pr.ManifestError):
+            pr.advance_pin("G1", "abc1234", self.manifest)
+        with self.assertRaises(pr.ManifestError):
+            pr.advance_pin("G9", self.new, self.manifest)
+        with self.assertRaises(pr.ManifestError):
+            pr.advance_pin("G1", self.new, self.root / "absent.json")
+        self.assertEqual(
+            pr.load_manifest(self.manifest)["G1"]["full"], self.old
+        )
 
 
 class DevAndStrict(unittest.TestCase):
@@ -193,7 +353,10 @@ class DevAndStrict(unittest.TestCase):
         self.assertFalse(by_generator["G2"].producer_present)
         self.assertTrue(by_generator["G2"].record_present)
 
-    def test_drift_between_registry_and_manifest_is_reported(self) -> None:
+    def test_inconsistent_manifest_entry_is_reported_as_drift(self) -> None:
+        # The manifest is the authority, so a code constant that disagrees with it
+        # is superseded rather than drift.  Drift is the manifest disagreeing with
+        # itself: ``declared`` here does not extend ``full``.
         _manifest(
             self.manifest,
             [

@@ -232,6 +232,8 @@ class RealRegistry(unittest.TestCase):
     NO_PIN = {"UNSAFE", "TRACE", "A5", "A21", "A22", "A26", "CBOM", "RENDER"}
 
     def test_every_pinned_generator_declares_its_own_identity(self) -> None:
+        manifest = fa.load_pin_manifest()
+        rows = {row.generator.id: row for row in fa._pin_rows()}
         declared: dict[str, str] = {}
         for generator in fa.GENERATORS:
             if generator.write is None or generator.classification == fa.DECISION:
@@ -242,16 +244,32 @@ class RealRegistry(unittest.TestCase):
                     generator.observed_at,
                     f"{generator.id} has no pin but declares observed_at",
                 )
+                self.assertNotIn(
+                    generator.id,
+                    manifest,
+                    f"{generator.id} has no pin but a manifest entry",
+                )
                 continue
-            self.assertIsNotNone(
-                generator.observed_at,
-                f"{generator.id} pins {pinned} ({origin}) but declares no observed_at",
+            # The manifest is the authority for the declared identity; the code
+            # constant this generator still carries is the documented fallback.
+            self.assertIn(
+                generator.id,
+                manifest,
+                f"{generator.id} pins {pinned} ({origin}) but has no manifest entry",
             )
+            entry = manifest[generator.id]
+            entry_declared = entry.get("declared") or entry.get("full")
+            entry_full = entry.get("full")
             self.assertTrue(
-                fa._matches(generator.observed_at, pinned),
-                f"{generator.id}: declared {generator.observed_at} != pinned {pinned}",
+                isinstance(entry_declared, str)
+                and isinstance(entry_full, str)
+                and fa._matches(entry_declared, entry_full),
+                f"{generator.id}: manifest declared {entry_declared} "
+                f"does not extend full {entry_full}",
             )
-            declared[generator.id] = generator.observed_at
+            effective = rows[generator.id].effective
+            self.assertIsNotNone(effective, generator.id)
+            declared[generator.id] = str(effective)
         self.assertEqual(len(declared), 10, declared)
 
     def test_preflight_counts_and_withheld_set(self) -> None:
@@ -276,7 +294,7 @@ class RealRegistry(unittest.TestCase):
         self.assertEqual(withheld, self.NO_PIN)
         for row in rows:
             if row.status == "match":
-                self.assertEqual(row.effective, row.pinned)
+                self.assertTrue(fa._matches(row.effective, row.pinned))
             if row.status == "WITHHELD":
                 self.assertIsNone(row.effective)
             if row.status == "PRE_WORK_MARKER":
