@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T16:05:32-05:00",
+  "generated_utc": "2026-12-09T17:52:33-05:00",
   "candidate": {
-    "commit": "5d5f4059b3039dfb20e8beb39cbc54a2cc541ebf",
+    "commit": "4a9e13b89e0fb02189e994902767056bbf76c793",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "2310dfaf51e30d1c92ba7376f76e8d9d1d2451a8",
+    "tree": "20ee84d8e4d9237727b582c109f60b93642b189b",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29174,
+    "tracked_file_count_at_commit": 29184,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 5d5f4059b3039dfb20e8beb39cbc54a2cc541ebf -- <paths> (never a copy of the working tree)",
+    "method": "git archive 4a9e13b89e0fb02189e994902767056bbf76c793 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2155,
+  "input_count": 2157,
   "inputs": [
     {
       "path": ".git",
@@ -135,8 +135,8 @@
     {
       "path": "README.md",
       "role": "doc",
-      "bytes": 57666,
-      "sha256": "541e44ac56ee8ec34317954db791c1754e18ad679810d6857052e5524201d477"
+      "bytes": 58031,
+      "sha256": "5a2e24fafb90adb051d4a13e872fe6fad1d2f26be161998e9f385de93a4633a9"
     },
     {
       "path": "TOOLCHAIN.json",
@@ -3111,8 +3111,8 @@
     {
       "path": "docs/RELEASE-0.0.65-CANDIDATE.md",
       "role": "doc",
-      "bytes": 10836,
-      "sha256": "77b93fc3fa546accc748d95c093a73a5926d5ec76af4c7f13fe4f683b33e0450"
+      "bytes": 11207,
+      "sha256": "925ff1d503a3770674f880bf2493199a6175d788a5e236f65d68b045d34521a2"
     },
     {
       "path": "docs/RELEASE_GATES.md",
@@ -3207,8 +3207,8 @@
     {
       "path": "docs/STATUS-2026-12-08.md",
       "role": "doc",
-      "bytes": 30618,
-      "sha256": "80c5461afd404ee6691b1b8c144b57b61a41d28b1b974ac563c4cdf988523efa"
+      "bytes": 31408,
+      "sha256": "591a3ca616401b41fa9e25e51ae0d95eb69103876738d9deeba276d6349fab78"
     },
     {
       "path": "docs/SUPPRESSION-GOVERNANCE.md",
@@ -3225,14 +3225,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 254069,
-      "sha256": "50f58da6e0c56210ddb51ff32aedf69d5a90aee6c864a32f20e7ba098658c5b0"
+      "bytes": 252967,
+      "sha256": "c22391e2918561e6c418c12d06fe16b945fa2c5526814fddccbc08446f6eeb4d"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 175142,
-      "sha256": "ad600769e615f2413fd30c836c6beccf407d3a01a7064003bee61842f1b3e702"
+      "bytes": 175841,
+      "sha256": "939d6e7fc50d18a5a70d9b5e6693976c567f13c9046d8adecdbaec80cf4cf785"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4343,6 +4343,12 @@
       "role": "tool",
       "bytes": 13769,
       "sha256": "533b776ca832b3747b0f40153ff3d4d32dff9857aeaab0278211ddaa8a4d6cc2"
+    },
+    {
+      "path": "forensics/tools/emit_release_evidence.py",
+      "role": "tool",
+      "bytes": 21765,
+      "sha256": "74cc3e4e4aaaa12b5bf87908d886c863fbcdf760a5911721035e29e167dae5a0"
     },
     {
       "path": "forensics/tools/entity_lineage.py",
@@ -6473,6 +6479,12 @@
       "role": "tool",
       "bytes": 16203,
       "sha256": "662fb21f64ba89a2f0756cef02383adb45f80c49bc9965d6b421eb60c1257af6"
+    },
+    {
+      "path": "forensics/tools/tests/test_emit_release_evidence.py",
+      "role": "tool",
+      "bytes": 13248,
+      "sha256": "171d40bb54b718c51f4b22feaeaaf287bc5cbd385ffa83c87a71b36c2314ed1c"
     },
     {
       "path": "forensics/tools/tests/test_etp_claims.py",
