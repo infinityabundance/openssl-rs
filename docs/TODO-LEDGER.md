@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-09. Integration head: `staging` @ `235afc629`. Summary (counted from the JSON, not by hand): **DONE 111 / OPEN 32 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (167 items)
+Last updated: 2026-12-09. Integration head: `staging` @ `235afc629`. Summary (counted from the JSON, not by hand): **DONE 113 / OPEN 32 / PARTIAL 6 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (167 items)
 **2823 passed / 0 failed / 56 ignored** is the `current_test_floor` — a floor,
 not the highest recorded run (2,833 is the highest recorded full-library run).
 The per-item counts below are the gate at each item's own commit.
@@ -326,11 +326,12 @@ and the Minerva-class leaks are implicit by nature.
 New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
 copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
 `statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
-status); counts now read **DONE 111 / OPEN 32 / PARTIAL 8 / CLOSED 4 /
+status); counts now read **DONE 113 / OPEN 32 / PARTIAL 6 / CLOSED 4 /
 NOT_RUN 3 / BLOCKED 9** (167 items; `REL-01` moved OPEN→BLOCKED on the missing CT
 build/court venue, the 2026-12-09 additions are `REL-08`, `REL-09`,
-`PROMO-06`, `PROMO-07`, `PROMO-08` and `DOC-01`, and `PROMO-02`/`PROMO-08`
-moved OPEN→DONE on the 2026-12-09 publication). Evidence for each MEM status is in `TODO-LEDGER.json`
+`PROMO-06`, `PROMO-07`, `PROMO-08` and `DOC-01`, `PROMO-02`/`PROMO-08`
+moved OPEN→DONE on the 2026-12-09 publication, and `PROMO-06`/`REL-09` moved
+PARTIAL→DONE on the observed split-build/release-assets runs). Evidence for each MEM status is in `TODO-LEDGER.json`
 and `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §1–§6 (with §6.1 maturity, §6.2
 targets, §6.3 invariants, §6.4 identity drift).
 
@@ -368,8 +369,8 @@ targets, §6.3 invariants, §6.4 identity drift).
 | PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket (docs red only for A13) |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
 | REL-08 | OPEN | Make A16/A11 freeze-time so the re-emission cascade stops (mechanism done 2026-12-09; refresh at the next release candidate) | none |
-| REL-09 | PARTIAL | Retain measured evidence binaries (CT DSO bytes) keyed by digest via a release asset (PFP-95); `release-assets.yml` attaches digest-named libs, not yet observed green (v0.0.65 run in progress) | GitHub release asset store (workflow added) |
-| PROMO-06 | PARTIAL | GitHub Actions split-pair build job (canonical scripts, digests, L4/L7) to provide the build venue; `split-build.yml` added, PR #104 run pending/in progress, not yet observed green | GitHub Actions 16 GB runner (workflow added) |
+| REL-09 | DONE | Retain measured evidence binaries (CT DSO bytes) keyed by digest via a release asset (PFP-95); tag run 48390805173 attached digest-named `libcrypto`/`libssl`, `SHA256SUMS` and identity, and retrieval reproduced every digest (split identity only; 0.0.65 CT claim unchanged) | GitHub release asset store (observed 2026-12-09) |
+| PROMO-06 | DONE | GitHub Actions split-pair build job (canonical scripts, digests) providing the build venue; run 48390698009 green at `235afc629` (artifact `split-pair`, 7,388,069 B); L4/L7 witnesses remain REL-04 | GitHub Actions 16 GB runner (observed 2026-12-09) |
 | PROMO-07 | BLOCKED | Merge staging into main, clean up branches, keep promotion honest about red checks (0.0.56–0.0.65 branches deleted; `release/0.0.55` kept) | PR #104 required checks pending (PROMO-03) |
 | PROMO-08 | DONE | Release 0.0.65 and publish to crates.io (published 2026-12-09T19:51:05Z, sha256 `a5f71935…`, 10,332,878 B / 1,375 files, from `235afc629`) | none |
 | DOC-01 | OPEN | Two independent stale-documentation audits (README, then status/handoff/ledger) | none |

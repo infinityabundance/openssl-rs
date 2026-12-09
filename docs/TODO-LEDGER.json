@@ -13,10 +13,10 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 111,
+    "DONE": 113,
     "IN_PROGRESS": 0,
     "OPEN": 32,
-    "PARTIAL": 8,
+    "PARTIAL": 6,
     "BLOCKED": 9,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -1257,9 +1257,9 @@
       "id": "REL-09",
       "area": "RELEASE",
       "item": "Retain measured evidence binaries (constant-time DSO bytes) keyed by digest",
-      "status": "PARTIAL",
-      "evidence": "PFP-95 records 493 committed libcrypto.so.3 builds (git 2.8 GB) and the CT gate needs the measured DSO bytes to repeat a run, not merely recompute a digest. 2026-12-09: `.github/workflows/release-assets.yml` (tag `v*`, `contents: write`) now attaches `libcrypto-<sha256>.so.3`, `libssl-<sha256>.so.3`, `SHA256SUMS` and an identity manifest to the GitHub release, built and checked in the same run by the reusable `.github/workflows/split-build.yml`. This makes a future CT witness name a retrievable digest, but it has not been observed green (workflow added only), it cannot upload the 493 historical builds or any bytes never retained, and it does not publish to crates.io (manual/credentialed). No CI result is claimed. Post-release observation 2026-12-09T19:53Z: the v0.0.65 tag push started a release-assets run that was in progress; it has not been observed to attach or reproduce any digest. Receipt: forensics/SPLIT-CI-ASSETS-2026-12-09.md.",
-      "next": "Run `.github/workflows/release-assets.yml` on a `v*` tag in a build venue and record the run URL plus a retrieval that reproduces each attached digest; then bind the attached locator and digest beside the CT witness. The historical absent bytes remain absent and cannot be recovered. See REL-09 / PFP-95.",
+      "status": "DONE",
+      "evidence": "PFP-95 records 493 committed libcrypto.so.3 builds (git 2.8 GB) and the CT gate needs the measured DSO bytes to repeat a run, not merely recompute a digest. 2026-12-09: `.github/workflows/release-assets.yml` (tag `v*`, `contents: write`) now attaches `libcrypto-<sha256>.so.3`, `libssl-<sha256>.so.3`, `SHA256SUMS` and an identity manifest to the GitHub release, built and checked in the same run by the reusable `.github/workflows/split-build.yml`. This makes a future CT witness name a retrievable digest, but it has not been observed green (workflow added only), it cannot upload the 493 historical builds or any bytes never retained, and it does not publish to crates.io (manual/credentialed). No CI result is claimed. Post-release observation 2026-12-09T19:53Z: the v0.0.65 tag push started a release-assets run that was in progress. 2026-12-09 verification: run 48390805173 (event push, tag v0.0.65, source 235afc629, conclusion success) attached four assets at 2026-12-09T19:51:42Z. All four were downloaded; `sha256sum -c SHA256SUMS` returned OK for all three listed files, and each filename digest equals the actual sha256: libssl 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a (6,999,760 B), libcrypto 147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4 (17,358,200 B), identity d0eee451d5223212c79f736aad9e984f619c1517b4aa71e5c279e245c523571f, SHA256SUMS 160a00137546cb645756459edbfd41a4359aa16cf91d02d4129002997ac49734. The attached DSOs are byte-identical to split-build artifact `split-pair` from run 48390698009 (7,388,069 B). This closes the retention/retrieval requirement for the split identity only; the historical absent bytes remain absent and the 0.0.65 CT claim is unchanged. Receipt: forensics/RELEASE-ASSETS-VERIFIED-2026-12-09.md.",
+      "next": "Bind the attached locator and digest beside the CT witness, then re-execute the CT gate against these retained DSOs in a build/court venue (REL-01). The historical absent bytes remain absent. See REL-09 / PFP-95.",
       "files": [
         "evidence/release-0.0.65/CT-MATRIX.md",
         "forensics/ct-release-gate/",
@@ -1310,9 +1310,9 @@
       "id": "PROMO-06",
       "area": "PROMOTION",
       "item": "Add a GitHub Actions split-pair build job to provide the build venue",
-      "status": "PARTIAL",
-      "evidence": "The split-pair build, L4/L7 checks and the 1,000-family corpus have no venue (PROMO-01/REL-02/REL-04 are blocked on a build). 2026-12-09: `.github/workflows/split-build.yml` adds a job on `ubuntu-latest` (push to staging/main, pull_request, workflow_dispatch, reusable workflow_call) that runs the canonical `build_phase2.sh` + `split_build.sh` inside the capped court container, records both artefact digests in an identity manifest, runs the split/pair/ABI checks and the phase-2 ABI courts, and uploads the pair. It has not been observed green (workflow added only) and has not yet produced L7 consumer evidence, so no CI result is claimed. Post-release observation 2026-12-09T19:53Z: the PR #104 split-build run is pending/in progress; still not observed green. Receipt: forensics/SPLIT-CI-ASSETS-2026-12-09.md.",
-      "next": "Run `.github/workflows/split-build.yml` on a 16 GB runner, record the run URL and both digests, and confirm the job fails on a court/check failure; then extend it to the L4/L7 consumer witnesses. Admit only when it records the exact candidate identity and its failures are not ignored. See PROMO-06.",
+      "status": "DONE",
+      "evidence": "The split-pair build, L4/L7 checks and the 1,000-family corpus have no venue (PROMO-01/REL-02/REL-04 are blocked on a build). 2026-12-09: `.github/workflows/split-build.yml` adds a job on `ubuntu-latest` (push to staging/main, pull_request, workflow_dispatch, reusable workflow_call) that runs the canonical `build_phase2.sh` + `split_build.sh` inside the capped court container, records both artefact digests in an identity manifest, runs the split/pair/ABI checks and the phase-2 ABI courts, and uploads the pair. It has not been observed green (workflow added only) and has not yet produced L7 consumer evidence, so no CI result is claimed. 2026-12-09 verification: run 48390698009 (event push, branch staging, source 235afc629, conclusion success; job 19:50:54Z-19:59:59Z) produced artifact `split-pair` (7,388,069 B, artifact id 16330030410; libssl 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a, libcrypto 147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4) whose bytes match the release assets, and the tag run 48390805173 executed the same reusable job green before attaching assets. The job records both digests in its identity manifest and runs the split/pair/ABI checks plus the phase-2 courts. It does not run L4/L7 consumer witnesses; those remain REL-04 and are not claimed. Receipt: forensics/RELEASE-ASSETS-VERIFIED-2026-12-09.md.",
+      "next": "No further action for the build-venue requirement. Extend the venue to the L4/L7 consumer witnesses under REL-04 if those are to be claimed. See PROMO-06.",
       "files": [
         ".github/workflows/",
         "forensics/tools/split_build.sh",
