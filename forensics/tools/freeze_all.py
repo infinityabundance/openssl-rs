@@ -503,21 +503,20 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4",
                   "A22", "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
-        # Re-emitted deterministically at 1550dedf5 through the enforcing
+        # Re-emitted deterministically at 9dae64d4a through the enforcing
         # snapshot driver with a disk-backed /var/tmp snapshot base, after the
         # A16 re-emission commit advanced HEAD, so the population path set is
         # read from that commit's tree (1288 members) and every digest is
         # recomputed in the snapshot (1288/1288 against S's blobs and the
         # installed working tree).  The member set is unchanged (0 added, 0
-        # removed); the 16 digest-changed members are exactly the A-chain
-        # records re-emitted since 15d176173 (A16 x3, A19 x4, A20 x2, A21 x3,
-        # B8 x3, abi-surface x1), so only the identity fields and those member
-        # digests change.  The producer takes the identity as
-        # --source-commit/--freeze-population and the record's
-        # sourceIdentity.baseCommit carries the full SHA -- see
-        # forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md.
-        observed_at="1550dedf589cf846d367443eb534c504f769ffaf",
-        declared_pin="1550dedf589cf846d367443eb534c504f769ffaf",
+        # removed); the 6 digest-changed members are exactly the records whose
+        # bytes moved since 1550dedf5 (A16 x3, etp-t12 x1, etp-t9 x1, etp6 x1),
+        # so only the identity fields and those member digests change.  The
+        # producer takes the identity as --source-commit/--freeze-population
+        # and the record's sourceIdentity.baseCommit carries the full SHA -- see
+        # forensics/CHAIN-MANIFEST-A11-2026-12-08.md.
+        observed_at="9dae64d4adaee9786fd453e1031092a6e107e62a",
+        declared_pin="9dae64d4adaee9786fd453e1031092a6e107e62a",
     ),
     _g(
         "CBOM",

@@ -190,15 +190,15 @@
     },
     {
       "generator": "A11",
-      "declared": "1550dedf589cf846d367443eb534c504f769ffaf",
-      "full": "1550dedf589cf846d367443eb534c504f769ffaf",
+      "declared": "9dae64d4adaee9786fd453e1031092a6e107e62a",
+      "full": "9dae64d4adaee9786fd453e1031092a6e107e62a",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 1550dedf5 through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base after the A16 re-emission commit advanced HEAD, with 1288 members, every member digest read from S's committed blobs (1288/1288 match, 0 missing) and 1288/1288 against the installed working tree; the member set is unchanged (0 added, 0 removed) and the 16 digest-changed members are exactly the A-chain records re-emitted since 15d176173 (A16 x3, A19 x4, A20 x2, A21 x3, B8 x3, abi-surface x1), so only the identity fields and those member digests move; no emitted record carries an absolute repository path",
-      "reproduction": "re-emitted deterministically at 1550dedf5 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 9dae64d4a through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base after the A16 re-emission commit advanced HEAD, with 1288 members, every member digest read from S's committed blobs (1288/1288 match, 0 missing) and 1288/1288 against the installed working tree; the member set is unchanged (0 added, 0 removed) and the 6 digest-changed members are exactly the records whose bytes moved since 1550dedf5 (A16 x3, etp-t12 x1, etp-t9 x1, etp6 x1), so only the identity fields and those member digests move; no emitted record carries an absolute repository path",
+      "reproduction": "re-emitted deterministically at 9dae64d4a (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-MANIFEST-A11-2026-12-08.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0"
     }
   ]
 }
