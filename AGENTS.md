@@ -261,7 +261,13 @@ Rules, all mandatory:
      observed a cgroup `memory.peak` of **14.08 GiB** (14.06 GiB RSS) at a
      24 GiB cap, exit 0, no OOM (`forensics/A11-HARDEN-CANDIDATE-INVARIANT.md`);
      the 9.83 GiB figure is a lower bound and the cap must be derived from
-     the larger measurement.
+     the larger measurement. After the streaming migration (2026-12-08) the
+     same scan was re-measured at **~353–362 MiB** cgroup at 4–20 GiB caps
+     (`forensics/CURRENCY-STREAMING-MIGRATION-2026-12-08.md`,
+     `forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md`); the 4 GiB cap is
+     therefore valid again for this profile, and the 14.08 GiB figure is
+     historical. The sigstore profile was likewise re-measured at **~354 MiB**
+     (`forensics/A16-REEMISSION-MEMORY-2026-12-08.md`).
 
    For these named profiles the cap is derived from the measurement — at or
    above the observed peak, using the §24.4 host-reserve arithmetic

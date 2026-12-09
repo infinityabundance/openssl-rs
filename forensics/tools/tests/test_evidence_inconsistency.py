@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Synthetic suite for ``evidence_inconsistency.classify``.
+"""Focused suite for ``evidence_inconsistency.classify`` and the input
+facts it is given.
 
-Each bucket is exercised with a hand-built fact set; no git repository and no
-evidence record is read.  The negative controls are:
+Each bucket is exercised with a hand-built fact set.  The derived-input tests
+read the two committed records whose histories were being flattened
+(``a16/INVENTORY.json`` and ``a19/EVENTS.json``); they perform no git access.
+The negative controls are:
 
 * an unknown cause is ``UNCLASSIFIED``, never ``CURRENT``;
 * structural defects are decided before content defects, and content defects
-  before lineage, so one record cannot be reported under two buckets.
+  before lineage, so one record cannot be reported under two buckets;
+* excluding ``history``/``superseded``/``oldValue``/``newValue`` snapshots
+  does not hide a genuine duplicate outside those containers.
 
 Run by name:
 
@@ -15,6 +20,7 @@ Run by name:
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -22,6 +28,9 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import evidence_inconsistency as ei  # noqa: E402
+import record_identity as ri  # noqa: E402
+
+REPO = TOOLS.parents[1]
 
 OBS = "1" * 40
 HEAD = "2" * 40
@@ -77,6 +86,9 @@ class ClassifyBucketTests(unittest.TestCase):
         )
 
     def test_nested_history_flattening(self) -> None:
+        # The classifier maps a caller-measured conflict to NESTED_HISTORY.  The
+        # derivation no longer produces one from a historical container (see
+        # DerivedInputTests); this asserts the branch for a genuine conflict.
         self.assertEqual(
             ei.classify(
                 facts(
@@ -207,6 +219,81 @@ class ClassifyBucketTests(unittest.TestCase):
         # receipt even though every rule fired.
         self.assertEqual(len(ei.BUCKETS), len(set(ei.BUCKETS)))
         self.assertNotIn("CURRENT", ei.BUCKETS)
+
+
+class DerivedInputTests(unittest.TestCase):
+    """``record_identity`` reads historical snapshots as history, not inputs."""
+
+    def test_history_containers_are_not_declared_inputs(self) -> None:
+        record = {
+            "baseCommit": OBS,
+            "sourceIdentity": {
+                "inputs": [{"path": "tools/current.py", "sha256": NEW}]
+            },
+            "population": {
+                "members": [{"path": "tools/current.py", "sha256": NEW}],
+                "superseded": [
+                    {
+                        "recordDigests": [
+                            {"path": "tools/current.py", "sha256": OLD},
+                            {"path": "tools/gone.py", "sha256": OTHER},
+                        ]
+                    }
+                ],
+            },
+            "history": [{"path": "tools/current.py", "sha256": OTHER}],
+            "events": [
+                {
+                    "oldValue": {
+                        "record": {"path": "tools/current.py", "sha256": OLD}
+                    },
+                    "newValue": {
+                        "record": {"path": "tools/current.py", "sha256": NEW}
+                    },
+                }
+            ],
+        }
+        identity = ri.read_identity(record)
+        self.assertEqual(identity.input_conflicts, ())
+        self.assertEqual(identity.input_digests, {"tools/current.py": NEW})
+
+    def test_a_genuine_duplicate_outside_history_is_still_a_conflict(self) -> None:
+        # Negative control: the exclusion must not swallow a real duplicate.
+        record = {
+            "baseCommit": OBS,
+            "members": [
+                {"path": "tools/x.py", "sha256": NEW},
+                {"path": "tools/x.py", "sha256": OLD},
+            ],
+        }
+        identity = ri.read_identity(record)
+        self.assertEqual(identity.input_conflicts, ("tools/x.py",))
+
+    def test_a16_inventory_has_no_history_conflict(self) -> None:
+        record = json.loads(
+            (REPO / "evidence/a16/INVENTORY.json").read_text(encoding="utf-8")
+        )
+        identity = ri.read_identity(record)
+        self.assertEqual(identity.input_conflicts, ())
+        # These appear only under population.superseded; they are not members.
+        for historical in (
+            "evidence/a16/INVENTORY.json",
+            "evidence/a16/CONTROLS.json",
+            "evidence/a16/PROFILE.json",
+        ):
+            self.assertNotIn(historical, identity.input_digests)
+
+    def test_a19_events_has_no_history_conflict(self) -> None:
+        record = json.loads(
+            (REPO / "evidence/a19/EVENTS.json").read_text(encoding="utf-8")
+        )
+        identity = ri.read_identity(record)
+        self.assertEqual(identity.input_conflicts, ())
+        # oldValue/newValue descriptors are preserved history; the declared
+        # inputs are sourceIdentity.inputs only.
+        self.assertNotIn("evidence/a19/EVENTS.json", identity.input_digests)
+        self.assertNotIn("evidence/a16/INVENTORY.json", identity.input_digests)
+        self.assertIn("evidence/a4/RECEIPT.md", identity.input_digests)
 
 
 if __name__ == "__main__":

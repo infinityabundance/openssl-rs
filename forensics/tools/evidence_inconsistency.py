@@ -117,11 +117,12 @@ class InputObservation:
 class InconsistencyFacts:
     """Everything the classifier is allowed to consider.
 
-    ``input_conflicts`` names paths for which the record itself carries more
-    than one distinct digest.  ``self_referential`` is true only when the
-    record's *declared* inputs include its own path -- a self-reference inside
-    a historical ``superseded``/``oldValue``/``newValue`` container is history,
-    not a declared input, and is reported through ``input_conflicts`` instead.
+    ``input_conflicts`` names paths for which the record's *declared* inputs
+    carry more than one distinct digest.  Historical containers
+    (``history``/``superseded``/``oldValue``/``newValue``) are excluded when
+    the facts are derived (``record_identity.HISTORICAL_CONTAINER_KEYS``), so a
+    faithful history is not flattened into a conflict; ``self_referential`` is
+    true only when the declared inputs include the record's own path.
     """
 
     record_path: str

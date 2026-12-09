@@ -75,6 +75,17 @@ NO_OBSERVATION = "NO_OBSERVATION"
 COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
+#: Keys whose value is a *historical* snapshot, not a declared input.  A record
+#: that preserves a superseded population (``superseded``), the old and new
+#: bodies of a correction (``oldValue``/``newValue``), or an event ``history``
+#: records the same artifact at several revisions.  Those descriptors describe
+#: what changed, not what the observation depended on; walking them as
+#: simultaneous inputs turns a faithful history into a false
+#: ``input-digest-conflict``.
+HISTORICAL_CONTAINER_KEYS: frozenset[str] = frozenset(
+    {"history", "superseded", "oldValue", "newValue"}
+)
+
 # Backward-compatible aliases for ``observed_at``, highest precedence first.
 # The legacy corpus declares the commit a record describes through these fields.
 OBSERVED_AT_FIELDS: tuple[str, ...] = (
@@ -192,19 +203,41 @@ def _walk_json(node: Any) -> Iterator[dict[str, Any]]:
 
 
 def _derive_input_digests(node: Mapping[str, Any]) -> tuple[dict[str, str], tuple[str, ...]]:
-    """Collect ``{path, sha256}`` descriptors; deterministic first-wins.
+    """Collect *declared* ``{path, sha256}`` descriptors; first-wins.
+
+    Subtrees under :data:`HISTORICAL_CONTAINER_KEYS` are skipped: a descriptor
+    inside ``history``/``superseded``/``oldValue``/``newValue`` is a preserved
+    revision, not an input the observation depended on.  This keeps a record
+    that faithfully preserves its own corrections from being flattened into
+    simultaneous, self-contradictory inputs.
 
     Returns the mapping and the paths that carried more than one distinct
-    digest (a record that contradicts itself about the same input).
+    digest *among the declared inputs* -- a record that genuinely contradicts
+    itself about the same input.  A conflict outside a historical container is
+    still reported; the exclusion cannot hide a real duplicate.
     """
     chosen: dict[str, str] = {}
     seen: dict[str, set[str]] = {}
-    for entry in _walk_json(node):
-        path = entry.get("path")
-        digest = entry.get("sha256")
-        if isinstance(path, str) and isinstance(digest, str) and SHA256_RE.match(digest):
-            seen.setdefault(path, set()).add(digest)
-            chosen.setdefault(path, digest)
+
+    def collect(value: Any) -> None:
+        if isinstance(value, dict):
+            path = value.get("path")
+            digest = value.get("sha256")
+            if (
+                isinstance(path, str)
+                and isinstance(digest, str)
+                and SHA256_RE.match(digest)
+            ):
+                seen.setdefault(path, set()).add(digest)
+                chosen.setdefault(path, digest)
+            for key, child in value.items():
+                if key not in HISTORICAL_CONTAINER_KEYS:
+                    collect(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    collect(node)
     conflicts = tuple(sorted(p for p, values in seen.items() if len(values) > 1))
     return chosen, conflicts
 
