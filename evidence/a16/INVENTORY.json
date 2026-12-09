@@ -17,7 +17,7 @@
     "basis": "the explicit member list below, declared at the candidate; not a live glob",
     "binding": "FROZEN",
     "files": 42,
-    "frozenAtCandidate": "ce49eab34bf508a11a2730ab218d8301a188dc99",
+    "frozenAtCandidate": "1fbe277e3d79901c6fd4d5452c49b375e2c6b09b",
     "glob": [
       "evidence/*.pem",
       "evidence/*.crt",
@@ -255,7 +255,7 @@
       "result": "NEW_SINCE_RECORD"
     },
     "files": 1285,
-    "frozenAtCandidate": "ce49eab34bf508a11a2730ab218d8301a188dc99",
+    "frozenAtCandidate": "1fbe277e3d79901c6fd4d5452c49b375e2c6b09b",
     "glob": "evidence/*.json",
     "globSemantics": "tracked files matched with fnmatch.fnmatchcase; '*' matches across '/', so this covers evidence/**/*.json",
     "growthPolicy": "a verification re-hashes every member and reports a glob match that is not a member as NEW_SINCE_RECORD, counted separately; growth never changes this count, and a removed or changed member is refused with PH_REFUSED_POPULATION_DRIFT",
@@ -2326,7 +2326,7 @@
       {
         "bytes": 50642,
         "path": "evidence/etp-t12/RUN.json",
-        "sha256": "5a0312c832aea9bb02c584850b2442aa89cc4c767586df457d22a7055aad3bdb"
+        "sha256": "cfbab0b838c0d81f37e85a3049003c45d14a7be68b623430661abc4a1202cc45"
       },
       {
         "bytes": 23524,
@@ -2476,7 +2476,7 @@
       {
         "bytes": 1392327,
         "path": "evidence/etp-t9/DEPENDENCIES.json",
-        "sha256": "4f53e5c27a12f3f190d54797d22834616f6ddf118be0bf4e2f75e9f008d8612f"
+        "sha256": "f03584bf8430dab357b4cf5c2e3783744ecda29aaa141eb45c5e1d64689f0486"
       },
       {
         "bytes": 515951,
@@ -2629,9 +2629,9 @@
         "sha256": "077ff26c3a62630f8d091814ba44f97b69d7c4e7154a22320d2649c5678b65ad"
       },
       {
-        "bytes": 417429,
+        "bytes": 417430,
         "path": "evidence/etp6/MANIFEST.json",
-        "sha256": "1cccc5a09e37984bd25954d1333a136e81725ed42eeb47d6d93f6f5780d79c73"
+        "sha256": "7abadce49f462c5df7b698287ec25258f4b57da2635cf2f14058a90865e01a6a"
       },
       {
         "bytes": 21443,
@@ -7134,6 +7134,26 @@
             "sha256": "f3cd357f1c697c6e15b5b4a286379219ee000bb2389739f61362164311006320"
           }
         ]
+      },
+      {
+        "files": 1285,
+        "frozenAtCandidate": "ce49eab34bf508a11a2730ab218d8301a188dc99",
+        "memberCount": 1285,
+        "reason": "an explicit re-freeze replaced the prior population at a new candidate; the prior freeze, member count and record digests are preserved here rather than silently overwritten.",
+        "recordDigests": [
+          {
+            "path": "evidence/a16/INVENTORY.json",
+            "sha256": "5ec9d180c13f5cdd795d7ebf677a3b07be6ec350279ebdd0d03e7024039feda0"
+          },
+          {
+            "path": "evidence/a16/PROFILE.json",
+            "sha256": "b58977fc6904457ab4e0599c6a0c8f3f3244dcbac7cafc3a18758a294a9e8d0b"
+          },
+          {
+            "path": "evidence/a16/CONTROLS.json",
+            "sha256": "ade2574143e2c763bcfcea88cb89efc037abffcaaa65118cd2cc87be57cca6e6"
+          }
+        ]
       }
     ]
   },
@@ -7144,8 +7164,8 @@
   "schema": "openssl-rs/a16/bundle-inventory/2",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "ce49eab34bf508a11a2730ab218d8301a188dc99",
-    "baseCommitShort": "ce49eab34",
+    "baseCommit": "1fbe277e3d79901c6fd4d5452c49b375e2c6b09b",
+    "baseCommitShort": "1fbe277e3",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",
