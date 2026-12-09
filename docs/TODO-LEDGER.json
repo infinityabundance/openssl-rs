@@ -13,9 +13,9 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 115,
+    "DONE": 117,
     "IN_PROGRESS": 0,
-    "OPEN": 31,
+    "OPEN": 29,
     "PARTIAL": 6,
     "BLOCKED": 7,
     "NOT_RUN": 3,
@@ -104,8 +104,8 @@
       "area": "CI",
       "item": "Promote integration to main",
       "status": "OPEN",
-      "evidence": "BLOCKED: evidence-determinism needs the absent external FRF venue (no /mnt/1tb_kingston, no frf/gemel; stale 0.0.46 claim) and the phase-24 downstream seal; direct push GH006 and admin merge refused (2/3 required failing) 2026-12-08 re-observation: docker ps permission denied on /var/run/docker.sock (root:docker 0660); courts steps 3-10 and 14 NOT_RUN; 27 pre-existing regressions against baseline 0a86e1252; --update forbidden. No engineering action this session closes it. See forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md and docs/STATUS-2026-12-06.md sections 1 and 5.",
-      "next": "restore the FRF venue, re-run the FRF store at 0.0.54, resolve the phase-24 seal, merge through protection"
+      "evidence": "BLOCKED: evidence-determinism needs the absent external FRF venue (no /mnt/1tb_kingston, no frf/gemel; stale 0.0.46 claim) and the phase-24 downstream seal; direct push GH006 and admin merge refused (2/3 required failing) 2026-12-08 re-observation: docker ps permission denied on /var/run/docker.sock (root:docker 0660); courts steps 3-10 and 14 NOT_RUN; 27 pre-existing regressions against baseline 0a86e1252; --update forbidden. No engineering action this session closes it. See forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md and docs/STATUS-2026-12-06.md sections 1 and 5. 2026-12-09: the `RS_TREE_EQUIVALENCE_UNPROVEN` blocker is cleared at `235afc629` (the build record and the test baseline both name that source; 2833 passed / 0 failed / 56 ignored), so promotion is no longer gated on RS_TREE. Promotion is now gated only on the remaining checks and the FRF venue/phase-24 seal; the separate staging->main merge at 53a0a81e5 (PROMO-03/PROMO-07) did not clear those evidence blockers.",
+      "next": "restore the FRF venue, re-run the FRF store at 0.0.54, resolve the phase-24 seal, clear the standing release-gate refusals, then promote through protection"
     },
     {
       "id": "RELEASE-0.0.55",
@@ -1241,9 +1241,9 @@
       "id": "REL-08",
       "area": "RELEASE",
       "item": "Make A16/A11 freeze-time records so the re-emission cascade stops",
-      "status": "OPEN",
-      "evidence": "Mechanism implemented 2026-12-09 (forensics/FREEZE-TIME-SCOPE-2026-12-09.md): pin_manifest.json marks A16/A11 freezeTime (policy freeze-time/1); evidence_currency.py classifies a verified record whose candidate moved as FREEZE_TIME rather than DRIFTED, while a digest mismatch or unresolved observation remains INCONSISTENT; release_gate.py check_freeze_time refuses any non-CURRENT declared freeze-time record at admission (--require-freeze-time, and --require-docs-inputs as the release-admission mode). Named tests: 41 in test_evidence_currency (4 new freeze-time controls) and 46 in test_release_gate (6 new admission controls), all OK. Remaining: a release candidate must refresh A16 and A11 once at the frozen identity.",
-      "next": "At the next frozen release candidate S, regenerate A16 then A11 once and run python3 forensics/tools/release_gate.py --require-freeze-time; do not refresh them per evidence edit. See REL-08.",
+      "status": "DONE",
+      "evidence": "Mechanism implemented 2026-12-09 (forensics/FREEZE-TIME-SCOPE-2026-12-09.md): pin_manifest.json marks A16/A11 freezeTime (policy freeze-time/1); evidence_currency.py classifies a verified record whose candidate moved as FREEZE_TIME rather than DRIFTED, while a digest mismatch or unresolved observation remains INCONSISTENT; release_gate.py check_freeze_time refuses any non-CURRENT declared freeze-time record at admission (--require-freeze-time, and --require-docs-inputs). Named tests: 41 in test_evidence_currency and 46 in test_release_gate, all OK. The frozen-candidate refresh is complete at HEAD da59cfb94: A16 was re-emitted at b74d29cb9 and A11 at da59cfb94 (evidence-only commits); release_gate.py --require-freeze-time at HEAD reports the freeze-time line `6 declared, 6 CURRENT` (A16x3 + A11x3) and adds no freeze-time refusal. The remaining standing release-gate refusals (36 at the HEAD observation: 19 RG_CLAIM_UNCERTIFIABLE_EVIDENCE, 11 RG_CLAIM_HISTORICAL_EVIDENCE, 6 others; the RELEASE-A11 receipt's 37 includes a host-dependent RG_INSTRUMENT cc mismatch) are other gates tracked separately, not part of this item. See forensics/RELEASE-A11-2026-12-09.md.",
+      "next": "None. Keep A16/A11 freeze-time: refresh them once at each frozen release candidate and re-run python3 forensics/tools/release_gate.py --require-freeze-time; do not refresh them per evidence edit. The standing release-gate refusals are separate. See REL-08.",
       "files": [
         "forensics/tools/pin_manifest.json",
         "forensics/tools/evidence_currency.py",
@@ -1303,8 +1303,8 @@
       "area": "PROMOTION",
       "item": "Close remaining evidence inconsistencies without weakening gates",
       "status": "OPEN",
-      "evidence": "--check still reports inconsistent-at-base=5; 23 stale artefacts; EVIDENCE-REBASE-DECISION OPEN.",
-      "next": "Resolve under REL-05/REL-06 without --update. See PROMO-05."
+      "evidence": "The old figures (`inconsistent-at-base=5`, 23 stale artefacts, `EVIDENCE-REBASE-DECISION` OPEN) are superseded. `EVIDENCE-REBASE-DECISION` is DONE: Option D was executed as the ordered re-observation chain ABI->B8->A19->A20/A21->A16->A11 at the declared identity (forensics/EVIDENCE-REBASE-DECISION-2026-12-08.md). Current measured state: docs/CHECKPOINT.json still records 23 stale artefacts as a seal residual (regeneration is seal-level), and the 2026-12-09 evidence_currency --freshness re-observation reads INCONSISTENT=23 (CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28, NO_OBSERVATION=1176), tracked under CONS-02; the docs gate is red only for the generated A13->etp-t12 edge. No evidence_currency --check was run at this HEAD in this update, so closure is not claimed.",
+      "next": "Close the seal-level 23 stale artefacts in the ordered seal re-emission and re-run evidence_currency --check at the frozen candidate (no --update); track the 23 INCONSISTENT records under CONS-02 and the A13 DSO rebuild. See PROMO-05."
     },
     {
       "id": "PROMO-06",
@@ -1350,9 +1350,9 @@
       "id": "DOC-01",
       "area": "DOCUMENTATION",
       "item": "Run two independent stale-documentation audits and fix version, test-count, L7 and measurement-identity drift",
-      "status": "OPEN",
-      "evidence": "STATUS/CANDIDATE/HANDOFF/TODO-LEDGER carry counts and identities from different evidence tips (REL-07 records 409 named tests; the ledger floor is 2823; L7 is stated as 33/33 in the atlas but the promotion is red). PFP-94 already records prose that duplicates a generated figure without being checked. No independent audit has compared README first, then status/handoff/ledger against the current HEAD and measured counts.",
-      "next": "Run audit 1 on README.md (version, test counts, L7 claims, measurement identity) and fix it; then run audit 2 on STATUS/CANDIDATE/HANDOFF/TODO-LEDGER against the same HEAD and evidence tip, recording every drift and its source. The reviewer must not be the author (AGENTS section 15). See DOC-01.",
+      "status": "DONE",
+      "evidence": "Two independent audits are recorded and committed: forensics/README-AUDIT-1-2026-12-09.md (README audit, committed at b3dd4fa93) and forensics/DOCS-AUDIT-2-2026-12-09.md (status/handoff/ledger audit at b3dd4fa93, committed at 0ed1d553d), with DOCS-AUDIT-2 recording that the reviewer is not the audit-1 author. Audit 1 applied the README corrections (dated version/publication, test floors 2823/2831/2833 vs the generated 2610 row, L7 184/185 vs generated 142/143, performance NOT_RUN, export/unsafe footprint); audit 2 re-checked those fixes intact and corrected STATUS/CANDIDATE/REMAINING-TODOS/TASKS/HANDOFF/CHECKPOINT/TODO-LEDGER identities and counts. The final reconciliation is commit 4a9e13b89 (docs: reconcile release records with the 235afc629 release-evidence run). Docs-only commits; no build-relevant input moved.",
+      "next": "None. Re-run the two audits at the next candidate or evidence tip; do not restate older measurements as current. See DOC-01.",
       "files": [
         "README.md",
         "docs/STATUS-2026-12-08.md",
