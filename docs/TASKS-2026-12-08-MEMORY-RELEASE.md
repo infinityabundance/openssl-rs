@@ -7,12 +7,16 @@ to `docs/TODO-LEDGER.json` and `docs/TODO-LEDGER.md`. It adds no evidence and
 moves no status by itself: every status is read from a receipt, a committed
 result, or an observed defect.
 
-- **Source identity:** branch `staging`, HEAD `2cd99cbca`. The ledger's
-  `integration_head` is `2cd99cbca`; the last build-relevant commit is
-  `6ec302378` (A16 `evidence/a16/build_evidence.py`; `BUILD_RELEVANT_PATHS`
-  includes `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`.
-  Earlier rows still cite `b198cbdf3`/`c9eac5264`; §6.4 records the resulting
-  `CURRENT` move.
+- **Source identity:** branch `staging`, HEAD `eaf057dbe` (evidence tip of the
+  ordered re-observation chain). The ledger's `integration_head` is `eaf057dbe`;
+  the last build-relevant commit is `6ec302378` (A16
+  `evidence/a16/build_evidence.py`; `BUILD_RELEVANT_PATHS` includes
+  `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`. The `src`
+  fingerprint is `68897a0d…` and is unchanged since `a86024f45` (0 commits touch
+  `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD`). Earlier rows that
+  cite `b198cbdf3`/`c9eac5264`, or `HEAD 2cd99cbca`, are history; §6.4 is the
+  mid-chain `CURRENT` move and §6.5 records the final re-observed set. See
+  `docs/CANDIDATE-2026-12-08.md`.
 - **Scope note:** no Rust build, court, Docker step or `--freshness` run was
   performed to produce this list. It is derived from source inspection and the
   committed receipts named below.
@@ -151,7 +155,7 @@ uses them to skip work, and the index remains opt-in.
 | A11 producer | **39.26 MiB** cgroup / 51.39 MiB `VmHWM` | 1.00 GiB | `A11-REEMISSION-MEMORY` §D/F |
 
 These figures are measured for **this candidate** (build-relevant `6ec302378`,
-tools at `2cd99cbca`) and **this toolchain** (`/usr/bin/python3`, `git`, the
+tools at evidence tip `eaf057dbe`) and **this toolchain** (`/usr/bin/python3`, `git`, the
 host kernel/cgroup, the stated caps). They are not universal constants: a
 different toolchain, cgroup accounting or population may move them. The
 *starting* figures quoted in `AGENTS.md` §6.1 are retained as history.
@@ -162,7 +166,7 @@ different toolchain, cgroup accounting or population may move them. The
 |---|---|
 | population coverage unchanged | A16 1285/1285 members, A11 1288/1288; member set 0 added / 0 removed / 0 digest-changed (`A16-REEMISSION` §B; `A11-REEMISSION` §B) |
 | SHA-256 digests identical | independent re-hash 1285/1285 and 1288/1288; `batch_sha256` dicts equal on 304 specs (`CURRENCY-STREAMING`); `_blob_digests` equal on 5 specs (`RECORD-IDENTITY-STREAMING`) |
-| classifications identical | cold/warm/no-index `CURRENT=5 DRIFTED=20 OBSERVED_ON_OTHER_LINEAGE=25 NO_OBSERVATION=1176 INCONSISTENT=29`, 1255 scanned (`INCREMENTAL-VERIFICATION` §E); the pre-change `C=11 D=14` at `5b7481e` is the same rule at the earlier candidate |
+| classifications identical | cold/warm/no-index `CURRENT=5 DRIFTED=20 OBSERVED_ON_OTHER_LINEAGE=25 NO_OBSERVATION=1176 INCONSISTENT=29`, 1255 scanned (`INCREMENTAL-VERIFICATION` §E; mid-chain, §6.5 records the final set); the pre-change `C=11 D=14` at `5b7481e` is the same rule at the earlier candidate |
 | negative controls retained | named suites 375 tests / 0 failures / 0 errors / 0 skipped (`A11-REEMISSION` §E); 53 tests OK (`INCREMENTAL-VERIFICATION` §F); no test skipped, refused or ignored |
 | deterministic output | driver `deterministic=True`, `runs=[0, 0]`; two-run byte-identical records (`A16-REEMISSION` §A; `A16-BOUNDED-CACHE` §C) |
 | identity enforcement preserved | `pin_resolvability.py --strict`: `resolved=10 missing=0 drift=0 manifest_problems=0` (`A16-REEMISSION` §C; `A11-REEMISSION` §C) |
@@ -170,9 +174,9 @@ different toolchain, cgroup accounting or population may move them. The
 | resource exhaustion fails closed | the A16 tmpfs attempt was OOM-killed with no record written and was replaced by a disk snapshot at the same cap; an index open failure is exit 2 (`A16-REEMISSION` §A; `INCREMENTAL-VERIFICATION` §D) |
 | full reference verification retained | `harden.py scan --frozen evidence/a11/SCAN.json`: `PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 refused=0` (`A11-REEMISSION` §B) |
 | peak memory measurably reduced | freshness 14.08 GiB → 331 MiB cold / 103 MiB warm; sigstore 6.50 GiB → 353.6 MiB; in-process 4.30 GiB → 266 MiB; A16 producer 6.50 GiB → 88.7 MiB |
-| identity-field differences accounted for | build-relevant `6ec302378` moves `candidate(HEAD)`; `CURRENT` 11→5, `DRIFTED` 14→20, with `b8`/`a19`/`a20` correctly `DRIFTED` (§6.4) |
+| identity-field differences accounted for | build-relevant `6ec302378` moves `candidate(HEAD)`; the mid-chain `CURRENT` 11→5 / `DRIFTED` 14→20 (§6.4) is restored by the ordered re-observation to `CURRENT=12` / `DRIFTED=13` (§6.5) |
 
-### 6.4 Identity drift `CURRENT` 11→5 is expected (`MEM-16`)
+### 6.4 Identity drift `CURRENT` 11→5 (mid-chain; see §6.5)
 
 At HEAD `2cd99cbca`, `candidate(HEAD)=6ec302378` because commit `6ec302378`
 changed `evidence/a16/build_evidence.py`, and `BUILD_RELEVANT_PATHS` includes
@@ -183,7 +187,31 @@ and the two `a20` records become `DRIFTED`, so `CURRENT` goes **11→5** and
 and `a16` (2) records. This is the *expected* consequence of a build-relevant
 producer change, **not a regression**; a final ordered re-emission chain pass
 restores the drifted records. Cold, warm and no-index runs agree on the counts
-(`INCREMENTAL-VERIFICATION` §E).
+(`INCREMENTAL-VERIFICATION` §E). These were the mid-chain figures; §6.5 records
+the final re-observed set.
+
+### 6.5 Ordered re-observation closes the drift (`REL-05`)
+
+The ordered re-emission chain re-observed the six families at candidate
+`6ec302378`. At evidence tip `eaf057dbe` the measured set is **CURRENT=12,
+DRIFTED=13** (`OBSERVED_ON_OTHER_LINEAGE=25`, `NO_OBSERVATION=1176`,
+`INCONSISTENT=29`; 1255 scanned). `CURRENT` is exactly `a11`×3, `a16`×2,
+`a20`×2, `b8`×3, `a19`×1 and `abi-surface`×1. Every pass recorded its overlay
+identity and digest-bound closure:
+
+| pass | overlay / closure | receipt |
+|---|---|---|
+| B8 + A19 | overlay `d95e82b7…` entries=8; closure generators=2 dependencies=2 entries=2 committed=2 | `CHAIN-FINAL-B8-A19` |
+| A20 + A21 | overlay `990a51c7…` entries=8; closure 2 / 13 / 60 (12 committed + 1 overlay) | `CHAIN-FINAL-A20-A21` |
+| A16 | closure 1 / 16 / 131 committed; 1285/1285 member digests | `CHAIN-FINAL-A16` |
+| A11 | closure 1 / 17 / 136 committed; 1288/1288; freshness `CURRENT=12` | `CHAIN-FINAL-A11-FRESHNESS` |
+| ABI surface | fingerprint re-emitted; `--check` PASS; manifest agree=372/disagree=0 | `ABI-FINGERPRINT-REEMIT` |
+
+`tree=dirty` in the freshness run is expected: the re-emitted records and three
+pin edits were uncommitted at S. The ambient chain qualification is that each S
+is an uncommitted install re-checked against its own committed blobs; no CT
+claim was re-executed and no evidence record was hand-edited (only driver output
+installed).
 
 ## 7. RELEASE / EVIDENCE — make the release evidence coherent
 
@@ -192,8 +220,8 @@ restores the drifted records. Cold, warm and no-index runs agree on the counts
 | 26 | `REL-01` | Bring the constant-time gate into the identity model. | OPEN | `docs/HANDOFF-2026-12-08.md` §3: 0.0.65 CT is `NOT_RECONSTRUCTIBLE_AT_HEAD`; `CT-MATRIX.md` is prose with no `observed_at`. | none (audit); build for re-run |
 | 27 | `REL-02` | The 1,000-family corpus. | PARTIAL | `CI-STRATUM-PHASE24` OPEN: seal at 223/226, `DOWNSTREAM-1000-SEAL` fails. | build venue |
 | 28 | `REL-03` | curl and OpenSSH courts. | PARTIAL | Courts/inventories exist (`forensics/downstream/curl-hybrid/`, `evidence/safe-compatible/openssh/`); exact HEAD claim status is `docs/CHECKPOINT.json` `next_task` (`CLAIM-APPLICABILITY-AUDIT-REMAINDER`). | build venue for re-run |
-| 29 | `REL-04` | Split ABI surface and single-ownership witnesses. | PARTIAL | Retained split CT record `147b7b72…` (`evidence/release-split/CT-MATRIX.md`); witness claim status still pending. | build venue |
-| 25 | `REL-05` | Resolve outstanding identity-pin and evidence-overlay semantics. | PARTIAL | Pins reconciled (`d806e58ae`, `resolved=10 missing=0 drift=0`); A20→A21 overlay distinguished (`f06188280`, `eae053dc0`); `EVIDENCE-REBASE-DECISION` still OPEN. | none |
+| 29 | `REL-04` | Split ABI surface and single-ownership witnesses. | PARTIAL | ABI-surface fingerprint re-emitted and current (`ABI-FINGERPRINT-REEMIT`): `--check` PASS, `--negative-control` fired, `abi_signature_manifest.py --check` agree=372 / disagree=0 / unresolved=0; the record is `CURRENT` at `850a200bc` but vacuous (1 record with `file_digests`). Retained split CT record `147b7b72…` / `2029c25a…` (`evidence/release-split/CT-MATRIX.md`). **NOT done / build-venue dependent:** the single-ownership witness audit and split-DSO build + L4/L7 witness evidence are `NOT_RUN`; the fingerprint attests the source surface, not the built pair. | build venue |
+| 25 | `REL-05` | Resolve outstanding identity-pin and evidence-overlay semantics. | DONE | Ordered re-observation executed at candidate `6ec302378` through B8→A19→A20/A21→A16→A11 (`CHAIN-FINAL-B8-A19`, `CHAIN-FINAL-A20-A21`, `CHAIN-FINAL-A16`, `CHAIN-FINAL-A11-FRESHNESS`) plus `ABI-FINGERPRINT-REEMIT`; overlay identity and digest-bound closure recorded per pass (§6.5); final `CURRENT=12` / `DRIFTED=13`; `pin_resolvability.py --strict` `resolved=10 missing=0 drift=0` at each S. **Open sub-decision named:** literal Option D (`generated_at` beside the observed identity) is **not** adopted (2 evidence files carry the field); the generic rebase remains the separate `EVIDENCE-REBASE-DECISION` row, unchanged. | none |
 | 30 | `REL-06` | Establish a coherent reproducible candidate at the current development version. | OPEN | `EVIDENCE-DETERMINISM` blocked by the absent external FRF venue (`CI-PROMOTE`). | FRF venue |
 | 31 | `REL-07` | Regenerate authoritative public status documents from that candidate. | OPEN | Depends on `REL-06`; status docs are stale relative to `staging`. | FRF venue |
 
@@ -211,7 +239,7 @@ restores the drifted records. Cold, warm and no-index runs agree on the counts
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 34 | `CONS-01` | Verification scalability: incremental cost proportional to changed evidence. | OPEN | Depends on `MEM-11`/`MEM-12`; whole-corpus scans today. | none |
+| 34 | `CONS-01` | Verification scalability: incremental cost proportional to changed evidence. | DONE | Content-addressed `evidence-index/1` facts store, domain-separated Merkle tree, and dependency closure implemented and measured for cold/warm equivalence on one corpus: cold hashed 3,548 objects / 24.77 s / 331 MiB; warm hashed **0** / 21.11 s / 103 MiB; identical classifications (`INCREMENTAL-VERIFICATION` §A–C/§E; 53 tests OK). Scope: the mechanism is **opt-in** (`--incremental-index`); making it the default and consuming the plan remain `MEM-08`/`MEM-11`/`MEM-12`. | none |
 | 41 | `CONS-02` | First fully earned `SAFE_COMPATIBLE` closure via the OpenSSH dependency-closure campaign. | OPEN | `docs/CHECKPOINT.json` `deferred_next_task`: five arithmetic groups `BLOCKED_TECHNICAL` on FRC-1/2/4 PARTIAL and FRC-6 ABSENT. | FRC-6 executed-trace venue |
 | 40 | `CONS-03` | Competitive performance measurement vs OpenSSL, rustls, AWS-LC, BoringSSL. | BLOCKED | Blocked by build venue; `PERF-WORKLOAD-TIMED-OPS-DECLARATION` is a prerequisite. | build venue |
 
@@ -219,12 +247,12 @@ restores the drifted records. Cold, warm and no-index runs agree on the counts
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 20 | `EVMECH-01` | Determinism across independent isolated environments. | OPEN | `EVIDENCE-DETERMINISM` blocked by the absent external FRF venue (`forensics/EVIDENCE-DETERMINISM-DIAGNOSIS-2026-12-08.md`). | FRF venue |
-| 21 | `EVMECH-02` | OS-enforced read-only snapshot isolation and restricted external inputs. | PARTIAL | Read-only per-identity worktrees and enforced snapshot execution exist (`5b80d4a42`, `918575ed1`); OS read-only mount and restricted inputs not established, and the court bind-mount defect stands (`AGENTS.md` §6). | build venue |
-| 22 | `EVMECH-03` | Transactional evidence install/rollback with a manifest/generation pointer. | OPEN | No install/rollback mechanism exists. | none |
-| 23 | `EVMECH-04` | Digest-bound prerequisite closure. | OPEN | Identity-aware check A exists (`e225a46d5`, 845→844) but 844 genuine `unwired_function_in_the_current_stratum` findings remain; not digest-bound. | none |
-| 9 | `EVMECH-05` | NUL-delimited dirty-tree detection checking both rename endpoints. | OPEN | Defect at `evidence_currency.py:412-428` (`text[3:]` applied to rename source field). | none |
-| 24 | `EVMECH-06` | Explicit identity for commit-plus-overlay input state. | PARTIAL | Overlay distinguished from clean readers (`f06188280`, `eae053dc0`); explicit identity field not adopted (`EVIDENCE-REBASE-DECISION` Option D pending). | none |
+| 20 | `EVMECH-01` | Determinism across independent isolated environments. | DONE | `--reemit` runs each generator in two independent worktrees at the same identity, byte-compares the outputs and refuses to install on any difference (`NONDETERMINISTIC`, exit 1): `SNAPSHOT-ISOLATION` §A; controls in §E. Scope: synthetic fixtures only; a real production re-emission was `NOT_RUN`. | none |
+| 21 | `EVMECH-02` | OS-enforced read-only snapshot isolation and restricted external inputs. | DONE | Write bits removed and denial **verified** (`_verify_write_denied`); a per-snapshot `unshare --user --map-root-user --mount` + `mount --bind` + `remount,bind,ro` probe selects the namespace only on `EROFS` (observed: producer denied, `errno 30`); the environment is built from scratch so `GIT_*`/`PYTHON*` cannot be inherited (`SNAPSHOT-ISOLATION` §B/§C). Residual: namespace availability is environmental and the fallback is verified DAC mode bits (a root producer is not denied); the court host bind-mount defect remains an infrastructure task (AGENTS §6). | none |
+| 22 | `EVMECH-03` | Transactional evidence install/rollback with a manifest/generation pointer. | DONE | `--reemit` prepares every generator (two deterministic runs, byte compare) and installs in one promotion; journal manifest `PREPARED→PROMOTING→COMMITTED` (or `ROLLED_BACK`) with `run_id`, per-entry `prior_sha256`/`sha256`, atomic manifest rewrite, fsync, startup recovery before the dirty guard, and verified rollback on injected failure (`TRANSACTIONAL-EVIDENCE` §Journal/§Promotion/§Rollback; `test_freeze_reemit` 22). | none |
+| 23 | `EVMECH-04` | Digest-bound prerequisite closure. | DONE | Each selected generator's transitive `requires` closure is bound to `(path, sha256)` entries — committed blobs for not-selected dependencies, overlaid staged bytes for selected ones — recorded as `closure` in the manifest beside `overlayIdentity`; missing/unreadable records and missing overlays refuse with exit 2 before any snapshot (`DIGEST-PREREQUISITE-CLOSURE` §A–C; `test_freeze_reemit` 34). Residual: binds each **declared** dependency record, not every file a producer reads internally. | none |
+| 9 | `EVMECH-05` | NUL-delimited dirty-tree detection checking both rename endpoints. | DONE | `git_status.parse_porcelain_v1_z` consumes `XY <path>` and, for `R`/`C`, the next field as source, returning **both** endpoints with `surrogateescape` (spaces/tabs/newlines/non-UTF-8 exact); shared by `Repo.dirty_paths`/`is_clean` and `freeze_all`; temp-repo rename proof plus the retired `text[3:]` control (`DIRTY-TREE-NUL-PARSING` §Corrected/§Both-endpoint; `test_evidence_currency` 27). | none |
+| 24 | `EVMECH-06` | Explicit identity for commit-plus-overlay input state. | DONE | `_overlay_identity(commit, overlays)` domain-separated hash over the commit and every sorted `(path, sha256)` entry; each row prints the identity its runs read, the invocation prints the cumulative identity, and the journal manifest records `overlayIdentity` + `overlay[]` (empty overlay has a defined identity) (`SNAPSHOT-ISOLATION` §D; controls in §E). | none |
 
 ## 11. ENVIRONMENT
 

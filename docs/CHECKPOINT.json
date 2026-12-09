@@ -1,10 +1,10 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
   "written": "2026-12-08T00:00:00Z",
-  "written_because": "Claim-applicability audit at HEAD e1c2c7228: the 0.0.65 CT claim was checked against retained runs and current tools and is NOT_RECONSTRUCTIBLE_AT_HEAD; the later 147b7b72 rebind is retained and current. Records the 2026-12-08 closed/open set, the handoff, and the next read-only claim audit. No source or evidence record changed.",
-  "source_commit": "e1c2c7228b2370eae4741c77d4951c70a3382283",
-  "source_commit_note": "staging HEAD e1c2c7228 at the 2026-12-08 claim-applicability audit. HEAD is documentation/forensics-only relative to the build-relevant candidate: the last commit touching src/, Cargo.toml, Cargo.lock or build.rs is c9eac5264, and src_fingerprint is 68897a0d... (unchanged since a86024f45). Evidence committed after S remains applicable under candidate(S) == candidate(HEAD) (93d42fc5e); this audit changed no source.",
-  "source_identity_note": "source_commit is staging HEAD e1c2c7228 (docs/forensics-only). The frozen build-relevant source candidate S is c9eac5264, the last commit touching src/ Cargo.toml Cargo.lock build.rs, with src_fingerprint 68897a0d.... The 0.0.65 release source b36977a69 is an ancestor separated by 166 commits (108 touching the AGENTS.md §22 build-relevant set; 7 touching src/Cargo.toml/Cargo.lock/build.rs).",
+  "written_because": "Memory/release candidate status at evidence tip eaf057dbe: the ordered re-observation executed across B8/A19/A20/A21/A16/A11 at candidate 6ec302378 and the evidence then read CURRENT=12 DRIFTED=13. See docs/CANDIDATE-2026-12-08.md. No Rust build, court, CT execution or performance run was performed.",
+  "source_commit": "eaf057dbec5232b70fc96b7454d31337f513aae3",
+  "source_commit_note": "staging HEAD eaf057dbe, the evidence tip of the ordered re-observation chain. HEAD is documentation/evidence-only relative to the build-relevant candidate 6ec302378; the last commit touching src/, Cargo.toml, Cargo.lock or build.rs is c9eac5264 (0 such commits in a86024f45..HEAD).",
+  "source_identity_note": "source_commit is staging HEAD eaf057dbe (evidence/forensics-only). The frozen build-relevant candidate is 6ec302378 (A16 evidence/a16/build_evidence.py); src_fingerprint 68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f, unchanged since a86024f45. The frozen pair 2ec587d7/adc238f3 retains its own evidence identity; candidate_digest below is unchanged.",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
     "entries": 10,
@@ -507,55 +507,47 @@
     "Evidence convergence to a fixed point: one comparison policy for staleness and fixed-point checks (1f25c8497; 20 -> 5 moves, all declared feedback edges), and bounded multi-pass converge with a same-input determinism probe and immediate refusal of genuine nondeterminism (e1c2c7228; pass 1=0, pass 2=5, pass 3=0; 18 tests; 3.7 GiB peak at 12 GiB). Receipts forensics/EVIDENCE-DETERMINISM-DIAGNOSIS-2026-12-08.md and forensics/CONVERGENCE-MODE-2026-12-08.md."
   ],
   "active_obligation": {
-    "id": "CLAIM-APPLICABILITY-RELEASE-0.0.65",
+    "id": "CANDIDATE-2026-12-08-MEMORY-RELEASE",
     "written": "2026-12-08",
-    "statement": "Establish, from retained artifacts and without a build, the exact applicability at HEAD of each release-0.0.65 claim. The CT claim as written is NOT_RECONSTRUCTIBLE_AT_HEAD; the later libcrypto 147b7b72 rebind is retained and current. Release 0.0.65 remains a development snapshot: unpublished (no registry token), not qualified (CI courts red on 27 pre-existing regressions), and the 0.0.65 CT record is not current as written.",
-    "verdicts": {
-      "ct_0_0_65_claim": "NOT_RECONSTRUCTIBLE_AT_HEAD",
-      "ct_split_147b7b72_rebind": "RECONSTRUCTIBLE_FROM_RETAINED_RUN_2029c25a6ad2fc85",
-      "release_0_0_65_publication": "BLOCKED_NO_REGISTRY_TOKEN",
-      "release_0_0_65_qualification": "NOT_QUALIFIED",
-      "ci_courts": "RED_27_PRE_EXISTING_REGRESSIONS"
+    "statement": "The memory/release candidate is the build-relevant commit 6ec302378 at evidence tip eaf057dbe. The ordered re-observation executed (B8/A19 -> A20/A21 -> A16 -> A11, plus the ABI-surface fingerprint) and the evidence then read CURRENT=12 DRIFTED=13 with pins resolved=10 missing=0 drift=0. What remains is CONS-02 (FRC-6 EXECUTED reachability), REL-06/REL-07 (a coherent reproducible candidate and regenerated public status) and the PROMO blockers; none is closed by this observation.",
+    "candidate": {
+      "source_head": "eaf057dbe",
+      "build_relevant_commit": "6ec302378",
+      "src_fingerprint": "68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f",
+      "document": "docs/CANDIDATE-2026-12-08.md",
+      "current": 12,
+      "drifted": 13,
+      "candidate_rule": "candidate(X) = newest build-relevant commit <= X; later evidence-only commits do not move it (93d42fc5e)"
     },
-    "ct_claim": {
-      "record": "evidence/release-0.0.65/CT-MATRIX.md",
-      "declared_source": "b36977a69",
-      "declared_libcrypto": "012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250",
-      "declared_libssl": "4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af",
-      "declared_run": "ea4b20ad4ed1b2a0",
-      "declared_gate_sha256": "588529e04b4528d33bd1e7a255120b1b10fe35c0ad4f128c9ef8f4e1a2b6cf21",
-      "declared_witness_table_sha256": "adbac702d1b504b2b0e60988f96e1b0e33142b5432b5b8813baca7b10afcb391",
-      "observed_run_resolves": false,
-      "observed_gate_sha256": "b629054bb64e55fc95b17257096893f8dcb57a6148f83f9d7ba769db8050d5d0",
-      "observed_witness_table_sha256": "e5d64709bf16ffe493285485512c575470602b50dd37ae2c567aca6df5084ad6",
-      "status": "NOT_RECONSTRUCTIBLE_AT_HEAD",
-      "reason": "The named run directory is absent (git ls-files count 0); the current gate and witness-table digests differ from the record, and the run identity hashes both; no 012ffd77 DSO is retained in the tree; BUILD.md itself records the CT gate NOT_RUN at 012ffd77. Re-running requires the exact pair, canary, valgrind/ctgrind and a build venue.",
-      "retained_related_run": "a35dec2a7bb3d5c0: gate/witness match the record, libcrypto 147b7b72..., verdict UNCLASSIFIED exit 3 -- not the claimed run",
-      "retained_current_run": "2029c25a6ad2fc85: PASS 13/13 exit 0 at libcrypto 147b7b72..., current gate/witness, source fingerprint 68897a0d...; recorded in evidence/release-split/CT-MATRIX.md, not the 0.0.65 record"
-    },
-    "chain_records": {
-      "status": "RE_EMITTED_AND_APPLICABLE_AT_HEAD_SUBJECT_TO_CANDIDATE_RULE",
-      "commits": [
-        "4a68692b7",
-        "5d7be7a6e",
-        "e614bef6d",
-        "950513ae2",
-        "579d1a91c",
-        "d61f3b959",
-        "6daa6fc12"
+    "evidence_identity": {
+      "receipts": [
+        "CHAIN-FINAL-B8-A19",
+        "CHAIN-FINAL-A20-A21",
+        "CHAIN-FINAL-A16",
+        "CHAIN-FINAL-A11-FRESHNESS",
+        "ABI-FINGERPRINT-REEMIT"
       ],
-      "rule": "candidate(S) == candidate(HEAD) (93d42fc5e); evidence-only commits after S do not invalidate",
-      "freshness_scan": "NOT_RUN in this audit (evidence_currency --freshness measured 14.08 GiB peak)"
+      "pins": "resolved=10 missing=0 drift=0 manifest_problems=0 at each S",
+      "a16_population": "1285/1285 digests; 42/42 certificates; 0 added/removed",
+      "a11_population": "1288/1288 digests; harden scan examined=1109 strictOk=1109 refused=0"
     },
-    "hidden_obligations": "NOT_ASSESSED_BY_THIS_AUDIT",
+    "open_subdecisions": [
+      "literal Option D (generated_at beside the observed identity) is NOT adopted; generic rebase remains EVIDENCE-REBASE-DECISION (separate ledger row)",
+      "ABI-surface fingerprint is CURRENT but vacuous: file_digests are not parsed as {path,sha256} inputs by record_identity",
+      "consolidation index/Merkle/closure remain opt-in; default-path wiring is MEM-08/MEM-11/MEM-12"
+    ],
+    "not_run": [
+      "Rust build/fmt/clippy/test",
+      "courts",
+      "CT execution",
+      "performance",
+      "split-pair build/link",
+      "full unittest discovery",
+      "real production re-emission"
+    ],
     "prior": {
-      "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
-      "written": "2026-12-01",
-      "verdicts": {
-        "openssh": "NOT_MET",
-        "curl": "NOT_MET"
-      },
-      "note": "still open; not changed or closed by this record. Full prior detail remains in git history and in the top-level candidate and frc5_per_site fields."
+      "id": "CLAIM-APPLICABILITY-RELEASE-0.0.65",
+      "note": "full record preserved in prior_active_obligation; all CT applicability verdicts unchanged by this observation."
     }
   },
   "frc_decomposition": {
@@ -696,13 +688,13 @@
       "subject": "CT release-0.0.65 claim (libcrypto 012ffd77..., run ea4b20ad4ed1b2a0)",
       "consumer": "release-0.0.65",
       "applicable": false,
-      "note": "NOT_RECONSTRUCTIBLE_AT_HEAD: named run absent (git ls-files count 0); current gate b629054b.../witness e5d64709... vs recorded 588529e0.../adbac702...; no 012ffd77 DSO retained; BUILD.md records CT NOT_RUN at 012ffd77. The evidence is historically bound to 012ffd77 and does not transfer to HEAD."
+      "note": "NOT_RECONSTRUCTIBLE_AT_HEAD: named run absent (git ls-files count 0); current gate b629054b.../witness e5d64709... vs recorded 588529e0.../adbac702...; no 012ffd77 DSO retained; BUILD.md records CT NOT_RUN at 012ffd77. The evidence is historically bound to 012ffd77 and does not transfer to HEAD. Re-observation 2026-12-08: CT was NOT executed; this verdict is unchanged and this record remains NOT_RECONSTRUCTIBLE_AT_HEAD. See docs/CANDIDATE-2026-12-08.md section 3."
     },
     {
       "subject": "CT release-split rebind (libcrypto 147b7b72..., run 2029c25a6ad2fc85)",
       "consumer": "split and monolithic shared libcrypto",
       "applicable": true,
-      "note": "Status VERIFIED_AT_DECLARED_IDENTITY (record-level, 2026-12-08 audit): retained run dir forensics/ct-release-gate/runs/2029c25a6ad2fc85/ present (IDENTITY.txt, summary.txt, report.json, 36 logs); verdict PASS, exit 0, 13/13 required entries PASS; controls cmpnaive FIRED, recomb SILENT, canary-B FIRED. Live digests equal recorded: gate b629054b..., witness e5d64709..., src_fingerprint 68897a0d... (= HEAD); gate_identity recomputes to 2029c25a6ad2fc85 from IDENTITY.txt. Declared source a86024f45 is an ancestor of HEAD; 0 commits in a86024f45..HEAD touch src/Cargo.toml/Cargo.lock/build.rs (9 touch the §22 evidence-tooling paths). Residual NOT_RUN: libcrypto 147b7b72 DSO bytes absent (0 on-disk matches), so independent DSO hashing and gate re-execution were not performed. Different record from evidence/release-0.0.65/CT-MATRIX.md."
+      "note": "Status VERIFIED_AT_DECLARED_IDENTITY (record-level, 2026-12-08 audit): retained run dir forensics/ct-release-gate/runs/2029c25a6ad2fc85/ present (IDENTITY.txt, summary.txt, report.json, 36 logs); verdict PASS, exit 0, 13/13 required entries PASS; controls cmpnaive FIRED, recomb SILENT, canary-B FIRED. Live digests equal recorded: gate b629054b..., witness e5d64709..., src_fingerprint 68897a0d... (= HEAD); gate_identity recomputes to 2029c25a6ad2fc85 from IDENTITY.txt. Declared source a86024f45 is an ancestor of HEAD; 0 commits in a86024f45..HEAD touch src/Cargo.toml/Cargo.lock/build.rs (9 touch the §22 evidence-tooling paths). Residual NOT_RUN: libcrypto 147b7b72 DSO bytes absent (0 on-disk matches), so independent DSO hashing and gate re-execution were not performed. Different record from evidence/release-0.0.65/CT-MATRIX.md. Re-observation 2026-12-08: still record-level only (VERIFIED_AT_DECLARED_IDENTITY); no CT execution in this session. See docs/CANDIDATE-2026-12-08.md section 3."
     },
     {
       "subject": "A19/A20/A21/A16/A11 re-emission chain",
@@ -1227,7 +1219,7 @@
   },
   "deferred_next_task": {
     "title": "Discharge the OpenSSH-reachable FRC-5 groups or bind FRC-6 EXECUTED reachability",
-    "note": "The 2ec587d7 inventory and its OpenSSH-reachable adjudication exist. The five arithmetic groups are BLOCKED_TECHNICAL solely on FRC-1/FRC-2/FRC-4 PARTIAL plus FRC-6 ABSENT; no further call-site enumeration will move them. FRC-6 (per-kernel EXECUTED) is the narrowest remaining reachability gap.",
+    "note": "The 2ec587d7 inventory and its OpenSSH-reachable adjudication exist. The five arithmetic groups are BLOCKED_TECHNICAL solely on FRC-1/FRC-2/FRC-4 PARTIAL plus FRC-6 ABSENT; no further call-site enumeration will move them. FRC-6 (per-kernel EXECUTED) is the narrowest remaining reachability gap. Still the narrowest SAFE_COMPATIBLE gap; see docs/CANDIDATE-2026-12-08.md and the next_task for sequencing.",
     "inputs": [
       "evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md",
       "evidence/frc5/candidate-2ec587d7.json",
@@ -1297,27 +1289,25 @@
     }
   },
   "next_task": {
-    "title": "CLAIM-APPLICABILITY-AUDIT-REMAINDER -- the four claim families not yet given an exact HEAD status",
-    "note": "The CT family now has an observed status (NOT_RECONSTRUCTIBLE_AT_HEAD for the 0.0.65 record; the 147b7b72 rebind is retained). Apply the same method to the 1,000-family corpus, the curl/OpenSSH courts, the split ABI/ownership witnesses, and build reproducibility. Read-only: no evidence record is edited, no Rust build, no court.",
-    "supersedes": "TLS-HYBRID-INTEROP (downgrade and resumption tests) remains open but is queued behind the build venue; its full brief is in git history at the prior checkpoint value.",
+    "title": "Close CONS-02 and the release blockers from the 2026-12-08 candidate",
+    "note": "Candidate identity and measured/unmeasured results are in docs/CANDIDATE-2026-12-08.md. Do not re-run the ordered re-observation: it is complete at eaf057dbe (CURRENT=12, DRIFTED=13). The next work is (1) CONS-02 / FRC-6 EXECUTED reachability, (2) REL-06 then REL-07 for a coherent reproducible candidate and regenerated public status, (3) the PROMO blockers (split-pair build, crates.io token, FRF venue, Docker socket). No claim is promoted by reading this checkpoint.",
     "inputs": [
-      "forensics/CLAIM-MIGRATION-INVENTORY-2026-12-08.md",
+      "docs/CANDIDATE-2026-12-08.md",
       "docs/CHECKPOINT.json",
-      "docs/HANDOFF-2026-12-08.md",
-      "forensics/CT-APPLICABILITY-AND-CHECKPOINT-2026-12-08.md",
-      "the record and producer paths named in inventory sections 2.2-2.5"
+      "docs/TODO-LEDGER.json",
+      "evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md",
+      "forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md"
     ],
     "acceptance_criteria": [
-      "each of the four claims has an exact status: RECONSTRUCTIBLE_AT_HEAD, RECONSTRUCTIBLE_FROM_RETAINED_RUN, NOT_RECONSTRUCTIBLE_AT_HEAD, or BLOCKED",
-      "each status names the observed command and the observed value; no soft statement",
-      "run/record resolution, gate/tool digest comparison, source ancestry and build-relevant separation, and reconstructibility are reported per claim",
-      "no evidence record or source is changed; diff is bounded to the receipt and (if requested) docs/CHECKPOINT.json",
-      "the receipt is under forensics/ and lists files changed, commands, observations and NOT_RUN"
+      "CONS-02: FRC-6 EXECUTED reachability is bound for the five arithmetic groups, or explicitly recorded NOT_RUN with the gate",
+      "REL-06: one candidate is rebuilt and its artefact hashes bound to the receipts; deferred gates are NOT_RUN, never PASS",
+      "REL-07: public status documents are regenerated from that exact candidate identity",
+      "each PROMO row keeps its named external blocker; no blocker is closed by documentation"
     ],
-    "read_only": true,
-    "context_budget": "one dispatch; read the inventory and the named record sets only; do not dump evidence/** JSON blobs; expect <8k tokens of output",
-    "memory_cap": "Python/git/docs only. Any Python scan under systemd-run cap = min(4g, available-8g), floor 2g; do not run evidence_currency.py --freshness (measured 14.08 GiB) or a full unittest discover (requires available >= 24 GiB).",
-    "blocked_by": "none for a read-only audit; re-running any claim requires the court/build venue and is NOT_RUN"
+    "read_only": false,
+    "context_budget": "one dispatch per item; read the candidate doc and the named receipts; do not dump evidence/** JSON blobs; expect <10k tokens of output",
+    "memory_cap": "cap = min(4g, available-8g), floor 2g; heavy commands in the court only, one at a time; do not run full unittest discovery unless available >= 24 GiB",
+    "blocked_by": "CONS-02 needs the FRC-6 executed-trace venue; REL-06/07 need the FRF venue; PROMO-01 needs a build venue; PROMO-02 a crates.io token; PROMO-04 Docker access"
   },
   "then": [
     "Split Increment 1: compile src/ssl/ssl_err_legacy.rs under the cfg partition — crosses exactly one boundary item (runtime::dso_shared::openssl_init_crypto) and emits only ERR_load_SSL_strings; Increment 0 is DONE (forensics/rt-split/INCREMENT-0.md).",
@@ -1714,5 +1704,80 @@
     }
   },
   "prior_source_commit": "5aea05098",
-  "prior_written_because": "release-engineering unit: re-froze the candidate at HEAD (5aea05098) so the frozen pair and the Phase-2 shell correspond to the current source (Cargo.toml 0.0.54). New pair libcrypto 7f8821ce / libssl 774e912d, built twice from separate roots with forensics/tools/frc_canonical_build.sh and byte-identical (10/10 + 5/5 checks), into artifacts/install-7f8821ce-774e912d. The Phase-2 shell was rebuilt at HEAD and reproduces byte-identically across two runs and the gate run (11/11 ABI courts pass). The gate `run_courts.py --phase 2 --phase 17 --phase 20` exits 0 with phases 2 and 17 matching the committed records in every field; the two Phase-20 identity chains remain fail against their pre-existing quarantine entries (RT-SUBSTITUTION-WITNESS needs a multi-hour six-program downstream re-measurement; RT-RECEIPT-CLOSURE needs the absent FRF compiler). No release, no SAFE_COMPATIBLE claim; 0.0.54 remains a development snapshot. No release/promotion source change."
+  "prior_written_because": "release-engineering unit: re-froze the candidate at HEAD (5aea05098) so the frozen pair and the Phase-2 shell correspond to the current source (Cargo.toml 0.0.54). New pair libcrypto 7f8821ce / libssl 774e912d, built twice from separate roots with forensics/tools/frc_canonical_build.sh and byte-identical (10/10 + 5/5 checks), into artifacts/install-7f8821ce-774e912d. The Phase-2 shell was rebuilt at HEAD and reproduces byte-identically across two runs and the gate run (11/11 ABI courts pass). The gate `run_courts.py --phase 2 --phase 17 --phase 20` exits 0 with phases 2 and 17 matching the committed records in every field; the two Phase-20 identity chains remain fail against their pre-existing quarantine entries (RT-SUBSTITUTION-WITNESS needs a multi-hour six-program downstream re-measurement; RT-RECEIPT-CLOSURE needs the absent FRF compiler). No release, no SAFE_COMPATIBLE claim; 0.0.54 remains a development snapshot. No release/promotion source change.",
+  "prior_active_obligation": {
+    "id": "CLAIM-APPLICABILITY-RELEASE-0.0.65",
+    "written": "2026-12-08",
+    "statement": "Establish, from retained artifacts and without a build, the exact applicability at HEAD of each release-0.0.65 claim. The CT claim as written is NOT_RECONSTRUCTIBLE_AT_HEAD; the later libcrypto 147b7b72 rebind is retained and current. Release 0.0.65 remains a development snapshot: unpublished (no registry token), not qualified (CI courts red on 27 pre-existing regressions), and the 0.0.65 CT record is not current as written.",
+    "verdicts": {
+      "ct_0_0_65_claim": "NOT_RECONSTRUCTIBLE_AT_HEAD",
+      "ct_split_147b7b72_rebind": "RECONSTRUCTIBLE_FROM_RETAINED_RUN_2029c25a6ad2fc85",
+      "release_0_0_65_publication": "BLOCKED_NO_REGISTRY_TOKEN",
+      "release_0_0_65_qualification": "NOT_QUALIFIED",
+      "ci_courts": "RED_27_PRE_EXISTING_REGRESSIONS"
+    },
+    "ct_claim": {
+      "record": "evidence/release-0.0.65/CT-MATRIX.md",
+      "declared_source": "b36977a69",
+      "declared_libcrypto": "012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250",
+      "declared_libssl": "4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af",
+      "declared_run": "ea4b20ad4ed1b2a0",
+      "declared_gate_sha256": "588529e04b4528d33bd1e7a255120b1b10fe35c0ad4f128c9ef8f4e1a2b6cf21",
+      "declared_witness_table_sha256": "adbac702d1b504b2b0e60988f96e1b0e33142b5432b5b8813baca7b10afcb391",
+      "observed_run_resolves": false,
+      "observed_gate_sha256": "b629054bb64e55fc95b17257096893f8dcb57a6148f83f9d7ba769db8050d5d0",
+      "observed_witness_table_sha256": "e5d64709bf16ffe493285485512c575470602b50dd37ae2c567aca6df5084ad6",
+      "status": "NOT_RECONSTRUCTIBLE_AT_HEAD",
+      "reason": "The named run directory is absent (git ls-files count 0); the current gate and witness-table digests differ from the record, and the run identity hashes both; no 012ffd77 DSO is retained in the tree; BUILD.md itself records the CT gate NOT_RUN at 012ffd77. Re-running requires the exact pair, canary, valgrind/ctgrind and a build venue.",
+      "retained_related_run": "a35dec2a7bb3d5c0: gate/witness match the record, libcrypto 147b7b72..., verdict UNCLASSIFIED exit 3 -- not the claimed run",
+      "retained_current_run": "2029c25a6ad2fc85: PASS 13/13 exit 0 at libcrypto 147b7b72..., current gate/witness, source fingerprint 68897a0d...; recorded in evidence/release-split/CT-MATRIX.md, not the 0.0.65 record"
+    },
+    "chain_records": {
+      "status": "RE_EMITTED_AND_APPLICABLE_AT_HEAD_SUBJECT_TO_CANDIDATE_RULE",
+      "commits": [
+        "4a68692b7",
+        "5d7be7a6e",
+        "e614bef6d",
+        "950513ae2",
+        "579d1a91c",
+        "d61f3b959",
+        "6daa6fc12"
+      ],
+      "rule": "candidate(S) == candidate(HEAD) (93d42fc5e); evidence-only commits after S do not invalidate",
+      "freshness_scan": "NOT_RUN in this audit (evidence_currency --freshness measured 14.08 GiB peak)"
+    },
+    "hidden_obligations": "NOT_ASSESSED_BY_THIS_AUDIT",
+    "prior": {
+      "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
+      "written": "2026-12-01",
+      "verdicts": {
+        "openssh": "NOT_MET",
+        "curl": "NOT_MET"
+      },
+      "note": "still open; not changed or closed by this record. Full prior detail remains in git history and in the top-level candidate and frc5_per_site fields."
+    }
+  },
+  "superseded_next_task_2026_12_08": {
+    "title": "CLAIM-APPLICABILITY-AUDIT-REMAINDER -- the four claim families not yet given an exact HEAD status",
+    "note": "The CT family now has an observed status (NOT_RECONSTRUCTIBLE_AT_HEAD for the 0.0.65 record; the 147b7b72 rebind is retained). Apply the same method to the 1,000-family corpus, the curl/OpenSSH courts, the split ABI/ownership witnesses, and build reproducibility. Read-only: no evidence record is edited, no Rust build, no court.",
+    "supersedes": "TLS-HYBRID-INTEROP (downgrade and resumption tests) remains open but is queued behind the build venue; its full brief is in git history at the prior checkpoint value.",
+    "inputs": [
+      "forensics/CLAIM-MIGRATION-INVENTORY-2026-12-08.md",
+      "docs/CHECKPOINT.json",
+      "docs/HANDOFF-2026-12-08.md",
+      "forensics/CT-APPLICABILITY-AND-CHECKPOINT-2026-12-08.md",
+      "the record and producer paths named in inventory sections 2.2-2.5"
+    ],
+    "acceptance_criteria": [
+      "each of the four claims has an exact status: RECONSTRUCTIBLE_AT_HEAD, RECONSTRUCTIBLE_FROM_RETAINED_RUN, NOT_RECONSTRUCTIBLE_AT_HEAD, or BLOCKED",
+      "each status names the observed command and the observed value; no soft statement",
+      "run/record resolution, gate/tool digest comparison, source ancestry and build-relevant separation, and reconstructibility are reported per claim",
+      "no evidence record or source is changed; diff is bounded to the receipt and (if requested) docs/CHECKPOINT.json",
+      "the receipt is under forensics/ and lists files changed, commands, observations and NOT_RUN"
+    ],
+    "read_only": true,
+    "context_budget": "one dispatch; read the inventory and the named record sets only; do not dump evidence/** JSON blobs; expect <8k tokens of output",
+    "memory_cap": "Python/git/docs only. Any Python scan under systemd-run cap = min(4g, available-8g), floor 2g; do not run evidence_currency.py --freshness (measured 14.08 GiB) or a full unittest discover (requires available >= 24 GiB).",
+    "blocked_by": "none for a read-only audit; re-running any claim requires the court/build venue and is NOT_RUN"
+  }
 }

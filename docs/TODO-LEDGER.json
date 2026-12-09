@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-08",
-  "integration_head": "2cd99cbca",
+  "integration_head": "eaf057dbe",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,10 +13,10 @@
   ],
   "summary": {
     "total": 161,
-    "DONE": 87,
+    "DONE": 95,
     "IN_PROGRESS": 0,
-    "OPEN": 44,
-    "PARTIAL": 15,
+    "OPEN": 39,
+    "PARTIAL": 12,
     "BLOCKED": 8,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -1209,16 +1209,16 @@
       "area": "RELEASE",
       "item": "Split ABI surface and single-ownership witnesses",
       "status": "PARTIAL",
-      "evidence": "Retained split CT record 147b7b72 (evidence/release-split/CT-MATRIX.md); the witness claim status is pending.",
-      "next": "Complete the single-ownership witness audit. See REL-04."
+      "evidence": "ABI-surface fingerprint re-emitted and current (forensics/ABI-FINGERPRINT-REEMIT-2026-12-08.md): --check PASS, --negative-control fired, abi_signature_manifest.py --check agree=372 disagree=0 unresolved=0; the record is CURRENT but vacuous (1 record with file_digests). Retained split CT record 147b7b72 / 2029c25a (evidence/release-split/CT-MATRIX.md). NOT done / build-venue dependent: the single-ownership witness audit and split-DSO build plus L4/L7 witness evidence are NOT_RUN; the fingerprint attests the source surface, not the built pair.",
+      "next": "Build the split pair and execute the single-ownership witness audit at the ABI record identity; the source-side fingerprint is done. See REL-04."
     },
     {
       "id": "REL-05",
       "area": "RELEASE",
       "item": "Resolve outstanding identity-pin and evidence-overlay semantics",
-      "status": "PARTIAL",
-      "evidence": "Pins reconciled (d806e58ae, resolved=10 missing=0 drift=0); A20 to A21 overlay distinguished (f06188280, eae053dc0); EVIDENCE-REBASE-DECISION OPEN.",
-      "next": "Adopt Option D (observed_at plus generated_at) or the owner decision. See REL-05."
+      "status": "DONE",
+      "evidence": "Ordered re-observation executed at candidate 6ec302378 through B8-A19-A20/A21-A16-A11 (CHAIN-FINAL-B8-A19, CHAIN-FINAL-A20-A21, CHAIN-FINAL-A16, CHAIN-FINAL-A11-FRESHNESS) plus ABI-FINGERPRINT-REEMIT; each pass recorded overlay identity and digest-bound closure; final CURRENT=12 DRIFTED=13; pin_resolvability --strict resolved=10 missing=0 drift=0 at each S. Open sub-decision named: literal Option D generated_at beside the observed identity is NOT adopted (2 evidence files carry the field); the generic rebase remains the separate EVIDENCE-REBASE-DECISION row, unchanged.",
+      "next": "None for the pin/overlay semantics. EVIDENCE-REBASE-DECISION (generated_at adoption) is a separate row. See REL-05."
     },
     {
       "id": "REL-06",
@@ -1280,9 +1280,9 @@
       "id": "CONS-01",
       "area": "CONSOLIDATION",
       "item": "Verification scalability: incremental cost proportional to changed evidence",
-      "status": "OPEN",
-      "evidence": "Depends on MEM-11/MEM-12; whole-corpus scans today.",
-      "next": "Design after MEM-17. See CONS-01."
+      "status": "DONE",
+      "evidence": "Content-addressed evidence-index/1 facts store, domain-separated Merkle tree and dependency closure implemented and measured for cold/warm equivalence on one corpus: cold hashed 3548 objects / 24.77 s / 331 MiB; warm hashed 0 / 21.11 s / 103 MiB; identical classifications (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md sections A-C and E; 53 tests OK). Scope: the mechanism is opt-in (--incremental-index); making it the default and consuming the plan remain MEM-08/MEM-11/MEM-12.",
+      "next": "Wire the index/closure into the default path and consume affected_plan. See MEM-08/MEM-11/MEM-12 and CONS-01."
     },
     {
       "id": "CONS-02",
@@ -1304,49 +1304,49 @@
       "id": "EVMECH-01",
       "area": "EVIDENCE",
       "item": "Determinism across independent isolated environments",
-      "status": "OPEN",
-      "evidence": "EVIDENCE-DETERMINISM blocked by the absent external FRF venue (forensics/EVIDENCE-DETERMINISM-DIAGNOSIS-2026-12-08.md).",
-      "next": "Needs the FRF venue. See EVMECH-01."
+      "status": "DONE",
+      "evidence": "--reemit runs each generator in two independent worktrees at the same identity, byte-compares the outputs and refuses to install on any difference (NONDETERMINISTIC, exit 1): forensics/SNAPSHOT-ISOLATION-2026-12-08.md section A, controls in section E. Scope: synthetic fixtures only; a real production re-emission was NOT_RUN.",
+      "next": "None; exercise on a real production re-emission when the build/evidence venue next runs one. See EVMECH-01."
     },
     {
       "id": "EVMECH-02",
       "area": "EVIDENCE",
       "item": "OS-enforced read-only snapshot isolation and restricted external inputs",
-      "status": "PARTIAL",
-      "evidence": "Read-only per-identity worktrees and enforced snapshot execution exist (5b80d4a42, 918575ed1); OS read-only mount and restricted inputs not established; the court bind-mount defect stands (AGENTS.md 6).",
-      "next": "Enforce a read-only mount and an input allowlist. See EVMECH-02."
+      "status": "DONE",
+      "evidence": "Write bits removed and denial verified (_verify_write_denied); a per-snapshot unshare --user --map-root-user --mount + mount --bind + remount,bind,ro probe selects the namespace only on EROFS (observed producer denied, errno 30); the environment is built from scratch so GIT_*/PYTHON* cannot be inherited (SNAPSHOT-ISOLATION sections B-C). Residual: namespace availability is environmental and the fallback is verified DAC mode bits (a root producer is not denied); the court host bind-mount defect remains an infrastructure task (AGENTS section 6).",
+      "next": "None for the mechanism; the court host bind-mount defect stays a standing infrastructure task. See EVMECH-02."
     },
     {
       "id": "EVMECH-03",
       "area": "EVIDENCE",
       "item": "Transactional evidence install/rollback with a manifest/generation pointer",
-      "status": "OPEN",
-      "evidence": "No install/rollback mechanism exists.",
-      "next": "Implement a manifest plus generation pointer. See EVMECH-03."
+      "status": "DONE",
+      "evidence": "--reemit prepares every generator (two deterministic runs, byte compare) and installs in one promotion; journal manifest PREPARED-PROMOTING-COMMITTED (or ROLLED_BACK) with run_id, per-entry prior_sha256/sha256, atomic manifest rewrite, fsync, startup recovery before the dirty guard, and verified rollback on injected failure (forensics/TRANSACTIONAL-EVIDENCE-2026-12-08.md; test_freeze_reemit 22).",
+      "next": "None. Power-loss media durability remains best-effort by design (process-crash recoverable). See EVMECH-03."
     },
     {
       "id": "EVMECH-04",
       "area": "EVIDENCE",
       "item": "Digest-bound prerequisite closure",
-      "status": "OPEN",
-      "evidence": "Identity-aware check A e225a46d5 (845 to 844); 844 genuine unwired_function_in_the_current_stratum findings remain; not digest-bound.",
-      "next": "Bind prerequisites to input digests. See EVMECH-04."
+      "status": "DONE",
+      "evidence": "Each selected generator transitive requires closure is bound to (path, sha256) entries: committed blobs for not-selected dependencies, overlaid staged bytes for selected ones; recorded as closure in the manifest beside overlayIdentity; missing/unreadable records and missing overlays refuse with exit 2 before any snapshot (forensics/DIGEST-PREREQUISITE-CLOSURE-2026-12-08.md sections A-C; test_freeze_reemit 34). Residual: binds each declared dependency record, not every file a producer reads internally.",
+      "next": "None for the declared closure; extend only if internal reads must be bound. See EVMECH-04."
     },
     {
       "id": "EVMECH-05",
       "area": "EVIDENCE",
       "item": "NUL-delimited dirty-tree detection checking both rename endpoints",
-      "status": "OPEN",
-      "evidence": "Defect: evidence_currency.py:412-428 applies text[3:] to every NUL field, corrupting the rename source path.",
-      "next": "Parse the XY status plus both rename endpoints; add a rename control. See EVMECH-05."
+      "status": "DONE",
+      "evidence": "git_status.parse_porcelain_v1_z consumes XY <path> and, for R/C, the next field as source, returning both endpoints with surrogateescape (spaces/tabs/newlines/non-UTF-8 exact); shared by Repo.dirty_paths/is_clean and freeze_all; temp-repo rename proof plus the retired text[3:] control (forensics/DIRTY-TREE-NUL-PARSING-2026-12-08.md; test_evidence_currency 27).",
+      "next": "None. See EVMECH-05."
     },
     {
       "id": "EVMECH-06",
       "area": "EVIDENCE",
       "item": "Explicit identity for commit-plus-overlay input state",
-      "status": "PARTIAL",
-      "evidence": "Overlay distinguished from clean readers (f06188280, eae053dc0); explicit identity field not adopted (EVIDENCE-REBASE-DECISION Option D pending).",
-      "next": "Adopt an explicit commit-plus-overlay identity field. See EVMECH-06."
+      "status": "DONE",
+      "evidence": "_overlay_identity(commit, overlays) is a domain-separated hash over the commit and every sorted (path, sha256) entry; each row prints the identity its runs read, the invocation prints the cumulative identity, and the journal manifest records overlayIdentity plus overlay[] (the empty overlay has a defined identity) (SNAPSHOT-ISOLATION section D; controls in section E).",
+      "next": "None. See EVMECH-06."
     },
     {
       "id": "ENV-01",
@@ -1356,5 +1356,35 @@
       "evidence": "On this host ~/.cargo/bin/cargo and rustc are symlinks to rustup and rustup.real is absent; forensics/tools/memguard/install.sh exists but was not applied; AGENTS.md 26 fails closed.",
       "next": "Run install.sh in the image/profile; verify MEMGUARD_FLOOR=999999 exits 97. See ENV-01."
     }
-  ]
+  ],
+  "memory_release_candidate": {
+    "written": "2026-12-08",
+    "candidate_doc": "docs/CANDIDATE-2026-12-08.md",
+    "source_head": "eaf057dbe",
+    "build_relevant_commit": "6ec302378",
+    "src_fingerprint": "68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f",
+    "current": 12,
+    "drifted": 13,
+    "receipts": [
+      "CHAIN-FINAL-B8-A19",
+      "CHAIN-FINAL-A20-A21",
+      "CHAIN-FINAL-A16",
+      "CHAIN-FINAL-A11-FRESHNESS",
+      "ABI-FINGERPRINT-REEMIT",
+      "SNAPSHOT-ISOLATION",
+      "TRANSACTIONAL-EVIDENCE",
+      "DIGEST-PREREQUISITE-CLOSURE",
+      "INCREMENTAL-VERIFICATION",
+      "DIRTY-TREE-NUL-PARSING"
+    ],
+    "not_run": [
+      "Rust build/fmt/clippy/test",
+      "courts",
+      "CT execution",
+      "performance",
+      "split-pair build/link",
+      "full unittest discovery",
+      "real production re-emission"
+    ]
+  }
 }
