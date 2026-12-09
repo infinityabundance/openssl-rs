@@ -331,5 +331,62 @@ class FreshnessCandidate(unittest.TestCase):
             self.assertNotEqual(results[0].classification, "CURRENT")
 
 
+class IncrementalIndexWiring(unittest.TestCase):
+    """The opt-in fact index changes cost, never classification."""
+
+    def _fixture(self, root: Path) -> str:
+        _repo(root)
+        (root / "src").mkdir()
+        (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+        s = _commit(root, "S: build input")
+        _record(root, "rec.json", s, GOOD)
+        _commit(root, "E: record only")
+        return s
+
+    def test_cold_populates_and_warm_hashes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index_path = str(Path(tmp) / "facts.sqlite")
+            cold, cold_meta = ec.freshness_report(str(root), index_path=index_path)
+            warm, warm_meta = ec.freshness_report(str(root), index_path=index_path)
+            self.assertEqual(
+                [r.classification for r in cold],
+                [r.classification for r in warm],
+            )
+            self.assertEqual([r.classification for r in cold], ["CURRENT"])
+            self.assertGreater(cold_meta["incremental_index"]["blobs_hashed"], 0)
+            self.assertEqual(warm_meta["incremental_index"]["blobs_hashed"], 0)
+            self.assertGreater(warm_meta["incremental_index"]["index_hits"], 0)
+            self.assertEqual(
+                cold_meta["classifications"], warm_meta["classifications"]
+            )
+
+    def test_absent_index_metadata_is_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            plain, plain_meta = ec.freshness_report(str(root))
+            indexed, indexed_meta = ec.freshness_report(
+                str(root), index_path=str(Path(tmp) / "facts.sqlite")
+            )
+            self.assertNotIn("incremental_index", plain_meta)
+            self.assertIn("incremental_index", indexed_meta)
+            self.assertEqual(
+                [r.classification for r in plain],
+                [r.classification for r in indexed],
+            )
+
+    def test_index_flag_requires_freshness(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            with contextlib.redirect_stderr(io.StringIO()):
+                code = ec.main(
+                    ["--root", str(root), "--incremental-index", "x.sqlite"]
+                )
+            self.assertEqual(code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -66,7 +66,9 @@ of HEAD, with every resolvable input matching there: a valid observation of
 another candidate, not an inconsistency), ``NO_OBSERVATION`` (no
 ``observed_at``; never rendered as current) or ``INCONSISTENT`` (the declared
 identity does not describe the hashed bytes).  It writes nothing, re-pins no
-record and regenerates nothing; ``--freshness`` refuses ``--receipt``.
+record and regenerates nothing; ``--freshness`` refuses ``--receipt``.  The
+optional ``--incremental-index PATH`` fact cache is the sole write: it writes
+only that file and never changes a classification (see ``evidence_index.py``).
 
 What it does not do
 -------------------
@@ -139,6 +141,11 @@ try:  # pragma: no cover - the two arms are exercised by different runners
     from . import git_blob_stream as _git_blob_stream
 except (ImportError, ValueError):  # pragma: no cover
     import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
+
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import evidence_index as _evidence_index
+except (ImportError, ValueError):  # pragma: no cover
+    import evidence_index as _evidence_index  # type: ignore[no-redef]
 
 SCHEMA = "evidence-currency/1"
 ITEM = "EVIDENCE-CURRENCY-CLASSIFICATION"
@@ -308,12 +315,28 @@ class FreshnessResult:
 
 
 class Repo:
-    """Read-only git access.  Never writes to the repository."""
+    """Read-only git access.  Never writes to the repository.
 
-    def __init__(self, root: str) -> None:
+    When ``index`` is an :class:`evidence_index.EvidenceIndex`, blob digests are
+    served from it after a content-free ``git cat-file --batch-check`` confirms
+    the object id and size; a miss is hashed and recorded.  ``index=None``
+    reproduces the historical behaviour exactly.
+    """
+
+    def __init__(self, root: str, *, index: "_evidence_index.EvidenceIndex | None" = None) -> None:
         self.root = root
+        self.index = index
         self._tree_paths: dict[str, set[str]] = {}
         self._candidate_cache: dict[str, str | None] = {}
+        self._hash_stats = {
+            "specs": 0,
+            "blobs_hashed": 0,
+            "index_hits": 0,
+            "index_misses": 0,
+            "index_ineligible": 0,
+            "index_errors": 0,
+        }
+        self._index_warned = False
         self._head = self.rev_parse("HEAD")
         if self._head is None:
             raise ToolError("HEAD does not resolve; this is not a usable git checkout")
@@ -450,25 +473,126 @@ class Repo:
         memory tracks the largest object rather than the whole population.  The
         return shape (``{spec: hexdigest | None}``), duplicate handling and
         missing-object semantics are unchanged.
+
+        With an index, a full-commit spec is resolved through one
+        ``git cat-file --batch-check`` (no content) and served from the fact
+        index when the object id and size agree; otherwise it is hashed and the
+        fact recorded.  The index only saves hashing: the returned digest is
+        always the digest of the object that the spec resolves to now.
         """
         unique = list(dict.fromkeys(specs))
         if not unique:
             return {}
-        try:
-            with _git_blob_stream.GitBlobStream(self.root) as stream:
-                digests: dict[str, Any] = {}
-                for spec in unique:
-                    try:
-                        digests[spec] = stream.sha256_object(spec)
-                    except _git_blob_stream.MissingBlob:
-                        digests[spec] = None
-        except _git_blob_stream.GitError as exc:
-            raise ToolError(f"git cat-file --batch failed: {exc}".strip()) from exc
+        self._hash_stats["specs"] += len(unique)
+        if self.index is None:
+            digests = self._hash_specs(unique)
+        else:
+            digests = self._hash_specs_indexed(unique)
         result: dict[str, str | None] = {}
         for spec in unique:
             blob = digests[spec]
             result[spec] = None if blob is None else blob.digest
         return result
+
+    def _hash_specs(
+        self, unique: list[str]
+    ) -> dict[str, "_git_blob_stream.BlobDigest | None"]:
+        """The historical path: hash every spec, no index."""
+        digests: dict[str, Any] = {}
+        try:
+            with _git_blob_stream.GitBlobStream(self.root) as stream:
+                for spec in unique:
+                    try:
+                        digests[spec] = stream.sha256_object(spec)
+                        self._hash_stats["blobs_hashed"] += 1
+                    except _git_blob_stream.MissingBlob:
+                        digests[spec] = None
+        except _git_blob_stream.GitError as exc:
+            raise ToolError(f"git cat-file --batch failed: {exc}".strip()) from exc
+        return digests
+
+    def _hash_specs_indexed(
+        self, unique: list[str]
+    ) -> dict[str, "_git_blob_stream.BlobDigest | None"]:
+        """Index-assisted path; falls back to hashing on any index failure."""
+        assert self.index is not None
+        indexable = [spec for spec in unique if _evidence_index.is_indexable(spec)]
+        self._hash_stats["index_ineligible"] += len(unique) - len(indexable)
+        try:
+            checks = _evidence_index.batch_object_checks(self.root, indexable)
+        except _evidence_index.GitCheckError as exc:
+            raise ToolError(f"git cat-file --batch-check failed: {exc}".strip()) from exc
+
+        digests: dict[str, Any] = {}
+        pending: list[tuple[str, str, str, int]] = []
+        for spec in indexable:
+            check = checks[spec]
+            if check is None:
+                digests[spec] = None
+                continue
+            try:
+                fact = self.index.facts_for(
+                    spec, expected_oid=check.oid, expected_size=check.size
+                )
+            except _evidence_index.EvidenceIndexError as exc:
+                self._hash_stats["index_errors"] += 1
+                self._warn_index(exc)
+                fact = None
+            if fact is not None:
+                self._hash_stats["index_hits"] += 1
+                digests[spec] = _git_blob_stream.BlobDigest(fact.sha256, check.size)
+                continue
+            self._hash_stats["index_misses"] += 1
+            commit, path = _evidence_index.parse_spec(spec)
+            pending.append((spec, commit, path, check.size))
+
+        try:
+            with _git_blob_stream.GitBlobStream(self.root) as stream:
+                hashed_by_oid: dict[str, Any] = {}
+                for spec, commit, path, size in pending:
+                    oid = checks[spec].oid
+                    blob = hashed_by_oid.get(oid)
+                    if blob is None:
+                        try:
+                            blob = stream.sha256_object(spec)
+                        except _git_blob_stream.MissingBlob:
+                            digests[spec] = None
+                            continue
+                        self._hash_stats["blobs_hashed"] += 1
+                        hashed_by_oid[oid] = blob
+                    digests[spec] = blob
+                    if blob.size != size:
+                        # git disagreed with itself; keep the correct digest but
+                        # do not record a fact whose size is contradicted.
+                        self._hash_stats["index_errors"] += 1
+                        continue
+                    try:
+                        self.index.put(commit, path, oid, blob.digest, size)
+                    except (_evidence_index.EvidenceIndexError, OSError) as exc:
+                        self._hash_stats["index_errors"] += 1
+                        self._warn_index(exc)
+                ineligible = [spec for spec in unique if spec not in checks]
+                for spec in ineligible:
+                    try:
+                        digests[spec] = stream.sha256_object(spec)
+                        self._hash_stats["blobs_hashed"] += 1
+                    except _git_blob_stream.MissingBlob:
+                        digests[spec] = None
+        except _git_blob_stream.GitError as exc:
+            raise ToolError(f"git cat-file --batch failed: {exc}".strip()) from exc
+        return digests
+
+    def _warn_index(self, exc: BaseException) -> None:
+        if not self._index_warned:
+            self._index_warned = True
+            print(
+                f"evidence_currency: incremental index unavailable: {exc}",
+                file=sys.stderr,
+            )
+
+    def hash_stats(self) -> dict[str, int]:
+        """Counters for the last/accumulated ``batch_sha256`` calls."""
+        return dict(self._hash_stats)
 
 
 def _sha256_file(path: str) -> str | None:
@@ -864,7 +988,40 @@ def _freshness_counts(results: list[FreshnessResult]) -> dict[str, int]:
     return counts
 
 
-def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
+def freshness_report(
+    root: str, *, index_path: str | None = None
+) -> tuple[list[FreshnessResult], dict[str, Any]]:
+    """Classify every record; optionally use a fact index for blob digests.
+
+    ``index_path`` is an opt-in cache (``evidence_index.EvidenceIndex``).  It
+    changes no classification and no existing caller: with ``None`` the
+    historical path runs unchanged.  The cache file is the only thing written.
+    See :func:`_freshness_report` for the class definitions.
+    """
+    index = None
+    if index_path is not None:
+        try:
+            index = _evidence_index.EvidenceIndex(index_path)
+        except (OSError, ValueError, _evidence_index.EvidenceIndexError) as exc:
+            raise ToolError(f"incremental index {index_path!r}: {exc}") from exc
+    try:
+        repo = Repo(root, index=index)
+        results, metadata = _freshness_report(root, repo)
+        if index is not None:
+            metadata["incremental_index"] = {
+                "path": os.fspath(index_path),
+                **repo.hash_stats(),
+                **index.stats(),
+            }
+        return results, metadata
+    finally:
+        if index is not None:
+            index.close()
+
+
+def _freshness_report(
+    root: str, repo: Repo
+) -> tuple[list[FreshnessResult], dict[str, Any]]:
     """Classify every evidence record by observation currency.  Read-only.
 
     The query compares each record's immutable observation identity (see
@@ -912,7 +1069,6 @@ def freshness_report(root: str) -> tuple[list[FreshnessResult], dict[str, Any]]:
         digest).  Non-ancestry alone is never an inconsistency; that is
         ``OBSERVED_ON_OTHER_LINEAGE``.
     """
-    repo = Repo(root)
     record_paths = _discover_records(root)
     head = repo.head
     candidate = repo.candidate(head)
@@ -1192,6 +1348,16 @@ def _print_freshness(
         "classifications: "
         + ", ".join(f"{name}={counts.get(name, 0)}" for name in FRESHNESS_CLASSES)
     )
+    index_stats = metadata.get("incremental_index")
+    if index_stats:
+        print(
+            "incremental index: "
+            f"blobs hashed={index_stats['blobs_hashed']} "
+            f"hits={index_stats['index_hits']} "
+            f"misses={index_stats['index_misses']} "
+            f"facts={index_stats['object_facts']} "
+            f"errors={index_stats['index_errors']}"
+        )
     if metadata["vacuous_current"]:
         print(
             f"  CURRENT without checkable inputs: {metadata['vacuous_current']} "
@@ -1604,9 +1770,19 @@ def main(argv: list[str] | None = None) -> int:
                         help="read-only query: classify each record as CURRENT, "
                              "DRIFTED, NO_OBSERVATION or INCONSISTENT; writes "
                              "nothing and never re-pins a record")
+    parser.add_argument("--incremental-index", metavar="PATH", default=None,
+                        help="optional SQLite fact cache used by --freshness to "
+                             "avoid rehashing unchanged blobs; the cache file is "
+                             "the only write and classification is unchanged")
     args = parser.parse_args(argv)
 
     root = os.path.abspath(args.root or os.getcwd())
+    if args.incremental_index is not None and not args.freshness:
+        print(
+            "evidence_currency: --incremental-index is only used with --freshness",
+            file=sys.stderr,
+        )
+        return 2
     if args.freshness:
         if args.receipt:
             print(
@@ -1616,7 +1792,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         try:
-            fresh_results, fresh_metadata = freshness_report(root)
+            fresh_results, fresh_metadata = freshness_report(
+                root, index_path=args.incremental_index
+            )
         except ToolError as exc:
             print(f"evidence_currency: cannot run: {exc}", file=sys.stderr)
             return 2
