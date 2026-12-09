@@ -50,7 +50,7 @@
         "record": {
           "path": "evidence/performance-frontier/claims/PFP-1.claim.json",
           "present": true,
-          "sha256": "a1ec33a5bf97badf71a2019f73c7fc33a8fbd15d30569827b458b71895310357"
+          "sha256": "014afa97fa8da5b42d316dd2c6ef13fef16bf078fc949354995422e7cae713d9"
         }
       },
       "queue_item": "PFP-1",
@@ -150,7 +150,7 @@
         "record": {
           "path": "evidence/performance-frontier/claims/PFP-0-refreeze-2e9c4c5cf.claim.json",
           "present": true,
-          "sha256": "a52c7b5703e773034fa997799f1ae0b70607b911bb29e08d36e294808b761f80"
+          "sha256": "af0842bf42d8af43ad02b3bd6b3d5d2049651bbfe35dc391391faf68c6945aaf"
         }
       },
       "queue_item": "PFP-0",
@@ -274,7 +274,7 @@
         "record": {
           "path": "evidence/performance-frontier/claims/PFP-2.claim.json",
           "present": true,
-          "sha256": "7ef8a99fac5acda7421f893a6c78cf9a0f4df66bbc0ac95a9631e27fb62c1ba8"
+          "sha256": "3b7102e59dd9745a490e4d865bf0bc2ae2d8bc735d54c206dd79526d3610eb59"
         }
       },
       "post_fix": {
@@ -1340,7 +1340,7 @@
         "record": {
           "path": "evidence/performance-frontier/campaigns/M-A1/timing/raw/timing-summary.json",
           "present": true,
-          "sha256": "67916c5fc103b91ef578e0374ca78ffab2ff7d66aa144952d2ab4f024ab2d6d5"
+          "sha256": "f597eb8b03ebf271f66ce0653efde44bc39b4712e1c5457fb707d29586e6bd80"
         }
       },
       "queue_item": "M-A1",
@@ -1476,7 +1476,7 @@
       {
         "path": "evidence/performance-frontier/claims/PFP-1.claim.json",
         "present": true,
-        "sha256": "a1ec33a5bf97badf71a2019f73c7fc33a8fbd15d30569827b458b71895310357"
+        "sha256": "014afa97fa8da5b42d316dd2c6ef13fef16bf078fc949354995422e7cae713d9"
       },
       {
         "path": "evidence/performance-frontier/campaigns/PFP-1/performance/results.json",
@@ -1501,7 +1501,7 @@
       {
         "path": "forensics/performance/WORKLOADS.json",
         "present": true,
-        "sha256": "1d33143a7ee97208c25da95dadd0c7eafcce300794f71a78e6f6b3da60d7fa88"
+        "sha256": "a55447e75c5a4dbf2878d97a0e381f76ff6ee6932668b6c33a63634d54b5b81b"
       },
       {
         "path": "docs/PERFORMANCE-METHODOLOGY.md",
@@ -1511,7 +1511,7 @@
       {
         "path": "evidence/performance-frontier/claims/PFP-2.claim.json",
         "present": true,
-        "sha256": "7ef8a99fac5acda7421f893a6c78cf9a0f4df66bbc0ac95a9631e27fb62c1ba8"
+        "sha256": "3b7102e59dd9745a490e4d865bf0bc2ae2d8bc735d54c206dd79526d3610eb59"
       },
       {
         "path": "evidence/performance-frontier/campaigns/PFP-2/authority/results.json",
@@ -1801,7 +1801,7 @@
       {
         "path": "evidence/performance-frontier/campaigns/M-A1/timing/raw/timing-summary.json",
         "present": true,
-        "sha256": "67916c5fc103b91ef578e0374ca78ffab2ff7d66aa144952d2ab4f024ab2d6d5"
+        "sha256": "f597eb8b03ebf271f66ce0653efde44bc39b4712e1c5457fb707d29586e6bd80"
       },
       {
         "path": "evidence/performance-frontier/campaigns/M-A1/population.json",

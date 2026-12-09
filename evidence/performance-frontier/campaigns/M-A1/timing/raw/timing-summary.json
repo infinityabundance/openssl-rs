@@ -224,7 +224,8 @@
       "workload_identity": {
         "description": "ECDSA_do_sign on P-256, timed alone; verification is run once outside the timed region (bench_pfp5.c ec_step, 15 interleaved --prepared reps)",
         "timed_operations": [
-          "ECDSA_do_sign"
+          "ECDSA_do_sign",
+          "ECDSA_SIG_free"
         ],
         "workload_id": "ecdsa256"
       }
