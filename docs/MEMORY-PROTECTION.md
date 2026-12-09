@@ -11,7 +11,9 @@ ignored. Two observed failures defined the mechanism:
   OOM-killed both the Python process and `zed-editor` (`oom_score_adj=200`).
   The user-session cgroup had peaked at 46.05 GB with 14 OOM kills.
 
-Protection is enforced in the kernel, not by agent discipline.
+Protection is enforced in the kernel, not by agent discipline. The mechanism
+must be installed separately in every environment where sessions execute; see
+"Install" below.
 
 ## Two mechanisms
 
@@ -81,6 +83,13 @@ ManagedOOMPreference=avoid
 bash forensics/tools/memguard/install.sh
 ```
 
+**Mandatory in every environment where sessions execute.** This includes the
+developer host, every VM or image used for verification, and any CI runner that
+invokes project Python or Rust directly. Installing it on one host does not
+protect another; each image/profile must run the installer. An environment
+without the wrappers is unprotected and must establish the cap explicitly
+(§ "Environment status" below).
+
 Idempotent. Re-run after `rustup self update`, which can overwrite the `rustup`
 wrapper.
 
@@ -141,7 +150,10 @@ $ echo $?
 That is the §26 fail-closed contract: with no admissible cap, the tool is not
 run. Installing the wrappers remains an infrastructure action and was **not**
 performed here; this section records their absence, it does not claim an
-installation.
+installation. The installer requirement is met only when
+`forensics/tools/memguard/install.sh` has been run in that environment and the
+`MEMGUARD_FLOOR=999999` refusal above has been observed there; a repository copy
+of the script is not an installation.
 
 ## Scope and caveats
 

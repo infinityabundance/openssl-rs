@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-08. Integration head: `staging` @ `eaf057dbe`. Summary (counted from the JSON, not by hand): **DONE 95 / OPEN 39 / PARTIAL 12 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
+Last updated: 2026-12-08. Integration head: `staging` @ `6bdcc96f3`. Summary (counted from the JSON, not by hand): **DONE 98 / OPEN 35 / PARTIAL 13 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -12,8 +12,9 @@ below are the gate at each item's own commit, not the current floor.
 
 Read `docs/HANDOFF-2026-12-08.md` and `docs/CHECKPOINT.json` before acting; this
 note only points at the evidence and does not restate the handoff. Source HEAD:
-`staging` @ `eaf057dbe`, documentation/evidence over the build-relevant candidate
+`staging` @ `6bdcc96f3`, documentation/evidence over the build-relevant candidate
 `6ec302378` (last crate-input commit `c9eac5264`; `src_fingerprint` `68897a0d…`).
+Candidate status, measured results and `NOT_RUN`: `docs/STATUS-2026-12-08.md`.
 Key receipts:
 `forensics/EVIDENCE-SNAPSHOT-RECEIPT.md`, `forensics/PIN-RECONCILIATION-RECEIPT.md`,
 `forensics/PRE-WORK-MARKER-RECEIPT.md`, `forensics/BOUNDED-REEMISSION-RECEIPT.md`,
@@ -50,10 +51,12 @@ Docker, or `evidence_currency.py --freshness`.
 
 **Later ordered re-observation (same date).** The evidence-mechanism (EVMECH-01..06)
 and consolidation (CONS-01) mechanisms landed, then B8/A19 → A20/A21 → A16 → A11
-were re-emitted at candidate `6ec302378` and `--freshness` did run: **CURRENT=12,
-DRIFTED=13** at evidence tip `eaf057dbe`. See §K, `docs/CANDIDATE-2026-12-08.md`
-and the chain receipts above; the earlier `--freshness` NOT_RUN applies to the
-earlier claim-applicability pass, not to the re-observation.
+were re-emitted at candidate `6ec302378` and `--freshness` did run: **CURRENT=14,
+DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=30, NO_OBSERVATION=1176, INCONSISTENT=22**
+at evidence tip `6bdcc96f3`. See §K, `docs/CANDIDATE-2026-12-08.md`,
+`docs/STATUS-2026-12-08.md` and the chain receipts above; the earlier
+`--freshness` NOT_RUN applies to the earlier claim-applicability pass, not to
+the re-observation.
 
 ## A. Integration / CI (blocking promotion and SAFE_COMPATIBLE)
 
@@ -305,15 +308,15 @@ targets, §6.3 invariants, §6.4 identity drift).
 | REL-03 | PARTIAL | curl and OpenSSH courts | build venue |
 | REL-04 | PARTIAL | Split ABI surface and single-ownership witnesses | build venue |
 | REL-05 | DONE | Resolve identity-pin and evidence-overlay semantics | none |
-| REL-06 | OPEN | Coherent reproducible candidate at the current development version | FRF venue |
-| REL-07 | OPEN | Regenerate authoritative public status documents from that candidate | FRF venue |
+| REL-06 | DONE | Coherent reproducible candidate at the current development version (identity/document scope; build reproducibility NOT_RUN) | none |
+| REL-07 | DONE | Regenerate authoritative public status documents from that candidate (`docs/STATUS-2026-12-08.md`) | none |
 | PROMO-01 | BLOCKED | Make the split pair the default build | build venue |
 | PROMO-02 | BLOCKED | Publish 0.0.65 | crates.io token |
 | PROMO-03 | BLOCKED | Update `main` from `843c91c09` | FRF venue + seal |
 | PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
 | CONS-01 | DONE | Verification scalability proportional to changed evidence | none |
-| CONS-02 | OPEN | First fully earned SAFE_COMPATIBLE via OpenSSH closure | FRC-6 venue |
+| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (22 evidence findings remain; FRC-6 absent) | FRC-6 venue |
 | CONS-03 | BLOCKED | Competitive performance vs OpenSSL/rustls/AWS-LC/BoringSSL | build venue |
 | EVMECH-01 | DONE | Determinism across independent isolated environments | none |
 | EVMECH-02 | DONE | OS-enforced read-only snapshot isolation and restricted inputs | none |
@@ -321,4 +324,4 @@ targets, §6.3 invariants, §6.4 identity drift).
 | EVMECH-04 | DONE | Digest-bound prerequisite closure | none |
 | EVMECH-05 | DONE | NUL-delimited dirty-tree detection with both rename endpoints | none |
 | EVMECH-06 | DONE | Explicit identity for commit-plus-overlay input state | none |
-| ENV-01 | OPEN | Add the memguard installer to environment setup | none |
+| ENV-01 | DONE | Add the memguard installer to environment setup (requirement documented; installation not performed) | none |

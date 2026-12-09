@@ -351,6 +351,16 @@ made the job fail at `Start court container` rather than in a court. The cap is
 therefore clamped to `nproc` when the machine is smaller than the requested 8, and
 the clamp is announced. See `docs/DECISIONS.md` D31.
 
+### Host sessions
+
+The court container is capped by its launcher, but a session that runs Python or
+Rust on the host is not. Every host, VM or image where sessions execute must run
+`forensics/tools/memguard/install.sh` and observe the
+`MEMGUARD_FLOOR=999999` refusal there; see `docs/MEMORY-PROTECTION.md`. On the
+2026-12-08 host the installer had **not** been applied, so PATH `cargo`/`rustc`/
+`python3` were uncapped; fail-closed was verified only through the repository
+wrapper, not through an installation.
+
 ## Unapplied workflow patch (ETP-7)
 
 The `assurance` job described above is tracked as

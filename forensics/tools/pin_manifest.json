@@ -13,6 +13,42 @@
     "ebc539869f887ae5df9a93572ecc54fe79943830",
     "dc5855733d6c98095425b4f1a36655afaec866ce"
   ],
+  "recoveredHistoricalIdentities": [
+    {
+      "short": "24ac742f5",
+      "full": "24ac742f5e62ba62a398071bd1b03c6517a68749",
+      "records": [
+        "b5/CONTROLS",
+        "b5/MONITOR",
+        "b5/WITNESSES"
+      ],
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-08 from origin by full SHA (gh api repos/infinityabundance/openssl-rs/commits/<short> then git fetch --no-tags origin <full>); no local ref contains it and it is not an ancestor of HEAD. Commit subject \"b4: classify before publishing, and publish nothing yet\". Observation of another lineage: CONTROLS and WITNESSES OBSERVED, MONITOR INCONSISTENT (input store/monitor-store.jsonl absent at this identity).",
+      "durability": "fetch-by-sha; tag push refused (token lacks workflow scope)"
+    },
+    {
+      "short": "19b710192",
+      "full": "19b710192932417497007697ea26c2939220edb5",
+      "records": [
+        "b6/ARCHIVE",
+        "b6/DEMONSTRATION",
+        "b6/FIXTURE-2"
+      ],
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-08 from origin by full SHA (gh api repos/infinityabundance/openssl-rs/commits/<short> then git fetch --no-tags origin <full>); no local ref contains it and it is not an ancestor of HEAD. Commit subject \"b3: freeze the reconciliation at its declared commit\". Observation of another lineage: DEMONSTRATION and FIXTURE-2 OBSERVED, ARCHIVE INCONSISTENT (its 9 archive-relative members/... paths are unverifiable at either identity).",
+      "durability": "fetch-by-sha; tag push refused (token lacks workflow scope)"
+    },
+    {
+      "short": "554acc9d0",
+      "full": "554acc9d0b5e83fc8d86b75943270b95fefe7e07",
+      "records": [
+        "b7/ENUMERATION"
+      ],
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-08 from origin by full SHA (gh api repos/infinityabundance/openssl-rs/commits/<short> then git fetch --no-tags origin <full>); no local ref contains it and it is not an ancestor of HEAD. Commit subject \"b6: withdrawal is not erasure, and replay is not current\". Observation of another lineage: ENUMERATION OBSERVED.",
+      "durability": "fetch-by-sha; tag push refused (token lacks workflow scope)"
+    }
+  ],
   "identities": [
     {
       "generator": "A15",

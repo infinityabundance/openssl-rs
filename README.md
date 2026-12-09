@@ -23,6 +23,14 @@ LibreSSL, or `ring`.
 > which are authoritative; this page does not restate the counts. `IMPLEMENTED` is
 > neither `PARITY_VERIFIED` nor a compatibility claim.
 
+> **Version and publication status.** `Cargo.toml` on `staging` declares
+> `0.0.65`. `0.0.65` is **not published**: `cargo publish` was refused with
+> `error: no token found` (`evidence/release-0.0.65/PUBLICATION.md`, recorded
+> `BLOCKED`). The newest version served by crates.io is `0.0.64` (published
+> 2026-12-06); the `0.0.54` named in the generated Release row below is a
+> measurement at that identity, not a publication statement. Candidate identity,
+> measured results and the `NOT_RUN` list: [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md).
+
 ## What is achieved
 
 Measured at the source identity rendered below. The reuse row states how many

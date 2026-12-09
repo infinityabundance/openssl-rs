@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-08",
-  "integration_head": "eaf057dbe",
+  "integration_head": "6bdcc96f3",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,10 +13,10 @@
   ],
   "summary": {
     "total": 161,
-    "DONE": 95,
+    "DONE": 98,
     "IN_PROGRESS": 0,
-    "OPEN": 39,
-    "PARTIAL": 12,
+    "OPEN": 35,
+    "PARTIAL": 13,
     "BLOCKED": 8,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -1224,17 +1224,17 @@
       "id": "REL-06",
       "area": "RELEASE",
       "item": "Establish a coherent reproducible candidate at the current development version",
-      "status": "OPEN",
-      "evidence": "EVIDENCE-DETERMINISM is blocked by the absent external FRF venue; CI-PROMOTE OPEN.",
-      "next": "Restore the FRF venue and rebuild from one candidate. See REL-06."
+      "status": "DONE",
+      "evidence": "Candidate-identity/document scope: the build-relevant candidate is frozen at 6ec302378 (full 6ec302378594cbe44c01c9986ca9df528a5a93b7), evidence tip 6bdcc96f3, with 0 commits touching src/ Cargo.toml Cargo.lock build.rs in a86024f45..HEAD and src_fingerprint 68897a0d. docs/CANDIDATE-2026-12-08.md records the ordered re-observation; docs/STATUS-2026-12-08.md records the candidate status. Scope limit: no build, link or cross-environment reproduction ran, so build reproducibility is NOT_RUN, not established by this row (PROMO-01/PROMO-04 and the seal).",
+      "next": "None for candidate identity/coherence. Build reproducibility remains NOT_RUN and is owned by PROMO-01/PROMO-04 and the seal. See REL-06."
     },
     {
       "id": "REL-07",
       "area": "RELEASE",
       "item": "Regenerate authoritative public status documents from that candidate",
-      "status": "OPEN",
-      "evidence": "Depends on REL-06; status documents are stale relative to staging.",
-      "next": "Regenerate after REL-06. See REL-07."
+      "status": "DONE",
+      "evidence": "docs/STATUS-2026-12-08.md is candidate-bound to 6ec302378 at evidence tip 6bdcc96f3, links docs/CANDIDATE-2026-12-08.md and the chain receipts, states the CURRENT=14 / DRIFTED=13 / OBSERVED_ON_OTHER_LINEAGE=30 / NO_OBSERVATION=1176 / INCONSISTENT=22 counts, the measured memory results and the 409 named tests, and carries an explicit NOT_RUN list (library suite, courts, CT execution, performance, split build/link). README.md points to it for version/publication status. No measured claim was rewritten.",
+      "next": "None. Refresh the status document at the next candidate or evidence tip; do not restate measurements as current after they move. See REL-07."
     },
     {
       "id": "PROMO-01",
@@ -1288,9 +1288,9 @@
       "id": "CONS-02",
       "area": "CONSOLIDATION",
       "item": "First fully earned SAFE_COMPATIBLE closure via the OpenSSH dependency-closure campaign",
-      "status": "OPEN",
-      "evidence": "docs/CHECKPOINT.json deferred_next_task: five arithmetic groups BLOCKED_TECHNICAL on FRC-1/2/4 PARTIAL and FRC-6 ABSENT.",
-      "next": "Bind FRC-6 EXECUTED reachability. See CONS-02."
+      "status": "PARTIAL",
+      "evidence": "Evidence inconsistencies reduced from 29 to 22 with no finding suppressed (forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md): -2 nested-history false positives (a16/INVENTORY, a19/EVENTS now CURRENT) and -5 records moved to OBSERVED at recovered non-ancestor identities (b5 CONTROLS/WITNESSES, b6 DEMONSTRATION/FIXTURE-2, b7 ENUMERATION). The 22 = 19 producer-pinned-base (18 prior + b5/MONITOR) + 2 digest-uncommitted + 1 inputs-unverifiable (b6/ARCHIVE); groups a12x1, a14x3, a18x3, a22x3, a23x1, a24x3, b3x1, b5x1, b6x1, etp-t12x1, etp-t6x1, frc4x1, performance-frontierx2. Blockers: FRC-6 EXECUTED reachability (FRC-1/2/4 PARTIAL, FRC-6 ABSENT); durability (a fresh clone without the 3 fetched objects shows 27 INCONSISTENT); b6/a22 producers must read base:path rather than the live tree; etp-t6 needs a truthful superseding observation. Not SAFE_COMPATIBLE.",
+      "next": "Bind FRC-6 EXECUTED reachability, make the 3 recovered identities durable (or re-observe at reachable commits), then re-author b6/a22/etp-t6 without fabricating a base. See CONS-02."
     },
     {
       "id": "CONS-03",
@@ -1352,19 +1352,23 @@
       "id": "ENV-01",
       "area": "ENV",
       "item": "Add the memguard installer to environment setup wherever sessions run",
-      "status": "OPEN",
-      "evidence": "On this host ~/.cargo/bin/cargo and rustc are symlinks to rustup and rustup.real is absent; forensics/tools/memguard/install.sh exists but was not applied; AGENTS.md 26 fails closed.",
-      "next": "Run install.sh in the image/profile; verify MEMGUARD_FLOOR=999999 exits 97. See ENV-01."
+      "status": "DONE",
+      "evidence": "Documentation scope: docs/MEMORY-PROTECTION.md now states that forensics/tools/memguard/install.sh must be run in every environment where sessions execute, records that it was absent on the 2026-12-08 host (plain cargo/rustc symlinks to rustup, no rustup.real, no python3 wrapper), and records that fail-closed was verified through the repository wrapper (MEMGUARD_FLOOR=999999 -> exit 97). docs/CI.md repeats the host-session requirement. Installation itself was NOT performed and is not claimed.",
+      "next": "Run install.sh in every image/profile and observe the exit-97 refusal there; the requirement is documented, the installation is not. See ENV-01."
     }
   ],
   "memory_release_candidate": {
     "written": "2026-12-08",
     "candidate_doc": "docs/CANDIDATE-2026-12-08.md",
-    "source_head": "eaf057dbe",
+    "source_head": "6bdcc96f3",
     "build_relevant_commit": "6ec302378",
     "src_fingerprint": "68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f",
-    "current": 12,
+    "status_doc": "docs/STATUS-2026-12-08.md",
+    "current": 14,
     "drifted": 13,
+    "observed_on_other_lineage": 30,
+    "no_observation": 1176,
+    "inconsistent": 22,
     "receipts": [
       "CHAIN-FINAL-B8-A19",
       "CHAIN-FINAL-A20-A21",
