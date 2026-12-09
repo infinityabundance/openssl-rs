@@ -75,6 +75,34 @@ gh pr merge 104 --merge --match-head-commit 0ed1d553d7878ee2fda9fa7759b4c5f185c7
 ```
 Do not pass `--delete-branch`; `staging` must remain.
 
-## NOT_RUN
-No push, deletion, merge, build, test, clippy, fmt, or court was run; deletion
-safety rests only on the ancestry/tag evidence above, with no post-deletion check.
+## Execution update (2026-12-09, after the 0.0.65 publication)
+
+Source HEAD advanced from `0ed1d553d` to `235afc629` (`0.0.65` was published from
+that commit). The annotated tag `v0.0.65` dereferences to `235afc629`, superseding
+the development tag at `3ac87e83e`.
+
+The DELETE set above was executed: `release/0.0.56`–`release/0.0.65` (10 merged
+branches) were removed. `release/0.0.55` was kept for its unique unmerged evidence
+(`512dc1644`, `56606d4a9`); only `remotes/origin/release/0.0.55` remains among the
+`release/*` refs. The plan above is retained as the pre-execution observation.
+
+PR #104 at `235afc629`: **OPEN**, `mergeable=MERGEABLE`,
+`mergeStateStatus=BLOCKED`. Observed 2026-12-09T19:53Z: `lints (clippy)` passed;
+`adversarial probes` passed (not required); `static gates` and `every active
+stratum's courts` pending; `split-build` pending/in progress. **Not mergeable yet.**
+
+Workflows added: `.github/workflows/split-build.yml` (push, pull_request,
+workflow_dispatch, reusable workflow_call) and `.github/workflows/release-assets.yml`
+(`push: tags: v*`, `contents: write`). The `v0.0.65` tag push started a
+`release-assets` run that was in progress at observation. Neither workflow has been
+observed green, and neither has been observed to attach or reproduce a digest; no
+CI result is claimed.
+
+Deletion safety still rests on the ancestry/tag evidence above, with no
+post-deletion build, test or court. Receipt:
+`forensics/POST-RELEASE-0.0.65-2026-12-09.md`.
+
+## Plan-time NOT_RUN (2026-12-09T19:16Z)
+At the time of the observation above, no push, deletion, merge, build, test,
+`clippy`, `fmt`, or court had been run; deletion safety rested only on the
+ancestry/tag evidence above. The execution update records what ran later.

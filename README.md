@@ -24,17 +24,21 @@ LibreSSL, or `ring`.
 > neither `PARITY_VERIFIED` nor a compatibility claim.
 
 > **Version and publication status.** `Cargo.toml` on `staging` declares
-> `0.0.65`. `0.0.65` is **not published**: the 2026-12-08 `cargo publish`
-> attempt is recorded `BLOCKED` with `error: no token found`
-> ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md),
-> a historical record). As of the 2026-12-09 audit the registry credentials are
-> **present**, so publication is **pending the release step** (`PROMO-02` /
-> `PROMO-08`), not blocked on a missing token. The newest version served by
-> crates.io, as recorded on 2026-12-08, is `0.0.64` (published 2026-12-06)
-> ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2); the registry was
-> not queried again for this 2026-12-09 audit. The `0.0.54` named in the generated
-> achievement block below is a measurement at that identity, not a publication
-> statement. Candidate identity, scoped measurements and the `NOT_RUN` list:
+> `0.0.65`, and **`0.0.65` is published**: crates.io serves it from
+> 2026-12-09T19:51:05Z with sha256
+> `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, packaged
+> from source commit `235afc629`. The annotated tag `v0.0.65` dereferences to
+> `235afc629` (it supersedes the development tag at `3ac87e83e`), and the
+> GitHub release is
+> [`v0.0.65`](https://github.com/infinityabundance/openssl-rs/releases/tag/v0.0.65).
+> The 2026-12-08 `cargo publish` attempt recorded `BLOCKED` with
+> `error: no token found` remains a historical record
+> ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)).
+> `PROMO-02` / `PROMO-08` are `DONE` for the publication step. Publication is a
+> packaging fact, **not** a verification, gate-green, CT or `SAFE_COMPATIBLE`
+> claim. The `0.0.54` named in the generated achievement block below is a
+> measurement at that identity, not a publication statement. Candidate identity,
+> scoped measurements and the `NOT_RUN` list:
 > [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) and
 > [`docs/CANDIDATE-2026-12-08.md`](docs/CANDIDATE-2026-12-08.md).
 
@@ -113,12 +117,11 @@ The generated block above is retained as a measurement at candidate
 - **Safety and release.** Mechanism/boundary discharges, `SAFE_COMPATIBLE`
   0/33 with one risk-accepted family, and `BOUNDARY`/`SEAL` `NOT_RUN` are
   unchanged in the ledger. The generated Release row names `0.0.54`, which was
-  published; the newest published version is `0.0.64`, and `0.0.65` is pending
-  publication (the registry credentials are present as of 2026-12-09; see
-  [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and
-  [`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)).
+  published; the newest published version is now `0.0.65` (crates.io,
+  2026-12-09), while the `0.0.54` row remains a measurement at that identity
+  (see [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2).
 
-**Release position.** The newest published version is **`0.0.64`** (crates.io, 2026-12-06), as recorded in [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2. `0.0.65` is prepared and tagged but **not published**: the 2026-12-08 publish attempt is recorded `BLOCKED` with `error: no token found` ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md), historical). As of 2026-12-09 the registry credentials are **present**, so publication is **pending the release step** (`PROMO-02` / `PROMO-08`), not blocked on a token. The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.64.json` receipt. The install-tree identity lives in the build receipt that row names. This paragraph deliberately names no commit, tag or checksum for the current release: those are facts about one specific release, and a hand-written copy of them is stale the moment the next one ships. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
+**Release position.** The newest published version is **`0.0.65`** (crates.io, 2026-12-09T19:51:05Z, sha256 `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, source commit `235afc629`, published `.crate` 10,332,878 B / 1,375 files), with tag `v0.0.65` and the GitHub release linked above. `PROMO-02` / `PROMO-08` are `DONE` for publication. The dry-run publish measured a cgroup peak of 3,354,984,448 B (~3.12 GiB) at an 8 GiB cap on the host because the court container was unavailable; the actual upload's peak was not separately captured. That host run is a recorded deviation from the court-only rule, and publication is not a verification result. The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.65.json` receipt. The install-tree identity lives in the build receipt that row names. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
 
 ### The families at `L7-functional`
 

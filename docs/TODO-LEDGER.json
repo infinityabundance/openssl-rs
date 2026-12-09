@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-09",
-  "integration_head": "b3dd4fa93",
+  "integration_head": "235afc629",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,9 +13,9 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 109,
+    "DONE": 111,
     "IN_PROGRESS": 0,
-    "OPEN": 34,
+    "OPEN": 32,
     "PARTIAL": 8,
     "BLOCKED": 9,
     "NOT_RUN": 3,
@@ -1258,7 +1258,7 @@
       "area": "RELEASE",
       "item": "Retain measured evidence binaries (constant-time DSO bytes) keyed by digest",
       "status": "PARTIAL",
-      "evidence": "PFP-95 records 493 committed libcrypto.so.3 builds (git 2.8 GB) and the CT gate needs the measured DSO bytes to repeat a run, not merely recompute a digest. 2026-12-09: `.github/workflows/release-assets.yml` (tag `v*`, `contents: write`) now attaches `libcrypto-<sha256>.so.3`, `libssl-<sha256>.so.3`, `SHA256SUMS` and an identity manifest to the GitHub release, built and checked in the same run by the reusable `.github/workflows/split-build.yml`. This makes a future CT witness name a retrievable digest, but it has not been observed green (workflow added only), it cannot upload the 493 historical builds or any bytes never retained, and it does not publish to crates.io (manual/credentialed). No CI result is claimed. Receipt: forensics/SPLIT-CI-ASSETS-2026-12-09.md.",
+      "evidence": "PFP-95 records 493 committed libcrypto.so.3 builds (git 2.8 GB) and the CT gate needs the measured DSO bytes to repeat a run, not merely recompute a digest. 2026-12-09: `.github/workflows/release-assets.yml` (tag `v*`, `contents: write`) now attaches `libcrypto-<sha256>.so.3`, `libssl-<sha256>.so.3`, `SHA256SUMS` and an identity manifest to the GitHub release, built and checked in the same run by the reusable `.github/workflows/split-build.yml`. This makes a future CT witness name a retrievable digest, but it has not been observed green (workflow added only), it cannot upload the 493 historical builds or any bytes never retained, and it does not publish to crates.io (manual/credentialed). No CI result is claimed. Post-release observation 2026-12-09T19:53Z: the v0.0.65 tag push started a release-assets run that was in progress; it has not been observed to attach or reproduce any digest. Receipt: forensics/SPLIT-CI-ASSETS-2026-12-09.md.",
       "next": "Run `.github/workflows/release-assets.yml` on a `v*` tag in a build venue and record the run URL plus a retrieval that reproduces each attached digest; then bind the attached locator and digest beside the CT witness. The historical absent bytes remain absent and cannot be recovered. See REL-09 / PFP-95.",
       "files": [
         "evidence/release-0.0.65/CT-MATRIX.md",
@@ -1278,17 +1278,17 @@
       "id": "PROMO-02",
       "area": "PROMOTION",
       "item": "Publish 0.0.65 to crates.io",
-      "status": "OPEN",
-      "evidence": "evidence/release-0.0.65/PUBLICATION.md:11,16 records the historical `error: no token found`; as of 2026-12-09 the registry credentials are present and no publish has been attempted since, so 0.0.65 is not yet served. Same operation as PROMO-08.",
-      "next": "Run the release procedure and `cargo publish` with the present credential, then verify crates.io serves 0.0.65 and the packaged checksum matches. See PROMO-02 / PROMO-08."
+      "status": "DONE",
+      "evidence": "Published 2026-12-09T19:51:05Z: crates.io serves 0.0.65, sha256 a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31, crate 10,332,878 B / 1375 files, from source commit 235afc629; tag v0.0.65 dereferences to 235afc629. Same operation as PROMO-08 (also DONE). Publication is not a verification, gate-green or SAFE_COMPATIBLE claim. Receipt: forensics/POST-RELEASE-0.0.65-2026-12-09.md.",
+      "next": "None for publication. The published bytes still carry the open verification blockers (A13, CT, courts, SAFE_COMPATIBLE 0/33); see docs/STATUS-2026-12-08.md section 7."
     },
     {
       "id": "PROMO-03",
       "area": "PROMOTION",
       "item": "Update main from 843c91c09",
       "status": "BLOCKED",
-      "evidence": "origin/main is 843c91c09; CI-PROMOTE OPEN (evidence determinism and phase-24 seal fail). 2026-12-09: PR #104 is open with red CI; do not merge.",
-      "next": "Do not merge PR #104 until CI-PROMOTE is green; then update main through branch protection. See PROMO-03."
+      "evidence": "origin/main is 843c91c09; CI-PROMOTE OPEN (evidence determinism and phase-24 seal fail). 2026-12-09: PR #104 is open with red CI; do not merge. Post-release observation (2026-12-09T19:53Z, head 235afc629): state OPEN, mergeable=MERGEABLE, mergeStateStatus=BLOCKED; lints (clippy) passed, adversarial probes passed (not required), static gates and every active stratum's courts pending, split-build pending/in progress. No merge has run.",
+      "next": "Do not merge PR #104 until its required checks are green; then update main through branch protection with a receipt naming each check's state. See PROMO-03."
     },
     {
       "id": "PROMO-04",
@@ -1311,7 +1311,7 @@
       "area": "PROMOTION",
       "item": "Add a GitHub Actions split-pair build job to provide the build venue",
       "status": "PARTIAL",
-      "evidence": "The split-pair build, L4/L7 checks and the 1,000-family corpus have no venue (PROMO-01/REL-02/REL-04 are blocked on a build). 2026-12-09: `.github/workflows/split-build.yml` adds a job on `ubuntu-latest` (push to staging/main, pull_request, workflow_dispatch, reusable workflow_call) that runs the canonical `build_phase2.sh` + `split_build.sh` inside the capped court container, records both artefact digests in an identity manifest, runs the split/pair/ABI checks and the phase-2 ABI courts, and uploads the pair. It has not been observed green (workflow added only) and has not yet produced L7 consumer evidence, so no CI result is claimed. Receipt: forensics/SPLIT-CI-ASSETS-2026-12-09.md.",
+      "evidence": "The split-pair build, L4/L7 checks and the 1,000-family corpus have no venue (PROMO-01/REL-02/REL-04 are blocked on a build). 2026-12-09: `.github/workflows/split-build.yml` adds a job on `ubuntu-latest` (push to staging/main, pull_request, workflow_dispatch, reusable workflow_call) that runs the canonical `build_phase2.sh` + `split_build.sh` inside the capped court container, records both artefact digests in an identity manifest, runs the split/pair/ABI checks and the phase-2 ABI courts, and uploads the pair. It has not been observed green (workflow added only) and has not yet produced L7 consumer evidence, so no CI result is claimed. Post-release observation 2026-12-09T19:53Z: the PR #104 split-build run is pending/in progress; still not observed green. Receipt: forensics/SPLIT-CI-ASSETS-2026-12-09.md.",
       "next": "Run `.github/workflows/split-build.yml` on a 16 GB runner, record the run URL and both digests, and confirm the job fails on a court/check failure; then extend it to the L4/L7 consumer witnesses. Admit only when it records the exact candidate identity and its failures are not ignored. See PROMO-06.",
       "files": [
         ".github/workflows/",
@@ -1325,8 +1325,8 @@
       "area": "PROMOTION",
       "item": "Merge staging into main, clean up other branches, and keep promotion honest about red checks",
       "status": "BLOCKED",
-      "evidence": "origin/main is 843c91c09 and PR #104 is open with red required checks (PROMO-03). Other branches remain; no verified merge or cleanup has run. A promotion that hides a red check is refused by AGENTS section 23 / EARNED-TRUST articles 1-4, so the red checks must be resolved or explicitly declared before the merge.",
-      "next": "Resolve or explicitly declare every red required check, merge staging into main through branch protection with a receipt naming each check's state, then delete stale branches only after recording their identities. See PROMO-07.",
+      "evidence": "origin/main is 843c91c09 and PR #104 is open at head 235afc629: mergeable=MERGEABLE, mergeStateStatus=BLOCKED (required checks, not conflicts). Observed 2026-12-09T19:53Z: lints (clippy) passed; adversarial probes passed (not required); static gates and every active stratum's courts pending; split-build pending/in progress. No merge has run. Branch cleanup was executed separately: release/0.0.56-0.0.65 deleted (10 merged branches, 0 unique commits); release/0.0.55 kept for unique unmerged evidence. A promotion that hides a red or pending check is refused by AGENTS section 23 / EARNED-TRUST articles 1-4. Receipt: forensics/POST-RELEASE-0.0.65-2026-12-09.md; docs/BRANCH-CLEANUP-2026-12-09.md.",
+      "next": "Resolve or explicitly declare every required check, merge staging into main through branch protection with a receipt naming each check's state, then update main. Do not merge PR #104 while required checks are pending or red. See PROMO-07.",
       "files": [
         ".github/workflows/",
         "docs/RELEASE_GATES.md",
@@ -1337,9 +1337,9 @@
       "id": "PROMO-08",
       "area": "PROMOTION",
       "item": "Release 0.0.65 and publish to crates.io with the now-present credentials",
-      "status": "OPEN",
-      "evidence": "PROMO-02 recorded `error: no token found` and crates.io serving 0.0.64; the maintainer now states the credentials are present. No publish has been attempted since the credentials were made available, so 0.0.65 is not yet served.",
-      "next": "Run the release procedure at the admitted 0.0.65 candidate, publish with the present crates.io credential, then verify crates.io serves 0.0.65 and the packaged checksum matches the local receipt. See PROMO-08.",
+      "status": "DONE",
+      "evidence": "Published 2026-12-09T19:51:05Z: crates.io serves 0.0.65, sha256 a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31, crate 10,332,878 B / 1375 files, from source commit 235afc629. Annotated tag v0.0.65 (6548bc89...) dereferences to 235afc629, superseding the development tag at 3ac87e83e; GitHub release v0.0.65 created. The dry-run/actual publish ran on the host under an explicit systemd-run 8 GiB scope because the court container was unavailable (dry-run cgroup peak 3,354,984,448 B ~3.12 GiB; actual upload peak not separately captured) -- a recorded deviation. Publication is not a verification result. Receipt: forensics/POST-RELEASE-0.0.65-2026-12-09.md.",
+      "next": "None for publication. The verification blockers remain (A13, CT, courts, SAFE_COMPATIBLE 0/33); see docs/STATUS-2026-12-08.md section 7.",
       "files": [
         "Cargo.toml",
         "evidence/release-0.0.65/PUBLICATION.md",

@@ -22,6 +22,22 @@ The build-relevant move is `6ec302378`, which changed
 includes `evidence/*/build_evidence.py`. That is why the candidate is `6ec302378`
 rather than the later evidence commits.
 
+**Post-release update (2026-12-09T19:51Z).** HEAD is now `235afc629`
+("evidence: release-candidate A11"), the source commit recorded in the published
+`0.0.65` crate. `b3dd4fa93..235afc629` contains two build-relevant commits:
+`4242681ad` (removes six stray `src/*.rs"` files) and `b25eab9f1` (`Cargo.toml`
+package excludes). The build-relevant candidate is therefore **`b25eab9f1`**
+(`b25eab9f11f366925c6f198d0333585605bd8528`). crates.io serves `0.0.65` (sha256
+`a5f71935…`, published `.crate` 10,332,878 B / 1,375 files) from `235afc629`;
+tag `v0.0.65` dereferences to `235afc629`. Every measurement below remains bound
+to the identity it names; none was re-run at `b25eab9f1`, and publication is not
+a verification result. Release URL:
+https://github.com/infinityabundance/openssl-rs/releases/tag/v0.0.65; ten merged
+`release/0.0.56`–`0.0.65` branches were deleted (`release/0.0.55` kept); PR #104 is
+OPEN/`MERGEABLE`/`BLOCKED` (`lints` passed; required static gates/courts pending);
+`.github/workflows/split-build.yml` and `release-assets.yml` were added and have
+not been observed green; A13 remains outstanding.
+
 ## 2. Measured results obtained this session
 
 All values are observed outputs cited in the receipts; no value is inferred.
@@ -140,7 +156,9 @@ INCONSISTENT=22`; 1255 scanned) and on the Merkle root.
 
 These are `NOT_RUN` for this candidate/evidence tip (`b3dd4fa93`) and must not be
 read as passing; the concrete measurements cited above were taken at their named
-identities, not re-observed at HEAD:
+identities, not re-observed at HEAD. The published candidate `b25eab9f1` is also
+unmeasured: no build, test, `clippy`, court or CT ran for it, and publication of
+`0.0.65` is not a verification event.
 
 - **Rust library test suite** — no `cargo test --lib` ran. The ledger's
   `current_test_floor` is 2823 passed / 0 failed / 56 ignored; the highest
@@ -172,5 +190,6 @@ identities, not re-observed at HEAD:
 
 It does not claim a reproducible build, a qualified release, a green court, a CT
 result, or `SAFE_COMPATIBLE`. It records a re-observed evidence identity and the
-measurements taken while establishing it. Any promotion or release decision is
-governed by `docs/CHECKPOINT.json` `next_task` and the `PROMO-*` ledger rows.
+measurements taken while establishing it. Publishing `0.0.65` does not verify
+anything in this document. Any promotion or release decision is governed by
+`docs/CHECKPOINT.json` `next_task` and the `PROMO-*` ledger rows.
