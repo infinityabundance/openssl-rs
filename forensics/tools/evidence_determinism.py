@@ -1293,6 +1293,63 @@ def artefact_differences(relpath: str, committed_text: str, now_text: str,
     return [f"{relpath}: {d}" for d in differences(a, b)]
 
 
+def moved_between_passes(before: dict[str, str], after: dict[str, str]
+                         ) -> tuple[list[str], list[str]]:
+    """Split byte movement between two passes into evidence movement and masked movement.
+
+    The fixed-point assertion is about **evidence**, so it must use the same policy
+    as the staleness comparison: a field `normalise` declares not to be evidence in
+    `artefact_differences` cannot be evidence of a broken fixed point here either.
+    The two shapes that motivate this are a recorded `inputs[].sha256` of a
+    *compared* artefact and the declared build-product fields -- both are blanked by
+    `normalise` because the inner artefact is compared directly, and both move on a
+    second pass whenever the first pass rewrote an input that another generator had
+    already hashed. Applying one policy to staleness and another to convergence made
+    the same field simultaneously non-evidence and decisive.
+
+    The "inner artefact is compared directly" argument fails for a **self-hash**: an
+    artefact that records its own file digest would have its only instability masked.
+    Such a recording is never treated as masked here, so a self-reference remains a
+    fixed-point failure.
+
+    Byte identity is still required for everything else, **including key order and
+    formatting**: a document whose masked-normalised content matches but whose
+    serialisation differs is reported as moved, so an unordered-set iteration order
+    or a whitespace change is still a failure.
+
+    Returns `(moved, masked_only)` in `before`'s key order.
+    """
+    moved: list[str] = []
+    masked_only: list[str] = []
+    for relpath in before:
+        a, b = before[relpath], after[relpath]
+        if a == b:
+            continue
+        masked = False
+        if relpath.endswith(".json"):
+            try:
+                da, db = json.loads(a), json.loads(b)
+            except ValueError:
+                pass  # unparseable is a content change, never a masked field
+            else:
+                recorded = {
+                    entry.get("path")
+                    for document in (da, db)
+                    if isinstance(document, dict)
+                    for entry in (document.get("inputs") or [])
+                    if isinstance(entry, dict)
+                }
+                fired: set[str] = set()
+                masked = (
+                    relpath not in recorded
+                    and json.dumps(normalise(da, fired), sort_keys=True)
+                    == json.dumps(normalise(db, fired), sort_keys=True)
+                    and json.dumps(da, sort_keys=True) != json.dumps(db, sort_keys=True)
+                )
+        (masked_only if masked else moved).append(relpath)
+    return moved, masked_only
+
+
 def run_generators() -> None:
     """Run every generator once, in registry order, failing on the first nonzero exit."""
     for gen in GENERATORS:
@@ -1336,13 +1393,21 @@ def main(argv: list[str]) -> int:
     # artefact produced later in the same pass (a non-topological edge, or one of
     # `FEEDBACK_EDGES`) only reaches it after two passes. The assertion does not care
     # whether the first pass was *correct* -- only that the order has converged.
+    #
+    # `moved_between_passes` applies the comparison policy from `normalise`, so the
+    # declared build-product fields and recorded hashes of compared artefacts cannot
+    # make an otherwise-converged pass look unconverged. Everything else, including
+    # serialisation order, is still required to be byte-identical.
     first: dict[str, str] = {
         relpath: (REPO_ROOT / relpath).read_text(encoding="utf-8")
         for relpath in COMPARED
     }
     run_generators()
-    moved = [relpath for relpath in COMPARED
-             if (REPO_ROOT / relpath).read_text(encoding="utf-8") != first[relpath]]
+    second: dict[str, str] = {
+        relpath: (REPO_ROOT / relpath).read_text(encoding="utf-8")
+        for relpath in COMPARED
+    }
+    moved, masked_only = moved_between_passes(first, second)
 
     problems: list[str] = []
     fired: set[str] = set()
@@ -1362,6 +1427,13 @@ def main(argv: list[str]) -> int:
               "is a property of the toolchain;")
         print("  every other field is compared exactly "
               "(docs/DECISIONS.md D30, D33).")
+
+    if masked_only:
+        print(f"[evidence-determinism] ok, {len(masked_only)} artefact(s) moved only in "
+              "declared non-evidence fields (a recorded hash of a compared artefact, or "
+              "of the build product); the inner artefact is compared directly:")
+        for relpath in masked_only:
+            print(f"  NORMALISED-MOVE: {relpath}")
 
     if moved:
         print(f"[evidence-determinism] FAIL: fixed point not reached -- "
