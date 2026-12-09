@@ -182,7 +182,7 @@ class IdentityHardening(unittest.TestCase):
 
     def test_a_tool_that_differs_from_the_declared_identity_is_refused(self) -> None:
         builder = load_builder()
-        with mock.patch.object(builder, "_candidate_blob", return_value=b"other tool"):
+        with mock.patch.object(builder, "_candidate_bytes", return_value=b"other tool"):
             with self.assertRaises(SystemExit):
                 builder._require_executed_tools(HEAD)
 
