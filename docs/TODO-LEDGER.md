@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-09. Integration head: `staging` @ `4cba1f2e4`. Summary (counted from the JSON, not by hand): **DONE 109 / OPEN 30 / PARTIAL 6 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (161 items)
+Last updated: 2026-12-09. Integration head: `staging` @ `09366ef27`. Summary (counted from the JSON, not by hand): **DONE 109 / OPEN 30 / PARTIAL 6 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -76,17 +76,23 @@ the data-only A16/A11 pin refreshes moved the evidence tip to `4cba1f2e4`
 `--freshness --list` run at a 4 GiB cap (peak RSS 405,762,048 B = 387.0 MiB;
 cgroup 396,058,624 B; `oom_kill 0`; exit 0) reads the same counts as
 `52cba1ea5`: **CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28,
-NO_OBSERVATION=1176, INCONSISTENT=23**. `docs_consistency.py` now exits 1 with
-**exactly 2 new findings**, both the same generated edge
-`evidence/a13/ARTEFACT.json -> evidence/etp-t12/RUN.json` (consumer-cascade and
-receipt-overshoot/digest; declared `e199607d…`, actual `5a0312c8…`). The four
-`etp6/MANIFEST`→tool overshoots are resolved by the refreeze (`ce49eab34`).
+NO_OBSERVATION=1176, INCONSISTENT=23**. The P1–P8 batches then landed through
+`09366ef27`; P8 changed `WORKLOADS.json`, `ARMS.json`, four PFP claim records and
+the M-A1 timing summary, invalidating 12 `a11/SCAN.json` and 6
+`a16/INVENTORY.json` references. Those populations are **not current** until the
+ordered refresh (`--refreeze` → `etp-t9`/`etp-t12` → A16 → A11 → gate). In the
+last measured run `docs_consistency.py` exits 1 with **exactly 2 new findings**,
+both the same generated edge `evidence/a13/ARTEFACT.json ->
+evidence/etp-t12/RUN.json` (consumer-cascade and receipt-overshoot/digest;
+declared `e199607d…`, actual `5a0312c8…`). The four `etp6/MANIFEST`→tool
+overshoots are resolved by the refreeze (`ce49eab34`).
 A13 still needs the recorded DSO rebuilt: rebuild
 `artifacts/phase2/install/lib/libcrypto.so.3` to `fd25cc9e…` (16,863,992 B; on
 disk `0ba5490f…`, 17,352,848 B), run
 `python3 evidence/a13/build_evidence.py --out evidence/a13`, then re-emit
-**A13 → A16 → A11 → A19**; the five docs pins re-dirtied by this documentation
-update are refrozen last. Named tests: the **latest chain** set is **269 tests,
+**A13 → A16 → A11 → A19**; the docs pins re-dirtied by this documentation
+alignment are refrozen last, in the order `--refreeze` → `etp-t9`/`etp-t12` →
+A16 → A11 → gate. Named tests: the **latest chain** set is **269 tests,
 0 failures/errors/skips** at `d443fcb65` (`forensics/DATA-PIN-A11-2026-12-08.md`
 §D); the **earlier** consolidated 37-module set is **795 tests, 0 failures** at
 `015e88e50` (`forensics/CONSOLIDATED-VERIFICATION-2026-12-08.md`). Neither is a

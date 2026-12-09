@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-09",
-  "integration_head": "4cba1f2e4",
+  "integration_head": "09366ef27",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -384,8 +384,8 @@
       "area": "TLS",
       "item": "TLS1.3 resumed-session group reporting",
       "status": "OPEN",
-      "evidence": "Recorded finding (not a test): the client never constructs pre_shared_key/cookie (src/ssl/statem/extensions_clnt.rs:29-31; src/ssl/ssl_sess.rs:92-94), so no in-crate TLS1.3 resumed handshake exists to exercise. The handshake also never copies the negotiated group into session.kex_group (src/ssl/t1_lib.rs:1285-1288); only a caller-installed/deserialised session populates it, so a server-side resumed connection would report the current group, not the initial one. man 3 SSL_get_negotiated_group: TLS1.3 PSK-only resumption reports the previous connection's group; resumed TLS <=1.2 reports the initial handshake group.",
-      "next": "implement the client PSK offer, store the initial group in session.kex_group, then test SSL_get_negotiated_group / SSL_get0_group_name across resumption"
+      "evidence": "Recorded finding (not a test): the client never constructs pre_shared_key/cookie (src/ssl/statem/extensions_clnt.rs:29-31; src/ssl/ssl_sess.rs:92-94), so no in-crate TLS1.3 resumed handshake exists to exercise. Part 1 landed: the handshake records the negotiated group at completion via record_session_kex_group (called from statem_clnt.rs and statem_srvr.rs), so a session this crate created reports the initial-handshake group. Only the client PSK/ticket offer remains. man 3 SSL_get_negotiated_group: TLS1.3 PSK-only resumption reports the previous connection's group; resumed TLS <=1.2 reports the initial handshake group.",
+      "next": "implement the client PSK/ticket offer, then test SSL_get_negotiated_group / SSL_get0_group_name across resumption"
     },
     {
       "id": "TLS13-HRR",
@@ -1226,7 +1226,7 @@
       "area": "RELEASE",
       "item": "Establish a coherent reproducible candidate at the current development version",
       "status": "DONE",
-      "evidence": "Candidate-identity/document scope: the build-relevant candidate is frozen at 6ec302378 (full 6ec302378594cbe44c01c9986ca9df528a5a93b7), evidence tip 6bdcc96f3, with 0 commits touching src/ Cargo.toml Cargo.lock build.rs in a86024f45..HEAD and src_fingerprint 68897a0d. docs/CANDIDATE-2026-12-08.md records the ordered re-observation; docs/STATUS-2026-12-08.md records the candidate status. Scope limit: no build, link or cross-environment reproduction ran, so build reproducibility is NOT_RUN, not established by this row (PROMO-01/PROMO-04 and the seal).",
+      "evidence": "Candidate-identity/document scope: the build-relevant candidate is frozen at 6ec302378 (full 6ec302378594cbe44c01c9986ca9df528a5a93b7) at evidence tip 09366ef27 (last freshness measurement 4cba1f2e4), with 0 commits touching src/ Cargo.toml Cargo.lock build.rs in a86024f45..HEAD and src_fingerprint 68897a0d. docs/CANDIDATE-2026-12-08.md records the ordered re-observation; docs/STATUS-2026-12-08.md records the candidate status. P8 (09366ef27) changed performance evidence and invalidated 12 a11/SCAN.json and 6 a16/INVENTORY.json references; those populations are not current until refreshed. Scope limit: no build, link or cross-environment reproduction ran, so build reproducibility is NOT_RUN, not established by this row (PROMO-01/PROMO-04 and the seal).",
       "next": "None for candidate identity/coherence. Build reproducibility remains NOT_RUN and is owned by PROMO-01/PROMO-04 and the seal. See REL-06."
     },
     {
@@ -1234,7 +1234,7 @@
       "area": "RELEASE",
       "item": "Regenerate authoritative public status documents from that candidate",
       "status": "DONE",
-      "evidence": "docs/STATUS-2026-12-08.md is candidate-bound to 6ec302378 at evidence tip 6bdcc96f3, links docs/CANDIDATE-2026-12-08.md and the chain receipts, states the CURRENT=14 / DRIFTED=13 / OBSERVED_ON_OTHER_LINEAGE=30 / NO_OBSERVATION=1176 / INCONSISTENT=22 counts, the measured memory results and the 409 named tests, and carries an explicit NOT_RUN list (library suite, courts, CT execution, performance, split build/link). README.md points to it for version/publication status. No measured claim was rewritten.",
+      "evidence": "docs/STATUS-2026-12-08.md is candidate-bound to 6ec302378 at evidence tip 09366ef27, links docs/CANDIDATE-2026-12-08.md and the chain receipts, states the last measured CURRENT=15 / DRIFTED=13 / OBSERVED_ON_OTHER_LINEAGE=28 / NO_OBSERVATION=1176 / INCONSISTENT=23 counts measured at 4cba1f2e4 (stale after P8 until the A16/A11 refresh), the measured memory results and the 409 named tests, and carries an explicit NOT_RUN list (library suite, courts, CT execution, performance, split build/link). README.md points to it for version/publication status. No measured claim was rewritten.",
       "next": "None. Refresh the status document at the next candidate or evidence tip; do not restate measurements as current after they move. See REL-07."
     },
     {

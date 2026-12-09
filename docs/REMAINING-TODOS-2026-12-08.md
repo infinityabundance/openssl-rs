@@ -7,12 +7,13 @@ from `docs/TODO-LEDGER.json` / `docs/TODO-LEDGER.md`, `docs/TASKS-2026-12-08-MEM
 those rows. Where a cited text is stale, the contradiction is recorded in §C and
 the row keeps the ledger's status.
 
-- **Repository:** branch `staging`, HEAD `090686c35` (`forensics: final 805-test
-  consolidated verification`).
+- **Repository:** branch `staging`, HEAD `09366ef27` (`perf: declare
+  ECDSA_SIG_free in the timed workload`).
 - **Frozen candidate:** `6ec302378`; `src_fingerprint`
   `68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f`.
-- **Evidence tip named by the status docs:** `4cba1f2e4` (5 commits behind HEAD;
-  the last four are evidence/forensics-only). See §C.3.
+- **Status-doc measurement identity:** `4cba1f2e4` (8 commits behind HEAD; the
+  intervening commits are docs/forensics/performance-evidence-only, and P8
+  invalidated the A16/A11 reference sets). See §C.3.
 - **Method:** `wc -c` + targeted reads and `grep`; JSON parsed with `python3`;
   no build, no test, no court, no Docker, no `--freshness`. Nothing committed or
   pushed.
@@ -160,35 +161,41 @@ governance).
 
 ## F. Contradictions found
 
+Resolution (P6 docs alignment, `forensics/DOCS-ALIGNMENT-P1-P8-2026-12-08.md`):
+items 1–3 and 5–6 are corrected in the documents they name; item 4 is a
+reporting shorthand, item 7 remains an open wording note, and items 8–9 are
+supplementary notes. No ledger status was moved by this alignment beyond the
+already-recorded `ENV-01` DONE→PARTIAL correction.
+
 1. **`ENV-01`: DONE vs its own evidence.** The row is DONE while its evidence
    says "Installation itself was NOT performed and is not claimed" and its next
    action is to run `install.sh`. `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §11
-   marks it OPEN, and the host still has `cargo`/`rustc` symlinked to `rustup`
-   with no `rustup.real`. Corrected to PARTIAL in §B; this is the only status
-   change.
+   marked it OPEN, and the host still has `cargo`/`rustc` symlinked to `rustup`
+   with no `rustup.real`. Corrected to PARTIAL in §B and in TASKS §11; this is
+   the only status change.
 2. **Task doc vs ledger statuses.** `TASKS-2026-12-08-MEMORY-RELEASE.md` still
    lists `REL-01` OPEN (ledger: BLOCKED) and `REL-06`, `REL-07` OPEN (ledger:
-   DONE for identity/document scope). The task doc is stale relative to the
-   ledger, not the reverse.
-3. **Identity headers disagree.** `TASKS` names source identity `46597aa33`;
-   the ledger `integration_head` and `STATUS` name `4cba1f2e4`; git HEAD is
-   `090686c35`; `HANDOFF` names `e1c2c7228`. The declared tip is five commits
-   behind HEAD (four evidence/forensics-only commits after the docs commit that
-   wrote the status). No status row is affected.
+   DONE for identity/document scope). The task doc was stale relative to the
+   ledger, not the reverse. Corrected in TASKS §7.
+3. **Identity headers disagree.** At the time of this plan, `TASKS` named source
+   identity `46597aa33`; the ledger `integration_head` and `STATUS` named
+   `4cba1f2e4`; git HEAD was `090686c35`; `HANDOFF` named `e1c2c7228`. The P6
+   alignment binds all five to HEAD `09366ef27` and candidate `6ec302378`. No
+   status row is affected.
 4. **Count shorthand.** "DONE 107 / OPEN 34 / PARTIAL 4 / BLOCKED 9" sums to
    154; the 161 total also needs CLOSED 4 and NOT_RUN 3. The ledger's own summary
    line names all six, so this is a reporting shorthand, not a ledger defect.
-5. **`TLS13-RESUMPTION-GROUP` next action is stale.** The ledger says to "store
+5. **`TLS13-RESUMPTION-GROUP` next action is stale.** The ledger said to "store
    the initial group in `session.kex_group`", but `docs/OPEN-TRIAGE-2026-12-05.md`
-   records `record_session_kex_group` already wired at
-   `src/ssl/statem/statem_clnt.rs:2278,2312` and
-   `src/ssl/statem/statem_srvr.rs:5562,5786`; only the client PSK offer remains.
-   Status OPEN is still correct; the next-action text overstates the gap.
+   records `record_session_kex_group` already wired in `src/ssl/statem/statem_clnt.rs`
+   and `src/ssl/statem/statem_srvr.rs`; only the client PSK offer remains.
+   Status OPEN is still correct; the next-action text overstated the gap.
+   Corrected in the ledger by P6.
 6. **`REL-06`/`REL-07` evidence text is older than the document it points at.**
-   Both rows cite evidence tip `6bdcc96f3` and counts `CURRENT=14 … INCONSISTENT=22`;
-   `STATUS-2026-12-08.md` at `4cba1f2e4` now says `CURRENT=15 … INCONSISTENT=23`.
-   The DONE scope (identity/document) still holds; the evidence text needs the
-   P6 refresh.
+   Both rows cited evidence tip `6bdcc96f3` and counts `CURRENT=14 … INCONSISTENT=22`;
+   `STATUS-2026-12-08.md` measured at `4cba1f2e4` reads `CURRENT=15 … INCONSISTENT=23`.
+   The DONE scope (identity/document) still holds; the evidence text was refreshed
+   by P6, with the post-P8 staleness recorded.
 7. **`PROMO-05` mixes two metrics.** "`inconsistent-at-base=5`; 23 stale
    artefacts" and `STATUS`'s "23 INCONSISTENT" are different measurements that
    share a number; neither is wrong, but the row should say which metric it

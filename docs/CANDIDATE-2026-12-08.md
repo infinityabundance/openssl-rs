@@ -1,15 +1,16 @@
 # CANDIDATE — 2026-12-08 — memory/release re-observation
 
 Status document for the ordered evidence re-observation recorded on `staging` at
-evidence tip `4cba1f2e4`. It states only what was measured in this session's
+evidence tip `09366ef27`. It states only what was measured in this session's
 receipts; it is **not** a promotion, qualification or `SAFE_COMPATIBLE` claim.
 
 ## 1. Identity
 
 | quantity | value |
 |---|---|
-| branch / evidence tip (HEAD) | `staging` @ `4cba1f2e4` (`4cba1f2e4c1293335da3ae928e156abf61b15a16`, "evidence: refresh A11 with a data-only pin") |
+| branch / evidence tip (HEAD) | `staging` @ `09366ef27` (`09366ef276b928484d0af261a2bf9bb347c0b852`, "perf: declare ECDSA_SIG_free in the timed workload") |
 | build-relevant commit `S` | `6ec302378` (`6ec302378594cbe44c01c9986ca9df528a5a93b7`, "evidence: replace A16 unbounded blob cache with bounded facts") |
+| last freshness measurement | `4cba1f2e4`; P8 (`09366ef27`) invalidated 12 A11 `SCAN` and 6 A16 `INVENTORY` references, so §2.1 counts are **not current at HEAD** |
 | candidate rule | `candidate(X)` = newest build-relevant commit at or before `X`; later evidence-only commits do not move it (`93d42fc5e`) |
 | last `src/`-tree commit | `c9eac5264`; **0** commits touch `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD` (verified) |
 | `src_fingerprint` | `68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f` (from `docs/HANDOFF-2026-12-08.md`; not recomputed here, unchanged by the commit range above) |
@@ -26,7 +27,13 @@ All values are observed outputs cited in the receipts; no value is inferred.
 ### 2.1 Evidence currency (candidate `6ec302378`)
 
 Measured at HEAD `4cba1f2e4` in one `--freshness --list` run at a 4 GiB cap
-(`forensics/FINAL-BLOCKERS-2026-12-08.md` §A). The counts are **identical** to
+(`forensics/FINAL-BLOCKERS-2026-12-08.md` §A). These are the **last measured
+counts**, not a measurement at `09366ef27`: P8 (`09366ef27`) changed
+`forensics/performance/WORKLOADS.json`, `ARMS.json`, four PFP claim records and
+the M-A1 timing summary, invalidating 12 SHA-256 references in
+`evidence/a11/SCAN.json` and 6 in `evidence/a16/INVENTORY.json`
+(`forensics/PERF-WORKLOAD-DECLARATION-2026-12-08.md` §Residual), so the A16/A11
+populations are not current until refreshed. The counts are **identical** to
 the `52cba1ea5` run (`forensics/FINAL-GATES-2026-12-08.md` §B): the A16/A11
 data-only pin refreshes and the stable-tool manifest refreeze moved the evidence
 tip without changing any classification.
@@ -58,17 +65,19 @@ declares manifest `46073ce9…` while `recorded_at_commit=26c127262` holds
 
 ### 2.1a Docs-consistency gate (red)
 
-`docs_consistency.py` exits **1** at `4cba1f2e4`. One failing class
-(`instrument-controls-baseline`), **2 NEW findings**, both the A13 edge:
-`evidence/a13/ARTEFACT.json -> evidence/etp-t12/RUN.json` (consumer-cascade) and
-`evidence/a13/ARTEFACT.json :: evidence/etp-t12/RUN.json` (digest/overshoot),
-declared `e199607d…` vs actual `5a0312c8…`. The four `etp6/MANIFEST`→tool
-overshoots seen at `52cba1ea5` are gone after the stable-tool refreeze
-(`ce49eab34`). Nothing was baselined. A13 stays generated and needs the recorded
-DSO rebuilt; exact steps in `STATUS-2026-12-08.md` §3.1. Editing these five
-docs re-dirties their `etp6/MANIFEST` pins; the measured post-edit run reports
-7 new findings (the A13 pair plus the five `MANIFEST -> docs/…` entries), which
-`freeze_all.py --refreeze` run last removes. Full table:
+`docs_consistency.py` exits **1** at `4cba1f2e4` (the last measured run). One
+failing class (`instrument-controls-baseline`), **2 NEW findings**, both the A13
+edge: `evidence/a13/ARTEFACT.json -> evidence/etp-t12/RUN.json`
+(consumer-cascade) and `evidence/a13/ARTEFACT.json :: evidence/etp-t12/RUN.json`
+(digest/overshoot), declared `e199607d…` vs actual `5a0312c8…`. The four
+`etp6/MANIFEST`→tool overshoots seen at `52cba1ea5` are gone after the stable-tool
+refreeze (`ce49eab34`). Nothing was baselined. A13 stays generated and needs the
+recorded DSO rebuilt; exact steps in `STATUS-2026-12-08.md` §3.1. Editing the
+aligned documents (`STATUS`, `CANDIDATE`, `CHECKPOINT`, `TASKS`, `HANDOFF`,
+`TODO-LEDGER.{json,md}`) re-dirties their `etp6/MANIFEST` pins; the earlier
+five-document edit measured 7 new findings, and this alignment's count is
+**NOT_RUN**. The required order is **`--refreeze` → `etp-t9`/`etp-t12` → A16 →
+A11 → gate**, after the A13 build edge. Full table:
 `forensics/FINAL-BLOCKERS-2026-12-08.md` §B.
 
 ### 2.2 Population and re-emission results
@@ -124,8 +133,9 @@ INCONSISTENT=22`; 1255 scanned) and on the Merkle root.
 
 ## 3. What was NOT re-measured
 
-These are `NOT_RUN` for this candidate/evidence tip and must not be read as
-passing:
+These are `NOT_RUN` for this candidate/evidence tip (`09366ef27`) and must not be
+read as passing; the measurements cited above were taken at `4cba1f2e4`, before
+P8 invalidated the A16/A11 reference sets:
 
 - **Rust library test suite** — no `cargo test --lib` ran; the last recorded floor
   is 2823 passed / 0 failed / 56 ignored (`docs/TODO-LEDGER.md`), not re-observed.

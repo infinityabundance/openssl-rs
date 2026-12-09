@@ -7,16 +7,17 @@ to `docs/TODO-LEDGER.json` and `docs/TODO-LEDGER.md`. It adds no evidence and
 moves no status by itself: every status is read from a receipt, a committed
 result, or an observed defect.
 
-- **Source identity:** branch `staging`, HEAD `46597aa33` (tool-only past the
-  ordered re-observation tip `eaf057dbe`). The ledger's `integration_head` is
-  `46597aa33`; the last build-relevant commit is `6ec302378` (A16
+- **Source identity:** branch `staging`, HEAD `09366ef27` (the P8 performance
+  evidence commit; the P1–P8 docs batches follow the ordered re-observation tip
+  `eaf057dbe`). The last build-relevant commit is `6ec302378` (A16
   `evidence/a16/build_evidence.py`; `BUILD_RELEVANT_PATHS` includes
-  `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`. The `src`
+  `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`; no commit in
+  `4cba1f2e4..09366ef27` touches a `BUILD_RELEVANT_PATHS` entry. The `src`
   fingerprint is `68897a0d…` and is unchanged since `a86024f45` (0 commits touch
   `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD`). Earlier rows that
-  cite `b198cbdf3`/`c9eac5264`, or `HEAD 2cd99cbca`, are history; §6.4 is the
-  mid-chain `CURRENT` move and §6.5 records the final re-observed set. See
-  `docs/CANDIDATE-2026-12-08.md`.
+  cite `b198cbdf3`/`c9eac5264`, `4cba1f2e4`, or `HEAD 2cd99cbca`, are historical
+  observation identities; §6.4 is the mid-chain `CURRENT` move and §6.5 records
+  the final re-observed set. See `docs/CANDIDATE-2026-12-08.md`.
 - **Scope note:** no Rust build, court, Docker step or `--freshness` run was
   performed to produce this list. It is derived from source inspection and the
   committed receipts named below.
@@ -226,13 +227,13 @@ false positive was fixed and the five recovered-lineage records were classified
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 26 | `REL-01` | Bring the constant-time gate into the identity model. | OPEN | `docs/HANDOFF-2026-12-08.md` §3: 0.0.65 CT is `NOT_RECONSTRUCTIBLE_AT_HEAD`; `CT-MATRIX.md` is prose with no `observed_at`. | none (audit); build for re-run |
+| 26 | `REL-01` | Bring the constant-time gate into the identity model. | BLOCKED | `docs/HANDOFF-2026-12-08.md` §3: 0.0.65 CT is `NOT_RECONSTRUCTIBLE_AT_HEAD`; `CT-MATRIX.md` is prose with no `observed_at`. Ledger status is BLOCKED (build/court prerequisite). | build/court venue |
 | 27 | `REL-02` | The 1,000-family corpus. | PARTIAL | `CI-STRATUM-PHASE24` OPEN: seal at 223/226, `DOWNSTREAM-1000-SEAL` fails. | build venue |
 | 28 | `REL-03` | curl and OpenSSH courts. | PARTIAL | Courts/inventories exist (`forensics/downstream/curl-hybrid/`, `evidence/safe-compatible/openssh/`); exact HEAD claim status is `docs/CHECKPOINT.json` `next_task` (`CLAIM-APPLICABILITY-AUDIT-REMAINDER`). | build venue for re-run |
 | 29 | `REL-04` | Split ABI surface and single-ownership witnesses. | PARTIAL | ABI-surface fingerprint re-emitted and current (`ABI-FINGERPRINT-REEMIT`): `--check` PASS, `--negative-control` fired, `abi_signature_manifest.py --check` agree=372 / disagree=0 / unresolved=0; the record is `CURRENT` at `850a200bc` but vacuous (1 record with `file_digests`). Retained split CT record `147b7b72…` / `2029c25a…` (`evidence/release-split/CT-MATRIX.md`). **NOT done / build-venue dependent:** the single-ownership witness audit and split-DSO build + L4/L7 witness evidence are `NOT_RUN`; the fingerprint attests the source surface, not the built pair. | build venue |
 | 25 | `REL-05` | Resolve outstanding identity-pin and evidence-overlay semantics. | DONE | Ordered re-observation executed at candidate `6ec302378` through B8→A19→A20/A21→A16→A11 (`CHAIN-FINAL-B8-A19`, `CHAIN-FINAL-A20-A21`, `CHAIN-FINAL-A16`, `CHAIN-FINAL-A11-FRESHNESS`) plus `ABI-FINGERPRINT-REEMIT`; overlay identity and digest-bound closure recorded per pass (§6.5); final `CURRENT=12` / `DRIFTED=13`; `pin_resolvability.py --strict` `resolved=10 missing=0 drift=0` at each S. **Open sub-decision named:** literal Option D (`generated_at` beside the observed identity) is **not** adopted (2 evidence files carry the field); the generic rebase remains the separate `EVIDENCE-REBASE-DECISION` row, unchanged. | none |
-| 30 | `REL-06` | Establish a coherent reproducible candidate at the current development version. | OPEN | `EVIDENCE-DETERMINISM` blocked by the absent external FRF venue (`CI-PROMOTE`). | FRF venue |
-| 31 | `REL-07` | Regenerate authoritative public status documents from that candidate. | OPEN | Depends on `REL-06`; status docs are stale relative to `staging`. | FRF venue |
+| 30 | `REL-06` | Establish a coherent reproducible candidate at the current development version. | DONE | Identity/document scope: the build-relevant candidate is frozen at `6ec302378` and the status docs are bound at evidence tip `09366ef27` (last freshness measurement `4cba1f2e4`). P8 (`09366ef27`) invalidated 12 `a11/SCAN.json` and 6 `a16/INVENTORY.json` references; those populations must be refreshed. Build reproducibility is **NOT_RUN**, not established by this row (`PROMO-01`/`PROMO-04` and the seal). | build venue (deferred) |
+| 31 | `REL-07` | Regenerate authoritative public status documents from that candidate. | DONE | `docs/STATUS-2026-12-08.md` and `docs/CANDIDATE-2026-12-08.md` are candidate-bound to `6ec302378` at evidence tip `09366ef27`, link the chain receipts, state the last measured counts (`CURRENT=15` / `DRIFTED=13` / `OBSERVED_ON_OTHER_LINEAGE=28` / `NO_OBSERVATION=1176` / `INCONSISTENT=23` at `4cba1f2e4`, stale after P8 until refreshed), the measured memory results and named tests, and carry an explicit `NOT_RUN` list. Refresh at the next tip; do not restate measurements as current after they move. | none |
 
 ## 8. PROMOTION / PRODUCT — ship it
 
@@ -267,7 +268,7 @@ false positive was fixed and the five recovered-lineage records were classified
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 19 | `ENV-01` | Add the memguard installer to the environment setup wherever sessions run. | OPEN | On this host `~/.cargo/bin/cargo` and `rustc` are symlinks to `rustup` and `~/.cargo/bin/rustup.real` is absent; `forensics/tools/memguard/install.sh` exists but was not applied. Per `AGENTS.md` §26 the wrapper fails closed. | none |
+| 19 | `ENV-01` | Add the memguard installer to the environment setup wherever sessions run. | PARTIAL | Documentation scope: `forensics/tools/memguard/install.sh` must be run in every environment where sessions execute; fail-closed was verified through the repository wrapper (`MEMGUARD_FLOOR=999999` → exit 97). On this host `~/.cargo/bin/cargo` and `rustc` are still symlinks to `rustup` and `~/.cargo/bin/rustup.real` is absent; **installation was not performed**, so the requirement is documented, not applied. | host environment action |
 
 ---
 
