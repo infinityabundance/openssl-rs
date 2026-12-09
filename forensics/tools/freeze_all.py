@@ -503,18 +503,21 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A16", "A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4",
                   "A22", "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except evidence/a11/",
-        # Re-emitted deterministically at 15d176173 through the enforcing
-        # snapshot driver with a disk-backed snapshot base, after the A16
-        # re-emission commit advanced HEAD, so the population path set is read
-        # from that commit's tree (1288 members) and every digest is recomputed
-        # in the snapshot (1288/1288 against S's blobs and the installed
-        # working tree).  The member set is unchanged (0 added, 0 removed,
-        # 0 digest-changed), so only the identity fields move.  The producer
-        # takes the identity as --source-commit/--freeze-population and the
-        # record's sourceIdentity.baseCommit carries the full SHA -- see
-        # forensics/A11-REEMISSION-MEMORY-2026-12-08.md.
-        observed_at="15d176173e85ac05b4fbf28a7814f24566e72931",
-        declared_pin="15d176173e85ac05b4fbf28a7814f24566e72931",
+        # Re-emitted deterministically at 1550dedf5 through the enforcing
+        # snapshot driver with a disk-backed /var/tmp snapshot base, after the
+        # A16 re-emission commit advanced HEAD, so the population path set is
+        # read from that commit's tree (1288 members) and every digest is
+        # recomputed in the snapshot (1288/1288 against S's blobs and the
+        # installed working tree).  The member set is unchanged (0 added, 0
+        # removed); the 16 digest-changed members are exactly the A-chain
+        # records re-emitted since 15d176173 (A16 x3, A19 x4, A20 x2, A21 x3,
+        # B8 x3, abi-surface x1), so only the identity fields and those member
+        # digests change.  The producer takes the identity as
+        # --source-commit/--freeze-population and the record's
+        # sourceIdentity.baseCommit carries the full SHA -- see
+        # forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md.
+        observed_at="1550dedf589cf846d367443eb534c504f769ffaf",
+        declared_pin="1550dedf589cf846d367443eb534c504f769ffaf",
     ),
     _g(
         "CBOM",
