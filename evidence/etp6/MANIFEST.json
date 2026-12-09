@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T13:30:30-05:00",
+  "generated_utc": "2026-12-09T14:31:53-05:00",
   "candidate": {
-    "commit": "865ddaf421a19c2b210edfe6a50dac1724c65461",
+    "commit": "33172d66bfe4340592a38b92ba73ddd742f00278",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "31b72f8fd6d1fb3588b146f38b37654d34bc80e5",
+    "tree": "6aac03efe9dcac32bdd5796b4d5097dd6493154e",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29154,
+    "tracked_file_count_at_commit": 29163,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 865ddaf421a19c2b210edfe6a50dac1724c65461 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 33172d66bfe4340592a38b92ba73ddd742f00278 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2160,
+  "input_count": 2155,
   "inputs": [
     {
       "path": ".git",
@@ -129,14 +129,14 @@
     {
       "path": "Cargo.toml",
       "role": "source",
-      "bytes": 12805,
-      "sha256": "39a435372a23e754b5001ea2a6393ededb79c2d93c83b84f46a80a3bf9ecf03a"
+      "bytes": 13624,
+      "sha256": "bfbe6cc57d77aeccc20edc49170b86b42210676f53321210a4944e46fa5bb68b"
     },
     {
       "path": "README.md",
       "role": "doc",
-      "bytes": 51466,
-      "sha256": "a124bccbd482367f65adfbe542964f402a3a71c21e26ddbd45ae59ff23420cae"
+      "bytes": 57695,
+      "sha256": "4f6efeb0b0384cbd35d5809642fecda7418bfcc7578054cd70a355017728c632"
     },
     {
       "path": "TOOLCHAIN.json",
@@ -1663,6 +1663,12 @@
       "sha256": "d9c613060431b8273e51cb286bee545d8d622ad2f33ec1b0f4028a24db7c9715"
     },
     {
+      "path": "docs/BRANCH-CLEANUP-2026-12-09.md",
+      "role": "doc",
+      "bytes": 4019,
+      "sha256": "87146d16de88c6eb3e56c6f292601d14357ca73912b20bd3166e9a334d1ce749"
+    },
+    {
       "path": "docs/CAMPAIGN-A/00-STATE-SNAPSHOT.md",
       "role": "doc",
       "bytes": 22229,
@@ -2241,14 +2247,14 @@
     {
       "path": "docs/CANDIDATE-2026-12-08.md",
       "role": "doc",
-      "bytes": 11834,
-      "sha256": "763839d304dea37995d1b71f0ab637917a13fffe139f43e09b036aa01256f608"
+      "bytes": 12199,
+      "sha256": "b77af864b6c22ffb87622b612fbedb382263ae5e15b3a320e8c671c1d74ba8d3"
     },
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 154542,
-      "sha256": "6baecf58eeed80b19eab05546c90ab93b36683d9a0fabef347d5133dc20fc518"
+      "bytes": 154612,
+      "sha256": "0d6e94f3096b092e5d04d0cf6119deb77de1d89c5f54edcc805db6fc5c5cec72"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2499,8 +2505,8 @@
     {
       "path": "docs/HANDOFF-2026-12-08.md",
       "role": "doc",
-      "bytes": 16252,
-      "sha256": "ad6b47dbbd8f62afad658940f07aca8a045d235b4189a491d950877050b73bce"
+      "bytes": 16616,
+      "sha256": "d97a05fdce74a2bc3ec30e49800b472664fc3772ea7ffc48530343b0d93971bd"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
@@ -2523,8 +2529,8 @@
     {
       "path": "docs/HANDOFF.md",
       "role": "doc",
-      "bytes": 8640,
-      "sha256": "1a1a3c563f2a297976e601dc10da56c8065b93fd7a64dbbcdbe4bffbf83647b2"
+      "bytes": 9036,
+      "sha256": "4eb65db200488fe168ee86526aa99c2a22583c56c97f83904bfacc1b9cf7e34a"
     },
     {
       "path": "docs/HAZARD-REGISTER.md",
@@ -2643,8 +2649,8 @@
     {
       "path": "docs/PERFORMANCE-FRONTIER-TODO.md",
       "role": "doc",
-      "bytes": 227708,
-      "sha256": "99c45158af9fec416cb78572821b445f679a9df27971c6bec98379ba861616e1"
+      "bytes": 228761,
+      "sha256": "73d07c9d0b0fc915ef4279742eb23a35c71e9ea3774afe5d86f25b964b3ff4ab"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER.md",
@@ -3105,8 +3111,8 @@
     {
       "path": "docs/RELEASE-0.0.65-CANDIDATE.md",
       "role": "doc",
-      "bytes": 10133,
-      "sha256": "be51a9d32ec081155a3b43dce84a2d5359276832fcb7801b73cc1c7e0774d2c6"
+      "bytes": 10836,
+      "sha256": "77b93fc3fa546accc748d95c093a73a5926d5ec76af4c7f13fe4f683b33e0450"
     },
     {
       "path": "docs/RELEASE_GATES.md",
@@ -3117,8 +3123,8 @@
     {
       "path": "docs/REMAINING-TODOS-2026-12-08.md",
       "role": "doc",
-      "bytes": 25918,
-      "sha256": "733e4b7df153339450b6a22b0dee793305b07ed4c9b0fdb5e2bcc60bead2994b"
+      "bytes": 27292,
+      "sha256": "988fa539e4dca2addf3b80435329e67911e4a68362b867aa32e7798528b35f8f"
     },
     {
       "path": "docs/REPRODUCE-0.0.59.md",
@@ -3201,8 +3207,8 @@
     {
       "path": "docs/STATUS-2026-12-08.md",
       "role": "doc",
-      "bytes": 21153,
-      "sha256": "d5dad16ff49d7ea0b645cda4a79da6d8d159eb2134cd1e24ad0ab832583e457c"
+      "bytes": 21877,
+      "sha256": "d49cdb694095db5a1aaa831113d59654bf74cff23a99fda4fd40d0a1f43c6fec"
     },
     {
       "path": "docs/SUPPRESSION-GOVERNANCE.md",
@@ -3213,20 +3219,20 @@
     {
       "path": "docs/TASKS-2026-12-08-MEMORY-RELEASE.md",
       "role": "doc",
-      "bytes": 35624,
-      "sha256": "45a6412e929d742f8b03734527d21d7b84756f8a7112b562d5f67c92a89a011d"
+      "bytes": 35837,
+      "sha256": "d0089a70a4391166a340f731e10ff01941a1ac34dda8ea11e5e160c57467bcc3"
     },
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 243270,
-      "sha256": "6d2eaabe42f95700c94b16260502b59902dc6e76561575fd1dd57c64cb776328"
+      "bytes": 250715,
+      "sha256": "866a7ffe602473dab9cbd4c62f727517ca999613613e7929e8006257abd3ef83"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 171605,
-      "sha256": "2e14465dbd85ae8c2bd0fb3b6f1d8620ec3e0738b2eb4a4bb5eb3e5337f29998"
+      "bytes": 174144,
+      "sha256": "696ec3087f5fc777fe66c5cd2308dccaabb5aae2cf7fc2bc5e773f7e5c0b0d39"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4371,8 +4377,8 @@
     {
       "path": "forensics/tools/evidence_currency.py",
       "role": "tool",
-      "bytes": 93783,
-      "sha256": "b0020707d525158ceb6097b6408999b044e7d32e142a85c3cd0ed652b46533b0"
+      "bytes": 98545,
+      "sha256": "d659b7bbcd1186b2ed97b1096a3d7a544f923815191529680056d6369aa017a6"
     },
     {
       "path": "forensics/tools/evidence_determinism.py",
@@ -6027,8 +6033,8 @@
     {
       "path": "forensics/tools/release_gate.py",
       "role": "tool",
-      "bytes": 106988,
-      "sha256": "5a97476ffd45a8ca660c7fe061afe64dbe4dcfd01e62b6deb11a9fb8fffede8b"
+      "bytes": 111769,
+      "sha256": "f23940f44ca66f526554565d9e0a5913e71e6d2d50a13fa7b5dac4b3d2e62a4a"
     },
     {
       "path": "forensics/tools/release_state.py",
@@ -6477,8 +6483,8 @@
     {
       "path": "forensics/tools/tests/test_evidence_currency.py",
       "role": "tool",
-      "bytes": 32518,
-      "sha256": "5dfb2d514e0929d984e4378ff5428aef3524a9d94793588a71a22eb236677458"
+      "bytes": 37606,
+      "sha256": "cb6c1b4a7196db3a99374e17bf56309428f42384c7ee90a33d80475434e931be"
     },
     {
       "path": "forensics/tools/tests/test_evidence_determinism.py",
@@ -6837,8 +6843,8 @@
     {
       "path": "forensics/tools/tests/test_release_gate.py",
       "role": "tool",
-      "bytes": 25503,
-      "sha256": "64b60bcb1bbac62a45736d8890eb06962ab6120caf3e50f35d3296f49a5283af"
+      "bytes": 29576,
+      "sha256": "afbc742f32a980a3aa2de81d3e168bef1b613226a3ed2e77793dbb661aeb8702"
     },
     {
       "path": "forensics/tools/tests/test_release_state.py",
@@ -8005,22 +8011,10 @@
       "sha256": "13048a8a04701282194d79805d03c21d8e75e909d5bfe23c6beb0df4858f4e14"
     },
     {
-      "path": "src/asn1_flags.rs\"",
-      "role": "source",
-      "bytes": 2,
-      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-    },
-    {
       "path": "src/asn1_leaf.rs",
       "role": "source",
       "bytes": 7383,
       "sha256": "531c7986763f4feee1161bfc0329ad83aa037f32d78ea0534dc1973db08f45e2"
-    },
-    {
-      "path": "src/asn1_leaf.rs\"",
-      "role": "source",
-      "bytes": 2,
-      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
     },
     {
       "path": "src/async/arch/async_posix.rs",
@@ -8579,12 +8573,6 @@
       "role": "source",
       "bytes": 245173,
       "sha256": "b53965cac2efcaaa36d676568ce51996a3bca99e870bbaf08790fce3b2be7c14"
-    },
-    {
-      "path": "src/crypto_abi.rs\"",
-      "role": "source",
-      "bytes": 2,
-      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
     },
     {
       "path": "src/ct/ct_b64.rs",
@@ -9385,22 +9373,10 @@
       "sha256": "e1384cac8beff2be124f38012630edf6e0790e964c03d7f5f1f67c05ae5c52c8"
     },
     {
-      "path": "src/err_reasons.rs\"",
-      "role": "source",
-      "bytes": 2,
-      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
-    },
-    {
       "path": "src/err_shim.rs",
       "role": "source",
       "bytes": 3207,
       "sha256": "9a31acc42895d06079839387eecf60e54e7aec71b28a5e6663a19a7be024cf1d"
-    },
-    {
-      "path": "src/err_shim.rs\"",
-      "role": "source",
-      "bytes": 2,
-      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
     },
     {
       "path": "src/ess/ess_asn1.rs",
@@ -9839,12 +9815,6 @@
       "role": "source",
       "bytes": 84532,
       "sha256": "dfbae358c57deacb9d0b7a0d7c3be63d520748239f874e2dc9bb8136a9626585"
-    },
-    {
-      "path": "src/evp_leaf.rs\"",
-      "role": "source",
-      "bytes": 2,
-      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
     },
     {
       "path": "src/ffc/backend.rs",
@@ -13112,8 +13082,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4602,
-    "tracked_textual_occurrences": 357489,
+    "tracked_files_referencing_court_tmp": 4603,
+    "tracked_textual_occurrences": 357491,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
