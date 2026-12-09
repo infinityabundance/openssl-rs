@@ -380,10 +380,10 @@ GENERATORS: tuple[Generator, ...] = (
         None,
         requires=("A5", "A15", "A17", "A19"),
         note="policy decision over the A5/A15/A17/A19 records; no --check mode",
-        # Re-emitted deterministically at eae053dc0 after A19; the declared
+        # Re-emitted deterministically at a45da79c5 after A19; the declared
         # identity is the full SHA the record itself carries (candidate.commit).
-        observed_at="eae053dc026401cb2e1a33b8d6056eb706a60a0c",
-        declared_pin="eae053dc026401cb2e1a33b8d6056eb706a60a0c",
+        observed_at="a45da79c57204b073b5a16902922e29ef0311b10",
+        declared_pin="a45da79c57204b073b5a16902922e29ef0311b10",
     ),
     _g(
         "A21",

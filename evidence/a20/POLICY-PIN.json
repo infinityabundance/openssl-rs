@@ -1,6 +1,6 @@
 {
   "candidate": {
-    "commit": "eae053dc026401cb2e1a33b8d6056eb706a60a0c",
+    "commit": "a45da79c57204b073b5a16902922e29ef0311b10",
     "producedBy": "P-CAMPAIGN"
   },
   "note": "the pin records the policy's digest and the party that pinned it; it is recorded separately from the policy so that amending the policy is detectable. It lives in the candidate tree, so a writer who can amend both is not detected without an external root (A12).",

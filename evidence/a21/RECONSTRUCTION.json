@@ -12,7 +12,7 @@
     "unknown": 0,
     "unmet": 5
   },
-  "decisionDigest": "7618d18925df77684eee9c5a81fc16d1650733601d8702797b66a4e0dcb09d42",
+  "decisionDigest": "2b8b50464baf5ba127f7144321bbd145f5d5e469ec799157703c11f7989a7052",
   "equal": true,
   "obligations": [
     {
@@ -83,7 +83,7 @@
       "id": "A19.retraction-propagated",
       "matches": true,
       "recomputedState": "MET",
-      "sourceDigest": "9f3b99e1271a7f03e6d05c313c0904752ce791d2d931e890248c1f597f12d1ff",
+      "sourceDigest": "a8cf43f347f61f55ed861c2bed46d7533911d683406925b450d90008f5071d00",
       "sourcePath": "evidence/a19/PROPAGATION.json",
       "summaryState": "MET"
     }
@@ -113,7 +113,7 @@
     },
     {
       "path": "evidence/a19/PROPAGATION.json",
-      "sha256": "9f3b99e1271a7f03e6d05c313c0904752ce791d2d931e890248c1f597f12d1ff"
+      "sha256": "a8cf43f347f61f55ed861c2bed46d7533911d683406925b450d90008f5071d00"
     },
     {
       "path": "evidence/a5/ADMISSION.json",
@@ -134,7 +134,7 @@
     "unknown": 0,
     "unmet": 5
   },
-  "summaryDigest": "d1fee2a2678fae0e36f05606e472dffb543ad746f3aeb7e8f0ca488b01d886ae",
+  "summaryDigest": "7596df893492793047d8a53d4840d4ef5070444bcff8d2f1c13e9d4bfed8b1fd",
   "unmet": [
     "A06.suppression-member-identities",
     "A12.independent-attestation",

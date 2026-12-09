@@ -6,7 +6,7 @@
     "unmet": 5
   },
   "decision": "DENY",
-  "decisionDigest": "7618d18925df77684eee9c5a81fc16d1650733601d8702797b66a4e0dcb09d42",
+  "decisionDigest": "2b8b50464baf5ba127f7144321bbd145f5d5e469ec799157703c11f7989a7052",
   "obligations": [
     {
       "id": "A05.populations-admitted",
@@ -52,7 +52,7 @@
     },
     {
       "id": "A19.retraction-propagated",
-      "sourceDigest": "9f3b99e1271a7f03e6d05c313c0904752ce791d2d931e890248c1f597f12d1ff",
+      "sourceDigest": "a8cf43f347f61f55ed861c2bed46d7533911d683406925b450d90008f5071d00",
       "sourcePath": "evidence/a19/PROPAGATION.json",
       "state": "MET"
     }
@@ -80,7 +80,7 @@
     },
     {
       "path": "evidence/a19/PROPAGATION.json",
-      "sha256": "9f3b99e1271a7f03e6d05c313c0904752ce791d2d931e890248c1f597f12d1ff"
+      "sha256": "a8cf43f347f61f55ed861c2bed46d7533911d683406925b450d90008f5071d00"
     },
     {
       "path": "evidence/a5/ADMISSION.json",
