@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T00:02:14-05:00",
+  "generated_utc": "2026-12-09T00:24:41-05:00",
   "candidate": {
-    "commit": "3adf95e6498870737f26604b71996f22d3b8005f",
+    "commit": "a28e704862ad3c7ed8f1bb747cdeeade990c7ee2",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "56134a03c555ce83eb5b0b95441a01d8eae05b3c",
+    "tree": "9539cfa25618e02d117c1e1f8eab29691347020d",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29132,
+    "tracked_file_count_at_commit": 29136,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 3adf95e6498870737f26604b71996f22d3b8005f -- <paths> (never a copy of the working tree)",
+    "method": "git archive a28e704862ad3c7ed8f1bb747cdeeade990c7ee2 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2235,14 +2235,14 @@
     {
       "path": "docs/CANDIDATE-2026-12-08.md",
       "role": "doc",
-      "bytes": 9622,
-      "sha256": "b9edbfb62ac8395ce33eaa4c2c5985c6f25cbb2dd1181ef3ba5bdc44fcf88a7a"
+      "bytes": 10943,
+      "sha256": "34493c440ab1331398ff31ab93f70836ff720f60b10a27ef9084a6f6466fd292"
     },
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 151678,
-      "sha256": "7d1623bc789aff015cd57a250fc4d2d4d09e90ce6a756990859b867abc106f86"
+      "bytes": 153385,
+      "sha256": "fe9e97584a0fbe5968c54e108d6e1db84ad3b0a162600e7d585b670c04d54898"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -3171,8 +3171,8 @@
     {
       "path": "docs/STATUS-2026-12-08.md",
       "role": "doc",
-      "bytes": 12995,
-      "sha256": "16fa7e77f44d52a5fe901ddcab770de0d83055fbea9aa76178ec0e47757a3800"
+      "bytes": 16540,
+      "sha256": "1e5ad8ea8c755abf4468040e7cb7beccbdfe25df453d7ee48977490e7f08b7de"
     },
     {
       "path": "docs/SUPPRESSION-GOVERNANCE.md",
@@ -3189,14 +3189,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 230651,
-      "sha256": "3f6f79042508b14d11a58389a39bffd8c0e1432f8cd6e32fcec856c1badbc47e"
+      "bytes": 233573,
+      "sha256": "503b942152f31b314b4afb3773aeeb6b19c8a58956906abc1abee39852eb21fc"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 168089,
-      "sha256": "a729522b18f2ac46be2967d4ae9b950638bd80a5afdccae42ac4ce731bc7cffe"
+      "bytes": 169831,
+      "sha256": "c5e61e8db08d4266989d1be154eae36e7a2b59dec4098c9865429f7688f39055"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
