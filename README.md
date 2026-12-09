@@ -112,9 +112,11 @@ The generated block above is retained as a measurement at candidate
   blockers block below is the count at **L5 or above**, not the L7 figure.
 - **Safety and release.** Mechanism/boundary discharges, `SAFE_COMPATIBLE`
   0/33 with one risk-accepted family, and `BOUNDARY`/`SEAL` `NOT_RUN` are
-  unchanged in the ledger. The generated Release row names `0.0.54`; the newest
-  published version is `0.0.64` and `0.0.65` is unpublished (publication is
-  pending; the registry credentials are present as of 2026-12-09).
+  unchanged in the ledger. The generated Release row names `0.0.54`, which was
+  published; the newest published version is `0.0.64`, and `0.0.65` is pending
+  publication (the registry credentials are present as of 2026-12-09; see
+  [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and
+  [`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)).
 
 **Release position.** The newest published version is **`0.0.64`** (crates.io, 2026-12-06), as recorded in [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2. `0.0.65` is prepared and tagged but **not published**: the 2026-12-08 publish attempt is recorded `BLOCKED` with `error: no token found` ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md), historical). As of 2026-12-09 the registry credentials are **present**, so publication is **pending the release step** (`PROMO-02` / `PROMO-08`), not blocked on a token. The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.64.json` receipt. The install-tree identity lives in the build receipt that row names. This paragraph deliberately names no commit, tag or checksum for the current release: those are facts about one specific release, and a hand-written copy of them is stale the moment the next one ships. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
 
