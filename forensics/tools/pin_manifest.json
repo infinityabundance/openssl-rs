@@ -175,8 +175,8 @@
     },
     {
       "generator": "A13",
-      "declared": "6b33f1caa",
-      "full": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+      "declared": "c124c06c17b8108a8352030bbb1b05c50c82c144",
+      "full": "c124c06c17b8108a8352030bbb1b05c50c82c144",
       "producer": "evidence/a13/build_evidence.py",
       "record": "evidence/a13",
       "producerPresent": false,
@@ -189,7 +189,13 @@
       "declaredField": "sourceIdentity.baseCommit",
       "generatedAt": null,
       "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
-      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md",
+      "superseded": [
+        {
+          "declared": "6b33f1caa",
+          "full": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47"
+        }
+      ]
     },
     {
       "generator": "A16",
