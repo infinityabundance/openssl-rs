@@ -185,6 +185,16 @@ jobs:
             env CARGO_BUILD_JOBS=2 \
             cargo test --lib -- --test-threads=4 2>&1 | tee "$RUNNER_TEMP/test.log"
 
+      - name: Materialize the emitter from the workflow commit
+        # The measured ref (e.g. the published source) predates this tool, so the
+        # emitter is loaded from the commit that defines this workflow. It is
+        # standard-library only, so this single file is all that is needed.
+        run: |
+          set -euo pipefail
+          git show "${GITHUB_SHA}:forensics/tools/emit_release_evidence.py" \
+            > forensics/tools/emit_release_evidence.py
+          python3 -c "import ast; ast.parse(open('forensics/tools/emit_release_evidence.py').read())"
+
       - name: Emit the release evidence
         id: emit
         continue-on-error: true
