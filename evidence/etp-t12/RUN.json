@@ -681,7 +681,7 @@
         {
           "kind": "file",
           "path": "evidence/etp-t9/DEPENDENCIES.json",
-          "sha256": "f48202bfba1f78e5b248d2f8b3c104c6e720ee7104a0cc0d28213aefc7d4e2d8",
+          "sha256": "9250525ad6caa6762d67d48d562e194a3053ea1c0a710e507fa58b44bc87bdf1",
           "state": "present"
         }
       ],
