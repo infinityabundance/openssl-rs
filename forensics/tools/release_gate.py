@@ -41,6 +41,13 @@ one refused item refuses the release.
                           `--require-docs-inputs` (the release-admission mode) an
                           absent required build input is a refusal, not an
                           `UNAVAILABLE` note that the default run tolerates.
+  6b. freeze-time records `evidence_currency.py` classifies every record; a
+                          record whose generator is declared freeze-time in
+                          `pin_manifest.json` is `FREEZE_TIME` (not `DRIFTED`)
+                          when it is verified but its candidate has moved.
+                          Release admission (`--require-freeze-time`, or
+                          `--require-docs-inputs`) refuses any declared
+                          freeze-time record that is not `CURRENT`.
   7. role authorisation   the `release` action is `AUTHORISED` under
                           `forensics/tools/authorisation.py`, its role record and
                           its action policy; a refused or not-run release
@@ -836,6 +843,98 @@ def check_docs(
 
 
 # ---------------------------------------------------------------------------
+# 6b. Freeze-time records
+# ---------------------------------------------------------------------------
+FREEZE_TIME_RULE = "RG_FREEZE_TIME_NOT_CURRENT"
+
+
+def check_freeze_time(
+    root: Path,
+    *,
+    report: object | None = None,
+    prefixes: tuple[str, ...] | list[str] | None = None,
+) -> Results:
+    """Release admission: every declared freeze-time record must be ``CURRENT``.
+
+    A generator marked ``"freezeTime": true`` in ``pin_manifest.json`` is
+    emitted per release candidate.  Between releases its record may be
+    ``FREEZE_TIME`` (verified, candidate moved); at admission it must be
+    ``CURRENT``.  Any other class -- including ``INCONSISTENT`` from a digest
+    mismatch -- is refused, so a failed verification can never be excused by
+    the freeze-time policy.  ``report`` and ``prefixes`` are injection seams for
+    the unit tests; production calls the real currency query and manifest.
+    """
+    try:
+        import evidence_currency as currency
+    except Exception as exc:  # pragma: no cover - import is local and stable
+        return Results(
+            [Refusal(FREEZE_TIME_RULE, "evidence/", f"evidence_currency unavailable: {exc}")],
+            [],
+        )
+
+    if prefixes is None:
+        try:
+            prefixes = currency.freeze_time_record_prefixes(str(root))
+        except Exception as exc:  # pragma: no cover - defensive
+            return Results(
+                [Refusal(FREEZE_TIME_RULE, "forensics/tools/pin_manifest.json",
+                         f"freeze-time declaration unreadable: {exc}")],
+                [],
+            )
+    prefix_tuple = tuple(prefixes)
+
+    if report is None:
+        try:
+            report = currency.freshness_report(str(root))
+        except currency.ToolError as exc:
+            return Results(
+                [Refusal(FREEZE_TIME_RULE, "evidence/", f"freshness query cannot run: {exc}")],
+                [],
+            )
+    results = report[0] if isinstance(report, tuple) and len(report) == 2 else report
+    freeze = [
+        result for result in results
+        if currency.is_freeze_time_path(result.path, prefix_tuple)
+    ]
+    policy = currency.FREEZE_TIME_POLICY
+    if not freeze:
+        if prefix_tuple:
+            return Results(
+                [Refusal(
+                    FREEZE_TIME_RULE,
+                    ", ".join(prefix_tuple),
+                    f"{policy}: declared freeze-time generator(s) have no record",
+                )],
+                [],
+            )
+        return Results([], [f"freeze-time records: none declared ({policy})"])
+
+    not_current = [r for r in freeze if getattr(r, "classification", None) != "CURRENT"]
+    recorded = [
+        f"freeze-time records ({policy}): {len(freeze)} declared, "
+        f"{len(freeze) - len(not_current)} CURRENT"
+    ]
+    refusals = []
+    for result in not_current:
+        detail = getattr(result, "classification", "UNKNOWN")
+        reasons = getattr(result, "reasons", None) or []
+        changed = getattr(result, "changed_inputs", None) or []
+        differing = getattr(result, "differing_inputs", None) or []
+        if reasons:
+            detail += f"; first reason: {reasons[0]}"
+        elif differing:
+            detail += f"; {differing[0].path} ({differing[0].reason})"
+        elif changed:
+            detail += f"; changed inputs: {', '.join(changed[:3])}"
+        refusals.append(Refusal(
+            FREEZE_TIME_RULE,
+            result.path,
+            f"{policy}: {detail}; a freeze-time record must be CURRENT at release admission",
+        ))
+    return Results(refusals, recorded)
+
+
+# ---------------------------------------------------------------------------
 # 7. Role authorisation
 # ---------------------------------------------------------------------------
 def check_authorisation(
@@ -1557,6 +1656,14 @@ def evaluate(args: argparse.Namespace) -> Results:
     refusals.extend(result.refusals)
     recorded.extend(result.recorded)
 
+    if (
+        getattr(args, "require_freeze_time", False)
+        or getattr(args, "require_docs_inputs", False)
+    ):
+        result = check_freeze_time(root)
+        refusals.extend(result.refusals)
+        recorded.extend(result.recorded)
+
     result = check_authorisation(
         root,
         Path(args.authorisations).resolve() if getattr(args, "authorisations", None) else None,
@@ -2267,7 +2374,11 @@ def main(argv: list[str]) -> int:
                         help="optional claimed DSO sha256 the record must match")
     parser.add_argument("--require-docs-inputs", action="store_true",
                         help="admission mode: docs_consistency.py --require-inputs, so an "
-                             "absent required build input refuses instead of UNAVAILABLE")
+                             "absent required build input refuses instead of UNAVAILABLE; "
+                             "also enforces CURRENT freeze-time records")
+    parser.add_argument("--require-freeze-time", action="store_true",
+                        help="admission mode: refuse unless every record of a "
+                             "generator declared freeze-time in pin_manifest.json is CURRENT")
     parser.add_argument("--json", action="store_true", help="emit one machine-readable decision")
     parser.add_argument("--self-test", action="store_true",
                         help="prove the gate refuses each named failure class")
@@ -2295,8 +2406,8 @@ def main(argv: list[str]) -> int:
             print(f"release-gate: REFUSED ({len(results.refusals)} item(s))")
         else:
             print("release-gate: PASS (candidate, claims, receipts, instruments, "
-                  "package, docs, authorisation, thresholds, policy, transparency, "
-                  "branch audit)")
+                  "package, docs, freeze-time records, authorisation, thresholds, "
+                  "policy, transparency, branch audit)")
 
     return EXIT_REFUSED if results.refused() else EXIT_PASS
 

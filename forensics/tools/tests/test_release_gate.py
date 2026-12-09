@@ -560,5 +560,99 @@ class DocsAdmissionFlag(unittest.TestCase):
             self.assertEqual(captured["flag"], expected)
 
 
+class FreezeTimeAdmission(unittest.TestCase):
+    """Item 6b: a declared freeze-time record must be CURRENT at admission.
+
+    ``check_freeze_time`` is driven with an injected report so no real corpus or
+    git history is read.  The positive control and each refusal are separate
+    tests, and a failed verification (INCONSISTENT) is refused exactly like a
+    moved candidate (FREEZE_TIME): the policy excuses staleness, never a wrong
+    digest.
+    """
+
+    PREFIXES = ("evidence/a16",)
+
+    @staticmethod
+    def _result(path: str, classification: str):
+        return types.SimpleNamespace(
+            path=path,
+            classification=classification,
+            reasons=[],
+            changed_inputs=["src/lib.rs"] if classification == "FREEZE_TIME" else [],
+            differing_inputs=[],
+        )
+
+    def test_current_freeze_time_passes(self) -> None:
+        report = ([self._result("evidence/a16/INVENTORY.json", "CURRENT")], {})
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual(result.refusals, [])
+        self.assertTrue(any("1 CURRENT" in line for line in result.recorded))
+
+    def test_freeze_time_state_is_refused(self) -> None:
+        report = ([self._result("evidence/a16/INVENTORY.json", "FREEZE_TIME")], {})
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual({r.rule for r in result.refusals}, {release_gate.FREEZE_TIME_RULE})
+        self.assertEqual([r.artefact for r in result.refusals], ["evidence/a16/INVENTORY.json"])
+        self.assertIn("FREEZE_TIME", result.refusals[0].detail)
+
+    def test_inconsistent_freeze_time_is_refused(self) -> None:
+        report = ([self._result("evidence/a16/INVENTORY.json", "INCONSISTENT")], {})
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual({r.rule for r in result.refusals}, {release_gate.FREEZE_TIME_RULE})
+        self.assertIn("INCONSISTENT", result.refusals[0].detail)
+
+    def test_non_freeze_record_drift_does_not_refuse(self) -> None:
+        report = (
+            [
+                self._result("evidence/a16/INVENTORY.json", "CURRENT"),
+                self._result("evidence/demo/notes.json", "DRIFTED"),
+            ],
+            {},
+        )
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual(result.refusals, [])
+
+    def test_declared_record_absent_is_refused(self) -> None:
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=([], {}), prefixes=self.PREFIXES
+        )
+        self.assertEqual({r.rule for r in result.refusals}, {release_gate.FREEZE_TIME_RULE})
+        self.assertIn("no record", result.refusals[0].detail)
+
+    def test_no_declaration_is_not_enforced(self) -> None:
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT,
+            report=([self._result("evidence/demo/notes.json", "DRIFTED")], {}),
+            prefixes=(),
+        )
+        self.assertEqual(result.refusals, [])
+        self.assertTrue(any("none declared" in line for line in result.recorded))
+
+
+class FreezeTimeFlag(unittest.TestCase):
+    """The admission switch reaches evaluate, exactly like --require-docs-inputs."""
+
+    def test_freeze_time_flag_reaches_evaluate(self) -> None:
+        for argv, expected in (([], False), (["--require-freeze-time"], True)):
+            captured: dict[str, bool] = {}
+
+            def fake_evaluate(args):
+                captured["flag"] = args.require_freeze_time
+                return release_gate.Results([], [])
+
+            with mock.patch.object(release_gate, "evaluate", side_effect=fake_evaluate):
+                code = release_gate.main(argv)
+            self.assertEqual(code, release_gate.EXIT_PASS)
+            self.assertEqual(captured["flag"], expected)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

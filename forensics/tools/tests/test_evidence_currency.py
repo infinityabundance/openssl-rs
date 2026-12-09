@@ -460,6 +460,121 @@ class FreshnessCandidate(unittest.TestCase):
             self.assertNotEqual(results[0].classification, "CURRENT")
 
 
+class FreezeTimeClassification(unittest.TestCase):
+    """A declared freeze-time generator is FREEZE_TIME, never DRIFTED.
+
+    The declaration is read from ``forensics/tools/pin_manifest.json`` in the
+    fixture repository, exactly as production reads it.  A verification failure
+    must still be INCONSISTENT: the policy may excuse a moved candidate, never a
+    wrong digest.
+    """
+
+    def _declare(self, root: Path, record: str = "evidence/a16") -> None:
+        path = root / "forensics" / "tools" / "pin_manifest.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(
+                {
+                    "identities": [
+                        {"generator": "A16", "record": record, "freezeTime": True}
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def _observe(self, root: Path, name: str, commit: str) -> None:
+        path = root / "evidence" / "a16" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"observed_at": commit}), encoding="utf-8")
+
+    def _freshness(self, root: Path, observed_at: str, digest: str):
+        identity = types.SimpleNamespace(
+            observed_at=observed_at,
+            observed_source_field="observed_at",
+            has_observation=True,
+            generated_at=None,
+            legacy=False,
+            input_digests={"data.txt": digest},
+            subject_source=None,
+        )
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(
+                mock.patch.object(ec._record_identity, "read_identity", return_value=identity)
+            )
+            stack.enter_context(
+                mock.patch.object(ec._record_identity, "validate", return_value=[])
+            )
+            stack.enter_context(
+                mock.patch.object(
+                    ec._record_identity, "canonical_record_digest", return_value=""
+                )
+            )
+            return ec.freshness_report(str(root))
+
+    def _prepare(self, root: Path, *, declare: bool) -> str:
+        _repo(root)
+        (root / "src").mkdir(exist_ok=True)
+        (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+        s = _commit(root, "S: build input")
+        self._observe(root, "INVENTORY.json", s)
+        if declare:
+            self._declare(root)
+        _commit(root, "E: freeze-time record")
+        (root / "Cargo.toml").write_text("[package]\nname='x'\n", encoding="utf-8")
+        _commit(root, "build-relevant change after S")
+        return s
+
+    def test_declared_freeze_time_is_not_drifted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            s = self._prepare(root, declare=True)
+            results, metadata = self._freshness(root, s, GOOD)
+            self.assertEqual(results[0].classification, "FREEZE_TIME")
+            self.assertEqual(metadata["freeze_time"]["records"], 1)
+            self.assertEqual(
+                metadata["freeze_time"]["paths"], ["evidence/a16/INVENTORY.json"]
+            )
+            self.assertEqual(
+                metadata["freeze_time"]["not_current"],
+                ["evidence/a16/INVENTORY.json"],
+            )
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                ec._print_freshness(results, metadata, listing=True)
+            self.assertIn("FREEZE_TIME", out.getvalue())
+            self.assertIn("evidence/a16/INVENTORY.json", out.getvalue())
+
+    def test_digest_mismatch_is_inconsistent_not_freeze_time(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            s = self._prepare(root, declare=True)
+            results, metadata = self._freshness(root, s, WRONG)
+            self.assertEqual(results[0].classification, "INCONSISTENT")
+            self.assertTrue(results[0].differing_inputs)
+            # The record is still declared freeze-time, and the state names it
+            # as not current so the release gate will refuse it.
+            self.assertEqual(metadata["freeze_time"]["records"], 1)
+
+    def test_undeclared_record_still_drifts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            s = self._prepare(root, declare=False)
+            results, metadata = self._freshness(root, s, GOOD)
+            self.assertEqual(results[0].classification, "DRIFTED")
+            self.assertEqual(metadata["freeze_time"]["records"], 0)
+
+    def test_prefix_declaration_is_path_bounded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _repo(root)
+            self._declare(root, record="evidence/a16")
+            self.assertEqual(
+                ec.freeze_time_record_prefixes(str(root)), ("evidence/a16",)
+            )
+            self.assertTrue(ec.is_freeze_time_path("evidence/a16/INVENTORY.json", ("evidence/a16",)))
+            self.assertFalse(ec.is_freeze_time_path("evidence/a160/X.json", ("evidence/a16",)))
+
+
 class IncrementalIndexWiring(unittest.TestCase):
     """The opt-in fact index changes cost, never classification."""
 

@@ -65,7 +65,13 @@ candidate differs from HEAD's; the changed inputs are reported),
 of HEAD, with every resolvable input matching there: a valid observation of
 another candidate, not an inconsistency), ``NO_OBSERVATION`` (no
 ``observed_at``; never rendered as current) or ``INCONSISTENT`` (the declared
-identity does not describe the hashed bytes).  It writes nothing, re-pins no
+identity does not describe the hashed bytes).  A record whose generator is
+declared freeze-time in ``pin_manifest.json`` is classified ``FREEZE_TIME``
+instead of ``DRIFTED`` when the observation is verified but its build-relevant
+candidate has moved: it is generated per release candidate and may be
+non-current between releases, but release admission requires it ``CURRENT``.
+A digest mismatch stays ``INCONSISTENT`` and is never allowed as freeze-time.
+It writes nothing, re-pins no
 record and regenerates nothing; ``--freshness`` refuses ``--receipt``.  The
 optional ``--incremental-index PATH`` fact cache is the sole write: it writes
 only that file and never changes a classification (see ``evidence_index.py``).
@@ -168,16 +174,25 @@ SCOPE = "evidence/**/*.json"
 FRESHNESS_CLASSES: tuple[str, ...] = (
     "CURRENT",
     "DRIFTED",
+    "FREEZE_TIME",
     "OBSERVED_ON_OTHER_LINEAGE",
     "NO_OBSERVATION",
     "INCONSISTENT",
 )
 
+#: Policy tag for the freeze-time declaration carried by ``pin_manifest.json``.
+#: A freeze-time record is emitted per release candidate; between releases it
+#: may be verified-but-not-current (``FREEZE_TIME``), and release admission
+#: requires it to be ``CURRENT``.  The declaration lives in the manifest, beside
+#: each generator's declared identity, so there is one authority for both.
+FREEZE_TIME_POLICY = "freeze-time/1"
+FREEZE_TIME_MANIFEST = os.path.join("forensics", "tools", "pin_manifest.json")
+
 #: Version tag inside every record-state key.  It binds a cached classification
 #: to the rule that produced it: any change to the freshness classification
 #: logic must bump this, which makes every stored key mismatch and forces a
 #: recomputation (the record-state schema version is a second, coarser guard).
-STATE_KEY_VERSION = "freshness-record-state/1"
+STATE_KEY_VERSION = "freshness-record-state/2"
 
 # Build-relevant inputs defining the frozen source candidate ``S``.
 #
@@ -879,6 +894,44 @@ def _is_str_list(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
+def freeze_time_record_prefixes(root: str) -> tuple[str, ...]:
+    """Return the record prefixes of generators declared freeze-time.
+
+    The declaration is a ``"freezeTime": true`` flag on a generator entry in
+    ``forensics/tools/pin_manifest.json``.  The manifest is absent in a
+    throwaway fixture repository and its absence means "nothing declared",
+    which preserves the historical classification exactly; a present but
+    unreadable/malformed manifest also yields no declarations rather than a
+    guess, because the currency query is read-only and must never invent a
+    policy.  A malformed *declaration* (a non-string record) is ignored for the
+    same reason.
+    """
+    path = os.path.join(root, FREEZE_TIME_MANIFEST)
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError):
+        return ()
+    identities = document.get("identities") if isinstance(document, dict) else None
+    if not isinstance(identities, list):
+        return ()
+    prefixes: set[str] = set()
+    for entry in identities:
+        if not isinstance(entry, dict) or entry.get("freezeTime") is not True:
+            continue
+        record = entry.get("record")
+        if isinstance(record, str) and record:
+            prefixes.add(record.rstrip("/"))
+    return tuple(sorted(prefixes))
+
+
+def is_freeze_time_path(relpath: str, prefixes: tuple[str, ...]) -> bool:
+    """True when ``relpath`` is a record of a declared freeze-time generator."""
+    return any(
+        relpath == prefix or relpath.startswith(prefix + "/") for prefix in prefixes
+    )
+
+
 def _producer_constants(root: str) -> dict[str, int]:
     """Count evidence producer files that pin a BASE_COMMIT constant."""
     counts: dict[str, int] = {"BASE_COMMIT": 0}
@@ -1245,6 +1298,13 @@ def _freshness_report(
         observation before the newest candidate); the recorded inputs still
         match at ``observed_at``, and ``changed_inputs`` names the inputs whose
         content has since changed.
+    ``FREEZE_TIME``
+        A record of a generator declared ``"freezeTime": true`` in
+        ``pin_manifest.json`` whose observation is verified but whose
+        build-relevant candidate has moved.  Such a record is emitted per
+        release candidate, so it is allowed to be non-current between releases;
+        release admission requires it to be ``CURRENT``.  A verification
+        failure is still ``INCONSISTENT`` and is never classified here.
     ``OBSERVED_ON_OTHER_LINEAGE``
         ``observed_at`` resolves to a real commit that is neither ``HEAD`` nor an
         ancestor of it (a sibling or abandoned lineage, typically after a
@@ -1271,6 +1331,7 @@ def _freshness_report(
     record_paths = _discover_records(root)
     head = repo.head
     candidate = repo.candidate(head)
+    freeze_prefixes = freeze_time_record_prefixes(root)
 
     # The explicit pre-work-marker decision record.  A listed record is not an
     # observation: its declared base predates it and its producer/record are
@@ -1638,6 +1699,20 @@ def _freshness_report(
             classification = "INCONSISTENT"
             reasons.append("inputs-unverifiable-at-observed")
 
+        # A freeze-time generator is emitted per release candidate.  When the
+        # observation is otherwise verified but its build-relevant candidate
+        # has moved, the state is FREEZE_TIME, not DRIFTED: the record is
+        # allowed to be non-current between releases and release admission
+        # requires CURRENT.  This conversion never overrides a verification
+        # failure: ``differing``/``reasons`` already produced INCONSISTENT, so
+        # a digest mismatch or unresolved observation cannot be excused as a
+        # freeze-time record.
+        if (
+            classification == "DRIFTED"
+            and is_freeze_time_path(relpath, freeze_prefixes)
+        ):
+            classification = "FREEZE_TIME"
+
         result = FreshnessResult(
             path=relpath,
             classification=classification,
@@ -1671,6 +1746,9 @@ def _freshness_report(
         for _relpath, identity, _validation, _digest, _marked in facts
         if identity.observed_at is None
     )
+    freeze_time_results = [
+        r for r in results if is_freeze_time_path(r.path, freeze_prefixes)
+    ]
     metadata: dict[str, Any] = {
         "head": head,
         "candidate": candidate,
@@ -1684,6 +1762,16 @@ def _freshness_report(
         "pre_work_markers": pre_work_marked,
         "classifications": counts,
         "changed_inputs_total": sum(len(r.changed_inputs) for r in results),
+        "freeze_time": {
+            "policy": FREEZE_TIME_POLICY,
+            "prefixes": list(freeze_prefixes),
+            "records": len(freeze_time_results),
+            "paths": sorted(r.path for r in freeze_time_results),
+            "not_current": sorted(
+                r.path for r in freeze_time_results
+                if r.classification != "CURRENT"
+            ),
+        },
         "query": "freshness",
     }
     if incremental_plan is not None:
@@ -1724,6 +1812,16 @@ def _print_freshness(
         "classifications: "
         + ", ".join(f"{name}={counts.get(name, 0)}" for name in FRESHNESS_CLASSES)
     )
+    freeze = metadata.get("freeze_time") or {}
+    if freeze.get("records"):
+        by_path = {r.path: r.classification for r in results}
+        print(
+            f"freeze-time records ({freeze.get('policy')}): "
+            f"{freeze['records']} declared, not CURRENT: "
+            f"{len(freeze.get('not_current', []))}"
+        )
+        for path in freeze.get("paths", []):
+            print(f"  {by_path.get(path, 'UNKNOWN'):14s} {path}")
     index_stats = metadata.get("incremental_index")
     if index_stats:
         print(

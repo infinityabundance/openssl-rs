@@ -12,12 +12,12 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 161,
+    "total": 167,
     "DONE": 109,
     "IN_PROGRESS": 0,
-    "OPEN": 30,
+    "OPEN": 35,
     "PARTIAL": 6,
-    "BLOCKED": 9,
+    "BLOCKED": 10,
     "NOT_RUN": 3,
     "CLOSED": 4
   },
@@ -1238,6 +1238,35 @@
       "next": "None. Refresh the status document at the next candidate or evidence tip; do not restate measurements as current after they move. See REL-07."
     },
     {
+      "id": "REL-08",
+      "area": "RELEASE",
+      "item": "Make A16/A11 freeze-time records so the re-emission cascade stops",
+      "status": "OPEN",
+      "evidence": "Mechanism implemented 2026-12-09 (forensics/FREEZE-TIME-SCOPE-2026-12-09.md): pin_manifest.json marks A16/A11 freezeTime (policy freeze-time/1); evidence_currency.py classifies a verified record whose candidate moved as FREEZE_TIME rather than DRIFTED, while a digest mismatch or unresolved observation remains INCONSISTENT; release_gate.py check_freeze_time refuses any non-CURRENT declared freeze-time record at admission (--require-freeze-time, and --require-docs-inputs as the release-admission mode). Named tests: 41 in test_evidence_currency (4 new freeze-time controls) and 46 in test_release_gate (6 new admission controls), all OK. Remaining: a release candidate must refresh A16 and A11 once at the frozen identity.",
+      "next": "At the next frozen release candidate S, regenerate A16 then A11 once and run python3 forensics/tools/release_gate.py --require-freeze-time; do not refresh them per evidence edit. See REL-08.",
+      "files": [
+        "forensics/tools/pin_manifest.json",
+        "forensics/tools/evidence_currency.py",
+        "forensics/tools/release_gate.py",
+        "forensics/tools/tests/test_evidence_currency.py",
+        "forensics/tools/tests/test_release_gate.py",
+        "forensics/FREEZE-TIME-SCOPE-2026-12-09.md"
+      ]
+    },
+    {
+      "id": "REL-09",
+      "area": "RELEASE",
+      "item": "Retain measured evidence binaries (constant-time DSO bytes) keyed by digest",
+      "status": "OPEN",
+      "evidence": "PFP-95 records 493 committed libcrypto.so.3 builds (git 2.8 GB) and the CT gate needs the measured DSO bytes to repeat a run, not merely recompute a digest. No release asset or equivalent retains the constant-time DSO keyed by digest; a CT witness is therefore recomputable only while the build exists. The repository commit path is not the home for these binaries.",
+      "next": "Publish each measured DSO as a GitHub release asset (or an equivalent digest-addressed store) keyed by its sha256, record the locator and digest beside the CT witness, and verify a retrieval reproduces the recorded digest. See REL-09 / PFP-95.",
+      "files": [
+        "evidence/release-0.0.65/CT-MATRIX.md",
+        "forensics/ct-release-gate/",
+        "docs/PERFORMANCE-FRONTIER-TODO.md"
+      ]
+    },
+    {
       "id": "PROMO-01",
       "area": "PROMOTION",
       "item": "Make the split pair the default build",
@@ -1276,6 +1305,62 @@
       "status": "OPEN",
       "evidence": "--check still reports inconsistent-at-base=5; 23 stale artefacts; EVIDENCE-REBASE-DECISION OPEN.",
       "next": "Resolve under REL-05/REL-06 without --update. See PROMO-05."
+    },
+    {
+      "id": "PROMO-06",
+      "area": "PROMOTION",
+      "item": "Add a GitHub Actions split-pair build job to provide the build venue",
+      "status": "OPEN",
+      "evidence": "The split-pair build, L4/L7 checks and the 1,000-family corpus have no venue (PROMO-01/REL-02/REL-04 are blocked on a build). GitHub Actions is available but no workflow runs the canonical split build scripts, records the pair digests, or runs L4/L7. A hosted runner is the missing venue, not another local build.",
+      "next": "Add a GitHub Actions job on a 16 GB runner that runs the canonical split build scripts, records both artefact digests, and runs the L4/L7 checks; admit the job only when it records the exact candidate identity and its failures are not ignored. See PROMO-06.",
+      "files": [
+        ".github/workflows/",
+        "forensics/tools/split_build.sh",
+        "forensics/tools/frc_canonical_build.sh",
+        "forensics/rt-split/DEFAULT-BUILD-RECEIPT.md"
+      ]
+    },
+    {
+      "id": "PROMO-07",
+      "area": "PROMOTION",
+      "item": "Merge staging into main, clean up other branches, and keep promotion honest about red checks",
+      "status": "BLOCKED",
+      "evidence": "origin/main is 843c91c09 and PR #104 is open with red required checks (PROMO-03). Other branches remain; no verified merge or cleanup has run. A promotion that hides a red check is refused by AGENTS section 23 / EARNED-TRUST articles 1-4, so the red checks must be resolved or explicitly declared before the merge.",
+      "next": "Resolve or explicitly declare every red required check, merge staging into main through branch protection with a receipt naming each check's state, then delete stale branches only after recording their identities. See PROMO-07.",
+      "files": [
+        ".github/workflows/",
+        "docs/RELEASE_GATES.md",
+        "docs/HANDOFF-2026-12-08.md"
+      ]
+    },
+    {
+      "id": "PROMO-08",
+      "area": "PROMOTION",
+      "item": "Release 0.0.65 and publish to crates.io with the now-present credentials",
+      "status": "OPEN",
+      "evidence": "PROMO-02 recorded `error: no token found` and crates.io serving 0.0.64; the maintainer now states the credentials are present. No publish has been attempted since the credentials were made available, so 0.0.65 is not yet served.",
+      "next": "Run the release procedure at the admitted 0.0.65 candidate, publish with the present crates.io credential, then verify crates.io serves 0.0.65 and the packaged checksum matches the local receipt. See PROMO-08.",
+      "files": [
+        "Cargo.toml",
+        "evidence/release-0.0.65/PUBLICATION.md",
+        "forensics/tools/verify_release_payloads.py"
+      ]
+    },
+    {
+      "id": "DOC-01",
+      "area": "DOCUMENTATION",
+      "item": "Run two independent stale-documentation audits and fix version, test-count, L7 and measurement-identity drift",
+      "status": "OPEN",
+      "evidence": "STATUS/CANDIDATE/HANDOFF/TODO-LEDGER carry counts and identities from different evidence tips (REL-07 records 409 named tests; the ledger floor is 2823; L7 is stated as 33/33 in the atlas but the promotion is red). PFP-94 already records prose that duplicates a generated figure without being checked. No independent audit has compared README first, then status/handoff/ledger against the current HEAD and measured counts.",
+      "next": "Run audit 1 on README.md (version, test counts, L7 claims, measurement identity) and fix it; then run audit 2 on STATUS/CANDIDATE/HANDOFF/TODO-LEDGER against the same HEAD and evidence tip, recording every drift and its source. The reviewer must not be the author (AGENTS section 15). See DOC-01.",
+      "files": [
+        "README.md",
+        "docs/STATUS-2026-12-08.md",
+        "docs/CANDIDATE-2026-12-08.md",
+        "docs/HANDOFF-2026-12-08.md",
+        "docs/TODO-LEDGER.md",
+        "docs/TODO-LEDGER.json"
+      ]
     },
     {
       "id": "CONS-01",

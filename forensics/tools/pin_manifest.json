@@ -1,5 +1,14 @@
 {
   "schema": "openssl-rs.generator-pin-manifest/1",
+  "freezeTimePolicy": {
+    "policy": "freeze-time/1",
+    "meaning": "A freeze-time record is generated per release candidate, not per evidence edit. It may be non-current between releases (evidence_currency classifies that state FREEZE_TIME, never DRIFTED) but must be CURRENT at release admission (release_gate.py --require-freeze-time or --require-docs-inputs). Any failed input-verification (digest mismatch, unresolved observation) remains INCONSISTENT and is never allowed as freeze-time.",
+    "generators": [
+      "A16",
+      "A11"
+    ],
+    "decisionRecord": "forensics/FREEZE-TIME-SCOPE-2026-12-09.md"
+  },
   "description": "The authority for each generator's declared source identity. forensics/tools/freeze_all.py and forensics/tools/pin_resolvability.py resolve a generator's declared/observed identity from this manifest first, falling back to the code constant only when the manifest has no entry, so advancing a pin edits this file alone. Advancing a pin with `python3 forensics/tools/pin_resolvability.py --advance GENERATOR=<40-hex>` sets declared/full and appends the previous identity to `superseded`; the guard cross-checks that `full` extends `declared` and that the named object resolves, and refuses under --strict otherwise. This file is excluded by exact path from the ETP6 package selection (etp6_package.SELECTION_EXCLUDED), so a pin advance cannot dirty the package manifest it feeds.",
   "generated": "2026-12-08",
   "preWorkMarkerRegistry": "forensics/PRE-WORK-MARKERS.json",
@@ -182,6 +191,9 @@
       "full": "2e9746c94ee491ba669abd20b4fbf3ffb70d8200",
       "producer": "evidence/a16/build_evidence.py",
       "record": "evidence/a16",
+      "freezeTime": true,
+      "freezeTimePolicy": "freeze-time/1",
+      "freezeTimeNote": "Generated per release candidate; non-current between releases is FREEZE_TIME, not DRIFTED; must be CURRENT at release admission.",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
@@ -208,6 +220,9 @@
       "full": "9d1ee042b1c35104f737032b54cbee44365bce9b",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
+      "freezeTime": true,
+      "freezeTimePolicy": "freeze-time/1",
+      "freezeTimeNote": "Generated per release candidate; non-current between releases is FREEZE_TIME, not DRIFTED; must be CURRENT at release admission.",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
