@@ -118,12 +118,19 @@ invocation with anything it transitively ``requires`` (see below).  Each
 producer is executed from the snapshot's own file with the
 snapshot as its working directory, ``--source-commit <identity>`` and a
 writable ``--out`` outside the snapshot, twice into fresh directories.  The two
-runs are compared byte for byte: a difference installs nothing and reports
-``NONDETERMINISTIC``.  Only deterministic output is installed, with a per-file
-``added``/``changed``/``unchanged`` report.  Each installed output is overlaid
-into the snapshot (``HEAD`` stays the identity) so the next selected producer
-reads the bytes it is meant to consume; the snapshot is always removed in a
-``finally`` and the driver raises if it survives.
+runs are compared byte for byte: a difference reports ``NONDETERMINISTIC`` and
+nothing from the invocation is installed.  When every selected generator has
+produced deterministic output, the whole invocation is promoted at once, with a
+per-file ``added``/``changed``/``unchanged`` report.  Promotion is transactional:
+every target is staged and digest-checked, existing targets are backed up, the
+staged files are moved in with ``os.replace``, and a manifest under
+``.git/freeze-transactions/<run-id>/`` records ``PREPARED`` -> ``PROMOTING`` ->
+``COMMITTED``.  A failure at any point restores every original, removes newly
+added targets and records ``ROLLED_BACK``.  On startup an interrupted
+``PREPARED``/``PROMOTING`` transaction is rolled back before new work begins.
+Each prepared output is overlaid into the snapshot (``HEAD`` stays the identity)
+so the next selected producer reads the bytes it is meant to consume; the
+snapshot is always removed in a ``finally`` and the driver raises if it survives.
 
 An invocation may select generators with a dependency only when the downstream
 generator's ``read_mode`` allows it.  A ``clean`` generator binds its inputs to
@@ -139,11 +146,11 @@ working tree after the driver has overlaid earlier selected output there and
 corroborates ``--source-commit`` against it, so it may share a pass with its
 dependencies (A21 is the declared overlay; see ``GENERATORS``).
 
-Exit status: ``0`` every selected generator installed; ``1`` a run failed or
-was non-deterministic (nothing from that generator was installed); ``2`` a
-precondition refused (identity, ancestor, dirty tree, unusable producer,
-out-of-order selection, same-pass dependency selection) before any record was
-written.
+Exit status: ``0`` every selected generator prepared and committed; ``1`` a run
+failed or was non-deterministic, or promotion failed and was rolled back (nothing
+from the invocation remains installed); ``2`` a precondition refused (identity,
+ancestor, dirty tree, unusable producer, out-of-order selection, same-pass
+dependency selection, unrecoverable transaction) before any record was written.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -152,13 +159,16 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
+import secrets
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1557,12 +1567,16 @@ def _overlay_outputs(
         path.chmod(path.stat().st_mode & remove_write)
 
 
-def _install_outputs(
+def _plan_outputs(
     generator: Generator, produced: dict[str, bytes], repo: Path
 ) -> dict[str, str]:
-    """Install deterministic bytes into the working tree; report per file."""
+    """Classify each produced file against the working tree, without writing.
+
+    The classification is taken when the invocation is prepared, so it describes
+    the bytes the transaction will replace.  Nothing is installed here: a later
+    generator's failure must leave the working tree untouched.
+    """
     target = _output_directory(generator, repo)
-    target.mkdir(parents=True, exist_ok=True)
     statuses: dict[str, str] = {}
     for name, data in sorted(produced.items()):
         destination = target / name
@@ -1570,20 +1584,378 @@ def _install_outputs(
             statuses[name] = "added"
         elif destination.is_file() and destination.read_bytes() == data:
             statuses[name] = "unchanged"
-            continue
         else:
             statuses[name] = "changed"
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(data)
     return statuses
+
+
+class _TransactionError(RuntimeError):
+    """A staged publication could not be completed and was rolled back."""
+
+
+#: The on-disk schema of ``manifest.json``.  Bump it when a field changes meaning,
+#: so a future driver refuses an old in-flight journal instead of misreading it.
+TRANSACTION_SCHEMA = 1
+TRANSACTION_DIRECTORY = "freeze-transactions"
+
+
+@dataclass(frozen=True)
+class _PreparedOutput:
+    """One produced file whose target, bytes and digest were validated."""
+
+    generator: str
+    target: str  # repository-relative POSIX path
+    data: bytes
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _git_directory(repo: Path) -> Path:
+    """The checkout's own git directory (a worktree's admin dir, never the tree)."""
+    result = _git_in(repo, "rev-parse", "--absolute-git-dir")
+    if result.returncode != 0:
+        raise _TransactionError(
+            "cannot locate the git directory: "
+            + (result.stderr or result.stdout).strip()
+        )
+    return Path(result.stdout.strip())
+
+
+def _transaction_root(repo: Path) -> Path:
+    """Transaction state lives under ``.git`` so ``git status`` never sees it."""
+    return _git_directory(repo) / TRANSACTION_DIRECTORY
+
+
+def _fsync_directory(path: Path) -> None:
+    """Persist a directory entry where the platform supports it."""
+    try:
+        handle = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(handle)
+    except OSError:
+        pass
+    finally:
+        os.close(handle)
+
+
+def _write_json_durable(path: Path, document: dict[str, object]) -> None:
+    """Write ``document`` atomically and flush it to stable storage."""
+    temporary = path.with_name(path.name + ".tmp")
+    payload = json.dumps(document, indent=2, sort_keys=True) + "\n"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write(payload)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+    _fsync_directory(path.parent)
+
+
+def _write_manifest(directory: Path, manifest: dict[str, object]) -> None:
+    _write_json_durable(directory / "manifest.json", manifest)
+
+
+def _promote_replace(source: Path, destination: Path) -> None:
+    """The atomic promotion step; named so a test can inject a mid-promotion failure."""
+    os.replace(source, destination)
+
+
+def _missing_directories(repo: Path, target: Path) -> list[str]:
+    """Repository-relative directories that must be created for ``target``."""
+    missing: list[Path] = []
+    parent = target.parent
+    while not parent.exists():
+        missing.append(parent)
+        if parent == repo or parent.parent == parent:
+            break
+        parent = parent.parent
+    return [path.relative_to(repo).as_posix() for path in reversed(missing)]
+
+
+def _cleanup_transaction(
+    directory: Path, manifest: dict[str, object], *, keep_manifest: bool
+) -> None:
+    """Remove staged and backup data; optionally the whole journal directory."""
+    for name in ("staged", "backup"):
+        shutil.rmtree(directory / name, ignore_errors=True)
+    if not keep_manifest:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+def _rollback_transaction(
+    directory: Path, manifest: dict[str, object], repo: Path
+) -> None:
+    """Restore every original, remove every newly added target, record the state.
+
+    Idempotent by construction: a prior-existing target is restored only when its
+    backup is present (a backup is written before its target is replaced), and a
+    target that did not exist before is removed if it exists now.
+    """
+    failures: list[str] = []
+    entries = manifest.get("entries", [])
+    for entry in reversed(entries):
+        target = repo / entry["target"]
+        try:
+            if entry.get("existed"):
+                backup = entry.get("backup")
+                if backup and (directory / backup).exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(directory / backup, target)
+            elif target.exists() and target.is_file():
+                target.unlink()
+        except OSError as error:
+            failures.append(f"{entry['target']}: {error}")
+    for relative in sorted(
+        manifest.get("created_directories", []), key=len, reverse=True
+    ):
+        try:
+            (repo / relative).rmdir()
+        except OSError:
+            pass
+    manifest["state"] = "ROLLED_BACK"
+    _write_manifest(directory, manifest)
+    _cleanup_transaction(directory, manifest, keep_manifest=True)
+    if failures:
+        raise _TransactionError(
+            "rollback could not restore: " + "; ".join(failures)
+            + f"; journal retained at {directory}"
+        )
+
+
+def _stage_and_promote(
+    outputs: list[_PreparedOutput], *, repo: Path, identity: str
+) -> None:
+    """Stage every output, then publish all of them or none.
+
+    The journal is written ``PREPARED`` only after every staged file has been
+    read back and digest-checked, and each target's prior content re-checked.
+    Promotion then writes ``PROMOTING``, backs up existing targets, ``os.replace``
+    each staged file, and writes ``COMMITTED`` last.  Any failure -- including one
+    injected between two ``os.replace`` calls -- restores the originals.
+    """
+    root = _transaction_root(repo)
+    run_id = (
+        f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}-"
+        f"{secrets.token_hex(4)}"
+    )
+    directory = root / run_id
+
+    manifest: dict[str, object] | None = None
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        if root.stat().st_dev != repo.stat().st_dev:
+            raise _TransactionError(
+                f"transaction journal {root} is on a different filesystem than the "
+                f"working tree {repo}; atomic promotion cannot be guaranteed"
+            )
+        directory.mkdir(parents=False, exist_ok=False)
+        staged_root = directory / "staged"
+        backup_root = directory / "backup"
+        staged_root.mkdir()
+        backup_root.mkdir()
+
+        entries: list[dict[str, object]] = []
+        created: list[str] = []
+        for index, output in enumerate(outputs):
+            target = (repo / output.target)
+            if target.is_symlink():
+                raise _TransactionError(
+                    f"refusing to replace symbolic link {output.target}"
+                )
+            if target.exists() and not target.is_file():
+                raise _TransactionError(
+                    f"target {output.target} exists and is not a regular file"
+                )
+            staged = staged_root / f"{index:04d}" / output.target
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            with open(staged, "wb") as handle:
+                handle.write(output.data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if staged.read_bytes() != output.data:
+                raise _TransactionError(
+                    f"staged bytes for {output.target} do not round-trip"
+                )
+            existed = target.exists()
+            entries.append(
+                {
+                    "generator": output.generator,
+                    "target": output.target,
+                    "staged": staged.relative_to(directory).as_posix(),
+                    "backup": (
+                        (backup_root / f"{index:04d}" / output.target)
+                        .relative_to(directory)
+                        .as_posix()
+                        if existed
+                        else None
+                    ),
+                    "existed": existed,
+                    "prior_sha256": _sha256(target.read_bytes()) if existed else None,
+                    "sha256": _sha256(output.data),
+                }
+            )
+            for relative in _missing_directories(repo, target):
+                if relative not in created:
+                    created.append(relative)
+
+        manifest = {
+            "schema": TRANSACTION_SCHEMA,
+            "run_id": run_id,
+            "kind": "reemit",
+            "identity": identity,
+            "state": "PREPARED",
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "created_directories": created,
+            "entries": entries,
+        }
+        _write_manifest(directory, manifest)
+
+        # Re-check the exact originals the manifest claims to replace.
+        for entry in entries:
+            target = repo / entry["target"]
+            if entry["existed"]:
+                current = _sha256(target.read_bytes()) if target.is_file() else None
+                if current != entry["prior_sha256"]:
+                    raise _TransactionError(
+                        f"{entry['target']} changed while the transaction was staged"
+                    )
+            elif target.exists():
+                raise _TransactionError(
+                    f"{entry['target']} appeared while the transaction was staged"
+                )
+
+        manifest["state"] = "PROMOTING"
+        _write_manifest(directory, manifest)
+
+        for entry in entries:
+            target = repo / entry["target"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if entry["existed"]:
+                backup = directory / entry["backup"]
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, backup)
+                with open(backup, "rb") as handle:
+                    os.fsync(handle.fileno())
+            _promote_replace(directory / entry["staged"], target)
+            _fsync_directory(target.parent)
+
+        manifest["state"] = "COMMITTED"
+        _write_manifest(directory, manifest)
+        _cleanup_transaction(directory, manifest, keep_manifest=False)
+    except BaseException as error:
+        if manifest is None:
+            shutil.rmtree(directory, ignore_errors=True)
+        else:
+            try:
+                _rollback_transaction(directory, manifest, repo)
+            except Exception as rollback_error:  # noqa: BLE001 - reported below
+                raise _TransactionError(
+                    f"publication failed ({error}) and rollback failed "
+                    f"({rollback_error}); journal retained at {directory}"
+                ) from error
+        if isinstance(error, (SystemExit, KeyboardInterrupt)):
+            raise
+        if isinstance(error, _TransactionError):
+            raise
+        raise _TransactionError(
+            f"publication failed and was rolled back: {error}"
+        ) from error
+
+
+def _recover_incomplete_transactions(repo: Path) -> list[Path]:
+    """Roll back every journal left ``PREPARED``/``PROMOTING`` by a crash.
+
+    Runs before the dirty-tree check, because an interrupted promotion is exactly
+    the state the check would otherwise refuse.  Terminal journals
+    (``COMMITTED``/``ROLLED_BACK``) are cleaned; a journal that cannot be read is
+    a refusal with an explicit path, never a guess.
+    """
+    root = _transaction_root(repo)
+    if not root.is_dir():
+        return []
+    recovered: list[Path] = []
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir():
+            continue
+        manifest_path = directory / "manifest.json"
+        if not manifest_path.is_file():
+            raise _TransactionError(
+                f"incomplete freeze transaction {directory} has no manifest.json; "
+                f"inspect it and remove it before re-running"
+            )
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise _TransactionError(
+                f"cannot read freeze transaction {manifest_path}: {error}; "
+                f"inspect it and remove it before re-running"
+            ) from error
+        if not isinstance(manifest, dict):
+            raise _TransactionError(
+                f"freeze transaction {manifest_path} is not a JSON object; "
+                f"inspect it and remove it before re-running"
+            )
+        if manifest.get("schema") != TRANSACTION_SCHEMA:
+            raise _TransactionError(
+                f"freeze transaction {directory} has schema "
+                f"{manifest.get('schema')!r}, expected {TRANSACTION_SCHEMA}; "
+                f"inspect it and remove it before re-running"
+            )
+        state = manifest.get("state")
+        if state in ("PREPARED", "PROMOTING"):
+            print(
+                f"freeze_all: recovering interrupted freeze transaction "
+                f"{directory.name} (state {state})"
+            )
+            _rollback_transaction(directory, manifest, repo)
+            recovered.append(directory)
+        elif state in ("COMMITTED", "ROLLED_BACK"):
+            _cleanup_transaction(directory, manifest, keep_manifest=False)
+        else:
+            raise _TransactionError(
+                f"freeze transaction {directory} has unknown state {state!r}; "
+                f"inspect it and remove it before re-running"
+            )
+    return recovered
+
+
+def _promote_prepared(rows: list["ReemitRow"], *, repo: Path, identity: str) -> None:
+    """Turn prepared rows into one validated, all-or-nothing publication."""
+    by_id = {generator.id: generator for generator in GENERATORS}
+    outputs: list[_PreparedOutput] = []
+    seen: dict[str, str] = {}
+    for row in rows:
+        generator = by_id[row.generator]
+        directory = _output_directory(generator, repo)
+        for name, data in sorted(row.produced.items()):
+            target = (directory / name).resolve()
+            try:
+                relative = target.relative_to(repo).as_posix()
+            except ValueError as error:
+                raise _TransactionError(
+                    f"{row.generator}: output {name} escapes the repository"
+                ) from error
+            if relative in seen:
+                raise _TransactionError(
+                    f"{row.generator} and {seen[relative]} both write {relative}"
+                )
+            seen[relative] = row.generator
+            outputs.append(_PreparedOutput(row.generator, relative, data))
+    if not outputs:
+        raise _TransactionError("no staged output to promote")
+    _stage_and_promote(outputs, repo=repo, identity=identity)
 
 
 @dataclass
 class ReemitRow:
     """One generator's re-emission outcome.
 
-    ``status`` is ``INSTALLED``, ``NONDETERMINISTIC``, ``FAILED`` or
-    ``REFUSED``.  Only ``INSTALLED`` has written output.
+    ``status`` is ``PREPARED``, ``INSTALLED``, ``NONDETERMINISTIC``, ``FAILED``
+    or ``REFUSED``.  ``PREPARED`` holds deterministic bytes with nothing written;
+    ``INSTALLED`` is set only after the whole invocation's promotion commits.
     """
 
     generator: str
@@ -1606,7 +1978,11 @@ def reemit_generator(
     repo: Path,
     timeout: int,
 ) -> ReemitRow:
-    """Run one producer twice inside ``snapshot``; install only if stable."""
+    """Run one producer twice inside ``snapshot``; prepare only if stable.
+
+    No working-tree write happens here: the deterministic bytes are classified
+    against the tree and kept on the row for the invocation's single promotion.
+    """
     row = ReemitRow(generator.id, commit)
     script = _producer_script(generator.write)
     if script is None or not _object_exists(commit, script, repo):
@@ -1639,8 +2015,8 @@ def reemit_generator(
         row.status = "NONDETERMINISTIC"
         return row
     row.produced = trees[0]
-    row.files = _install_outputs(generator, row.produced, repo)
-    row.status = "INSTALLED"
+    row.files = _plan_outputs(generator, row.produced, repo)
+    row.status = "PREPARED"
     return row
 
 
@@ -1669,11 +2045,12 @@ def _reemit(
     snapshot_base: Path,
     timeout: int,
 ) -> int:
-    """Re-emit every selected generator from one snapshot of ``commit``."""
+    """Prepare every selected generator, then publish all of them or none."""
     by_id = {generator.id: generator for generator in GENERATORS}
     staging = Path(tempfile.mkdtemp(prefix="openssl-rs-reemit-"))
     snapshot: Path | None = None
     rows: list[ReemitRow] = []
+    transaction_failed = False
     try:
         snapshot = snapshot_create(commit, snapshot_base, f"reemit-{commit[:9]}", repo)
         print(f"freeze_all: reemit snapshot {snapshot} at {commit}")
@@ -1688,10 +2065,12 @@ def _reemit(
                 timeout=timeout,
             )
             rows.append(row)
-            if row.status != "INSTALLED":
+            if row.status != "PREPARED":
                 break
+            # Overlay the staged bytes (not the working tree) so a downstream
+            # overlay reader consumes what this invocation prepared.
             _overlay_outputs(snapshot, generator, row.produced)
-        completed = {row.generator for row in rows if row.status == "INSTALLED"}
+        completed = {row.generator for row in rows if row.status == "PREPARED"}
         for generator_id in selected:
             if generator_id not in completed and all(
                 row.generator != generator_id for row in rows
@@ -1702,9 +2081,22 @@ def _reemit(
                         commit,
                         "REFUSED",
                         blocker="not run: an earlier generator in this invocation "
-                        "did not install",
+                        "did not prepare",
                     )
                 )
+        if len(rows) == len(selected) and all(
+            row.status == "PREPARED" for row in rows
+        ):
+            # Nothing has been written to the working tree yet; the whole
+            # invocation succeeds or is rolled back together.
+            try:
+                _promote_prepared(rows, repo=repo, identity=commit)
+            except _TransactionError as error:
+                transaction_failed = True
+                print(f"freeze_all: reemit: {error}", file=sys.stderr)
+            else:
+                for row in rows:
+                    row.status = "INSTALLED"
     finally:
         shutil.rmtree(staging, ignore_errors=True)
         if snapshot is not None:
@@ -1718,6 +2110,8 @@ def _reemit(
     for row in rows:
         _print_reemit(row)
 
+    if transaction_failed:
+        return 1
     if any(row.status in ("FAILED", "NONDETERMINISTIC") for row in rows):
         return 1
     if any(row.status == "REFUSED" for row in rows):
@@ -1731,6 +2125,11 @@ def _reemit_main(arguments: argparse.Namespace) -> int:
         print("freeze_all: --reemit requires --identity <commit>", file=sys.stderr)
         return 2
     repo = Path(arguments.repo).resolve() if arguments.repo else REPO_ROOT
+    try:
+        _recover_incomplete_transactions(repo)
+    except (_TransactionError, OSError) as error:
+        print(f"freeze_all: --reemit: {error}", file=sys.stderr)
+        return 2
     try:
         selected = _reemit_selection(arguments.only)
     except SystemExit as error:

@@ -34,6 +34,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -126,6 +127,22 @@ source = pathlib.Path("evidence/o/O.json").read_text(encoding="utf-8")
 (out / "N.json").write_text(source, encoding="utf-8")
 """
 
+#: Three files in one target directory: ``A`` and ``C`` are new, ``B`` exists
+#: and changes.  Sorted promotion order is A, B, C, so failing the third
+#: ``os.replace`` exercises both a restore and the removal of a new file.
+X_PRODUCER = """\
+import argparse, pathlib
+parser = argparse.ArgumentParser()
+parser.add_argument("--out")
+parser.add_argument("--source-commit")
+arguments = parser.parse_args()
+out = pathlib.Path(arguments.out)
+out.mkdir(parents=True, exist_ok=True)
+(out / "A.json").write_text('{"a": 2}\\n', encoding="utf-8")
+(out / "B.json").write_text('{"b": 2}\\n', encoding="utf-8")
+(out / "C.json").write_text('{"c": 1}\\n', encoding="utf-8")
+"""
+
 
 def _git(repo: Path, *arguments: str) -> str:
     result = subprocess.run(
@@ -215,6 +232,9 @@ def _make_repo(root: Path) -> tuple[Path, str, str, str]:
            ORDER_PRODUCER.replace("__NAME__", repr("Q.json"))
            .replace("__PAYLOAD__", repr('{"q": 1}\n')))
     _write(repo / "evidence/q/Q.json", '{"q": 1}\n')
+    # Transaction fixture: A and C are new targets, B exists and changes.
+    _write(repo / "evidence/x/build_evidence.py", X_PRODUCER)
+    _write(repo / "evidence/x/B.json", '{"b": 1}\n')
     c1 = _commit(repo, "first")
 
     _write(repo / "evidence/g/build_evidence.py",
@@ -486,6 +506,134 @@ class Reemit(unittest.TestCase):
         self.assertIn("Commit the O re-emission first", stderr)
         self.assertEqual((self.repo / "evidence/o/O.json").read_text(), '{"o": 1}\n')
         self.assertEqual((self.repo / "evidence/q/Q.json").read_text(), '{"q": 1}\n')
+        self._assert_no_snapshot()
+
+    def test_success_commits_all_files_and_cleans_the_journal(self) -> None:
+        code, stdout, stderr = self._invoke(
+            (_generator("F", "evidence/f"),),
+            "--identity", self.c2, "--only", "F",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        self.assertIn("INSTALLED", stdout)
+        self.assertEqual((self.repo / "evidence/f/STABLE.json").read_text(), STABLE)
+        self.assertEqual(
+            (self.repo / "evidence/f/NEW.json").read_text(), '{"new": 1}\n'
+        )
+        journal_root = self.repo / ".git/freeze-transactions"
+        self.assertTrue(journal_root.is_dir())
+        self.assertEqual(list(journal_root.iterdir()), [])
+        self._assert_no_snapshot()
+
+    def test_later_generator_failure_leaves_earlier_outputs_uninstalled(self) -> None:
+        self.assertFalse((self.repo / "evidence/f/NEW.json").exists())
+        before = (self.repo / "evidence/f/STABLE.json").read_bytes()
+        # F prepares deterministically, R is non-deterministic: the invocation
+        # must not install F before R has been validated.
+        code, stdout, stderr = self._invoke(
+            (_generator("F", "evidence/f"), _generator("R", "evidence/r")),
+            "--identity", self.c2, "--only", "F,R",
+        )
+        self.assertEqual(code, 1, stderr + stdout)
+        self.assertIn("NONDETERMINISTIC", stdout)
+        self.assertFalse((self.repo / "evidence/f/NEW.json").exists())
+        self.assertEqual((self.repo / "evidence/f/STABLE.json").read_bytes(), before)
+        journal_root = self.repo / ".git/freeze-transactions"
+        if journal_root.is_dir():
+            self.assertEqual(list(journal_root.iterdir()), [])
+        self._assert_no_snapshot()
+
+    def test_promotion_failure_rolls_back_originals_and_removes_new_files(self) -> None:
+        calls = {"count": 0}
+
+        def flaky(source: Path, destination: Path) -> None:
+            calls["count"] += 1
+            if calls["count"] == 3:
+                raise OSError("injected promotion failure")
+            os.replace(source, destination)
+
+        # A (new) and B (changed) are promoted; the third replace fails.  The
+        # transaction must restore B and remove the freshly written A.
+        with mock.patch.object(fa, "_promote_replace", side_effect=flaky):
+            code, stdout, stderr = self._invoke(
+                (_generator("X", "evidence/x"),),
+                "--identity", self.c2, "--only", "X",
+            )
+        self.assertEqual(code, 1, stderr + stdout)
+        self.assertIn("publication failed and was rolled back", stderr)
+        self.assertEqual(calls["count"], 3)
+        self.assertFalse((self.repo / "evidence/x/A.json").exists())
+        self.assertEqual(
+            (self.repo / "evidence/x/B.json").read_text(), '{"b": 1}\n'
+        )
+        self.assertFalse((self.repo / "evidence/x/C.json").exists())
+        journals = list((self.repo / ".git/freeze-transactions").iterdir())
+        self.assertEqual(len(journals), 1)
+        manifest = json.loads((journals[0] / "manifest.json").read_text())
+        self.assertEqual(manifest["state"], "ROLLED_BACK")
+        self.assertFalse((journals[0] / "staged").exists())
+        self.assertFalse((journals[0] / "backup").exists())
+        self._assert_no_snapshot()
+
+    def test_interrupted_transaction_is_recovered_before_new_work(self) -> None:
+        journal = self.repo / ".git/freeze-transactions" / "synthetic-interrupted"
+        (journal / "backup" / "0001").mkdir(parents=True)
+        (journal / "staged").mkdir()
+        original = '{"b": 1}\n'
+        # Simulate a crash mid-promotion: A (new) is already in place and B was
+        # replaced with its backup retained.
+        _write(self.repo / "evidence/x/A.json", '{"a": 2}\n')
+        _write(self.repo / "evidence/x/B.json", '{"b": 2}\n')
+        _write(journal / "backup" / "0001" / "B.json", original)
+        manifest = {
+            "schema": fa.TRANSACTION_SCHEMA,
+            "run_id": "synthetic-interrupted",
+            "kind": "reemit",
+            "identity": self.c2,
+            "state": "PROMOTING",
+            "created_at": "2026-12-08T00:00:00Z",
+            "created_directories": [],
+            "entries": [
+                {"generator": "X", "target": "evidence/x/A.json",
+                 "staged": "staged/0000/A.json", "backup": None,
+                 "existed": False, "prior_sha256": None,
+                 "sha256": fa._sha256(b'{"a": 2}\n')},
+                {"generator": "X", "target": "evidence/x/B.json",
+                 "staged": "staged/0001/B.json",
+                 "backup": "backup/0001/B.json", "existed": True,
+                 "prior_sha256": fa._sha256(original.encode()),
+                 "sha256": fa._sha256(b'{"b": 2}\n')},
+            ],
+        }
+        _write(journal / "manifest.json", json.dumps(manifest, indent=2) + "\n")
+
+        # The synthetic damage is outside the allowed output paths: recovery must
+        # happen before the dirty-tree check or this invocation would be refused.
+        code, stdout, stderr = self._invoke(
+            (_generator("F", "evidence/f"),),
+            "--identity", self.c2, "--only", "F",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        self.assertIn("recovering interrupted freeze transaction", stdout)
+        self.assertFalse((self.repo / "evidence/x/A.json").exists())
+        self.assertEqual(
+            (self.repo / "evidence/x/B.json").read_text(), original
+        )
+        recovered = json.loads((journal / "manifest.json").read_text())
+        self.assertEqual(recovered["state"], "ROLLED_BACK")
+        self.assertFalse((journal / "staged").exists())
+        self.assertFalse((journal / "backup").exists())
+        self._assert_no_snapshot()
+
+    def test_clean_tree_remains_clean_after_success(self) -> None:
+        self.assertEqual(_git(self.repo, "status", "--porcelain").strip(), "")
+        code, stdout, stderr = self._invoke(
+            (_generator("P", "evidence/p"),),
+            "--identity", self.c2, "--only", "P",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        self.assertIn("unchanged", stdout)
+        # Nothing staged or backed up may leak into the working tree.
+        self.assertEqual(_git(self.repo, "status", "--porcelain").strip(), "")
         self._assert_no_snapshot()
 
     def test_producer_without_source_commit_is_refused(self) -> None:
