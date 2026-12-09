@@ -98,11 +98,43 @@ edge the graph does not state. Every mechanism component carries an explicit
 empty `dependsOn`, which is the schema's way to say "declared to have no
 dependencies".
 
-This is why the ledger item `CBOM-DEPS` remains open: the X448 and P-384 ECDH
-components it required now exist, but the hybrid → base edges it also names are
-not derivable from the current graph, which models only assumption-level
-dependencies. Deriving them is a separate, evidence-bearing modelling change,
-not a mechanical edit.
+### 3.1 Why the hybrid → base edges are not derived (2026-12-08)
+
+`CBOM-DEPS` asks for `dependsOn` edges from each hybrid to its base components.
+The assumption graph cannot supply them, and the export does not invent them:
+
+- **No mechanism → mechanism edge exists.** All 19 `edges[]` entries name
+  assumption ids at both ends (0 mechanism endpoints), and no mechanism record
+  carries a field whose value is another mechanism id. `check_combiner` in
+  `validate.py` (lines 173–181) *requires* `components`/`pq_components` to be
+  assumption ids.
+- **The combiner does not identify the halves.** Apart from `spec_ref`, all four
+  hybrids carry the same combiner:
+  `{surviving: AT_LEAST_ONE, components: [EC_DH_CDH],
+  pq_components: [MLKEM_INDCCA_REDUCTION]}`. It cannot distinguish X25519 from
+  X448 or P-256/P-384 ECDH, nor ML-KEM-768 from ML-KEM-1024.
+- **Assumption → mechanism is many-to-many.** Four base mechanisms cite
+  `EC_DH_CDH` (X25519, X448, P256_ECDH, P384_ECDH) and three cite
+  `MLKEM_INDCCA_REDUCTION` (MLKEM_512/768/1024). Projecting the combiner onto
+  mechanisms would therefore attach every hybrid to 7 candidates, of which only
+  2 are correct — 5 false edges per hybrid.
+- **Source references are not composition edges.** Exact `source_refs` overlap
+  yields only `SecP256r1MLKEM768 → P256_ECDH` and
+  `SecP384r1MLKEM1024 → P384_ECDH` (2 of the 8 expected edges), plus one false
+  edge (`SecP256r1MLKEM768 → P256_ECDSA`, same `P256Scalar` symbol);
+  `X25519MLKEM768` and `X448MLKEM1024` share no exact symbol with X25519/X448,
+  and no hybrid shares one with an ML-KEM parameter set.
+- **The composition exists only as prose.** `surviving_component_model` says,
+  for example, "over X448 and ML-KEM-1024", but parsing natural-language
+  algorithm names would need a hand-coded alias table — inventing the edge
+  rather than projecting the graph.
+
+The smallest next step is a graph modelling change with its own evidence: add a
+structured composition field to each hybrid mechanism record (for example
+`composition: {classical: [mechanism-id], pq: [mechanism-id]}`), validate it
+against `mechanisms[].id` and the source binder, and only then project it to
+`dependsOn` in `cbom_export.py`. Until that field exists, every mechanism
+component keeps its explicit empty `dependsOn`.
 
 ## 4. Reproducibility
 
