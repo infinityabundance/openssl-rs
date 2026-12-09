@@ -11,9 +11,10 @@ measured candidate bound both files.
 
 The only honest fix is to regenerate both records from one build and one
 `cargo test --lib -- --test-threads=4` run at the same commit. This tool does
-that mechanically, from templates, so the untouched prose and provenance of the
-existing records are preserved while every measured field is replaced by a value
-observed in the current run.
+that mechanically, from templates: every measured field *and* the narrative
+provenance (`purpose`, `derived_from`, artefact paths/notes, the digest rule) are
+regenerated from values observed in the current run, so the emitted record's
+prose agrees with its numbers.
 
 Deliberate properties
 ---------------------
@@ -258,6 +259,12 @@ def emit(args: argparse.Namespace) -> int:
     ssl_size = ssl_path.stat().st_size
     measured_utc = utc_now()
 
+    # Provenance inputs. All three are optional so the emitter keeps working
+    # without them; the defaults name the release-dir filename.
+    build_log = getattr(args, "build_log", None)
+    libcrypto_rel = getattr(args, "libcrypto_path", None) or "libcrypto.so.3"
+    libssl_rel = getattr(args, "libssl_path", None) or "libssl.so.3"
+
     # --- build record -----------------------------------------------------
     build = build_template
     source_identity = build.get("source_identity")
@@ -266,9 +273,12 @@ def emit(args: argparse.Namespace) -> int:
     source_identity["measured_source_commit"] = ref
     source_identity["measured_source_tree_digest"] = digest
     source_identity["build_source_tree_digest"] = digest
-    # `build_source_tree_digest_rule` is intentionally left exactly as the
-    # template records it (the rule text is the contract; the digest above is
-    # the measurement).
+    source_identity["build_source_tree_digest_rule"] = (
+        "sha256 over canonical JSON of sorted [relpath, size, sha256] for "
+        "src/, Cargo.toml, Cargo.lock, build.rs "
+        "(forensics/tools/phase7_courts.py::_source_tree_digest); "
+        f"{source_tree['count']} files at {ref[:9]}"
+    )
     source_identity["build_head"] = ref
     source_identity["build_ran_at_head"] = True
     source_identity["install_source_commit"] = ref
@@ -281,22 +291,77 @@ def emit(args: argparse.Namespace) -> int:
     artefacts = build.get("artefacts")
     if not isinstance(artefacts, dict):
         raise EvidenceError("template build record has no artefacts object")
-    for name, sha, size in (
-        ("libcrypto.so.3", crypto_sha, crypto_size),
-        ("libssl.so.3", ssl_sha, ssl_size),
+    for name, sha, size, rel_path in (
+        ("libcrypto.so.3", crypto_sha, crypto_size, libcrypto_rel),
+        ("libssl.so.3", ssl_sha, ssl_size, libssl_rel),
     ):
         entry = artefacts.get(name)
         if not isinstance(entry, dict):
             raise EvidenceError(f"template build record has no artefacts[{name!r}]")
+        entry["path"] = rel_path
         entry["sha256"] = sha
         entry["size"] = size
+        entry["note"] = (
+            f"split pair built at {ref[:9]} by the release-evidence workflow; "
+            "sha256 and size measured from the built library."
+        )
 
     measured_candidate = build.get("measured_candidate")
     if not isinstance(measured_candidate, dict):
         raise EvidenceError("template build record has no measured_candidate object")
     measured_candidate["source_commit"] = ref
     measured_candidate["source_tree"] = digest
-    measured_candidate["build_id"] = crypto_sha[:8]
+    measured_candidate["build_id"] = crypto_sha
+    measured_candidate["receipt"] = "emit-manifest.json"
+
+    # --- narrative provenance regenerated from the real inputs -------------
+    build["purpose"] = (
+        f"Install-tree identity for the {str(args.version)} crate, regenerated "
+        "by the release-evidence workflow from one build + "
+        f"`{TEST_COMMAND}` run at the recorded source commit."
+    )
+
+    derived_from = [
+        f"{test_log.name}: `{TEST_COMMAND}` summary parsed from the last "
+        f"`test result` line ({passed} passed, {failed} failed, {ignored} "
+        f"ignored, {total} total)"
+    ]
+    if build_log:
+        derived_from.append(
+            f"{Path(build_log).name}: release-evidence build log for the "
+            "libcrypto (build_phase2.sh) and split libssl (split_build.sh) "
+            f"pair built at {ref[:9]}"
+        )
+    else:
+        derived_from.append(
+            f"split build at {ref[:9]}: libcrypto from build_phase2.sh and "
+            "libssl from split_build.sh, both built by the release-evidence "
+            "workflow (no --build-log supplied)"
+        )
+    derived_from.extend([
+        f"{libcrypto_rel}: built libcrypto.so.3 sha256 {crypto_sha} "
+        f"({crypto_size} bytes)",
+        f"{libssl_rel}: built libssl.so.3 sha256 {ssl_sha} ({ssl_size} bytes)",
+        "forensics/tools/emit_release_evidence.py: regenerated every measured "
+        "field in this record from the inputs above",
+        "forensics/tools/phase7_courts.py::_source_tree_digest: recomputed the "
+        f"source-tree digest at {ref} over {source_tree['count']} files "
+        f"(sha256 {digest})",
+    ])
+    build["derived_from"] = derived_from
+
+    split_non_claim = (
+        "The split pair recorded here is the pair built by the release-evidence "
+        "workflow at the recorded commit; this is not a claim that the "
+        "canonical build emits the split pair (CANONICAL-SPLIT-LINK is tracked "
+        "separately)."
+    )
+    non_claims = build.get("non_claims")
+    if not isinstance(non_claims, list):
+        non_claims = []
+        build["non_claims"] = non_claims
+    if split_non_claim not in non_claims:
+        non_claims.append(split_non_claim)
 
     # `status` is preserved; `release_commit` is never added.
 
@@ -435,6 +500,15 @@ def build_parser() -> argparse.ArgumentParser:
                         help="directory containing libcrypto.so.3 and libssl.so.3")
     parser.add_argument("--test-log", required=True,
                         help="captured `cargo test --lib` output")
+    parser.add_argument("--build-log", default=None,
+                        help="captured build log for the libcrypto + split "
+                             "libssl pair (optional; named in `derived_from`)")
+    parser.add_argument("--libcrypto-path", default="libcrypto.so.3",
+                        help="build-relative path of the built libcrypto.so.3 "
+                             "(default: the release-dir filename)")
+    parser.add_argument("--libssl-path", default="libssl.so.3",
+                        help="build-relative path of the built libssl.so.3 "
+                             "(default: the release-dir filename)")
     parser.add_argument("--out-dir", required=True,
                         help="directory to write the emitted records into")
     parser.add_argument("--allow-dirty", action="store_true",

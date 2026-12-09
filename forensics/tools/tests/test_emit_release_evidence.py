@@ -110,6 +110,9 @@ class FakeCheckout:
         self.test_log = root / "test.log"
         self.test_log.write_text(log_text, encoding="utf-8")
 
+        self.build_log = root / "build.log"
+        self.build_log.write_text("build log\n", encoding="utf-8")
+
         template_build = dict(BUILD_TEMPLATE)
         template_build["version"] = version
         self.template_build = root / "build-template.json"
@@ -130,6 +133,9 @@ class FakeCheckout:
             template_baseline=str(self.template_baseline),
             release_dir=str(self.release),
             test_log=str(self.test_log),
+            build_log=str(self.build_log),
+            libcrypto_path="artifacts/phase2/libcrypto.so.3",
+            libssl_path="court/split/libssl.so.3",
             out_dir=str(self.out),
             allow_dirty=allow_dirty,
             force=False,
@@ -247,19 +253,44 @@ class EmitTests(unittest.TestCase):
         self.assertEqual(build["source_identity"]["build_head"], REF)
         self.assertTrue(build["source_identity"]["build_ran_at_head"])
         self.assertEqual(build["measured_candidate"]["source_commit"], REF)
-        self.assertEqual(
-            build["measured_candidate"]["build_id"],
-            hashlib.sha256(b"crypto-bytes").hexdigest()[:8])
+        crypto_sha = hashlib.sha256(b"crypto-bytes").hexdigest()
+        self.assertEqual(build["measured_candidate"]["build_id"], crypto_sha)
+        self.assertRegex(build["measured_candidate"]["build_id"],
+                         r"^[0-9a-f]{64}$")
+        self.assertEqual(build["measured_candidate"]["receipt"],
+                         "emit-manifest.json")
         self.assertEqual(build["artefacts"]["libcrypto.so.3"]["size"], 12)
+
+        # narrative provenance is regenerated from the real inputs
+        self.assertIn("regenerated", build["purpose"])
+
+        rule = build["source_identity"]["build_source_tree_digest_rule"]
+        self.assertIn(REF[:9], rule)
+        self.assertIn("4 files", rule)  # fixture has 4 build-relevant files
+        self.assertNotIn("b36977a6", rule)
+
+        derived = "\n".join(build["derived_from"])
+        self.assertIn("emit_release_evidence.py", derived)
+        self.assertIn(checkout.test_log.name, derived)
+        self.assertNotIn("court/build65", derived)
+        self.assertNotIn("b36977a6", derived)
+
+        # artefact paths/notes describe the split pair, not the canonical build
+        self.assertEqual(build["artefacts"]["libcrypto.so.3"]["path"],
+                         "artifacts/phase2/libcrypto.so.3")
+        self.assertEqual(build["artefacts"]["libssl.so.3"]["path"],
+                         "court/split/libssl.so.3")
+        for name in ("libcrypto.so.3", "libssl.so.3"):
+            note = build["artefacts"][name]["note"]
+            self.assertIn("split pair", note)
+            self.assertNotIn("canonical builds", note)
 
         # untouched values survive; status is not promoted
         self.assertEqual(build["status"], "PREPARED")
-        self.assertEqual(build["purpose"], "marker-purpose")
-        self.assertEqual(build["non_claims"], ["build receipt only"])
+        self.assertEqual(build["non_claims"][0], "build receipt only")
+        self.assertTrue(any("CANONICAL-SPLIT-LINK" in clause
+                            for clause in build["non_claims"]))
         self.assertNotIn("release_commit", build)
-        self.assertEqual(
-            build["source_identity"]["build_source_tree_digest_rule"],
-            "RULE TEXT IS A CONTRACT")
 
         self.assertEqual(baseline["source_commit"], REF)
         self.assertEqual(baseline["custom_marker"], {"keep": True})
@@ -274,7 +305,6 @@ class EmitTests(unittest.TestCase):
             BASELINE_TEMPLATE["source_commit"])
 
         # manifest hashes match the files on disk
-        crypto_sha = hashlib.sha256(b"crypto-bytes").hexdigest()
         self.assertEqual(manifest["artefacts"]["libcrypto.so.3"]["sha256"],
                          crypto_sha)
         for name in ("build-0.0.65.json", "test-baseline.json"):

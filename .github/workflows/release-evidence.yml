@@ -201,6 +201,7 @@ jobs:
             --template-baseline "forensics/memory-safety/campaign/safe-c33/atlas-refresh/test-baseline.json" \
             --release-dir "$RUNNER_TEMP/release" \
             --test-log "$RUNNER_TEMP/test.log" \
+            --build-log "$RUNNER_TEMP/build.log" --libcrypto-path artifacts/phase2/libcrypto.so.3 --libssl-path court/split/libssl.so.3 \
             --out-dir "$RUNNER_TEMP/out" \
             --allow-dirty
 
