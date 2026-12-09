@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-08T23:15:11-05:00",
+  "generated_utc": "2026-12-08T23:33:27-05:00",
   "candidate": {
-    "commit": "02fc8403ca447bae0fd1858654b2bc9686cb4bf2",
+    "commit": "25e3bfb95d6206de56d8cd0bcb08ff42e0ff637c",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "39d2213f206ea82dc44cf4ea4238595683d4e6aa",
+    "tree": "9ca994f8ba8f6e648b2c9bc4cc191a87cbdf8a43",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29125,
+    "tracked_file_count_at_commit": 29127,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 02fc8403ca447bae0fd1858654b2bc9686cb4bf2 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 25e3bfb95d6206de56d8cd0bcb08ff42e0ff637c -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -89,6 +89,9 @@
       "forensics/phase7-obligations.json",
       "forensics/phase8-obligations.json",
       "forensics/phase9-obligations.json"
+    ],
+    "excluded": [
+      "forensics/tools/pin_manifest.json"
     ]
   },
   "object_store": {
@@ -103,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2156,
+  "input_count": 2155,
   "inputs": [
     {
       "path": ".git",
@@ -4314,8 +4317,8 @@
     {
       "path": "forensics/tools/etp6_package.py",
       "role": "tool",
-      "bytes": 34348,
-      "sha256": "dd8ec33e9d50ba168bff0076b41c7c0361e74473b055998d473b1fdca8a68d05"
+      "bytes": 35163,
+      "sha256": "e07d12b0c0621cdeed6105347c693764893f02b4c3177c2968d2bfafd73e07e6"
     },
     {
       "path": "forensics/tools/etp6_verify.py",
@@ -5854,12 +5857,6 @@
       "sha256": "e5f81965c01789aded514ffe90c38df477f88856692f6b0a2a34ed83919dca67"
     },
     {
-      "path": "forensics/tools/pin_manifest.json",
-      "role": "evidence",
-      "bytes": 13748,
-      "sha256": "83f2336b8066c9726e27a952994dc20601c05b3ef03342883acb946e4e4a5b71"
-    },
-    {
       "path": "forensics/tools/pin_resolvability.py",
       "role": "tool",
       "bytes": 16231,
@@ -6576,8 +6573,8 @@
     {
       "path": "forensics/tools/tests/test_harden.py",
       "role": "tool",
-      "bytes": 31973,
-      "sha256": "5cc21eda93a35d155c565f7a8c75beddb6a9fa38dd2c6889fbd13516b97d0e31"
+      "bytes": 32922,
+      "sha256": "e4895cf01fc558c60c667babef29d4986b03ac43b78636e2823c5130872f1a56"
     },
     {
       "path": "forensics/tools/tests/test_hazard_register.py",
@@ -6864,8 +6861,8 @@
     {
       "path": "forensics/tools/tests/test_sigstore_bundle.py",
       "role": "tool",
-      "bytes": 46297,
-      "sha256": "b3dcd3b1c99cf6d6472452b0e0ad46b59b87c6cd178f914b5598b5babaf1bbdc"
+      "bytes": 47604,
+      "sha256": "015e3b2cfbd8afe5931c60f9e1265344c237a6a99018d121b45c08a57dd4eb35"
     },
     {
       "path": "forensics/tools/tests/test_source_bind.py",
