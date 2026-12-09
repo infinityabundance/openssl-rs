@@ -41,6 +41,7 @@ use crate::bn::bignum::{
     BN_asc2bn, BN_dup, BN_free, BN_is_odd, BN_is_one, BN_new, BN_set_word, BigNum,
 };
 use crate::bn::ctx::{BN_GENCB_free, BN_GENCB_new};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup};
 use crate::evp::digest::{EVP_MD_get_size, EVP_MD_get_type, EvpMd};
 use crate::evp::legacy_sha::EVP_sha1;
 use crate::evp::p_legacy_assign::EVP_PKEY_get0_RSA;
@@ -84,7 +85,6 @@ use crate::runtime::constant_time::{
     constant_time_msb_s, constant_time_msb_u32, constant_time_select, constant_time_select_int,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_md2, NID_md4, NID_md5, NID_md5_sha1, NID_mdc2, NID_ripemd160, NID_sha1, NID_sha224,
@@ -139,7 +139,7 @@ unsafe fn rsa_pss_restricted(rctx: *const RsaPkeyCtx) -> bool {
 /// `ctx` must be live and its `pmeth` non-NULL.
 unsafe fn pkey_ctx_is_pss(ctx: *const EvpPkeyCtx) -> bool {
     // SAFETY: `ctx` is live and `pmeth` is the method the context was built from.
-    unsafe { (*(*ctx).pmeth).pkey_id == EVP_PKEY_RSA_PSS }
+    unsafe { (*(*ctx).pmeth()).pkey_id == EVP_PKEY_RSA_PSS }
 }
 
 /// `RSA_PKEY_CTX` — `crypto/rsa/rsa_pmeth.c:33-57`.
@@ -1475,7 +1475,7 @@ unsafe extern "C" fn pkey_rsa_keygen(ctx: *mut EvpPkeyCtx, pkey: *mut EvpPkey) -
     }
     if ret > 0 {
         // SAFETY: `ctx` is live and `pkey` and `rsa` are live.
-        unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth).pkey_id, rsa.cast::<c_void>()) };
+        unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth()).pkey_id, rsa.cast::<c_void>()) };
     } else {
         // SAFETY: `rsa` is this call's own object on this arm.
         unsafe { RSA_free(rsa) };

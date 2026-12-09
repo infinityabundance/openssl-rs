@@ -54,12 +54,12 @@ use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
 use crate::context::lib_ctx_get_concrete;
+use crate::crypto_abi::CRYPTO_strndup;
 use crate::provider::activate::{
     ossl_provider_doall_activated, ossl_provider_query_operation, ossl_provider_unquery_operation,
     OsslAlgorithm,
 };
 use crate::provider::{ossl_provider_libctx, OsslProvider};
-use crate::runtime::mem::CRYPTO_strndup;
 
 /// The authority's translation unit, so a failing allocation records its coordinates.
 const FILE: *const c_char = c"../../src/openssl-3.6.4/crypto/core_algorithm.c".as_ptr();

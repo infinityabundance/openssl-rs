@@ -34,6 +34,7 @@ use crate::crmf::crmf_asn::{
     CrmfCertId, CrmfCertRequest, CrmfCertTemplate, CrmfEncryptedKey, CrmfEncryptedValue, CrmfMsg,
     CrmfPkiPublicationInfo, OSSL_CRMF_CERTID_dup, OSSL_CRMF_CERTID_free, OSSL_CRMF_CERTID_new,
 };
+use crate::crypto_abi::CRYPTO_malloc;
 use crate::evp::cipher::EVP_CIPHER_free;
 use crate::evp::legacy_evp::EVP_get_cipherbyname;
 use crate::evp::pkey::{EVP_PKEY_get_default_digest_name, EvpPkey};
@@ -43,7 +44,6 @@ use crate::runtime::constant_time::{
 use crate::runtime::err::err_reasons::*;
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_malloc;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, OBJ_nid2obj, OBJ_obj2nid, OBJ_obj2txt};
 use crate::runtime::obj::{NID_cmKGA, NID_ext_key_usage};

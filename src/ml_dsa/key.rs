@@ -35,16 +35,16 @@ use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 use std::ffi::CStr;
 
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc_array, CRYPTO_memcmp, CRYPTO_memdup,
+    CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::evp::digest::{
     EVP_MD_CTX_free, EVP_MD_CTX_new, EVP_MD_fetch, EVP_MD_free, EVP_MD_up_ref, EvpMdCtx,
 };
 use crate::evp::pkey::{OSSL_KEYMGMT_SELECT_PRIVATE_KEY, OSSL_KEYMGMT_SELECT_PUBLIC_KEY};
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::err::{err_sites, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc_array, CRYPTO_memcmp, CRYPTO_memdup,
-    CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_free, CRYPTO_secure_malloc};
 

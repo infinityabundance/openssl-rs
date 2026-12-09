@@ -1,0 +1,15 @@
+docs_consistency.py run in openssl-rs-court-58-tools (4 GiB cgroup) at
+HEAD 91e84972267ec812864f6b18cc3f23b74a47a402, after the gate-entry and
+ledger edits.
+
+DOCS_CONSISTENCY_EXIT=0
+
+Last line of output:
+[docs-consistency] ok: 30 hand-written claim(s) agree with their generated
+sources; the earned-trust constitution, the kernel register, the release-state
+checker, the campaign-b-assumption-graph check, the campaign-b-cbom check and
+the campaign-b-source-bind check are wired
+
+The run also printed its pre-existing EXEMPT/ DECLARED notices (Phase-7 seal
+candidate and 5 UNAVAILABLE_DECLARED kernel subjects); none is caused by this
+change and none is reported as a pass.

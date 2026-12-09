@@ -1,0 +1,85 @@
+================ candidate ================
+-- resolved objects --
+	libssl.so.3 => /work/artifacts/install-8f61f271-2829b9f4/lib/libssl.so.3 (0x00007f96fe000000)
+	libcrypto.so.3 => /work/artifacts/install-8f61f271-2829b9f4/lib/libcrypto.so.3 (0x00007f96fd600000)
+-- in-process --
+BUILD: OpenSSL 3.6.4 25 Aug 2026
+ERRTEST: set_cipher_list=0 peek=0x0 lib=-1 reason=(none)
+  drain[ssl-raised] EMPTY
+MIXED: bio_new_file=(nil) ssl_set_cipher=0
+  drain[mixed 0] 0x80000002 lib=2 reason=(null)
+  drain[mixed 1] 0x10000080 lib=32 reason=no such file
+RAISE: use_certificate_file(junk)=0 peek=0x4800064 lib=9 reason=bad base64 decode
+  drain[ssl-raise 0] 0x4800064 lib=9 reason=bad base64 decode
+  drain[ssl-raise 1] 0xa080009 lib=20 reason=PEM lib
+ALLOC: installed=1 mallocs ctx_new=56 ssl_new=4 total=2532 reallocs=2 frees=493 foreign=0
+X509: use=1 cert=0x562d08faebf0 frees_during=49 foreign_during=0 foreign_total=0
+RAND: status_before=1 bytes=1,1 differ=1 status_after=1
+INIT: init_ssl=1,1
+-- cleanup --
+CLEANUP: init_ssl_after_cleanup=0
+-- reinit after cleanup --
+REINIT: init_ssl_after_cleanup=0
+REINIT: SSL_CTX_new_after_cleanup=(nil)
+REINIT: survived
+-- unload (dlopen/dlclose libssl) --
+UNLOAD: use_cert_file(junk)=0 peek=0x4800064 reason=bad base64 decode mapped_before=1
+UNLOAD: error_string_before=error:04800064:PEM routines::bad base64 decode
+UNLOAD: dlclose -> 0
+UNLOAD: mapped_after=1
+C0EF748DE87F0000:error:04800064:PEM routines:PEM_read_bio_ex:bad base64 decode:../../src/openssl-3.6.4/crypto/pem/pem_lib.c:1000:
+C0EF748DE87F0000:error:0A080009:SSL routines::PEM lib:ssl/ssl_rsa.c:351:
+UNLOAD: survived
+-- randshare ssl (does libssl's handshake advance libcrypto's primary?) --
+RANDSHARE[ssl]: primary=0x5646659eda70 set_reseed=1 counters_ok=1,1 c0=2 c1=6 delta=4 rc=-1
+RANDSHARE[ssl]: client_random=529b086bb43abb3375ce4759e074a7f57c4e1f4f6db5ef2c524e92f8037eb3b2
+-- randshare crypto (positive control: libcrypto RAND_bytes) --
+RANDSHARE[crypto]: primary=0x55b173f59a70 set_reseed=1 counters_ok=1,1 c0=2 c1=4 delta=2 rc=1
+-- providershare: NOT_RUN (no /work/artifacts/install-8f61f271-2829b9f4/lib/ossl-modules) --
+-- providerfallback: NOT_RUN (no /work/artifacts/install-8f61f271-2829b9f4/lib/ossl-modules) --
+================ authority ================
+-- resolved objects --
+	libssl.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libssl.so.3 (0x00007fa767c77000)
+	libcrypto.so.3 => /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3 (0x00007fa767600000)
+-- in-process --
+BUILD: OpenSSL 3.6.4 25 Aug 2026
+ERRTEST: set_cipher_list=0 peek=0xa0000b9 lib=20 reason=no cipher match
+  drain[ssl-raised 0] 0xa0000b9 lib=20 reason=no cipher match
+MIXED: bio_new_file=(nil) ssl_set_cipher=0
+  drain[mixed 0] 0x80000002 lib=2 reason=(null)
+  drain[mixed 1] 0x10000080 lib=32 reason=no such file
+  drain[mixed 2] 0xa0000b9 lib=20 reason=no cipher match
+RAISE: use_certificate_file(junk)=0 peek=0x4800064 lib=9 reason=bad base64 decode
+  drain[ssl-raise 0] 0x4800064 lib=9 reason=bad base64 decode
+  drain[ssl-raise 1] 0xa080009 lib=20 reason=PEM lib
+ALLOC: installed=1 mallocs ctx_new=332 ssl_new=16 total=9428 reallocs=208 frees=2206 foreign=0
+X509: use=1 cert=0x56158bf398d0 frees_during=295 foreign_during=0 foreign_total=0
+RAND: status_before=1 bytes=1,1 differ=1 status_after=1
+INIT: init_ssl=1,1
+-- cleanup --
+CLEANUP: init_ssl_after_cleanup=0
+-- reinit after cleanup --
+REINIT: init_ssl_after_cleanup=0
+REINIT: SSL_CTX_new_after_cleanup=(nil)
+REINIT: survived
+-- unload (dlopen/dlclose libssl) --
+UNLOAD: use_cert_file(junk)=0 peek=0x4800064 reason=bad base64 decode mapped_before=1
+UNLOAD: error_string_before=error:04800064:PEM routines::bad base64 decode
+UNLOAD: dlclose -> 0
+UNLOAD: mapped_after=1
+40D770F7B07F0000:error:04800064:PEM routines:PEM_read_bio_ex:bad base64 decode:../../src/openssl-3.6.4/crypto/pem/pem_lib.c:1000:
+40D770F7B07F0000:error:0A080009:SSL routines:SSL_CTX_use_certificate_file:PEM lib:../../src/openssl-3.6.4/ssl/ssl_rsa.c:351:
+UNLOAD: survived
+-- randshare ssl (does libssl's handshake advance libcrypto's primary?) --
+RANDSHARE[ssl]: primary=0x55c1825c7220 set_reseed=1 counters_ok=1,1 c0=2 c1=8 delta=6 rc=-1
+RANDSHARE[ssl]: client_random=68c7be106c973969c4bfb261e057af1cd3f77c778cfbc98faf21f98a682d43ab
+-- randshare crypto (positive control: libcrypto RAND_bytes) --
+RANDSHARE[crypto]: primary=0x5652bbbaf220 set_reseed=1 counters_ok=1,1 c0=2 c1=4 delta=2 rc=1
+-- providershare (legacy loaded through libcrypto) --
+PROVIDERSHARE: default_loaded=1 legacy_loaded=1
+PROVIDERSHARE: libcrypto_md4=1 des_ede3=1 rc4=1
+PROVIDERSHARE: ssl_ctx=0x556a6d045e10
+PROVIDERSHARE: libssl_cipher_aes128=1 3des=0 rc4=0
+-- providerfallback (legacy-only disables fallback; does libssl share the store?) --
+PROVIDERFALLBACK: legacy_loaded=1
+PROVIDERFALLBACK: ssl_ctx_after_legacy_only=(nil)

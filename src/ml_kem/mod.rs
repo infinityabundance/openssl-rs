@@ -57,8 +57,9 @@ pub(crate) const ML_KEM_RANDOM_BYTES: usize = 32;
 pub(crate) const ML_KEM_SEED_BYTES: usize = ML_KEM_RANDOM_BYTES * 2;
 /// `ML_KEM_PKHASH_BYTES` — `crypto/ml_kem.h:50`.
 pub(crate) const ML_KEM_PKHASH_BYTES: usize = 32;
-/// `ML_KEM_SHARED_SECRET_BYTES` — `crypto/ml_kem.h:51`.
-pub(crate) const ML_KEM_SHARED_SECRET_BYTES: usize = 32;
+/// `ML_KEM_SHARED_SECRET_BYTES` — `crypto/ml_kem.h:51`. The value lives in the
+/// shared `ml_kem_leaf` so the SSL tree can name it; this path stays stable.
+pub(crate) use crate::ml_kem_leaf::ML_KEM_SHARED_SECRET_BYTES;
 
 /// `INVERSE_DEGREE` — `ml_kem.c:42`, `(ML_KEM_PRIME - 2 * 13)`, the `(n/2)^-1 mod q` of the iNTT.
 pub(crate) const INVERSE_DEGREE: u16 = (ML_KEM_PRIME - 2 * 13) as u16;

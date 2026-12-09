@@ -16,33 +16,62 @@ use core::ffi::{c_char, c_int};
 use core::ptr;
 use core::sync::atomic::{fence, AtomicI32, Ordering};
 
-use crate::bn::arith::{BN_add, BN_mul, BN_nnmod};
+use crate::bn::arith::{add_fixed_width, BN_mul, BN_nnmod};
 use crate::bn::bignum::{
-    bn_get_top, bn_wexpand, BN_consttime_swap, BN_copy, BN_is_bit_set, BN_is_negative, BN_is_zero,
-    BN_set_flags, BigNum, BN_FLG_CONSTTIME,
+    as_mut, as_ref, bn_get_top, bn_wexpand, BN_consttime_swap, BN_copy, BN_is_bit_set,
+    BN_is_negative, BN_is_zero, BN_set_flags, BigNum, PublicWidthScalar, StageError,
+    BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new, BN_CTX_start, BnCtx};
 use crate::bn::intern::bn_compute_wNAF;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_malloc_array};
 use crate::ec::field::ScalarLadderWorkspace;
 use crate::ec::lib::{
     ossl_ec_point_blind_coordinates, EC_GROUP_get0_generator, EC_GROUP_get0_order, EC_POINT_add,
     EC_POINT_clear_free, EC_POINT_cmp, EC_POINT_copy, EC_POINT_dbl, EC_POINT_free, EC_POINT_invert,
     EC_POINT_is_at_infinity, EC_POINT_new, EC_POINT_set_to_infinity, EC_pre_comp_free,
 };
+use crate::ec::mont::ossl_ec_GFp_mont_field_mul;
 use crate::ec::p256::{self, FieldDomain, FieldKernel, SelectedFieldKernel};
 use crate::ec::smpl::{
-    declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
-    ossl_ec_GFp_simple_ladder_step_workspace,
+    declassify_coordinate, ec_method_field_is_plain, ossl_ec_GFp_mont_ladder_step,
+    ossl_ec_GFp_simple_ladder_step, ossl_ec_GFp_simple_ladder_step_workspace,
+    stage_coordinate_fixed, stage_point_xz_fixed,
 };
-use crate::ec::{EcGroup, EcLadderFn, EcPoint, Pct};
+use crate::ec::{EcFieldMulFn, EcGroup, EcLadderFn, EcPoint, Pct};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_malloc_array};
 
 /// The `crypto/ec/ec_mult.c` translation unit, as the allocator reports it. It is a source-tree
 /// file, so its `__FILE__` carries the admitted build record's prefix.
 const FILE: &core::ffi::CStr = c"../../src/openssl-3.6.4/crypto/ec/ec_mult.c";
+
+/// Test-only control selecting the authority's normalising scalar blinding.
+///
+/// The ctgrind A/B runs measure both arms from one built test binary: with
+/// `CT_EC_LEGACY_SCALAR_BLINDING` set, [`ossl_ec_scalar_mul_ladder`] forms the
+/// blinded scalar with `BN_add` + `BN_consttime_swap` (the pre-change path);
+/// otherwise it uses the fixed-width entries. `#[cfg(test)]` keeps the switch
+/// out of every release artefact.
+#[cfg(test)]
+pub(crate) mod probe {
+    use core::sync::atomic::{AtomicU8, Ordering};
+
+    static LEGACY: AtomicU8 = AtomicU8::new(0);
+
+    pub(crate) fn legacy_scalar_blinding() -> bool {
+        match LEGACY.load(Ordering::Relaxed) {
+            1 => false,
+            2 => true,
+            _ => {
+                let on = std::env::var_os("CT_EC_LEGACY_SCALAR_BLINDING").is_some();
+                LEGACY.store(if on { 2 } else { 1 }, Ordering::Relaxed);
+                on
+            }
+        }
+    }
+}
 
 /// `struct ec_pre_comp_st` — `crypto/ec/ec_mult.c:37-48`.
 ///
@@ -141,7 +170,7 @@ unsafe fn ec_pre_comp_new(group: *const EcGroup) -> *mut EcPreCompSt {
 /// `pre` is null or a live precomputation object; the returned pointer is `pre`.
 #[allow(dead_code)] // read by `ec_lib.c`'s `EC_GROUP_copy` and `EC_pre_comp_dup`
 #[allow(non_snake_case)] // the authority's own symbol name; ABI-PROTOTYPE resolves it by this exact spelling
-pub(crate) unsafe extern "C" fn EC_ec_pre_comp_dup(pre: *mut EcPreCompSt) -> *mut EcPreCompSt {
+pub(crate) unsafe fn EC_ec_pre_comp_dup(pre: *mut EcPreCompSt) -> *mut EcPreCompSt {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
         if !pre.is_null() {
@@ -162,7 +191,7 @@ pub(crate) unsafe extern "C" fn EC_ec_pre_comp_dup(pre: *mut EcPreCompSt) -> *mu
 ///
 /// `pre` is null or live, and must not be used again after this call unless a reference remains.
 #[allow(non_snake_case)] // the authority's own symbol name; ABI-PROTOTYPE resolves it by this exact spelling
-pub(crate) unsafe extern "C" fn EC_ec_pre_comp_free(pre: *mut EcPreCompSt) {
+pub(crate) unsafe fn EC_ec_pre_comp_free(pre: *mut EcPreCompSt) {
     // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
     unsafe {
         if pre.is_null() {
@@ -271,15 +300,14 @@ pub(crate) unsafe fn ec_point_ladder_post(
 
 /// `EC_POINT_BN_set_flags(P, flags)` — `crypto/ec/ec_mult.c:104-109`.
 ///
-/// # Safety
-///
-/// `p` is live and its three coordinates are live.
-unsafe fn ec_point_bn_set_flags(p: *mut EcPoint, flags: c_int) {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+/// `p` is a live point; its three coordinates are borrowed through it.
+fn ec_point_bn_set_flags(p: &mut EcPoint, flags: c_int) {
+    // SAFETY: a live `EcPoint`'s coordinate slots are NULL or live `BIGNUM`s it
+    // owns; `BN_set_flags` accepts a null slot unchanged.
     unsafe {
-        BN_set_flags((*p).x, flags);
-        BN_set_flags((*p).y, flags);
-        BN_set_flags((*p).z, flags);
+        BN_set_flags(p.x, flags);
+        BN_set_flags(p.y, flags);
+        BN_set_flags(p.z, flags);
     }
 }
 
@@ -289,19 +317,111 @@ unsafe fn ec_point_bn_set_flags(p: *mut EcPoint, flags: c_int) {
 /// exchanged exactly when the flags differ and the condition is set; the answer is that
 /// difference, which the authority stores in `t` and drops.
 ///
+/// `a` and `b` are live, distinct points; each is borrowed exclusively through this
+/// call, so no conflicting reference can reach the same point.
+fn ec_point_cswap(c: c_int, a: &mut EcPoint, b: &mut EcPoint, w: c_int) -> c_int {
+    // SAFETY: the two points are distinct, so their coordinate slots do not
+    // overlap; each slot is NULL or a live `BIGNUM` and `BN_consttime_swap`
+    // accepts the unset state.
+    unsafe {
+        BN_consttime_swap(c as core::ffi::c_ulong, a.x, b.x, w);
+        BN_consttime_swap(c as core::ffi::c_ulong, a.y, b.y, w);
+        BN_consttime_swap(c as core::ffi::c_ulong, a.z, b.z, w);
+        let t = (a.z_is_one ^ b.z_is_one) & c;
+        a.z_is_one ^= t;
+        b.z_is_one ^= t;
+        t
+    }
+}
+
+/// Exchange two equal-length limb magnitudes under an all-ones/all-zeros mask.
+///
+/// This is the branch-free primitive behind [`ec_point_cswap_fixed`]: a zero mask
+/// leaves both slices untouched, an all-ones mask swaps them, and every limb is
+/// visited regardless. The search for a mask error is the negative control in
+/// this module's tests.
+fn swap_limbs_masked(x: &mut [u64], y: &mut [u64], mask: u64) {
+    debug_assert_eq!(x.len(), y.len());
+    for (a, b) in x.iter_mut().zip(y.iter_mut()) {
+        let t = (*a ^ *b) & mask;
+        *a ^= t;
+        *b ^= t;
+    }
+}
+
+/// `EC_POINT_CSWAP` over the ladder's fixed-width X/Z state.
+///
+/// The public [`BN_consttime_swap`] normalises both magnitudes after every swap,
+/// which would reintroduce a secret-derived length on the next step's product.
+/// The ladder's coordinates are held at exactly `width = group->field.d.len()`
+/// limbs, so this swaps that public count of limbs with a mask and leaves the
+/// length at `width`. `Y` is not swapped: the Montgomery step neither reads nor
+/// writes it, and `ladder_post` recomputes `r->Y` (the same observational
+/// equivalence the P-256 engine documents). The `Z_is_one` flags are exchanged
+/// exactly as the authority's macro does.
+///
+/// Answers 1 when both X/Z magnitudes were at `width` and the swap ran, 0 when a
+/// coordinate is not at the ladder's fixed width (a caller bug the driver reports
+/// as a ladder failure rather than silently skipping the swap).
+///
 /// # Safety
 ///
-/// `a` and `b` are live points with live coordinates.
-unsafe fn ec_point_cswap(c: c_int, a: *mut EcPoint, b: *mut EcPoint, w: c_int) -> c_int {
-    // SAFETY: the enclosing function's `# Safety` section is the contract for every pointer used here.
+/// `a` and `b` are live, distinct points; each X/Z coordinate is a live
+/// `BIGNUM` whose magnitude is exactly `width` limbs; `width` is the modulus'
+/// public limb count.
+unsafe fn ec_point_cswap_fixed(c: c_int, a: &mut EcPoint, b: &mut EcPoint, width: usize) -> c_int {
+    let mask = (c as u64).wrapping_neg();
+    // SAFETY: the two points are distinct, so their coordinate slots do not
+    // overlap; every slot is a live `BIGNUM` at `width` limbs per the contract.
     unsafe {
-        BN_consttime_swap(c as core::ffi::c_ulong, (*a).x, (*b).x, w);
-        BN_consttime_swap(c as core::ffi::c_ulong, (*a).y, (*b).y, w);
-        BN_consttime_swap(c as core::ffi::c_ulong, (*a).z, (*b).z, w);
-        let t = ((*a).z_is_one ^ (*b).z_is_one) & c;
-        (*a).z_is_one ^= t;
-        (*b).z_is_one ^= t;
-        t
+        for (x, y) in [(a.x, b.x), (a.z, b.z)] {
+            let (Some(x), Some(y)) = (as_mut(x), as_mut(y)) else {
+                return 0;
+            };
+            if x.d.len() != width || y.d.len() != width {
+                return 0;
+            }
+            swap_limbs_masked(&mut x.d, &mut y.d, mask);
+        }
+    }
+    let t = (a.z_is_one ^ b.z_is_one) & c;
+    a.z_is_one ^= t;
+    b.z_is_one ^= t;
+    1
+}
+
+/// Exchange the ladder's two blinded scalars under a mask at the public scalar
+/// width, without the normalising trim [`BN_consttime_swap`] performs.
+///
+/// The authority's public swap is unchanged. The ladder cannot use it here: its
+/// `limbs::normalise` turns the selected scalar's limb count back into a
+/// function of the secret value, which the next `BN_is_bit_set` consumes. Both
+/// operands are held at exactly `width` limbs by [`add_fixed_width`], so this
+/// visits that public count and leaves the length there; the value is what the
+/// authority's swap selects.
+///
+/// Answers 1 when both magnitudes were at `width` and the swap ran, 0 otherwise
+/// (a caller bug the driver reports as a ladder failure).
+///
+/// # Safety
+///
+/// `a` and `b` are live, distinct `BIGNUM`s whose magnitudes are exactly
+/// `width` limbs; `width` is the scalar's public width.
+fn scalar_cswap_fixed(c: c_int, a: *mut BigNum, b: *mut BigNum, width: usize) -> bool {
+    let mask = (c as u64).wrapping_neg();
+    // SAFETY: `a` and `b` are live and distinct per this function's contract.
+    unsafe {
+        let (Some(x), Some(y)) = (as_mut(a), as_mut(b)) else {
+            return false;
+        };
+        if x.d.len() != width || y.d.len() != width {
+            return false;
+        }
+        swap_limbs_masked(&mut x.d, &mut y.d, mask);
+        let t = ((x.neg as u64) ^ (y.neg as u64)) & mask;
+        x.neg = ((x.neg as u64) ^ t) as c_int;
+        y.neg = ((y.neg as u64) ^ t) as c_int;
+        true
     }
 }
 
@@ -360,9 +480,9 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                 break 'err;
             }
 
-            ec_point_bn_set_flags(p, BN_FLG_CONSTTIME);
-            ec_point_bn_set_flags(r, BN_FLG_CONSTTIME);
-            ec_point_bn_set_flags(s, BN_FLG_CONSTTIME);
+            ec_point_bn_set_flags(&mut *p, BN_FLG_CONSTTIME);
+            ec_point_bn_set_flags(&mut *r, BN_FLG_CONSTTIME);
+            ec_point_bn_set_flags(&mut *s, BN_FLG_CONSTTIME);
 
             let cardinality = BN_CTX_get(ctx);
             let lambda = BN_CTX_get(ctx);
@@ -391,14 +511,73 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                 break 'err;
             }
 
-            if BN_copy(k, scalar).is_null() {
+            // The blinded scalar and its alternative are held at the width the
+            // authority reserved with `bn_wexpand(.., group_top + 2)`.
+            let scalar_width = usize::try_from(group_top).unwrap_or(0) + 2;
+
+            // CT-EC-PUBLIC-WIDTH-SCALAR: construct the ladder input at the public
+            // scalar width in one step, here at admission. The constructor reads
+            // the caller's stored length exactly once (the copy count) and then
+            // stores the value in storage whose length word is `scalar_width`, so
+            // the setup guard below, the blinding and every per-bit read see
+            // public geometry rather than a value-derived length. The value and
+            // sign are unchanged. A scalar wider than the width takes the
+            // authority's variable-time reduction first and is then staged the
+            // same way.
+            //
+            // SAFETY: `scalar` is live per this function's `# Safety` section.
+            let Some(src) = as_ref(scalar) else {
                 raise_site(&err_sites::EC_MULT_217);
                 break 'err;
-            }
-
+            };
+            let staged = match PublicWidthScalar::from_bn(src, scalar_width) {
+                Ok(scalar) => scalar,
+                Err(StageError::TooWide) => {
+                    /*-
+                     * this is an unusual input, and we don't guarantee
+                     * constant-timeness
+                     */
+                    if BN_copy(k, scalar).is_null() {
+                        raise_site(&err_sites::EC_MULT_217);
+                        break 'err;
+                    }
+                    if BN_nnmod(k, k, cardinality, ctx) == 0 {
+                        raise_site(&err_sites::EC_MULT_229);
+                        break 'err;
+                    }
+                    // SAFETY: `k` is the live slot this frame owns.
+                    let Some(reduced) = as_ref(k) else {
+                        raise_site(&err_sites::EC_MULT_212);
+                        break 'err;
+                    };
+                    match PublicWidthScalar::from_bn(reduced, scalar_width) {
+                        Ok(scalar) => scalar,
+                        Err(_) => {
+                            raise_site(&err_sites::EC_MULT_212);
+                            break 'err;
+                        }
+                    }
+                }
+                Err(StageError::Refused) => {
+                    raise_site(&err_sites::EC_MULT_212);
+                    break 'err;
+                }
+            };
+            // SAFETY: `k` was checked non-null above and is this frame's slot.
+            let Some(dst) = as_mut(k) else {
+                raise_site(&err_sites::EC_MULT_212);
+                break 'err;
+            };
+            staged.install(dst);
             BN_set_flags(k, BN_FLG_CONSTTIME);
 
-            if crate::bn::bignum::BN_num_bits(k) > cardinality_bits || BN_is_negative(k) != 0 {
+            // CT-EC-NONCE-LENGTH: `BN_num_bits(k)` scans down to the top non-zero limb
+            // (`rposition`), re-reading the same value-derived length the admission
+            // constructor just normalised away. The constant-time form visits every limb
+            // under a mask, so the same 2^-9 top-limb event is not observable here.
+            if crate::bn::bignum::bn_num_bits_consttime(k) > cardinality_bits
+                || BN_is_negative(k) != 0
+            {
                 /*-
                  * this is an unusual input, and we don't guarantee
                  * constant-timeness
@@ -407,23 +586,74 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     raise_site(&err_sites::EC_MULT_229);
                     break 'err;
                 }
+                // `BN_nnmod`'s normalising store trimmed the reduced value back
+                // to its own limb count; re-stage it at the public width through
+                // the same admission constructor. The reduced value is below
+                // `cardinality`, so it fits.
+                // SAFETY: `k` is the live slot this frame owns.
+                let Some(reduced) = as_ref(k) else {
+                    raise_site(&err_sites::EC_MULT_212);
+                    break 'err;
+                };
+                let restaged = match PublicWidthScalar::from_bn(reduced, scalar_width) {
+                    Ok(scalar) => scalar,
+                    Err(_) => {
+                        raise_site(&err_sites::EC_MULT_212);
+                        break 'err;
+                    }
+                };
+                // SAFETY: as above.
+                let Some(dst) = as_mut(k) else {
+                    raise_site(&err_sites::EC_MULT_212);
+                    break 'err;
+                };
+                restaged.install(dst);
+                BN_set_flags(k, BN_FLG_CONSTTIME);
             }
-
-            if BN_add(lambda, k, cardinality) == 0 {
-                raise_site(&err_sites::EC_MULT_235);
-                break 'err;
-            }
-            BN_set_flags(lambda, BN_FLG_CONSTTIME);
-            if BN_add(k, lambda, cardinality) == 0 {
-                raise_site(&err_sites::EC_MULT_240);
-                break 'err;
-            }
+            #[cfg(test)]
+            let legacy_blinding = probe::legacy_scalar_blinding();
+            #[cfg(not(test))]
+            let legacy_blinding = false;
             /*
              * lambda := scalar + cardinality
              * k := scalar + 2*cardinality
+             *
+             * The fixed arm forms both at the public scalar width and keeps that
+             * width through the selection swap. `BN_add`'s normalising store and
+             * `BN_consttime_swap`'s trim each made `k.d.len()` a function of the
+             * secret scalar, which the per-bit `BN_is_bit_set` below read; the
+             * fixed entries leave the length at the public geometry. The value is
+             * unchanged. The test-only legacy arm reproduces the pre-change path
+             * in the same binary for the ctgrind A/B.
              */
-            let kbit = BN_is_bit_set(lambda, cardinality_bits);
-            BN_consttime_swap(kbit as core::ffi::c_ulong, k, lambda, group_top + 2);
+            if legacy_blinding {
+                if crate::bn::arith::BN_add(lambda, k, cardinality) == 0 {
+                    raise_site(&err_sites::EC_MULT_235);
+                    break 'err;
+                }
+                BN_set_flags(lambda, BN_FLG_CONSTTIME);
+                if crate::bn::arith::BN_add(k, lambda, cardinality) == 0 {
+                    raise_site(&err_sites::EC_MULT_240);
+                    break 'err;
+                }
+                let kbit = BN_is_bit_set(lambda, cardinality_bits);
+                BN_consttime_swap(kbit as core::ffi::c_ulong, k, lambda, group_top + 2);
+            } else {
+                if !add_fixed_width(lambda, k, cardinality, scalar_width) {
+                    raise_site(&err_sites::EC_MULT_235);
+                    break 'err;
+                }
+                BN_set_flags(lambda, BN_FLG_CONSTTIME);
+                if !add_fixed_width(k, lambda, cardinality, scalar_width) {
+                    raise_site(&err_sites::EC_MULT_240);
+                    break 'err;
+                }
+                let kbit = BN_is_bit_set(lambda, cardinality_bits);
+                if !scalar_cswap_fixed(kbit, k, lambda, scalar_width) {
+                    raise_site(&err_sites::EC_MULT_240);
+                    break 'err;
+                }
+            }
 
             group_top = bn_get_top((*group).field);
             if bn_wexpand((*s).x, group_top).is_null()
@@ -460,10 +690,27 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
             // takes the §3.2 engine (PFP-2), every other plain width takes the
             // generic workspace (T29). Both are gated on the same plainness and
             // step-identity predicates as before.
-            let plain_ladder = ec_method_field_is_plain((*group).meth)
-                && (*(*group).meth).ladder_step.is_some_and(|step| {
+            let meth = (*group).meth;
+            let plain_ladder = !meth.is_null()
+                && ec_method_field_is_plain(&*meth)
+                && (*meth).ladder_step.is_some_and(|step| {
                     core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
                 });
+            // The Montgomery method installs the same ladder step but keeps its
+            // coordinates encoded. Only the curves whose reduction context and
+            // curve identity are admitted (P-384, P-521, SM2) take the fixed-width
+            // form; every other Montgomery curve keeps the authority's normalising
+            // step.
+            let mont_ladder = !meth.is_null()
+                && (*meth).field_mul.is_some_and(|f| {
+                    core::ptr::fn_addr_eq(f, ossl_ec_GFp_mont_field_mul as EcFieldMulFn)
+                })
+                && (*meth).ladder_step.is_some_and(|step| {
+                    core::ptr::fn_addr_eq(step, ossl_ec_GFp_simple_ladder_step as EcLadderFn)
+                })
+                && (crate::ec::p384::admits(&*group)
+                    || crate::ec::p521::admits(&*group)
+                    || crate::ec::sm2::admits(&*group));
             let is_p256 = (*(*group).field).d.as_slice() == p256::FIELD_MODULUS.as_slice();
             // Kernel selection happens once, here, from the public modulus identity
             // and the CPU capability bits. No operation below consults a value.
@@ -491,6 +738,20 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
 
             /* Initialize the Montgomery ladder */
             if ec_point_ladder_pre(group, r, s, p, ctx) == 0 {
+                raise_site(&err_sites::EC_MULT_272);
+                break 'err;
+            }
+
+            // Enter the fixed-width state once, at the ladder's boundary: the
+            // four secret-produced coordinates and the loop-invariant input X are
+            // zero-extended to the modulus' public limb count. Every step then
+            // reads and writes that width; `ladder_post` normalises `r` again.
+            let mont_width = usize::try_from(group_top).unwrap_or(0);
+            if mont_ladder
+                && (!stage_point_xz_fixed(r, mont_width)
+                    || !stage_point_xz_fixed(s, mont_width)
+                    || !stage_coordinate_fixed((*p).x, mont_width))
+            {
                 raise_site(&err_sites::EC_MULT_272);
                 break 'err;
             }
@@ -571,12 +832,25 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     let mut ok = 1;
                     while i >= 0 {
                         let kbit = BN_is_bit_set(k, i) ^ pbit;
-                        let _z_is_one = ec_point_cswap(kbit, r, s, group_top);
+                        if mont_ladder {
+                            if ec_point_cswap_fixed(kbit, &mut *r, &mut *s, mont_width) == 0 {
+                                ok = 0;
+                                break;
+                            }
+                        } else {
+                            let _z_is_one = ec_point_cswap(kbit, &mut *r, &mut *s, group_top);
+                        }
 
                         /* Perform a single step of the Montgomery ladder */
-                        let stepped = match ladder_ws.as_mut() {
-                            Some(ws) => ossl_ec_GFp_simple_ladder_step_workspace(group, r, s, ws),
-                            None => ec_point_ladder_step(group, r, s, p, ctx),
+                        let stepped = if mont_ladder {
+                            ossl_ec_GFp_mont_ladder_step(group, r, s, p, ctx)
+                        } else {
+                            match ladder_ws.as_mut() {
+                                Some(ws) => {
+                                    ossl_ec_GFp_simple_ladder_step_workspace(group, r, s, ws)
+                                }
+                                None => ec_point_ladder_step(group, r, s, p, ctx),
+                            }
                         };
                         if stepped == 0 {
                             ok = 0;
@@ -591,7 +865,11 @@ pub(crate) unsafe extern "C" fn ossl_ec_scalar_mul_ladder(
                     }
                     if ok != 0 {
                         /* one final cswap to move the right value into r */
-                        let _z_is_one = ec_point_cswap(pbit, r, s, group_top);
+                        if mont_ladder {
+                            ok = ec_point_cswap_fixed(pbit, &mut *r, &mut *s, mont_width);
+                        } else {
+                            let _z_is_one = ec_point_cswap(pbit, &mut *r, &mut *s, group_top);
+                        }
                     }
                     ok
                 }
@@ -700,10 +978,10 @@ unsafe fn p256_ladder_run<K: FieldKernel<FieldDomain>>(
         let rz = ladder.rz_canonical();
         let sx = ladder.sx_canonical();
         let sz = ladder.sz_canonical();
-        let stored = declassify_coordinate((*r).x, &rx)
-            && declassify_coordinate((*r).z, &rz)
-            && declassify_coordinate((*s).x, &sx)
-            && declassify_coordinate((*s).z, &sz);
+        let stored = declassify_coordinate(&mut *(*r).x, &rx)
+            && declassify_coordinate(&mut *(*r).z, &rz)
+            && declassify_coordinate(&mut *(*s).x, &sx)
+            && declassify_coordinate(&mut *(*s).z, &sz);
         c_int::from(stored)
     }
 }
@@ -1465,12 +1743,47 @@ crate::runtime::bio::zero_state::zero_state_sweep!(EcPreCompSt => zero_state_swe
 #[allow(clippy::expect_used)] // test-only failure assertions
 mod pfp2_tests {
     use super::*;
+    use crate::bn::arith::BN_add;
     use crate::bn::bignum::{BN_num_bits, BN_set_flags, BN_FLG_CONSTTIME};
     use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
     use crate::ec::curve::EC_GROUP_new_by_curve_name;
     use crate::ec::lib::{EC_GROUP_free, EC_POINT_cmp, EC_POINT_free, EC_POINT_mul, EC_POINT_new};
     use crate::ec::p256::{test_force, Arch, KernelId};
-    use crate::runtime::obj::NID_X9_62_prime256v1;
+    use crate::runtime::obj::{NID_X9_62_prime256v1, NID_secp384r1, NID_secp521r1};
+
+    /// The ladder-local conditional swap selects on the all-ones expansion of
+    /// the condition bit, not on the bit itself.
+    ///
+    /// Negative control: using the raw condition as the mask (`1` instead of
+    /// `-1`) leaves each limb pair half-exchanged, and the final `assert_ne!`
+    /// fires. The test therefore detects a mask defect instead of passing on the
+    /// two correct cases alone.
+    #[test]
+    fn fixed_cswap_mask_is_the_all_ones_expansion() {
+        let a0 = [0x1111_1111_1111_1111u64, 0x2222_2222_2222_2222, 0x3333];
+        let b0 = [0xaaaa_aaaa_aaaa_aaaau64, 0xbbbb_bbbb_bbbb_bbbb, 0xcccc];
+        for (c, swap) in [(0u64, false), (1u64, true)] {
+            let mut a = a0;
+            let mut b = b0;
+            swap_limbs_masked(&mut a, &mut b, c.wrapping_neg());
+            if swap {
+                assert_eq!(a, b0);
+                assert_eq!(b, a0);
+            } else {
+                assert_eq!(a, a0);
+                assert_eq!(b, b0);
+            }
+        }
+
+        let mut a = a0;
+        let mut b = b0;
+        swap_limbs_masked(&mut a, &mut b, 1);
+        assert_ne!(
+            a, b0,
+            "a raw mask must not be mistaken for a successful swap"
+        );
+        assert_ne!(b, a0);
+    }
 
     /// The driver that preceded the fixed-width engine, reconstructed verbatim:
     /// the authority's scalar padding, `BN_consttime_swap` over the point objects
@@ -1561,14 +1874,14 @@ mod pfp2_tests {
                 let mut i = cardinality_bits - 1;
                 while i >= 0 {
                     let kbit = BN_is_bit_set(k, i) ^ pbit;
-                    let _z_is_one = ec_point_cswap(kbit, r, s, group_top);
+                    let _z_is_one = ec_point_cswap(kbit, &mut *r, &mut *s, group_top);
                     if ossl_ec_GFp_simple_ladder_step(group, r, s, p, ctx) == 0 {
                         break 'err;
                     }
                     pbit ^= kbit;
                     i -= 1;
                 }
-                let _z_is_one = ec_point_cswap(pbit, r, s, group_top);
+                let _z_is_one = ec_point_cswap(pbit, &mut *r, &mut *s, group_top);
                 if ec_point_ladder_post(group, r, s, p, ctx) == 0 {
                     break 'err;
                 }
@@ -1745,6 +2058,121 @@ mod pfp2_tests {
             EC_POINT_free(r_old);
             BN_CTX_free(ctx);
             EC_GROUP_free(group);
+        }
+    }
+
+    /// The fixed-width blinding (`add_fixed_width` + `scalar_cswap_fixed`) forms
+    /// the same `k` and `lambda` values as the authority's `BN_add` +
+    /// `BN_consttime_swap`, and leaves both at the public scalar width instead of
+    /// a secret-derived trimmed length. Covers both admitted Montgomery curves
+    /// and the edge shapes the ladder's scalar can take.
+    #[test]
+    fn the_fixed_width_scalar_blinding_matches_the_authority_on_p384_and_p521() {
+        // SAFETY: every object below is created and released here.
+        unsafe {
+            for nid in [NID_secp384r1, NID_secp521r1] {
+                let group = EC_GROUP_new_by_curve_name(nid);
+                assert!(!group.is_null(), "curve {nid} must construct");
+                let ctx = BN_CTX_new();
+                assert!(!ctx.is_null());
+                BN_CTX_start(ctx);
+
+                let order = (*group).order;
+                let width = bn_get_top(order) as usize + 2;
+                let cardinality = BN_CTX_get(ctx);
+                assert!(!cardinality.is_null());
+                assert_eq!(
+                    BN_mul(cardinality, order, (*group).cofactor, ctx),
+                    1,
+                    "curve {nid}: cardinality"
+                );
+                let cardinality_bits = BN_num_bits(cardinality);
+
+                // zero, one, order-1, a full group_top-limb all-ones value, and
+                // deterministic random values.
+                let mut shapes: Vec<Vec<u64>> = vec![
+                    Vec::new(),
+                    vec![1],
+                    vec![u64::MAX; bn_get_top(order) as usize],
+                ];
+                let mut order_minus_one = (*order).d.clone();
+                let mut borrow = 1u64;
+                for limb in order_minus_one.iter_mut() {
+                    let (v, b) = limb.overflowing_sub(borrow);
+                    *limb = v;
+                    borrow = b as u64;
+                }
+                crate::bn::limbs::normalise(&mut order_minus_one);
+                shapes.push(order_minus_one);
+                let mut rng = XorShift(0x0F1E_2D3C_4B5A_6978);
+                for _ in 0..8 {
+                    shapes.push(rng.limbs(bn_get_top(order) as usize));
+                }
+
+                for (case, d) in shapes.iter().enumerate() {
+                    let scalar = BigNum {
+                        d: d.clone(),
+                        neg: 0,
+                        flags: 0,
+                    };
+                    let k_fixed = BN_CTX_get(ctx);
+                    let l_fixed = BN_CTX_get(ctx);
+                    let k_auth = BN_CTX_get(ctx);
+                    let l_auth = BN_CTX_get(ctx);
+                    assert!(
+                        !k_fixed.is_null()
+                            && !l_fixed.is_null()
+                            && !k_auth.is_null()
+                            && !l_auth.is_null()
+                    );
+                    assert!(!BN_copy(k_fixed, &scalar).is_null());
+                    assert!(!BN_copy(k_auth, &scalar).is_null());
+
+                    assert!(add_fixed_width(l_fixed, k_fixed, cardinality, width));
+                    BN_set_flags(l_fixed, BN_FLG_CONSTTIME);
+                    assert!(add_fixed_width(k_fixed, l_fixed, cardinality, width));
+                    let kbit_fixed = BN_is_bit_set(l_fixed, cardinality_bits);
+                    assert!(scalar_cswap_fixed(kbit_fixed, k_fixed, l_fixed, width));
+                    assert_eq!(
+                        (*k_fixed).d.len(),
+                        width,
+                        "curve {nid} case {case}: blinded scalar must stay fixed width"
+                    );
+                    assert_eq!((*l_fixed).d.len(), width);
+
+                    assert_eq!(BN_add(l_auth, k_auth, cardinality), 1);
+                    BN_set_flags(l_auth, BN_FLG_CONSTTIME);
+                    assert_eq!(BN_add(k_auth, l_auth, cardinality), 1);
+                    let kbit_auth = BN_is_bit_set(l_auth, cardinality_bits);
+                    BN_consttime_swap(
+                        kbit_auth as core::ffi::c_ulong,
+                        k_auth,
+                        l_auth,
+                        width as c_int,
+                    );
+
+                    let mut k_fixed_value = (*k_fixed).d.clone();
+                    let mut k_auth_value = (*k_auth).d.clone();
+                    let mut l_fixed_value = (*l_fixed).d.clone();
+                    let mut l_auth_value = (*l_auth).d.clone();
+                    crate::bn::limbs::normalise(&mut k_fixed_value);
+                    crate::bn::limbs::normalise(&mut k_auth_value);
+                    crate::bn::limbs::normalise(&mut l_fixed_value);
+                    crate::bn::limbs::normalise(&mut l_auth_value);
+                    assert_eq!(
+                        k_fixed_value, k_auth_value,
+                        "curve {nid} case {case}: k value"
+                    );
+                    assert_eq!(
+                        l_fixed_value, l_auth_value,
+                        "curve {nid} case {case}: lambda value"
+                    );
+                }
+
+                BN_CTX_end(ctx);
+                BN_CTX_free(ctx);
+                EC_GROUP_free(group);
+            }
         }
     }
 }

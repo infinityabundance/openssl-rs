@@ -33,14 +33,17 @@
 //! the blinding store, and no more.
 //!
 //! **2. `bn_*_fixed_top` / `bn_correct_top` / `bn_get_words`.** These are `crypto/bn/bn_mont.c`'s,
-//! `bn_mod.c`'s, `bn_lib.c`'s and `bn_intern.c`'s internals, and this crate has no names for them:
-//! the authority's "fixed top" is a representation discipline — a `BIGNUM` whose `top` field is not
-//! reduced — and this crate's [`BigNum`] is a normalised limb vector, so a `_fixed_top` call and
-//! its public counterpart compute the same *value* and differ only in what they leave in the
-//! representation. Every such call is therefore replaced by the public entry point the authority's
-//! own wrapper calls, and each site says which. This is `src/bn/blinding.rs`'s established
-//! substitution for the same two names, and the four defining units are already in the
-//! prerequisite gate's sealed-stratum census for exactly that reason.
+//! `bn_mod.c`'s, `bn_lib.c`'s and `bn_intern.c`'s internals. The authority's "fixed top" is a
+//! representation discipline — a `BIGNUM` whose `top` field is not reduced — and this crate's
+//! [`BigNum`] is a normalised limb vector. A `_fixed_top` call and its public counterpart compute
+//! the same *value*, but they do **not** have the same timing: the public wrapper trims its result,
+//! and that trim reaches allocation sizes and copy lengths. Where the authority's fixed-top form is
+//! on a private-key path the substitution therefore uses a fixed-width limb routine instead; the
+//! smooth CRT recombination (`rsa_crt_recombine_smooth`) is the case that matters, and the public
+//! wrappers remain only where the operands are public. Elsewhere every such call is replaced by the
+//! public entry point the authority's own wrapper calls, and each site says which. This is
+//! `src/bn/blinding.rs`'s established substitution for the same two names, and the four defining
+//! units are already in the prerequisite gate's sealed-stratum census for exactly that reason.
 //!
 //! **3. `rsa->meth->bn_mod_exp` / `rsa->meth->rsa_mod_exp` are `Option`s and the authority's are
 //! bare pointers.** D284 models both as `Option` because the authority's own header marks them
@@ -113,12 +116,14 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use crate::bn::arith::{
-    BN_add, BN_cmp, BN_div, BN_mod_add, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp,
+use crate::bn::arith::{BN_add, BN_cmp, BN_div, BN_mod_inverse, BN_mul, BN_sub, BN_ucmp};
+use crate::bn::bignum::{
+    as_mut, as_ref, magnitude, store_consttime_fixed, to_bytes_fixed, zero_extend_storage_mut,
+    FixedWidth,
 };
 use crate::bn::bignum::{
-    bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_zero, BN_new,
-    BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
+    bn_num_bits_consttime, BN_bin2bn, BN_bn2binpad, BN_free, BN_is_negative, BN_is_odd, BN_is_zero,
+    BN_new, BN_num_bits, BN_set_flags, BN_value_one, BN_with_flags, BigNum,
 };
 use crate::bn::blinding::{
     BN_BLINDING_convert_ex, BN_BLINDING_create_param, BN_BLINDING_free, BN_BLINDING_invert_ex,
@@ -126,8 +131,10 @@ use crate::bn::blinding::{
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery, BN_mod_exp_mont,
-    BN_mod_exp_mont_consttime_x2, BN_mod_mul_montgomery, BN_to_montgomery,
+    bn_mod_exp_mont_consttime_x2_fixed, bn_mod_exp_mont_fixed_top_secret,
+    bn_mod_exp_mont_public_exponent, bn_mont_ctx_set_locked_admitted, mont_built_dirty,
+    mont_geometry_bits, BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_from_montgomery,
+    BN_mod_exp_mont, BN_to_montgomery, MontCtx, OwnedMontCtx,
 };
 use crate::digest::sha2::{SHA256, SHA256_DIGEST_LENGTH};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -163,7 +170,7 @@ use super::{
     RSA_padding_check_PKCS1_type_2, RSA_padding_check_X931,
 };
 use super::{Rsa, RsaMethod};
-use crate::runtime::mem::cleanse;
+use crate::crypto_abi::cleanse;
 use crate::runtime::mem_coords::SeamFile;
 
 /// The allocation-tracking `file` argument for this unit's allocations.
@@ -415,11 +422,13 @@ unsafe fn free_bn_blinding(_idx: OsslUintMax, b: *mut c_void, _arg: *mut c_void)
 /// [`free_bn_blinding`]'s clearing twin: release the value **and** remove its slot.
 ///
 /// `rsa_ossl_finish` uses this rather than `free_bn_blinding` because a method transition must
-/// leave the store empty. Every stored blinding borrows `rsa->_method_mod_n` as its `m_ctx`
-/// (`RSA_setup_blinding` passes it to `BN_BLINDING_create_param`), and the same hook releases
-/// that context; a blinding left behind would hand the next private operation a released
-/// pointer. A NULL value is `ossl_sa_set`'s removal, and `ossl_sa_doall_arg` snapshots the
-/// leaves before it calls back, so re-entering the array here is sound.
+/// leave the store empty. Every stored blinding is one the built-in table created, and it borrows
+/// `rsa->_method_mod_n` as its `m_ctx` (`RSA_setup_blinding` passes it to
+/// `BN_BLINDING_create_param`); the same hook releases that context, so a blinding left behind
+/// would hand the next private operation a released pointer. A foreign table never stores a
+/// blinding: it builds one per operation from an operation-local domain. A NULL value is
+/// `ossl_sa_set`'s removal, and `ossl_sa_doall_arg` snapshots the leaves before it calls back,
+/// so re-entering the array here is sound.
 ///
 /// # Safety
 ///
@@ -670,16 +679,47 @@ unsafe fn rsa_get_public_exp(
 /// * **`n` is a `BN_with_flags` handle onto `rsa->n`**, so it is freed before the blinding is
 ///   returned and never escapes. The authority's comment says why that matters: the handle is a
 ///   second name for the caller's modulus.
-/// * **`BN_BLINDING_create_param` gets `rsa->meth->bn_mod_exp` and `rsa->_method_mod_n`**, so the
-///   first exponentiation inside the new context uses the key's own Montgomery context when the
-///   method has one — which is the default method's `BN_mod_exp_mont` and the *cache* the object's
-///   `RSA_FLAG_CACHE_PUBLIC` arm built. See the module note on the NULL test this crate adds.
+/// * **`BN_BLINDING_create_param` gets `rsa->meth->bn_mod_exp` and a caller-selected
+///   Montgomery context**: the built-in table passes `rsa->_method_mod_n` (the cache the
+///   object's `RSA_FLAG_CACHE_PUBLIC` arm built), so the first exponentiation inside the new
+///   context uses the key's own domain. A foreign table gets null here, because its copy of
+///   the slot may describe other key material and a blinding outlives this call; its private
+///   entry points use the internal body with an operation-local domain instead. See the module
+///   note on the NULL test this crate adds.
 ///
 /// # Safety
 /// `rsa` is a live object whose `meth` is a live table; `in_ctx` is NULL or a live `BN_CTX` that
 /// outlives this call. The answer is NULL or a blinding this call created, which the caller owns.
 #[no_mangle]
 pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -> *mut Blinding {
+    // SAFETY: `rsa` is live per this function's contract, so `meth` is a live table.
+    unsafe {
+        // A blinding caches its `m_ctx` for its whole life. The built-in table's
+        // `_method_mod_n` is object-owned and outlives any blinding the object stores;
+        // a foreign table's copy may have been prewarmed from other key material and
+        // must not be handed to a context that outlives this call. Its blinding uses
+        // the non-Montgomery route instead; the private entry points, which have a
+        // local domain for the whole operation, pass one through the internal body.
+        let mont = if ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth()) {
+            (*rsa)._method_mod_n
+        } else {
+            ptr::null_mut()
+        };
+        rsa_setup_blinding_with_mont(rsa, in_ctx, mont)
+    }
+}
+
+/// The body of [`RSA_setup_blinding`], with the Montgomery context the caller wants
+/// the new blinding to use.
+///
+/// `mont` must be null, or a live context that outlives the returned blinding. The
+/// private entry points pass an operation-local domain for a foreign method and free
+/// the blinding before that domain is released.
+unsafe fn rsa_setup_blinding_with_mont(
+    rsa: *mut Rsa,
+    in_ctx: *mut BnCtx,
+    mont: *mut MontCtx,
+) -> *mut Blinding {
     let mut ctx = in_ctx;
     if ctx.is_null() {
         // SAFETY: `rsa` is live per this function's `# Safety` section, so `libctx` is NULL or a
@@ -740,19 +780,13 @@ pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -
             // rsa->_method_mod_n)`. The one place this crate departs from it is the NULL
             // `bn_mod_exp` member, which the authority would call: see the module note.
             // SAFETY: `e` is NULL or live, `n` is the handle just built, `ctx` is live, `rsa->meth`
-            // is the live table the object carries and `_method_mod_n` is NULL or a live Montgomery
-            // context; `f` is the table's own exponentiation, handed the arguments the authority
-            // hands it, and `BN_BLINDING_create_param`'s contract is this call's.
+            // is the live table the object carries and `mont` is NULL or a live Montgomery context
+            // that outlives the returned blinding; `f` is the table's own exponentiation, handed the
+            // arguments the authority hands it, and `BN_BLINDING_create_param`'s contract is this
+            // call's.
             unsafe {
                 ret = match (*(*rsa).meth).bn_mod_exp {
-                    Some(f) => BN_BLINDING_create_param(
-                        ptr::null_mut(),
-                        e,
-                        n,
-                        ctx,
-                        Some(f),
-                        (*rsa)._method_mod_n,
-                    ),
+                    Some(f) => BN_BLINDING_create_param(ptr::null_mut(), e, n, ctx, Some(f), mont),
                     None => ptr::null_mut(),
                 };
             }
@@ -782,6 +816,44 @@ pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -
     }
 
     ret
+}
+
+/// Prepare the Montgomery domain for `rsa->n` for one operation.
+///
+/// The built-in table keeps the domain in the object's `_method_mod_n` slot, owned
+/// by the object and released by `rsa_ossl_finish`/`rsa_clear_cached_mont`. That
+/// slot may have been prepared from earlier key material: an external `RSA_METHOD`
+/// (or a callback reached through one) can rewrite `n` without advancing
+/// `dirty_cnt`, so a foreign table must never read the prewarmed value. For any
+/// table other than the crate's own, this builds a fresh domain from the live
+/// modulus into `local`, whose `Drop` is its single release; the caller must keep
+/// `local` alive while it uses the returned pointer.
+///
+/// The test is the same public table-address comparison `rsa_ossl_mod_exp`,
+/// `rsa_ingest_crt_geometry` and the DH method make.
+///
+/// # Safety
+///
+/// `rsa` is a live object whose `n` is live; `ctx` is a live `BN_CTX`; `local`
+/// outlives every use of the returned pointer.
+unsafe fn rsa_operation_mod_n(
+    rsa: *mut Rsa,
+    ctx: *mut BnCtx,
+    local: &mut OwnedMontCtx,
+) -> *mut MontCtx {
+    // SAFETY: the caller's contract covers `n`, `ctx` and `local`'s lifetime.
+    unsafe {
+        if ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth()) {
+            BN_MONT_CTX_set_locked(
+                ptr::addr_of_mut!((*rsa)._method_mod_n),
+                (*rsa).lock,
+                (*rsa).n,
+                ctx,
+            )
+        } else {
+            local.prepare_locked((*rsa).n, ctx)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -894,6 +966,7 @@ unsafe extern "C" fn rsa_ossl_public_encrypt(
             }
         }
 
+        let mut local_n = OwnedMontCtx::empty();
         'body: {
             if refused || i <= 0 {
                 break 'body;
@@ -910,23 +983,21 @@ unsafe extern "C" fn rsa_ossl_public_encrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             // The authority's `rsa->meth->bn_mod_exp(...)`, with the module's recorded NULL
             // test: a table without an exponentiation is a fault there and a failure here.
             match (*(*rsa).meth).bn_mod_exp {
                 Some(bnexp) => {
-                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, mod_n) == 0 {
                         break 'body;
                     }
                 }
@@ -983,6 +1054,11 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
     unsafe {
         let mut r: c_int = -1;
         let mut blinding: *mut Blinding = ptr::null_mut();
+        // A foreign table's blinding is built for this operation only: it borrows a
+        // local domain, and a stored blinding could carry a factor from the key
+        // material the object held before a callback rewrote it.
+        let mut local_blinding = false;
+        let mut local_n = OwnedMontCtx::empty();
 
         let ctx: *mut BnCtx = BN_CTX_new_ex((*rsa).libctx);
         if ctx.is_null() {
@@ -1025,6 +1101,7 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
             }
         }
 
+        let builtin_method = ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth());
         'body: {
             if refused || i <= 0 {
                 break 'body;
@@ -1040,20 +1117,27 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             if (*rsa).flags & RSA_FLAG_NO_BLINDING == 0 {
-                blinding = rsa_get_blinding(rsa, ctx);
+                if builtin_method {
+                    blinding = rsa_get_blinding(rsa, ctx);
+                } else {
+                    // The built-in route caches a blinding that borrows the object's
+                    // `_method_mod_n`. A foreign table gets a per-operation blinding
+                    // whose factor is derived from the live modulus in `mod_n`; it is
+                    // released before `local_n` at the `err:` label.
+                    blinding = rsa_setup_blinding_with_mont(rsa, ctx, mod_n);
+                    local_blinding = true;
+                }
                 if blinding.is_null() {
                     raise_site(&err_sites::RSA_OSSL_382);
                     break 'body;
@@ -1104,7 +1188,17 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
                 let bnexp = (*(*rsa).meth).bn_mod_exp;
                 match bnexp {
                     Some(f_) => {
-                        if f_(ret, f, d, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                        // The built-in exponentiation is run at fixed width so the
+                        // unblinding multiply below reads a width-defined operand; a
+                        // method-supplied hook is still honoured verbatim.
+                        let ok = if is_mont_bn_mod_exp((*rsa).meth) {
+                            // SAFETY: `ret`, `f`, `d` and `rsa->n` are live per this
+                            // function's contract; `mod_n` is null-or-live.
+                            bn_mod_exp_mont_fixed_top_secret(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        } else {
+                            f_(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        };
+                        if !ok {
                             // SAFETY: `d` is this call's own handle.
                             BN_free(d);
                             break 'body;
@@ -1145,6 +1239,11 @@ unsafe extern "C" fn rsa_ossl_private_encrypt(
 
         // The authority's `err:` label. `buf_owner`'s `Drop` performs the buffer's single release
         // after `r` is evaluated, at the authority's own cleansing site.
+        if local_blinding {
+            // SAFETY: this blinding was created by `rsa_setup_blinding_with_mont` for this
+            // call and was never handed to the object's store.
+            BN_BLINDING_free(blinding);
+        }
         BN_CTX_end(ctx);
         BN_CTX_free(ctx);
         r
@@ -1377,8 +1476,13 @@ unsafe fn derive_external_kdk(
 /// The PRF key derived once from the CRT primes: `SHA-256(KEY_LABEL || p || q)`.
 ///
 /// The two primes are written at their own widths, so the length is unambiguous without a
-/// separate encoding. The concatenation is held in a [`SecretBuf`] and cleansed on every exit;
-/// the resulting key is a stack [`SecretArray`], likewise cleansed.
+/// separate encoding. That width is secret-derived (a prime's normalised length depends on
+/// its value), and it is deliberately retained: this is the domain-separation input of a keyed
+/// PRF, so padding `p`/`q` to a public width would change the derived KDK and therefore the
+/// external-key implicit-rejection plaintext. Converting it is a compatibility change, not a
+/// local width fix, and is recorded rather than made here. The concatenation is held in a
+/// [`SecretBuf`] and cleansed on every exit; the resulting key is a stack [`SecretArray`],
+/// likewise cleansed.
 ///
 /// # Safety
 /// `rsa` is live and holds non-NULL `p` and `q`; `from` is readable for `flen` bytes; `kdk` is
@@ -1934,6 +2038,82 @@ fn ext_kdk_ready_count(rsa: *mut Rsa) -> usize {
         .count()
 }
 
+/// The producer's proof that an exported magnitude is below `2^(8*num)`, which is
+/// what makes the fixed-width conversion byte-identical to [`BN_bn2binpad`].
+///
+/// The proof is a *public* fact about the arithmetic that produced the value, never
+/// a comparison against the secret magnitude: a value test here would branch on
+/// secret content, which is exactly the dependence this fast path exists to remove.
+#[derive(Clone, Copy)]
+enum ExportBound {
+    /// Every producer on the path reduces modulo `n` (the builtin Montgomery/CRT
+    /// arithmetic, or the blinding inversion `BN_BLINDING_invert_ex`), so the result
+    /// is `a < n < 2^(8*num)` because `num = BN_num_bytes(n)`.
+    ReducedBelowPublicModulus,
+    /// No producer proof. The fast path is then allowed only when the top limb is
+    /// fully used (`num % 8 == 0`), where every width-limb value fits by construction.
+    Unproven,
+}
+
+/// Export a decryption result as exactly `num` bytes when it is stored at the
+/// public modulus width, walking every limb unconditionally.
+///
+/// `rsa_ossl_mod_exp`'s smooth path leaves its result at the modulus' limb count
+/// (via [`store_consttime_fixed`]), and `num = BN_num_bytes(n) <= that width * 8`.
+/// The value is below `n < 2^(8*num)`, so it fits and the emitted bytes are the same
+/// as [`BN_bn2binpad`] would produce, without that function's value-dependent
+/// leading-zero scan and fit checks. A magnitude stored at any other width takes the
+/// general conversion, preserving the authority's behaviour on the fallback paths.
+///
+/// **The width test alone does not prove the value fits.** When `num` is not a
+/// multiple of 8 the top limb carries bits above byte `num`, so a width-matching
+/// value could overflow `num` bytes even though it is stored at `width` limbs. A
+/// value check cannot be used to detect that without branching on secret content, so
+/// the partial case additionally requires [`ExportBound::ReducedBelowPublicModulus`]
+/// and otherwise defers to the authority's rejecting conversion. Every producer that
+/// reaches this function with that bound is enumerated on `rsa_ossl_private_decrypt`'s
+/// export site; a producer that cannot establish it must pass `Unproven`.
+///
+/// # Safety
+///
+/// `a` must be null or live; `to` must be writable for `num` bytes when `num > 0`.
+unsafe fn export_decrypted_fixed(
+    a: *const BigNum,
+    to: *mut u8,
+    num: c_int,
+    bound: ExportBound,
+) -> c_int {
+    if num < 0 {
+        return -1;
+    }
+    let width = (num as usize).div_ceil(8);
+    // SAFETY: `a` is null-or-live per this function's `# Safety` section.
+    let fixed = unsafe { as_ref(a) }.and_then(|b| FixedWidth::from_stored(b, width));
+    let Some(view) = fixed else {
+        // Not stored at the public width: keep the authority's conversion.
+        // SAFETY: as this function's `# Safety` section.
+        return unsafe { BN_bn2binpad(a, to, num) };
+    };
+    // Public geometry only: the limb count matched above, but a partially used top
+    // limb can hold bits above byte `num`. Without a producer bound, `BN_bn2binpad`
+    // is the only sound conversion; it rejects an overflow that `to_bytes_fixed`
+    // would silently truncate.
+    if num % 8 != 0 && matches!(bound, ExportBound::Unproven) {
+        // SAFETY: as this function's `# Safety` section.
+        return unsafe { BN_bn2binpad(a, to, num) };
+    }
+    if num > 0 && to.is_null() {
+        return -1;
+    }
+    if num > 0 {
+        // SAFETY: `to` is writable for `num` bytes and `num > 0` per this
+        // function's `# Safety` section and the check above.
+        let out = unsafe { core::slice::from_raw_parts_mut(to, num as usize) };
+        to_bytes_fixed(view.limbs(), out, false);
+    }
+    num
+}
+
 /// `static int rsa_ossl_private_decrypt(int flen, const unsigned char *from, unsigned char *to,`
 /// `RSA *rsa, int padding)` — `rsa_ossl.c:527-700`.
 ///
@@ -2008,6 +2188,11 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
         let mut r: c_int = -1;
         let mut kdk = [0u8; SHA256_DIGEST_LENGTH as usize];
         let mut blinding: *mut Blinding = ptr::null_mut();
+        // A foreign table's blinding is built for this operation only: it borrows a
+        // local domain, and a stored blinding could carry a factor from the key
+        // material the object held before a callback rewrote it.
+        let mut local_blinding = false;
+        let mut local_n = OwnedMontCtx::empty();
 
         let ctx: *mut BnCtx = BN_CTX_new_ex((*rsa).libctx);
         if ctx.is_null() {
@@ -2050,6 +2235,7 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
             return r;
         }
 
+        let builtin_method = ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth());
         'body: {
             /* make data into a big number */
             if BN_bin2bn(from, flen, f).is_null() {
@@ -2062,20 +2248,27 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             if (*rsa).flags & RSA_FLAG_NO_BLINDING == 0 {
-                blinding = rsa_get_blinding(rsa, ctx);
+                if builtin_method {
+                    blinding = rsa_get_blinding(rsa, ctx);
+                } else {
+                    // The built-in route caches a blinding that borrows the object's
+                    // `_method_mod_n`. A foreign table gets a per-operation blinding
+                    // whose factor is derived from the live modulus in `mod_n`; it is
+                    // released before `local_n` at the `err:` label.
+                    blinding = rsa_setup_blinding_with_mont(rsa, ctx, mod_n);
+                    local_blinding = true;
+                }
                 if blinding.is_null() {
                     raise_site(&err_sites::RSA_OSSL_618);
                     break 'body;
@@ -2122,7 +2315,16 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
                 match (*(*rsa).meth).bn_mod_exp {
                     Some(bnexp) => {
-                        if bnexp(ret, f, d, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                        // Built-in exponentiation at fixed width (see the private-encrypt
+                        // arm); a method-supplied hook is honoured verbatim.
+                        let ok = if is_mont_bn_mod_exp((*rsa).meth) {
+                            // SAFETY: `ret`, `f`, `d` and `rsa->n` are live per this
+                            // function's contract; `mod_n` is null-or-live.
+                            bn_mod_exp_mont_fixed_top_secret(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        } else {
+                            bnexp(ret, f, d, (*rsa).n, ctx, mod_n) != 0
+                        };
+                        if !ok {
                             // SAFETY: `d` is this call's own handle.
                             BN_free(d);
                             break 'body;
@@ -2154,7 +2356,47 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
                 break 'body;
             }
 
-            let j = BN_bn2binpad(ret, buf, num);
+            /*
+             * Export at the public modulus width. The smooth CRT recombination in
+             * `rsa_ossl_mod_exp` stores the result through `store_consttime_fixed`, so
+             * its magnitude is already exactly the modulus' limb count; the general
+             * `BN_bn2binpad` would still scan for the value's top limb and re-derive
+             * the emitted length from it, which is a function of the secret plaintext
+             * even though the padded length is public.
+             *
+             * The fast path is taken only under a *public* proof that the value fits,
+             * because a width match does not imply that when the top limb is partial:
+             *   1. Blinding was applied: `BN_BLINDING_invert_ex` reduces modulo `n`, so
+             *      the value is `< n < 2^(8*num)` regardless of the method table.
+             *   2. CRT with the builtin `rsa_ossl_mod_exp`: every arm (smooth
+             *      recombination, the generic per-prime combine, and the unblinded `d`
+             *      tail fallback) answers a residue modulo `n`, again `< n`.
+             *   3. Non-CRT with the builtin `BN_mod_exp_mont`: the result is reduced
+             *      modulo `n`, again `< n`.
+             * A custom `rsa_mod_exp`/`bn_mod_exp` is an arbitrary in-process producer
+             * and proves nothing about the range, so it passes `Unproven` and, when the
+             * top limb is partial, keeps the authority's rejecting conversion. When the
+             * top limb is fully used (`num % 8 == 0`) every width-limb value fits and the
+             * fast path is sound for every producer. The unblinded `d` fallback inside
+             * the builtin CRT arm is the case 2 tail, not a separate method table.
+             */
+            let builtin_crt = {
+                let builtin: crate::rsa::RsaModExpFn = rsa_ossl_mod_exp;
+                crt && (*(*rsa).meth)
+                    .rsa_mod_exp
+                    .is_some_and(|f| core::ptr::fn_addr_eq(f, builtin))
+            };
+            let bound = if !blinding.is_null()
+                || builtin_crt
+                || (!crt && is_mont_bn_mod_exp((*rsa).meth))
+            {
+                ExportBound::ReducedBelowPublicModulus
+            } else {
+                ExportBound::Unproven
+            };
+            // SAFETY: `ret` is a live `BN_CTX` temporary and `buf` is its `num`-byte
+            // allocation, both established above.
+            let j = export_decrypted_fixed(ret, buf, num, bound);
             if j < 0 {
                 break 'body;
             }
@@ -2213,6 +2455,11 @@ unsafe extern "C" fn rsa_ossl_private_decrypt(
 
         // The authority's `err:` label. `buf_owner`'s `Drop` performs the buffer's single release
         // after `r` is evaluated, at the authority's own cleansing site.
+        if local_blinding {
+            // SAFETY: this blinding was created by `rsa_setup_blinding_with_mont` for this
+            // call and was never handed to the object's store.
+            BN_BLINDING_free(blinding);
+        }
         BN_CTX_end(ctx);
         BN_CTX_free(ctx);
         // The KDK is derived from secret key material; wipe the stack copy on every exit. The
@@ -2305,6 +2552,7 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
             return r;
         }
 
+        let mut local_n = OwnedMontCtx::empty();
         'body: {
             if BN_bin2bn(from, flen, f).is_null() {
                 break 'body;
@@ -2315,21 +2563,19 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
                 break 'body;
             }
 
-            if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-                && BN_MONT_CTX_set_locked(
-                    ptr::addr_of_mut!((*rsa)._method_mod_n),
-                    (*rsa).lock,
-                    (*rsa).n,
-                    ctx,
-                )
-                .is_null()
-            {
-                break 'body;
-            }
+            let mod_n = if (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+                let mod_n = rsa_operation_mod_n(rsa, ctx, &mut local_n);
+                if mod_n.is_null() {
+                    break 'body;
+                }
+                mod_n
+            } else {
+                ptr::null_mut()
+            };
 
             match (*(*rsa).meth).bn_mod_exp {
                 Some(bnexp) => {
-                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n) == 0 {
+                    if bnexp(ret, f, (*rsa).e, (*rsa).n, ctx, mod_n) == 0 {
                         break 'body;
                     }
                 }
@@ -2383,6 +2629,261 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 // `crypto/rsa/rsa_ossl.c:802-1195` — the CRT exponentiation and the two lifecycle hooks
 // ---------------------------------------------------------------------------------------------
 
+/// The smooth CRT recombination, at a fixed limb width.
+///
+/// The authority's `bn_mod_sub_fixed_top`, `bn_mul_fixed_top` and
+/// `bn_mod_add_fixed_top` operate on unreduced tops so that no intermediate is
+/// trimmed between operations. This crate's `BIGNUM` is a normalised vector, so
+/// storing each step would run [`crate::bn::limbs::normalise`] on a private-key
+/// value — the variable-time trim this batch removes from the recombination.
+/// The whole tail is therefore computed at the public prime limb width derived
+/// from the RSA modulus' bit length (which bounds `p`, `q` and `iqmp`), and
+/// stored once, through [`store_consttime_fixed`].
+///
+/// `r1` is overwritten in place conceptually; the value is read before `r0` is
+/// stored, so `r0` may alias `r1` or `m1`.
+///
+/// # Safety
+///
+/// `r0` must be null or a live, uniquely-owned `BIGNUM`; `r1` and `m1` must each be
+/// null or live and exclusively borrowable for the call (the staging extends their
+/// storage in place); `rsa->p`, `rsa->q`, `rsa->iqmp`, `rsa->n` must each be null
+/// or live; `rsa` must be live; `mont_p` must be null or a live prepared Montgomery
+/// context for `rsa->p` (the built-in table's cached one, or the external path's
+/// locally derived one).
+unsafe fn rsa_crt_recombine_smooth(
+    r0: *mut BigNum,
+    r1: *mut BigNum,
+    m1: *mut BigNum,
+    rsa: *const Rsa,
+    mont_p: *mut MontCtx,
+) -> bool {
+    // SAFETY: every pointer is null-or-live per this function's `# Safety` section.
+    // The shared reads below end at the limb operations; `r0` is borrowed only at
+    // the final store, and the owned intermediates do not borrow the operands.
+    let (pd, qd, iqmpd, nd) = unsafe {
+        (
+            magnitude(as_ref((*rsa).p)),
+            magnitude(as_ref((*rsa).q)),
+            magnitude(as_ref((*rsa).iqmp)),
+            magnitude(as_ref((*rsa).n)),
+        )
+    };
+    let nn = nd.len();
+    // Public storage geometry. The modulus is public, and its bit length fixes the
+    // smooth path's prime width: for primes of equal bit length `k` and
+    // `n = p*q` of `N` bits, `2^(2k-2) <= n < 2^(2k)`, so `N` is `2k-1` or `2k`
+    // and `k == ceil(N/2)`. Each prime therefore has exactly `k` bits (its top
+    // limb is non-zero), so `p`, `q` and `iqmp < p` all fit in `ceil(k/64)` limbs.
+    // Deriving that width from `BN_num_bits(n)` makes every buffer length, bound
+    // and limb-loop width a function of public data — not of a private
+    // magnitude's stored (normalised) length, which may depend on key material.
+    // SAFETY: `rsa->n` is live per this function's `# Safety` section.
+    let n_bits = unsafe { BN_num_bits((*rsa).n) };
+    if n_bits <= 0 {
+        return false;
+    }
+    let Some(prime_bits) = (n_bits as usize).checked_add(1).map(|b| b / 2) else {
+        return false;
+    };
+    let Some(pw) = prime_bits.checked_add(63).map(|b| b / 64) else {
+        return false;
+    };
+    let Some(prod_len) = pw.checked_add(pw) else {
+        return false;
+    };
+    // Only public bounds remain here. The primes' stored widths and `iqmp`'s
+    // width are admission facts the key-validation boundary establishes
+    // (`RSA_check_key` requires `n = p*q` and prime factors; with the smooth arm
+    // selected on equal bit lengths that fixes every width). The fixed-width
+    // helpers below refuse a geometry mismatch (`mod_sub_fixed_top_into`,
+    // `mul_fixed_top_into`, `fixed_mont_mul`), so an unvalidated key still fails
+    // the operation, and the operation no longer pre-scans private lengths.
+    if pw == 0 || nn == 0 || nn > prod_len {
+        return false;
+    }
+
+    // `r1` and `m1` were written by the CRT pair's fixed-width store, so each is
+    // already at the public prime width with every limb initialised and its spare
+    // limbs zero. `zero_extend_storage` therefore takes the direct path: it borrows
+    // the magnitude's own `width`-limb slice instead of growing and re-trimming it.
+    // Each view's shared borrow ends at its block, so the final store may still
+    // alias `r0` with `r1`.
+    let Some(mut r1_fixed) = SecretBuf::<u64>::try_zeroed(pw) else {
+        return false;
+    };
+    {
+        // SAFETY: `r1` is live and its magnitude was produced by the constant-time
+        // exponentiation at the public prime width `pw` immediately above; the
+        // extension keeps its value and normalised length.
+        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(r1), pw) }) else {
+            return false;
+        };
+        if !crate::bn::bignum::copy_magnitude_fixed_width(&mut r1_fixed, &view) {
+            return false;
+        }
+    }
+    let Some(mut m1_fixed) = SecretBuf::<u64>::try_zeroed(pw) else {
+        return false;
+    };
+    {
+        // SAFETY: as above; `q`'s limb count is the same public width `pw`.
+        let Some(view) = (unsafe { crate::bn::bignum::zero_extend_storage(as_mut(m1), pw) }) else {
+            return false;
+        };
+        if !crate::bn::bignum::copy_magnitude_fixed_width(&mut m1_fixed, &view) {
+            return false;
+        }
+    }
+
+    // r1 = (r1 - m1) mod p, tolerating a subtrahend wider than the modulus.
+    let Some(mut diff) = SecretBuf::<u64>::try_zeroed(pw) else {
+        return false;
+    };
+    if !crate::bn::limbs::mod_sub_fixed_top_into(&mut diff, &r1_fixed, &m1_fixed, pd) {
+        return false;
+    }
+
+    // r1 = r1 * iqmp mod p, entirely in the Montgomery domain and at the public
+    // prime width `pw` (the prepared context's modulus width on this path).
+    // SAFETY: `mont_p` is the prepared context selected by the caller, which the cache
+    // arm built for exactly this prime; the helper reads the context only.
+    let Some(to) = (unsafe { crate::bn::mont::to_montgomery_fixed_width(mont_p, &diff) }) else {
+        return false;
+    };
+    let to = SecretBuf::from_vec(to);
+    // SAFETY: as above; both operands are below the prepared modulus.
+    let Some(mp) = (unsafe { crate::bn::mont::mod_mul_montgomery_fixed_width(mont_p, &to, iqmpd) })
+    else {
+        return false;
+    };
+    let mp = SecretBuf::from_vec(mp);
+
+    // r0 = r1 * q, at the public product width; the product is below n, so any
+    // limb above n's width is zero (the authority's fixed-top form has the same
+    // property and its loop reads only n's top limbs).
+    let Some(mut prod) = SecretBuf::<u64>::try_zeroed(prod_len) else {
+        return false;
+    };
+    if !crate::bn::limbs::mul_fixed_top_into(&mut prod, &mp, qd) {
+        return false;
+    }
+
+    // r0 = (r0 + m1) mod n. `mod_add_reduced_ct_limbs` already implements the
+    // fixed-width masked conditional subtraction; both addends are below n, and
+    // `m1_fixed`'s length is public so the reduction's geometry tests do not
+    // branch on a secret-derived length.
+    let Some(sum) = crate::bn::arith::mod_add_reduced_ct_limbs(&prod[..nn], &m1_fixed, nd) else {
+        return false;
+    };
+    // SAFETY: `r0` is null-or-live per this function's `# Safety` section, and all
+    // shared borrows of the operands have ended. The store keeps the magnitude at
+    // the public modulus width zero-padded, so the tail's fixed-width base staging
+    // can borrow its own slice instead of extending and re-trimming it.
+    store_consttime_fixed(unsafe { as_mut(r0) }, sum, false, nn)
+}
+
+/// Establish the CRT prime geometry at key ingestion, once.
+///
+/// The private operation needs the two primes' public shape — their value width
+/// and their parity — to prepare a Montgomery domain and to select the smooth CRT
+/// arm. Deriving that shape reads the secret limbs, so it belongs at the
+/// key-validation/import boundary rather than on every private operation. This
+/// helper does that derivation when a private key is imported: it admits `p` and
+/// `q` only when they are normalised at the public prime width, odd, and greater
+/// than one, then publishes their Montgomery contexts with the admitting width.
+///
+/// **Best effort, never a new refusal.** A shape this helper does not admit, or
+/// an allocation failure, leaves the cache unset; the operation then takes its
+/// existing path and rejects an inadmissible key exactly as it did before. Key
+/// import therefore accepts and rejects precisely the keys the authority does.
+///
+/// # Safety
+///
+/// `rsa` is null or a live object whose `p`, `q` and `n` are null or live. The
+/// call mutates only the object's own cache slots, under its lock.
+pub(crate) unsafe fn rsa_ingest_crt_geometry(rsa: *mut Rsa) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        // The prewarm is an admitted-cache optimisation of the built-in table. An
+        // external `RSA_METHOD` can hand this object to callbacks that rewrite `p`/`q`
+        // without advancing `dirty_cnt` or dropping a domain, so an object carrying
+        // one must not receive a cache the private operation would have to invent a
+        // trust rule for. `rsa_ossl_mod_exp` makes the same public-address test.
+        if rsa.is_null()
+            || (*rsa).version == RSA_ASN1_VERSION_MULTI
+            || !ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth())
+        {
+            return;
+        }
+        let (p, q, n) = ((*rsa).p, (*rsa).q, (*rsa).n);
+        if p.is_null() || q.is_null() || n.is_null() {
+            return;
+        }
+        let n_bits = BN_num_bits(n);
+        if n_bits <= 0 {
+            return;
+        }
+        let Some(prime_bits) = (n_bits as usize).checked_add(1).map(|b| b / 2) else {
+            return;
+        };
+        let Some(width) = prime_bits.checked_add(63).map(|b| b / 64) else {
+            return;
+        };
+        if width == 0 {
+            return;
+        }
+        // Stored limb counts and low-limb parities are representation geometry the
+        // importer can already see. Admission reads them here, off the private
+        // operation's timing path, and refuses silently otherwise.
+        if magnitude(as_ref(p)).len() != width || magnitude(as_ref(q)).len() != width {
+            return;
+        }
+        if BN_is_odd(p) == 0 || BN_is_odd(q) == 0 {
+            return;
+        }
+        // The smooth CRT arm is selected only for equal-width primes. Admitting
+        // their bit length here means the operation compares two recorded public
+        // values instead of rescanning the secret limbs for it. `bn_num_bits_consttime`
+        // is branchless, and this runs at ingestion, not on the operation's path.
+        // SAFETY: `p` and `q` are live per this function's contract.
+        let p_bits = bn_num_bits_consttime(p);
+        // SAFETY: as above.
+        let q_bits = bn_num_bits_consttime(q);
+        if p_bits <= 0
+            || q_bits <= 0
+            || p_bits as usize != prime_bits
+            || q_bits as usize != prime_bits
+        {
+            return;
+        }
+        let dirty = (*rsa).dirty_cnt;
+        for (slot, m) in [
+            (ptr::addr_of_mut!((*rsa)._method_mod_p), p),
+            (ptr::addr_of_mut!((*rsa)._method_mod_q), q),
+        ] {
+            // SAFETY: `slot` names this object's own cache field; it is null until
+            // prepared and this call is the only writer at ingestion.
+            if !(*slot).is_null() {
+                continue;
+            }
+            // SAFETY: the modulus is live and admitted above; a fresh context is
+            // published under the object's lock.
+            // Best effort: a fresh, admitted context is published under the
+            // object's lock; a failure leaves the slot null and the operation's
+            // existing path unchanged.
+            let _ = bn_mont_ctx_set_locked_admitted(
+                slot,
+                (*rsa).lock,
+                m,
+                ptr::null_mut(),
+                width,
+                dirty,
+            );
+        }
+    }
+}
+
 /// `static int rsa_ossl_mod_exp(BIGNUM *r0, const BIGNUM *I, RSA *rsa, BN_CTX *ctx)` —
 /// `rsa_ossl.c:802-1171`.
 ///
@@ -2396,13 +2897,14 @@ unsafe extern "C" fn rsa_ossl_public_decrypt(
 /// * **The `smooth` path** maps `I` into each modulus through a Montgomery round trip, computes
 ///   both halves with the paired constant-time exponentiation, subtracts and multiplies back in
 ///   the Montgomery domain, and combines. **This is where the fixed-top internals below are
-///   reached**, and this is the substitution the module note records: `bn_from_mont_fixed_top` /
-///   `bn_to_mont_fixed_top` become `BN_from_montgomery` / `BN_to_montgomery`,
-///   `bn_mod_sub_fixed_top` becomes a signed subtraction with the authority's own two conditional
-///   additions (the comment on that function says "it takes up to two conditional additions"),
-///   `bn_mul_mont_fixed_top` becomes `BN_mod_mul_montgomery`, `bn_mul_fixed_top` becomes `BN_mul`
-///   and `bn_mod_add_fixed_top` becomes `BN_mod_add` — which is exactly the wrapper the authority
-///   itself puts around it.
+///   reached.** The initial `bn_from_mont_fixed_top` / `bn_to_mont_fixed_top` still use the
+///   public wrappers (`BN_from_montgomery` / `BN_to_montgomery`), whose inputs are the public
+///   message and whose single trim is outside the private recombination. The recombination
+///   itself is `rsa_crt_recombine_smooth`: `bn_mod_sub_fixed_top`, `bn_mul_fixed_top` and
+///   `bn_mod_add_fixed_top` become fixed-width limb routines (`mod_sub_fixed_top_into`,
+///   `mul_fixed_top_into`, `mod_add_reduced_ct_limbs`) and `bn_mul_mont_fixed_top` becomes the
+///   untrimmed Montgomery helper, so no private-key intermediate is normalised before the
+///   result is stored.
 /// * **The tail verifies the result** by re-exponentiating with the public exponent and comparing
 ///   congruently, and falls back to the unblinded `d` exponentiation when the CRT answer does not
 ///   check out. `bn_correct_top(r0)` appears three times and is a no-op in this crate's normalised
@@ -2447,6 +2949,41 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
             }
         }
 
+        let mut admitted_p = false;
+        let mut admitted_q = false;
+        let mut admission_width: usize = 0;
+        // Only the crate's own method table may reach the admitted cache. An external
+        // `RSA_METHOD` — installed with `RSA_set_method`, adopted from an `ENGINE`, or a
+        // duplicate of this table with a replaced lifecycle hook — hands the object to its
+        // callbacks, which may rewrite `n`/`p`/`q` or the `_method_mod_*` slots without
+        // advancing `dirty_cnt`. The comparison is on a public table address, the same
+        // public-data test `ossl_rsa_is_foreign` makes and the DH method makes with its own
+        // function pointer; for any other table the domains below are re-derived from the
+        // live components instead of being read from the prewarmed slots.
+        let builtin_method = ptr::eq((*rsa).meth, rsa_pkcs1_ossl_meth());
+        let mut mod_p = if builtin_method {
+            (*rsa)._method_mod_p
+        } else {
+            ptr::null_mut()
+        };
+        let mut mod_q = if builtin_method {
+            (*rsa)._method_mod_q
+        } else {
+            ptr::null_mut()
+        };
+        let mut mod_n = if builtin_method {
+            (*rsa)._method_mod_n
+        } else {
+            ptr::null_mut()
+        };
+        // Contexts this call builds for the external-method path. The owner releases each
+        // through the same `BN_MONT_CTX_free` the object's `finish` hook uses, on every
+        // exit; no pointer is left to an `err:`-label release.
+        let mut local_p = OwnedMontCtx::empty();
+        let mut local_q = OwnedMontCtx::empty();
+        let mut local_n = OwnedMontCtx::empty();
+        let mut local_m: [OwnedMontCtx; (RSA_MAX_PRIME_NUM - 2) as usize] =
+            core::array::from_fn(|_| OwnedMontCtx::empty());
         if !failed && (*rsa).flags & RSA_FLAG_CACHE_PRIVATE != 0 {
             // SAFETY: `BN_new` takes no pointers.
             let factor = BN_new();
@@ -2456,30 +2993,65 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                 // The `BN_with_flags` handles reuse one object three ways, which is why the
                 // authority's comment insists `factor` is freed before the primes are used again.
                 let built = 'cache: {
+                    // Whether each cache slot was already populated *before* this operation.
+                    // A pre-populated context was prepared at key ingestion, and its recorded
+                    // `dirty_cnt` says whether the key is still the one it was prepared from.
+                    let had_p = builtin_method && !(*rsa)._method_mod_p.is_null();
+                    let had_q = builtin_method && !(*rsa)._method_mod_q.is_null();
+                    let dirty = (*rsa).dirty_cnt;
                     // SAFETY: `factor` is live and `rsa->p` is live.
                     BN_with_flags(factor, (*rsa).p, BN_FLG_CONSTTIME);
-                    if BN_MONT_CTX_set_locked(
-                        ptr::addr_of_mut!((*rsa)._method_mod_p),
-                        (*rsa).lock,
-                        factor,
-                        ctx,
-                    )
-                    .is_null()
-                    {
+                    // The built-in table caches under the object's lock. Any other table gets a
+                    // context built from this call's live prime into a local slot, so neither a
+                    // prewarmed domain nor one written by the table's callbacks is reused.
+                    let ctx_p = if builtin_method {
+                        BN_MONT_CTX_set_locked(
+                            ptr::addr_of_mut!((*rsa)._method_mod_p),
+                            (*rsa).lock,
+                            factor,
+                            ctx,
+                        )
+                    } else {
+                        local_p.prepare_locked(factor, ctx)
+                    };
+                    if ctx_p.is_null() {
                         break 'cache false;
                     }
+                    mod_p = ctx_p;
+                    // An already-cached context is admitted only for the built-in table and
+                    // only when the key has not been re-set since it was prepared. Any other
+                    // table's slots are not trusted; the generic path below reads the live
+                    // primes instead.
+                    admitted_p = builtin_method
+                        && if had_p {
+                            mont_built_dirty(ctx_p) == Some(dirty)
+                        } else {
+                            // Built by this call from the current prime; no tag needed.
+                            true
+                        };
                     // SAFETY: as above, for `q`.
                     BN_with_flags(factor, (*rsa).q, BN_FLG_CONSTTIME);
-                    if BN_MONT_CTX_set_locked(
-                        ptr::addr_of_mut!((*rsa)._method_mod_q),
-                        (*rsa).lock,
-                        factor,
-                        ctx,
-                    )
-                    .is_null()
-                    {
+                    let ctx_q = if builtin_method {
+                        BN_MONT_CTX_set_locked(
+                            ptr::addr_of_mut!((*rsa)._method_mod_q),
+                            (*rsa).lock,
+                            factor,
+                            ctx,
+                        )
+                    } else {
+                        local_q.prepare_locked(factor, ctx)
+                    };
+                    if ctx_q.is_null() {
                         break 'cache false;
                     }
+                    mod_q = ctx_q;
+                    admitted_q = builtin_method
+                        && if had_q {
+                            mont_built_dirty(ctx_q) == Some(dirty)
+                        } else {
+                            // Built by this call from the current prime; no tag needed.
+                            true
+                        };
                     /* the FIPS_MODULE arm's exclusion of extra primes is not this profile's:
                      * `#ifndef FIPS_MODULE` holds, so the loop is compiled */
                     let mut n: c_int = 0;
@@ -2489,14 +3061,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                         // SAFETY: the stack's elements are `RSA_PRIME_INFO` records this object
                         // owns, and `pinfo->r` is a live prime.
                         BN_with_flags(factor, (*pinfo).r, BN_FLG_CONSTTIME);
-                        if BN_MONT_CTX_set_locked(
-                            ptr::addr_of_mut!((*pinfo).m),
-                            (*rsa).lock,
-                            factor,
-                            ctx,
-                        )
-                        .is_null()
-                        {
+                        if builtin_method {
+                            let slot = ptr::addr_of_mut!((*pinfo).m);
+                            if BN_MONT_CTX_set_locked(slot, (*rsa).lock, factor, ctx).is_null() {
+                                break 'cache false;
+                            }
+                        } else if local_m[n as usize].prepare_locked(factor, ctx).is_null() {
                             break 'cache false;
                         }
                         n += 1;
@@ -2510,28 +3080,63 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     failed = true;
                 } else {
                     // The authority's `rsa->meth->bn_mod_exp == BN_mod_exp_mont` test, through the
-                    // helper that says why the comparison is meaningful.
-                    let smooth_now = is_mont_bn_mod_exp((*rsa).meth)
-                        && ex_primes == 0
-                        && bn_num_bits_consttime((*rsa).q) == bn_num_bits_consttime((*rsa).p);
+                    // helper that says why the comparison is meaningful. The two primes' bit
+                    // lengths are read from the admitted contexts' public metadata when both
+                    // were prepared here; the fallback recomputes them only for the case where
+                    // a slot was populated by an earlier non-admitted preparation.
+                    let equal_bits = if builtin_method && admitted_p && admitted_q {
+                        match (
+                            // SAFETY: both contexts were non-null along the success path.
+                            mont_geometry_bits(mod_p),
+                            // SAFETY: as above.
+                            mont_geometry_bits(mod_q),
+                        ) {
+                            (Some(a), Some(b)) => a == b,
+                            _ => false,
+                        }
+                    } else {
+                        // A key re-set after a cache was prepared: the recorded tags
+                        // are stale, so read the live bit lengths exactly as the
+                        // authority does. This is the pre-existing path.
+                        bn_num_bits_consttime((*rsa).q) == bn_num_bits_consttime((*rsa).p)
+                    };
+                    let smooth_now =
+                        is_mont_bn_mod_exp((*rsa).meth) && ex_primes == 0 && equal_bits;
                     if smooth_now {
                         smooth = 1;
+                    }
+                    // The admitted width is the primes' stored limb count, which is
+                    // representation geometry the caller can already see. The exponentiation
+                    // uses it only when both contexts belong to the current key material.
+                    // SAFETY: `rsa->p` and `rsa->q` are live.
+                    let p_len = magnitude(as_ref((*rsa).p)).len();
+                    // SAFETY: `rsa->q` is live.
+                    let q_len = magnitude(as_ref((*rsa).q)).len();
+                    if builtin_method && admitted_p && admitted_q && p_len == q_len && p_len > 0 {
+                        admission_width = p_len;
                     }
                 }
             }
         }
 
-        if !failed
-            && (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0
-            && BN_MONT_CTX_set_locked(
-                ptr::addr_of_mut!((*rsa)._method_mod_n),
-                (*rsa).lock,
-                (*rsa).n,
-                ctx,
-            )
-            .is_null()
-        {
-            failed = true;
+        if !failed && (*rsa).flags & RSA_FLAG_CACHE_PUBLIC != 0 {
+            // The built-in table keeps the domain on the object; any other table gets a
+            // fresh local one built from this call's live modulus.
+            let ctx_n = if builtin_method {
+                BN_MONT_CTX_set_locked(
+                    ptr::addr_of_mut!((*rsa)._method_mod_n),
+                    (*rsa).lock,
+                    (*rsa).n,
+                    ctx,
+                )
+            } else {
+                local_n.prepare_locked((*rsa).n, ctx)
+            };
+            if ctx_n.is_null() {
+                failed = true;
+            } else {
+                mod_n = ctx_n;
+            }
         }
 
         if !failed && smooth != 0 {
@@ -2542,17 +3147,17 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
             // describes, because 0 <= a < p and 0 <= b < 2^w < 2p there.
             let smooth_ok = 'smooth: {
                 /* m1 = I mod q */
-                if BN_from_montgomery(m1, i, (*rsa)._method_mod_q, ctx) == 0 {
+                if BN_from_montgomery(m1, i, mod_q, ctx) == 0 {
                     break 'smooth false;
                 }
-                if BN_to_montgomery(m1, m1, (*rsa)._method_mod_q, ctx) == 0 {
+                if BN_to_montgomery(m1, m1, mod_q, ctx) == 0 {
                     break 'smooth false;
                 }
                 /* r1 = I mod p */
-                if BN_from_montgomery(r1, i, (*rsa)._method_mod_p, ctx) == 0 {
+                if BN_from_montgomery(r1, i, mod_p, ctx) == 0 {
                     break 'smooth false;
                 }
-                if BN_to_montgomery(r1, r1, (*rsa)._method_mod_p, ctx) == 0 {
+                if BN_to_montgomery(r1, r1, mod_p, ctx) == 0 {
                     break 'smooth false;
                 }
                 /*
@@ -2560,45 +3165,32 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                  * `BN_mod_exp_mont_consttime_x2` computes both halves, and this crate's two
                  * sequential constant-time exponentiations answer the same values.
                  */
-                if BN_mod_exp_mont_consttime_x2(
+                if bn_mod_exp_mont_consttime_x2_fixed(
                     m1,
                     m1,
                     (*rsa).dmq1,
                     (*rsa).q,
-                    (*rsa)._method_mod_q,
+                    mod_q,
                     r1,
                     r1,
                     (*rsa).dmp1,
                     (*rsa).p,
-                    (*rsa)._method_mod_p,
+                    mod_p,
                     ctx,
+                    (admission_width > 0).then_some(admission_width),
                 ) == 0
                 {
                     break 'smooth false;
                 }
-                /* r1 = (r1 - m1) mod p, tolerating a subtrahend wider than the modulus */
-                if BN_sub(r1, r1, m1) == 0 {
-                    break 'smooth false;
-                }
-                if BN_is_negative(r1) != 0 && BN_add(r1, r1, (*rsa).p) == 0 {
-                    break 'smooth false;
-                }
-                if BN_is_negative(r1) != 0 && BN_add(r1, r1, (*rsa).p) == 0 {
-                    break 'smooth false;
-                }
-
-                /* r1 = r1 * iqmp mod p */
-                if BN_to_montgomery(r1, r1, (*rsa)._method_mod_p, ctx) == 0 {
-                    break 'smooth false;
-                }
-                if BN_mod_mul_montgomery(r1, r1, (*rsa).iqmp, (*rsa)._method_mod_p, ctx) == 0 {
-                    break 'smooth false;
-                }
-                /* r0 = r1 * q + m1 */
-                if BN_mul(r0, r1, (*rsa).q, ctx) == 0 {
-                    break 'smooth false;
-                }
-                if BN_mod_add(r0, r0, m1, (*rsa).n, ctx) == 0 {
+                /* r1 = (r1 - m1) mod p, r1 = r1 * iqmp mod p, and
+                 * r0 = r1 * q + m1 mod n, all at fixed limb widths. The
+                 * authority reaches these through bn_mod_sub_fixed_top,
+                 * bn_mul_mont_fixed_top, bn_mul_fixed_top and
+                 * bn_mod_add_fixed_top; see rsa_crt_recombine_smooth. */
+                // SAFETY: `r0`, `r1`, `m1` are BN_CTX temporaries or the caller's
+                // output; `rsa` and every field the helper reads are live per this
+                // function's `# Safety` section.
+                if !rsa_crt_recombine_smooth(r0, r1, m1, rsa, mod_p) {
                     break 'smooth false;
                 }
                 true
@@ -2636,9 +3228,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
 
                     /* compute r1^dmq1 mod q */
                     let stepped = match (*(*rsa).meth).bn_mod_exp {
-                        Some(bnexp) => {
-                            bnexp(m1, r1, dmq1, (*rsa).q, ctx, (*rsa)._method_mod_q) != 0
-                        }
+                        Some(bnexp) => bnexp(m1, r1, dmq1, (*rsa).q, ctx, mod_q) != 0,
                         None => false,
                     };
                     if !stepped {
@@ -2684,7 +3274,7 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
 
                 /* compute r1^dmp1 mod p */
                 let stepped = match (*(*rsa).meth).bn_mod_exp {
-                    Some(bnexp) => bnexp(r0, r1, dmp1, (*rsa).p, ctx, (*rsa)._method_mod_p) != 0,
+                    Some(bnexp) => bnexp(r0, r1, dmp1, (*rsa).p, ctx, mod_p) != 0,
                     None => false,
                 };
                 // We MUST free dmp1 before any further use of rsa->dmp1
@@ -2737,7 +3327,12 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                     /* compute r1 ^ d_i mod r_i */
                     let stepped = match (*(*rsa).meth).bn_mod_exp {
                         Some(bnexp) => {
-                            bnexp(m[n as usize], r1, di, (*pinfo).r, ctx, (*pinfo).m) != 0
+                            let extra_m = if builtin_method {
+                                (*pinfo).m
+                            } else {
+                                local_m[n as usize].as_ptr()
+                            };
+                            bnexp(m[n as usize], r1, di, (*pinfo).r, ctx, extra_m) != 0
                         }
                         None => false,
                     };
@@ -2874,16 +3469,19 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                 if !(*rsa).e.is_null() && !(*rsa).n.is_null() {
                     // The authority's `rsa->meth->bn_mod_exp == BN_mod_exp_mont` branch, then the
                     // `bn_correct_top(r0)` the else arm makes — which is a no-op here, because this
-                    // crate's values are always normalised. See the doc comment.
-                    // SAFETY: `rsa` is live and its `meth` is the live table the object carries.
-                    let vrfy_ok = if is_mont_bn_mod_exp((*rsa).meth) {
-                        BN_mod_exp_mont(vrfy, r0, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n)
-                            != 0
+                    // crate's values are always normalised. The base here is the CRT result, which
+                    // is a function of the private key, so the builtin hook runs the fixed-schedule
+                    // ladder at the public exponent's width instead of `BN_mod_exp_mont`'s
+                    // flag-driven variable-time dispatch (see the entry's contract).
+                    // SAFETY: `rsa` is live and its `meth` is the live table the object carries;
+                    // `vrfy`, `r0` are live `BN_CTX` temporaries, `e` and `n` are live, and
+                    // `mod_n` is null or a live context for this modulus, validated inside.
+                    let builtin_mod_exp = is_mont_bn_mod_exp((*rsa).meth);
+                    let vrfy_ok = if builtin_mod_exp {
+                        bn_mod_exp_mont_public_exponent(vrfy, r0, (*rsa).e, (*rsa).n, mod_n) != 0
                     } else {
                         match (*(*rsa).meth).bn_mod_exp {
-                            Some(bnexp) => {
-                                bnexp(vrfy, r0, (*rsa).e, (*rsa).n, ctx, (*rsa)._method_mod_n) != 0
-                            }
+                            Some(bnexp) => bnexp(vrfy, r0, (*rsa).e, (*rsa).n, ctx, mod_n) != 0,
                             None => false,
                         }
                     };
@@ -2896,56 +3494,89 @@ unsafe extern "C" fn rsa_ossl_mod_exp(
                      * *always* be less than 'n' so we don't check for absolute equality, just
                      * congruency.
                      */
-                    if BN_sub(vrfy, vrfy, i) == 0 {
-                        break 'tail false;
-                    }
-                    if BN_is_zero(vrfy) != 0 {
+                    let congruent = 'congruence: {
+                        // The builtin public-exponent entry stores through
+                        // `store_consttime`, which grew the magnitude to the modulus'
+                        // limb count; the storage therefore covers that public width
+                        // and the zero-extension below allocates nothing. With an odd
+                        // modulus whose top bit is set and an input no wider than it,
+                        // the authority's fixed-top modular subtraction decides
+                        // congruency without any value-dependent length scan.
+                        if builtin_mod_exp {
+                            // SAFETY: `rsa` and `i` are live per this function's contract.
+                            let n_mag = magnitude(as_ref((*rsa).n));
+                            let nn = n_mag.len();
+                            // SAFETY: as above.
+                            let i_mag = magnitude(as_ref(i));
+                            // Public geometry only; a state outside it keeps the
+                            // authority's own representation-independent path.
+                            if nn != 0 && i_mag.len() <= nn && n_mag[nn - 1] & (1u64 << 63) != 0 {
+                                // SAFETY: `vrfy` is a live `BN_CTX` temporary.
+                                if let Some(buf) = zero_extend_storage_mut(as_mut(vrfy), nn) {
+                                    if !crate::bn::limbs::mod_sub_fixed_top_in_place(
+                                        buf, i_mag, n_mag,
+                                    ) {
+                                        break 'tail false;
+                                    }
+                                    // Branchless zero accumulation; the single
+                                    // congruent/not-congruent decision is the
+                                    // operation's accept/fallback choice.
+                                    let any = buf.iter().fold(0u64, |acc, &limb| acc | limb);
+                                    break 'congruence any == 0;
+                                }
+                            }
+                        }
+                        if BN_sub(vrfy, vrfy, i) == 0 {
+                            break 'tail false;
+                        }
+                        if BN_is_zero(vrfy) != 0 {
+                            break 'congruence true;
+                        }
+                        if BN_div(ptr::null_mut(), vrfy, vrfy, (*rsa).n, ctx) == 0 {
+                            break 'tail false;
+                        }
+                        if BN_is_negative(vrfy) != 0 && BN_add(vrfy, vrfy, (*rsa).n) == 0 {
+                            break 'tail false;
+                        }
+                        break 'congruence BN_is_zero(vrfy) != 0;
+                    };
+                    if congruent {
                         /* not actually error */
                         ret = 1;
                         break 'tail true;
                     }
-                    if BN_div(ptr::null_mut(), vrfy, vrfy, (*rsa).n, ctx) == 0 {
+                    /*
+                     * 'I' and 'vrfy' aren't congruent mod n. Don't leak miscalculated CRT
+                     * output, just do a raw (slower) mod_exp and return that instead.
+                     */
+                    // Test-only observation point for the T11 regression case: the fallback
+                    // below is the path T6 found being taken on *every* private operation.
+                    // It is compiled out of every non-test build, has no effect on the
+                    // computation, and the test reads it with a single-threaded `Relaxed`
+                    // load/store, so it cannot change exported behaviour.
+                    #[cfg(test)]
+                    TAIL_FALLBACK_COUNT.fetch_add(1, Ordering::Relaxed);
+                    // SAFETY: `BN_new` takes no pointers.
+                    let d = BN_new();
+                    if d.is_null() {
                         break 'tail false;
                     }
-                    if BN_is_negative(vrfy) != 0 && BN_add(vrfy, vrfy, (*rsa).n) == 0 {
-                        break 'tail false;
-                    }
-                    if BN_is_zero(vrfy) == 0 {
-                        /*
-                         * 'I' and 'vrfy' aren't congruent mod n. Don't leak miscalculated CRT
-                         * output, just do a raw (slower) mod_exp and return that instead.
-                         */
-                        // Test-only observation point for the T11 regression case: the fallback
-                        // below is the path T6 found being taken on *every* private operation.
-                        // It is compiled out of every non-test build, has no effect on the
-                        // computation, and the test reads it with a single-threaded `Relaxed`
-                        // load/store, so it cannot change exported behaviour.
-                        #[cfg(test)]
-                        TAIL_FALLBACK_COUNT.fetch_add(1, Ordering::Relaxed);
-                        // SAFETY: `BN_new` takes no pointers.
-                        let d = BN_new();
-                        if d.is_null() {
-                            break 'tail false;
-                        }
-                        // SAFETY: `d` is live and `rsa->d` is live; the handle borrows the key's
-                        // exponent.
-                        BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
+                    // SAFETY: `d` is live and `rsa->d` is live; the handle borrows the key's
+                    // exponent.
+                    BN_with_flags(d, (*rsa).d, BN_FLG_CONSTTIME);
 
-                        let stepped = match (*(*rsa).meth).bn_mod_exp {
-                            Some(bnexp) => {
-                                bnexp(r0, i, d, (*rsa).n, ctx, (*rsa)._method_mod_n) != 0
-                            }
-                            None => false,
-                        };
-                        if !stepped {
-                            // SAFETY: `d` is this call's own handle.
-                            BN_free(d);
-                            break 'tail false;
-                        }
-                        /* We MUST free d before any further use of rsa->d */
+                    let stepped = match (*(*rsa).meth).bn_mod_exp {
+                        Some(bnexp) => bnexp(r0, i, d, (*rsa).n, ctx, mod_n) != 0,
+                        None => false,
+                    };
+                    if !stepped {
                         // SAFETY: `d` is this call's own handle.
                         BN_free(d);
+                        break 'tail false;
                     }
+                    /* We MUST free d before any further use of rsa->d */
+                    // SAFETY: `d` is this call's own handle.
+                    BN_free(d);
                 }
                 true
             };
@@ -2983,6 +3614,93 @@ unsafe extern "C" fn rsa_ossl_init(rsa: *mut Rsa) -> c_int {
     // SAFETY: `rsa` is live per this function's `# Safety` section.
     unsafe { (*rsa).flags |= RSA_FLAG_CACHE_PUBLIC | RSA_FLAG_CACHE_PRIVATE };
     1
+}
+
+/// Drop every cached Montgomery context an object owns, and every blinding that
+/// borrows one.
+///
+/// Called when key material is replaced through `RSA_set0_*`, by key generation
+/// into an existing object, and by a DER decode into an existing object. The
+/// ingestion prewarm prepares `p` and `q` once; without this, a setter that
+/// replaces a factor would leave a context prepared for the old value, and the
+/// next private operation could use it. Clearing the slot is the same discipline
+/// [`rsa_ossl_finish`] applies; here it happens at the mutation boundary instead
+/// of at destruction. The authority keeps its cache across a setter because it
+/// never prewarms; this is a recorded divergence that makes the prewarm sound.
+///
+/// **The blinding store is emptied in the same step.** Every stored
+/// `BN_BLINDING` borrows `_method_mod_n` as its `m_ctx`, so releasing that
+/// context while a blinding survives would hand the next private operation a
+/// released pointer. This is the same rule [`rsa_ossl_finish`] follows on a
+/// method transition; a key mutation is the other lifecycle event that releases
+/// the `n` domain. The values are released and their slots cleared in place, so
+/// no allocation can fail here.
+///
+/// # Safety
+///
+/// `rsa` is a live object. No other thread may be using the object's cached
+/// contexts or blinding store concurrently: a key that is being mutated is
+/// already exclusively owned by the caller.
+pub(crate) unsafe fn rsa_clear_cached_mont(rsa: *mut Rsa) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        if rsa.is_null() {
+            return;
+        }
+        // Release the blindings before the `n` cache they borrow, exactly as
+        // `rsa_ossl_finish` does. `ossl_sa_doall_arg` accepts a NULL array.
+        let blindings = (*rsa).blindings_sa.cast::<OpenSslSa>();
+        // SAFETY: `blindings` is NULL or this object's live sparse array, and
+        // `free_bn_blinding_and_clear` is the destructor for every value in it.
+        ossl_sa_doall_arg(
+            blindings,
+            Some(free_bn_blinding_and_clear),
+            blindings.cast(),
+        );
+        let mut n: c_int = 0;
+        while n < OPENSSL_sk_num((*rsa).prime_infos) {
+            let pinfo = OPENSSL_sk_value((*rsa).prime_infos, n).cast::<super::RsaPrimeInfo>();
+            // SAFETY: the stack's elements are this object's `RSA_PRIME_INFO` records.
+            BN_MONT_CTX_free((*pinfo).m);
+            (*pinfo).m = ptr::null_mut();
+            n += 1;
+        }
+        BN_MONT_CTX_free((*rsa)._method_mod_n);
+        (*rsa)._method_mod_n = ptr::null_mut();
+        BN_MONT_CTX_free((*rsa)._method_mod_p);
+        (*rsa)._method_mod_p = ptr::null_mut();
+        BN_MONT_CTX_free((*rsa)._method_mod_q);
+        (*rsa)._method_mod_q = ptr::null_mut();
+    }
+}
+
+/// Advance the key's generation and drop every cache derived from its old
+/// material.
+///
+/// The generation check in [`rsa_ossl_mod_exp`] (`mont_built_dirty` against
+/// `Rsa::dirty_cnt`) is only meaningful if *every* mutation of `n`, `e`, `d`,
+/// `p` or `q` advances the counter. Mutation sites that go through the
+/// `RSA_set0_*` family already do; the ones that write components directly (a
+/// DER decode into an existing object, key generation into a caller-owned
+/// object) use this entry point so the counter and the cache move together.
+///
+/// The order matters: the counter advances first, so a context prepared below
+/// records the new generation, and a cache left from the old key can never
+/// compare equal to it.
+///
+/// # Safety
+///
+/// As [`rsa_clear_cached_mont`]: `rsa` is a live object that the caller owns
+/// exclusively for the duration of the call.
+pub(crate) unsafe fn rsa_invalidate_cached_key(rsa: *mut Rsa) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        if rsa.is_null() {
+            return;
+        }
+        (*rsa).dirty_cnt = (*rsa).dirty_cnt.wrapping_add(1);
+        rsa_clear_cached_mont(rsa);
+    }
 }
 
 /// `static int rsa_ossl_finish(RSA *rsa)` — `rsa_ossl.c:1179-1195`.
@@ -4323,7 +5041,7 @@ mod tests {
     #[cfg(test)]
     unsafe fn bn_from_hex(hex: &str) -> *mut BigNum {
         use crate::bn::bignum::BN_hex2bn;
-        use crate::runtime::mem::CRYPTO_free;
+        use crate::crypto_abi::CRYPTO_free;
 
         let c = crate::bn::bignum::dup_cstring(hex);
         let mut p: *mut BigNum = ptr::null_mut();
@@ -4738,6 +5456,375 @@ mod tests {
         }
     }
 
+    /// **The fixed-width export refuses a partial-top-limb value it cannot bound.**
+    ///
+    /// The fast path is selected by a public limb-count match, but a width match does
+    /// not imply the value fits: here a 9-byte target leaves the top limb contributing
+    /// only eight bits, so a value carrying higher bits would be *silently truncated*
+    /// by `to_bytes_fixed` (the whole top limb drops out). With no producer proof the
+    /// helper must defer to `BN_bn2binpad`, which rejects an overflow.
+    ///
+    /// This drives the helper directly; the real C entry point is exercised by
+    /// [`an_oversized_custom_crt_result_is_refused_not_truncated`].
+    #[test]
+    fn the_fixed_export_refuses_an_unbounded_partial_top_limb() {
+        // 9 bytes = two limbs, byte 9 ends eight bits into the top limb (bits 64..72),
+        // so bits 72.. of the top limb do not fit.
+        let mut a = BigNum {
+            d: vec![0x1122_3344_5566_7788, 0x0000_0000_0000_ff00],
+            neg: 0,
+            flags: 0,
+        };
+        let mut out = [0xAAu8; 9];
+        // SAFETY: `a` is a live BigNum and `out` is nine writable bytes.
+        unsafe {
+            assert_eq!(
+                export_decrypted_fixed(&a, out.as_mut_ptr(), 9, ExportBound::Unproven),
+                -1,
+                "an unbounded value that overflows the byte count must be refused"
+            );
+        }
+        assert_eq!(
+            out, [0xAA; 9],
+            "a refusal must not leave the truncated value behind"
+        );
+
+        // A value that genuinely fits the partial top limb is still exported in full
+        // by the producer-bound fast path, byte-for-byte with the authority.
+        a.d[1] = 0x0000_0000_0000_00a5;
+        let mut fixed = [0u8; 9];
+        let mut reference = [0u8; 9];
+        // SAFETY: `a` is live; both buffers are nine bytes.
+        unsafe {
+            assert_eq!(
+                export_decrypted_fixed(
+                    &a,
+                    fixed.as_mut_ptr(),
+                    9,
+                    ExportBound::ReducedBelowPublicModulus,
+                ),
+                9
+            );
+            assert_eq!(BN_bn2binpad(&a, reference.as_mut_ptr(), 9), 9);
+        }
+        assert_eq!(
+            fixed, reference,
+            "the bounded fast path matches the authority"
+        );
+    }
+
+    /// One deterministic xorshift64 step for the fixed-export properties.
+    fn fixed_export_next(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// The mask that keeps exactly the `top_bits` low bits of the top limb.
+    fn fixed_export_fit_mask(top_bits: usize) -> u64 {
+        if top_bits >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << top_bits) - 1
+        }
+    }
+
+    /// Build a `width`-limb magnitude that fits `num` big-endian bytes, with the
+    /// same boundary shapes as the storage property: zero, one and several
+    /// leading zero limbs, a partial top limb, a filled top limb, and a full value.
+    fn fixed_export_case(state: &mut u64, width: usize, num: usize, shape: usize) -> Vec<u64> {
+        let top_bits = num * 8 - (width - 1) * 64;
+        let mask = fixed_export_fit_mask(top_bits);
+        let mut limbs: Vec<u64> = (0..width).map(|_| fixed_export_next(state)).collect();
+        if width > 0 {
+            limbs[width - 1] &= mask;
+        }
+        match shape {
+            0 => limbs.fill(0),
+            1 if width >= 2 => {
+                limbs[width - 1] = 0;
+                limbs[width - 2] |= 1;
+            }
+            2 if width >= 3 => {
+                limbs[width - 1] = 0;
+                limbs[width - 2] = 0;
+                limbs[width - 3] |= 1;
+            }
+            3 if !num.is_multiple_of(8) => limbs[width - 1] &= mask >> 1,
+            3 if width > 0 => limbs[width - 1] = 0x00ff_00ff_00ff_00ff,
+            4 if width > 0 => limbs[width - 1] = mask,
+            _ => {}
+        }
+        limbs
+    }
+
+    /// Round-trip property: a value stored at the public width and fitting `num`
+    /// bytes is exported byte-for-byte as `BN_bn2binpad` encodes it, under both the
+    /// producer-bounded and the unproven selections. Together with the table in
+    /// `bn::bignum`, this covers the zero value, one and several leading zero
+    /// limbs, a partial top limb, and a top limb filled exactly.
+    #[test]
+    fn the_fixed_export_round_trips_every_generated_fitting_case() {
+        use crate::bn::bignum::store_consttime_fixed;
+
+        let mut state = 0xdead_beef_1234_5678u64;
+        let mut checked = 0usize;
+        for num in 1..=33usize {
+            let width = num.div_ceil(8);
+            for shape in 0..6usize {
+                if (shape == 1 && width < 2) || (shape == 2 && width < 3) {
+                    continue;
+                }
+                let limbs = fixed_export_case(&mut state, width, num, shape);
+                let mut b = BigNum {
+                    d: Vec::new(),
+                    neg: 0,
+                    flags: 0,
+                };
+                assert!(store_consttime_fixed(
+                    Some(&mut b),
+                    limbs.clone(),
+                    false,
+                    width
+                ));
+                for bound in [
+                    ExportBound::ReducedBelowPublicModulus,
+                    ExportBound::Unproven,
+                ] {
+                    let mut out = vec![0xAAu8; num];
+                    // SAFETY: `b` is a live `BigNum` and `out` is `num` writable
+                    // bytes; the generated value fits that count.
+                    let rc = unsafe {
+                        export_decrypted_fixed(&b, out.as_mut_ptr(), num as c_int, bound)
+                    };
+                    assert_eq!(rc, num as c_int, "num={num} shape={shape}");
+                    let mut reference = vec![0u8; num];
+                    // SAFETY: as above; the authority's padding writer.
+                    let rc_ref = unsafe { BN_bn2binpad(&b, reference.as_mut_ptr(), num as c_int) };
+                    assert_eq!(rc_ref, num as c_int);
+                    assert_eq!(out, reference, "num={num} shape={shape}");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 300, "the sweep must cover every boundary shape");
+
+        // `num == 0` writes nothing and answers zero.
+        let zero = BigNum {
+            d: Vec::new(),
+            neg: 0,
+            flags: 0,
+        };
+        let mut empty = [0xAAu8; 1];
+        // SAFETY: `num` is zero, so `to` is never written or dereferenced.
+        let rc =
+            unsafe { export_decrypted_fixed(&zero, empty.as_mut_ptr(), 0, ExportBound::Unproven) };
+        assert_eq!(rc, 0);
+    }
+
+    /// Range contract: on a partially used top limb every value that overflows the
+    /// byte count is refused by the helper (and by the authority it defers to),
+    /// never truncated into the caller's buffer. The width-mismatch fallback is
+    /// also exercised: it must keep the authority's accepting *or* rejecting
+    /// answer rather than taking the fast path.
+    #[test]
+    fn the_fixed_export_refuses_every_value_that_exceeds_the_byte_count() {
+        for num in 1..=33usize {
+            // A multiple of 8 uses the whole top limb, so no width-matching value
+            // can overflow: the fast path is valid by construction.
+            if num.is_multiple_of(8) {
+                continue;
+            }
+            let width = num.div_ceil(8);
+            let allowed = num * 8 - (width - 1) * 64;
+            // Exactly 2^(8*num): one byte wider than the target.
+            let mut limbs = vec![0u64; width];
+            limbs[width - 1] = 1u64 << allowed;
+            let b = BigNum {
+                d: limbs,
+                neg: 0,
+                flags: 0,
+            };
+            let mut out = vec![0xAAu8; num];
+            // SAFETY: `b` is live and `out` is `num` writable bytes.
+            let rc = unsafe {
+                export_decrypted_fixed(&b, out.as_mut_ptr(), num as c_int, ExportBound::Unproven)
+            };
+            assert_eq!(rc, -1, "num={num}: an overflowing value must be refused");
+            assert!(
+                out.iter().all(|&byte| byte == 0xAA),
+                "num={num}: a refusal must not leave truncated bytes behind"
+            );
+
+            // The authority refuses it too, so the fallback and the fast path agree.
+            let mut reference = vec![0xAAu8; num];
+            // SAFETY: as above; `BN_bn2binpad` is the authority's conversion.
+            let rc_ref = unsafe { BN_bn2binpad(&b, reference.as_mut_ptr(), num as c_int) };
+            assert_eq!(rc_ref, -1, "num={num}");
+            assert!(reference.iter().all(|&byte| byte == 0xAA));
+
+            // The writer itself would drop the high bits; the helper refused instead.
+            let mut would_truncate = vec![0u8; num];
+            crate::bn::bignum::to_bytes_fixed(&b.d, &mut would_truncate, false);
+            assert_eq!(would_truncate, vec![0u8; num]);
+        }
+
+        // A stored width other than ceil(num/8) takes the authority's conversion:
+        // a value that fits is accepted, one that does not is rejected.
+        let fits = BigNum {
+            d: vec![0x1122_3344_5566_7788, 0, 0],
+            neg: 0,
+            flags: 0,
+        };
+        let mut out = vec![0xAAu8; 9];
+        // SAFETY: `fits` is live and `out` is nine writable bytes.
+        let rc =
+            unsafe { export_decrypted_fixed(&fits, out.as_mut_ptr(), 9, ExportBound::Unproven) };
+        assert_eq!(rc, 9);
+        let mut reference = vec![0u8; 9];
+        // SAFETY: as above.
+        let rc_ref = unsafe { BN_bn2binpad(&fits, reference.as_mut_ptr(), 9) };
+        assert_eq!(rc_ref, 9);
+        assert_eq!(out, reference);
+
+        let oversized = BigNum {
+            d: vec![0, 0, 1],
+            neg: 0,
+            flags: 0,
+        };
+        let mut refused = vec![0xAAu8; 9];
+        // SAFETY: `oversized` is live and `refused` is nine writable bytes.
+        let rc = unsafe {
+            export_decrypted_fixed(&oversized, refused.as_mut_ptr(), 9, ExportBound::Unproven)
+        };
+        assert_eq!(rc, -1);
+        assert!(refused.iter().all(|&byte| byte == 0xAA));
+
+        // Negative lengths and a null destination are refusals, not writes.
+        let live = BigNum {
+            d: vec![1],
+            neg: 0,
+            flags: 0,
+        };
+        let mut one = [0xAAu8; 1];
+        // SAFETY: `live` is live; `num` is negative so no buffer is touched.
+        let rc =
+            unsafe { export_decrypted_fixed(&live, one.as_mut_ptr(), -1, ExportBound::Unproven) };
+        assert_eq!(rc, -1);
+        // SAFETY: `num` is positive but `to` is null, which the helper refuses.
+        let rc = unsafe {
+            export_decrypted_fixed(
+                &live,
+                core::ptr::null_mut(),
+                1,
+                ExportBound::ReducedBelowPublicModulus,
+            )
+        };
+        assert_eq!(rc, -1);
+    }
+
+    /// **A custom CRT producer that returns an out-of-range value is refused, not
+    /// truncated.**
+    ///
+    /// The fast path cannot prove the output range for an arbitrary method table, so on
+    /// a partially used top limb it must fall back to the authority's rejecting
+    /// conversion. This drives the real entry point
+    /// (`RSA_private_decrypt` -> `rsa_ossl_private_decrypt` -> `export_decrypted_fixed`)
+    /// with a custom `rsa_mod_exp` that stores a value at the modulus' limb count but
+    /// with high bits above the modulus' byte count. The answer must be the authority's
+    /// `-1`, not the silently truncated bytes a width-only check would emit.
+    #[test]
+    fn an_oversized_custom_crt_result_is_refused_not_truncated() {
+        use crate::bn::bignum::{BN_free, BN_new, BN_set_bit};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_new, RSA_private_decrypt, RSA_set_flags, RSA_set_method, RSA_size,
+            RSA_FLAG_CACHE_PUBLIC, RSA_FLAG_NO_BLINDING,
+        };
+        use crate::rsa::{RSA_meth_dup, RSA_meth_free, RSA_meth_set_mod_exp};
+
+        // A CRT producer that writes a full-width value whose top limb overflows the
+        // modulus' byte count. No real key can answer this; it models a custom method
+        // table reaching the export with an unproven range.
+        unsafe extern "C" fn oversized(
+            r0: *mut BigNum,
+            _i: *const BigNum,
+            _rsa: *mut Rsa,
+            _ctx: *mut BnCtx,
+        ) -> c_int {
+            // 17 limbs = 136 bytes, while the modulus below is 129 bytes, so the top
+            // limb carries bits above byte 129. The old width-only gate truncated it.
+            // SAFETY: `r0` is the live output BIGNUM the caller passes.
+            unsafe {
+                (*r0).d = vec![0xAAAA_AAAA_AAAA_AAAAu64; 17];
+                (*r0).neg = 0;
+            }
+            1
+        }
+
+        // SAFETY: every object is created and released here.
+        unsafe {
+            let e = BN_new();
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(RSA_generate_key_ex(rsa, 1024, e, ptr::null_mut()) == 1);
+
+            // Force a modulus whose byte count is not a multiple of 8: 2^1024 is 129
+            // bytes (17 limbs, 8 valid top-limb bits). The CRT arithmetic is replaced
+            // below, so the key need not be internally consistent for this export test.
+            let n = BN_new();
+            assert!(!n.is_null());
+            assert_eq!(BN_set_bit(n, 1024), 1);
+            BN_free((*rsa).n);
+            (*rsa).n = n;
+            assert_eq!(RSA_size(rsa), 129);
+            assert_eq!(RSA_size(rsa) % 8, 1, "the top limb must be partial");
+
+            let default = RSA_get_default_method();
+            let custom = RSA_meth_dup(default);
+            assert!(!custom.is_null());
+            assert_eq!(RSA_meth_set_mod_exp(custom, Some(oversized)), 1);
+            let saved = (*rsa).meth;
+            assert_eq!(RSA_set_method(rsa, custom), 1);
+
+            // Blinding off so the custom result is what reaches the export, and clear
+            // the public-cache flag so the even synthetic modulus is never fed to a
+            // Montgomery precomputation this test does not exercise.
+            RSA_set_flags(rsa, RSA_FLAG_NO_BLINDING);
+            (*rsa).flags &= !RSA_FLAG_CACHE_PUBLIC;
+
+            let mut input = [0u8; 129];
+            input[128] = 1;
+            let mut out = vec![0xAAu8; 129];
+            let r = RSA_private_decrypt(
+                129,
+                input.as_ptr(),
+                out.as_mut_ptr(),
+                rsa,
+                crate::evp::pkey_ctx::RSA_NO_PADDING,
+            );
+
+            (*rsa).meth = saved;
+            RSA_meth_free(custom);
+
+            assert!(
+                r < 0,
+                "an out-of-range custom CRT result must be refused, not truncated: {r}"
+            );
+            assert_eq!(
+                out,
+                vec![0xAAu8; 129],
+                "a refusal must not leave a truncated plaintext"
+            );
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
     /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
     ///
     /// Same sequence as `bn::arith`'s test helper: `valgrind.h`'s preamble and
@@ -4925,6 +6012,232 @@ mod tests {
         }
     }
 
+    /// Mark the installed blinding's factor and inverse magnitude limbs
+    /// undefined.
+    ///
+    /// # Safety
+    /// `b` is a live blinding this thread installed, and its `A`/`Ai` are set.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn taint_installed_blinding_factor(b: *mut Blinding) {
+        // SAFETY: `b` is live per this helper's contract.
+        let (a, ai) = unsafe { (*b).factor_pair() };
+        assert!(!a.is_null() && !ai.is_null());
+        for p in [a, ai] {
+            // SAFETY: each member is a live `BIGNUM`; the request only marks the
+            // definedness of storage this test owns.
+            let limbs = unsafe { &(*p).d };
+            // SAFETY: `limbs` is the live magnitude vector of this `BIGNUM`; the
+            // request only marks the definedness of storage this test owns.
+            unsafe {
+                valgrind_make_mem_undefined(limbs.as_ptr() as *mut u8, limbs.len() * 8);
+            }
+        }
+    }
+
+    /// ctgrind case for the **installed** RSA blinding factor.
+    ///
+    /// A private operation installs a per-thread `BN_BLINDING` exactly as the
+    /// authority does. This test then marks that context's own `A` and `Ai`
+    /// magnitude limbs undefined and runs a CRT private encrypt (sign) followed by
+    /// a CRT private decrypt on the same object. The second operation advances the
+    /// counter, so `BN_BLINDING_update` squares the tainted factor before
+    /// `BN_BLINDING_convert_ex` multiplies the message by it and
+    /// `BN_BLINDING_invert_ex` multiplies by the tainted inverse.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 --error-limit=no
+    /// <test-bin> --exact rsa::ossl::tests::ctgrind_rsa_blinding_factor
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_rsa_blinding_factor() {
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_new, RSA_private_decrypt, RSA_private_encrypt, RSA_size,
+        };
+
+        // SAFETY: every pointer is a fresh object this test owns, null-checked,
+        // and released here.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 2048, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut warm = vec![0u8; n];
+            // A private operation installs the per-thread blinding and leaves its
+            // counter at 0, so the measured operation takes the update path.
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    warm.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            let b = ossl_rsa_get_thread_bn_blinding(rsa);
+            assert!(!b.is_null(), "the private operation installed a blinding");
+            taint_installed_blinding_factor(b);
+
+            // Sign, then decrypt the signature. The factor stays tainted through
+            // the update squares, so both operations observe it.
+            let mut sig = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    sig.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            let mut dec = vec![0u8; n];
+            assert_eq!(
+                RSA_private_decrypt(
+                    n as c_int,
+                    sig.as_ptr(),
+                    dec.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// ctgrind case for several private operations in a row on one blinding.
+    ///
+    /// The factor is re-tainted before each operation because
+    /// `BN_BLINDING_update` replaces it with its square, so every iteration
+    /// genuinely exercises the tainted `update -> convert -> invert` sequence.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 --error-limit=no
+    /// <test-bin> --exact rsa::ossl::tests::ctgrind_rsa_blinding_factor_repeated
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_rsa_blinding_factor_repeated() {
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new, RSA_private_encrypt, RSA_size};
+
+        // SAFETY: every pointer is a fresh object this test owns, null-checked,
+        // and released here.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 2048, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut warm = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    warm.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+
+            for _ in 0..4 {
+                let b = ossl_rsa_get_thread_bn_blinding(rsa);
+                assert!(!b.is_null());
+                taint_installed_blinding_factor(b);
+                let mut out = vec![0u8; n];
+                assert_eq!(
+                    RSA_private_encrypt(
+                        n as c_int,
+                        pt.as_ptr(),
+                        out.as_mut_ptr(),
+                        rsa,
+                        RSA_NO_PADDING
+                    ),
+                    n as c_int
+                );
+            }
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// Negative control for the blinding-factor gate: it branches on a limb of the
+    /// same installed factor the measurement test marks, so memcheck must report at
+    /// least one context. A zero-context measurement is only meaningful beside a
+    /// firing control.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 --error-limit=no
+    /// <test-bin> --exact
+    /// rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control
+    /// --test-threads=1 --nocapture`.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_rsa_blinding_factor_branch_control() {
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new, RSA_private_encrypt, RSA_size};
+
+        // SAFETY: every pointer is a fresh object this test owns, null-checked,
+        // and released here.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 2048, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut warm = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    warm.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            let b = ossl_rsa_get_thread_bn_blinding(rsa);
+            assert!(!b.is_null());
+            let (a, _ai) = (*b).factor_pair();
+            assert!(!a.is_null());
+            let limbs = &(*a).d;
+            valgrind_make_mem_undefined(limbs.as_ptr() as *mut u8, limbs.len() * 8);
+            let mut acc = 0u64;
+            for &limb in limbs {
+                if limb & 1 == 1 {
+                    acc += 1;
+                }
+            }
+            assert!(acc > 0);
+
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
     /// Sweep every seam-visible allocation in the CRT private operation
     /// (`rsa_ossl_mod_exp`) through both arms: the smooth combined exponentiation
     /// and the generic per-prime arm. Each injected failure must return the
@@ -5056,6 +6369,609 @@ mod tests {
             BN_free(prepared);
             BN_free(unprepared);
             BN_free(input);
+            RSA_free(rsa);
+            BN_free(e);
+        }
+    }
+
+    /// PFP external-method boundary: the admitted CRT prewarm is trusted only when the
+    /// object's method table is the crate's own. An external table that shares the built-in
+    /// crypt hooks still gives its callbacks the raw `*mut RSA`; replacing `n`/`p`/`q` there
+    /// without advancing `dirty_cnt` leaves the prewarmed domains and their generation tag in
+    /// place. The operation must re-derive from the live components.
+    ///
+    /// The control is the fallback counter and the value comparison: with the method gate
+    /// removed, the stale accepted contexts drive the CRT answer off-key, so the tail falls
+    /// back (`TAIL_FALLBACK_COUNT > 0`) and the stale `n` domain makes even that answer wrong.
+    #[test]
+    fn an_external_method_does_not_trust_the_admitted_crt_cache() {
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_new,
+        };
+        use crate::rsa::{RSA_meth_dup, RSA_meth_free};
+
+        // SAFETY: every object below is created and released here and is live for each call;
+        // every direct field write replaces an owned member with a fresh duplicate.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            // Prewarm A through the admitted ingestion entry point, then run one private
+            // operation so the object also caches an `n` domain. Both caches now carry A's
+            // generation tag.
+            rsa_ingest_crt_geometry(a);
+            assert!(!(*a)._method_mod_p.is_null() && !(*a)._method_mod_q.is_null());
+            let generation = (*a).dirty_cnt;
+            assert_eq!(mont_built_dirty((*a)._method_mod_p), Some(generation));
+
+            let input = BN_new();
+            let out_a = BN_new();
+            let out_b = BN_new();
+            assert!(!input.is_null() && !out_a.is_null() && !out_b.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert!(!(*a)._method_mod_n.is_null());
+
+            // An external table: a duplicate of the built-in one, so every crypt hook is the
+            // same function, but its address differs from `RSA_PKCS1_OpenSSL()`. This is the
+            // shape `RSA_meth_dup` produces for an ENGINE replacing one lifecycle hook.
+            let custom = RSA_meth_dup(RSA_PKCS1_OpenSSL());
+            assert!(!custom.is_null());
+            // Adopt it without running the outgoing `finish`: that is the visibility an
+            // ENGINE callback has into the object, and why the prewarmed slots and the
+            // `dirty_cnt` tag cannot be treated as the current key's identity.
+            (*a).meth = custom;
+
+            // The external callback replaces A's material with B's in place, leaving
+            // `dirty_cnt` and every cache slot untouched.
+            let mut bn: *const BigNum = ptr::null();
+            let mut be: *const BigNum = ptr::null();
+            let mut bd: *const BigNum = ptr::null();
+            RSA_get0_key(b, &mut bn, &mut be, &mut bd);
+            let mut bp: *const BigNum = ptr::null();
+            let mut bq: *const BigNum = ptr::null();
+            RSA_get0_factors(b, &mut bp, &mut bq);
+            let mut bdmp1: *const BigNum = ptr::null();
+            let mut bdmq1: *const BigNum = ptr::null();
+            let mut biqmp: *const BigNum = ptr::null();
+            RSA_get0_crt_params(b, &mut bdmp1, &mut bdmq1, &mut biqmp);
+            BN_free((*a).n);
+            BN_free((*a).e);
+            BN_free((*a).d);
+            BN_free((*a).p);
+            BN_free((*a).q);
+            BN_free((*a).dmp1);
+            BN_free((*a).dmq1);
+            BN_free((*a).iqmp);
+            (*a).n = BN_dup(bn);
+            (*a).e = BN_dup(be);
+            (*a).d = BN_dup(bd);
+            (*a).p = BN_dup(bp);
+            (*a).q = BN_dup(bq);
+            (*a).dmp1 = BN_dup(bdmp1);
+            (*a).dmq1 = BN_dup(bdmq1);
+            (*a).iqmp = BN_dup(biqmp);
+            assert_eq!(
+                (*a).dirty_cnt,
+                generation,
+                "the external callback must not advance the generation"
+            );
+            // The stale domains are still present and still tagged as A's: exactly the cache
+            // the admitted fast path used to accept.
+            assert!(!(*a)._method_mod_p.is_null());
+            assert_eq!(mont_built_dirty((*a)._method_mod_p), Some(generation));
+            assert!(!(*a)._method_mod_n.is_null());
+
+            TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert_eq!(
+                TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                0,
+                "an external method must re-derive its domains, not run the stale CRT tail"
+            );
+
+            // Correctness reference: B's own operation over the same input.
+            assert_eq!(rsa_ossl_mod_exp(out_b, input, b, ctx), 1);
+            assert_eq!(BN_ucmp(out_a, out_b), 0, "external-method CRT result");
+
+            BN_free(input);
+            BN_free(out_a);
+            BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            RSA_meth_free(custom);
+            BN_free(e);
+        }
+    }
+
+    /// PFP external-method boundary, continued: the prewarmed `_method_mod_n` slot,
+    /// the non-CRT exponentiation and blinding are all prepared from the live modulus
+    /// for any table but the crate's own. A foreign table receives the raw `*mut RSA`,
+    /// so it can transplant `n`/`e`/`d` (and the CRT pair) without advancing
+    /// `dirty_cnt`; the n-domain and any blinding derived from the old key are then
+    /// stale for the new one.
+    ///
+    /// The test prewarms a built-in key, including a cached blinding, swaps in a
+    /// duplicated table and transplants a second key's components in place. It then
+    /// requires a blinded CRT signature and a non-CRT decryption to equal the
+    /// untouched second key's results. The fallback counter and the blinding reuse
+    /// are the control: with the method gate forced true, the stale n-domain drives
+    /// the arithmetic off-key.
+    #[test]
+    fn an_external_method_does_not_trust_the_prewarmed_n_domain() {
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_new, RSA_size,
+        };
+        use crate::rsa::{RSA_meth_dup, RSA_meth_free};
+
+        // SAFETY: every object below is created and released here and is live for each
+        // call; every direct field write replaces an owned member with a fresh duplicate.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            let num = RSA_size(a);
+            assert!(num > 0);
+            let num = num as usize;
+            let message = [0x11u8, 0x22, 0x33];
+
+            // Prewarm A's admitted CRT cache, then run a blinded signature so the
+            // object holds both a prewarmed n-domain and a cached blinding derived
+            // from A's modulus. Both are exactly what the old code would reuse.
+            rsa_ingest_crt_geometry(a);
+            assert!(!(*a)._method_mod_p.is_null() && !(*a)._method_mod_q.is_null());
+            let input = BN_new();
+            let scratch = BN_new();
+            assert!(!input.is_null() && !scratch.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+            assert_eq!(rsa_ossl_mod_exp(scratch, input, a, ctx), 1);
+            let mut warm = vec![0u8; num];
+            assert_eq!(
+                rsa_ossl_private_encrypt(
+                    message.len() as c_int,
+                    message.as_ptr(),
+                    warm.as_mut_ptr(),
+                    a,
+                    RSA_PKCS1_PADDING,
+                ),
+                num as c_int
+            );
+            let generation = (*a).dirty_cnt;
+            assert!(!(*a)._method_mod_n.is_null());
+            assert!(!ossl_rsa_get_thread_bn_blinding(a).is_null());
+
+            // The external table: a duplicate whose crypt hooks are the same functions
+            // but whose address differs from `RSA_PKCS1_OpenSSL()`.
+            let custom = RSA_meth_dup(RSA_PKCS1_OpenSSL());
+            assert!(!custom.is_null());
+            (*a).meth = custom;
+
+            // The callback transplants B's material in place, leaving `dirty_cnt` and
+            // every cache slot untouched.
+            let mut bn: *const BigNum = ptr::null();
+            let mut be: *const BigNum = ptr::null();
+            let mut bd: *const BigNum = ptr::null();
+            RSA_get0_key(b, &mut bn, &mut be, &mut bd);
+            let mut bp: *const BigNum = ptr::null();
+            let mut bq: *const BigNum = ptr::null();
+            RSA_get0_factors(b, &mut bp, &mut bq);
+            let mut bdmp1: *const BigNum = ptr::null();
+            let mut bdmq1: *const BigNum = ptr::null();
+            let mut biqmp: *const BigNum = ptr::null();
+            RSA_get0_crt_params(b, &mut bdmp1, &mut bdmq1, &mut biqmp);
+            BN_free((*a).n);
+            BN_free((*a).e);
+            BN_free((*a).d);
+            BN_free((*a).p);
+            BN_free((*a).q);
+            BN_free((*a).dmp1);
+            BN_free((*a).dmq1);
+            BN_free((*a).iqmp);
+            (*a).n = BN_dup(bn);
+            (*a).e = BN_dup(be);
+            (*a).d = BN_dup(bd);
+            (*a).p = BN_dup(bp);
+            (*a).q = BN_dup(bq);
+            (*a).dmp1 = BN_dup(bdmp1);
+            (*a).dmq1 = BN_dup(bdmq1);
+            (*a).iqmp = BN_dup(biqmp);
+            assert_eq!((*a).dirty_cnt, generation);
+            assert!(!(*a)._method_mod_n.is_null());
+
+            // Blinded CRT signature: the foreign path must derive its n-domain and its
+            // blinding factor from B's live modulus, not from A's cache.
+            let mut sig_a = vec![0u8; num];
+            let mut sig_b = vec![0u8; num];
+            assert_eq!(
+                rsa_ossl_private_encrypt(
+                    message.len() as c_int,
+                    message.as_ptr(),
+                    sig_a.as_mut_ptr(),
+                    a,
+                    RSA_PKCS1_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(
+                rsa_ossl_private_encrypt(
+                    message.len() as c_int,
+                    message.as_ptr(),
+                    sig_b.as_mut_ptr(),
+                    b,
+                    RSA_PKCS1_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(sig_a, sig_b, "foreign-method blinded signature");
+
+            // Non-CRT decryption: drop A's CRT half so the plain `d` exponentiation is
+            // taken. The stale n-domain is still in `_method_mod_n`.
+            BN_free((*a).p);
+            BN_free((*a).q);
+            BN_free((*a).dmp1);
+            BN_free((*a).dmq1);
+            BN_free((*a).iqmp);
+            (*a).p = ptr::null_mut();
+            (*a).q = ptr::null_mut();
+            (*a).dmp1 = ptr::null_mut();
+            (*a).dmq1 = ptr::null_mut();
+            (*a).iqmp = ptr::null_mut();
+            let mut dec_a = vec![0u8; num];
+            let mut dec_b = vec![0u8; num];
+            assert_eq!(
+                rsa_ossl_private_decrypt(
+                    num as c_int,
+                    sig_b.as_ptr(),
+                    dec_a.as_mut_ptr(),
+                    a,
+                    RSA_NO_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(
+                rsa_ossl_private_decrypt(
+                    num as c_int,
+                    sig_b.as_ptr(),
+                    dec_b.as_mut_ptr(),
+                    b,
+                    RSA_NO_PADDING,
+                ),
+                num as c_int
+            );
+            assert_eq!(dec_a, dec_b, "foreign-method non-CRT decryption");
+
+            BN_free(input);
+            BN_free(scratch);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            RSA_meth_free(custom);
+            BN_free(e);
+        }
+    }
+
+    /// A factor replacement through `RSA_set0_*` must drop the domains prepared
+    /// from the old primes and advance the generation. The tail-fallback counter is
+    /// the mutation-sensitive control: a stale prime domain makes the CRT result
+    /// wrong, and the operation then takes its fallback even when the final value
+    /// happens to be repaired.
+    #[test]
+    fn a_factor_replacement_rebuilds_the_crt_domains() {
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_crt_params, RSA_get0_factors, RSA_get0_key, RSA_new,
+            RSA_set0_crt_params, RSA_set0_factors, RSA_set0_key,
+        };
+
+        // SAFETY: every object is created and released here and is live for each call.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            let input = BN_new();
+            let out_a = BN_new();
+            let out_b = BN_new();
+            assert!(!input.is_null() && !out_a.is_null() && !out_b.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+
+            // Prewarm A: the private operation builds and caches its domains.
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert!(!(*a)._method_mod_p.is_null());
+            let generation = (*a).dirty_cnt;
+
+            // Transplant B's material into A exactly as a caller replacing a key would.
+            let mut bn: *const BigNum = ptr::null();
+            let mut be: *const BigNum = ptr::null();
+            let mut bd: *const BigNum = ptr::null();
+            RSA_get0_key(b, &mut bn, &mut be, &mut bd);
+            let mut bp: *const BigNum = ptr::null();
+            let mut bq: *const BigNum = ptr::null();
+            RSA_get0_factors(b, &mut bp, &mut bq);
+            let mut bdmp1: *const BigNum = ptr::null();
+            let mut bdmq1: *const BigNum = ptr::null();
+            let mut biqmp: *const BigNum = ptr::null();
+            RSA_get0_crt_params(b, &mut bdmp1, &mut bdmq1, &mut biqmp);
+            assert_eq!(RSA_set0_key(a, BN_dup(bn), BN_dup(be), BN_dup(bd)), 1);
+            assert_eq!(RSA_set0_factors(a, BN_dup(bp), BN_dup(bq)), 1);
+            assert_eq!(
+                RSA_set0_crt_params(a, BN_dup(bdmp1), BN_dup(bdmq1), BN_dup(biqmp)),
+                1
+            );
+
+            // The mutation sites dropped every domain and advanced the generation.
+            assert!((*a)._method_mod_p.is_null());
+            assert!((*a)._method_mod_q.is_null());
+            assert!(
+                (*a)._method_mod_n.is_null(),
+                "the modulus domain also described the old key"
+            );
+            assert_ne!((*a).dirty_cnt, generation);
+
+            // The next operation rebuilds them, agrees with B, and needs no fallback.
+            TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert_eq!(
+                TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                0,
+                "a rebuilt prime domain must not need the CRT tail fallback"
+            );
+            assert!(!(*a)._method_mod_p.is_null());
+            assert_eq!(rsa_ossl_mod_exp(out_b, input, b, ctx), 1);
+            assert_eq!(BN_ucmp(out_a, out_b), 0);
+
+            BN_free(input);
+            BN_free(out_a);
+            BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            BN_free(e);
+        }
+    }
+
+    /// A DER decode into an object the caller already holds replaces the key in
+    /// place. It must advance the generation and rebuild the domains; otherwise the
+    /// prewarmed context from the old key is still accepted by the admission check
+    /// (the decode never touched the counter).
+    #[test]
+    fn a_der_import_into_an_existing_key_rebuilds_the_crt_domains() {
+        use crate::asn1::owned::OwnedBlock;
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_new, BN_set_word};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::asn1::{d2i_RSAPrivateKey, i2d_RSAPrivateKey};
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new};
+
+        // SAFETY: every object is created and released here and is live for each call.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let a = RSA_new();
+            let b = RSA_new();
+            assert!(!a.is_null() && !b.is_null());
+            assert_eq!(RSA_generate_key_ex(a, 1024, e, ptr::null_mut()), 1);
+            assert_eq!(RSA_generate_key_ex(b, 1024, e, ptr::null_mut()), 1);
+
+            let input = BN_new();
+            let out_a = BN_new();
+            let out_b = BN_new();
+            assert!(!input.is_null() && !out_a.is_null() && !out_b.is_null());
+            assert_eq!(BN_set_word(input, 0x42), 1);
+            let ctx = BN_CTX_new();
+            assert!(!ctx.is_null());
+
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert!(!(*a)._method_mod_p.is_null());
+            let generation = (*a).dirty_cnt;
+
+            let der_len = i2d_RSAPrivateKey(b, ptr::null_mut());
+            assert!(der_len > 0);
+            let mut der: *mut c_uchar = ptr::null_mut();
+            assert_eq!(i2d_RSAPrivateKey(b, &mut der), der_len);
+            assert!(!der.is_null());
+
+            let mut cursor: *const c_uchar = der;
+            let mut slot: *mut Rsa = a;
+            let decoded = d2i_RSAPrivateKey(&mut slot, &mut cursor, der_len as core::ffi::c_long);
+            assert_eq!(decoded, a, "the decoder must reuse the supplied object");
+            assert_ne!(
+                (*a).dirty_cnt,
+                generation,
+                "the import must advance the generation"
+            );
+
+            TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+            assert_eq!(rsa_ossl_mod_exp(out_a, input, a, ctx), 1);
+            assert_eq!(
+                TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                0,
+                "an imported key must not run on the previous key's domain"
+            );
+            assert_eq!(rsa_ossl_mod_exp(out_b, input, b, ctx), 1);
+            assert_eq!(BN_ucmp(out_a, out_b), 0);
+
+            // SAFETY: `der` is the block `i2d_RSAPrivateKey` allocated and this test
+            // owns; its `Drop` is the single release at the authority's site.
+            drop(OwnedBlock::<c_uchar>::from_raw(der, ptr::null(), 0));
+            BN_free(input);
+            BN_free(out_a);
+            BN_free(out_b);
+            BN_CTX_free(ctx);
+            RSA_free(a);
+            RSA_free(b);
+            BN_free(e);
+        }
+    }
+
+    /// Key generation into a caller-owned, already-used object must drop the old
+    /// domains before it rewrites the components in place. The fresh-import
+    /// reference is a duplicate of the regenerated key.
+    #[test]
+    fn a_regenerated_key_rebuilds_the_crt_domains() {
+        use crate::bn::arith::BN_ucmp;
+        use crate::bn::bignum::{BN_new, BN_set_word};
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+        use crate::rsa::asn1::RSAPrivateKey_dup;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{RSA_free, RSA_new};
+
+        // SAFETY: every object is created and released here and is live for each call.
+        unsafe {
+            for bits in [1024, 2048] {
+                let e = BN_new();
+                assert!(!e.is_null());
+                assert_eq!(BN_set_word(e, 65537), 1);
+                let rsa = RSA_new();
+                assert!(!rsa.is_null());
+                assert_eq!(RSA_generate_key_ex(rsa, bits, e, ptr::null_mut()), 1);
+
+                let input = BN_new();
+                let out = BN_new();
+                assert!(!input.is_null() && !out.is_null());
+                assert_eq!(BN_set_word(input, 0x42), 1);
+                let ctx = BN_CTX_new();
+                assert!(!ctx.is_null());
+
+                // Prewarm the first key so a cache exists across the regeneration.
+                assert_eq!(rsa_ossl_mod_exp(out, input, rsa, ctx), 1);
+                assert!(!(*rsa)._method_mod_p.is_null());
+                let generation = (*rsa).dirty_cnt;
+
+                assert_eq!(RSA_generate_key_ex(rsa, bits, e, ptr::null_mut()), 1);
+                assert_ne!(
+                    (*rsa).dirty_cnt,
+                    generation,
+                    "keygen must advance the generation"
+                );
+
+                // `RSAPrivateKey_dup` is the fresh-import reference: a new object with
+                // domains admitted from the regenerated material.
+                let fresh = RSAPrivateKey_dup(rsa);
+                assert!(!fresh.is_null());
+                let fresh_out = BN_new();
+                assert!(!fresh_out.is_null());
+
+                TAIL_FALLBACK_COUNT.store(0, Ordering::Relaxed);
+                assert_eq!(rsa_ossl_mod_exp(out, input, rsa, ctx), 1);
+                assert_eq!(
+                    TAIL_FALLBACK_COUNT.load(Ordering::Relaxed),
+                    0,
+                    "bits={bits}: the regenerated key kept the previous domain"
+                );
+                assert_eq!(rsa_ossl_mod_exp(fresh_out, input, fresh, ctx), 1);
+                assert_eq!(BN_ucmp(out, fresh_out), 0, "bits={bits}");
+
+                BN_free(fresh_out);
+                RSA_free(fresh);
+                BN_free(input);
+                BN_free(out);
+                BN_CTX_free(ctx);
+                RSA_free(rsa);
+                BN_free(e);
+            }
+        }
+    }
+
+    /// Replacing a key's factors must also empty the blinding store, because every
+    /// blinding borrows `_method_mod_n` as its `m_ctx`. The observable is the
+    /// per-thread lookup: it must be NULL after the mutation, and the next private
+    /// operation must draw a fresh blinding that cancels to the same value.
+    #[test]
+    fn a_key_mutation_drops_blindings_that_borrow_the_released_cache() {
+        use crate::bn::bignum::{BN_dup, BN_new, BN_set_word, BigNum};
+        use crate::evp::pkey_ctx::RSA_NO_PADDING;
+        use crate::rsa::gen::RSA_generate_key_ex;
+        use crate::rsa::object::{
+            RSA_free, RSA_get0_factors, RSA_new, RSA_private_encrypt, RSA_set0_factors, RSA_size,
+        };
+
+        // SAFETY: every object is created and released here, and every buffer is its own length.
+        unsafe {
+            let e = BN_new();
+            assert!(!e.is_null());
+            assert_eq!(BN_set_word(e, 65537), 1);
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(RSA_generate_key_ex(rsa, 1024, e, ptr::null_mut()), 1);
+
+            let n = RSA_size(rsa) as usize;
+            let mut pt = vec![0u8; n];
+            pt[n - 1] = 0x42;
+            let mut ct = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    ct.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            assert!(
+                !ossl_rsa_get_thread_bn_blinding(rsa).is_null(),
+                "the private operation left a per-thread blinding"
+            );
+
+            let mut p: *const BigNum = ptr::null();
+            let mut q: *const BigNum = ptr::null();
+            RSA_get0_factors(rsa, &mut p, &mut q);
+            assert_eq!(RSA_set0_factors(rsa, BN_dup(p), BN_dup(q)), 1);
+            assert!(
+                ossl_rsa_get_thread_bn_blinding(rsa).is_null(),
+                "a blinding must not outlive the cache it borrows as `m_ctx`"
+            );
+
+            let mut ct2 = vec![0u8; n];
+            assert_eq!(
+                RSA_private_encrypt(
+                    n as c_int,
+                    pt.as_ptr(),
+                    ct2.as_mut_ptr(),
+                    rsa,
+                    RSA_NO_PADDING
+                ),
+                n as c_int
+            );
+            assert_eq!(ct, ct2, "the fresh blinding cancels to the same value");
+
             RSA_free(rsa);
             BN_free(e);
         }

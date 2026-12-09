@@ -1,0 +1,15 @@
+==12781== Memcheck, a memory error detector
+==12781== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==12781== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==12781== Command: /work/court/tmp/ct-release-gate-q03sr2xg/bin/ct_bn modexp
+==12781== Parent PID: 12739
+==12781== 
+==12781== 
+==12781== HEAP SUMMARY:
+==12781==     in use at exit: 0 bytes in 0 blocks
+==12781==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==12781== 
+==12781== For a detailed leak analysis, rerun with: --leak-check=full
+==12781== 
+==12781== For lists of detected and suppressed errors, rerun with: -s
+==12781== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

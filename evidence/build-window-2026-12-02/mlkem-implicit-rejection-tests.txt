@@ -1,0 +1,18 @@
+   Compiling openssl-rs v0.0.54 (/work)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.51s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+
+running 10 tests
+test ml_kem::tests::implicit_rejection_returns_j_of_z_and_c ... ok
+test ml_kem::tests::implicit_rejection_is_deterministic_and_input_bound ... ok
+test ml_kem::tests::the_decap_returns_the_encapsulated_secret_or_the_implicit_rejection_secret ... ok
+test ml_kem::tests::the_acvp_encap_decap_set_agrees ... ok
+test ml_kem::tests::the_one_shot_decode_and_decompress_agrees_with_the_two_step_path ... ok
+test ml_kem::tests::valid_roundtrip_unchanged ... ok
+test ml_kem::tests::wrong_length_rejected ... ok
+test ml_kem::tests::the_keygen_kats_agree_with_every_vector ... ok
+test ml_kem::tests::the_encapsulation_kats_agree_with_every_vector ... ok
+test ml_kem::tests::the_decapsulation_kats_agree_with_every_vector ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 2732 filtered out; finished in 3.53s
+

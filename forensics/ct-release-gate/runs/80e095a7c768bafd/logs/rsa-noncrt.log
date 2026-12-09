@@ -1,0 +1,70 @@
+==16711== Memcheck, a memory error detector
+==16711== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==16711== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==16711== Command: /work/court/tmp/barrett/gate2/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==16711== Parent PID: 16662
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D38943: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Use of uninitialised value of size 8
+==16711==    at 0x4D38950: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D38959: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D3895F: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Use of uninitialised value of size 8
+==16711==    at 0x4D3896B: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D38986: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D389A4: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D38A1C: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== Conditional jump or move depends on uninitialised value(s)
+==16711==    at 0x4D38A5A: BN_bn2binpad (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x4A9BA09: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/barrett/dso-after/distribution/libcrypto.so.3)
+==16711==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==16711==    by 0x109F40: main (ct_rsa.c:303)
+==16711== 
+==16711== 
+==16711== HEAP SUMMARY:
+==16711==     in use at exit: 4,861 bytes in 71 blocks
+==16711==   total heap usage: 165 allocs, 94 frees, 31,754 bytes allocated
+==16711== 
+==16711== For a detailed leak analysis, rerun with: --leak-check=full
+==16711== 
+==16711== Use --track-origins=yes to see where uninitialised values come from
+==16711== For lists of detected and suppressed errors, rerun with: -s
+==16711== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

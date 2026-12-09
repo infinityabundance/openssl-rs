@@ -1166,7 +1166,7 @@ pub unsafe extern "C" fn BIO_nwrite(bio: *mut Bio, buf: *mut *mut c_char, num: c
 #[no_mangle]
 pub unsafe extern "C" fn BIO_get_rpoll_descriptor(
     bio: *mut Bio,
-    desc: *mut super::BioPollDescriptor,
+    desc: *mut crate::evp_leaf::BioPollDescriptor,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `bio` is NULL or live; the control fills `desc`.
@@ -1182,7 +1182,7 @@ pub unsafe extern "C" fn BIO_get_rpoll_descriptor(
 #[no_mangle]
 pub unsafe extern "C" fn BIO_get_wpoll_descriptor(
     bio: *mut Bio,
-    desc: *mut super::BioPollDescriptor,
+    desc: *mut crate::evp_leaf::BioPollDescriptor,
 ) -> c_int {
     guard_ffi(0, || {
         // SAFETY: `bio` is NULL or live; the control fills `desc`.

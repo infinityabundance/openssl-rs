@@ -24,11 +24,11 @@
 use core::ffi::{c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::packet::{
     Packet, WPACKET_allocate_bytes, WPACKET_finish, WPACKET_get_total_written,
     WPACKET_init_static_len, WPACKET_memcpy, Wpacket,
 };
-use crate::runtime::mem::OPENSSL_cleanse;
 
 use super::adrs::{SlhAdrs, SLH_ADRS_TYPE_WOTS_PK, SLH_ADRS_TYPE_WOTS_PRF};
 use super::{SlhDsaHashCtx, SLH_MAX_N};

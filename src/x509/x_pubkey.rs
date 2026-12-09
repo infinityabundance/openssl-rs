@@ -103,6 +103,7 @@ use crate::asn1::x_algor::{
     X509_ALGOR_set0,
 };
 use crate::bn::bignum::BigNum;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::decoder_lib::OSSL_DECODER_from_data;
 use crate::decoder_meth::{OSSL_DECODER_CTX_free, OsslDecoderCtx};
 use crate::decoder_pkey::OSSL_DECODER_CTX_new_for_pkey;
@@ -138,7 +139,6 @@ use crate::runtime::buffer::BufMem;
 use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::obj::{Asn1Object, OBJ_obj2nid, OBJ_obj2txt};
@@ -992,7 +992,7 @@ pub unsafe extern "C" fn X509_PUBKEY_set(x: *mut *mut X509Pubkey, pkey: *mut Evp
     }
 
     // SAFETY: `pkey` is live per the contract.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     if !ameth.is_null() {
         // SAFETY: no preconditions; the constructor builds through the item.
         pk = X509_PUBKEY_new();
@@ -1111,7 +1111,7 @@ pub unsafe extern "C" fn X509_get0_pubkey_bitstr(x: *const X509) -> *mut Asn1Str
         return ptr::null_mut();
     }
     // SAFETY: `x` is live per the check above; `key` is its mandatory `subjectPublicKeyInfo`.
-    unsafe { (*(*x).cert_info.key).public_key }
+    unsafe { (*(*x).cert_info.key()).public_key }
 }
 
 /// `static int x509_pubkey_decode(EVP_PKEY **ppkey, const X509_PUBKEY *key)` —
@@ -1156,7 +1156,7 @@ unsafe fn x509_pubkey_decode(ppkey: *mut *mut EvpPkey, key: *const X509Pubkey) -
     }
 
     // SAFETY: `pkey` is live and `EVP_PKEY_set_type` above succeeded, so its `ameth` is set.
-    let ameth = unsafe { (*pkey).ameth };
+    let ameth = unsafe { (*pkey).ameth() };
     // SAFETY: `ameth` is the key's own method table.
     let pub_decode = unsafe { (*ameth).pub_decode };
     match pub_decode {
@@ -1407,9 +1407,9 @@ pub unsafe extern "C" fn i2d_PUBKEY(a: *const EvpPkey, pp: *mut *mut c_uchar) ->
         return 0;
     }
     // SAFETY: `a` is live per the contract.
-    let ameth = unsafe { (*a).ameth };
+    let ameth = unsafe { (*a).ameth() };
     // SAFETY: `a` is live per the contract.
-    let has_keymgmt = !unsafe { (*a).keymgmt }.is_null();
+    let has_keymgmt = !unsafe { (*a).keymgmt() }.is_null();
     if !ameth.is_null() {
         // SAFETY: no preconditions; the constructor builds through the item.
         let xpk = X509_PUBKEY_new();

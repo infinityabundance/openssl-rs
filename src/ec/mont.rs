@@ -158,21 +158,14 @@ pub extern "C" fn EC_GFp_mont_method() -> *const EcMethod {
 ///
 /// # Safety
 ///
-/// `group` is NULL or a live `EC_GROUP`. When `Some` is returned the pointer is
+/// `group` is a live `EC_GROUP`. When `Some` is returned the pointer is
 /// the live `MontCtx` that `group` owns through `field_data1`.
-pub(crate) unsafe fn mont_field_data(group: *const EcGroup) -> Option<*mut MontCtx> {
-    // SAFETY: the caller guarantees `group` is NULL or live; the method pointer
-    // and the slot are read under that contract.
-    unsafe {
-        if group.is_null() {
-            return None;
-        }
-        let meth = (*group).meth;
-        if meth.is_null() || !core::ptr::eq(meth, EC_GFp_mont_method()) {
-            return None;
-        }
-        Some((*group).field_data1.cast::<MontCtx>())
+pub(crate) fn mont_field_data(group: &EcGroup) -> Option<*mut MontCtx> {
+    let meth = group.meth;
+    if meth.is_null() || !core::ptr::eq(meth, EC_GFp_mont_method()) {
+        return None;
     }
+    Some(group.field_data1.cast::<MontCtx>())
 }
 
 /// Set or clear the specialised-reduction admission on the group's Montgomery
@@ -183,17 +176,12 @@ pub(crate) unsafe fn mont_field_data(group: *const EcGroup) -> Option<*mut MontC
 /// `B-EC-MONT-FIELD-DATA1` (`BOUNDARY_COVERED`) has not established that its
 /// `field_data1` is a [`MontCtx`].
 ///
-/// # Safety
-///
-/// `group` is NULL or a live `EC_GROUP`.
-pub(crate) unsafe fn set_group_special_reduction(group: *mut EcGroup, admitted: SpecialReduction) {
-    // SAFETY: the caller guarantees `group` is NULL or live, and
-    // `mont_field_data` establishes the slot's type from the method identity
-    // before the write reaches it.
-    unsafe {
-        if let Some(mont) = mont_field_data(group) {
-            set_special_reduction(mont, admitted);
-        }
+/// `group` is a live `EC_GROUP`.
+pub(crate) fn set_group_special_reduction(group: &mut EcGroup, admitted: SpecialReduction) {
+    if let Some(mont) = mont_field_data(group) {
+        // SAFETY: `mont_field_data` established from the method identity that the
+        // slot is the live `MontCtx` this group owns, so the write reaches it.
+        unsafe { set_special_reduction(mont, admitted) };
     }
 }
 
@@ -436,6 +424,53 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_field_inv(
     a: *const BigNum,
     ctx: *mut BnCtx,
 ) -> c_int {
+    // The result is published at the field's public limb count, not trimmed to its
+    // value-dependent length: the EC ladder's `ladder_post` and the affine export both
+    // multiply a secret coordinate by this inverse, and the following product reads its
+    // operand length (T8). `fixed_top` keeps that read public geometry; every consumer
+    // reads the value, and `limbs::cmp` ignores trailing zero limbs, so the value and the
+    // observable coordinates are unchanged. The explicit `_fixed` entry point remains for
+    // the admitted fixed-width `ladder_post`.
+    // SAFETY: forwarded unchanged to the shared body.
+    unsafe { mont_field_inv_impl(group, r, a, ctx, true) }
+}
+
+/// [`ossl_ec_GFp_mont_field_inv`] leaving the result at the field's public limb
+/// count instead of trimming it.
+///
+/// The EC ladder's `ladder_post` multiplies its secret coordinates by this
+/// inverse. With the normalising body the inverse's limb count is a function of
+/// its value, and the following `field_encode`/`field_mul` read that count. This
+/// variant keeps the same arithmetic and the same zero refusal, but publishes
+/// the result through `store_consttime_fixed` so no later operand length is
+/// secret-derived.
+///
+/// # Safety
+///
+/// As [`ossl_ec_GFp_mont_field_inv`].
+#[allow(non_snake_case)] // named after the field operation it mirrors
+pub(crate) unsafe fn ossl_ec_GFp_mont_field_inv_fixed(
+    group: *const EcGroup,
+    r: *mut BigNum,
+    a: *const BigNum,
+    ctx: *mut BnCtx,
+) -> c_int {
+    // SAFETY: forwarded unchanged to the shared body.
+    unsafe { mont_field_inv_impl(group, r, a, ctx, true) }
+}
+
+/// The shared body of the two field-inverse entry points.
+///
+/// # Safety
+///
+/// `group` is live with `field_data1` set; `r`, `a` are live; `ctx` is null or live.
+unsafe fn mont_field_inv_impl(
+    group: *const EcGroup,
+    r: *mut BigNum,
+    a: *const BigNum,
+    ctx: *mut BnCtx,
+    fixed_top: bool,
+) -> c_int {
     let mut new_ctx: *mut BnCtx = ptr::null_mut();
     let mut ret = 0;
     let mut ctx = ctx;
@@ -484,14 +519,28 @@ pub(crate) unsafe extern "C" fn ossl_ec_GFp_mont_field_inv(
              * prove their base public, through `BN_mod_exp_mont` without
              * `BN_FLG_CONSTTIME`.
              */
-            if bn_mod_exp_mont_fixed_top(
-                r,
-                a,
-                e,
-                (*group).field,
-                ctx,
-                (*group).field_data1.cast::<MontCtx>(),
-            ) == 0
+            if (if fixed_top {
+                // SAFETY: the pointers are the null-or-live arguments this body
+                // already established.
+                crate::bn::mont::bn_mod_exp_mont_consttime_fixed_top(
+                    r,
+                    a,
+                    e,
+                    (*group).field,
+                    ctx,
+                    (*group).field_data1.cast::<MontCtx>(),
+                )
+            } else {
+                // SAFETY: as above.
+                bn_mod_exp_mont_fixed_top(
+                    r,
+                    a,
+                    e,
+                    (*group).field,
+                    ctx,
+                    (*group).field_data1.cast::<MontCtx>(),
+                )
+            }) == 0
             {
                 break 'err;
             }

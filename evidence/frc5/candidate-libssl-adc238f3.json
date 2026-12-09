@@ -1,0 +1,600 @@
+{
+ "artifact": {
+  "artifact": "artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+  "artifact_build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+  "artifact_sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+  "runner": "evidence/frc5/run_callsites_libssl_adc238f3.py",
+  "same_source_as": "artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+  "source_binding": "src/ read from the commit, not the working tree",
+  "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "subject": "libssl's embedded static crypto copy; the frozen pair's libssl executes this copy, not the libcrypto DSO"
+ },
+ "counts": {
+  "blocked": 63,
+  "discharged": 0,
+  "excluded": 36,
+  "object": 26,
+  "source": 73,
+  "total": 99
+ },
+ "discharged_note": "0 of 99. No site is discharged: FRC-1, FRC-2 and FRC-4 are PARTIAL at this source commit, and a per-call-site target witness is not a discharged precondition (AGENTS.md section 7 / section 22).",
+ "discharged_total": 0,
+ "groups": {
+  "CERT-CHAIN-VERIFY": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "object_site_count": 0,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "negative control: unrelated CA rejected (curl_exit=60, ssl_verify_result=20) -- a real verification execution",
+    "evidence/safe-compatible/curl/call-witness/curl.dyn-to-libssl.txt (SSL_CTX_set_verify, SSL_get_verify_result bound); the strict verify callback is not set, so no application verify callback is on the path"
+   ],
+   "reachable_from": [
+    "SSL_connect -> built-in chain verification (verify result 0)"
+   ],
+   "sites": [],
+   "subject": "certificate-chain verification of RSA-2048 / sha256WithRSAEncryption leaf+issuer against the configured CA store",
+   "technical_dependency": "RSA PKCS#1 v1.5 verify executes the embedded copy and reaches the generic Montgomery kernels (GENERIC-MONT-MUL / -LADDER / -MODEXP-STAGED). Those kernel sites are now inventoried against libssl `adc238f3` and are instruction-identical to the libcrypto `2ec587d7` copy, but the obligation is 0 discharged: FRC-1/FRC-2/FRC-4 PARTIAL. The RSA/BIGNUM surrounding code is not an FRC-5 kernel."
+  },
+  "GENERIC-MODEXP-STAGED": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mod_exp_core_consttime_staged",
+   "object_site_count": 2,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "src/bn/mont.rs:1238 BN_mod_exp_mont_consttime -> 1286 mod_exp_core_consttime_from_parts_prepared; src/bn/arith.rs:2551 mod_exp_core_consttime_staged"
+   ],
+   "reachable_from": [
+    "RSA-2048 signature verification (BN_mod_exp_mont_consttime)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x304713",
+     "callee": "mod_exp_core_consttime_staged",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x30dbb0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged"
+    },
+    {
+     "call_site": "0x30e552",
+     "callee": "mod_exp_core_consttime_staged",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x30dbb0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this source commit, so Pre(c) => P is not established at the site; a per-call-site witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-4 source-to-binary correspondence is PARTIAL for the inlined helpers. FRC-6 per-kernel EXECUTED reachability at this DSO is ABSENT (all 33 curl->libssl imports are NO_PATH in a direct-call graph). The kernel object code IS instruction-identical to the libcrypto `2ec587d7` copy (same crate disambiguator, same size, normalised instruction stream equal), so the kernel-level FRC-5 evidence describes the bytes -- but the obligation itself is still not discharged."
+  },
+  "GENERIC-MONT-LADDER": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mont_mul_ladder_into",
+   "object_site_count": 4,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "src/bn/mont.rs:1238 BN_mod_exp_mont_consttime -> 1286; src/bn/arith.rs:2675 run_mont_ladder -> mont_mul_ladder_into"
+   ],
+   "reachable_from": [
+    "RSA-2048 signature verification (BN_mod_exp_mont_consttime)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x309e48",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x30b4e0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    },
+    {
+     "call_site": "0x309fe1",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x30b4e0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    },
+    {
+     "call_site": "0x30a21c",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x30b4e0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    },
+    {
+     "call_site": "0x30a3ee",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x30b4e0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this source commit, so Pre(c) => P is not established at the site; a per-call-site witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-4 source-to-binary correspondence is PARTIAL for the inlined helpers. FRC-6 per-kernel EXECUTED reachability at this DSO is ABSENT (all 33 curl->libssl imports are NO_PATH in a direct-call graph). The kernel object code IS instruction-identical to the libcrypto `2ec587d7` copy (same crate disambiguator, same size, normalised instruction stream equal), so the kernel-level FRC-5 evidence describes the bytes -- but the obligation itself is still not discharged."
+  },
+  "GENERIC-MONT-MUL": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mont_mul_fallible",
+   "object_site_count": 5,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "src/bn/arith.rs:2551 mod_exp_core_consttime_staged -> mont_mul_fallible",
+    "src/bn/mont.rs:326 mont_set, :837 BN_to_montgomery, :951 BN_mod_mul_montgomery -> mont_mul_fallible",
+    "source paths are the same commit d6b0c395 as candidate-2ec587d7.json; the RSA verify entry is reached from SSL_connect's built-in verification"
+   ],
+   "reachable_from": [
+    "RSA-2048 signature verification (BN modexp) on the GET"
+   ],
+   "sites": [
+    {
+     "call_site": "0x2ebad8",
+     "callee": "mont_mul_fallible",
+     "caller": "BN_MONT_CTX_set",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x11bfa0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x2f1f2c",
+     "callee": "mont_mul_fallible",
+     "caller": "BN_mod_mul_montgomery",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x11bfa0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x2f6bc3",
+     "callee": "mont_mul_fallible",
+     "caller": "BN_to_montgomery",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x11bfa0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x3094ea",
+     "callee": "mont_mul_fallible",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x11bfa0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x30dd8b",
+     "callee": "mont_mul_fallible",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x11bfa0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this source commit, so Pre(c) => P is not established at the site; a per-call-site witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-4 source-to-binary correspondence is PARTIAL for the inlined helpers. FRC-6 per-kernel EXECUTED reachability at this DSO is ABSENT (all 33 curl->libssl imports are NO_PATH in a direct-call graph). The kernel object code IS instruction-identical to the libcrypto `2ec587d7` copy (same crate disambiguator, same size, normalised instruction stream equal), so the kernel-level FRC-5 evidence describes the bytes -- but the obligation itself is still not discharged."
+  },
+  "P256-MONT-REDUCE": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mont_reduce_into",
+   "object_site_count": 13,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "the leaf/issuer certificates are RSA-2048 (witnessed), so P-256 is not on the certificate path; the TLS 1.3 key-exchange group is not recorded, so P-256 ECDHE execution is neither witnessed nor excluded"
+   ],
+   "reachable_from": [
+    "ECDSA P-256 / ECDH P-256 -- NOT witnessed on this GET"
+   ],
+   "sites": [
+    {
+     "call_site": "0x385ddd",
+     "callee": "mont_reduce_into",
+     "caller": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "class": "register-reaching-def",
+     "disposition": "BLOCKED",
+     "filled_by": "the compiler materialises the kernel entry with a RIP-relative `lea` into the named register in the same basic block; no runtime writer, no application-controlled interface",
+     "function_pointer_slot": "%r12",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": "0x385dbd",
+     "slot_written_by": "lea 0xad6c(%rip),%r12        # 390b30 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into>",
+     "slot_written_in": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3860fc",
+     "callee": "mont_reduce_into",
+     "caller": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "class": "register-reaching-def",
+     "disposition": "BLOCKED",
+     "filled_by": "the compiler materialises the kernel entry with a RIP-relative `lea` into the named register in the same basic block; no runtime writer, no application-controlled interface",
+     "function_pointer_slot": "%r12",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": "0x385dbd",
+     "slot_written_by": "lea 0xad6c(%rip),%r12        # 390b30 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into>",
+     "slot_written_in": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x389d82",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE12to_canonicalB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x38a15d",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE14from_canonicalB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x38a357",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar12to_canonical",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x38a732",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.4742558309013170001",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x38aaef",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x38aead",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.4742558309013170001",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3b3e04",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3b5cba",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base16typed_base_mul_x",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3b6b1e",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base17try_inverse_order",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3bc770",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3mulB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3bcaaa",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3sqrB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; no runtime store, no application-controlled interface",
+     "function_pointer_slot": "0x8acec0",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x390b30",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this source commit, so Pre(c) => P is not established at the site; a per-call-site witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-4 source-to-binary correspondence is PARTIAL for the inlined helpers. FRC-6 per-kernel EXECUTED reachability at this DSO is ABSENT (all 33 curl->libssl imports are NO_PATH in a direct-call graph). The kernel object code IS instruction-identical to the libcrypto `2ec587d7` copy (same crate disambiguator, same size, normalised instruction stream equal), so the kernel-level FRC-5 evidence describes the bytes -- but the obligation itself is still not discharged. Reachability from curl's GET is additionally unwitnessed: the negotiated group is not recorded, so this group is not EXCLUDED (an exclusion needs a witness), merely not shown to run."
+  },
+  "P256-WIDE-MUL": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "wide_mul_x86",
+   "object_site_count": 2,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "RSA-2048 certificate (witnessed); TLS 1.3 group not recorded"
+   ],
+   "reachable_from": [
+    "ECDSA P-256 / ECDH P-256 -- NOT witnessed on this GET"
+   ],
+   "sites": [
+    {
+     "call_site": "0x3c0a14",
+     "callee": "wide_mul_x86",
+     "caller": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x3909a0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86"
+    },
+    {
+     "call_site": "0x3c10a4",
+     "callee": "wide_mul_x86",
+     "caller": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": null,
+     "slot_written_in": null,
+     "target_address": "0x3909a0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this source commit, so Pre(c) => P is not established at the site; a per-call-site witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-4 source-to-binary correspondence is PARTIAL for the inlined helpers. FRC-6 per-kernel EXECUTED reachability at this DSO is ABSENT (all 33 curl->libssl imports are NO_PATH in a direct-call graph). The kernel object code IS instruction-identical to the libcrypto `2ec587d7` copy (same crate disambiguator, same size, normalised instruction stream equal), so the kernel-level FRC-5 evidence describes the bytes -- but the obligation itself is still not discharged. Reachability from curl's GET is additionally unwitnessed (group not recorded), so this group is not EXCLUDED."
+  },
+  "TLS-HANDSHAKE": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "object_site_count": 0,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "evidence/safe-compatible/curl/call-witness/curl.dyn-to-libssl.txt (SSL_connect, SSL_new, SSL_set_connect_state, TLS_client_method bound)",
+    "evidence/safe-compatible/curl/dynamic-reachability.md (libssl->libcrypto = 5 non-primitive symbols; ECDHE/HKDF do not cross into libcrypto)"
+   ],
+   "reachable_from": [
+    "SSL_connect / SSL_do_handshake on the verified GET"
+   ],
+   "sites": [],
+   "subject": "TLS 1.3 handshake: ECDHE key exchange and the HKDF key schedule (HKDF-Expand/Extract over SHA-384; Finished MAC)",
+   "technical_dependency": "The ECDHE and HKDF primitives execute libssl `adc238f3`'s embedded static crypto copy, not the libcrypto `2ec587d7` DSO under which the safety evidence was generated. Those primitives are NOT among the five FRC-5 kernels, so the new libssl FRC-5 inventory does not cover them, and no FRC-1/2/4 evidence names this code. The negotiated TLS 1.3 group is not recorded (the trace group field is blank), so even P-256-vs-X25519 is unwitnessed."
+  },
+  "TLS-RECORD": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "object_site_count": 0,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "evidence/safe-compatible/curl/call-witness/curl.dyn-to-libssl.txt (SSL_read, SSL_write bound)"
+   ],
+   "reachable_from": [
+    "SSL_read / SSL_write on the verified GET"
+   ],
+   "sites": [],
+   "subject": "TLS 1.3 record layer: AES-256-GCM content protection and SHA-384 HMAC",
+   "technical_dependency": "AES-256-GCM/GHASH/HMAC-SHA384 execute the embedded copy in libssl `adc238f3`; they are not FRC-5 kernels, so no FRC-5 inventory (libcrypto or libssl) covers them, and no FRC-1/2/4 evidence names this code."
+  },
+  "X509-PARSE": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "object_site_count": 0,
+   "reachability_witness": [
+    "curl 8.22.0 verified HTTPS GET: TLS 1.3 / TLS_AES_256_GCM_SHA384, RSA-2048 sha256WithRSAEncryption leaf+issuer, ssl_verify_result=0, http_code=200; negative control unrelated CA -> exit 60 / verify 20 (evidence/safe-compatible/curl/run-witness.txt)",
+    "evidence/safe-compatible/curl/call-witness/curl.dyn-to-libssl.txt (SSL_get1_peer_certificate, SSL_get_peer_cert_chain bound after the handshake parsed the chain)",
+    "evidence/safe-compatible/curl/call-witness/curl.dyn-to-libcrypto.txt (62 X509_/ASN1_/PEM_ calls are curl's *display* surface against the libcrypto DSO; they are a different surface from the embedded parse)"
+   ],
+   "reachable_from": [
+    "SSL_connect handshake certificate message parsing"
+   ],
+   "sites": [],
+   "subject": "X.509 / ASN.1 parsing of the presented chain inside libssl's copy",
+   "technical_dependency": "The handshake's chain parse executes the embedded copy in libssl `adc238f3`; ASN.1/X.509 decoding is not an FRC-5 kernel, so no FRC-5 inventory covers it, and no FRC-1/2/4 evidence names this code. curl's direct libcrypto X509_* calls (CA load, display) are a separate surface bound to the 2ec587d7 DSO and are not a safety result for this copy."
+  }
+ },
+ "indirect_calls": {
+  "note": "unresolved indirect call/jmp instructions are attributed to their enclosing function but cannot be resolved to a kernel target, so they are counted here and not listed as kernel sites",
+  "resolved_to_kernel": 13,
+  "total": 71299,
+  "unresolved": 71286
+ },
+ "inventory": "evidence/frc5/CALL-SITES-libssl-adc238f3.json",
+ "kernel_slots": {
+  "0x8acec0": "mont_reduce_into"
+ },
+ "object_sites_grouped": 26,
+ "reachability_axis": {
+  "frc6_executed_per_kernel": "ABSENT",
+  "frc6_libssl": "evidence/frc6/WITNESSES-libssl-adc238f3.json: 33 curl->libssl imports, all NO_PATH in a direct-call graph; EXECUTED remains ABSENT",
+  "method": "source-path citations to the executed curl entry points plus the recorded dynamic call witnesses in evidence/safe-compatible/curl/",
+  "note": "the dynamic witness attributes executed exported calls; it does not trace the internal kernels. Per-kernel EXECUTED reachability is the FRC-6 gate and is not met."
+ },
+ "reconciliation": "evidence/frc5/candidate-libssl-adc238f3.delta.json",
+ "reconciliation_summary": {
+  "common_same_code_object_sites": 22,
+  "crate_disambiguator": {
+   "libcrypto": "Cs1uDuBDmqPpp",
+   "libssl": "Cs1uDuBDmqPpp"
+  },
+  "kernel_symbol_sizes_identical": true,
+  "llvm_module_hashes": {
+   "libcrypto": [
+    ".llvm.4742558309013170001"
+   ],
+   "libssl": [
+    ".llvm.4742558309013170001"
+   ]
+  },
+  "note": "all 26 object sites are the same code (same 22 distinct (caller, callee, class) keys, matching multiplicity, same crate disambiguator and identical .llvm. module hash, same kernel sizes) at shifted addresses; the object caller set is identical; the kernel instruction streams are identical after address normalisation (evidence/frc5/kernel_identical_check.py).",
+  "object_callers_identical": true,
+  "only_in_libcrypto": 0,
+  "only_in_libssl": 0
+ },
+ "resolution_classes": {
+  "direct": 13,
+  "register-reaching-def": 2,
+  "rip-relative-memory-slot": 11
+ },
+ "schema": "openssl-rs.frc5.libssl-adjudication/v1",
+ "source_sites": {
+  "blocked_production": 37,
+  "excluded_test_only": 36,
+  "note": "source sites are bound to src/ of d6b0c395; identical to the libcrypto inventory because the source is identical. They are not object call sites.",
+  "total": 73
+ }
+}

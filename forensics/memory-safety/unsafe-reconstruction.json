@@ -86,27 +86,59 @@
     }
   ],
   "downstream_baseline": {
-    "drop_in_pass": 164,
+    "drop_in_pass": 203,
     "families": 1000,
     "functional_workloads": 8,
-    "measurable_families": 181,
+    "measurable_families": 226,
     "p1000_ladder_levels": {
-      "L2-configured": 202,
-      "L3-built": 189,
-      "L4-linked": 181,
-      "L5-loaded": 162,
-      "L6-runtime": 150,
-      "L7-functional": 149
+      "L2-configured": 260,
+      "L3-built": 233,
+      "L4-linked": 225,
+      "L5-loaded": 202,
+      "L6-runtime": 186,
+      "L7-functional": 184
+    },
+    "re_freeze": {
+      "reason": "the Phase-24 downstream re-measurement moved the committed p1000-run.json headline (drop_in_pass 164 -> 203, measurable_families 181 -> 226, new ladder/histogram), so the frozen baseline it feeds is re-derived from that committed measurement. This is a re-freeze of a dependent baseline at a new candidate, not a check weakened and not a verdict edited: ms_reduction.py --measure re-derives these values from the committed p1000-run.json, and any later drift is still a finding.",
+      "phase24_measurement": "commit 688133407 (phase24: candidate-freeze and P1000 re-measured at 8 GiB; 17/19 with two genuine downstream findings recorded)",
+      "p1000_run_path": "forensics/downstream/p1000-run.json",
+      "p1000_run_sha256": "7fdd7bc293d31c1c564386102967d675b71a0ac79021081114b5dd76f8d4d2ba",
+      "p1000_run_body_hash": "47e4f277016e1f5fbe5b0ef2f4948b317d58a2b227911ca1cadbc785a4bb0b83",
+      "p1000_identity_hash": "e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1",
+      "previous": {
+        "drop_in_pass": 164,
+        "measurable_families": 181,
+        "p1000_ladder_levels": {
+          "L2-configured": 202,
+          "L3-built": 189,
+          "L4-linked": 181,
+          "L5-loaded": 162,
+          "L6-runtime": 150,
+          "L7-functional": 149
+        },
+        "verdicts": {
+          "DROP_IN_FAIL": 1,
+          "DROP_IN_NOT_APPLICABLE": 819,
+          "DROP_IN_PARTIAL": 16,
+          "DROP_IN_PASS": 164,
+          "DROP_IN_UNKNOWN": 0
+        }
+      },
+      "unchanged": {
+        "families": 1000,
+        "functional_workloads": 8,
+        "note": "functional_workloads is the historical Phase-24 cohort count, never edited; the live runtime atlas currently measures 226 functional workloads and the growth is recorded as an observation, never a finding"
+      }
     },
     "sources": [
       "forensics/downstream/p1000-run.json",
       "forensics/downstream/runtime-functional-atlas.json"
     ],
     "verdicts": {
-      "DROP_IN_FAIL": 1,
-      "DROP_IN_NOT_APPLICABLE": 819,
-      "DROP_IN_PARTIAL": 16,
-      "DROP_IN_PASS": 164,
+      "DROP_IN_FAIL": 3,
+      "DROP_IN_NOT_APPLICABLE": 774,
+      "DROP_IN_PARTIAL": 20,
+      "DROP_IN_PASS": 203,
       "DROP_IN_UNKNOWN": 0
     }
   },

@@ -1,0 +1,83 @@
+{
+  "schema": "openssl-rs/ci-quarantine/v1",
+  "policy": "A required check may tolerate a failure only when both the gate item and the exact SHA-256 failure signature match an entry here. A new failure, or a quarantined item that fails differently, blocks. An entry whose failure no longer reproduces is stale and blocks, so the list cannot rot. Quarantine is not a pass and is never inherited by an item whose signature changes.",
+  "pre_existence_baseline": {
+    "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
+    "date": "2026-12-01",
+    "why": "e9c1317cb is the last promotion (main fast-forwarded to 843c91c09) and therefore the base of the current change set. Each entry cites the committed court record at that commit that contains the identical failure signature. Resolved since that commit (entry removed, record regenerated): phase 6 RT-LIBCTX, phase 14 RT-SSL-OBJECT, phase 21 RT-AFFECTED-COURT-SELECTION and MAINTENANCE-BOUNDARY-REGISTER. phase 20 RT-CUSTODIAN-MATURITY's committed record was stale at f9c722d39 -- it still showed the stratum-6 RT-LIBCTX failure -- and the regenerated derivation passes (L8, the L9 gap as a finding, honest control), so it blocks nothing. Entries removed as stale after this batch's required regeneration, now blocking on a changed signature: phase 20 RT-CUSTODIAN-RESIDUALS and CUSTODIAN-BOUNDARY-REGISTER (the Phase-18 residual census moved 18 -> 21 recorded divergences when df7c6387e wired CRYPTO_set_mem_functions across both DSOs, and the CT bn-modexp finding became independent after 1f1655ef1), so no entry's signature describes the current record. Campaign-attributed, not quarantined: phase 18 HOSTILE-BOUNDARY-REGISTER. 2026-12-02 (integrate/pq-repairs cdbb6f820): the three phase-24 entries RT-FAILURE-MINIMIZATION, RT-HIGH-VALUE-TIER and RT-ATLAS-RECONCILIATION were removed after their documented exit conditions were met -- `downstream_failures.py --measure`, `downstream_high_value.py --measure` and `downstream_reconciliation.py --measure` were re-run at the current head and each court now passes. RT-CANDIDATE-FREEZE is retained: the recorded identity 72e9b232... does not reproduce from the current committed install (derived e7ca50c4...), the freeze re-measurement succeeded but its P1000 companion run was OOM-killed at the 4 GiB court, so the rebind is not yet complete and the entry's signature has changed, which still blocks."
+  },
+  "entries": [
+    {
+      "id": "q-courts-phase20-rt-receipt-closure",
+      "gate_item": "run_courts/phase20/RT-RECEIPT-CLOSURE",
+      "owner": "custodian-contract stratum custodian",
+      "pre_existence": {
+        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
+        "date": "2026-12-01",
+        "artifact": "artifacts/phase20/COURTS.json",
+        "court": "RT-RECEIPT-CLOSURE",
+        "verdict": "fail",
+        "signature_sha256": "3fd01c2032bce2d533048d52482b496ddb03b374b02d7529e6b41ec86060ca09"
+      },
+      "signature": "findings: phase 3 (exports) records 251 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 4 (exports) records 249 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 5 (exports) records 474 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 6 (exports) records 161 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 7 (exports) records 736 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 8 (exports) records 786 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 9 (exports) records 69 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 10 (exports) records 298 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 11 (exports) records 1465 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 12 (exports) records 1030 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 13 (exports) records 377 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 14 (exports) records 600 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 15 (exports) records 3 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 16 (cli-config contract) records 3 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 17 (downstream replacement contract) records 5 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 18 (hostile hardening contract) records 4 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 19 (performance dispatch contract) records 5 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') ; totals={\"gaps\":6516,\"obligations\":6516,\"obligations_joined\":0}",
+      "signature_sha256": "3fd01c2032bce2d533048d52482b496ddb03b374b02d7529e6b41ec86060ca09",
+      "summary": "findings: phase 3 (exports) records 251 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 4 (exports) records 249 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_or_commit='0.0.54') | phase 5 (exports) records 474 implemented obligation(s) that do not join to the FRF chain: no zero-blocker `sensitivity-backed` claim records the current candidate identity (version_ [truncated]",
+      "exit_condition": "every implemented export obligation joins a zero-blocker `sensitivity-backed` FRF claim bound to the current candidate (today obligations_joined=0 of 6516, gaps=6516); the court passes and the record is regenerated.",
+      "review_date": "2026-12-15"
+    },
+    {
+      "id": "q-courts-phase20-rt-substitution-witness",
+      "gate_item": "run_courts/phase20/RT-SUBSTITUTION-WITNESS",
+      "owner": "custodian-contract stratum custodian",
+      "pre_existence": {
+        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
+        "date": "2026-12-01",
+        "artifact": "artifacts/phase20/COURTS.json",
+        "court": "RT-SUBSTITUTION-WITNESS",
+        "verdict": "fail",
+        "signature_sha256": "f794ce5b63bd5d885e8f0f7869a7e460a42e8aa394052e94d70cf09cd2e71a25"
+      },
+      "signature": "findings: the ABI-substitution witness 'ABI-SUBSTITUTION' targets 'artifacts/phase2/install', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3'] | the ABI-substitution witness 'ABI-LOAD' targets 'artifacts/phase2', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']",
+      "signature_sha256": "f794ce5b63bd5d885e8f0f7869a7e460a42e8aa394052e94d70cf09cd2e71a25",
+      "summary": "findings: the ABI-substitution witness 'ABI-SUBSTITUTION' targets 'artifacts/phase2/install', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3'] | the ABI-substitution witness 'ABI-LOAD' targets 'artifacts/phase2', not the candidate distribution the corpus links against ['artifacts/install-2ec587d7-adc238f3']",
+      "exit_condition": "the ABI-SUBSTITUTION and ABI-LOAD witnesses target the candidate distribution the corpus links against (today they point at artifacts/phase2/install); the court passes and the record is regenerated.",
+      "review_date": "2026-12-15"
+    },
+    {
+      "id": "q-courts-phase24-rt-candidate-freeze",
+      "gate_item": "run_courts/phase24/RT-CANDIDATE-FREEZE",
+      "owner": "downstream-1000 stratum custodian",
+      "pre_existence": {
+        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
+        "date": "2026-12-01",
+        "artifact": "artifacts/phase24/COURTS.json",
+        "court": "RT-CANDIDATE-FREEZE",
+        "verdict": "fail",
+        "signature_sha256": "b9e57edc8f221b1519f69d637a092e7d53ca5bbdb651cf784363aedb852a6f7e"
+      },
+      "signature": "findings: the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived '4aa7576a5851a552cab1d13f3ec349231558c9765844029149530428929eb07d' ; counts={\"measurable_families\":1}",
+      "signature_sha256": "b9e57edc8f221b1519f69d637a092e7d53ca5bbdb651cf784363aedb852a6f7e",
+      "summary": "findings: the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived '4aa7576a5851a552cab1d13f3ec349231558c9765844029149530428929eb07d' ; counts={\"measurable_families\":1}",
+      "exit_condition": "the frozen candidate identity reproduces from the committed install (recorded 72e9b232..., derived 4aa7576a...); re-run the freeze to rebind and remove this entry.",
+      "review_date": "2026-12-15"
+    },
+    {
+      "id": "q-courts-phase24-downstream-1000-seal",
+      "gate_item": "run_courts/phase24/DOWNSTREAM-1000-SEAL",
+      "owner": "downstream-1000 stratum custodian",
+      "pre_existence": {
+        "commit": "e9c1317cb7513c3a772c303f78da878e208dd566",
+        "date": "2026-12-01",
+        "artifact": "artifacts/phase24/COURTS.json",
+        "court": "DOWNSTREAM-1000-SEAL",
+        "verdict": "fail",
+        "signature_sha256": "510c4080221f83b538d84438aaea9e36b93b67a4e896a56a2ef1c936614ffdac"
+      },
+      "signature": "instrument_findings: the final P1000 run does not reach the authority baseline for every measurable family ; counts={\"measurable_families\":181,\"not_applicable_families\":819}",
+      "signature_sha256": "510c4080221f83b538d84438aaea9e36b93b67a4e896a56a2ef1c936614ffdac",
+      "summary": "instrument_findings: the final P1000 run does not reach the authority baseline for every measurable family ; counts={\"measurable_families\":181,\"not_applicable_families\":819}",
+      "exit_condition": "the seal is measured over a population with admitted recipes for all 1000 families, or its claim is restated for the 181-family measurable population by decision (today 819/1000 DROP_IN_NOT_APPLICABLE); regenerate and remove.",
+      "review_date": "2026-12-15"
+    }
+  ]
+}

@@ -24,10 +24,10 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::ct::ct_log::CtlogStore;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedBlock, OwnedCtx};
 use crate::runtime::bio::sys;
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::x509::x509_set::X509_up_ref;
 use crate::x509::x_x509::X509_free;
 use crate::x509::x_x509::X509;

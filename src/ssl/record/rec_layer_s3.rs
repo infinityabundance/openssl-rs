@@ -46,17 +46,16 @@
 use core::ffi::{c_char, c_int, CStr};
 use core::ptr;
 
-use crate::runtime::bio::iolib::{BIO_read, BIO_write};
-use crate::runtime::bio::{
-    BIO_ctrl, Bio, BIO_CTRL_FLUSH, BIO_FLAGS_IN_EOF, BIO_FLAGS_READ, BIO_FLAGS_WRITE,
-};
-use crate::runtime::err::err_reasons::{
+use crate::bio_leaf::{Bio, BIO_CTRL_FLUSH, BIO_FLAGS_IN_EOF, BIO_FLAGS_READ, BIO_FLAGS_WRITE};
+use crate::crypto_abi::openssl_rs_err_set_error;
+use crate::crypto_abi::{BIO_ctrl, BIO_read, BIO_write};
+use crate::crypto_abi::{ERR_new, ERR_set_debug};
+use crate::err_reasons::{
     SSL_R_INVALID_ALERT, SSL_R_NO_RENEGOTIATION, SSL_R_PACKET_LENGTH_TOO_LONG,
     SSL_R_TOO_MANY_WARN_ALERTS, SSL_R_UNEXPECTED_EOF_WHILE_READING, SSL_R_UNKNOWN_ALERT_TYPE,
 };
-use crate::runtime::err::{openssl_rs_err_set_error, ERR_new, ERR_set_debug};
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
 use crate::ssl::ssl_ciph_table::SSL_OP_IGNORE_UNEXPECTED_EOF;
 use crate::ssl::ssl_lib::{Ssl, SslCtx};
 use crate::ssl::statem::statem::{ossl_statem_fatal, ossl_statem_send_fatal};
@@ -1273,6 +1272,27 @@ pub(crate) unsafe fn tls13_next_handshake_message(s: *mut Ssl, buf: *mut u8, cap
     }
 }
 
+/// The type byte of the next handshake message once its four-byte header is buffered, or `-1`.
+///
+/// [`tls13_next_handshake_message`] assembles a *whole* message before returning it, but the
+/// authority's read state machine (`READ_STATE_HEADER`, `ssl/statem/statem.c`) hands the parsed
+/// type to `ossl_statem_client_read_transition` as soon as the header is available, so an
+/// unexpected message is rejected before its body is read. This exposes the same early view for a
+/// driver that otherwise assembles whole messages: the message type if `rd_msg_buf[rd_msg_off..]`
+/// holds a complete header, or `-1` when nothing (or less than a header) is buffered.
+///
+/// A complete header is required, not merely the leading type byte, so the answer describes a
+/// framed message the authority would already have accepted or refused.
+pub(crate) fn tls13_buffered_handshake_type(s: &Ssl) -> c_int {
+    let off = s.rd_msg_off;
+    // The assembly loop keeps `rd_msg_off <= rd_msg_len <= len`, but the bounds are re-checked so
+    // a stale accumulator is a `-1`, never an out-of-range index.
+    if s.rd_msg_len <= s.rd_msg_buf.len() && off <= s.rd_msg_len && s.rd_msg_len - off >= 4 {
+        return c_int::from(s.rd_msg_buf[off]);
+    }
+    -1
+}
+
 /// `RECORD_LAYER_write_pending(const RECORD_LAYER *rl)` — `ssl/record/rec_layer_s3.c:114-117`.
 ///
 /// The authority's macro reads `rl->wpend_tot`, the pending write's byte count; a fresh connection
@@ -1377,11 +1397,13 @@ mod boundary_tests {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::bio::bss_mem::BIO_s_mem;
-    use crate::runtime::bio::method::{BIO_meth_free, BIO_meth_new, BIO_meth_set_write};
-    use crate::runtime::bio::{BIO_ctrl_pending, BIO_free, BIO_new, BIO_write, Bio};
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::crypto_abi::{
+        BIO_ctrl_pending, BIO_meth_free, BIO_meth_new, BIO_meth_set_write, BIO_s_mem, BIO_write,
+    };
+    use crate::crypto_abi::{BIO_free, BIO_new};
+    use crate::runtime::bio::Bio;
     use crate::ssl::adv_alloc::zeroed_ssl;
+    use crate::ssl::crypto_abi::CRYPTO_free;
     use crate::ssl::statem::statem::ossl_statem_in_error;
     use core::mem::MaybeUninit;
 

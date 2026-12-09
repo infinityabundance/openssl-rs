@@ -89,3 +89,25 @@ at a time. The Python tool/tests were run on the host (no compilation).
 `evidence/performance-frontier/campaigns/PFP-11/raw/phase2-three-arm.json`,
 `evidence/performance-frontier/campaigns/PFP-11/RECEIPT.md`,
 `docs/PERFORMANCE-FRONTIER-TODO.md`.
+
+## 7. Correction — 2026-12-06
+
+§1 above claims "The two JSON records were rewritten with sorted keys by
+`campaigns/PFP-66/stamp_workload_identities.py`; every numeric value is
+unchanged". That claim is preserved here as what was believed when the receipt
+was written; it was not true of the committed tree.
+
+* **What the receipt claimed:** both records, including
+  `campaigns/M-A1/timing/raw/timing-summary.json`, carried the
+  `workload_identity` blocks listed in the §1 table.
+* **What the tree contained:** at `a9a2e6d0aa` none of M-A1's 9 `/workloads/*`
+  rows had a `workload_identity` block (only the PFP-11 record did). The
+  transform's output for M-A1 had never been committed.
+* **What is now true:** the committed `stamp_workload_identities.py` was run
+  against the tree. All 9 M-A1 workload rows now carry a `workload_identity`
+  whose `timed_operations` come from `forensics/performance/WORKLOADS.json`
+  (`ecdsa256` sign-only, with its description; all others unchanged from the
+  registry). Measurement values are unchanged: the numeric leaves are identical
+  before and after (136 leaves, same digest), and the document is semantically
+  identical apart from the 9 added blocks. The PFP-11 record was already stamped
+  and its output is byte-identical, so that file is unchanged.

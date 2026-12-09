@@ -1,0 +1,532 @@
+{
+ "acceptable": {
+  "legacy|acceptable|accepted|shared-match": {
+   "count": 60,
+   "flags": {
+    "InvalidAsn": 48,
+    "ModifiedCofactor,UnnamedCurve,UnusedParam": 3,
+    "ModifiedCurveParameter,UnnamedCurve,UnusedParam": 2,
+    "NoCofactor,UnnamedCurve,UnusedParam": 3,
+    "UnnamedCurve,UnusedParam,WrongOrder": 4
+   }
+  },
+  "legacy|acceptable|rejected": {
+   "count": 628,
+   "flags": {
+    "CompressedPoint,CompressedPublic": 3,
+    "InvalidAsn": 616,
+    "ModifiedCurveParameter,UnnamedCurve,UnusedParam": 1,
+    "ModifiedGenerator,UnnamedCurve,UnusedParam": 6,
+    "UnnamedCurve,UnusedParam,WrongOrder": 2
+   }
+  },
+  "provider|acceptable|accepted|shared-match": {
+   "count": 54,
+   "flags": {
+    "InvalidAsn": 48,
+    "ModifiedCofactor,UnnamedCurve,UnusedParam": 3,
+    "NoCofactor,UnnamedCurve,UnusedParam": 3
+   }
+  },
+  "provider|acceptable|rejected": {
+   "count": 634,
+   "flags": {
+    "CompressedPoint,CompressedPublic": 3,
+    "InvalidAsn": 616,
+    "ModifiedCurveParameter,UnnamedCurve,UnusedParam": 3,
+    "ModifiedGenerator,UnnamedCurve,UnusedParam": 6,
+    "UnnamedCurve,UnusedParam,WrongOrder": 6
+   }
+  }
+ },
+ "claim_scope": "Algorithm/verification correctness on the named corpora only. ECDSA is verified through EVP_DigestVerify (OpenSSH sshkey.c's path); ECDH is run twice, through EVP_PKEY_derive and through legacy ECDH_compute_key (OpenSSH kexecdh.c's path). Not a NIST validation certificate; not a constant-time result; not safety evidence (AGENTS.md \u00a78/\u00a711).",
+ "corpus": {
+  "commit": "c0cfeee0654850a5f407628a00381e6e685227cd",
+  "directory": "testvectors_v1",
+  "files": {
+   "ecdh_secp256r1_test.json": {
+    "bytes": 418368,
+    "sha256": "cdb8bd5d1206fddb6618c69ffa18f303b4752caba321d348d4aacae3f20cbec4",
+    "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/ecdh_secp256r1_test.json"
+   },
+   "ecdh_secp384r1_test.json": {
+    "bytes": 817540,
+    "sha256": "25a9c41573dbea97c5b4be2dd00369fa68dc37ac8f41807d8e16226d188ec6a7",
+    "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/ecdh_secp384r1_test.json"
+   },
+   "ecdh_secp521r1_test.json": {
+    "bytes": 854004,
+    "sha256": "b5e379919833afa94ef6cb7e085367408a5ea63cf486ad008ad36ef9be4bebf0",
+    "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/ecdh_secp521r1_test.json"
+   },
+   "ecdsa_secp256r1_sha256_test.json": {
+    "bytes": 327156,
+    "sha256": "182db4f3e230f6f9fa9f800d2a614dede30284b8e8438bbfe1171905402e9332",
+    "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/ecdsa_secp256r1_sha256_test.json"
+   },
+   "ecdsa_secp384r1_sha384_test.json": {
+    "bytes": 375442,
+    "sha256": "8a5b3ae1760975143414811f13588c24d951d9d8c904195087ba327591dfe9cc",
+    "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/ecdsa_secp384r1_sha384_test.json"
+   },
+   "ecdsa_secp521r1_sha512_test.json": {
+    "bytes": 455046,
+    "sha256": "0fa3bb09a2319242253028b53d555fb8ec2081d891271321205cdaeabb3eef3e",
+    "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/ecdsa_secp521r1_sha512_test.json"
+   }
+  },
+  "license": "Apache-2.0",
+  "project": "C2SP/wycheproof (Project Wycheproof)"
+ },
+ "cross_arm_differences": [
+  {
+   "auth": "ok",
+   "cand": "rej",
+   "comment": "compressed public key",
+   "curve": "secp256r1",
+   "expected": "acceptable",
+   "file": "ecdh_secp256r1_test.json[provider]",
+   "flags": [
+    "CompressedPublic",
+    "CompressedPoint"
+   ],
+   "tcId": 2
+  },
+  {
+   "auth": "ok",
+   "cand": "rej",
+   "comment": "compressed public key",
+   "curve": "secp256r1",
+   "expected": "acceptable",
+   "file": "ecdh_secp256r1_test.json[legacy]",
+   "flags": [
+    "CompressedPublic",
+    "CompressedPoint"
+   ],
+   "tcId": 2
+  },
+  {
+   "auth": "ok",
+   "cand": "rej",
+   "comment": "compressed public key",
+   "curve": "secp384r1",
+   "expected": "acceptable",
+   "file": "ecdh_secp384r1_test.json[provider]",
+   "flags": [
+    "CompressedPublic",
+    "CompressedPoint"
+   ],
+   "tcId": 2
+  },
+  {
+   "auth": "ok",
+   "cand": "rej",
+   "comment": "compressed public key",
+   "curve": "secp384r1",
+   "expected": "acceptable",
+   "file": "ecdh_secp384r1_test.json[legacy]",
+   "flags": [
+    "CompressedPublic",
+    "CompressedPoint"
+   ],
+   "tcId": 2
+  },
+  {
+   "auth": "ok",
+   "cand": "rej",
+   "comment": "compressed public key",
+   "curve": "secp521r1",
+   "expected": "acceptable",
+   "file": "ecdh_secp521r1_test.json[provider]",
+   "flags": [
+    "CompressedPublic",
+    "CompressedPoint"
+   ],
+   "tcId": 2
+  },
+  {
+   "auth": "ok",
+   "cand": "rej",
+   "comment": "compressed public key",
+   "curve": "secp521r1",
+   "expected": "acceptable",
+   "file": "ecdh_secp521r1_test.json[legacy]",
+   "flags": [
+    "CompressedPublic",
+    "CompressedPoint"
+   ],
+   "tcId": 2
+  }
+ ],
+ "failures": [
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "no cofactor",
+   "curve": "secp256r1",
+   "expected": "invalid",
+   "file": "ecdh_secp256r1_test.json[provider]",
+   "flags": [
+    "NoCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 359
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "cofactor = n",
+   "curve": "secp256r1",
+   "expected": "invalid",
+   "file": "ecdh_secp256r1_test.json[provider]",
+   "flags": [
+    "LargeCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 361
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "no cofactor",
+   "curve": "secp256r1",
+   "expected": "invalid",
+   "file": "ecdh_secp256r1_test.json[legacy]",
+   "flags": [
+    "NoCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 359
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "cofactor = n",
+   "curve": "secp256r1",
+   "expected": "invalid",
+   "file": "ecdh_secp256r1_test.json[legacy]",
+   "flags": [
+    "LargeCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 361
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "no cofactor",
+   "curve": "secp384r1",
+   "expected": "invalid",
+   "file": "ecdh_secp384r1_test.json[provider]",
+   "flags": [
+    "NoCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 799
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "cofactor = n",
+   "curve": "secp384r1",
+   "expected": "invalid",
+   "file": "ecdh_secp384r1_test.json[provider]",
+   "flags": [
+    "LargeCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 801
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "no cofactor",
+   "curve": "secp384r1",
+   "expected": "invalid",
+   "file": "ecdh_secp384r1_test.json[legacy]",
+   "flags": [
+    "NoCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 799
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "cofactor = n",
+   "curve": "secp384r1",
+   "expected": "invalid",
+   "file": "ecdh_secp384r1_test.json[legacy]",
+   "flags": [
+    "LargeCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 801
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "modified prime",
+   "curve": "secp384r1",
+   "expected": "invalid",
+   "file": "ecdh_secp384r1_test.json[legacy]",
+   "flags": [
+    "ModifiedPrime",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 803
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "public key of order 3",
+   "curve": "secp384r1",
+   "expected": "invalid",
+   "file": "ecdh_secp384r1_test.json[legacy]",
+   "flags": [
+    "WeakPublicKey",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 808
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "no cofactor",
+   "curve": "secp521r1",
+   "expected": "invalid",
+   "file": "ecdh_secp521r1_test.json[provider]",
+   "flags": [
+    "NoCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 660
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "cofactor = n",
+   "curve": "secp521r1",
+   "expected": "invalid",
+   "file": "ecdh_secp521r1_test.json[provider]",
+   "flags": [
+    "LargeCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 662
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "no cofactor",
+   "curve": "secp521r1",
+   "expected": "invalid",
+   "file": "ecdh_secp521r1_test.json[legacy]",
+   "flags": [
+    "NoCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 660
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "cofactor = n",
+   "curve": "secp521r1",
+   "expected": "invalid",
+   "file": "ecdh_secp521r1_test.json[legacy]",
+   "flags": [
+    "LargeCofactor",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 662
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "modified prime",
+   "curve": "secp521r1",
+   "expected": "invalid",
+   "file": "ecdh_secp521r1_test.json[legacy]",
+   "flags": [
+    "ModifiedPrime",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 664
+  },
+  {
+   "auth": "ok",
+   "cand": "ok",
+   "comment": "public key of order 3",
+   "curve": "secp521r1",
+   "expected": "invalid",
+   "file": "ecdh_secp521r1_test.json[legacy]",
+   "flags": [
+    "WeakPublicKey",
+    "InvalidPublic",
+    "UnnamedCurve"
+   ],
+   "shared_with_authority": true,
+   "tcId": 669
+  }
+ ],
+ "instrument": "Wycheproof ECDSA/ECDH verification vectors through EVP",
+ "per_file": {
+  "ecdh_secp256r1_test.json[legacy]": {
+   "acceptable": 460,
+   "curve": "secp256r1",
+   "fail": 2,
+   "invalid": 52,
+   "mode": "legacy",
+   "pass": 380,
+   "total": 612,
+   "valid": 330
+  },
+  "ecdh_secp256r1_test.json[provider]": {
+   "acceptable": 460,
+   "curve": "secp256r1",
+   "fail": 2,
+   "invalid": 52,
+   "mode": "provider",
+   "pass": 380,
+   "total": 612,
+   "valid": 330
+  },
+  "ecdh_secp384r1_test.json[legacy]": {
+   "acceptable": 460,
+   "curve": "secp384r1",
+   "fail": 4,
+   "invalid": 46,
+   "mode": "legacy",
+   "pass": 813,
+   "total": 1047,
+   "valid": 771
+  },
+  "ecdh_secp384r1_test.json[provider]": {
+   "acceptable": 460,
+   "curve": "secp384r1",
+   "fail": 2,
+   "invalid": 46,
+   "mode": "provider",
+   "pass": 815,
+   "total": 1047,
+   "valid": 771
+  },
+  "ecdh_secp521r1_test.json[legacy]": {
+   "acceptable": 456,
+   "curve": "secp521r1",
+   "fail": 4,
+   "invalid": 56,
+   "mode": "legacy",
+   "pass": 684,
+   "total": 916,
+   "valid": 632
+  },
+  "ecdh_secp521r1_test.json[provider]": {
+   "acceptable": 456,
+   "curve": "secp521r1",
+   "fail": 2,
+   "invalid": 56,
+   "mode": "provider",
+   "pass": 686,
+   "total": 916,
+   "valid": 632
+  },
+  "ecdsa_secp256r1_sha256_test.json": {
+   "acceptable": 0,
+   "curve": "secp256r1",
+   "fail": 0,
+   "invalid": 310,
+   "mode": "evp_digestverify",
+   "pass": 484,
+   "total": 484,
+   "valid": 174
+  },
+  "ecdsa_secp384r1_sha384_test.json": {
+   "acceptable": 0,
+   "curve": "secp384r1",
+   "fail": 0,
+   "invalid": 310,
+   "mode": "evp_digestverify",
+   "pass": 504,
+   "total": 504,
+   "valid": 194
+  },
+  "ecdsa_secp521r1_sha512_test.json": {
+   "acceptable": 0,
+   "curve": "secp521r1",
+   "fail": 0,
+   "invalid": 310,
+   "mode": "evp_digestverify",
+   "pass": 542,
+   "total": 542,
+   "valid": 232
+  }
+ },
+ "probes": {
+  "auth_build": [
+   "gcc",
+   "-O2",
+   "-o",
+   "/court/openssh-wycheproof/work/ecprobe-auth",
+   "/work/evidence/safe-compatible/openssh/wycheproof/ecprobe.c",
+   "-I/work/forensics/authorities/prefix/openssl-3.6.4-production/include",
+   "-L/work/forensics/authorities/prefix/openssl-3.6.4-production/lib",
+   "-Wl,-rpath,/work/forensics/authorities/prefix/openssl-3.6.4-production/lib",
+   "-lcrypto"
+  ],
+  "auth_libcrypto": "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3",
+  "auth_probe_sha256": "e638b904e4fb0dbd566dc00deaf4700bf80105428d77ea6d5337b55ae098ccaa",
+  "cand_build": [
+   "gcc",
+   "-O2",
+   "-o",
+   "/court/openssh-wycheproof/work/ecprobe-cand",
+   "/work/evidence/safe-compatible/openssh/wycheproof/ecprobe.c",
+   "-I/work/artifacts/install-2ec587d7-adc238f3/include",
+   "-L/work/artifacts/install-2ec587d7-adc238f3/lib",
+   "-Wl,-rpath,/work/artifacts/install-2ec587d7-adc238f3/lib",
+   "-lcrypto"
+  ],
+  "cand_libcrypto": "/work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+  "cand_probe_sha256": "690ba440505905370e2cc075a1bccb1bb6942f034b910c5f4aeb6ad35fac971c",
+  "source": "ecprobe.c",
+  "source_sha256": "6cbf84339c624840f5dff159f88ea173b3d7fbb044bc2328eec6f62d809d4f88"
+ },
+ "totals": {
+  "acceptable": 1376,
+  "cases": 6680,
+  "fail": 16,
+  "pass": 5288
+ }
+}

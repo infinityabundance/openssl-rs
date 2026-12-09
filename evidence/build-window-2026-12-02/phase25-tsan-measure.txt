@@ -1,0 +1,9 @@
+[ms-tsan] TSAN_RAN; canary detected=True shadow_mapped=True; 5 harness(es)
+  tsan-runtime-serial  FAIL         77/77 passed
+  tsan-context-serial  PASS         25/25 passed
+  tsan-digest-serial   FAIL         47/47 passed
+  tsan-evp-serial      FAIL         48/48 passed
+  tsan-parallel-gate-parallel FAIL         0/0 passed
+  surface: 352 -- pass=5 fail=0 unsupported=1 not_reachable=346
+  findings=4 results=5 residuals=8
+  -> artifacts/phase25/tsan.json all_pass=True body_hash=9eea4da5ed711a5d

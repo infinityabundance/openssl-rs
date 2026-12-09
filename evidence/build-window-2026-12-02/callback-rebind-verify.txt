@@ -1,0 +1,103 @@
+Callback inventory re-derivation — verification record
+======================================================
+Date: 2026-12-02
+Branch: integrate/pq-repairs
+HEAD:   7f647868d7289056284f200cf4c781a3efbdaab7
+
+1. HOW source_drift IS COMPUTED
+-------------------------------
+forensics/tools/callback_enumeration_gate.py::src_tree_status(root, base):
+  a) base empty/absent                       -> SOURCE_UNAVAILABLE
+  b) `git rev-parse --git-dir` nonzero       -> SOURCE_COMPARISON_FAILED
+  c) `git cat-file -e <base>^{commit}` nonzero -> SOURCE_UNAVAILABLE
+  d) `git diff --quiet <base> -- src`:
+        exit 0 -> SOURCE_UNCHANGED
+        exit 1 -> SOURCE_CHANGED
+        other  -> SOURCE_COMPARISON_FAILED
+The base is taken from the closure passed with --closure:
+  inv_head = closure["source_identity"]["inventory_source_head"]
+(not from --inventory; --inventory only supplies the closure-shaped obligation
+list and defaults to --closure).
+
+The closure records the base in source_identity:
+  evidence/closure-ssh-b86.json
+    source_identity.inventory_path       = court/freeze-b86/census-b86.json
+    source_identity.inventory_source_head = 53141c4bf63c2558b4f56350931ca99bd8d22861
+    source_identity.span_source_commit   = 53141c4bf63c2558b4f56350931ca99bd8d22861
+and court/freeze-b86/census-b86.json identity.source_head is the same
+53141c4bf6... value. The gate copies this into the derived manifest/report
+source_identity.inventory_source_head. manifest_sha256 and report_sha256 in the
+gate's stdout are digests of the derived manifest index and report; they are
+outputs, not the source identity.
+
+2. DRIFT IS REAL (not an unavailable base)
+------------------------------------------
+  $ git cat-file -e 53141c4bf63c2558b4f56350931ca99bd8d22861^{commit}
+  cat-file=0
+  $ git diff --quiet 53141c4bf63c2558b4f56350931ca99bd8d22861 -- src
+  diff_src=1
+  $ git diff --stat 53141c4bf6..HEAD -- src
+   121 files changed, 48165 insertions(+), 2404 deletions(-)
+
+Content staleness, not just identity:
+  - 11 of the closure's 78 obligation files have changed since the base;
+  - 31 UNSAFE_FN_DEF obligations are in those changed files;
+  - callback-bearing files changed include src/x509/v3_asid.rs,
+    src/x509/v3_info.rs, src/x509/v3_ncons.rs, src/evp/e_aes.rs.
+A pure identity rebind of the closure to HEAD would therefore misrepresent the
+inventory, not re-derive it.
+
+3. GATE RUN AT HEAD (Python only, no build)
+-------------------------------------------
+Command (identical to CI except out-dir):
+  python3 forensics/tools/callback_enumeration_gate.py \
+    --root . --closure evidence/closure-ssh-b86.json \
+    --out-dir evidence/build-window-2026-12-02/gate-out
+
+Verdict (evidence/build-window-2026-12-02/callback-rebind-gate.txt):
+  pass: false
+  exit_code: 1
+  source_drift.verdict: SOURCE_CHANGED
+  source_drift.base_commit: 53141c4bf63c2558b4f56350931ca99bd8d22861
+  source_drift.git_exit_code: 1
+  source_drift.enforced: true
+  registrations_total: 233
+  distinct_gated_callbacks: 109
+  UNRESOLVED: 0
+  missing_entry_count: 0
+  missing_distinct_name_count: 0
+  enrolment_count: 0
+  inventory_callbacks_accounted: 109
+  slot_prefix_inventory_not_seen: []
+  unaccounted: []
+  manifest_sha256: e88ac274ea005c114f74114aa5960f0ce5d206ede5b7cba7bb4d64cf7dfbadef
+  report_sha256:   bd72f6193a4f2120ea1733738a8ac7fd65fcf798f1d3d35e9fe086c22d4aef9d
+
+So the enumeration itself is complete and internally consistent at HEAD; the
+only failing conjunct is the stale closure source identity.
+
+4. OLD vs NEW SOURCE IDENTITY
+-----------------------------
+Old (recorded by the shipped closure and census):
+  53141c4bf63c2558b4f56350931ca99bd8d22861
+New (tree being promoted):
+  7f647868d7289056284f200cf4c781a3efbdaab7
+No closure or census bound to 7f647868d exists in the tree (checked all
+evidence/closure-ssh-*.json and court/freeze-*/census-*.json).
+
+5. REQUESTED PASS VERDICT
+-------------------------
+NOT ACHIEVED. There is no re-derived inventory in this environment, so no
+"pass true / exit 0 / source_drift != SOURCE_CHANGED" verdict exists to report.
+Reporting one would be fabrication. The blocker is recorded in
+callback-rebind-regen.txt: the supported re-census + re-closure path requires a
+HEAD clippy JSONL and the exact OpenSSH 9.9p1 ssh artifact, both absent.
+
+6. FILES CHANGED BY THIS SUBAGENT
+---------------------------------
+Only new, untracked files under evidence/build-window-2026-12-02/:
+  callback-rebind-gate.txt   (gate stdout/stderr, exit 1)
+  callback-rebind-regen.txt  (supported path + prerequisite failures)
+  callback-rebind-verify.txt (this file)
+  gate-out/                  (diagnostic manifest/report/enrolment at HEAD)
+No src/ file was modified. No commit or push was made.

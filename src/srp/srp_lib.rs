@@ -711,37 +711,37 @@ fn knowngN() -> &'static [SrpGN; KNOWN_GN_NUMBER] {
                     SrpGN {
                         id: c"8192".as_ptr().cast_mut(),
                         g: ossl_bn_generator_19(),
-                        N: ossl_bn_group_8192(),
+                        n: ossl_bn_group_8192(),
                     },
                     SrpGN {
                         id: c"6144".as_ptr().cast_mut(),
                         g: ossl_bn_generator_5(),
-                        N: ossl_bn_group_6144(),
+                        n: ossl_bn_group_6144(),
                     },
                     SrpGN {
                         id: c"4096".as_ptr().cast_mut(),
                         g: ossl_bn_generator_5(),
-                        N: ossl_bn_group_4096(),
+                        n: ossl_bn_group_4096(),
                     },
                     SrpGN {
                         id: c"3072".as_ptr().cast_mut(),
                         g: ossl_bn_generator_5(),
-                        N: ossl_bn_group_3072(),
+                        n: ossl_bn_group_3072(),
                     },
                     SrpGN {
                         id: c"2048".as_ptr().cast_mut(),
                         g: ossl_bn_generator_2(),
-                        N: ossl_bn_group_2048(),
+                        n: ossl_bn_group_2048(),
                     },
                     SrpGN {
                         id: c"1536".as_ptr().cast_mut(),
                         g: ossl_bn_generator_2(),
-                        N: ossl_bn_group_1536(),
+                        n: ossl_bn_group_1536(),
                     },
                     SrpGN {
                         id: c"1024".as_ptr().cast_mut(),
                         g: ossl_bn_generator_2(),
-                        N: ossl_bn_group_1024(),
+                        n: ossl_bn_group_1024(),
                     },
                 ]
             };
@@ -768,7 +768,7 @@ pub unsafe extern "C" fn SRP_check_known_gN_param(
     }
     for row in knowngN() {
         // SAFETY: every row's `g`/`N` are process-lifetime constants and `g`/`N` are live.
-        if unsafe { BN_cmp(row.g, g) } == 0 && unsafe { BN_cmp(row.N, N) } == 0 {
+        if unsafe { BN_cmp(row.g, g) } == 0 && unsafe { BN_cmp(row.n, N) } == 0 {
             return row.id;
         }
     }

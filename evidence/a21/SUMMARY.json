@@ -6,11 +6,11 @@
     "unmet": 5
   },
   "decision": "DENY",
-  "decisionDigest": "af85267933550ffd0886f8c9c641db308a4a1d1cd1bf1dfb3cfe54ea34720e95",
+  "decisionDigest": "2b8b50464baf5ba127f7144321bbd145f5d5e469ec799157703c11f7989a7052",
   "obligations": [
     {
       "id": "A05.populations-admitted",
-      "sourceDigest": "d4871ec97ae3a27b8ec820896e292429e44b4db4d11d2671a69b9dc0230ddc0a",
+      "sourceDigest": "333141b261b5269d3ce93a5bbd7c52008d960d44d737278cb80cdc2369b44216",
       "sourcePath": "evidence/a5/ADMISSION.json",
       "state": "MET"
     },
@@ -40,19 +40,19 @@
     },
     {
       "id": "A15.release-threshold-met",
-      "sourceDigest": "05984f5a876061135bc180d927f564dbc6a09f733d601c8efb28616a7e53a07c",
+      "sourceDigest": "24e9ed02b08612f92f19f8b160ad1d6f0381375838e655247f0bfd3cb9e5ec51",
       "sourcePath": "evidence/a15/EVALUATION.json",
       "state": "UNMET"
     },
     {
       "id": "A17.forward-freeze-closed",
-      "sourceDigest": "afffb2fd3c95477df4a326f46dbf6ca5650303509995195c0071282b8742b080",
+      "sourceDigest": "d439297c769e4a1ac9d48c7eb769882352bdb4eeb804631c6e6d3c4e9ba6acd6",
       "sourcePath": "evidence/a17/STATUS.json",
       "state": "UNMET"
     },
     {
       "id": "A19.retraction-propagated",
-      "sourceDigest": "bc476f73e4d6ca9b3bd97b430c59c9dc60be973b43ed9db234060f0402de4dab",
+      "sourceDigest": "a8cf43f347f61f55ed861c2bed46d7533911d683406925b450d90008f5071d00",
       "sourcePath": "evidence/a19/PROPAGATION.json",
       "state": "MET"
     }
@@ -68,7 +68,7 @@
     },
     {
       "path": "evidence/a15/EVALUATION.json",
-      "sha256": "05984f5a876061135bc180d927f564dbc6a09f733d601c8efb28616a7e53a07c"
+      "sha256": "24e9ed02b08612f92f19f8b160ad1d6f0381375838e655247f0bfd3cb9e5ec51"
     },
     {
       "path": "evidence/a17/FREEZE-forward.json",
@@ -76,15 +76,15 @@
     },
     {
       "path": "evidence/a17/STATUS.json",
-      "sha256": "afffb2fd3c95477df4a326f46dbf6ca5650303509995195c0071282b8742b080"
+      "sha256": "d439297c769e4a1ac9d48c7eb769882352bdb4eeb804631c6e6d3c4e9ba6acd6"
     },
     {
       "path": "evidence/a19/PROPAGATION.json",
-      "sha256": "bc476f73e4d6ca9b3bd97b430c59c9dc60be973b43ed9db234060f0402de4dab"
+      "sha256": "a8cf43f347f61f55ed861c2bed46d7533911d683406925b450d90008f5071d00"
     },
     {
       "path": "evidence/a5/ADMISSION.json",
-      "sha256": "d4871ec97ae3a27b8ec820896e292429e44b4db4d11d2671a69b9dc0230ddc0a"
+      "sha256": "333141b261b5269d3ce93a5bbd7c52008d960d44d737278cb80cdc2369b44216"
     },
     {
       "path": "evidence/a6/SUPPRESSIONS.json",

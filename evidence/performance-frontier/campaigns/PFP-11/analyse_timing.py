@@ -25,6 +25,8 @@ OPS = [
     "ecdsa-verify-p384",
     "ecdsa-sign-p521",
     "ecdsa-verify-p521",
+    "ecdh-p384",
+    "ecdh-p521",
     "x25519-derive",
     "ed25519-sign",
     "ed25519-verify",

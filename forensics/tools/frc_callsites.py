@@ -69,6 +69,8 @@ DSO = REPO_ROOT / "artifacts/phase2/install/lib/libcrypto.so.3"
 OUT = REPO_ROOT / "evidence/frc5/CALL-SITES.json"
 SCHEMA = "openssl-rs.frc5.call-sites/v1"
 
+EXIT_NOT_RUN = 2
+
 EXPECTED_SHA256 = "6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52"
 
 # The five kernels whose preconditions exist (FRC-1 / FRC-2) and which survive as
@@ -98,6 +100,14 @@ INLINED_HELPERS = (
 
 DISPOSITIONS = ("DISCHARGED", "EXCLUDED", "BLOCKED")
 
+# Default subject identity for the prose in EXCLUDED/BLOCKED records.  A caller
+# that inventories a different DSO (e.g. libssl's embedded crypto copy) passes
+# its own ``artifact_path`` / ``artifact_desc`` so the witness names the DSO it
+# actually describes.  The defaults are the shipped libcrypto DSO, so the
+# shipped-DSO gate is unchanged.
+SHIPPED_ARTIFACT = "artifacts/phase2/install/lib/libcrypto.so.3"
+SHIPPED_DESC = "shipped DSO"
+
 # Refusal codes (stable, with one firing control each in the test module).
 FRC5_DSO_ABSENT = "FRC5_DSO_ABSENT"
 FRC5_DSO_DIGEST_MISMATCH = "FRC5_DSO_DIGEST_MISMATCH"
@@ -120,12 +130,33 @@ class Refusal(RuntimeError):
         self.detail = detail
 
 
+class ToolAbsent(RuntimeError):
+    """An external tool needed to derive the register is not installed.
+
+    This is an environment gap, not a failed check: it is reported as NOT_RUN
+    and names the tool, instead of aborting the whole register as a traceback.
+    A tool that is present but exits nonzero still raises
+    ``subprocess.CalledProcessError`` and is a failure.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 # ---------------------------------------------------------------------------
 # subprocess helpers (measured, never retyped)
 # ---------------------------------------------------------------------------
 
 def _run(argv: list[str]) -> str:
-    return subprocess.run(argv, capture_output=True, text=True, check=True).stdout
+    try:
+        return subprocess.run(
+            argv, capture_output=True, text=True, check=True
+        ).stdout
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: the executable is not installed here. Report NOT_RUN
+        # rather than turning an environment gap into a failed register.
+        raise ToolAbsent(argv[0]) from exc
 
 
 def sha256(path: Path) -> str:
@@ -493,6 +524,772 @@ def _resolve_indirect_edges(instructions: list[dict], kernel_symbols: dict[str, 
     return resolutions
 
 
+RELOCATION_FULL = re.compile(
+    r"^\s*([0-9a-f]+)\s+[0-9a-f]+\s+(R_X86_64_[A-Z0-9_]+)\s+(.*)$")
+
+# `disp(base,index,scale)` / `disp(base)` / `(base)` / `(,index,scale)`.
+_MEMORY_SHAPE = re.compile(
+    r"^(?:(-?0x[0-9a-f]+))?\((%[a-z0-9]*)(?:,(%[a-z0-9]+),([0-9]+))?\)$")
+
+_DEST_LAST_GENERAL = (
+    "mov", "lea", "add", "sub", "and", "or", "xor", "adc", "sbb",
+    "shl", "shr", "sar", "sal", "rol", "ror", "rcl", "rcr",
+    "imul", "cmov", "set", "bts", "btr", "btc", "pop", "inc", "dec",
+    "neg", "not", "bswap",
+)
+_OPAQUE_GENERAL = (
+    "mul", "div", "idiv", "cpuid", "rdtsc", "syscall", "rep", "xchg",
+    "xadd", "cmpxchg", "stos", "lods", "scas", "cmps", "movs",
+)
+
+# Mechanism groups for the non-kernel inventory.  The subject (DSO) and the
+# module filter are parameters; this default reproduces the four groups the
+# libssl adjudication records as `BLOCKED_NO_FRC_COVERAGE`.
+NON_KERNEL_GROUPS: dict[str, tuple[str, ...]] = {
+    "TLS-HANDSHAKE": (
+        "openssl_rs::ssl::tls13_enc", "openssl_rs::provider::kdf",
+        "openssl_rs::provider::ecdh_exch", "openssl_rs::provider::exchange",
+        "openssl_rs::ec::",
+    ),
+    "TLS-RECORD": (
+        "openssl_rs::modes::", "openssl_rs::aes::",
+        "openssl_rs::provider::cipher", "openssl_rs::evp::e_aes",
+        "openssl_rs::digest::sha2", "openssl_rs::digest::sha1",
+        "openssl_rs::provider::digest", "openssl_rs::mac::hmac",
+        "openssl_rs::provider::mac",
+    ),
+    "CERT-CHAIN-VERIFY": (
+        "openssl_rs::x509::x509_vfy", "openssl_rs::x509::v3_",
+        "openssl_rs::x509::pcy_", "openssl_rs::x509::by_",
+        "openssl_rs::x509::x509_vpm", "openssl_rs::x509::x509_trust",
+        "openssl_rs::provider::rsa_sig", "openssl_rs::rsa::",
+        "openssl_rs::evp::signature", "openssl_rs::evp::pkey_ctx",
+        "openssl_rs::evp::pkey",
+    ),
+    "X509-PARSE": (
+        "openssl_rs::asn1::", "openssl_rs::x509::x_",
+        "openssl_rs::x509::t_", "openssl_rs::x509::x509_lu",
+        "openssl_rs::x509::dane", "openssl_rs::x509::x509_acert",
+    ),
+}
+
+
+def parse_relocations_full(readelf_text: str) -> dict[str, dict[int, object]]:
+    """Return ``{"relative": slot->addend, "imports": slot->symbol}``.
+
+    ``R_X86_64_RELATIVE`` rows name no symbol and carry an addend: the loader
+    writes that local address into the slot.  ``R_X86_64_GLOB_DAT``,
+    ``R_X86_64_JUMP_SLOT`` and ``R_X86_64_64`` rows name the imported/exported
+    symbol the loader writes.  Both are loader-relocation witnesses: the slot's
+    writer is the loader, not the running program.  This does not prove the
+    loaded target is memory-safe; it only proves no *application-controlled*
+    writer fills the slot.
+    """
+    relative: dict[int, int] = {}
+    imports: dict[int, str] = {}
+    for line in readelf_text.splitlines():
+        match = RELOCATION_FULL.match(line)
+        if match is None:
+            continue
+        slot = int(match.group(1), 16)
+        kind = match.group(2)
+        rest = match.group(3).split()
+        if not rest:
+            continue
+        if kind == "R_X86_64_RELATIVE":
+            if _is_hex(rest[0]):
+                relative[slot] = int(rest[0], 16)
+        elif kind in ("R_X86_64_GLOB_DAT", "R_X86_64_JUMP_SLOT",
+                      "R_X86_64_64"):
+            # readelf prints `<addend> <symbol> + <offset>` for these rows.
+            symbol = rest[1] if len(rest) >= 2 else rest[0]
+            imports[slot] = symbol.split("@")[0]
+    return {"relative": relative, "imports": imports}
+
+
+def _split_operands(text: str) -> list[str]:
+    """Split an AT&T operand list on top-level commas only."""
+    out: list[str] = []
+    depth = 0
+    current = ""
+    for char in text:
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        if char == "," and depth == 0:
+            out.append(current.strip())
+            current = ""
+        else:
+            current += char
+    if current.strip():
+        out.append(current.strip())
+    return out
+
+
+def _memory_shape(text: str) -> tuple[int, str, str | None, int] | None:
+    """``(disp, base, index, scale)`` of a memory operand, or ``None``."""
+    match = _MEMORY_SHAPE.match(text.strip())
+    if match is None:
+        return None
+    disp = int(match.group(1), 16) if match.group(1) else 0
+    base = match.group(2) or ""
+    index = match.group(3)
+    scale = int(match.group(4)) if match.group(4) else 0
+    return disp, base, index, scale
+
+
+def _base_witness(definition: dict | None) -> dict:
+    """What the reaching definition says about the base *struct type*.
+
+    A base register's displacement is not, by itself, a type: two distinct
+    structs can share a field offset (``ASN1_TEMPLATE.item`` and
+    ``ASN1_ITEM.funcs`` are both at ``0x20``).  A type is named only when the
+    reaching definition identifies the storage by a symbol the binary
+    actually carries:
+
+    * ``mutable-global`` — the base register was loaded from a named writable
+      global (its symbol *is* the witness);
+    * ``symbol-address`` — the base register was formed by ``lea`` of a named
+      static object (a method table / accessor table); the symbol is the
+      witness.
+
+    An incoming argument, a call result, or a field of either does not name
+    a type in the instruction stream, so it is ``unestablished``.  A field
+    load carries the witness of *its* base, so a chain that starts at a named
+    static stays established.
+    """
+    if definition is None:
+        return {"kind": "unestablished",
+                "reason": "base register has no reaching definition in the same "
+                          "basic block"}
+    kind = definition.get("class")
+    if kind == "mutable-global":
+        return {"kind": "named-global", "symbol": definition.get("symbol")}
+    if kind == "symbol-address":
+        return {"kind": "named-static", "symbol": definition.get("symbol")}
+    if kind == "field":
+        return definition.get("base_witness") or {
+            "kind": "unestablished",
+            "reason": "base is a field of a struct that is not established"}
+    return {"kind": "unestablished",
+            "reason": f"base witness class {kind} does not name a struct type"}
+
+
+def _apply_general(state: dict[str, dict], stack: dict[int, dict], insn: dict,
+                   relative: dict[int, int], imports: dict[int, str]) -> None:
+    """Update the general register/stack definition map for one instruction.
+
+    This is the same reaching-definition discipline as :func:`_apply_instruction`,
+    generalised from "the five kernel entry addresses" to any local target, any
+    loader-filled slot, any object field and any stack spill.  State is dropped at
+    a basic-block boundary and on an unmodelled write, so a resolution never
+    depends on a path that skipped the definition.  A definition that is not
+    modelled is an *absence*, never an invented target.
+    """
+    mnemonic = insn["mnemonic"]
+    semantic = insn["operand"].split("#")[0].strip()
+    if not semantic:
+        return
+    parts = _split_operands(semantic)
+    if mnemonic in ("lea", "mov", "movabs", "movslq", "movsxd", "movl",
+                    "movq", "movzbl", "movzwl", "movsbl"):
+        if len(parts) != 2:
+            state.clear()
+            return
+        source, destination = parts
+        destination_register = _register(destination)
+        if destination_register is None:
+            shape = _memory_shape(destination)
+            source_register = _register(source)
+            if (shape is not None and source_register is not None
+                    and shape[1] == "%rsp" and shape[2] is None
+                    and source_register in state):
+                spilled = dict(state[source_register])
+                spilled["copies"] = spilled.get("copies", []) + [insn["address"]]
+                stack[shape[0]] = spilled
+            return
+        definition = None
+        source_register = _register(source)
+        if mnemonic == "lea":
+            ref = SYMBOL_REF.search(insn["operand"])
+            if ref is not None and source.endswith("(%rip)"):
+                definition = {
+                    "class": "symbol-address",
+                    "target": int(ref.group(1), 16),
+                    "symbol": ref.group(2),
+                    "written_at": insn["address"],
+                    "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                    "copies": [],
+                }
+            else:
+                shape = _memory_shape(source)
+                if shape is not None and shape[2]:
+                    definition = {
+                        "class": "table-base",
+                        "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+        elif source_register is not None:
+            if source_register in state:
+                definition = dict(state[source_register])
+                definition["copies"] = (definition.get("copies", [])
+                                        + [insn["address"]])
+        elif source.startswith("$"):
+            definition = {
+                "class": "immediate", "target": source,
+                "written_at": insn["address"],
+                "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                "copies": [],
+            }
+        else:
+            slot = _rip_relative_slot(insn["operand"])
+            shape = _memory_shape(source)
+            reference = SYMBOL_REF.search(insn["operand"])
+            if slot is not None:
+                if slot in relative and relative[slot] != 0:
+                    definition = {
+                        "class": "relative-slot", "target": relative[slot],
+                        "slot": slot, "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+                elif slot in imports:
+                    definition = {
+                        "class": "import-slot", "target": imports[slot],
+                        "slot": slot, "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+                elif reference is not None:
+                    # A BSS/`.data` global (no loader relocation, or a null
+                    # RELATIVE): a *mutable* slot.  If its value is later
+                    # called, the target is written by whatever sets the
+                    # global, not by the loader.
+                    definition = {
+                        "class": "mutable-global", "symbol": reference.group(2),
+                        "slot": slot, "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+                elif slot in relative:
+                    definition = {
+                        "class": "relative-slot", "target": relative[slot],
+                        "slot": slot, "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+            elif shape is not None:
+                disp, base, index, _scale = shape
+                if base == "%rsp" and index is None:
+                    definition = dict(stack.get(disp, {"class": "stack-unknown",
+                                                      "slot": disp}))
+                    definition["written_at"] = insn["address"]
+                elif index is not None:
+                    definition = {
+                        "class": "table-offset", "table_base": None,
+                        "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+                else:
+                    definition = {
+                        "class": "field", "base": base, "disp": disp,
+                        "base_witness": _base_witness(state.get(_register(base))),
+                        "written_at": insn["address"],
+                        "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                        "copies": [],
+                    }
+        if definition is None:
+            state.pop(destination_register, None)
+        else:
+            state[destination_register] = definition
+        return
+    if mnemonic.startswith("cmov") and len(parts) == 2:
+        source, destination = parts
+        source_register = _register(source)
+        destination_register = _register(destination)
+        if destination_register is not None:
+            members = []
+            for candidate in (state.get(source_register) if source_register else None,
+                              state.get(destination_register)):
+                members.append(dict(candidate) if candidate is not None else None)
+            state[destination_register] = {
+                "class": "select", "members": members,
+                "written_at": insn["address"],
+                "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                "copies": [],
+            }
+        return
+    if mnemonic == "add" and len(parts) == 2:
+        source, destination = parts
+        source_register = _register(source)
+        destination_register = _register(destination)
+        source_definition = state.get(source_register) if source_register else None
+        destination_definition = (state.get(destination_register)
+                                  if destination_register else None)
+        if (destination_definition and destination_definition["class"] == "table-offset"
+                and source_definition and source_definition["class"] == "symbol-address"):
+            state[destination_register] = {
+                "class": "jump-table", "base": source_definition["target"],
+                "written_at": insn["address"],
+                "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                "copies": [],
+            }
+            return
+        if (source_definition and source_definition["class"] == "table-offset"
+                and destination_definition and destination_definition["class"] == "symbol-address"):
+            state[source_register] = {
+                "class": "jump-table", "base": destination_definition["target"],
+                "written_at": insn["address"],
+                "written_by": f"{mnemonic} {insn['operand'].strip()}",
+                "copies": [],
+            }
+            return
+        if destination_register:
+            state.pop(destination_register, None)
+        return
+    if any(mnemonic == name or mnemonic.startswith(name) for name in _DEST_LAST_GENERAL):
+        written = _register(semantic.rsplit(",", 1)[-1])
+        if written:
+            state.pop(written, None)
+        return
+    if any(mnemonic == name or mnemonic.startswith(name) for name in _OPAQUE_GENERAL):
+        state.clear()
+
+
+def _classify_general(operand: str, state: dict[str, dict],
+                      stack: dict[int, dict]) -> tuple[str, dict]:
+    """Classify one indirect transfer from its reaching definition."""
+    semantic = operand.split("#")[0].strip()
+    register = (_REGISTER_ALIASES.get(match.group(1), match.group(1))
+                if (match := INDIRECT.match(semantic)) else None)
+    if register is not None:
+        definition = state.get(register)
+        hops = 0
+        while (definition is not None and definition["class"] == "stack-unknown"
+               and hops < 4):
+            hops += 1
+            definition = stack.get(definition.get("slot"))
+        if definition is None:
+            return "unresolved", {"register": register,
+                                  "reason": "no reaching definition in the same basic block"}
+        kind = definition["class"]
+        if kind == "select":
+            members = definition["members"]
+            if any(member is None for member in members):
+                return "unresolved", {"register": register,
+                                      "reason": "conditional selection with an "
+                                                "untracked arm"}
+            classes = {member["class"] for member in members}
+            if "mutable-global" in classes:
+                chosen = next(member for member in members
+                              if member["class"] == "mutable-global")
+                return "interface-dispatch", {
+                    "global_symbol": chosen["symbol"], "slot": chosen["slot"],
+                    "selected": sorted(classes),
+                }
+            if "field" in classes:
+                return "field-dispatch", next(member for member in members
+                                              if member["class"] == "field")
+            if classes <= {"symbol-address", "jump-table"}:
+                return "compiler-materialised", {
+                    "class": "symbol-address", "target": members[0].get("target"),
+                    "selected": sorted(classes),
+                }
+            if classes <= {"relative-slot", "import-slot"}:
+                return "loader-relocation", next(
+                    member for member in members
+                    if member["class"] in ("relative-slot", "import-slot"))
+            return "unresolved", {"register": register,
+                                  "reason": f"conditional selection over {sorted(classes)}"}
+        if kind == "mutable-global":
+            return "interface-dispatch", {"global_symbol": definition["symbol"],
+                                          "slot": definition["slot"]}
+        if kind in ("symbol-address", "jump-table"):
+            return "compiler-materialised", definition
+        if kind in ("relative-slot", "import-slot"):
+            return "loader-relocation", definition
+        if kind == "field":
+            return "field-dispatch", definition
+        if kind == "table-offset":
+            return "unresolved", {"register": register,
+                                  "reason": "table offset without a materialised base"}
+        if kind == "stack-unknown":
+            return "unresolved", {"register": register,
+                                  "reason": "target reloaded from an untracked stack slot"}
+        return "unresolved", {"register": register,
+                              "reason": f"unmodelled definition class {kind}"}
+    slot = _rip_relative_slot(operand)
+    if slot is not None:
+        return "rip-slot", {"slot": slot}
+    body = semantic[1:] if semantic.startswith("*") else semantic
+    shape = _memory_shape(body)
+    if shape is not None:
+        disp, base, index, scale = shape
+        if index is not None:
+            return "indexed", {"base": base, "index": index, "scale": scale}
+        if base == "%rsp":
+            return "stack-mem", {"disp": disp}
+        return "field-dispatch", {
+            "base": base, "disp": disp,
+            "base_witness": _base_witness(state.get(_register(base))),
+        }
+    return "unresolved", {"reason": "unrecognised indirect operand"}
+
+
+def _module_of(name: str | None) -> str | None:
+    """The `openssl_rs::module::…` path of a demangled Rust symbol, or ``None``."""
+    if not name:
+        return None
+    match = re.match(r"^(?:<)?(openssl_rs::.+)", name)
+    return match.group(1) if match else None
+
+
+def derive_module_inventory(objdump_text: str, nm_defined_demangled: str,
+                            relocations: dict[str, dict[int, object]],
+                            groups: dict[str, tuple[str, ...]], *,
+                            dso_path: Path | None = None,
+                            expected_sha256: str | None = None,
+                            artifact_path: str | None = None,
+                            artifact_desc: str | None = None) -> dict:
+    """Enumerate indirect call/jmp sites inside a set of mechanism modules.
+
+    The subject (``dso_path`` / ``expected_sha256``), the mechanism groups and the
+    module filter (``groups``: group -> path prefixes) are parameters.  Each site
+    is classified by the *mechanism* that writes its target:
+
+    * ``compiler-materialised`` — the target is encoded by the call or produced
+      by a same-block ``lea`` of a local symbol, or is a computed jump table.  No
+      caller obligation: the program does not read an execution target from
+      mutable storage.
+    * ``loader-relocation`` — the target is read from a RIP-relative slot whose
+      only writer is an ``R_X86_64_RELATIVE`` / ``GLOB_DAT`` / ``JUMP_SLOT``
+      relocation the dynamic loader applies before RELRO.  No caller obligation:
+      no application write fills the slot.
+    * ``field-dispatch`` — the target is read from an object field (a base
+      register plus displacement).  Provenance is *not* established by the
+      instruction stream; this class is **not** excludable and names a per-site
+      witness obligation.
+    * ``unresolved`` — the reaching definition lies outside the same basic block,
+      crosses a call, is an incoming argument, or is otherwise unmodelled.  This
+      is the conservative limit of the basic-block-local method, not a safety
+      claim.
+
+    A function is attributed to the first group whose prefix matches its
+    demangled path.  Functions that demangle to a generic `core`/`std` item are
+    not attributed (they are not the module's own code).
+    """
+    subject = dso_path if dso_path is not None else DSO
+    artifact_path = artifact_path if artifact_path is not None else SHIPPED_ARTIFACT
+    artifact_desc = artifact_desc if artifact_desc is not None else SHIPPED_DESC
+    relative = relocations.get("relative", {})
+    imports = relocations.get("imports", {})
+
+    # address -> demangled name (text symbols only), from `nm -C --print-size`.
+    address_to_name: dict[int, str] = {}
+    for line in nm_defined_demangled.splitlines():
+        fields = line.split(None, 3)
+        if len(fields) < 4 or fields[2] not in ("t", "T", "w", "W"):
+            continue
+        try:
+            address_to_name[int(fields[0], 16)] = fields[3]
+        except ValueError:
+            continue
+
+    def group_of(name: str | None) -> str | None:
+        path = _module_of(name)
+        if path is None:
+            return None
+        for group, prefixes in groups.items():
+            if any(path.startswith(prefix) for prefix in prefixes):
+                return group
+        return None
+
+    # Parse instructions grouped by function header.
+    functions: list[tuple[int, str, int]] = []
+    instructions: list[dict] = []
+    current_header: str | None = None
+    for line in objdump_text.splitlines():
+        header = FN_HEADER.match(line)
+        if header:
+            address = int(header.group(1), 16)
+            current_header = address_to_name.get(address, header.group(2))
+            functions.append((address, current_header, len(instructions)))
+            continue
+        match = INSN.match(line)
+        if match is None:
+            continue
+        parts = match.group(2).split(None, 1)
+        instructions.append({
+            "address": int(match.group(1), 16),
+            "mnemonic": parts[0] if parts else "",
+            "operand": parts[1] if len(parts) > 1 else "",
+        })
+
+    sites: list[dict] = []
+    counts: dict[str, dict[str, int]] = {group: {} for group in groups}
+    for index, (header_address, name, start) in enumerate(functions):
+        end = (functions[index + 1][2] if index + 1 < len(functions)
+               else len(instructions))
+        group = group_of(name)
+        if group is None:
+            continue
+        block = instructions[start:end]
+        targets = _branch_targets(block)
+        written_anywhere = set()
+        for insn in block:
+            if insn["mnemonic"] in ("lea", "mov", "movabs", "movslq", "movsxd",
+                                     "movl", "movq", "add", "pop", "inc", "dec"):
+                operands = _split_operands(insn["operand"].split("#")[0])
+                if operands:
+                    written = _register(operands[-1])
+                    if written:
+                        written_anywhere.add(written)
+        state: dict[str, dict] = {}
+        stack: dict[int, dict] = {}
+        previous_transfer = False
+        for position, insn in enumerate(block):
+            if position == 0 or previous_transfer or insn["address"] in targets:
+                state = {}
+            if insn["mnemonic"] in ("call", "jmp") and insn["operand"].startswith("*"):
+                kind, detail = _classify_general(insn["operand"], state, stack)
+                target_symbol = None
+                target_address = None
+                target_import = None
+                global_symbol = None
+                slot = None
+                if kind == "rip-slot":
+                    slot = detail["slot"]
+                    if slot in relative:
+                        kind = "loader-relocation"
+                        target_address = relative[slot]
+                        target_symbol = address_to_name.get(target_address)
+                        rule = ("RIP-relative slot with a single R_X86_64_RELATIVE "
+                                "relocation to a local target; the dynamic loader "
+                                "writes the slot before RELRO")
+                        roll_up = "relative-slot"
+                    elif slot in imports:
+                        kind = "loader-relocation"
+                        target_import = imports[slot]
+                        rule = ("RIP-relative slot with an R_X86_64_GLOB_DAT/"
+                                "JUMP_SLOT relocation to an imported symbol; the "
+                                "dynamic loader writes the slot")
+                        roll_up = "import-slot"
+                    else:
+                        kind = "unresolved"
+                        detail = {"slot": slot,
+                                  "reason": "slot with no relocation entry"}
+                        rule = detail["reason"]
+                        roll_up = "slot-without-relocation"
+                elif kind == "compiler-materialised":
+                    target_address = detail.get("target")
+                    target_symbol = address_to_name.get(target_address) if target_address else None
+                    roll_up = detail.get("class", "symbol-address")
+                    if roll_up == "jump-table":
+                        rule = ("computed jump table: a sign-extended table load plus "
+                                "the table base computes the target; the table is "
+                                "read-only compiler data")
+                    else:
+                        rule = ("the register's only reaching definition in the same "
+                                "basic block is a RIP-relative `lea` of the target "
+                                "entry; no runtime writer and no application slot")
+                elif kind == "loader-relocation":
+                    roll_up = detail.get("class", "slot")
+                    if roll_up == "import-slot":
+                        target_import = detail.get("target")
+                        rule = ("the register's reaching definition loads a loader-filled "
+                                "GLOB_DAT/JUMP_SLOT to an imported symbol")
+                    else:
+                        target_address = detail.get("target")
+                        target_symbol = (address_to_name.get(target_address)
+                                         if target_address is not None else None)
+                        rule = ("the register's reaching definition loads a slot with a "
+                                "single R_X86_64_RELATIVE relocation; the dynamic loader "
+                                "writes it")
+                elif kind in ("field-dispatch", "interface-dispatch"):
+                    if kind == "field-dispatch":
+                        roll_up = "field"
+                        rule = ("the target is read from an object field (base register + "
+                                "displacement); the instruction stream does not establish "
+                                "who writes the field, so this is not excludable by class")
+                    else:
+                        roll_up = "mutable-global"
+                        rule = ("the target is read from a writable data/BSS global with "
+                                "no loader relocation; the instruction stream does not "
+                                "establish who writes the global, so this is not "
+                                "excludable by class")
+                        global_symbol = detail.get("global_symbol")
+                elif kind == "indexed":
+                    if insn["mnemonic"] == "jmp":
+                        kind = "compiler-materialised"
+                        roll_up = "jump-table-direct"
+                        rule = ("an indexed `jmp *TABLE(,%index,scale)` is a computed "
+                                "jump table over read-only compiler data")
+                    else:
+                        kind = "unresolved"
+                        roll_up = "indexed-call"
+                        rule = "indexed indirect call with an unmodelled table"
+                elif kind == "stack-mem":
+                    kind = "unresolved"
+                    roll_up = "stack"
+                    detail = {"reason": "stack-spilled target"}
+                    rule = detail["reason"]
+                elif kind == "unresolved":
+                    register = detail.get("register")
+                    if register is not None and register not in written_anywhere:
+                        roll_up = "incoming-argument"
+                        detail["reason"] = ("register is never written in this "
+                                            "function; it holds an incoming argument")
+                    else:
+                        roll_up = "cross-block"
+                        detail["reason"] = ("reaching definition lies outside the "
+                                            "same basic block")
+                    rule = detail["reason"]
+                else:  # pragma: no cover - defensive
+                    roll_up = "unmodelled"
+                    rule = "unmodelled indirect transfer"
+                final_class = ("interface-dispatch"
+                               if kind in ("field-dispatch", "interface-dispatch")
+                               else kind)
+                site = {
+                    "provenance": "object",
+                    "group": group,
+                    "call_site": f"0x{insn['address']:x}",
+                    "caller": name,
+                    "caller_module": _module_of(name),
+                    "instruction": f"{insn['mnemonic']} {insn['operand'].strip()}",
+                    "class": final_class,
+                    "dispatch": kind,
+                    "mechanism": roll_up,
+                    "target_symbol": target_symbol,
+                    "target_address": (f"0x{target_address:x}"
+                                       if target_address is not None else None),
+                    "target_import": target_import,
+                    "slot": f"0x{slot:x}" if slot is not None else None,
+                    "field": ({k: detail[k] for k in ("base", "disp") if k in detail}
+                              if kind == "field-dispatch" else None),
+                    "base_witness": (
+                        detail.get("base_witness")
+                        if kind == "field-dispatch"
+                        else {"kind": "named-global", "symbol": global_symbol}
+                        if kind == "interface-dispatch" and global_symbol
+                        else None),
+                    "global_symbol": global_symbol,
+                    "register": detail.get("register"),
+                    "detail": detail.get("reason"),
+                    "witness": {"class": roll_up, "rule": rule},
+                }
+                sites.append(site)
+                counts[group][final_class] = counts[group].get(final_class, 0) + 1
+            if insn["mnemonic"] == "call":
+                for caller_saved in CALLER_SAVED:
+                    state.pop(caller_saved, None)
+            if insn["mnemonic"] in ("jmp", "ret", "retq", "loop"):
+                state = {}
+                stack = {}
+                previous_transfer = True
+            else:
+                previous_transfer = _is_conditional_jump(insn["mnemonic"])
+            _apply_general(state, stack, insn, relative, imports)
+
+    sites.sort(key=lambda site: (site["group"], int(site["call_site"], 16)))
+    summary = {
+        group: {
+            "total": sum(counts[group].values()),
+            "by_class": dict(sorted(counts[group].items())),
+        }
+        for group in groups
+    }
+    return {
+        "schema": "openssl-rs.frc5.module-call-sites/v1",
+        "subject": {
+            "path": str(subject.relative_to(REPO_ROOT)),
+            "sha256": expected_sha256,
+            "artifact_path": artifact_path,
+            "artifact_desc": artifact_desc,
+        },
+        "groups": {name: list(prefixes) for name, prefixes in groups.items()},
+        "summary": summary,
+        "sites": sites,
+        "limits": [
+            "an indirect target resolved to a loader-filled slot is not a memory-safety "
+            "claim about the target; it establishes only that no application write fills "
+            "the slot",
+            "field-dispatch is not excludable by class: the field's writer is not "
+            "established by the instruction stream",
+            "unresolved means the reaching definition is outside the same basic block or "
+            "unmodelled; it is a limit of the method, not a safety result",
+            "only indirect `call`/`jmp` transfers are inventoried; direct calls are not "
+            "sites of this inventory",
+            "the module filter is a parameter; a function attributed to no group is not "
+            "inventoried, and the group membership uses the first matching prefix",
+        ],
+    }
+
+
+# A mutable-global dispatch whose symbol is one of these is the
+# CRYPTO_set_mem_functions allocator seam.  The symbol is the witness: the
+# reaching definition loaded the function pointer from that named global.
+ALLOCATOR_HOOK_SYMBOLS = ("MALLOC_FN", "REALLOC_FN", "FREE_FN")
+
+
+def interface_name(site: dict) -> dict | None:
+    """Name the interface behind an indirect dispatch site from its witness.
+
+    Returns ``None`` for a site that is not an interface dispatch.  A site is
+    named only from evidence the binary carries:
+
+    * ``mutable-global`` — the named global holding the function pointer; this
+      is how the allocator seam is identified (``runtime::mem::FREE_FN`` …).
+    * ``field-dispatch`` with a ``named-static`` base witness — the base
+      register is a ``lea`` of a named static object, so the static's symbol
+      names the storage the dispatch reads.
+
+    A field-dispatch whose base type is *not* established by such a witness
+    is ``UNIDENTIFIED``.  The caller module and the displacement are not type
+    witnesses: two structs may share any displacement, so neither is used to
+    invent a type name.
+    """
+    if site.get("class") != "interface-dispatch":
+        return None
+    if site.get("mechanism") == "mutable-global" or site.get("dispatch") == "interface-dispatch":
+        symbol = site.get("global_symbol") or ""
+        if any(hook in symbol for hook in ALLOCATOR_HOOK_SYMBOLS):
+            return {
+                "interface": "CRYPTO_set_mem_functions allocation hooks",
+                "application_fillable": True,
+                "filled_by": ("CRYPTO_set_mem_functions "
+                              f"(named global {symbol})"),
+                "base_type_witness": "named-global",
+            }
+        return {
+            "interface": f"mutable global function pointer ({symbol or 'unknown'})",
+            "application_fillable": True,
+            "filled_by": "a runtime writer of the writable global (not the loader)",
+            "base_type_witness": "named-global",
+        }
+    witness = site.get("base_witness") or {}
+    if witness.get("kind") == "named-static" and witness.get("symbol"):
+        return {
+            "interface": f"dispatch via named static {witness['symbol']}",
+            "application_fillable": True,
+            "filled_by": ("the named static object the base register is formed "
+                          "from; the symbol is the type witness"),
+            "base_type_witness": "named-static",
+        }
+    reason = witness.get("reason") or (
+        "base is an incoming argument, a call result, or a field of either")
+    return {
+        "interface": "UNIDENTIFIED",
+        "application_fillable": True,
+        "filled_by": ("no binary witness establishes the base struct type ("
+                      + reason + ")"),
+        "base_type_witness": witness.get("kind", "unestablished"),
+    }
+
+
 def _address_references(instructions: list[dict], by_address: dict[int, str]) -> dict:
     """Count every instruction that names a kernel entry address.
 
@@ -828,33 +1625,37 @@ def _block_end(before: list[int], after: list[int], open_line: int) -> int | Non
 # disposition
 # ---------------------------------------------------------------------------
 
-def _obligation(callee: str, inlined: bool) -> str:
+def _obligation(callee: str, inlined: bool, artifact_desc: str = SHIPPED_DESC) -> str:
     base = (f"FRC-1 mathematical correctness and FRC-2 memory correctness of "
             f"`{callee}` are not discharged; the caller's Pre(c) => P is not "
             f"established at this call site")
     if inlined:
-        base += (f"; `{callee}` is inlined in the shipped DSO (no symbol), so "
+        base += (f"; `{callee}` is inlined in the {artifact_desc} (no symbol), so "
                  f"FRC-4 source-to-binary correspondence is additionally unresolved")
     return base
 
 
-def _witness(callee: str) -> str:
+def _witness(callee: str, artifact_path: str = SHIPPED_ARTIFACT) -> str:
     return (f"test-only source: the enclosing item is `#[cfg(test)]` / `#[cfg(kani)]` "
             f"/ inside a `mod tests` block and is not compiled into "
-            f"`artifacts/phase2/install/lib/libcrypto.so.3`, so the site is outside "
+            f"`{artifact_path}`, so the site is outside "
             f"ReachableCallSites(`{callee}`) and cannot violate the precondition in "
             f"the shipped artefact")
 
 
-def _assign(site: dict) -> dict:
+def _assign(site: dict, artifact_path: str = SHIPPED_ARTIFACT,
+            artifact_desc: str = SHIPPED_DESC) -> dict:
     callee = site["callee"]
     inlined = callee in INLINED_HELPERS
     if site["provenance"] == "object":
-        return {"disposition": "BLOCKED", "obligation": _obligation(callee, inlined),
+        return {"disposition": "BLOCKED",
+                "obligation": _obligation(callee, inlined, artifact_desc),
                 "witness": site.get("witness")}
     if site["test_only"]:
-        return {"disposition": "EXCLUDED", "obligation": None, "witness": _witness(callee)}
-    return {"disposition": "BLOCKED", "obligation": _obligation(callee, inlined),
+        return {"disposition": "EXCLUDED", "obligation": None,
+                "witness": _witness(callee, artifact_path)}
+    return {"disposition": "BLOCKED",
+            "obligation": _obligation(callee, inlined, artifact_desc),
             "witness": None}
 
 
@@ -865,7 +1666,18 @@ def _assign(site: dict) -> dict:
 def derive_inventory(objdump_text: str, nm_text: str,
                      source_files: dict[str, list[str]],
                      dso_sha256: str, dso_build_id: str | None,
-                     relocations: dict[int, int] | None = None) -> dict:
+                     relocations: dict[int, int] | None = None, *,
+                     dso_path: Path | None = None,
+                     expected_sha256: str | None = None,
+                     artifact_path: str | None = None,
+                     artifact_desc: str | None = None) -> dict:
+    # The subject is a parameter: ``dso_path``/``expected_sha256`` bind the
+    # structured identity, and ``artifact_path``/``artifact_desc`` are the prose
+    # that names the DSO in EXCLUDED/BLOCKED records.  Defaults reproduce the
+    # shipped libcrypto DSO, so the historical gate is byte-for-byte unchanged.
+    subject = dso_path if dso_path is not None else DSO
+    artifact_path = artifact_path if artifact_path is not None else SHIPPED_ARTIFACT
+    artifact_desc = artifact_desc if artifact_desc is not None else SHIPPED_DESC
     kernels = parse_nm(nm_text, KERNELS)
     address_to_name = {int(k["address"], 16): k["name"]
                        for k in kernels.values() if k["address"]}
@@ -897,7 +1709,7 @@ def derive_inventory(objdump_text: str, nm_text: str,
     sites: list[dict] = []
     for site in object_sites + source_sites:
         record = dict(site)
-        record.update(_assign(site))
+        record.update(_assign(site, artifact_path, artifact_desc))
         sites.append(record)
 
     # Deterministic ordering: object sites by address, source sites by file:line.
@@ -935,11 +1747,12 @@ def derive_inventory(objdump_text: str, nm_text: str,
             "BLOCKED (named obligation). FRC-1 / FRC-2 are PARTIAL, so no site is "
             "DISCHARGED; a BLOCKED site is not a discharged precondition."),
         "dso": {
-            "path": str(DSO.relative_to(REPO_ROOT)),
+            "path": str(subject.relative_to(REPO_ROOT)),
             "sha256": dso_sha256,
             "build_id": dso_build_id,
         },
-        "expected_sha256": EXPECTED_SHA256,
+        "expected_sha256": (expected_sha256 if expected_sha256 is not None
+                            else EXPECTED_SHA256),
         "kernels": kernels,
         "inlined_helpers": list(INLINED_HELPERS),
         "sites": sites,
@@ -1183,6 +1996,10 @@ def main(argv: list[str]) -> int:
                       f"{site['disposition']}")
             return 0
         refusals = _check(root)
+    except ToolAbsent as absent:
+        print(f"NOT_RUN  frc-callsites: external tool {absent.tool!r} is "
+              "absent; the call-site register cannot be derived")
+        return EXIT_NOT_RUN
     except Refusal as refusal:
         print(f"[{refusal.code}] {refusal.detail}")
         return 1

@@ -48,10 +48,10 @@
 use core::ffi::{c_int, c_void, CStr};
 use core::ptr::NonNull;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::bio::ERR_R_CRYPTO_LIB;
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::obj::{Asn1Object, NID_any_policy, OBJ_cmp, OBJ_obj2nid};
 use crate::runtime::stack::{
     OPENSSL_sk_find, OPENSSL_sk_new, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop,

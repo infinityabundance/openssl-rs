@@ -1,0 +1,18 @@
+     12 openssl_rs::bn::barrett::fixed_mul
+      7 openssl_rs::bn::limbs::normalise
+      3 openssl_rs::bn::bignum::copy_magnitude_fixed_width
+      2 openssl_rs::bn::limbs::cmp
+      2 openssl_rs::bn::limbs::bit_len
+      2 openssl_rs::bn::limbs::add_fallible
+      2 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>
+      1 openssl_rs::dsa::ossl::dsa_sign_setup
+      1 openssl_rs::bn::limbs::mod_inverse_consttime
+      1 openssl_rs::bn::bignum::zero_extend_storage
+      1 openssl_rs::bn::bignum::padded_bytes
+      1 openssl_rs::bn::arith::BN_ucmp::{closure#0}
+      1 <usize>::div_ceil
+      1 <usize as core::slice::index::SliceIndex<[u64]>>::get
+      1 <openssl_rs::bn::bignum::FixedWidth>::from_stored
+      1 <i32 as core::convert::TryFrom<usize>>::try_from
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::rposition::<openssl_rs::bn::limbs::bit_len::{closure#0}>
+      1 <alloc::vec::Vec<_, _>>::set_len::precondition_check

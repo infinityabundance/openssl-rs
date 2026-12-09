@@ -66,11 +66,11 @@ use crate::asn1::string::{
 };
 use crate::bn::arith::{BN_add_word, BN_div_word, BN_mul_word};
 use crate::bn::bignum::{BN_free, BN_new, BN_num_bits, BN_set_word, BigNum};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::ffi::guard_ffi;
 use crate::runtime::err::err_reasons;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_dynamic};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     object_create, object_free, object_new, Asn1Object, OBJ_nid2obj, OBJ_obj2nid,

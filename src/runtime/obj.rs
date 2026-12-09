@@ -112,6 +112,10 @@ mod obj_table;
 // able to say `crate::runtime::obj::NID_undef` rather than copy the number. It was a private
 // import until 7.3a's `EVP_MD` needed `NID_undef` for the fetch's legacy-NID sentinel.
 pub(crate) use obj_table::*;
+// The `NID_*` constants themselves are generated into `src/nid_leaf.rs` (no static
+// tables); re-export them here so every existing `crate::runtime::obj::NID_*` path still
+// resolves. A consumer that names only a NID can use `crate::nid_leaf::NID_*` directly.
+pub(crate) use crate::nid_leaf::*;
 
 /// `ASN1_OBJECT_FLAG_DYNAMIC` — the object itself is heap-allocated.
 pub(crate) const ASN1_OBJECT_FLAG_DYNAMIC: c_int = 0x01;
@@ -151,21 +155,10 @@ extern "C" {
 /// The raw pointers are written only before the object becomes reachable (at
 /// construction, or table-generation time) and are never mutated afterwards,
 /// which is what makes the `Send`/`Sync` assertions below sound.
-#[repr(C)]
-pub struct Asn1Object {
-    /// Short name, or NULL.
-    pub(crate) sn: *const c_char,
-    /// Long name, or NULL.
-    pub(crate) ln: *const c_char,
-    /// Numeric id; `NID_undef` (0) means "unnamed".
-    pub(crate) nid: c_int,
-    /// Number of DER *content* octets in `data`.
-    pub(crate) length: c_int,
-    /// DER content octets, or NULL when there are none.
-    pub(crate) data: *const u8,
-    /// `ASN1_OBJECT_FLAG_*` bits.
-    pub(crate) flags: c_int,
-}
+/// The C `ASN1_OBJECT` structure, now defined in the dependency-free
+/// `crate::x509_leaf` so an artifact can name it without the `runtime::obj`
+/// tree. The field order, names and types are ABI and are unchanged.
+pub use crate::x509_leaf::Asn1Object;
 
 // SAFETY: every field is immutable once the object is published: static table
 // entries are const data, and dynamically created objects are built under the
@@ -1224,13 +1217,37 @@ unsafe fn obj2txt_numeric(
 // Exported surface
 // ---------------------------------------------------------------------------
 
+// Sibling bridges. In the Phase-2 pair each DSO carries its own `OBJ_DB`, so libssl's local
+// `OBJ_txt2nid` cannot see an OID libcrypto's `OBJ_create` registered. When `dso_shared` admits
+// the sibling (shared allocator, genuine provenance, not this DSO's own definition), these
+// entries call libcrypto's exported copy and both DSOs observe one registry; otherwise they run
+// the local body below unchanged. Signatures are the authority's.
+type ObjCreateFn = unsafe extern "C" fn(*const c_char, *const c_char, *const c_char) -> c_int;
+type ObjNid2ObjFn = extern "C" fn(c_int) -> *mut Asn1Object;
+type ObjNid2NameFn = extern "C" fn(c_int) -> *const c_char;
+type ObjName2NidFn = unsafe extern "C" fn(*const c_char) -> c_int;
+type ObjObj2NidFn = unsafe extern "C" fn(*const Asn1Object) -> c_int;
+type ObjTxt2ObjFn = unsafe extern "C" fn(*const c_char, c_int) -> *mut Asn1Object;
+type ObjNewNidFn = extern "C" fn(c_int) -> c_int;
+type ObjAddObjectFn = unsafe extern "C" fn(*const Asn1Object) -> c_int;
+
 /// `int OBJ_new_nid(int num)`
 ///
 /// Returns the old counter value and advances it by `num` (`fetch_add`
 /// semantics, measured against the authority: first call returns `NUM_NID`).
 #[no_mangle]
 pub extern "C" fn OBJ_new_nid(num: c_int) -> c_int {
-    guard_ffi(NID_undef, || NEXT_NID.fetch_add(num, Ordering::SeqCst))
+    guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_new_nid(OBJ_new_nid as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_new_nid`, recovered from its `dlsym` answer of
+            // this prototype; `num` is forwarded unchanged under the same contract.
+            let f: ObjNewNidFn = unsafe { core::mem::transmute(p) };
+            return f(num);
+        }
+        NEXT_NID.fetch_add(num, Ordering::SeqCst)
+    })
 }
 
 /// `ASN1_OBJECT *OBJ_nid2obj(int n)`
@@ -1247,6 +1264,14 @@ pub extern "C" fn OBJ_new_nid(num: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn OBJ_nid2obj(n: c_int) -> *mut Asn1Object {
     guard_ffi(core::ptr::null_mut(), || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_nid2obj(OBJ_nid2obj as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_nid2obj`, recovered from its `dlsym` answer of
+            // this prototype; `n` is forwarded unchanged under the same contract.
+            let f: ObjNid2ObjFn = unsafe { core::mem::transmute(p) };
+            return f(n);
+        }
         if n == NID_undef
             || (n > 0 && (n as usize) < NUM_NID && NID_OBJS[n as usize].nid != NID_undef)
         {
@@ -1269,6 +1294,13 @@ pub extern "C" fn OBJ_nid2obj(n: c_int) -> *mut Asn1Object {
 #[no_mangle]
 pub extern "C" fn OBJ_nid2sn(n: c_int) -> *const c_char {
     guard_ffi(core::ptr::null(), || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_nid2sn(OBJ_nid2sn as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_nid2sn`; `n` is forwarded unchanged.
+            let f: ObjNid2NameFn = unsafe { core::mem::transmute(p) };
+            return f(n);
+        }
         let ob = OBJ_nid2obj(n);
         if ob.is_null() {
             core::ptr::null()
@@ -1283,6 +1315,13 @@ pub extern "C" fn OBJ_nid2sn(n: c_int) -> *const c_char {
 #[no_mangle]
 pub extern "C" fn OBJ_nid2ln(n: c_int) -> *const c_char {
     guard_ffi(core::ptr::null(), || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_nid2ln(OBJ_nid2ln as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_nid2ln`; `n` is forwarded unchanged.
+            let f: ObjNid2NameFn = unsafe { core::mem::transmute(p) };
+            return f(n);
+        }
         let ob = OBJ_nid2obj(n);
         if ob.is_null() {
             core::ptr::null()
@@ -1301,6 +1340,15 @@ pub extern "C" fn OBJ_nid2ln(n: c_int) -> *const c_char {
 #[no_mangle]
 pub unsafe extern "C" fn OBJ_sn2nid(s: *const c_char) -> c_int {
     guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_sn2nid(OBJ_sn2nid as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_sn2nid`; `s` is forwarded under the caller's
+            // contract (NULL or NUL-terminated).
+            let f: ObjName2NidFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded per the caller's contract.
+            return unsafe { f(s) };
+        }
         if s.is_null() {
             return NID_undef;
         }
@@ -1322,6 +1370,15 @@ pub unsafe extern "C" fn OBJ_sn2nid(s: *const c_char) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn OBJ_ln2nid(s: *const c_char) -> c_int {
     guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_ln2nid(OBJ_ln2nid as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_ln2nid`; `s` is forwarded under the caller's
+            // contract (NULL or NUL-terminated).
+            let f: ObjName2NidFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded per the caller's contract.
+            return unsafe { f(s) };
+        }
         if s.is_null() {
             return NID_undef;
         }
@@ -1345,6 +1402,15 @@ pub unsafe extern "C" fn OBJ_ln2nid(s: *const c_char) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn OBJ_obj2nid(a: *const Asn1Object) -> c_int {
     guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_obj2nid(OBJ_obj2nid as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_obj2nid`; `a` is forwarded under the caller's
+            // contract (NULL or a valid object pointer).
+            let f: ObjObj2NidFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded per the caller's contract.
+            return unsafe { f(a) };
+        }
         if a.is_null() {
             return NID_undef;
         }
@@ -1379,6 +1445,15 @@ pub unsafe extern "C" fn OBJ_obj2nid(a: *const Asn1Object) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn OBJ_txt2obj(s: *const c_char, no_name: c_int) -> *mut Asn1Object {
     guard_ffi(core::ptr::null_mut(), || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_txt2obj(OBJ_txt2obj as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_txt2obj`; `s`/`no_name` are forwarded under the
+            // caller's contract.
+            let f: ObjTxt2ObjFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded per the caller's contract.
+            return unsafe { f(s, no_name) };
+        }
         if s.is_null() {
             return core::ptr::null_mut();
         }
@@ -1436,6 +1511,15 @@ pub unsafe extern "C" fn OBJ_txt2obj(s: *const c_char, no_name: c_int) -> *mut A
 #[no_mangle]
 pub unsafe extern "C" fn OBJ_txt2nid(s: *const c_char) -> c_int {
     guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_txt2nid(OBJ_txt2nid as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_txt2nid`; `s` is forwarded under the caller's
+            // contract (NULL or NUL-terminated).
+            let f: ObjName2NidFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded per the caller's contract.
+            return unsafe { f(s) };
+        }
         if s.is_null() {
             return NID_undef;
         }
@@ -1594,6 +1678,16 @@ pub unsafe extern "C" fn OBJ_create(
     ln: *const c_char,
 ) -> c_int {
     guard_ffi(NID_undef, || {
+        let p =
+            crate::runtime::dso_shared::shared_obj_create(OBJ_create as *const () as *mut c_void);
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_create`; the arguments are forwarded under the
+            // caller's contract. Routing creation wholesale keeps one registry and one NID
+            // counter, so no object is registered twice.
+            let f: ObjCreateFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded per the caller's contract.
+            return unsafe { f(oid, sn, ln) };
+        }
         if oid.is_null() && sn.is_null() && ln.is_null() {
             // SAFETY: the site is a compile-time constant.
             unsafe {
@@ -1665,6 +1759,18 @@ pub unsafe extern "C" fn OBJ_add_object(obj: *const Asn1Object) -> c_int {
     guard_ffi(NID_undef, || {
         if obj.is_null() {
             return NID_undef;
+        }
+        let p = crate::runtime::dso_shared::shared_obj_add_object(
+            OBJ_add_object as *const () as *mut c_void,
+        );
+        if !p.is_null() {
+            // SAFETY: the sibling's own `OBJ_add_object`; `obj` is forwarded under the
+            // caller's contract. Registration follows the same shared registry that
+            // `OBJ_new_nid` allocates from, so a caller that allocates a NID here and then
+            // registers it does not land in the other DSO's local table.
+            let f: ObjAddObjectFn = unsafe { core::mem::transmute(p) };
+            // SAFETY: forwarded to the sibling's own definition under the caller's contract.
+            return unsafe { f(obj) };
         }
         // SAFETY: `obj` is a valid object pointer.
         let o = unsafe { &*obj };

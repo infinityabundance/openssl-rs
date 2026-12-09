@@ -129,6 +129,7 @@ use core::sync::atomic::{AtomicI32, Ordering};
 
 use crate::asn1::layout::Asn1String;
 use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::evp::algorithm::{ossl_algorithm_get1_first_name, OSSL_OP_DIGEST};
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, GenericDoAllFn, MethodFromAlgorithmFn,
@@ -170,7 +171,6 @@ use crate::runtime::err::{
     err_sites, raise_site, ERR_clear_last_mark, ERR_count_to_mark, ERR_pop_to_mark, ERR_set_mark,
 };
 use crate::runtime::init::{OPENSSL_init_crypto, OPENSSL_INIT_ADD_ALL_DIGESTS};
-use crate::runtime::mem::{cleanse, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::obj::{
@@ -281,154 +281,97 @@ pub(crate) const OSSL_FUNC_DIGEST_SQUEEZE: c_int = 14;
 /// `OSSL_FUNC_DIGEST_COPYCTX`.
 pub(crate) const OSSL_FUNC_DIGEST_COPYCTX: c_int = 15;
 
-/// `OSSL_FUNC_digest_newctx_fn` — `void *(*)(void *provctx)`.
-pub(crate) type DigestNewCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_digest_init_fn` — `int (*)(void *dctx, const OsslParam params[])`.
-pub(crate) type DigestInitFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_update_fn` — `int (*)(void *dctx, const unsigned char *in, size_t inl)`.
-pub(crate) type DigestUpdateFn =
-    unsafe extern "C" fn(*mut c_void, *const core::ffi::c_uchar, usize) -> c_int;
-/// `OSSL_FUNC_digest_final_fn` — `int (*)(void *dctx, unsigned char *out, size_t *outl,
-/// size_t outsz)`.
-pub(crate) type DigestFinalFn =
-    unsafe extern "C" fn(*mut c_void, *mut core::ffi::c_uchar, *mut usize, usize) -> c_int;
-/// `OSSL_FUNC_digest_squeeze_fn` — the same signature as `_final`.
-pub(crate) type DigestSqueezeFn =
-    unsafe extern "C" fn(*mut c_void, *mut core::ffi::c_uchar, *mut usize, usize) -> c_int;
-/// `OSSL_FUNC_digest_digest_fn` — the one-shot form: `int (*)(void *provctx,
-/// const unsigned char *in, size_t inl, unsigned char *out, size_t *outl, size_t outsz)`.
-pub(crate) type DigestDigestFn = unsafe extern "C" fn(
-    *mut c_void,
-    *const core::ffi::c_uchar,
-    usize,
-    *mut core::ffi::c_uchar,
-    *mut usize,
-    usize,
-) -> c_int;
-/// `OSSL_FUNC_digest_freectx_fn` — `void (*)(void *dctx)`.
-pub(crate) type DigestFreeCtxFn = unsafe extern "C" fn(*mut c_void);
-/// `OSSL_FUNC_digest_dupctx_fn` — `void *(*)(void *dctx)`.
-pub(crate) type DigestDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_digest_copyctx_fn` — `void (*)(void *outctx, void *inctx)`.
-pub(crate) type DigestCopyCtxFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
-/// `OSSL_FUNC_digest_get_params_fn` — `int (*)(OsslParam params[])`.
-pub(crate) type DigestGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_set_ctx_params_fn` — `int (*)(void *vctx, const OsslParam params[])`.
-pub(crate) type DigestSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_get_ctx_params_fn` — `int (*)(void *vctx, OsslParam params[])`.
-pub(crate) type DigestGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_digest_gettable_params_fn` — `const OsslParam *(*)(void *provctx)`.
-pub(crate) type DigestGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_digest_settable_ctx_params_fn` — `const OsslParam *(*)(void *dctx,
-/// void *provctx)`.
-pub(crate) type DigestSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_digest_gettable_ctx_params_fn` — the same signature.
-pub(crate) type DigestGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
+// The provider callback types all name only `core` or leaf types, so they live in `evp_leaf`
+// beside the structs whose fields they type; this module re-exports them.
+pub(crate) use crate::evp_leaf::{
+    DigestCopyCtxFn, DigestDigestFn, DigestDupCtxFn, DigestFinalFn, DigestFreeCtxFn,
+    DigestGetCtxParamsFn, DigestGetParamsFn, DigestGettableCtxParamsFn, DigestGettableParamsFn,
+    DigestInitFn, DigestNewCtxFn, DigestSetCtxParamsFn, DigestSettableCtxParamsFn, DigestSqueezeFn,
+    DigestUpdateFn,
+};
 
-/// The legacy digest function pointers, typed with the **transcribed** context.
-///
-/// Until 7.3d-ii these took a `*mut c_void`, because `struct evp_md_ctx_st` did not exist. It does
-/// now — it is below, with the rest of the context half — so the authority's `EVP_MD_CTX *` is
-/// spelled `*mut EvpMdCtx` and `m_null.c`'s three callbacks are typed the way the authority
-/// declares them. The change is a *typing* correction and not a behavioural one: `ABI-PROTOTYPE`
-/// canonicalises both spellings to `ptr(opaque)`, the ABI does not distinguish them, and no field's
-/// use changed.
-///
-/// [`MdLegacyUpdateFn`] is also `EVP_MD_CTX`'s own `update` member. `evp_local.h` says the
-/// context's update function is "usually copied from `EVP_MD`", so one type serves both fields.
-pub(crate) type MdLegacyInitFn = unsafe extern "C" fn(*mut EvpMdCtx) -> c_int;
-pub(crate) type MdLegacyUpdateFn =
-    unsafe extern "C" fn(*mut EvpMdCtx, *const c_void, usize) -> c_int;
-pub(crate) type MdLegacyFinalFn = unsafe extern "C" fn(*mut EvpMdCtx, *mut c_uchar) -> c_int;
-pub(crate) type MdLegacyCopyFn = unsafe extern "C" fn(*mut EvpMdCtx, *const EvpMdCtx) -> c_int;
-pub(crate) type MdLegacyCleanupFn = unsafe extern "C" fn(*mut EvpMdCtx) -> c_int;
-pub(crate) type MdLegacyCtrlFn =
-    unsafe extern "C" fn(*mut EvpMdCtx, c_int, c_int, *mut c_void) -> c_int;
+/// The legacy digest function pointers. They name only `EvpMdCtx`, so they live in `evp_leaf`
+/// beside the two handle structs; `MdLegacyUpdateFn` also types `EVP_MD_CTX`'s own member.
+pub(crate) use crate::evp_leaf::{
+    MdLegacyCleanupFn, MdLegacyCopyFn, MdLegacyCtrlFn, MdLegacyFinalFn, MdLegacyInitFn,
+    MdLegacyUpdateFn,
+};
 
-/// `struct evp_md_st` — `EVP_MD`, from `include/crypto/evp.h`.
+// The handle struct lives in the dependency-free `evp_leaf` module so consumers and other
+// `evp` modules can name it without importing this implementation module.
+pub use crate::evp_leaf::EvpMd;
+
+/// Typed accessors for the field `EvpMd` stores as `void *`: `prov`.
 ///
-/// The field order is the authority's, and two runs of it are commented as the authority comments
-/// them because the boundary is real: everything above `name_id` is the legacy method object and
-/// everything below is the provider-side one. `origin` says which is live.
-///
-/// Every function-pointer field is an `Option` because the authority tests each one for NULL —
-/// `evp_do_md_getparams` refuses an object whose `get_params` is missing, and the dispatch walk
-/// fills each field only if it is still NULL, which is how the *first* entry for an id wins.
-/// **`pub` for the reason every internal type in an exported signature is**: `EVP_MD_fetch` and
-/// its six siblings are exported, Rust requires the type of an exported item's parameter to be at
-/// least as visible, and the authority keeps `evp_md_st` in `include/crypto/evp.h`, which is not
-/// installed. Every field is `pub(crate)`, so nothing outside this crate can name or reach one.
-#[repr(C)]
-pub struct EvpMd {
-    /// `int type` — the legacy NID, or `NID_undef` for a provider method whose names match no
-    /// legacy entry.
-    pub(crate) type_: c_int,
-    /// `int pkey_type` — the pkey NID a legacy digest is also registered under.
-    pub(crate) pkey_type: c_int,
-    /// `int md_size` — filled by `evp_md_cache_constants` from the provider.
-    pub(crate) md_size: c_int,
-    /// `unsigned long flags` — `EVP_MD_FLAG_*`.
-    pub(crate) flags: core::ffi::c_ulong,
-    /// `int origin` — `EVP_ORIG_DYNAMIC` or `EVP_ORIG_METH`.
-    pub(crate) origin: c_int,
-    /// `int (*init)(EVP_MD_CTX *)`.
-    pub(crate) init: Option<MdLegacyInitFn>,
-    /// `int (*update)(EVP_MD_CTX *, const void *, size_t)`.
-    pub(crate) update: Option<MdLegacyUpdateFn>,
-    /// `int (*final)(EVP_MD_CTX *, unsigned char *)`.
-    pub(crate) final_: Option<MdLegacyFinalFn>,
-    /// `int (*copy)(EVP_MD_CTX *, const EVP_MD_CTX *)`.
-    pub(crate) copy: Option<MdLegacyCopyFn>,
-    /// `int (*cleanup)(EVP_MD_CTX *)`.
-    pub(crate) cleanup: Option<MdLegacyCleanupFn>,
-    /// `int block_size` — filled by `evp_md_cache_constants` from the provider.
-    pub(crate) block_size: c_int,
-    /// `int ctx_size` — how big `ctx->md_data` must be; the legacy half's business.
-    pub(crate) ctx_size: c_int,
-    /// `int (*md_ctrl)(EVP_MD_CTX *, int, int, void *)`.
-    pub(crate) md_ctrl: Option<MdLegacyCtrlFn>,
-    /// `int name_id` — the namemap identity the method was fetched under.
-    pub(crate) name_id: c_int,
-    /// `char *type_name` — the first alias, owned.
-    pub(crate) type_name: *mut c_char,
-    /// `const char *description` — the provider's own string, **not** owned.
-    pub(crate) description: *const c_char,
-    /// `OSSL_PROVIDER *prov` — the provider that published it, holding a reference.
-    pub(crate) prov: *mut OsslProvider,
-    /// `CRYPTO_REF_COUNT refcnt`.
-    pub(crate) refcnt: AtomicI32,
-    /// `OSSL_FUNC_digest_newctx_fn *newctx`.
-    pub(crate) newctx: Option<DigestNewCtxFn>,
-    /// `OSSL_FUNC_digest_init_fn *dinit`.
-    pub(crate) dinit: Option<DigestInitFn>,
-    /// `OSSL_FUNC_digest_update_fn *dupdate`.
-    pub(crate) dupdate: Option<DigestUpdateFn>,
-    /// `OSSL_FUNC_digest_final_fn *dfinal`.
-    pub(crate) dfinal: Option<DigestFinalFn>,
-    /// `OSSL_FUNC_digest_squeeze_fn *dsqueeze`.
-    pub(crate) dsqueeze: Option<DigestSqueezeFn>,
-    /// `OSSL_FUNC_digest_digest_fn *digest`.
-    pub(crate) digest: Option<DigestDigestFn>,
-    /// `OSSL_FUNC_digest_freectx_fn *freectx`.
-    pub(crate) freectx: Option<DigestFreeCtxFn>,
-    /// `OSSL_FUNC_digest_copyctx_fn *copyctx`.
-    pub(crate) copyctx: Option<DigestCopyCtxFn>,
-    /// `OSSL_FUNC_digest_dupctx_fn *dupctx`.
-    pub(crate) dupctx: Option<DigestDupCtxFn>,
-    /// `OSSL_FUNC_digest_get_params_fn *get_params`.
-    pub(crate) get_params: Option<DigestGetParamsFn>,
-    /// `OSSL_FUNC_digest_set_ctx_params_fn *set_ctx_params`.
-    pub(crate) set_ctx_params: Option<DigestSetCtxParamsFn>,
-    /// `OSSL_FUNC_digest_get_ctx_params_fn *get_ctx_params`.
-    pub(crate) get_ctx_params: Option<DigestGetCtxParamsFn>,
-    /// `OSSL_FUNC_digest_gettable_params_fn *gettable_params`.
-    pub(crate) gettable_params: Option<DigestGettableParamsFn>,
-    /// `OSSL_FUNC_digest_settable_ctx_params_fn *settable_ctx_params`.
-    pub(crate) settable_ctx_params: Option<DigestSettableCtxParamsFn>,
-    /// `OSSL_FUNC_digest_gettable_ctx_params_fn *gettable_ctx_params`.
-    pub(crate) gettable_ctx_params: Option<DigestGettableCtxParamsFn>,
+/// The provider callbacks keep their typed `Option<...>` fields in `evp_leaf`.
+impl EvpMd {
+    /// # Contract
+    /// `prov` is NULL or a live `OsslProvider` whose reference `evp_md_from_algorithm` took; it is
+    /// released by the `CtxDestroy` impl.
+    pub(crate) fn provider(&self) -> *mut OsslProvider {
+        self.prov.cast::<OsslProvider>()
+    }
+
+    /// # Contract
+    /// `provider` is NULL or a live referenced provider; the caller transfers that reference.
+    pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
+        self.prov = provider.cast::<c_void>();
+    }
+
+    /// A legacy method table entry: the ten fields an authority static table sets.
+    ///
+    /// Every provider-side slot is NULL and no provider is attached. `origin` is
+    /// `EVP_ORIG_GLOBAL`, the reference count 0, `ctx_size` 0 and the name/description NULL, as
+    /// every `EVP_MD` the authority defines in a static table has them; the table owns the object.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) const fn legacy(
+        type_: c_int,
+        pkey_type: c_int,
+        md_size: c_int,
+        flags: c_ulong,
+        init: Option<MdLegacyInitFn>,
+        update: Option<MdLegacyUpdateFn>,
+        final_: Option<MdLegacyFinalFn>,
+        block_size: c_int,
+        ctx_size: c_int,
+        md_ctrl: Option<MdLegacyCtrlFn>,
+    ) -> Self {
+        Self {
+            type_,
+            pkey_type,
+            md_size,
+            flags,
+            origin: EVP_ORIG_GLOBAL,
+            init,
+            update,
+            final_,
+            copy: None,
+            cleanup: None,
+            block_size,
+            ctx_size,
+            md_ctrl,
+            name_id: 0,
+            type_name: ptr::null_mut(),
+            description: ptr::null(),
+            prov: ptr::null_mut(),
+            refcnt: AtomicI32::new(0),
+            newctx: None,
+            dinit: None,
+            dupdate: None,
+            dfinal: None,
+            dsqueeze: None,
+            digest: None,
+            freectx: None,
+            copyctx: None,
+            dupctx: None,
+            get_params: None,
+            set_ctx_params: None,
+            get_ctx_params: None,
+            gettable_params: None,
+            settable_ctx_params: None,
+            gettable_ctx_params: None,
+        }
+    }
 }
 
 // SAFETY: a `static` `EVP_MD` is fully initialised at compile time and is never mutated — every
@@ -522,7 +465,7 @@ pub(crate) unsafe fn evp_do_md_getparams(md: *const EvpMd, params: *mut OsslPara
         return 0;
     }
     // SAFETY: `md` is live per the contract.
-    let (prov, get_params) = unsafe { ((*md).prov, (*md).get_params) };
+    let (prov, get_params) = unsafe { ((*md).provider(), (*md).get_params) };
     if prov.is_null() {
         return EVP_CTRL_RET_UNSUPPORTED;
     }
@@ -762,7 +705,7 @@ unsafe extern "C" fn evp_md_from_algorithm(
         }
     }
     // SAFETY: `md` is live.
-    unsafe { (*md).prov = prov };
+    unsafe { (*md).set_provider(prov) };
 
     // SAFETY: `md` is live and its provider is the one just referenced.
     if unsafe { evp_md_cache_constants(md) } == 0 {
@@ -831,7 +774,7 @@ unsafe impl CtxDestroy for EvpMd {
                 FILE_EVP_LIB,
                 LINE_FREE_TYPE_NAME,
             );
-            ossl_provider_free((*ptr).prov);
+            ossl_provider_free((*ptr).provider());
         }
     }
 }
@@ -1029,7 +972,7 @@ pub unsafe extern "C" fn EVP_MD_is_a(md: *const EvpMd, name: *const c_char) -> c
         return 0;
     }
     // SAFETY: `md` is live per the contract.
-    let (prov, name_id) = unsafe { ((*md).prov, (*md).name_id) };
+    let (prov, name_id) = unsafe { ((*md).provider(), (*md).name_id) };
     if !prov.is_null() {
         // SAFETY: `prov` is live, `name` is NUL-terminated, and `name_id` is the method's own.
         return unsafe { evp_is_a(prov, name_id, ptr::null(), name) };
@@ -1091,7 +1034,7 @@ pub unsafe extern "C" fn EVP_MD_names_do_all(
     data: *mut c_void,
 ) -> c_int {
     // SAFETY: `md` is live per the contract.
-    let (prov, name_id) = unsafe { ((*md).prov, (*md).name_id) };
+    let (prov, name_id) = unsafe { ((*md).provider(), (*md).name_id) };
     if !prov.is_null() {
         // SAFETY: `prov` is live and the visitor contract is the namemap's.
         return unsafe { evp_names_do_all(prov, name_id, fn_, data) };
@@ -1106,7 +1049,7 @@ pub unsafe extern "C" fn EVP_MD_names_do_all(
 #[no_mangle]
 pub unsafe extern "C" fn EVP_MD_get0_provider(md: *const EvpMd) -> *const OsslProvider {
     // SAFETY: `md` is live per the contract.
-    unsafe { (*md).prov }
+    unsafe { (*md).provider() }
 }
 
 /// `int EVP_MD_get_pkey_type(const EVP_MD *md)`.
@@ -1275,7 +1218,7 @@ pub unsafe extern "C" fn EVP_MD_meth_new(md_type: c_int, pkey_type: c_int) -> *m
 #[no_mangle]
 pub unsafe extern "C" fn EVP_MD_meth_dup(md: *const EvpMd) -> *mut EvpMd {
     // SAFETY: `md` is live per the contract.
-    if !unsafe { (*md).prov }.is_null() {
+    if !unsafe { (*md).provider() }.is_null() {
         return ptr::null_mut();
     }
     // SAFETY: `md` is live per the contract.
@@ -1765,41 +1708,8 @@ const LINE_ZALLOC_MD_DATA: c_int = 344;
 /// `EVP_MD_CTX_copy_ex`'s `OPENSSL_malloc(out->digest->ctx_size)` (line 701), in the legacy arm.
 const LINE_COPY_MD_DATA: c_int = 701;
 
-/// `struct evp_md_ctx_st` — `EVP_MD_CTX`, from `crypto/evp/evp_local.h`.
-///
-/// The field order is the authority's, and `reqdigest` really is first: it is the **requested**
-/// method, and a reader asking what the caller asked for looks at it rather than at `digest`.
-/// `engine` sits third because the engine reference has always been there; `algctx` and
-/// `fetched_digest` are last because they arrived with the provider interface.
-///
-/// `pub` for the reason every internal type in an exported signature is: `EVP_MD_CTX_new` returns
-/// one and twenty of its siblings take one, Rust requires the type of an exported item's parameter
-/// to be at least as visible, and the authority keeps `evp_md_ctx_st` in `crypto/evp/evp_local.h`,
-/// which is not installed. Every field is `pub(crate)`, so nothing outside this crate can name or
-/// reach one.
-#[repr(C)]
-pub struct EvpMdCtx {
-    /// `const EVP_MD *reqdigest` — what the caller asked for; `EVP_MD_CTX_get0_md` answers this.
-    pub(crate) reqdigest: *const EvpMd,
-    /// `const EVP_MD *digest` — what will actually run. Differs from `reqdigest` only when a
-    /// legacy method was replaced by its provider counterpart.
-    pub(crate) digest: *const EvpMd,
-    /// `ENGINE *engine` — **always NULL** here; ENGINE is Phase 13's.
-    pub(crate) engine: *mut c_void,
-    /// `unsigned long flags` — the `EVP_MD_CTX_FLAG_*` bits.
-    pub(crate) flags: c_ulong,
-    /// `void *md_data` — the legacy half's block, `digest->ctx_size` bytes.
-    pub(crate) md_data: *mut c_void,
-    /// `EVP_PKEY_CTX *pctx` — NULL until an init builder installs one; a signing/verifying context
-    /// owns it and releases it on reset.
-    pub(crate) pctx: *mut EvpPkeyCtx,
-    /// `int (*update)(EVP_MD_CTX *, const void *, size_t)` — copied from the method.
-    pub(crate) update: Option<MdLegacyUpdateFn>,
-    /// `void *algctx` — the provider half's opaque context, from `newctx`.
-    pub(crate) algctx: *mut c_void,
-    /// `EVP_MD *fetched_digest` — a second reference to a method this context fetched itself.
-    pub(crate) fetched_digest: *mut EvpMd,
-}
+// The context struct lives in the dependency-free `evp_leaf` module; see `EvpMd` above.
+pub use crate::evp_leaf::EvpMdCtx;
 
 /// `static void cleanup_old_md_data(EVP_MD_CTX *ctx, int force)`.
 ///
@@ -2246,7 +2156,7 @@ unsafe fn evp_md_init_internal(
         // The `ossl_assert(type->prov != NULL)`, non-fatal under `NDEBUG` as the authority
         // compiles it -- so the raise below is the arm that runs.
         // SAFETY: `type_` is live.
-        if unsafe { (*type_).prov }.is_null() {
+        if unsafe { (*type_).provider() }.is_null() {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::DIGEST_250) };
             return 0;
@@ -2263,7 +2173,7 @@ unsafe fn evp_md_init_internal(
     // empty property query rather than the caller's, and the reason is that the argument list has
     // nowhere to carry one.
     // SAFETY: `type_` is live.
-    if unsafe { (*type_).prov }.is_null() {
+    if unsafe { (*type_).provider() }.is_null() {
         // SAFETY: `type_` is live.
         let type_id = unsafe { (*type_).type_ };
         let name = if type_id != NID_undef {
@@ -2290,7 +2200,7 @@ unsafe fn evp_md_init_internal(
     // The second reference, taken only when this context did not already hold one for this very
     // method. That test is what keeps a re-initialise from counting two references.
     // SAFETY: `type_` is live per the contract.
-    let has_provider = !(unsafe { (*type_).prov }).is_null();
+    let has_provider = !(unsafe { (*type_).provider() }).is_null();
     // SAFETY: `ctx` is live per the contract.
     let already_fetched = (unsafe { (*ctx).fetched_digest }).cast_const() == type_;
     if has_provider && !already_fetched {
@@ -2323,7 +2233,7 @@ unsafe fn evp_md_init_internal(
             return 0;
         };
         // SAFETY: `type_` is live, so its provider is too.
-        let provctx = unsafe { ossl_provider_ctx((*type_).prov) };
+        let provctx = unsafe { ossl_provider_ctx((*type_).provider()) };
         // SAFETY: `newctx` is the provider's own constructor and `provctx` is its context.
         let algctx = unsafe { newctx(provctx) };
         if algctx.is_null() {
@@ -2541,7 +2451,7 @@ pub unsafe extern "C" fn EVP_DigestUpdate(
     // SAFETY: `ctx` is live per the contract.
     let no_init = (unsafe { EVP_MD_CTX_test_flags(ctx, EVP_MD_CTX_FLAG_NO_INIT) }) != 0;
     // SAFETY: `digest` is live on the arm that reads its provider.
-    let legacy = digest.is_null() || (unsafe { (*digest).prov }).is_null() || no_init;
+    let legacy = digest.is_null() || (unsafe { (*digest).provider() }).is_null() || no_init;
     if legacy {
         // SAFETY: `ctx` is live, so `update` is the method's callback or NULL.
         let update = unsafe { (*ctx).update };
@@ -2634,7 +2544,7 @@ pub unsafe extern "C" fn EVP_DigestFinal_ex(
     let mdsize = sz as usize;
 
     // SAFETY: `digest` is non-NULL and live.
-    if unsafe { (*digest).prov }.is_null() {
+    if unsafe { (*digest).provider() }.is_null() {
         // SAFETY: `ctx` is live and its method has no provider, which is this arm's premise.
         return unsafe { evp_md_final_legacy(ctx, md, isize, mdsize) };
     }
@@ -2770,7 +2680,7 @@ pub unsafe extern "C" fn EVP_DigestFinalXOF(
     }
 
     // SAFETY: `digest` is live.
-    if unsafe { (*digest).prov }.is_null() {
+    if unsafe { (*digest).provider() }.is_null() {
         // SAFETY: `ctx` is live and its method has no provider.
         return unsafe { evp_digest_final_xof_legacy(ctx, md, size) };
     }
@@ -2917,7 +2827,7 @@ pub unsafe extern "C" fn EVP_DigestSqueeze(
         return 0;
     }
     // SAFETY: `digest` is live.
-    if unsafe { (*digest).prov }.is_null() {
+    if unsafe { (*digest).provider() }.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::DIGEST_563) };
         return 0;
@@ -3062,7 +2972,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_copy_ex(out: *mut EvpMdCtx, in_: *const EvpM
     }
 
     // SAFETY: `in_digest` is non-NULL and live.
-    let in_prov = unsafe { (*in_digest).prov };
+    let in_prov = unsafe { (*in_digest).provider() };
     // SAFETY: `in_` is live per the contract.
     let in_no_init = (unsafe { EVP_MD_CTX_test_flags(in_, EVP_MD_CTX_FLAG_NO_INIT) }) != 0;
     if in_prov.is_null() || in_no_init {
@@ -3503,7 +3413,7 @@ unsafe fn evp_md_ctx_algctx_is_missing(ctx: *mut EvpMdCtx) -> bool {
         return false;
     }
     // SAFETY: `digest` is live; the field read is a pointer.
-    if unsafe { (*digest).prov }.is_null() {
+    if unsafe { (*digest).provider() }.is_null() {
         return false;
     }
     // The legacy `NO_INIT` dispatch keeps its NULL `algctx` deliberately, and the authority's
@@ -3629,7 +3539,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_settable_params(ctx: *mut EvpMdCtx) -> *cons
         return ptr::null();
     };
     // SAFETY: `digest` is live, so a method with a `settable_ctx_params` has a provider.
-    let provctx = unsafe { ossl_provider_ctx((*digest).prov) };
+    let provctx = unsafe { ossl_provider_ctx((*digest).provider()) };
     // SAFETY: `settable` is the provider's own callback; both arguments are its contexts.
     unsafe { settable((*ctx).algctx, provctx) }
 }
@@ -3733,7 +3643,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_gettable_params(ctx: *mut EvpMdCtx) -> *cons
         return ptr::null();
     };
     // SAFETY: `digest` is live, so a method with a `gettable_ctx_params` has a provider.
-    let provctx = unsafe { ossl_provider_ctx((*digest).prov) };
+    let provctx = unsafe { ossl_provider_ctx((*digest).provider()) };
     // SAFETY: `gettable` is the provider's own callback; both arguments are its contexts.
     unsafe { gettable((*ctx).algctx, provctx) }
 }
@@ -3776,7 +3686,7 @@ pub unsafe extern "C" fn EVP_MD_CTX_ctrl(
     let digest = unsafe { (*ctx).digest };
     if !digest.is_null() {
         // SAFETY: `digest` is live.
-        if unsafe { (*digest).prov }.is_null() {
+        if unsafe { (*digest).provider() }.is_null() {
             // SAFETY: `ctx` is live and its method has no provider.
             return unsafe { evp_md_ctx_ctrl_legacy(ctx, cmd, p1, p2) };
         }
@@ -4248,41 +4158,18 @@ extern "C" fn md_null_final(_ctx: *mut EvpMdCtx, _md: *mut c_uchar) -> c_int {
 /// `ctx_size` is **`sizeof(EVP_MD *)`** rather than 0, which reads like an oversight and is not:
 /// the legacy context allocates its `md_data` from this field, and a method that publishes three
 /// callbacks gets a context block even though none of them uses one.
-static N_MD: StaticMd = StaticMd(EvpMd {
-    type_: NID_undef,
-    pkey_type: NID_undef,
-    md_size: 0,
-    flags: 0,
-    origin: EVP_ORIG_GLOBAL,
-    init: Some(md_null_init),
-    update: Some(md_null_update),
-    final_: Some(md_null_final),
-    copy: None,
-    cleanup: None,
-    block_size: 0,
-    ctx_size: core::mem::size_of::<*mut EvpMd>() as c_int,
-    md_ctrl: None,
-    name_id: 0,
-    type_name: ptr::null_mut(),
-    description: ptr::null(),
-    prov: ptr::null_mut(),
-    refcnt: AtomicI32::new(0),
-    newctx: None,
-    dinit: None,
-    dupdate: None,
-    dfinal: None,
-    dsqueeze: None,
-    digest: None,
-    freectx: None,
-    copyctx: None,
-    dupctx: None,
-    get_params: None,
-    set_ctx_params: None,
-    get_ctx_params: None,
-    gettable_params: None,
-    settable_ctx_params: None,
-    gettable_ctx_params: None,
-});
+static N_MD: StaticMd = StaticMd(EvpMd::legacy(
+    NID_undef,
+    NID_undef,
+    0,
+    0,
+    Some(md_null_init),
+    Some(md_null_update),
+    Some(md_null_final),
+    0,
+    core::mem::size_of::<*mut EvpMd>() as c_int,
+    None,
+));
 
 /// `const EVP_MD *EVP_md_null(void)`.
 ///
@@ -4557,7 +4444,7 @@ unsafe fn sigver_legacy(
     }
 
     // SAFETY: `locpctx` is live.
-    let pmeth = unsafe { (*locpctx).pmeth };
+    let pmeth = unsafe { (*locpctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_305) };
@@ -4812,9 +4699,9 @@ unsafe fn do_sigver_init(
      * Try to derive the supported signature from |locpctx->keymgmt|.
      */
     // SAFETY: `locpctx` is live and its `pkey` was tested above.
-    let pkey_keymgmt = unsafe { (*(*locpctx).pkey).keymgmt };
+    let pkey_keymgmt = unsafe { (*(*locpctx).pkey).keymgmt() };
     // SAFETY: `locpctx` is live.
-    let ctx_keymgmt = unsafe { (*locpctx).keymgmt };
+    let ctx_keymgmt = unsafe { (*locpctx).keymgmt() };
     /* `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal and not a debug-only
      * abort (`docs/DECISIONS.md` D167). */
     if !(pkey_keymgmt.is_null() || pkey_keymgmt == ctx_keymgmt) {
@@ -4858,7 +4745,7 @@ unsafe fn do_sigver_init(
             }
         } else if iter == 2 {
             // SAFETY: `locpctx` is live and its keymgmt is live.
-            tmp_prov = unsafe { EVP_KEYMGMT_get0_provider((*locpctx).keymgmt) };
+            tmp_prov = unsafe { EVP_KEYMGMT_get0_provider((*locpctx).keymgmt()) };
             // SAFETY: `tmp_prov` is live and `supported_sig`/`propquery` are NULL or
             // NUL-terminated.
             signature = unsafe {
@@ -4892,7 +4779,7 @@ unsafe fn do_sigver_init(
         let tmp_keymgmt_tofree = unsafe {
             evp_keymgmt_fetch_from_prov(
                 tmp_prov.cast_mut(),
-                EVP_KEYMGMT_get0_name((*locpctx).keymgmt),
+                EVP_KEYMGMT_get0_name((*locpctx).keymgmt()),
                 (*locpctx).propquery,
             )
         };
@@ -4946,7 +4833,7 @@ unsafe fn do_sigver_init(
     // NUL-terminated.
     let algctx = unsafe {
         match (*signature).newctx {
-            Some(newctx) => newctx(ossl_provider_ctx((*signature).prov), props),
+            Some(newctx) => newctx(ossl_provider_ctx((*signature).provider()), props),
             None => ptr::null_mut(),
         }
     };
@@ -5309,7 +5196,7 @@ pub unsafe extern "C" fn EVP_DigestSignUpdate(
             /* `if (pctx->pmeth == NULL) { raise INITIALIZATION_ERROR; return 0; }` followed by the
              * `digest_custom` call and its flag clear. */
             // SAFETY: `pctx` is live on this arm.
-            let pmeth = unsafe { (*pctx).pmeth };
+            let pmeth = unsafe { (*pctx).pmeth() };
             if pmeth.is_null() {
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::M_SIGVER_440) };
@@ -5397,7 +5284,7 @@ pub unsafe extern "C" fn EVP_DigestVerifyUpdate(
             // SAFETY: `pctx` is live on this arm.
             if unsafe { (*pctx).flag_call_digest_custom } != 0 {
                 // SAFETY: `pctx` is live and a set flag implies the method is live.
-                if let Some(f) = unsafe { (*pctx).pmeth.as_ref() }.and_then(|m| m.digest_custom) {
+                if let Some(f) = unsafe { (*pctx).pmeth().as_ref() }.and_then(|m| m.digest_custom) {
                     // SAFETY: the method's own digest-custom callback with the live contexts.
                     if unsafe { f(pctx, ctx) } == 0 {
                         return 0;
@@ -5453,7 +5340,7 @@ unsafe fn digest_sign_final_legacy(
         return 0;
     }
     // SAFETY: `pctx` is live.
-    let pmeth = unsafe { (*pctx).pmeth };
+    let pmeth = unsafe { (*pctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_549) };
@@ -5498,7 +5385,7 @@ unsafe fn digest_sign_final_legacy(
             return 0;
         }
         // SAFETY: `d` is live and its method is the same `SIGCTX_CUSTOM` method.
-        let r = match unsafe { (*(*d).pmeth).signctx } {
+        let r = match unsafe { (*(*d).pmeth()).signctx } {
             Some(f) => {
                 // SAFETY: `f` is the method's own signctx and `d`/`ctx` are live.
                 unsafe { f(d, sigret, siglen, ctx) }
@@ -5543,7 +5430,7 @@ unsafe fn digest_sign_final_legacy(
                     // `EVP_MD_CTX_copy_ex`.
                     let tp = unsafe { (*tmp).pctx };
                     // SAFETY: `tp` is live.
-                    let tp_pmeth = unsafe { (*tp).pmeth };
+                    let tp_pmeth = unsafe { (*tp).pmeth() };
                     if tp_pmeth.is_null() {
                         0
                     } else {
@@ -5695,7 +5582,7 @@ unsafe fn digest_verify_final_legacy(
         return 0;
     }
     // SAFETY: `pctx` is live.
-    let pmeth = unsafe { (*pctx).pmeth };
+    let pmeth = unsafe { (*pctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::M_SIGVER_718) };
@@ -5751,7 +5638,7 @@ unsafe fn digest_verify_final_legacy(
                 // `EVP_MD_CTX_copy_ex`.
                 let tp = unsafe { (*tmp).pctx };
                 // SAFETY: `tp` is live.
-                let tp_pmeth = unsafe { (*tp).pmeth };
+                let tp_pmeth = unsafe { (*tp).pmeth() };
                 if tp_pmeth.is_null() {
                     0
                 } else {
@@ -5851,7 +5738,7 @@ pub unsafe extern "C" fn EVP_DigestSign(
         /* The legacy arm: `if (pctx->pmeth != NULL && pctx->pmeth->digestsign != NULL) return
          * pctx->pmeth->digestsign(...)`. Live on a foreign/engine key's signing path. */
         // SAFETY: `pctx` is live on this arm.
-        if let Some(digestsign) = unsafe { (*pctx).pmeth.as_ref() }.and_then(|m| m.digestsign) {
+        if let Some(digestsign) = unsafe { (*pctx).pmeth().as_ref() }.and_then(|m| m.digestsign) {
             // SAFETY: the method's own one-shot digestsign with the caller's arguments.
             return unsafe { digestsign(ctx, sigret, siglen, tbs, tbslen) };
         }
@@ -6002,7 +5889,8 @@ pub unsafe extern "C" fn EVP_DigestVerify(
         /* The legacy arm: `if (pctx->pmeth != NULL && pctx->pmeth->digestverify != NULL) return
          * pctx->pmeth->digestverify(...)`. Live on a foreign/engine key's verification path. */
         // SAFETY: `pctx` is live on this arm.
-        if let Some(digestverify) = unsafe { (*pctx).pmeth.as_ref() }.and_then(|m| m.digestverify) {
+        if let Some(digestverify) = unsafe { (*pctx).pmeth().as_ref() }.and_then(|m| m.digestverify)
+        {
             // SAFETY: the method's own one-shot digestverify with the caller's arguments.
             return unsafe { digestverify(ctx, sigret, siglen, tbs, tbslen) };
         }
@@ -6789,7 +6677,7 @@ mod tests {
         assert!(!fake.is_null() && !src.is_null() && !dst.is_null());
         // SAFETY: all three objects are this test's own; the sentinel is never dereferenced.
         unsafe {
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*src).digest = fake;
             (*dst).flags = EVP_MD_CTX_FLAG_ONESHOT as c_ulong;
             assert_eq!(EVP_MD_CTX_copy_ex(dst, src), 0);
@@ -6802,7 +6690,7 @@ mod tests {
             assert!((*dst).digest.is_null(), "and no method was installed");
             assert!((*dst).md_data.is_null());
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             // The contexts hold `fake` as `digest`, so they must be released first: `src`'s reset
             // reads `(*digest).cleanup`/`ctx_size` and would be a use-after-free otherwise.
             EVP_MD_CTX_free(src);
@@ -6821,7 +6709,7 @@ mod tests {
         assert!(!fake.is_null() && !ctx.is_null());
         // SAFETY: both objects are this test's own; the provider sentinel is never dereferenced.
         unsafe {
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*ctx).digest = fake;
             (*ctx).flags = EVP_MD_CTX_FLAG_ONESHOT as c_ulong;
 
@@ -6830,7 +6718,7 @@ mod tests {
             assert_eq!((*ctx).digest, fake, "the context is untouched");
             assert_eq!((*ctx).flags, EVP_MD_CTX_FLAG_ONESHOT as c_ulong);
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(ctx);
             EVP_MD_free(fake);
         }
@@ -6855,7 +6743,7 @@ mod tests {
         assert!(!fake.is_null() && !ctx.is_null());
         // SAFETY: both objects are this test's own; the sentinel is only compared, never read.
         unsafe {
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*fake).dupctx = Some(dup);
             (*ctx).digest = fake;
             (*ctx).algctx = sentinel;
@@ -6868,7 +6756,7 @@ mod tests {
             );
             assert!((*ctx).md_data.is_null());
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(ctx);
             EVP_MD_free(fake);
         }
@@ -6907,7 +6795,7 @@ mod tests {
         assert!(!fake.is_null() && !ctx.is_null());
         // SAFETY: both objects are this test's own; the sentinel is only compared, never read.
         unsafe {
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*fake).dupctx = Some(dup);
             (*fake).copyctx = Some(copyctx);
             (*ctx).digest = fake;
@@ -6922,7 +6810,7 @@ mod tests {
             );
             assert_eq!((*ctx).algctx, sentinel, "the in-place arm keeps it");
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(ctx);
             EVP_MD_free(fake);
         }
@@ -7061,7 +6949,7 @@ mod tests {
         assert!(!md.is_null());
         // SAFETY: `md` is this test's own method, and `dup` is returned with its own ownership.
         unsafe {
-            let name = crate::runtime::mem::CRYPTO_strdup(c"hand-built".as_ptr(), ptr::null(), 0);
+            let name = crate::crypto_abi::CRYPTO_strdup(c"hand-built".as_ptr(), ptr::null(), 0);
             assert!(!name.is_null());
             (*md).type_name = name;
             let desc = c"a hand-built method".as_ptr();
@@ -7311,7 +7199,7 @@ mod tests {
         // SAFETY: every object is this test's own; the provider pointer is only null-checked.
         unsafe {
             (*fake).md_size = 32;
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*fake).dupdate = Some(update);
             (*fake).dfinal = Some(final_);
             (*fake).dsqueeze = Some(squeeze);
@@ -7337,7 +7225,7 @@ mod tests {
             );
             assert_eq!(out, [0xA5u8; 8], "no output byte was written");
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(dst);
             EVP_MD_CTX_free(ctx);
             EVP_MD_free(fake);
@@ -7418,7 +7306,7 @@ mod tests {
         // dangling on purpose and is never dereferenced on the refused paths.
         unsafe {
             (*fake).md_size = 32;
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*fake).set_ctx_params = Some(set_params);
             (*fake).get_ctx_params = Some(get_params);
             (*fake).settable_ctx_params = Some(settable);
@@ -7450,7 +7338,7 @@ mod tests {
             assert_eq!(CALLS.load(Ordering::Acquire), 2);
 
             (*ctx).algctx = ptr::null_mut();
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(ctx);
             EVP_MD_free(fake);
         }
@@ -7489,7 +7377,7 @@ mod tests {
         // SAFETY: every object is this test's own; the algorithm-context sentinels are compared,
         // never read.
         unsafe {
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*fake).dupctx = Some(dupctx);
             (*fake).copyctx = Some(copyctx);
             (*src).digest = fake;
@@ -7509,7 +7397,7 @@ mod tests {
             );
             assert_eq!((*src).algctx, src_algctx, "the source keeps its context");
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(dst);
             EVP_MD_CTX_free(src);
             EVP_MD_free(fake);
@@ -7539,7 +7427,7 @@ mod tests {
         assert!(!fake.is_null() && !src.is_null() && !dst.is_null());
         // SAFETY: every object is this test's own; the sentinel is compared, never read.
         unsafe {
-            (*fake).prov = ptr::dangling_mut::<OsslProvider>();
+            (*fake).set_provider(ptr::dangling_mut());
             (*fake).dupctx = Some(dupctx);
             assert!((*fake).copyctx.is_none(), "the re-acquiring shape");
             (*src).digest = fake;
@@ -7561,7 +7449,7 @@ mod tests {
                 "and the source keeps its own context"
             );
 
-            (*fake).prov = ptr::null_mut();
+            (*fake).set_provider(ptr::null_mut());
             EVP_MD_CTX_free(dst);
             EVP_MD_CTX_free(src);
             EVP_MD_free(fake);
@@ -7582,7 +7470,7 @@ mod tests {
             "SHA3-256 is published by the default provider"
         );
         // SAFETY: `md` is the fetched method this test owns.
-        let provider_backed = unsafe { !(*md).prov.is_null() };
+        let provider_backed = unsafe { !(*md).provider().is_null() };
         assert!(
             provider_backed,
             "the fetched method is provider-backed, so the provider arm is the one under test"

@@ -51,12 +51,12 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::runtime::bio::sys::{
     errno, fclose, feof, ferror, fflush, fgets, fileno, fopen, fputs, stderr, stdin, strcmp,
     EINVAL, ENXIO, FILE,
 };
 use crate::runtime::bio::sys::{memcpy, strchr};
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::thread::{CRYPTO_THREAD_unlock, CRYPTO_THREAD_write_lock};
 use crate::ui::ui_lib::{
     UI_get0_action_string, UI_get0_output_string, UI_get0_result_string, UI_get0_test_string,

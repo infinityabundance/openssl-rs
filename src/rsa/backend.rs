@@ -59,6 +59,7 @@ use crate::asn1::x_algor::{
 };
 use crate::bn::bignum::{BN_clear_free, BN_dup, BN_free, BigNum};
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_new_ex, BnCtx};
+use crate::crypto_abi::CRYPTO_zalloc;
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EVP_MD_get_type, EvpMd};
 use crate::evp::pkey_ctx::{
     EVP_PKEY_RSA, EVP_PKEY_RSA_PSS, OSSL_PKEY_PARAM_RSA_D, OSSL_PKEY_PARAM_RSA_DERIVE_FROM_PQ,
@@ -107,7 +108,6 @@ use crate::rsa::{Rsa, RsaPrimeInfo, RsaPssMaskGen, RsaPssParams, RsaPssParams30}
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
 use crate::runtime::ex_data::{CRYPTO_dup_ex_data, CRYPTO_EX_INDEX_RSA};
-use crate::runtime::mem::CRYPTO_zalloc;
 use crate::runtime::obj::{Asn1Object, OBJ_obj2nid};
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_new_reserve, OPENSSL_sk_num, OPENSSL_sk_pop,

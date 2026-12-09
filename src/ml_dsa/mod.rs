@@ -52,6 +52,8 @@ pub(crate) mod tables;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_acvp;
 
 use core::ffi::{c_char, c_int, c_void};
 

@@ -32,6 +32,7 @@ use crate::bn::bignum::{BN_bin2bn, BN_bn2binpad, BN_copy, BN_free, BN_new, BN_va
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_secure_new_ex, BN_CTX_start};
 use crate::bn::rand::BN_priv_rand_range_ex;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::evp::kem::{
     OSSL_FUNC_KEM_DECAPSULATE, OSSL_FUNC_KEM_DECAPSULATE_INIT, OSSL_FUNC_KEM_DUPCTX,
     OSSL_FUNC_KEM_ENCAPSULATE, OSSL_FUNC_KEM_ENCAPSULATE_INIT, OSSL_FUNC_KEM_FREECTX,
@@ -53,7 +54,6 @@ use crate::rsa::Rsa;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_reasons::{RSA_R_DATA_TOO_LARGE_FOR_MODULUS, RSA_R_DATA_TOO_SMALL};
 use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::str::OPENSSL_strcasecmp;
 
 /// The unit's own `__FILE__`. `rsa_kem.c` is `.c.in`-generated, so the build compiles it from the

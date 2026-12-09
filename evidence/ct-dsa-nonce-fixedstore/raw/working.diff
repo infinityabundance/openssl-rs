@@ -1,0 +1,83 @@
+diff --git a/src/bn/mont.rs b/src/bn/mont.rs
+index b817f019e..3206b000e 100644
+--- a/src/bn/mont.rs
++++ b/src/bn/mont.rs
+@@ -1208,6 +1208,32 @@ pub unsafe extern "C" fn BN_mod_exp_mont(
+     unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None, false) }
+ }
+ 
++/// `BN_mod_exp_mont` leaving the result at the modulus' public limb count.
++///
++/// Only `dsa_sign_setup` selects this: its `g^k mod p` dividend is read again at
++/// the modulus' public width by `BarrettCtx::reduce_wide_fixed`, whose window
++/// read (`x.get(base + j)`) is a slice bound check. A normalised store would
++/// make that bound a function of the residue's trimmed length — a value
++/// property (T8). The fixed store leaves `r` at `md.len()` limbs with every
++/// limb initialised, so the bound is public geometry. The value is unchanged
++/// (only leading zero limbs differ), and no other caller's output shape is
++/// touched.
++///
++/// # Safety
++///
++/// As [`BN_mod_exp_mont`].
++pub(crate) unsafe fn bn_mod_exp_mont_fixed_top(
++    r: *mut BigNum,
++    a: *const BigNum,
++    p: *const BigNum,
++    m: *const BigNum,
++    _ctx: *mut BnCtx,
++    in_mont: *mut MontCtx,
++) -> c_int {
++    // SAFETY: the caller's contract, forwarded unchanged.
++    unsafe { bn_mod_exp_mont_impl(r, a, p, m, in_mont, LadderWidth::Modulus, None, true) }
++}
++
+ /// `BN_mod_exp_mont` for the RSA CRT tail verification: a **public** exponent
+ /// (`e`) whose base is the CRT result, a function of the private key.
+ ///
+@@ -1397,10 +1423,11 @@ pub(crate) enum LadderWidth {
+ /// caller passes `None` and the operand through unchanged.
+ ///
+ /// `fixed_top` stores the result through [`store_consttime_fixed`] at the
+-/// modulus' public limb count. Only [`bn_mod_exp_mont_public_exponent`] asks for
+-/// it: its caller re-reads the result at that width for the CRT tail congruency,
+-/// where a trimmed length would itself be a tainted control value. Every other
+-/// caller keeps the normalised [`store_consttime`] representation.
++/// modulus' public limb count. [`bn_mod_exp_mont_public_exponent`] and
++/// [`bn_mod_exp_mont_fixed_top`] ask for it: each caller re-reads the result at
++/// that width (the RSA CRT tail congruency, and DSA's `reduce_wide_fixed`
++/// dividend), where a trimmed length would itself be a tainted control value.
++/// Every other caller keeps the normalised [`store_consttime`] representation.
+ ///
+ /// # Safety
+ ///
+diff --git a/src/dsa/ossl.rs b/src/dsa/ossl.rs
+index fffdf3f57..716ac9595 100644
+--- a/src/dsa/ossl.rs
++++ b/src/dsa/ossl.rs
+@@ -98,9 +98,9 @@ use crate::bn::bignum::{
+ };
+ use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
+ use crate::bn::mont::{
+-    bn_mod_exp_mont_public_exponent, mod_mul_montgomery_fixed_width, to_montgomery_fixed_width,
+-    BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set, BN_MONT_CTX_set_locked, BN_mod_exp2_mont,
+-    BN_mod_exp_mont, MontCtx,
++    bn_mod_exp_mont_fixed_top, bn_mod_exp_mont_public_exponent, mod_mul_montgomery_fixed_width,
++    to_montgomery_fixed_width, BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set,
++    BN_MONT_CTX_set_locked, BN_mod_exp2_mont, MontCtx,
+ };
+ use crate::bn::rand::{
+     ossl_bn_gen_dsa_nonce_fixed_top, ossl_bn_priv_rand_range_fixed_top, BN_priv_rand_ex,
+@@ -964,8 +964,10 @@ unsafe fn dsa_sign_setup(
+                 ctx,
+                 (*dsa).method_mont_p,
+             ),
+-            // SAFETY: every argument is live.
+-            None => BN_mod_exp_mont(
++            // SAFETY: every argument is live. The dividend is read again at the
++            // modulus' public width by `reduce_wide_fixed`, so the result is
++            // stored fixed rather than trimmed (T8).
++            None => bn_mod_exp_mont_fixed_top(
+                 r,
+                 (*dsa).params.g,
+                 k,

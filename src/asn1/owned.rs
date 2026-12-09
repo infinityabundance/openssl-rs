@@ -23,7 +23,8 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc, SEAM_MALLOC_ALIGN};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
+use crate::runtime::mem::SEAM_MALLOC_ALIGN;
 use crate::runtime::mem_coords::SeamFile;
 
 /// An owned `CRYPTO_*` block.

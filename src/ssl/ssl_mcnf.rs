@@ -24,13 +24,16 @@
 use core::ffi::{c_char, c_int, c_uint};
 use core::ptr;
 
-use crate::context::{OSSL_LIB_CTX_get_conf_diagnostics, OSSL_LIB_CTX_set0_default};
-use crate::ffi::guard_ffi;
+use crate::crypto_abi::{OSSL_LIB_CTX_get_conf_diagnostics, OSSL_LIB_CTX_set0_default};
+use crate::ffi_guard::guard_ffi;
 // The `ssl_conf` store is libcrypto's, and the authority's libssl imports these three
 // accessors from it (`DT_NEEDED`). Going through `dso_shared` reproduces that binding when
 // the crate is linked into both DSOs, so `CONF_modules_load_file`'s store is visible here.
-use crate::runtime::dso_shared::{conf_ssl_get, conf_ssl_get_cmd, conf_ssl_name_find};
-use crate::runtime::err::raise_with;
+use crate::crypto_abi::{
+    openssl_rs_conf_ssl_get as conf_ssl_get, openssl_rs_conf_ssl_get_cmd as conf_ssl_get_cmd,
+    openssl_rs_conf_ssl_name_find as conf_ssl_name_find,
+};
+use crate::err_shim::raise_with;
 use crate::ssl::ssl_conf::{
     SSL_CONF_CTX_finish, SSL_CONF_CTX_free, SSL_CONF_CTX_new, SSL_CONF_CTX_set_flags,
     SSL_CONF_CTX_set_ssl, SSL_CONF_CTX_set_ssl_ctx, SSL_CONF_cmd,

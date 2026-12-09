@@ -63,6 +63,7 @@ use core::ptr;
 use core::sync::atomic::AtomicI32;
 
 use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::algorithm::ossl_algorithm_get1_first_name;
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, evp_generic_fetch_from_prov, evp_is_a, evp_names_do_all,
@@ -89,7 +90,6 @@ use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::err::raise_site_data;
 use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_free;
 
 /// `OSSL_OP_SIGNATURE` — `include/openssl/core_dispatch.h`.
 pub(crate) const OSSL_OP_SIGNATURE: c_int = 12;
@@ -181,177 +181,36 @@ pub(crate) const OSSL_FUNC_SIGNATURE_VERIFY_MESSAGE_UPDATE: c_int = 31;
 /// `OSSL_FUNC_SIGNATURE_VERIFY_MESSAGE_FINAL`.
 pub(crate) const OSSL_FUNC_SIGNATURE_VERIFY_MESSAGE_FINAL: c_int = 32;
 
-/// `OSSL_FUNC_signature_newctx_fn`.
-pub(crate) type SignatureNewctxFn = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void;
-/// `OSSL_FUNC_signature_sign_init_fn`.
-pub(crate) type SignatureSignInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_sign_fn`.
-pub(crate) type SignatureSignFn =
-    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_sign_message_init_fn`.
-pub(crate) type SignatureSignMessageInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_sign_message_update_fn`.
-pub(crate) type SignatureSignMessageUpdateFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_sign_message_final_fn`.
-pub(crate) type SignatureSignMessageFinalFn =
-    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize) -> c_int;
-/// `OSSL_FUNC_signature_verify_init_fn`.
-pub(crate) type SignatureVerifyInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_verify_fn`.
-pub(crate) type SignatureVerifyFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_verify_message_init_fn`.
-pub(crate) type SignatureVerifyMessageInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_verify_message_update_fn`.
-pub(crate) type SignatureVerifyMessageUpdateFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_verify_message_final_fn`.
-pub(crate) type SignatureVerifyMessageFinalFn = unsafe extern "C" fn(*mut c_void) -> c_int;
-/// `OSSL_FUNC_signature_verify_recover_init_fn`.
-pub(crate) type SignatureVerifyRecoverInitFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_verify_recover_fn`.
-pub(crate) type SignatureVerifyRecoverFn =
-    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_digest_sign_init_fn`.
-pub(crate) type SignatureDigestSignInitFn =
-    unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_digest_sign_update_fn`.
-pub(crate) type SignatureDigestSignUpdateFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_digest_sign_final_fn`.
-pub(crate) type SignatureDigestSignFinalFn =
-    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize) -> c_int;
-/// `OSSL_FUNC_signature_digest_sign_fn`.
-pub(crate) type SignatureDigestSignFn =
-    unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize, usize, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_digest_verify_init_fn`.
-pub(crate) type SignatureDigestVerifyInitFn =
-    unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_digest_verify_update_fn`.
-pub(crate) type SignatureDigestVerifyUpdateFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_digest_verify_final_fn`.
-pub(crate) type SignatureDigestVerifyFinalFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_digest_verify_fn`.
-pub(crate) type SignatureDigestVerifyFn =
-    unsafe extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize) -> c_int;
-/// `OSSL_FUNC_signature_freectx_fn`.
-pub(crate) type SignatureFreectxFn = unsafe extern "C" fn(*mut c_void);
-/// `OSSL_FUNC_signature_dupctx_fn`.
-pub(crate) type SignatureDupctxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_signature_get_ctx_params_fn`.
-pub(crate) type SignatureGetCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_gettable_ctx_params_fn`.
-pub(crate) type SignatureGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_signature_set_ctx_params_fn`.
-pub(crate) type SignatureSetCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_settable_ctx_params_fn`.
-pub(crate) type SignatureSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_signature_get_ctx_md_params_fn`.
-pub(crate) type SignatureGetCtxMdParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_gettable_ctx_md_params_fn`.
-pub(crate) type SignatureGettableCtxMdParamsFn =
-    unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_signature_set_ctx_md_params_fn`.
-pub(crate) type SignatureSetCtxMdParamsFn =
-    unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_signature_settable_ctx_md_params_fn`.
-pub(crate) type SignatureSettableCtxMdParamsFn =
-    unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_signature_query_key_types_fn`.
-pub(crate) type SignatureQueryKeyTypesFn = unsafe extern "C" fn() -> *mut *const c_char;
+pub(crate) use crate::evp_leaf::{
+    EvpSignature, SignatureDigestSignFinalFn, SignatureDigestSignFn, SignatureDigestSignInitFn,
+    SignatureDigestSignUpdateFn, SignatureDigestVerifyFinalFn, SignatureDigestVerifyFn,
+    SignatureDigestVerifyInitFn, SignatureDigestVerifyUpdateFn, SignatureDupctxFn,
+    SignatureFreectxFn, SignatureGetCtxMdParamsFn, SignatureGetCtxParamsFn,
+    SignatureGettableCtxMdParamsFn, SignatureGettableCtxParamsFn, SignatureNewctxFn,
+    SignatureQueryKeyTypesFn, SignatureSetCtxMdParamsFn, SignatureSetCtxParamsFn,
+    SignatureSettableCtxMdParamsFn, SignatureSettableCtxParamsFn, SignatureSignFn,
+    SignatureSignInitFn, SignatureSignMessageFinalFn, SignatureSignMessageInitFn,
+    SignatureSignMessageUpdateFn, SignatureVerifyFn, SignatureVerifyInitFn,
+    SignatureVerifyMessageFinalFn, SignatureVerifyMessageInitFn, SignatureVerifyMessageUpdateFn,
+    SignatureVerifyRecoverFn, SignatureVerifyRecoverInitFn,
+};
 
-/// `struct evp_signature_st` — `crypto/evp/evp_local.h`, **in the header's field order**, which is
-/// neither the dispatch-id order nor a grouping.
-#[repr(C)]
-pub struct EvpSignature {
-    /// `int name_id`.
-    pub(crate) name_id: c_int,
-    /// `char *type_name` — the first alias, owned.
-    pub(crate) type_name: *mut c_char,
-    /// `const char *description` — the provider's own string, **not** owned.
-    pub(crate) description: *const c_char,
-    /// `OSSL_PROVIDER *prov` — holding a reference.
-    pub(crate) prov: *mut OsslProvider,
-    /// `CRYPTO_REF_COUNT refcnt`.
-    pub(crate) refcnt: AtomicI32,
-    /// `OSSL_FUNC_signature_newctx_fn *newctx` — one of the two `ctxfncnt` arms.
-    pub(crate) newctx: Option<SignatureNewctxFn>,
-    /// `OSSL_FUNC_signature_sign_init_fn *sign_init` — one of the seven `initfncnt` arms.
-    pub(crate) sign_init: Option<SignatureSignInitFn>,
-    /// `OSSL_FUNC_signature_sign_fn *sign`.
-    pub(crate) sign: Option<SignatureSignFn>,
-    /// `OSSL_FUNC_signature_sign_message_init_fn *sign_message_init` — id **27**, field **8**.
-    pub(crate) sign_message_init: Option<SignatureSignMessageInitFn>,
-    /// `OSSL_FUNC_signature_sign_message_update_fn *sign_message_update`.
-    pub(crate) sign_message_update: Option<SignatureSignMessageUpdateFn>,
-    /// `OSSL_FUNC_signature_sign_message_final_fn *sign_message_final`.
-    pub(crate) sign_message_final: Option<SignatureSignMessageFinalFn>,
-    /// `OSSL_FUNC_signature_verify_init_fn *verify_init`.
-    pub(crate) verify_init: Option<SignatureVerifyInitFn>,
-    /// `OSSL_FUNC_signature_verify_fn *verify`.
-    pub(crate) verify: Option<SignatureVerifyFn>,
-    /// `OSSL_FUNC_signature_verify_message_init_fn *verify_message_init` — id **30**.
-    pub(crate) verify_message_init: Option<SignatureVerifyMessageInitFn>,
-    /// `OSSL_FUNC_signature_verify_message_update_fn *verify_message_update`.
-    pub(crate) verify_message_update: Option<SignatureVerifyMessageUpdateFn>,
-    /// `OSSL_FUNC_signature_verify_message_final_fn *verify_message_final`.
-    pub(crate) verify_message_final: Option<SignatureVerifyMessageFinalFn>,
-    /// `OSSL_FUNC_signature_verify_recover_init_fn *verify_recover_init`.
-    pub(crate) verify_recover_init: Option<SignatureVerifyRecoverInitFn>,
-    /// `OSSL_FUNC_signature_verify_recover_fn *verify_recover`.
-    pub(crate) verify_recover: Option<SignatureVerifyRecoverFn>,
-    /// `OSSL_FUNC_signature_digest_sign_init_fn *digest_sign_init`.
-    pub(crate) digest_sign_init: Option<SignatureDigestSignInitFn>,
-    /// `OSSL_FUNC_signature_digest_sign_update_fn *digest_sign_update`.
-    pub(crate) digest_sign_update: Option<SignatureDigestSignUpdateFn>,
-    /// `OSSL_FUNC_signature_digest_sign_final_fn *digest_sign_final`.
-    pub(crate) digest_sign_final: Option<SignatureDigestSignFinalFn>,
-    /// `OSSL_FUNC_signature_digest_sign_fn *digest_sign`.
-    pub(crate) digest_sign: Option<SignatureDigestSignFn>,
-    /// `OSSL_FUNC_signature_digest_verify_init_fn *digest_verify_init`.
-    pub(crate) digest_verify_init: Option<SignatureDigestVerifyInitFn>,
-    /// `OSSL_FUNC_signature_digest_verify_update_fn *digest_verify_update`.
-    pub(crate) digest_verify_update: Option<SignatureDigestVerifyUpdateFn>,
-    /// `OSSL_FUNC_signature_digest_verify_final_fn *digest_verify_final`.
-    pub(crate) digest_verify_final: Option<SignatureDigestVerifyFinalFn>,
-    /// `OSSL_FUNC_signature_digest_verify_fn *digest_verify`.
-    pub(crate) digest_verify: Option<SignatureDigestVerifyFn>,
-    /// `OSSL_FUNC_signature_freectx_fn *freectx` — the other `ctxfncnt` arm.
-    pub(crate) freectx: Option<SignatureFreectxFn>,
-    /// `OSSL_FUNC_signature_dupctx_fn *dupctx` — optional and uncounted.
-    pub(crate) dupctx: Option<SignatureDupctxFn>,
-    /// `OSSL_FUNC_signature_get_ctx_params_fn *get_ctx_params`.
-    pub(crate) get_ctx_params: Option<SignatureGetCtxParamsFn>,
-    /// `OSSL_FUNC_signature_gettable_ctx_params_fn *gettable_ctx_params`.
-    pub(crate) gettable_ctx_params: Option<SignatureGettableCtxParamsFn>,
-    /// `OSSL_FUNC_signature_set_ctx_params_fn *set_ctx_params`.
-    pub(crate) set_ctx_params: Option<SignatureSetCtxParamsFn>,
-    /// `OSSL_FUNC_signature_settable_ctx_params_fn *settable_ctx_params`.
-    pub(crate) settable_ctx_params: Option<SignatureSettableCtxParamsFn>,
-    /// `OSSL_FUNC_signature_get_ctx_md_params_fn *get_ctx_md_params`.
-    pub(crate) get_ctx_md_params: Option<SignatureGetCtxMdParamsFn>,
-    /// `OSSL_FUNC_signature_gettable_ctx_md_params_fn *gettable_ctx_md_params`.
-    pub(crate) gettable_ctx_md_params: Option<SignatureGettableCtxMdParamsFn>,
-    /// `OSSL_FUNC_signature_set_ctx_md_params_fn *set_ctx_md_params`.
-    pub(crate) set_ctx_md_params: Option<SignatureSetCtxMdParamsFn>,
-    /// `OSSL_FUNC_signature_settable_ctx_md_params_fn *settable_ctx_md_params`.
-    pub(crate) settable_ctx_md_params: Option<SignatureSettableCtxMdParamsFn>,
-    /// `OSSL_FUNC_signature_query_key_types_fn *query_key_types` — id **26**.
-    pub(crate) query_key_types: Option<SignatureQueryKeyTypesFn>,
+impl EvpSignature {
+    /// # Contract
+    /// `prov` is NULL or a live `OsslProvider` whose reference `evp_signature_new` took; it is
+    /// written only there and released by `EVP_SIGNATURE_free`.
+    pub(crate) fn provider(&self) -> *mut OsslProvider {
+        self.prov.cast::<OsslProvider>()
+    }
+
+    /// # Contract
+    /// The same as [`Self::provider`].
+    pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
+        self.prov = provider.cast::<c_void>();
+    }
 }
+
+// `EvpSignature` (and its callback aliases) moved to `crate::evp_leaf`; re-exported above.
 
 // SAFETY: a zeroed `EvpSignature` is the authority's own constructed state -- every pointer is
 // NULL (and `None` is the null function pointer), `name_id` is 0 and `refcnt` is 0 -- and the
@@ -368,7 +227,7 @@ unsafe impl CtxDestroy for EvpSignature {
         // this object owns and `prov` is NULL or the reference it holds.
         unsafe {
             CRYPTO_free((*ptr).type_name.cast(), FILE, LINE_FREE_TYPE_NAME);
-            ossl_provider_free((*ptr).prov);
+            ossl_provider_free((*ptr).provider());
         }
     }
 }
@@ -415,7 +274,7 @@ unsafe fn evp_signature_new(prov: *mut OsslProvider) -> Option<OwnedCtx<EvpSigna
             CRYPTO_free(p.cast::<c_void>(), FILE, LINE_FREE_SIGNATURE_UP_REF);
             return None;
         }
-        (*signature.as_ptr()).prov = prov;
+        (*signature.as_ptr()).set_provider(prov);
     }
     Some(signature)
 }
@@ -920,7 +779,7 @@ pub unsafe extern "C" fn EVP_SIGNATURE_free(signature: *mut EvpSignature) {
         | crate::runtime::refcount::DownRef::Retired => return,
     }
     // SAFETY: `signature` is live and this was the last reference.
-    let (type_name, prov) = unsafe { ((*signature).type_name, (*signature).prov) };
+    let (type_name, prov) = unsafe { ((*signature).type_name, (*signature).provider()) };
     // SAFETY: `type_name` was allocated for this object.
     unsafe { CRYPTO_free(type_name.cast(), FILE, LINE_FREE_TYPE_NAME) };
     // SAFETY: `prov` is live and holds the reference `evp_signature_new` took.
@@ -951,7 +810,7 @@ pub unsafe extern "C" fn EVP_SIGNATURE_get0_provider(
     signature: *const EvpSignature,
 ) -> *mut OsslProvider {
     // SAFETY: `signature` is live per the contract.
-    unsafe { (*signature).prov }
+    unsafe { (*signature).provider() }
 }
 
 /// `EVP_SIGNATURE *EVP_SIGNATURE_fetch(OSSL_LIB_CTX *ctx, const char *algorithm,
@@ -1016,7 +875,7 @@ pub unsafe extern "C" fn EVP_SIGNATURE_is_a(
     name: *const c_char,
 ) -> c_int {
     // SAFETY: `signature` is live per the contract.
-    let (prov, name_id) = unsafe { ((*signature).prov, (*signature).name_id) };
+    let (prov, name_id) = unsafe { ((*signature).provider(), (*signature).name_id) };
     // SAFETY: `prov` is live and `name` is NUL-terminated.
     unsafe { evp_is_a(prov, name_id, ptr::null(), name) }
 }
@@ -1100,7 +959,7 @@ pub unsafe extern "C" fn EVP_SIGNATURE_names_do_all(
     data: *mut c_void,
 ) -> c_int {
     // SAFETY: `signature` is live per the contract.
-    let (prov, name_id) = unsafe { ((*signature).prov, (*signature).name_id) };
+    let (prov, name_id) = unsafe { ((*signature).provider(), (*signature).name_id) };
     if !prov.is_null() {
         // SAFETY: `prov` is live and the visitor's contract is the namemap's.
         return unsafe { evp_names_do_all(prov, name_id, fn_, data) };
@@ -1120,7 +979,7 @@ pub unsafe extern "C" fn EVP_SIGNATURE_gettable_ctx_params(
         return ptr::null();
     }
     // SAFETY: `sig` is live per the contract.
-    let (f, prov) = unsafe { ((*sig).gettable_ctx_params, (*sig).prov) };
+    let (f, prov) = unsafe { ((*sig).gettable_ctx_params, (*sig).provider()) };
     let Some(gettable) = f else {
         return ptr::null();
     };
@@ -1143,7 +1002,7 @@ pub unsafe extern "C" fn EVP_SIGNATURE_settable_ctx_params(
         return ptr::null();
     }
     // SAFETY: `sig` is live per the contract.
-    let (f, prov) = unsafe { ((*sig).settable_ctx_params, (*sig).prov) };
+    let (f, prov) = unsafe { ((*sig).settable_ctx_params, (*sig).provider()) };
     let Some(settable) = f else {
         return ptr::null();
     };
@@ -1240,7 +1099,7 @@ unsafe fn signature_init_legacy(
     unsafe { EVP_KEYMGMT_free(tmp_keymgmt) };
 
     // SAFETY: `ctx` is live; `pmeth` is NULL or the method this context was built from.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     let unsupported = if pmeth.is_null() {
         true
     } else {
@@ -1371,7 +1230,7 @@ unsafe fn evp_pkey_signature_init(
         let tmp_keymgmt_tofree = unsafe {
             evp_keymgmt_fetch_from_prov(
                 tmp_prov.cast_mut(),
-                EVP_KEYMGMT_get0_name((*ctx).keymgmt),
+                EVP_KEYMGMT_get0_name((*ctx).keymgmt()),
                 (*ctx).propquery,
             )
         };
@@ -1429,7 +1288,7 @@ unsafe fn evp_pkey_signature_init(
         } else {
             /* Fallback 1: the key's type name and the method's name are the same spelling. */
             // SAFETY: `ctx` is live.
-            let keytype = unsafe { EVP_KEYMGMT_get0_name((*ctx).keymgmt) };
+            let keytype = unsafe { EVP_KEYMGMT_get0_name((*ctx).keymgmt()) };
             // SAFETY: `signature` is live and `keytype` is NUL-terminated.
             let mut ok = unsafe { EVP_SIGNATURE_is_a(signature, keytype) };
 
@@ -1441,7 +1300,7 @@ unsafe fn evp_pkey_signature_init(
             if ok == 0 {
                 // SAFETY: `ctx` is live and its keymgmt is a live method.
                 let signame = unsafe {
-                    evp_keymgmt_util_query_operation_name((*ctx).keymgmt, OSSL_OP_SIGNATURE)
+                    evp_keymgmt_util_query_operation_name((*ctx).keymgmt(), OSSL_OP_SIGNATURE)
                 };
                 // SAFETY: `signature` is live and `signame` is NULL or NUL-terminated.
                 ok = unsafe { EVP_SIGNATURE_is_a(signature, signame) };
@@ -1489,9 +1348,9 @@ unsafe fn evp_pkey_signature_init(
         /* `ossl_assert` under `NDEBUG` is `(x) != 0`, so this is a live refusal and not a
          * debug-only abort (`docs/DECISIONS.md` D167). */
         // SAFETY: `ctx` is live and its `pkey` is non-NULL.
-        let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt };
+        let pkey_keymgmt = unsafe { (*(*ctx).pkey).keymgmt() };
         // SAFETY: `ctx` is live.
-        if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt }) {
+        if !(pkey_keymgmt.is_null() || pkey_keymgmt == unsafe { (*ctx).keymgmt() }) {
             ERR_clear_last_mark();
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::SIGNATURE_691) };
@@ -1500,7 +1359,7 @@ unsafe fn evp_pkey_signature_init(
         }
 
         // SAFETY: `ctx` is live.
-        let ctx_keymgmt = unsafe { (*ctx).keymgmt };
+        let ctx_keymgmt = unsafe { (*ctx).keymgmt() };
         /* The name of the signature the **key** wants, and a NULL answer here is an error rather
          * than a fallback: the two fallbacks above are about the *method*, and this one is about
          * the key. */
@@ -1616,7 +1475,7 @@ unsafe fn evp_pkey_signature_init(
      * reaches the algorithm context: the method sees the same string the fetch used, or NULL when
      * the caller supplied none. */
     // SAFETY: `newctx` is the provider's own callback and `(*signature).prov` is live.
-    let algctx = unsafe { newctx(ossl_provider_ctx((*signature).prov), (*ctx).propquery) };
+    let algctx = unsafe { newctx(ossl_provider_ctx((*signature).provider()), (*ctx).propquery) };
     // SAFETY: `ctx` is live.
     unsafe { (*ctx).op_sig_algctx = algctx };
     if algctx.is_null() {
@@ -2090,7 +1949,7 @@ unsafe fn evp_pkey_sign_legacy(
     tbslen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::SIGNATURE_1029) };
@@ -2146,7 +2005,7 @@ unsafe fn evp_pkey_verify_legacy(
     tbslen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::SIGNATURE_1182) };
@@ -2179,7 +2038,7 @@ unsafe fn evp_pkey_verify_recover_legacy(
     siglen: usize,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::SIGNATURE_1243) };

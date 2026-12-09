@@ -36,9 +36,9 @@
 use core::ffi::{c_char, c_int, c_long, c_void, CStr};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::member_slot::{CStrSlot, EmptyCStrSlot};
 use crate::runtime::owned_str::OwnedCStr;
@@ -512,7 +512,7 @@ unsafe fn by_store(
     ctx: *mut X509Lookup,
     _type: X509_LOOKUP_TYPE,
     criterion: *const OsslStoreSearch,
-    _ret: *mut X509Object,
+    _ret: *mut c_void,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
     let stores = unsafe { X509_LOOKUP_get_method_data(ctx) }.cast::<OpenSslStack>();
@@ -549,7 +549,7 @@ unsafe extern "C" fn by_store_subject(
     ctx: *mut X509Lookup,
     type_: X509_LOOKUP_TYPE,
     name: *const X509Name,
-    ret: *mut X509Object,
+    ret: *mut c_void,
 ) -> c_int {
     // SAFETY: `name` is live per the contract; the search borrows it for the call.
     let criterion = unsafe { OSSL_STORE_SEARCH_by_name(name.cast_mut().cast::<c_void>()) };
@@ -581,7 +581,7 @@ unsafe extern "C" fn by_store_subject(
         match type_ {
             X509_LU_X509 => {
                 // SAFETY: `ret` is writable and `tmp` names a live `X509`, as its tag says.
-                ok = unsafe { X509_OBJECT_set1_X509(ret, (*tmp).data.x509) };
+                ok = unsafe { X509_OBJECT_set1_X509(ret.cast(), (*tmp).data.x509) };
                 if ok != 0 {
                     // SAFETY: `tmp`'s object carries the reference this call drops, as in the
                     // authority's own comment: the caller up-refs on return.
@@ -590,7 +590,7 @@ unsafe extern "C" fn by_store_subject(
             }
             X509_LU_CRL => {
                 // SAFETY: `ret` is writable and `tmp` names a live `X509_CRL`, as its tag says.
-                ok = unsafe { X509_OBJECT_set1_X509_CRL(ret, (*tmp).data.crl) };
+                ok = unsafe { X509_OBJECT_set1_X509_CRL(ret.cast(), (*tmp).data.crl) };
                 if ok != 0 {
                     // SAFETY: as the `X509_LU_X509` arm.
                     unsafe { X509_CRL_free((*tmp).data.crl) };

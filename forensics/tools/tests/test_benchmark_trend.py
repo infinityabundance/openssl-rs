@@ -53,7 +53,9 @@ class WorkloadIdentityControls(unittest.TestCase):
         subject = row(MA1, "/workloads/ecdsa256")
         result = bt.compare(subject, subject)
         self.assertTrue(result["comparable"])
-        self.assertEqual(result["timed_operations"], ["ECDSA_do_sign"])
+        self.assertEqual(
+            result["timed_operations"], ["ECDSA_do_sign", "ECDSA_SIG_free"]
+        )
 
     def test_different_names_are_distinct_even_with_equal_operations(self):
         """The id is part of the identity; the operations are never inferred from a name."""

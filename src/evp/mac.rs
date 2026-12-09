@@ -83,6 +83,7 @@ use core::sync::atomic::AtomicI32;
 use core::sync::atomic::Ordering;
 
 use crate::context::dispatch::{entry_function, OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::algorithm::ossl_algorithm_get1_first_name;
 use crate::evp::fetch::{
     evp_generic_do_all, evp_generic_fetch, GenericDoAllFn, MethodFromAlgorithmFn,
@@ -96,7 +97,6 @@ use crate::params::{
 use crate::property::store::{MethodFreeFn, MethodUpRefFn};
 use crate::provider::{ossl_provider_ctx, ossl_provider_free, ossl_provider_up_ref, OsslProvider};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 
@@ -168,43 +168,13 @@ pub(crate) const OSSL_FUNC_MAC_SETTABLE_CTX_PARAMS: c_int = 12;
 /// structural check accepts a provider that publishes the symmetric-key form alone.
 const OSSL_FUNC_MAC_INIT_SKEY: c_int = 13;
 
-/// `OSSL_FUNC_mac_newctx_fn` — `void *(*)(void *provctx)`.
-pub(crate) type MacNewCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_mac_dupctx_fn` — `void *(*)(void *src)`.
-pub(crate) type MacDupCtxFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
-/// `OSSL_FUNC_mac_freectx_fn` — `void (*)(void *mctx)`.
-pub(crate) type MacFreeCtxFn = unsafe extern "C" fn(*mut c_void);
-/// `OSSL_FUNC_mac_init_fn` — `int (*)(void *mctx, const unsigned char *key, size_t keylen,
-/// const OSSL_PARAM params[])`.
-pub(crate) type MacInitFn =
-    unsafe extern "C" fn(*mut c_void, *const c_uchar, usize, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_mac_update_fn` — `int (*)(void *mctx, const unsigned char *in, size_t inl)`.
-pub(crate) type MacUpdateFn = unsafe extern "C" fn(*mut c_void, *const c_uchar, usize) -> c_int;
-/// `OSSL_FUNC_mac_final_fn` — `int (*)(void *mctx, unsigned char *out, size_t *outl,
-/// size_t outsize)`.
-pub(crate) type MacFinalFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_uchar, *mut usize, usize) -> c_int;
-/// `OSSL_FUNC_mac_gettable_params_fn` — `const OSSL_PARAM *(*)(void *provctx)`.
-pub(crate) type MacGettableParamsFn = unsafe extern "C" fn(*mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_mac_gettable_ctx_params_fn` — `const OSSL_PARAM *(*)(void *mctx, void *provctx)`.
-pub(crate) type MacGettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_mac_settable_ctx_params_fn` — the same signature.
-pub(crate) type MacSettableCtxParamsFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void) -> *const OsslParam;
-/// `OSSL_FUNC_mac_get_params_fn` — `int (*)(OSSL_PARAM params[])`.
-pub(crate) type MacGetParamsFn = unsafe extern "C" fn(*mut OsslParam) -> c_int;
-/// `OSSL_FUNC_mac_get_ctx_params_fn` — `int (*)(void *mctx, OSSL_PARAM params[])`.
-pub(crate) type MacGetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *mut OsslParam) -> c_int;
-/// `OSSL_FUNC_mac_set_ctx_params_fn` — `int (*)(void *mctx, const OSSL_PARAM params[])`.
-pub(crate) type MacSetCtxParamsFn = unsafe extern "C" fn(*mut c_void, *const OsslParam) -> c_int;
-/// `OSSL_FUNC_mac_init_skey_fn` — `int (*)(void *mctx, void *key, const OSSL_PARAM params[])`.
-///
-/// The `void *key` is an `EVP_SKEY`'s `keydata`, not the `EVP_SKEY` — which is why the method
-/// object's field is typed with an opaque pointer rather than with 7.3f's type. It is 7.3f's
-/// obligation either way; see `EVP_MAC_init_SKEY` below.
-pub(crate) type MacInitSkeyFn =
-    unsafe extern "C" fn(*mut c_void, *mut c_void, *const OsslParam) -> c_int;
+/// Every MAC callback type names only leaf types (`OsslParam` is a leaf definition), so the
+/// aliases live beside the struct in `evp_leaf`.
+pub(crate) use crate::evp_leaf::{
+    MacDupCtxFn, MacFinalFn, MacFreeCtxFn, MacGetCtxParamsFn, MacGetParamsFn,
+    MacGettableCtxParamsFn, MacGettableParamsFn, MacInitFn, MacInitSkeyFn, MacNewCtxFn,
+    MacSetCtxParamsFn, MacSettableCtxParamsFn, MacUpdateFn,
+};
 
 /// `OSSL_MAC_PARAM_SIZE` — `include/openssl/core_names.h`.
 pub(crate) const OSSL_MAC_PARAM_SIZE: *const c_char = c"size".as_ptr();
@@ -222,70 +192,52 @@ const OSSL_MAC_PARAM_DIGEST: *const c_char = c"digest".as_ptr();
 /// `OSSL_MAC_PARAM_CIPHER` — `include/openssl/core_names.h`, aliased to `OSSL_ALG_PARAM_CIPHER`.
 const OSSL_MAC_PARAM_CIPHER: *const c_char = c"cipher".as_ptr();
 
-/// `struct evp_mac_st` — `EVP_MAC`, from `include/crypto/evp.h`.
-///
-/// Nine callbacks and four bookkeeping fields, in the authority's order. Every callback is an
-/// `Option` because the authority tests each one for NULL before calling it — and because
-/// `evp_mac_from_algorithm` fills each field only if it is still NULL, which is how the *first*
-/// entry for an id wins.
-///
-/// `pub` for the reason every internal type in an exported signature is: eleven exported functions
-/// take or return one, Rust requires the type of an exported item's parameter to be at least as
-/// visible, and the authority keeps `evp_mac_st` in `include/crypto/evp.h`, which is not installed.
-/// Every field is `pub(crate)`, so nothing outside this crate can name or reach one.
-#[repr(C)]
-pub struct EvpMac {
-    /// `OSSL_PROVIDER *prov` — the provider that published it, holding a reference.
-    pub(crate) prov: *mut OsslProvider,
-    /// `int name_id` — the namemap identity the method was fetched under.
-    pub(crate) name_id: c_int,
-    /// `char *type_name` — the first alias, owned.
-    pub(crate) type_name: *mut c_char,
-    /// `const char *description` — the provider's own string, **not** owned.
-    pub(crate) description: *const c_char,
-    /// `CRYPTO_REF_COUNT refcnt`.
-    pub(crate) refcnt: AtomicI32,
-    /// `OSSL_FUNC_mac_newctx_fn *newctx`.
-    pub(crate) newctx: Option<MacNewCtxFn>,
-    /// `OSSL_FUNC_mac_dupctx_fn *dupctx`.
-    pub(crate) dupctx: Option<MacDupCtxFn>,
-    /// `OSSL_FUNC_mac_freectx_fn *freectx`.
-    pub(crate) freectx: Option<MacFreeCtxFn>,
-    /// `OSSL_FUNC_mac_init_fn *init`.
-    pub(crate) init: Option<MacInitFn>,
-    /// `OSSL_FUNC_mac_update_fn *update`.
-    pub(crate) update: Option<MacUpdateFn>,
-    /// `OSSL_FUNC_mac_final_fn *final`.
-    pub(crate) final_: Option<MacFinalFn>,
-    /// `OSSL_FUNC_mac_gettable_params_fn *gettable_params`.
-    pub(crate) gettable_params: Option<MacGettableParamsFn>,
-    /// `OSSL_FUNC_mac_gettable_ctx_params_fn *gettable_ctx_params`.
-    pub(crate) gettable_ctx_params: Option<MacGettableCtxParamsFn>,
-    /// `OSSL_FUNC_mac_settable_ctx_params_fn *settable_ctx_params`.
-    pub(crate) settable_ctx_params: Option<MacSettableCtxParamsFn>,
-    /// `OSSL_FUNC_mac_get_params_fn *get_params`.
-    pub(crate) get_params: Option<MacGetParamsFn>,
-    /// `OSSL_FUNC_mac_get_ctx_params_fn *get_ctx_params`.
-    pub(crate) get_ctx_params: Option<MacGetCtxParamsFn>,
-    /// `OSSL_FUNC_mac_set_ctx_params_fn *set_ctx_params`.
-    pub(crate) set_ctx_params: Option<MacSetCtxParamsFn>,
-    /// `OSSL_FUNC_mac_init_skey_fn *init_skey`.
-    pub(crate) init_skey: Option<MacInitSkeyFn>,
-}
+/// `struct evp_mac_st` — see [`crate::evp_leaf::EvpMac`]. `prov` is stored there as `void *`;
+/// the typed accessor below lives in this module.
+pub use crate::evp_leaf::EvpMac;
 
-/// `struct evp_mac_ctx_st` — `EVP_MAC_CTX`, from `crypto/evp/evp_local.h`.
-///
-/// **Two fields.** The method and the provider's opaque context, and nothing else — which is the
-/// smallest context object in the EVP layer and the clearest statement of what the provider
-/// interface moved: everything that used to live on the context now lives behind `algctx`.
-///
-/// `pub` for the same reason `EvpMac` is.
-#[repr(C)]
-pub struct EvpMacCtx {
-    /// `EVP_MAC *meth` — the method, holding a reference of this context's own.
-    pub(crate) meth: *mut EvpMac,
-    /// `void *algctx` — the provider's context, from `newctx`.
-    pub(crate) algctx: *mut c_void,
+/// `struct evp_mac_ctx_st` — see [`crate::evp_leaf::EvpMacCtx`].
+pub use crate::evp_leaf::EvpMacCtx;
+
+/// Typed accessors for the fields `EvpMac` stores as `void *`.
+impl EvpMac {
+    /// A method with every pointer and callback NULL, for internal construction and tests.
+    #[cfg(test)]
+    pub(crate) const fn empty() -> Self {
+        Self {
+            prov: ptr::null_mut(),
+            name_id: 0,
+            type_name: ptr::null_mut(),
+            description: ptr::null(),
+            refcnt: AtomicI32::new(0),
+            newctx: None,
+            dupctx: None,
+            freectx: None,
+            init: None,
+            update: None,
+            final_: None,
+            gettable_params: None,
+            gettable_ctx_params: None,
+            settable_ctx_params: None,
+            get_params: None,
+            get_ctx_params: None,
+            set_ctx_params: None,
+            init_skey: None,
+        }
+    }
+
+    /// # Contract
+    /// `prov` is NULL or a live `OsslProvider` whose reference `evp_mac_from_algorithm` took;
+    /// it is written only there and released by `evp_mac_free_int`.
+    pub(crate) fn provider(&self) -> *mut OsslProvider {
+        self.prov.cast::<OsslProvider>()
+    }
+
+    /// # Contract
+    /// The same as [`Self::provider`].
+    pub(crate) fn set_provider(&mut self, provider: *mut OsslProvider) {
+        self.prov = provider.cast::<c_void>();
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -465,7 +417,7 @@ unsafe extern "C" fn evp_mac_from_algorithm(
         }
     }
     // SAFETY: `mac` is live.
-    unsafe { (*mac).prov = prov };
+    unsafe { (*mac).set_provider(prov) };
 
     mac.cast::<c_void>()
 }
@@ -536,7 +488,7 @@ pub unsafe extern "C" fn EVP_MAC_free(mac: *mut EvpMac) {
     // SAFETY: the count reached zero, so this is the last reference and the block is this call's.
     unsafe {
         CRYPTO_free((*mac).type_name.cast::<c_void>(), FILE, LINE_FREE_TYPE_NAME);
-        ossl_provider_free((*mac).prov);
+        ossl_provider_free((*mac).provider());
         CRYPTO_free(mac.cast::<c_void>(), FILE, LINE_FREE_MAC);
     }
 }
@@ -561,7 +513,7 @@ pub(crate) unsafe fn evp_mac_get_number(mac: *const EvpMac) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn EVP_MAC_get0_provider(mac: *const EvpMac) -> *const OsslProvider {
     // SAFETY: `mac` is live per the contract.
-    unsafe { (*mac).prov }
+    unsafe { (*mac).provider() }
 }
 
 /// `const OSSL_PARAM *EVP_MAC_gettable_params(const EVP_MAC *mac)`.
@@ -578,7 +530,7 @@ pub unsafe extern "C" fn EVP_MAC_gettable_params(mac: *const EvpMac) -> *const O
         return ptr::null();
     };
     // SAFETY: `mac` is live, so a method with a `gettable_params` has a provider.
-    let provctx = unsafe { ossl_provider_ctx((*mac).prov) };
+    let provctx = unsafe { ossl_provider_ctx((*mac).provider()) };
     // SAFETY: `f` is the provider's own callback and `provctx` is its context.
     unsafe { f(provctx) }
 }
@@ -599,7 +551,7 @@ pub unsafe extern "C" fn EVP_MAC_gettable_ctx_params(mac: *const EvpMac) -> *con
         return ptr::null();
     };
     // SAFETY: `mac` is live, so a method with a `gettable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*mac).prov) };
+    let alg = unsafe { ossl_provider_ctx((*mac).provider()) };
     // SAFETY: `f` is the provider's own callback; NULL is the method-level context.
     unsafe { f(ptr::null_mut(), alg) }
 }
@@ -615,7 +567,7 @@ pub unsafe extern "C" fn EVP_MAC_settable_ctx_params(mac: *const EvpMac) -> *con
         return ptr::null();
     };
     // SAFETY: `mac` is live, so a method with a `settable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*mac).prov) };
+    let alg = unsafe { ossl_provider_ctx((*mac).provider()) };
     // SAFETY: `f` is the provider's own callback; NULL is the method-level context.
     unsafe { f(ptr::null_mut(), alg) }
 }
@@ -633,7 +585,7 @@ pub unsafe extern "C" fn EVP_MAC_CTX_gettable_params(ctx: *mut EvpMacCtx) -> *co
         return ptr::null();
     };
     // SAFETY: `meth` is live, so a method with a `gettable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*meth).prov) };
+    let alg = unsafe { ossl_provider_ctx((*meth).provider()) };
     // SAFETY: `f` is the provider's own callback and `algctx` is its context.
     unsafe { f((*ctx).algctx, alg) }
 }
@@ -651,7 +603,7 @@ pub unsafe extern "C" fn EVP_MAC_CTX_settable_params(ctx: *mut EvpMacCtx) -> *co
         return ptr::null();
     };
     // SAFETY: `meth` is live, so a method with a `settable_ctx_params` has a provider.
-    let alg = unsafe { ossl_provider_ctx((*meth).prov) };
+    let alg = unsafe { ossl_provider_ctx((*meth).provider()) };
     // SAFETY: `f` is the provider's own callback and `algctx` is its context.
     unsafe { f((*ctx).algctx, alg) }
 }
@@ -752,7 +704,7 @@ pub unsafe extern "C" fn EVP_MAC_is_a(mac: *const EvpMac, name: *const c_char) -
         return 0;
     }
     // SAFETY: `mac` is live per the contract.
-    let (prov, name_id) = unsafe { ((*mac).prov, (*mac).name_id) };
+    let (prov, name_id) = unsafe { ((*mac).provider(), (*mac).name_id) };
     // SAFETY: `prov` is the provider the method was fetched from and the visitor contract is the
     // namemap's.
     unsafe { evp_is_a(prov, name_id, ptr::null(), name) }
@@ -774,7 +726,7 @@ pub unsafe extern "C" fn EVP_MAC_names_do_all(
     data: *mut c_void,
 ) -> c_int {
     // SAFETY: `mac` is live per the contract.
-    let (prov, name_id) = unsafe { ((*mac).prov, (*mac).name_id) };
+    let (prov, name_id) = unsafe { ((*mac).provider(), (*mac).name_id) };
     if !prov.is_null() {
         // SAFETY: `prov` is live and the visitor contract is the namemap's.
         return unsafe { evp_names_do_all(prov, name_id, fn_, data) };
@@ -855,7 +807,7 @@ pub unsafe extern "C" fn EVP_MAC_CTX_new(mac: *mut EvpMac) -> *mut EvpMacCtx {
         return ptr::null_mut();
     };
     // SAFETY: `mac` is live, so a method with a `newctx` has a provider.
-    let provctx = unsafe { ossl_provider_ctx((*mac).prov) };
+    let provctx = unsafe { ossl_provider_ctx((*mac).provider()) };
     // SAFETY: `newctx` is the provider's own constructor and `provctx` is its context.
     let algctx = unsafe { newctx(provctx) };
     // SAFETY: `ctx` is live.
@@ -1123,7 +1075,7 @@ pub unsafe extern "C" fn EVP_MAC_init_SKEY(
     // SAFETY: `meth` is live.
     let init_skey = unsafe { (*meth).init_skey };
     // SAFETY: `meth` is live, so its provider is readable.
-    let meth_prov = unsafe { (*meth).prov };
+    let meth_prov = unsafe { (*meth).provider() };
     // SAFETY: `skey` is live per the contract.
     let skey_mgmt = unsafe { (*skey).skeymgmt };
     // SAFETY: `skey_mgmt` is the method this key holds a reference to.
@@ -1461,24 +1413,10 @@ mod tests {
     /// without a provider. `newctx` and `freectx` are the two the structural check requires.
     fn a_hand_built_mac() -> EvpMac {
         EvpMac {
-            prov: ptr::null_mut(),
             name_id: 7,
-            type_name: ptr::null_mut(),
             description: c"a hand-built MAC".as_ptr(),
             refcnt: AtomicI32::new(1),
-            newctx: None,
-            dupctx: None,
-            freectx: None,
-            init: None,
-            update: None,
-            final_: None,
-            gettable_params: None,
-            gettable_ctx_params: None,
-            settable_ctx_params: None,
-            get_params: None,
-            get_ctx_params: None,
-            set_ctx_params: None,
-            init_skey: None,
+            ..EvpMac::empty()
         }
     }
 

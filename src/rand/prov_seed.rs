@@ -33,6 +33,7 @@
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 
+use crate::crypto_abi::CRYPTO_clear_free;
 use crate::evp::rand::{
     evp_rand_can_seed, evp_rand_clear_seed, evp_rand_get_seed, EVP_RAND_generate,
 };
@@ -44,7 +45,6 @@ use crate::rand::rand_lib::ossl_rand_get0_seed_noncreating;
 use crate::rand::unix::{ossl_pool_acquire_entropy, ossl_pool_add_nonce_data};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_clear_free;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::secure::CRYPTO_secure_clear_free;

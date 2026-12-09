@@ -2,8 +2,9 @@
 # Export map for libssl.so.3, derived from the built authority DSO.
 #
 # Every symbol the authority actually exports, bound to the same ELF
-# version node. Nothing is added and nothing is dropped: the ABI-SYMBOL
-# court compares this script's effect against the authority exactly.
+# version node. The ABI-SYMBOL court compares this script's effect
+# against the authority exactly, plus the declared project-internal
+# cross-DSO symbols in forensics/tools/internal_exports.py.
 
 OPENSSL_3.0.0 {
     global:

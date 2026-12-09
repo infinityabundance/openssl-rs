@@ -1,0 +1,255 @@
+{
+  "schema": "openssl-rs.generator-pin-manifest/1",
+  "freezeTimePolicy": {
+    "policy": "freeze-time/1",
+    "meaning": "A freeze-time record is generated per release candidate, not per evidence edit. It may be non-current between releases (evidence_currency classifies that state FREEZE_TIME, never DRIFTED) but must be CURRENT at release admission (release_gate.py --require-freeze-time or --require-docs-inputs). Any failed input-verification (digest mismatch, unresolved observation) remains INCONSISTENT and is never allowed as freeze-time.",
+    "generators": [
+      "A16",
+      "A11"
+    ],
+    "decisionRecord": "forensics/FREEZE-TIME-SCOPE-2026-12-09.md"
+  },
+  "description": "The authority for each generator's declared source identity. forensics/tools/freeze_all.py and forensics/tools/pin_resolvability.py resolve a generator's declared/observed identity from this manifest first, falling back to the code constant only when the manifest has no entry, so advancing a pin edits this file alone. Advancing a pin with `python3 forensics/tools/pin_resolvability.py --advance GENERATOR=<40-hex>` sets declared/full and appends the previous identity to `superseded`; the guard cross-checks that `full` extends `declared` and that the named object resolves, and refuses under --strict otherwise. This file is excluded by exact path from the ETP6 package selection (etp6_package.SELECTION_EXCLUDED), so a pin advance cannot dirty the package manifest it feeds.",
+  "generated": "2026-12-08",
+  "preWorkMarkerRegistry": "forensics/PRE-WORK-MARKERS.json",
+  "preWorkMarkerDecision": "forensics/PRE-WORK-MARKERS.md",
+  "remote": "origin",
+  "history_note": "A15, A17, B2, B4 and A13 resolve only after a by-SHA fetch; they form one linear abandoned/rewritten lineage (A13 -> A15 -> A17 -> B2 -> B4) that is not an ancestor of HEAD. Their producer and record are absent at the pin, so the declared identity is a pre-work base, not a producer commit. They were recovered from origin on 2026-12-07 and are NOT substituted.",
+  "abandoned_lineage": [
+    "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+    "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+    "731b066e261ebc64cf8acb909df18d23b9b11883",
+    "ebc539869f887ae5df9a93572ecc54fe79943830",
+    "dc5855733d6c98095425b4f1a36655afaec866ce"
+  ],
+  "recoveredHistoricalIdentities": [
+    {
+      "short": "24ac742f5",
+      "full": "24ac742f5e62ba62a398071bd1b03c6517a68749",
+      "records": [
+        "b5/CONTROLS",
+        "b5/MONITOR",
+        "b5/WITNESSES"
+      ],
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-08 from origin by full SHA (gh api repos/infinityabundance/openssl-rs/commits/<short> then git fetch --no-tags origin <full>); no local ref contains it and it is not an ancestor of HEAD. Commit subject \"b4: classify before publishing, and publish nothing yet\". Observation of another lineage: CONTROLS and WITNESSES OBSERVED, MONITOR INCONSISTENT (input store/monitor-store.jsonl absent at this identity).",
+      "durability": "fetch-by-sha; tag push refused (token lacks workflow scope)"
+    },
+    {
+      "short": "19b710192",
+      "full": "19b710192932417497007697ea26c2939220edb5",
+      "records": [
+        "b6/ARCHIVE",
+        "b6/DEMONSTRATION",
+        "b6/FIXTURE-2"
+      ],
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-08 from origin by full SHA (gh api repos/infinityabundance/openssl-rs/commits/<short> then git fetch --no-tags origin <full>); no local ref contains it and it is not an ancestor of HEAD. Commit subject \"b3: freeze the reconciliation at its declared commit\". Observation of another lineage: DEMONSTRATION and FIXTURE-2 OBSERVED, ARCHIVE INCONSISTENT (its 9 archive-relative members/... paths are unverifiable at either identity).",
+      "durability": "fetch-by-sha; tag push refused (token lacks workflow scope)"
+    },
+    {
+      "short": "554acc9d0",
+      "full": "554acc9d0b5e83fc8d86b75943270b95fefe7e07",
+      "records": [
+        "b7/ENUMERATION"
+      ],
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-08 from origin by full SHA (gh api repos/infinityabundance/openssl-rs/commits/<short> then git fetch --no-tags origin <full>); no local ref contains it and it is not an ancestor of HEAD. Commit subject \"b6: withdrawal is not erasure, and replay is not current\". Observation of another lineage: ENUMERATION OBSERVED.",
+      "durability": "fetch-by-sha; tag push refused (token lacks workflow scope)"
+    }
+  ],
+  "identities": [
+    {
+      "generator": "A15",
+      "declared": "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+      "full": "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+      "producer": "evidence/a15/build_evidence.py",
+      "record": "evidence/a15",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/a15/build_evidence.py is absent at b099cd599",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "sourceIdentity.baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+    },
+    {
+      "generator": "A17",
+      "declared": "731b066e261ebc64cf8acb909df18d23b9b11883",
+      "full": "731b066e261ebc64cf8acb909df18d23b9b11883",
+      "producer": "evidence/a17/build_evidence.py",
+      "record": "evidence/a17",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/a17/build_evidence.py is absent at 731b066e2",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "sourceIdentity.baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+    },
+    {
+      "generator": "B2",
+      "declared": "ebc539869",
+      "full": "ebc539869f887ae5df9a93572ecc54fe79943830",
+      "producer": "evidence/b2/build_evidence.py",
+      "record": "evidence/b2",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "short pin resolved by gh api to ebc539869f887ae5df9a93572ecc54fe79943830, then fetched 2026-12-07; abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/b2/build_evidence.py is absent at ebc539869",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+    },
+    {
+      "generator": "A19",
+      "declared": "942d809870b0c1e40262c80a438af68822fe8b74",
+      "full": "942d809870b0c1e40262c80a438af68822fe8b74",
+      "producer": "evidence/a19/build_evidence.py",
+      "record": "evidence/a19",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 942d80987 through the enforcing snapshot driver in the same independent pass as B8; the declared identity is the full SHA the record itself carries (candidate.baseCommit), naming source commit S.",
+      "reproduction": "re-emitted deterministically at 942d80987 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-B8-A19-2026-12-08.md; PROPAGATION is CR_OK with 14 dependents (invalidated=14, spurious=0, stale=0)"
+    },
+    {
+      "generator": "A20",
+      "declared": "a45da79c57204b073b5a16902922e29ef0311b10",
+      "full": "a45da79c57204b073b5a16902922e29ef0311b10",
+      "producer": "evidence/a20/build_evidence.py",
+      "record": "evidence/a20",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at a45da79c5 as part of the A20,A21 re-emission pass; the declared identity is the full SHA the record itself carries (candidate.commit), naming source commit S.",
+      "reproduction": "re-emitted deterministically at a45da79c5 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-A20-A21-2026-12-08.md; every DECISION source recordSha256 matches its live source, the A21 SUMMARY decisionDigest equals sha256(evidence/a20/DECISION.json), and the installed diff is bounded to the identity fields"
+    },
+    {
+      "generator": "B4",
+      "declared": "dc5855733d6c98095425b4f1a36655afaec866ce",
+      "full": "dc5855733d6c98095425b4f1a36655afaec866ce",
+      "producer": "evidence/b4/build_evidence.py",
+      "record": "evidence/b4",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "recovered 2026-12-07 from origin by SHA (gh api + git fetch origin <full>); abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/b4/build_evidence.py is absent at dc5855733",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+    },
+    {
+      "generator": "B8",
+      "declared": "942d809870b0c1e40262c80a438af68822fe8b74",
+      "full": "942d809870b0c1e40262c80a438af68822fe8b74",
+      "producer": "evidence/b8/build_evidence.py",
+      "record": "evidence/b8",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 942d80987 through the enforcing snapshot driver (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 942d80987, which contains both the executed producer and the re-emitted records.",
+      "reproduction": "re-emitted deterministically at 942d80987 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-B8-A19-2026-12-08.md; the before counts remain observed at 2ed2cd79f and are not re-stamped; --check reports code=CE_OK files=4"
+    },
+    {
+      "generator": "A13",
+      "declared": "6b33f1caa",
+      "full": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+      "producer": "evidence/a13/build_evidence.py",
+      "record": "evidence/a13",
+      "producerPresent": false,
+      "recordPresent": false,
+      "ancestorOfHead": false,
+      "provenance": "short pin resolved by gh api to 6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47, then fetched 2026-12-07; abandoned lineage; pre-work base",
+      "reproduction": "NOT_RUN: producer evidence/a13/build_evidence.py is absent at 6b33f1caa; additionally NEEDS_BUILD (a Rust-built libcrypto.so.3) and no build was run",
+      "identityVerdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "declaredField": "sourceIdentity.baseCommit",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+    },
+    {
+      "generator": "A16",
+      "declared": "5f2bd83c554a0934bf1745373d9db55dcb1494d8",
+      "full": "5f2bd83c554a0934bf1745373d9db55dcb1494d8",
+      "producer": "evidence/a16/build_evidence.py",
+      "record": "evidence/a16",
+      "freezeTime": true,
+      "freezeTimePolicy": "freeze-time/1",
+      "freezeTimeNote": "Generated per release candidate; non-current between releases is FREEZE_TIME, not DRIFTED; must be CURRENT at release admission.",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 9e5b014ca through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base, with 1285 members, every member digest read from S's committed blobs (1285/1285 match, 0 missing) and 1285/1285 against the installed working tree, and 42/42 certificate members likewise; the member set is unchanged from 62fd2d5e4 (0 added, 0 removed) and the 3 members whose digests move are exactly the records re-pinned since that commit (etp6/MANIFEST, etp-t9/DEPENDENCIES, etp-t12/RUN), so only the identity fields and those member digests change, plus the appended superseded entry recording the prior freeze; no emitted record carries an absolute repository path",
+      "reproduction": "re-emitted deterministically at 9e5b014ca (driver runs [0, 0], byte-identical to the written records) in forensics/FINAL-A16-2026-12-08.md; the pin moves from 62fd2d5e4 so the records name the commit whose bounded-fact producer re-emitted them",
+      "superseded": [
+        {
+          "declared": "9e5b014ca0ea7cfa282cfffa6ad63fdf680f4da4",
+          "full": "9e5b014ca0ea7cfa282cfffa6ad63fdf680f4da4"
+        },
+        {
+          "declared": "ce49eab34bf508a11a2730ab218d8301a188dc99",
+          "full": "ce49eab34bf508a11a2730ab218d8301a188dc99"
+        },
+        {
+          "declared": "1fbe277e3d79901c6fd4d5452c49b375e2c6b09b",
+          "full": "1fbe277e3d79901c6fd4d5452c49b375e2c6b09b"
+        },
+        {
+          "declared": "2e9746c94ee491ba669abd20b4fbf3ffb70d8200",
+          "full": "2e9746c94ee491ba669abd20b4fbf3ffb70d8200"
+        }
+      ]
+    },
+    {
+      "generator": "A11",
+      "declared": "2bb2727cad48e76f84ed724500430dd030e01eed",
+      "full": "2bb2727cad48e76f84ed724500430dd030e01eed",
+      "producer": "evidence/a11/build_evidence.py",
+      "record": "evidence/a11",
+      "freezeTime": true,
+      "freezeTimePolicy": "freeze-time/1",
+      "freezeTimeNote": "Generated per release candidate; non-current between releases is FREEZE_TIME, not DRIFTED; must be CURRENT at release admission.",
+      "producerPresent": true,
+      "recordPresent": true,
+      "ancestorOfHead": true,
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 35b57fc7b through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base, with 1288 members, every member digest read from S's committed blobs (1288/1288 match, 0 missing) and 1288/1288 against the installed working tree; the member set is unchanged from 9dae64d4a (0 added, 0 removed) and the 6 digest-changed members are exactly the records whose bytes moved since that pin (A16 x3, etp-t12 x1, etp-t9 x1, etp6 x1), so only the identity fields and those member digests move; no emitted record carries an absolute repository path",
+      "reproduction": "re-emitted deterministically at 35b57fc7b (driver runs [0, 0], byte-identical to the written records) in forensics/FINAL-A11-2026-12-08.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0",
+      "superseded": [
+        {
+          "declared": "35b57fc7bd5c91453c597ec593cca830eee74a1e",
+          "full": "35b57fc7bd5c91453c597ec593cca830eee74a1e"
+        },
+        {
+          "declared": "d443fcb65436dd8013d46bc8abe4249257a34ee6",
+          "full": "d443fcb65436dd8013d46bc8abe4249257a34ee6"
+        },
+        {
+          "declared": "ebc30fd83432efdeee3c2f3b741f70e7fda34c62",
+          "full": "ebc30fd83432efdeee3c2f3b741f70e7fda34c62"
+        },
+        {
+          "declared": "9d1ee042b1c35104f737032b54cbee44365bce9b",
+          "full": "9d1ee042b1c35104f737032b54cbee44365bce9b"
+        }
+      ]
+    }
+  ]
+}

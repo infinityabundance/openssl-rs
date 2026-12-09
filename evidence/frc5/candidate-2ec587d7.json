@@ -1,0 +1,877 @@
+{
+ "artifact": {
+  "artifact": "artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+  "artifact_build_id": "9ec9249d7f40ba2a7e6491cc8489e16964759aa0",
+  "artifact_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
+  "runner": "evidence/frc5/run_callsites_2ec587d7.py",
+  "source_binding": "src/ read from the commit, not the working tree",
+  "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "supersedes_source_for": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json"
+ },
+ "counts": {
+  "blocked": 63,
+  "discharged": 0,
+  "excluded": 36,
+  "object": 26,
+  "source": 73,
+  "total": 99
+ },
+ "diff_vs_642d3e74": {
+  "old_counts": {
+   "blocked": 63,
+   "discharged": 0,
+   "excluded": 36,
+   "object": 26,
+   "source": 73,
+   "total": 99
+  },
+  "only_new": [
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.4742558309013170001",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.4742558309013170001",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ]
+  ],
+  "only_old": [
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.5460446486544162658",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.5460446486544162658",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ]
+  ],
+  "status_changes": []
+ },
+ "diff_vs_shipped": {
+  "old_counts": {
+   "blocked": 58,
+   "discharged": 0,
+   "excluded": 36,
+   "object": 21,
+   "source": 73,
+   "total": 94
+  },
+  "only_new": [
+   [
+    "object",
+    "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+    "mont_reduce_into",
+    "register-reaching-def"
+   ],
+   [
+    "object",
+    "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+    "mont_reduce_into",
+    "register-reaching-def"
+   ],
+   [
+    "object",
+    "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE12to_canonicalB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE14from_canonicalB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar12to_canonical",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.4742558309013170001",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.4742558309013170001",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+    "mod_exp_core_consttime_staged",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_fallible",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+    "mont_mul_fallible",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+    "mod_exp_core_consttime_staged",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base16typed_base_mul_x",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base17try_inverse_order",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3mulB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3sqrB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+    "wide_mul_x86",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+    "wide_mul_x86",
+    "direct"
+   ]
+  ],
+  "only_old": [
+   [
+    "object",
+    "_RNvMsi_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE12to_canonicalB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsi_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE14from_canonicalB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256NtB5_10P256Scalar12to_canonical",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256NtB5_10P256Scalar6invert",
+    "mont_reduce_into",
+    "register-reaching-def"
+   ],
+   [
+    "object",
+    "_RNvMsj_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256NtB5_10P256Scalar6invert",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+    "mod_exp_core_consttime_staged",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_fallible",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith15run_mont_ladder",
+    "mont_mul_ladder_into",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+    "mont_mul_fallible",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvNtNtCs9b9li1tRnxb_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+    "mod_exp_core_consttime_staged",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvXsc_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3mulB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvXsc_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3sqrB9_",
+    "mont_reduce_into",
+    "rip-relative-memory-slot"
+   ],
+   [
+    "object",
+    "_RNvXsg_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+    "wide_mul_x86",
+    "direct"
+   ],
+   [
+    "object",
+    "_RNvXsg_NtNtCs9b9li1tRnxb_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+    "wide_mul_x86",
+    "direct"
+   ]
+  ],
+  "status_changes": []
+ },
+ "discharged_note": "0 of 99. No site is discharged: FRC-1, FRC-2 and FRC-4 are PARTIAL at this candidate, and a per-call-site target witness is not a discharged precondition (AGENTS.md section 7 / section 22).",
+ "discharged_total": 0,
+ "groups": {
+  "BN-CTX": {
+   "adjudication": "EXCLUDED",
+   "exclusion_note": "empty-set exclusion, not a discharge: no FRC-5 site is reachable from BN_CTX_*. The separate BN_CTX poison-transition obligation is outside FRC-5 and remains NOT_RUN (no allocation-failure injection).",
+   "kernel": null,
+   "object_site_count": 0,
+   "reachability_witness": [
+    "the resolver enumerated every instruction that names a kernel entry: 13 direct calls, 1 address materialisation, 1 data slot; none lies in a BN_CTX_* function (the 26 object sites are listed in the inventory)",
+    "BN_CTX_start/get/end are workspace allocators and perform no arithmetic"
+   ],
+   "reachable_from": [
+    "BN_CTX_*"
+   ],
+   "sites": [],
+   "technical_dependency": null
+  },
+  "ECDSA-SIG-ASN1": {
+   "adjudication": "EXCLUDED",
+   "exclusion_note": "empty-set exclusion, not a discharge: no FRC-5 site is reachable from the signature (de)serialiser. The item-7.7 serialisation divergence is a separate obligation (FIXED deliberate), not an FRC-5 kernel site.",
+   "kernel": null,
+   "object_site_count": 0,
+   "reachability_witness": [
+    "src/ec/asn1.rs:444 d2i_ECDSA_SIG and :500 i2d_ECDSA_SIG perform DER (de)serialisation only",
+    "the resolver found no kernel-address reference in either function"
+   ],
+   "reachable_from": [
+    "d2i_ECDSA_SIG",
+    "i2d_ECDSA_SIG"
+   ],
+   "sites": [],
+   "technical_dependency": null
+  },
+  "GENERIC-MODEXP-STAGED": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mod_exp_core_consttime_staged",
+   "object_site_count": 2,
+   "reachability_witness": [
+    "src/bn/mont.rs:1238 BN_mod_exp_mont_consttime -> 1286 mod_exp_core_consttime_from_parts_prepared",
+    "src/bn/mont.rs:1112 bn_mod_exp_mont_impl -> 1187 mod_exp_core_consttime_policy",
+    "src/bn/arith.rs:2551 mod_exp_core_consttime_staged",
+    "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp384.counts.txt (BN_mod_exp_mont_consttime in-process)",
+    "evidence/safe-compatible/openssh/call-witness/sign-id_rsa.counts.txt"
+   ],
+   "reachable_from": [
+    "DH_compute_key + BN_mod_exp_mont_consttime",
+    "EVP_DigestSign* (ECDSA P-384/P-521, RSA)",
+    "ECDH_compute_key (P-384/P-521 generic path)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x34a723",
+     "callee": "mod_exp_core_consttime_staged",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 353bc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+     "target_address": "0x353bc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged"
+    },
+    {
+     "call_site": "0x354562",
+     "callee": "mod_exp_core_consttime_staged",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mod_exp_core_consttime_staged` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 353bc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+     "target_address": "0x353bc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this candidate, so Pre(c) => P is not established at the site; a witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-6 per-kernel EXECUTED reachability is ABSENT, so the site is on a source/dynamic-executed operation path but is not individually witnessed as executed at this DSO."
+  },
+  "GENERIC-MONT-LADDER": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mont_mul_ladder_into",
+   "object_site_count": 4,
+   "reachability_witness": [
+    "src/dh/key.rs:438 bn_mod_exp_mont_policy -> src/bn/mont.rs:1112 bn_mod_exp_mont_impl",
+    "src/bn/mont.rs:1187/1189 -> mod_exp_core_consttime_policy/from_parts_prepared",
+    "src/bn/arith.rs:2675 run_mont_ladder -> mont_mul_ladder_into",
+    "evidence/safe-compatible/openssh/call-witness/kex-diffie-hellman-group14-sha256.counts.txt",
+    "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp384.counts.txt"
+   ],
+   "reachable_from": [
+    "DH_compute_key + BN_mod_exp_mont_consttime",
+    "EVP_DigestSign* (ECDSA P-384/P-521, RSA)",
+    "ECDH_compute_key (P-384/P-521 generic path)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x34fe58",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 3514f0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "target_address": "0x3514f0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    },
+    {
+     "call_site": "0x34fff1",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 3514f0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "target_address": "0x3514f0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    },
+    {
+     "call_site": "0x35022c",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 3514f0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "target_address": "0x3514f0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    },
+    {
+     "call_site": "0x3503fe",
+     "callee": "mont_mul_ladder_into",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_ladder_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 3514f0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "target_address": "0x3514f0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith20mont_mul_ladder_into"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this candidate, so Pre(c) => P is not established at the site; a witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-6 per-kernel EXECUTED reachability is ABSENT, so the site is on a source/dynamic-executed operation path but is not individually witnessed as executed at this DSO."
+  },
+  "GENERIC-MONT-MUL": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mont_mul_fallible",
+   "object_site_count": 5,
+   "reachability_witness": [
+    "src/dh/key.rs:248 DH_compute_key -> 129 ossl_dh_compute_key -> 189 meth.bn_mod_exp",
+    "src/dh/key.rs:411 dh_bn_mod_exp -> 438 bn_mod_exp_mont_policy",
+    "src/bn/mont.rs:1112 bn_mod_exp_mont_impl -> 1187/1189 core -> run_mont_ladder",
+    "src/bn/mont.rs:326 mont_set, :837 BN_to_montgomery, :951 BN_mod_mul_montgomery -> mont_mul_fallible",
+    "src/bn/arith.rs:2551 mod_exp_core_consttime_staged -> mont_mul_fallible",
+    "evidence/safe-compatible/openssh/call-witness/kex-diffie-hellman-group14-sha256.counts.txt (DH_compute_key consumer-direct)",
+    "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp384.counts.txt (BN_mod_exp_mont_consttime in-process)",
+    "evidence/safe-compatible/openssh/call-witness/sign-id_rsa.counts.txt (BN_mod_exp_mont_consttime in-process)"
+   ],
+   "reachable_from": [
+    "DH_compute_key + BN_mod_exp_mont_consttime",
+    "EVP_DigestSign* (ECDSA P-384/P-521, RSA)",
+    "ECDH_compute_key (P-384/P-521 generic path)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x331ae8",
+     "callee": "mont_mul_fallible",
+     "caller": "BN_MONT_CTX_set",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 161fc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible>",
+     "slot_written_in": "BN_MONT_CTX_set",
+     "target_address": "0x161fc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x337f3c",
+     "callee": "mont_mul_fallible",
+     "caller": "BN_mod_mul_montgomery",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 161fc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible>",
+     "slot_written_in": "BN_mod_mul_montgomery",
+     "target_address": "0x161fc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x33cbd3",
+     "callee": "mont_mul_fallible",
+     "caller": "BN_to_montgomery",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 161fc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible>",
+     "slot_written_in": "BN_to_montgomery",
+     "target_address": "0x161fc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x34f4fa",
+     "callee": "mont_mul_fallible",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 161fc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "target_address": "0x161fc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    },
+    {
+     "call_site": "0x353d9b",
+     "callee": "mont_mul_fallible",
+     "caller": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_mul_fallible` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 161fc0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible>",
+     "slot_written_in": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+     "target_address": "0x161fc0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith17mont_mul_fallible"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this candidate, so Pre(c) => P is not established at the site; a witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-6 per-kernel EXECUTED reachability is ABSENT, so the site is on a source/dynamic-executed operation path but is not individually witnessed as executed at this DSO."
+  },
+  "P256-MONT-REDUCE": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "mont_reduce_into",
+   "object_site_count": 13,
+   "reachability_witness": [
+    "src/ec/ecdsa_ossl.rs:619 typed_base_mul_x",
+    "src/ec/p256/fixed_base.rs:1243 typed_base_mul_x -> 426 table_mul -> 482 to_affine -> 492 to_canonical",
+    "src/ec/p256/fixed_base.rs:128-138 fmul/fsqr -> FieldKernel::mul/sqr",
+    "src/ec/ecdh_ossl.rs:221 EC_POINT_mul (P-256 typed field kernel)",
+    "evidence/safe-compatible/openssh/call-witness/sign-id_ecdsa.counts.txt (EVP_DigestSign consumer-direct)",
+    "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp256.counts.txt (ECDH_compute_key consumer-direct, rc=0)"
+   ],
+   "reachable_from": [
+    "EVP_DigestSign* (ECDSA P-256)",
+    "ECDH_compute_key (P-256)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x3cbded",
+     "callee": "mont_reduce_into",
+     "caller": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "class": "register-reaching-def",
+     "disposition": "BLOCKED",
+     "filled_by": "the compiler materialises the kernel entry with a RIP-relative `lea` into the named register in the same basic block; there is no runtime writer and no application-controlled interface",
+     "function_pointer_slot": "%r12",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": "0x3cbdcd",
+     "slot_written_by": "lea 0xad6c(%rip),%r12        # 3d6b40 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into>",
+     "slot_written_in": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3cc10c",
+     "callee": "mont_reduce_into",
+     "caller": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "class": "register-reaching-def",
+     "disposition": "BLOCKED",
+     "filled_by": "the compiler materialises the kernel entry with a RIP-relative `lea` into the named register in the same basic block; there is no runtime writer and no application-controlled interface",
+     "function_pointer_slot": "%r12",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": "0x3cbdcd",
+     "slot_written_by": "lea 0xad6c(%rip),%r12        # 3d6b40 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into>",
+     "slot_written_in": "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3cfd92",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE12to_canonicalB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3d016d",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE14from_canonicalB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3d0367",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar12to_canonical",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3d0742",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.4742558309013170001",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3d0aff",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3d0ebd",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.4742558309013170001",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3f9e14",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3fbcca",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base16typed_base_mul_x",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x3fcb2e",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base17try_inverse_order",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x402780",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3mulB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    },
+    {
+     "call_site": "0x402aba",
+     "callee": "mont_reduce_into",
+     "caller": "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3sqrB9_",
+     "class": "rip-relative-memory-slot",
+     "disposition": "BLOCKED",
+     "filled_by": "the dynamic loader applies the DSO's single R_X86_64_RELATIVE relocation to this slot before RELRO; there is no runtime store and no application-controlled interface",
+     "function_pointer_slot": "0x8f3e28",
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `mont_reduce_into` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "the single R_X86_64_RELATIVE relocation whose addend is the kernel entry address, applied by the dynamic loader before RELRO",
+     "slot_written_in": "the DSO relocation table",
+     "target_address": "0x3d6b40",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25616mont_reduce_into"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this candidate, so Pre(c) => P is not established at the site; a witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-6 per-kernel EXECUTED reachability is ABSENT, so the site is on a source/dynamic-executed operation path but is not individually witnessed as executed at this DSO."
+  },
+  "P256-WIDE-MUL": {
+   "adjudication": "BLOCKED_TECHNICAL",
+   "kernel": "wide_mul_x86",
+   "object_site_count": 2,
+   "reachability_witness": [
+    "src/ec/p256/fixed_base.rs:128-138 fmul/fsqr -> FieldKernel::mul/sqr",
+    "src/ec/p256 (Arch<FieldKernel,FieldDomain>::mul/sqr call wide_mul_x86)",
+    "evidence/safe-compatible/openssh/call-witness/sign-id_ecdsa.counts.txt",
+    "evidence/safe-compatible/openssh/call-witness/kex-ecdh-sha2-nistp256.counts.txt"
+   ],
+   "reachable_from": [
+    "EVP_DigestSign* (ECDSA P-256)",
+    "ECDH_compute_key (P-256)"
+   ],
+   "sites": [
+    {
+     "call_site": "0x406a24",
+     "callee": "wide_mul_x86",
+     "caller": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 3d69b0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86>",
+     "slot_written_in": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+     "target_address": "0x3d69b0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86"
+    },
+    {
+     "call_site": "0x4070b4",
+     "callee": "wide_mul_x86",
+     "caller": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+     "class": "direct",
+     "disposition": "BLOCKED",
+     "filled_by": "the call instruction encodes the target entry address; no function-pointer slot is involved",
+     "function_pointer_slot": null,
+     "obligation": "FRC-1 mathematical correctness and FRC-2 memory correctness of `wide_mul_x86` are not discharged; the caller's Pre(c) => P is not established at this call site",
+     "slot_written_at": null,
+     "slot_written_by": "call 3d69b0 <_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86>",
+     "slot_written_in": "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+     "target_address": "0x3d69b0",
+     "target_symbol": "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25612wide_mul_x86"
+    }
+   ],
+   "technical_dependency": "FRC-1 (mathematical correctness) and FRC-2 (memory correctness) are PARTIAL at this candidate, so Pre(c) => P is not established at the site; a witness that the call targets the kernel is not a discharge of the kernel's precondition (AGENTS.md section 7 / section 22). FRC-6 per-kernel EXECUTED reachability is ABSENT, so the site is on a source/dynamic-executed operation path but is not individually witnessed as executed at this DSO."
+  }
+ },
+ "indirect_calls": {
+  "note": "unresolved indirect call/jmp instructions are attributed to their enclosing function but cannot be resolved to a kernel target, so they are counted here and not listed as kernel sites",
+  "resolved_to_kernel": 13,
+  "total": 71301,
+  "unresolved": 71288
+ },
+ "inventory": "evidence/frc5/CALL-SITES-2ec587d7.json",
+ "kernel_slots": {
+  "0x8f3e28": "mont_reduce_into"
+ },
+ "object_sites_grouped": 26,
+ "reachability_axis": {
+  "frc6_executed_per_kernel": "ABSENT",
+  "method": "source-path citations to the executed entry points plus the recorded dynamic call witnesses",
+  "note": "the dynamic witness attributes executed exported calls; it does not trace the internal kernels. Per-kernel EXECUTED reachability remains the FRC-6 gate."
+ },
+ "resolution_classes": {
+  "direct": 13,
+  "register-reaching-def": 2,
+  "rip-relative-memory-slot": 11
+ },
+ "schema": "openssl-rs.frc5.candidate-adjudication/v1",
+ "source_sites": {
+  "blocked_production": 37,
+  "excluded_test_only": 36,
+  "note": "source sites are bound to src/ of d6b0c395; the 37 production sites are BLOCKED and the 36 test-only sites are EXCLUDED by the tool's positive-scope witness. Source sites are not object call sites: the inlined helpers have no named extent, so FRC-4 source-to-binary correspondence is additionally unresolved.",
+  "total": 73
+ },
+ "supersedes": {
+  "note": "the 642d3e74 record remains the evidence for that artifact and is not edited; this record is the 2ec587d7-bound successor",
+  "record": "evidence/frc/closure-reeval/CALL-SITES-642d3e74.json"
+ }
+}

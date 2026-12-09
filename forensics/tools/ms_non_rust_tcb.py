@@ -182,8 +182,26 @@ NON_CLAIMS: tuple[str, ...] = tuple(ms_census.NON_CLAIMS) + (
 # small helpers
 # --------------------------------------------------------------------------------------------
 
+class ToolAbsent(RuntimeError):
+    """An external tool this inventory needs is not installed.
+
+    That is an environment gap, not a failed inventory: it is reported as
+    ``NOT_RUN`` (exit 2) and names the tool, instead of aborting as a
+    traceback. A tool that is present but exits nonzero is still a finding.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 def _run(argv: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(argv, cwd=str(REPO_ROOT), capture_output=True, text=True, check=False)
+    try:
+        return subprocess.run(argv, cwd=str(REPO_ROOT), capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: cc/nm is not installed here. Report NOT_RUN rather
+        # than turning an environment gap into a traceback.
+        raise ToolAbsent(argv[0]) from exc
 
 
 def _strip_comments(text: str) -> str:
@@ -1274,10 +1292,14 @@ def main(argv: list[str]) -> int:
 
     if args.self_test:
         return self_test()
-    if args.measure:
-        return _measure()
-    if args.check:
-        return _check()
+    try:
+        if args.measure:
+            return _measure()
+        if args.check:
+            return _check()
+    except ToolAbsent as absent:
+        print(f"[ms-non-rust-tcb] NOT_RUN: external tool {absent.tool!r} is absent")
+        return 2
     ap.print_help()
     return 2
 

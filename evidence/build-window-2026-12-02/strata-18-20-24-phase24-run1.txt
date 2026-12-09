@@ -1,0 +1,1157 @@
+  RT-RANKING-SOURCES               pass   (no probe, 10 source(s) 9 available 1 unavailable; 3450 normalized row(s); root=569d28319e6724bf...; 0 finding(s); control honest=True specificity=True no-hash->True mutated->True counted-present->True no-timestamp->True)
+      alpine-community-rdepends    distro-package     available   815ef15704e3 rows=466   retrieved=2026-10-07T13:06:07Z
+      alpine-main-rdepends         distro-package     available   fe41d27859fa rows=237   retrieved=2026-10-07T13:06:07Z
+      crates-rdepends              language-registry  available   304b85deb9c6 rows=100   retrieved=2026-10-07T13:06:07Z
+      debian-popcon                popularity         available   2054d46f3609 rows=80    retrieved=2026-10-07T13:06:07Z
+      debian-rdepends              distro-package     available   aea3ea5e8161 rows=943   retrieved=2026-10-07T13:06:07Z
+      fedora-rdepends              distro-package     available   e681f4dcf1aa rows=1220  retrieved=2026-10-07T13:06:07Z
+      homebrew-analytics           popularity         available   406470413e47 rows=3     retrieved=2026-10-07T13:06:07Z
+      homebrew-dependencies        language-registry  available   a15ae3e386bb rows=387   retrieved=2026-10-07T13:06:07Z
+      openssf-criticality          security-advisory  unavailable unknown      rows=0     retrieved=2026-10-07T13:06:07Z
+      openssf-scorecard            security-advisory  available   f821ca5c4324 rows=14    retrieved=2026-10-07T13:06:07Z
+  RT-CANDIDATE-UNIVERSE            pass   (no probe, 3099 identity(ies) -> 2100 family(ies), 907 alias collapse(s), 2 fork merge(s), 92 excluded non-consumer; 0 finding(s); control honest=True specificity=True alias->True promoted->True fork->True no-provenance->True)
+      identities by directness: {'DIRECT_OPENSSL_CONSUMER': 2907, 'NOT_ACTUALLY_OPENSSL': 92, 'TRANSITIVE_OPENSSL_CONSUMER': 100}
+      families by directness: {'DIRECT_OPENSSL_CONSUMER': 2007, 'TRANSITIVE_OPENSSL_CONSUMER': 93}
+      alias collapse: {'family': 'family:curl', 'aliases': ['curl', 'libcurl', 'libcurl4'], 'distro_packages': [{'ecosystem': 'alpine', 'package': 'libcurl'}, {'ecosystem': 'debian', 'package': 'libcurl4'}, {'ecosystem': 'fedora', 'package': 'libcurl'}], 'ecosystem_packages': [{'ecosystem': 'alpine', 'package': 'libcurl'}, {'ecosystem': 'debian', 'package': 'libcurl4'}, {'ecosystem': 'fedora', 'package': 'libcurl'}, {'ecosystem': 'homebrew', 'package': 'curl'}]}
+      provider group: openssl excluded=77 class=NOT_ACTUALLY_OPENSSL; transitive-through-libcurl absent=True; fork merge={'family': 'family:bind9', 'merged': ['bind9-next', 'bind9-next-libs'], 'aliases': ['bind9', 'bind9-libs', 'bind9-next', 'bind9-next-libs']}; forks-independent-without-evidence=[]
+  RT-AUTHORITY-CENSUS              pass   (no probe, cohort=53 passed=6 failed=47 linked=6 launched=5 no-recipe=42 with-recipe=11; 0 finding(s); control honest=True specificity=True system-linkage->True candidate-failure->True no-source-hash->True no-symbols->True)
+      cohort rule: min_sources=4 size=53 authority=forensics/authorities/prefix/openssl-3.6.4-production
+      AUTHORITY_BASELINE_FAIL libssh           L1-admitted-source configure-failure        configure failed: [Errno 2] No such file or directory: './configure'
+      AUTHORITY_BASELINE_FAIL jwt              L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL cargo            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL alpine           L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL borgbackup       L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL cargo-c          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL clamav           L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL coturn           L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL dnsdist          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL dovecot          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL fido2            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL grpc             L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL hydra            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL isync            L1-admitted-source configure-failure        configure failed: configure: error: OpenSSL libs and/or includes were 
+      AUTHORITY_BASELINE_FAIL kmod             L1-admitted-source configure-failure        configure failed: configure: error: *** scdoc needed for building manp
+      AUTHORITY_BASELINE_FAIL lastpass-cli     L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL libimobiledevice L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL libpq            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL librdkafka       L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL libshout         L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL libstrophe       L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL libwebsockets    L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL lighttpd         L1-admitted-source configure-failure        configure failed: [Errno 2] No such file or directory: './configure'
+      AUTHORITY_BASELINE_FAIL mariadb          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL mosquitto        L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL mupdf            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL netdata          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL nmap             L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL nmh              L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL nsd              L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL openvpn          L1-admitted-source configure-failure        configure failed: configure: error: libnl-genl-3.0 package not found o
+      AUTHORITY_BASELINE_FAIL pam-u2f          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL pdns             L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL pgbouncer        L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL rpki-client      L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL s-nail           L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL shairport-sync   L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL sofia-sip        L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL squid            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL ssldump          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL syslog-ng        L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL thrift           L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL tor              L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL unbound          L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL uwsgi            L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL w3m              L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      AUTHORITY_BASELINE_FAIL znc              L0-catalogued      acquire-failure          no pristine-source acquisition recipe is recorded for this family; the
+      authority-linkage curl         libcrypto.so.3->authority:libcrypto.so.3, libssl.so.3->authority:libssl.so.3
+      authority-linkage haproxy      libcrypto.so.3->authority:libcrypto.so.3, libssl.so.3->authority:libssl.so.3
+      authority-linkage monit        libcrypto.so.3->authority:libcrypto.so.3, libssl.so.3->authority:libssl.so.3
+      authority-linkage openssh      libcrypto.so.3->authority:libcrypto.so.3
+      authority-linkage pure-ftpd    libcrypto.so.3->authority:libcrypto.so.3, libssl.so.3->authority:libssl.so.3
+      authority-linkage redis        libcrypto.so.3->authority:libcrypto.so.3, libssl.so.3->authority:libssl.so.3
+  RT-FAMILY-FREEZE                 pass   (no probe, universe=2100 p1000=1000 reserve=1100 direct=1000 transitive=0; 0 finding(s); control honest=True specificity=True order->True short->True overlap->True root->True candidate->True)
+      rule: id=downstream-p1000-freeze/1 rank_key=['-source_breadth', '-distro_breadth', '-popularity', 'canonical_name', 'family_id'] p1000_size=1000 reserve_rule='the remaining ranked tail'
+      selection_root_hash=f2a0454fe4dca98556da2e958b6e70cebaf76becbebba69b2abd752e63deba4e inputs={'families_sha256': '4682c5c2523be6f64ca4be9d349747d4055b2a777d0441fee801448b3a17b60a', 'rule_sha256': 'e146cad57fedaebe98ffd9ad5744b05bb39a448f9159ccdc220c7b0a72a89c52', 'selection_input_root_hash': '569d28319e6724bf76f1db37e7daf2bf456bd3e4c459a838619ff31275a1f856'}
+      p1000[   1] family:libssh                      direct     sb=5 db=3 pop=0
+      p1000[   2] family:jwt                         direct     sb=4 db=3 pop=14274078
+      p1000[   3] family:cargo                       direct     sb=4 db=3 pop=1899
+      p1000[   4] family:alpine                      direct     sb=4 db=3 pop=0
+      p1000[   5] family:borgbackup                  direct     sb=4 db=3 pop=0
+      reserve[   1] family:libghc-hsopenssl-x509-system-dev cursor=0 direct     sb=1
+      reserve[   2] family:libghc-http-streams-dev     cursor=1 direct     sb=1
+      reserve[   3] family:libghc-openssl-streams-dev  cursor=2 direct     sb=1
+      candidate-subject rows in the downstream plane: []
+  RT-HOLDOUT-PARTITION             pass   (no probe, p1000=1000 development=800 holdout=200 per_band_holdout=20; 0 finding(s); control honest=True specificity=True moved->True deleted->True duplicated->True external->True root->True candidate->True)
+      rule: id=downstream-holdout-partition/1 seed=phase24-holdout-v1 fraction=1/5 bands=10 per_band_holdout=20 status=opened
+      partition_root_hash=2886e72f6e25ba62ee4f5f6a7f06eb14a2c2a7d0ea872cea50acc144cf2c1174
+      per-band holdout: {1: 20, 2: 20, 3: 20, 4: 20, 5: 20, 6: 20, 7: 20, 8: 20, 9: 20, 10: 20}
+      development[   1] band=1 family:libssh                      direct     libssh
+      development[   2] band=1 family:jwt                         direct     jwt
+      development[   3] band=1 family:cargo                       direct     cargo
+      holdout[  10] band=1 family:dnsdist                     direct     dnsdist
+      holdout[  20] band=1 family:libpq                       direct     libpq
+      holdout[  22] band=1 family:libshout                    direct     libshout
+      candidate-subject rows in the downstream plane: []
+  RT-BUILD-LINK-ATLAS              pass   (no probe, p1000=1000 rows=2000 with_recipe=307 no_recipe=693 auth_linked=245 cand_linked=245 cand_failed=62 linkage_proven=245 patches=0; 0 finding(s); control honest=True specificity=True authority-link->True missing-authority->True patch-count->True no-residual->True system->True source-root->True)
+      candidate install=artifacts/phase2/install libssl=1901de061d9d libcrypto=06b5f3384e34
+      candidate-linkage afflib       libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage afftools     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage aircrack-ng  libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage apache2-bin  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage apache2-http2 libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage apache2-ssl  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage apache2-utils libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage appx-util    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage apr-util     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage arm-trusted-firmware-tools libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage asterisk-srtp libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage axel         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage bannergrab   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage bip          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage bruteforce-salted-openssl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage bruteforce-wallet libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage carbon-c-relay libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage casync       libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage charybdis    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage cjose        libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage conserver-client libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage conserver-server libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage coturn       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.2.0']
+      candidate-linkage cowpatty     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage curl         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.2.0']
+      candidate-linkage curl-minimal libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.2.0']
+      candidate-linkage cyrus-sasl   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage cyrus-sasl-digestmd5 libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage cyrus-sasl-ntlm libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage cyrus-sasl-scram libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage dcap-tunnel-ssl libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage dcmtk        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage dma          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage dovecot      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage duo_unix     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage efitools     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage eggdrop      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage elinks       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage encfs        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage epic5        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage epic5-lite   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ewf-tools    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ewftools     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage exim         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.2.0']
+      candidate-linkage fastd        libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage fdm          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage fetchmail    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage fido2        libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage fossil       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage fsverity-utils libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage gensio       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage getdns       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage gftp-text    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage git-crypt    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage gmnisrv      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage gostsum      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage gsocket      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage gss-ntlmssp  libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage gvpe         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage h2o          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage h2o-evloop0.13 libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage haproxy      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.2.0']
+      candidate-linkage hcxkeys      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage hcxtools     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage hiredis-ssl  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage hitch        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage hopm         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage httest       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.6.0']
+      candidate-linkage httpd        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage httperf      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage httping      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage httrack      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage hydra        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage icecast      libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage icecast2     libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ike-scan     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ima-evm-utils libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage imapfilter   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage iperf3       libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ircd-hybrid  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ircii        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage irssi        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage isync        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ixwebsocket-libs libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage jimtcl       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage jwt          libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage kea          libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage keepalived   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage kmod         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage krb5         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage krb5-pkinit  libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lastpass-cli libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ldns         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ldnsutils    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lftp         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libafflib0v5 libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libaprutil1  libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libarchive   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcjose0    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcoap      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcpp-httplib0.11 libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-bignum-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-dsa-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-ec-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-pkcs10-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-random-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-rsa-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-openssl-x509-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libcrypt-smime-perl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libdcmtk17   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage libddsc0debian libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libeac3      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libengine-gost-openssl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libengine-pkcs11-openssl libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libesmtp     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libevent     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libevent-openssl-2.1-7 libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libevhtp     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libfsapfs1   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libfsverity  libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libgetdns10  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage libgit2      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libjose      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage libmongocrypt libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libnetconf2  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage liboauth2    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libpaho-mqtt libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage librabbitmq  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage librdkafka   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libre        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage librelp      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libretls     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libshout     libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libssh       libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libstrophe   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libtins      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libtpms      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libu2f-server libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libwebsockets libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage libxmlsec1   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.3.0', 'OPENSSL_3.4.0']
+      candidate-linkage libzip       libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lighttpd     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage links        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lua-cqueues  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lua-luaossl  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lua-sec      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage lynx         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage makepasswd   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage medusa       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage memcached    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mini-httpd   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage minizip-ng   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mktorrent    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mokutil      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage monit        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage monitoring-plugins libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mosh         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mosquitto    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mumble-server libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage mutt         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nagios-plugins-http libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nagios-plugins-ldap libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nagios-plugins-smtp libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nagios-plugins-tcp libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ncrack       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage neon         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage net-snmp     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nghttp2      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nginx        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage njs          libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nmap         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nmap-ncat    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nmh          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nrpe         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nsca-ng-client libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nsca-ng-server libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage nsd          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage opendkim     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage openldap     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage openssh      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage openssh-client libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage openssh-server libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage openvpn      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage osslsigncode libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.6.0']
+      candidate-linkage partclone    libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-openssl-aes libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-openssl-bignum libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-openssl-dsa libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-openssl-random libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-openssl-rsa libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-openssl-x509 libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-crypt-smime libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-net-dns-sec libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage perl-net-ssleay libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage pev          libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage php          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage poco         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage postfix      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage proftpd      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage prosody      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage proxytunnel  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage pure-ftpd    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage python3-scrypt libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage qpdf         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage rabbitmq-c   libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage radsecproxy  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage redis        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage rhash        libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage rsync        libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ruby         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage s-nail       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage s2n-tls      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage shellinabox  libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage siege        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage sipp         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage sipsak       libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage slowhttptest libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage slrn         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage socat        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage sofia-sip    libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage squid        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage srt          libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage srtp         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage sscg         libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ssldump      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage sslscan      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage sslsplit     libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage ssmtp        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage strongswan   libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage stunnel      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.6.0']
+      candidate-linkage swtpm        libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage tcl-tls      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage tcpdump      libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage tinc         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage tnftp        libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage trousers     libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage u-boot-tools libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage unbound      libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0', 'OPENSSL_3.4.0']
+      candidate-linkage vsftpd       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage w3m          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage wrk          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage xilinx-bootgen libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage yadifa       libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage yara         libcrypto.so.3->prefix:libcrypto.so.3 needs=['OPENSSL_3.0.0']
+      candidate-linkage znc          libcrypto.so.3->prefix:libcrypto.so.3, libssl.so.3->prefix:libssl.so.3 needs=['OPENSSL_3.0.0']
+      candidate-failure apk-tools    L1-admitted-source candidate-build-failure  the build failed: make: *** [Make.rules:337: src/] Error 2
+      candidate-failure atheme-services L3-built         candidate-build-failure  the build produced no artifact matching 'src/services/.libs/services'
+      candidate-failure bibtexconv   L2-configured    candidate-build-failure  the build failed: gmake: *** [Makefile:156: all] Error 2
+      candidate-failure bind9        L3-built         link-failure             the built artifact declares no libssl/libcrypto dependency, so the sub
+      candidate-failure canl-c       L1-admitted-source candidate-build-failure  the build failed: ./src/gen_err_codes.pl < ./src/canl_error_codes > ca
+      candidate-failure canl-c-examples L1-admitted-source candidate-build-failure  the build failed: ./src/gen_err_codes.pl < ./src/canl_error_codes > ca
+      candidate-failure ckermit      L1-admitted-source acquire-failure          extracting the pristine source failed: the step failed with no diagnos
+      candidate-failure davix        L2-configured    candidate-build-failure  the build failed: Cannot regenerate version.cmake from git
+      candidate-failure dmg2img      L1-admitted-source candidate-build-failure  the build failed: make: *** [Makefile:20: vfdecrypt] Error 1
+      candidate-failure dnsdist      L1-admitted-source configure-failure        configure failed: Package 'libedit', required by 'virtual:world', not 
+      candidate-failure dnsperf      L1-admitted-source configure-failure        configure failed: checking whether more special flags are required for
+      candidate-failure dsniff       L1-admitted-source configure-failure        configure failed: configure: error: Berkeley DB with 1.85 compatibilit
+      candidate-failure epic4        L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:135: wserv4] Error 2
+      candidate-failure eurephia     L2-configured    candidate-build-failure  the build failed: gmake: *** [Makefile:136: all] Error 2
+      candidate-failure ftp-ssl      L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:7: ftp.build] Error 2
+      candidate-failure ftpd-ssl     L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:7: ftpd.build] Error 2
+      candidate-failure galera-3     L1-admitted-source configure-failure        cmake configure failed: See also "/work/court/phase24-build-link/galer
+      candidate-failure galera-4     L1-admitted-source configure-failure        cmake configure failed: See also "/work/court/phase24-build-link/galer
+      candidate-failure globus-gsi-cert-utils L1-admitted-source configure-failure        configure failed: checking for globus-common >= 14, globus-openssl-mod
+      candidate-failure gridsite-clients L1-admitted-source configure-failure        configure failed: [Errno 2] No such file or directory: './configure'
+      candidate-failure i2pd         L1-admitted-source configure-failure        cmake configure failed: CMake Error: The source directory "/work/court
+      candidate-failure imapproxy    L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:67: src/main.o] Error 1
+      candidate-failure imx-code-signing-tool L1-admitted-source candidate-build-failure  the build failed: make: *** [Makefile:59: rel_bin] Error 2
+      candidate-failure ipmitool     L1-admitted-source configure-failure        configure failed: ** Unable to build Solaris 9 x86 IPMI interface supp
+      candidate-failure ipmiutil     L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:357: all] Error 2
+      candidate-failure jabberd2     L1-admitted-source configure-failure        configure failed: ./configure: line 13330: syntax error near unexpecte
+      candidate-failure kannel       L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:219: wmlscript/wsgram.c] Error 1
+      candidate-failure kore         L1-admitted-source candidate-build-failure  the build failed: cc -Wall -Wno-error -Wno-missing-prototypes -Wno-mis
+      candidate-failure krb5-k5tls   L3-built         candidate-build-failure  the build produced no artifact matching 'src/plugins/tls/k5tls.so'
+      candidate-failure lcmaps-plugins-verify-proxy L1-admitted-source candidate-build-failure  the build failed: make: *** No targets specified and no makefile found
+      candidate-failure libcrypt-ssleay-perl L1-admitted-source candidate-build-failure  the build failed: make: *** No targets specified and no makefile found
+      candidate-failure libcxxtools10 L2-configured    candidate-build-failure  the build failed: libtool: compile:  g++ -DHAVE_CONFIG_H -I. -I../src 
+      candidate-failure libdigidoc-tools L2-configured    candidate-build-failure  the build failed: [ 33%] Building C object libdigidoc/CMakeFiles/digid
+      candidate-failure libdigidoc2  L2-configured    candidate-build-failure  the build failed: [ 12%] Building C object libdigidoc/CMakeFiles/digid
+      candidate-failure libdkim1d    L1-admitted-source candidate-build-failure  the build failed: make: *** [Makefile:36: dkimverify.o] Error 1
+      candidate-failure libewf       L3-built         link-failure             the built artifact declares no libssl/libcrypto dependency, so the sub
+      candidate-failure libfreefare0 L2-configured    candidate-build-failure  the build failed: [ 10%] Building C object libfreefare/CMakeFiles/free
+      candidate-failure libfsapfs-utils L3-built         link-failure             the built artifact declares no libssl/libcrypto dependency, so the sub
+      candidate-failure megatools    L1-admitted-source configure-failure        meson setup failed: Package 'libffi', required by 'gobject-2.0', not f
+      candidate-failure nzbget       L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:980: all] Error 2
+      candidate-failure openfortivpn L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:582: src/openfortivpn-io.o] Erro
+      candidate-failure openiked     L2-configured    candidate-build-failure  the build failed: gmake: *** [Makefile:136: all] Error 2
+      candidate-failure ophcrack     L1-admitted-source configure-failure        configure failed: configure: error: Cannot find ssl libraries
+      candidate-failure partimage    L1-admitted-source configure-failure        configure failed: checking for strerror in -lcposix... no
+      candidate-failure pdns         L1-admitted-source configure-failure        configure failed: checking whether strerror_r returns char *... yes
+      candidate-failure pdns-recursor L1-admitted-source configure-failure        configure failed: checking for library containing clock_gettime... non
+      candidate-failure perdition    L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:396: all] Error 2
+      candidate-failure perl-crypt-ssleay L1-admitted-source candidate-build-failure  the build failed: make: *** No targets specified and no makefile found
+      candidate-failure python3-m2crypto L1-admitted-source configure-failure        the pre-build step failed: error: command '/work/court/phase24-build-l
+      candidate-failure rspamd       L1-admitted-source configure-failure        cmake configure failed: -- Configuring incomplete, errors occurred!
+      candidate-failure sbsigntool   L2-configured    candidate-build-failure  the build failed: gcc -Wall -Wextra --std=gnu99 -I../lib/ccan/ -Werror
+      candidate-failure sqlcipher    L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:839: sqlite3.c] Error 1
+      candidate-failure stubby       L1-admitted-source configure-failure        cmake configure failed: See also "/work/court/phase24-build-link/stubb
+      candidate-failure tcpflow      L1-admitted-source configure-failure        cmake configure failed: -- Looking for include file python2.7/Python.h
+      candidate-failure tpm2-tools   L1-admitted-source configure-failure        the pre-build step failed: autoreconf: error: /work/court/phase24-buil
+      candidate-failure unbound-anchor L3-built         link-failure             the built artifact declares no libssl/libcrypto dependency, so the sub
+      candidate-failure vboot-utils  L3-built         candidate-build-failure  the build produced no artifact matching 'build/futility/futility'
+      candidate-failure weex         L2-configured    candidate-build-failure  the build failed: checking for strerror... yes
+      candidate-failure xar          L1-admitted-source configure-failure        the pre-build step failed: make: *** [lib/Makefile.inc:199: lib/filetr
+      candidate-failure xrdp         L1-admitted-source configure-failure        configure failed: checking whether C compiler accepts -Werror... yes
+      candidate-failure yafc         L3-built         candidate-build-failure  the build produced no artifact matching 'src/yafc'
+      candidate-failure yapet        L2-configured    candidate-build-failure  the build failed: make: *** [Makefile:429: all] Error 2
+  RT-RUNTIME-FUNCTIONAL-ATLAS      pass   (no probe, p1000=1000 rows=2000 with_recipe=307 no_recipe=693 auth_loaded=156 auth_runtime=144 auth_functional=143 cand_loaded=156 cand_runtime=143 cand_functional=142 reaches_baseline=306 reaches_linked=241 not_linked=65 patches=0; 0 finding(s); control honest=True specificity=True baseline->True no-proof->True no-transcript->True missing-authority->True norm-erases->True above-permit->True)
+      loaded authority aircrack-ng L7-functional    aircrack-ng: WPA key-cracking path recovers the known key fr
+      loaded candidate aircrack-ng L7-functional    aircrack-ng: WPA key-cracking path recovers the known key fr
+      loaded authority arm-trusted-firmware-tools L7-functional    TF-A: cert_create signs a chain, openssl verifies it, a tamp
+      loaded candidate arm-trusted-firmware-tools L7-functional    TF-A: cert_create signs a chain, openssl verifies it, a tamp
+      loaded authority axel       L7-functional    axel: HTTPS download of a local fixture with the fixture CA 
+      loaded candidate axel       L7-functional    axel: HTTPS download of a local fixture with the fixture CA 
+      loaded authority bannergrab L7-functional    bannergrab: TLS banner/protocol; closed port yields none
+      loaded candidate bannergrab L7-functional    bannergrab: TLS banner/protocol; closed port yields none
+      loaded authority bip        L5-loaded        None
+      loaded candidate bip        L5-loaded        None
+      loaded authority bruteforce-salted-openssl L7-functional    bruteforce-salted-openssl: recover the fixture password from
+      loaded candidate bruteforce-salted-openssl L7-functional    bruteforce-salted-openssl: recover the fixture password from
+      loaded authority bruteforce-wallet L5-loaded        None
+      loaded candidate bruteforce-wallet L5-loaded        None
+      loaded authority carbon-c-relay L7-functional    carbon-c-relay: metric forwarded to a verified TLS sink + un
+      loaded candidate carbon-c-relay L7-functional    carbon-c-relay: metric forwarded to a verified TLS sink + un
+      loaded authority charybdis  L7-functional    charybdis: IRC greeting over verified TLS (setpriv euid drop
+      loaded candidate charybdis  L7-functional    charybdis: IRC greeting over verified TLS (setpriv euid drop
+      loaded authority cowpatty   L7-functional    cowpatty: genpmk PBKDF2-HMAC-SHA1 PMK for a fixed SSID/passp
+      loaded candidate cowpatty   L7-functional    cowpatty: genpmk PBKDF2-HMAC-SHA1 PMK for a fixed SSID/passp
+      loaded authority curl       L7-functional    curl: verified TLS1.3 fetch + unrelated-CA reject
+      loaded candidate curl       L7-functional    curl: verified TLS1.3 fetch + unrelated-CA reject
+      loaded authority curl-minimal L7-functional    curl-minimal: http_client bucket
+      loaded candidate curl-minimal L7-functional    curl-minimal: http_client bucket
+      loaded authority cyrus-sasl L7-functional    cyrus-sasl: client+server SASL over a socketpair + authentic
+      loaded candidate cyrus-sasl L7-functional    cyrus-sasl: client+server SASL over a socketpair + authentic
+      loaded authority cyrus-sasl-digestmd5 L7-functional    cyrus-sasl-digestmd5: client+server SASL over a socketpair +
+      loaded candidate cyrus-sasl-digestmd5 L7-functional    cyrus-sasl-digestmd5: client+server SASL over a socketpair +
+      loaded authority cyrus-sasl-scram L7-functional    cyrus-sasl-scram: client+server SASL over a socketpair + aut
+      loaded candidate cyrus-sasl-scram L7-functional    cyrus-sasl-scram: client+server SASL over a socketpair + aut
+      loaded authority dcap-tunnel-ssl L7-functional    dcap-tunnel-ssl: libsslTunnel establishes a TLS tunnel, send
+      loaded candidate dcap-tunnel-ssl L7-functional    dcap-tunnel-ssl: libsslTunnel establishes a TLS tunnel, send
+      loaded authority dma        L7-functional    DMA: message submitted to a local SMTPS peer over verified T
+      loaded candidate dma        L7-functional    DMA: message submitted to a local SMTPS peer over verified T
+      loaded authority dovecot    L7-functional    dovecot: installed master + IMAPS listener with the fixture 
+      loaded candidate dovecot    L7-functional    dovecot: installed master + IMAPS listener with the fixture 
+      loaded authority duo_unix   L7-functional    duo_unix: libduo HMAC-SHA1-signed preauth and authentication
+      loaded candidate duo_unix   L7-functional    duo_unix: libduo HMAC-SHA1-signed preauth and authentication
+      loaded authority efitools   L7-functional    efitools: certificate -> ESL -> signed authenticated variabl
+      loaded candidate efitools   L7-functional    efitools: certificate -> ESL -> signed authenticated variabl
+      loaded authority eggdrop    L7-functional    eggdrop: IRC-over-TLS registration and join; plaintext never
+      loaded candidate eggdrop    L7-functional    eggdrop: IRC-over-TLS registration and join; plaintext never
+      loaded authority elinks     L7-functional    elinks: a local HTTPS page rendered with the fixture CA + un
+      loaded candidate elinks     L7-functional    elinks: a local HTTPS page rendered with the fixture CA + un
+      loaded authority epic5      L7-functional    epic5: IRC-over-TLS registration and join; unrelated CA refu
+      loaded candidate epic5      L7-functional    epic5: IRC-over-TLS registration and join; unrelated CA refu
+      loaded authority epic5-lite L7-functional    epic5: IRC-over-TLS registration and join; unrelated CA refu
+      loaded candidate epic5-lite L7-functional    epic5: IRC-over-TLS registration and join; unrelated CA refu
+      loaded authority ewf-tools  L7-functional    ewf-tools: MD5/SHA-256 acquisition and re-verification + tam
+      loaded candidate ewf-tools  L7-functional    ewf-tools: MD5/SHA-256 acquisition and re-verification + tam
+      loaded authority ewftools   L7-functional    ewf-tools: MD5/SHA-256 acquisition and re-verification + tam
+      loaded candidate ewftools   L7-functional    ewf-tools: MD5/SHA-256 acquisition and re-verification + tam
+      loaded authority fetchmail  L7-functional    fetchmail: IMAPS poll to a local IMAP/TLS stub + message-bod
+      loaded candidate fetchmail  L7-functional    fetchmail: IMAPS poll to a local IMAP/TLS stub + message-bod
+      loaded authority fossil     L7-functional    fossil: verified TLS1.3 server + HTTP 200 + unrelated-CA rej
+      loaded candidate fossil     L7-functional    fossil: verified TLS1.3 server + HTTP 200 + unrelated-CA rej
+      loaded authority fsverity-utils L7-functional    fsverity-utils: digest bucket
+      loaded candidate fsverity-utils L7-functional    fsverity-utils: digest bucket
+      loaded authority gensio     L7-functional    gensio: ssl gensio over loopback TCP carries a request and r
+      loaded candidate gensio     L7-functional    gensio: ssl gensio over loopback TCP carries a request and r
+      loaded authority gftp-text  L7-functional    gftp-text: x509 chain verification (trusted CA accept; unrel
+      loaded candidate gftp-text  L7-functional    gftp-text: x509 chain verification (trusted CA accept; unrel
+      loaded authority git-crypt  L7-functional    git-crypt: init/export/lock over a local repository + cipher
+      loaded candidate git-crypt  L7-functional    git-crypt: init/export/lock over a local repository + cipher
+      loaded authority gmnisrv    L7-functional    gmnisrv: gemini server bucket
+      loaded candidate gmnisrv    L7-functional    gmnisrv: gemini server bucket
+      loaded authority gsocket    L5-loaded        None
+      loaded candidate gsocket    L5-loaded        None
+      loaded authority gvpe       L5-loaded        None
+      loaded candidate gvpe       L5-loaded        None
+      loaded authority haproxy    L7-functional    haproxy: TLS terminator with a verified response
+      loaded candidate haproxy    L7-functional    haproxy: TLS terminator with a verified response
+      loaded authority hcxkeys    L7-functional    hcxkeys: digest bucket
+      loaded candidate hcxkeys    L7-functional    hcxkeys: digest bucket
+      loaded authority hcxtools   L7-functional    hcxtools: hcxpmktool EVP PBKDF2-HMAC-SHA1 PMK matches the ex
+      loaded candidate hcxtools   L7-functional    hcxtools: hcxpmktool EVP PBKDF2-HMAC-SHA1 PMK matches the ex
+      loaded authority hiredis-ssl L7-functional    hiredis-ssl: verified TLS connect + PING + SET/GET + unrelat
+      loaded candidate hiredis-ssl L7-functional    hiredis-ssl: verified TLS connect + PING + SET/GET + unrelat
+      loaded authority hitch      L7-functional    hitch: verified TLS termination + proxied backend payload + 
+      loaded candidate hitch      L7-functional    hitch: verified TLS termination + proxied backend payload + 
+      loaded authority hopm       L5-loaded        None
+      loaded candidate hopm       L5-loaded        None
+      loaded authority httperf    L7-functional    httperf: one HTTPS reply; plaintext yields zero
+      loaded candidate httperf    L7-functional    httperf: one HTTPS reply; plaintext yields zero
+      loaded authority httping    L7-functional    httping: an HTTPS ping of a local page reports 200 OK + a pl
+      loaded candidate httping    L7-functional    httping: an HTTPS ping of a local page reports 200 OK + a pl
+      loaded authority hydra      L7-functional    hydra: https-get authenticates over a verified TLS session; 
+      loaded candidate hydra      L7-functional    hydra: https-get authenticates over a verified TLS session; 
+      loaded authority icecast    L7-functional    icecast: verified HTTPS GET of a fixture (200 + bytes) + unr
+      loaded candidate icecast    L7-functional    icecast: verified HTTPS GET of a fixture (200 + bytes) + unr
+      loaded authority icecast2   L7-functional    icecast: verified HTTPS GET of a fixture (200 + bytes) + unr
+      loaded candidate icecast2   L7-functional    icecast: verified HTTPS GET of a fixture (200 + bytes) + unr
+      loaded authority ike-scan   L5-loaded        None
+      loaded candidate ike-scan   L5-loaded        None
+      loaded authority ima-evm-utils L7-functional    evmctl: IMA SHA-256 sign/verify and tampered-file reject
+      loaded candidate ima-evm-utils L7-functional    evmctl: IMA SHA-256 sign/verify and tampered-file reject
+      loaded authority imapfilter L7-functional    imapfilter: IMAPS STATUS of the fixture mailbox + unrelated-
+      loaded candidate imapfilter L7-functional    imapfilter: IMAPS STATUS of the fixture mailbox + unrelated-
+      loaded authority iperf3     L7-functional    iperf3: local server/client throughput test + libiperf SHA-2
+      loaded candidate iperf3     L7-functional    iperf3: local server/client throughput test + libiperf SHA-2
+      loaded authority ircd-hybrid L7-functional    ircd-hybrid: IRC greeting over a verified TLS session (setpr
+      loaded candidate ircd-hybrid L7-functional    ircd-hybrid: IRC greeting over a verified TLS session (setpr
+      loaded authority ircii      L7-functional    ircii: IRC-over-TLS registration and join; unrelated CA refu
+      loaded candidate ircii      L7-functional    ircii: IRC-over-TLS registration and join; unrelated CA refu
+      loaded authority irssi      L7-functional    irssi: IRC-over-TLS registration and channel join; unrelated
+      loaded candidate irssi      L7-functional    irssi: IRC-over-TLS registration and channel join; unrelated
+      loaded authority isync      L7-functional    isync: mbsync IMAPS fetch + STARTTLS fetch from a local IMAP
+      loaded candidate isync      L7-functional    isync: mbsync IMAPS fetch + STARTTLS fetch from a local IMAP
+      loaded authority jimtcl     L7-functional    jimtcl: the aio extension's OpenSSL server accepts a TLS req
+      loaded candidate jimtcl     L7-functional    jimtcl: the aio extension's OpenSSL server accepts a TLS req
+      loaded authority keepalived L7-functional    keepalived: TLS page fetch + body-digest match + plaintext-p
+      loaded candidate keepalived L7-functional    keepalived: TLS page fetch + body-digest match + plaintext-p
+      loaded authority kmod       L7-functional    kmod: modinfo parses a signed module fixture's appended PKCS
+      loaded candidate kmod       L7-functional    kmod: modinfo parses a signed module fixture's appended PKCS
+      loaded authority ldns       L7-functional    ldns: DNSSEC RSASHA256 keygen + zone signing + verify + tamp
+      loaded candidate ldns       L7-functional    ldns: DNSSEC RSASHA256 keygen + zone signing + verify + tamp
+      loaded authority ldnsutils  L7-functional    ldnsutils: digest bucket
+      loaded candidate ldnsutils  L7-functional    ldnsutils: digest bucket
+      loaded authority lftp       L7-functional    lftp: `get` over verified local HTTPS + unrelated-CA reject
+      loaded candidate lftp       L7-functional    lftp: `get` over verified local HTTPS + unrelated-CA reject
+      loaded authority libarchive L7-functional    libarchive: in-memory tar create/read + libcrypto SHA-256 di
+      loaded candidate libarchive L7-functional    libarchive: in-memory tar create/read + libcrypto SHA-256 di
+      loaded authority libcpp-httplib0.11 L7-functional    cpp-httplib 0.11.4: SSLServer/SSLClient verified fetch + unr
+      loaded candidate libcpp-httplib0.11 L7-functional    cpp-httplib 0.11.4: SSLServer/SSLClient verified fetch + unr
+      loaded authority libcrypt-openssl-bignum-perl L7-functional    Crypt::OpenSSL::Bignum 0.09: BN add/mul/mod_exp/mod_inverse
+      loaded candidate libcrypt-openssl-bignum-perl L7-functional    Crypt::OpenSSL::Bignum 0.09: BN add/mul/mod_exp/mod_inverse
+      loaded authority libcrypt-openssl-dsa-perl L7-functional    Crypt::OpenSSL::DSA 0.20: DSA keygen, sign/verify and PEM ro
+      loaded candidate libcrypt-openssl-dsa-perl L7-functional    Crypt::OpenSSL::DSA 0.20: DSA keygen, sign/verify and PEM ro
+      loaded authority libcrypt-openssl-ec-perl L7-functional    Crypt::OpenSSL::EC 1.32: P-256 group construction and point 
+      loaded candidate libcrypt-openssl-ec-perl L7-functional    Crypt::OpenSSL::EC 1.32: P-256 group construction and point 
+      loaded authority libcrypt-openssl-pkcs10-perl L7-functional    Crypt::OpenSSL::PKCS10 0.19: CSR construction/signing and pu
+      loaded candidate libcrypt-openssl-pkcs10-perl L7-functional    Crypt::OpenSSL::PKCS10 0.19: CSR construction/signing and pu
+      loaded authority libcrypt-openssl-random-perl L7-functional    Crypt::OpenSSL::Random 0.15: RAND_bytes and RAND_status
+      loaded candidate libcrypt-openssl-random-perl L7-functional    Crypt::OpenSSL::Random 0.15: RAND_bytes and RAND_status
+      loaded authority libcrypt-openssl-rsa-perl L7-functional    Crypt::OpenSSL::RSA 0.33: RSA keygen, sign/verify and public
+      loaded candidate libcrypt-openssl-rsa-perl L7-functional    Crypt::OpenSSL::RSA 0.33: RSA keygen, sign/verify and public
+      loaded authority libcrypt-openssl-x509-perl L7-functional    Crypt::OpenSSL::X509 1.9.14: parse, fingerprint, extensions 
+      loaded candidate libcrypt-openssl-x509-perl L7-functional    Crypt::OpenSSL::X509 1.9.14: parse, fingerprint, extensions 
+      loaded authority libcrypt-smime-perl L7-functional    Crypt::SMIME 0.28: CMS sign/check and encrypt/decrypt (S/MIM
+      loaded candidate libcrypt-smime-perl L7-functional    Crypt::SMIME 0.28: CMS sign/check and encrypt/decrypt (S/MIM
+      loaded authority libevent   L7-functional    libevent: bufferevent_openssl client+server over a socketpai
+      loaded candidate libevent   L7-functional    libevent: bufferevent_openssl client+server over a socketpai
+      loaded authority libevent-openssl-2.1-7 L7-functional    libevent: bufferevent_openssl client+server over a socketpai
+      loaded candidate libevent-openssl-2.1-7 L7-functional    libevent: bufferevent_openssl client+server over a socketpai
+      loaded authority libfsverity L7-functional    libfsverity: digest bucket
+      loaded candidate libfsverity L7-functional    libfsverity: digest bucket
+      loaded authority librdkafka L7-functional    librdkafka: producer with security.protocol=ssl + fixture-CA
+      loaded candidate librdkafka L7-functional    librdkafka: producer with security.protocol=ssl + fixture-CA
+      loaded authority libre      L7-functional    libre: an RTP packet protected with SRTP_AES_CM_128_HMAC_SHA
+      loaded candidate libre      L7-functional    libre: an RTP packet protected with SRTP_AES_CM_128_HMAC_SHA
+      loaded authority librelp    L7-functional    librelp: the tree's own send/receive pair carries a message 
+      loaded candidate librelp    L7-functional    librelp: the tree's own send/receive pair carries a message 
+      loaded authority libretls   L7-functional    libretls: libtls client+server over a socketpair + TLS1.3 + 
+      loaded candidate libretls   L7-functional    libretls: libtls client+server over a socketpair + TLS1.3 + 
+      loaded authority libshout   L5-loaded        libshout: SOURCE stream to an Icecast peer over verified TLS
+      loaded candidate libshout   L5-loaded        libshout: SOURCE stream to an Icecast peer over verified TLS
+      loaded authority libtpms    L7-functional    libtpms: TPM2_Startup, GetCapability(PT_FIXED) and GetRandom
+      loaded candidate libtpms    L7-functional    libtpms: TPM2_Startup, GetCapability(PT_FIXED) and GetRandom
+      loaded authority libu2f-server L7-functional    libu2f-server: ES256 U2F registration and authentication + a
+      loaded candidate libu2f-server L7-functional    libu2f-server: ES256 U2F registration and authentication + a
+      loaded authority libxmlsec1 L7-functional    xmlsec1: RSA-SHA256 sign/verify and tampered-document reject
+      loaded candidate libxmlsec1 L7-functional    xmlsec1: RSA-SHA256 sign/verify and tampered-document reject
+      loaded authority lighttpd   L7-functional    lighttpd: mod_openssl serves a local document + unrelated-CA
+      loaded candidate lighttpd   L7-functional    lighttpd: mod_openssl serves a local document + unrelated-CA
+      loaded authority links      L7-functional    links: non-interactive `-dump` HTTPS fetch + fixture-CA veri
+      loaded candidate links      L7-functional    links: non-interactive `-dump` HTTPS fetch + fixture-CA veri
+      loaded authority lua-luaossl L7-functional    lua-luaossl: SHA-256 and HMAC-SHA256 vectors through the Lua
+      loaded candidate lua-luaossl L7-functional    lua-luaossl: SHA-256 and HMAC-SHA256 vectors through the Lua
+      loaded authority lua-sec    L7-functional    lua-sec: LuaSec TLS1.3 client handshake and payload round tr
+      loaded candidate lua-sec    L7-functional    lua-sec: LuaSec TLS1.3 client handshake and payload round tr
+      loaded authority lynx       L7-functional    lynx: a local HTTPS page rendered with the fixture CA + unre
+      loaded candidate lynx       L7-functional    lynx: a local HTTPS page rendered with the fixture CA + unre
+      loaded authority makepasswd L7-functional    makepasswd: OpenSSL MD5 digest is exact and deterministic
+      loaded candidate makepasswd L7-functional    makepasswd: OpenSSL MD5 digest is exact and deterministic
+      loaded authority memcached  L7-functional    memcached: TLS1.3 set/get round trip + plaintext refusal + u
+      loaded candidate memcached  L7-functional    memcached: TLS1.3 set/get round trip + plaintext refusal + u
+      loaded authority mini-httpd L7-functional    mini_httpd: verified HTTPS GET of a fixture (200 + bytes) + 
+      loaded candidate mini-httpd L7-functional    mini_httpd: verified HTTPS GET of a fixture (200 + bytes) + 
+      loaded authority mktorrent  L7-functional    mktorrent: OpenSSL SHA-1 piece hashes give an exact info has
+      loaded candidate mktorrent  L7-functional    mktorrent: OpenSSL SHA-1 piece hashes give an exact info has
+      loaded authority monit      L7-functional    monit: TLS httpd handshake + HTTP response over TLS 1.3 and 
+      loaded candidate monit      L7-functional    monit: TLS httpd handshake + HTTP response over TLS 1.3 and 
+      loaded authority mosh       L5-loaded        None
+      loaded candidate mosh       L5-loaded        None
+      loaded authority mosquitto  L7-functional    mosquitto: broker TLS listener + retained publish + subscrib
+      loaded candidate mosquitto  L7-functional    mosquitto: broker TLS listener + retained publish + subscrib
+      loaded authority mutt       L7-functional    mutt: message submitted to a local SMTPS peer over verified 
+      loaded candidate mutt       L7-functional    mutt: message submitted to a local SMTPS peer over verified 
+      loaded authority ncrack     L7-functional    ncrack: HTTPS authentication over a verified TLS session; th
+      loaded candidate ncrack     L7-functional    ncrack: HTTPS authentication over a verified TLS session; th
+      loaded authority net-snmp   L7-functional    net-snmp: SNMPv3 SHA-authenticated GET returns the fixture O
+      loaded candidate net-snmp   L7-functional    net-snmp: SNMPv3 SHA-authenticated GET returns the fixture O
+      loaded authority nginx      L7-functional    nginx: verified TLS1.3 server response
+      loaded candidate nginx      L7-functional    nginx: verified TLS1.3 server response
+      loaded authority njs        L7-functional    njs: SHA-256 and SHA-1 vectors through the crypto module
+      loaded candidate njs        L7-functional    njs: SHA-256 and SHA-1 vectors through the crypto module
+      loaded authority nmap       L7-functional    nmap: NSE ssl-cert + ssl-enum-ciphers against a local TLS se
+      loaded candidate nmap       L7-functional    nmap: NSE ssl-cert + ssl-enum-ciphers against a local TLS se
+      loaded authority nmap-ncat  L7-functional    ncat: TLS echo + payload match + unrelated-CA reject
+      loaded candidate nmap-ncat  L7-functional    ncat: TLS echo + payload match + unrelated-CA reject
+      loaded authority nmh        L7-functional    nmh: send over SMTP STARTTLS + unrelated-CA reject
+      loaded candidate nmh        L7-functional    nmh: send over SMTP STARTTLS + unrelated-CA reject
+      loaded authority nrpe       L7-functional    nrpe: NRPE command result over a verified local TLS session;
+      loaded candidate nrpe       L7-functional    nrpe: NRPE command result over a verified local TLS session;
+      loaded authority nsd        L7-functional    nsd: DNS-over-TLS authoritative answer; plaintext on the TLS
+      loaded candidate nsd        L7-functional    nsd: DNS-over-TLS authoritative answer; plaintext on the TLS
+      loaded authority opendkim   L7-functional    opendkim: libopendkim signs a message with RSA-SHA256 and ve
+      loaded candidate opendkim   L7-functional    opendkim: libopendkim signs a message with RSA-SHA256 and ve
+      loaded authority openldap   L7-functional    openldap: ldaps:// add + base search + unrelated-CA reject
+      loaded candidate openldap   L7-functional    openldap: ldaps:// add + base search + unrelated-CA reject
+      loaded authority openssh    L7-functional    openssh: ssh-keygen Ed25519 sign/verify (libcrypto)
+      loaded candidate openssh    L7-functional    openssh: ssh-keygen Ed25519 sign/verify (libcrypto)
+      loaded authority openssh-client L7-functional    openssh-client: ssh client bucket
+      loaded candidate openssh-client L7-functional    openssh-client: ssh client bucket
+      loaded authority openssh-server L5-loaded        unavailable
+      loaded candidate openssh-server L5-loaded        unavailable
+      loaded authority openvpn    L7-functional    openvpn: mutual certificate verify + TLS1.3 control channel 
+      loaded candidate openvpn    L7-functional    openvpn: mutual certificate verify + TLS1.3 control channel 
+      loaded authority partclone  L7-functional    partclone.extfs: torrent_info SHA-1 equals the block-file di
+      loaded candidate partclone  L7-functional    partclone.extfs: torrent_info SHA-1 equals the block-file di
+      loaded authority perl-crypt-openssl-aes L7-functional    Crypt::OpenSSL::AES 0.23: AES-256 ECB/CBC encrypt/decrypt ro
+      loaded candidate perl-crypt-openssl-aes L7-functional    Crypt::OpenSSL::AES 0.23: AES-256 ECB/CBC encrypt/decrypt ro
+      loaded authority perl-crypt-openssl-bignum L7-functional    Crypt::OpenSSL::Bignum 0.09: BN add/mul/mod_exp/mod_inverse
+      loaded candidate perl-crypt-openssl-bignum L7-functional    Crypt::OpenSSL::Bignum 0.09: BN add/mul/mod_exp/mod_inverse
+      loaded authority perl-crypt-openssl-dsa L7-functional    Crypt::OpenSSL::DSA 0.20: DSA keygen, sign/verify and PEM ro
+      loaded candidate perl-crypt-openssl-dsa L7-functional    Crypt::OpenSSL::DSA 0.20: DSA keygen, sign/verify and PEM ro
+      loaded authority perl-crypt-openssl-random L7-functional    Crypt::OpenSSL::Random 0.15: RAND_bytes and RAND_status
+      loaded candidate perl-crypt-openssl-random L7-functional    Crypt::OpenSSL::Random 0.15: RAND_bytes and RAND_status
+      loaded authority perl-crypt-openssl-rsa L7-functional    Crypt::OpenSSL::RSA 0.33: RSA keygen, sign/verify and public
+      loaded candidate perl-crypt-openssl-rsa L7-functional    Crypt::OpenSSL::RSA 0.33: RSA keygen, sign/verify and public
+      loaded authority perl-crypt-openssl-x509 L7-functional    Crypt::OpenSSL::X509 1.9.14: parse, fingerprint, extensions 
+      loaded candidate perl-crypt-openssl-x509 L7-functional    Crypt::OpenSSL::X509 1.9.14: parse, fingerprint, extensions 
+      loaded authority perl-crypt-smime L7-functional    Crypt::SMIME 0.28: CMS sign/check and encrypt/decrypt (S/MIM
+      loaded candidate perl-crypt-smime L7-functional    Crypt::SMIME 0.28: CMS sign/check and encrypt/decrypt (S/MIM
+      loaded authority perl-net-dns-sec L5-loaded        Net::DNS::SEC 1.20: DNSSEC sign/verify + tampered-RRset reje
+      loaded candidate perl-net-dns-sec L5-loaded        Net::DNS::SEC 1.20: DNSSEC sign/verify + tampered-RRset reje
+      loaded authority perl-net-ssleay L7-functional    Net::SSLeay 1.92: verified TLS handshake, payload and sessio
+      loaded candidate perl-net-ssleay L7-functional    Net::SSLeay 1.92: verified TLS handshake, payload and sessio
+      loaded authority php        L7-functional    PHP 8.2 openssl ext: PKCS#12 roundtrip, CMS sign/verify/encr
+      loaded candidate php        L7-functional    PHP 8.2 openssl ext: PKCS#12 roundtrip, CMS sign/verify/encr
+      loaded authority postfix    L7-functional    Postfix posttls-finger: implicit-TLS (SMTPS) handshake, TLS1
+      loaded candidate postfix    L7-functional    Postfix posttls-finger: implicit-TLS (SMTPS) handshake, TLS1
+      loaded authority proftpd    L6-runtime       proftpd: explicit FTPS login + PWD + LIST over PROT P + plai
+      loaded candidate proftpd    L6-runtime       proftpd: explicit FTPS login + PWD + LIST over PROT P + plai
+      loaded authority prosody    L7-functional    prosody: XMPP STARTTLS, SASL PLAIN, resource bind and IQ pin
+      loaded candidate prosody    L7-functional    prosody: XMPP STARTTLS, SASL PLAIN, resource bind and IQ pin
+      loaded authority proxytunnel L7-functional    proxytunnel: HTTP CONNECT through a local proxy + TLS 1.3 to
+      loaded candidate proxytunnel L7-functional    proxytunnel: HTTP CONNECT through a local proxy + TLS 1.3 to
+      loaded authority pure-ftpd  L7-functional    pure-ftpd: authenticated FTPS login + PWD over explicit TLS 
+      loaded candidate pure-ftpd  L7-functional    pure-ftpd: authenticated FTPS login + PWD over explicit TLS 
+      loaded authority radsecproxy L7-functional    radsecproxy: RadSec Access-Request relayed to a local UDP ba
+      loaded candidate radsecproxy L7-functional    radsecproxy: RadSec Access-Request relayed to a local UDP ba
+      loaded authority redis      L7-functional    redis: TLS handshake + encrypted PING/+PONG + SET/GET round 
+      loaded candidate redis      L7-functional    redis: TLS handshake + encrypted PING/+PONG + SET/GET round 
+      loaded authority rhash      L7-functional    rhash: digest bucket
+      loaded candidate rhash      L7-functional    rhash: digest bucket
+      loaded authority rsync      L7-functional    rsync: local copy + OpenSSL-MD5 checksum skip/transfer
+      loaded candidate rsync      L7-functional    rsync: local copy + OpenSSL-MD5 checksum skip/transfer
+      loaded authority ruby       L7-functional    Ruby 3.1 ext/openssl: store verify, PKCS#12, PKCS#7, OCSP re
+      loaded candidate ruby       L7-functional    Ruby 3.1 ext/openssl: store verify, PKCS#12, PKCS#7, OCSP re
+      loaded authority s-nail     L7-functional    s-nail: SMTP submission over STARTTLS to a local stub, messa
+      loaded candidate s-nail     L7-functional    s-nail: SMTP submission over STARTTLS to a local stub, messa
+      loaded authority shellinabox L7-functional    shellinabox: web terminal served over verified TLS
+      loaded candidate shellinabox L7-functional    shellinabox: web terminal served over verified TLS
+      loaded authority siege      L7-functional    siege: http_bench bucket
+      loaded candidate siege      L7-functional    siege: http_bench bucket
+      loaded authority sipsak     L7-functional    sipsak: SIP OPTIONS with MD5 digest auth + wrong-password re
+      loaded candidate sipsak     L7-functional    sipsak: SIP OPTIONS with MD5 digest auth + wrong-password re
+      loaded authority slowhttptest L7-functional    slowhttptest: HTTPS slow-read exchange + plaintext-peer reje
+      loaded candidate slowhttptest L7-functional    slowhttptest: HTTPS slow-read exchange + plaintext-peer reje
+      loaded authority slrn       L7-functional    slrn: slrnpull NNTP-over-TLS article fetch carried by the TL
+      loaded candidate slrn       L7-functional    slrn: slrnpull NNTP-over-TLS article fetch carried by the TL
+      loaded authority socat      L7-functional    socat: verified TLS1.3 session + encrypted echo round trip +
+      loaded candidate socat      L7-functional    socat: verified TLS1.3 session + encrypted echo round trip +
+      loaded authority sofia-sip  L7-functional    sofia-sip: a SIP MESSAGE over tport TLS carries its payload 
+      loaded candidate sofia-sip  L7-functional    sofia-sip: a SIP MESSAGE over tport TLS carries its payload 
+      loaded authority squid      L7-functional    squid: verified TLS1.3 https_port proxy fetch + unrelated-CA
+      loaded candidate squid      L7-functional    squid: verified TLS1.3 https_port proxy fetch + unrelated-CA
+      loaded authority sslscan    L7-functional    sslscan: TLS1.3 protocol/cipher scan of a local server + TLS
+      loaded candidate sslscan    L7-functional    sslscan: TLS1.3 protocol/cipher scan of a local server + TLS
+      loaded authority sslsplit   L7-functional    sslsplit: TLS interception with a fixture-CA forged certific
+      loaded candidate sslsplit   L7-functional    sslsplit: TLS interception with a fixture-CA forged certific
+      loaded authority ssmtp      L7-functional    ssmtp: SMTP submission through a local STARTTLS stub + TLS h
+      loaded candidate ssmtp      L7-functional    ssmtp: SMTP submission through a local STARTTLS stub + TLS h
+      loaded authority strongswan L7-functional    strongswan pki: RSA keygen, X.509 issue/verify, PKCS#12 pars
+      loaded candidate strongswan L7-functional    strongswan pki: RSA keygen, X.509 issue/verify, PKCS#12 pars
+      loaded authority stunnel    L7-functional    stunnel: verified TLS1.3 accept-forward round trip + unrelat
+      loaded candidate stunnel    L7-functional    stunnel: verified TLS1.3 accept-forward round trip + unrelat
+      loaded authority swtpm      L7-functional    swtpm: TPM2_Startup, TPM2_GetRandom(32) over the TCP data ch
+      loaded candidate swtpm      L7-functional    swtpm: TPM2_Startup, TPM2_GetRandom(32) over the TCP data ch
+      loaded authority tcl-tls    L7-functional    TclTLS TLS client channel + unrelated-CA reject
+      loaded candidate tcl-tls    L7-functional    TclTLS TLS client channel + unrelated-CA reject
+      loaded authority tcpdump    L7-functional    tcpdump: local TLS handshake records; plaintext carries none
+      loaded candidate tcpdump    L7-functional    tcpdump: local TLS handshake records; plaintext carries none
+      loaded authority tinc       L7-functional    tinc: RSA keygen + authenticated meta connection + key excha
+      loaded candidate tinc       L7-functional    tinc: RSA keygen + authenticated meta connection + key excha
+      loaded authority tnftp      L7-functional    tnftp: HTTPS GET over TLS to a local server + byte-identical
+      loaded candidate tnftp      L7-functional    tnftp: HTTPS GET over TLS to a local server + byte-identical
+      loaded authority trousers   L5-loaded        None
+      loaded candidate trousers   L5-loaded        None
+      loaded authority vsftpd     L7-functional    vsftpd: anonymous AUTH TLS login and PROT P retrieval with a
+      loaded candidate vsftpd     L7-functional    vsftpd: anonymous AUTH TLS login and PROT P retrieval with a
+      loaded authority w3m        L7-functional    w3m: `-dump` of a local HTTPS page with the fixture CA rende
+      loaded candidate w3m        L7-functional    w3m: `-dump` of a local HTTPS page with the fixture CA rende
+      loaded authority wrk        L7-functional    wrk: http_bench bucket
+      loaded candidate wrk        L7-functional    wrk: http_bench bucket
+      loaded authority xilinx-bootgen L7-functional    xilinx-bootgen: sign -> verify -> tampered signature reject 
+      loaded candidate xilinx-bootgen L5-loaded        xilinx-bootgen: sign -> verify -> tampered signature reject 
+      loaded authority yadifa     L5-loaded        None
+      loaded candidate yadifa     L5-loaded        None
+      loaded authority yara       L7-functional    yara: hash.sha256 rule matches the fixture and a wrong diges
+      loaded candidate yara       L7-functional    yara: hash.sha256 rule matches the fixture and a wrong diges
+      candidate-failure afflib       L4-linked        load-failure         the program did not start and report its version
+      candidate-failure afftools     L4-linked        load-failure         the program did not start and report its version
+      candidate-failure apache2-bin  L4-linked        load-failure         the rebuilt pristine tree holds no program at httpd
+      candidate-failure apache2-http2 L4-linked        load-failure         the rebuilt pristine tree holds no program at httpd
+      candidate-failure apache2-ssl  L4-linked        load-failure         the rebuilt pristine tree holds no program at httpd
+      candidate-failure apache2-utils L4-linked        load-failure         the rebuilt pristine tree holds no program at support/ab
+      candidate-failure apk-tools    L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure appx-util    L4-linked        load-failure         the rebuilt pristine tree holds no program at b/appx
+      candidate-failure apr-util     L4-linked        load-failure         the L7 workload harness did not compile: /work/forensics/tools/l7_apru
+      candidate-failure asterisk-srtp L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure atheme-services L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure bibtexconv   L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure bind9        L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure canl-c       L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure canl-c-examples L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure casync       L4-linked        load-failure         the rebuilt pristine tree holds no program at b/casync
+      candidate-failure cjose        L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure ckermit      L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure davix        L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure dcmtk        L4-linked        load-failure         the rebuilt pristine tree holds no program at b/bin/dcmsign
+      candidate-failure dmg2img      L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure dnsdist      L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure dnsperf      L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure dsniff       L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure encfs        L4-linked        load-failure         the rebuilt pristine tree holds no program at b/encfs
+      candidate-failure epic4        L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure eurephia     L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure exim         L0-catalogued    acquire-failure      fetching the pristine source from https://ftp.exim.org/pub/exim/exim4/
+      candidate-failure fastd        L4-linked        load-failure         the rebuilt pristine tree holds no program at b/src/fastd
+      candidate-failure fdm          L4-linked        load-failure         the rebuilt pristine tree holds no program at fdm
+      candidate-failure fido2        L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure ftp-ssl      L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure ftpd-ssl     L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure galera-3     L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure galera-4     L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure getdns       L4-linked        load-failure         the L7 workload harness did not compile: /work/forensics/tools/l7_getd
+      candidate-failure globus-gsi-cert-utils L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure gostsum      L4-linked        load-failure         the rebuilt pristine tree holds no program at b/bin/gostsum
+      candidate-failure gridsite-clients L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure h2o          L4-linked        load-failure         the rebuilt pristine tree holds no program at b/h2o
+      candidate-failure h2o-evloop0.13 L4-linked        load-failure         the rebuilt pristine tree holds no program at b/h2o
+      candidate-failure httest       L4-linked        load-failure         the rebuilt pristine tree holds no program at src/httest
+      candidate-failure httpd        L4-linked        load-failure         the rebuilt pristine tree holds no program at httpd
+      candidate-failure httrack      L1-admitted-source acquire-failure      the fetched httrack 3.49.2 archive from https://download.httrack.com/h
+      candidate-failure i2pd         L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure imapproxy    L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure imx-code-signing-tool L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure ipmitool     L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure ipmiutil     L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure jabberd2     L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure jwt          L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure kannel       L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure kea          L4-linked        load-failure         the rebuilt pristine tree holds no program at src/bin/agent/.libs/kea-
+      candidate-failure kore         L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure krb5-k5tls   L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure lastpass-cli L4-linked        load-failure         the rebuilt pristine tree holds no program at b/lpass
+      candidate-failure lcmaps-plugins-verify-proxy L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure libafflib0v5 L4-linked        load-failure         the program did not start and report its version
+      candidate-failure libaprutil1  L4-linked        load-failure         the L7 workload harness did not compile: /work/forensics/tools/l7_apru
+      candidate-failure libcjose0    L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure libcoap      L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure libcrypt-ssleay-perl L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure libcxxtools10 L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure libdcmtk17   L4-linked        load-failure         the rebuilt pristine tree holds no program at b/bin/dcmsign
+      candidate-failure libdigidoc-tools L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure libdigidoc2  L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure libdkim1d    L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure libengine-gost-openssl L4-linked        load-failure         the rebuilt pristine tree holds no program at b/bin/gostsum
+      candidate-failure libesmtp     L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure libevhtp     L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure libewf       L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure libfreefare0 L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure libfsapfs-utils L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure libgetdns10  L4-linked        load-failure         the L7 workload harness did not compile: /work/forensics/tools/l7_getd
+      candidate-failure libjose      L4-linked        load-failure         the L7 workload harness did not compile: /work/forensics/tools/l7_jose
+      candidate-failure libnetconf2  L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure liboauth2    L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure libpaho-mqtt L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure librabbitmq  L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure libshout     L5-loaded        runtime-failure      libshout did not stream over TLS
+      candidate-failure libssh       L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure libstrophe   L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure libtins      L4-linked        load-failure         the L7 workload harness did not compile: /work/forensics/tools/l7_libt
+      candidate-failure libwebsockets L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure libzip       L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure medusa       L4-linked        load-failure         the program did not start and report its version
+      candidate-failure megatools    L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure minizip-ng   L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure monitoring-plugins L4-linked        load-failure         the rebuilt pristine tree holds no program at plugins/check_http
+      candidate-failure mumble-server L4-linked        load-failure         the rebuilt pristine tree holds no program at b/mumble-server
+      candidate-failure nagios-plugins-http L4-linked        load-failure         the rebuilt pristine tree holds no program at plugins/check_http
+      candidate-failure nagios-plugins-ldap L4-linked        load-failure         the rebuilt pristine tree holds no program at plugins/check_ldap
+      candidate-failure nagios-plugins-smtp L4-linked        load-failure         the rebuilt pristine tree holds no program at plugins/check_smtp
+      candidate-failure nagios-plugins-tcp L4-linked        load-failure         the rebuilt pristine tree holds no program at plugins/check_tcp
+      candidate-failure neon         L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure nghttp2      L4-linked        load-failure         the rebuilt pristine tree holds no program at src/.libs/nghttp
+      candidate-failure nzbget       L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure openfortivpn L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure openiked     L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure openssh-server L5-loaded        runtime-failure      sshd did not listen on its fixture port
+      candidate-failure ophcrack     L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure osslsigncode L4-linked        load-failure         the rebuilt pristine tree holds no program at b/osslsigncode
+      candidate-failure partimage    L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure pdns         L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure pdns-recursor L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure perdition    L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure perl-crypt-ssleay L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure perl-net-dns-sec L5-loaded        functional-failure   the workload did not report dnssec_sign=ok, dnssec_verify=ok, dnssec_t
+      candidate-failure poco         L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure proftpd      L6-runtime       functional-failure   LIST over the PROT P data connection did not list the fixture
+      candidate-failure python3-m2crypto L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure python3-scrypt L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure qpdf         L4-linked        load-failure         the rebuilt pristine tree holds no program at b/qpdf/qpdf
+      candidate-failure rabbitmq-c   L4-linked        load-failure         the L7 workload harness did not compile: /work/court/phase24-build-lin
+      candidate-failure rspamd       L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure s2n-tls      L4-linked        load-failure         the rebuilt pristine tree holds no program at b/bin/s2nd
+      candidate-failure sbsigntool   L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure sipp         L4-linked        load-failure         the rebuilt pristine tree holds no program at b/sipp
+      candidate-failure sqlcipher    L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure srt          L4-linked        load-failure         the rebuilt pristine tree holds no program at b/srt-live-transmit
+      candidate-failure srtp         L4-linked        load-failure         the L7 workload harness did not compile: collect2: error: ld returned 
+      candidate-failure sscg         L4-linked        load-failure         the rebuilt pristine tree holds no program at b/sscg
+      candidate-failure ssldump      L4-linked        load-failure         the rebuilt pristine tree holds no program at b/ssldump
+      candidate-failure stubby       L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure tcpflow      L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure tpm2-tools   L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure u-boot-tools L0-catalogued    acquire-failure      fetching the pristine source from https://ftp.denx.de/pub/u-boot/u-boo
+      candidate-failure unbound      L4-linked        load-failure         the rebuilt pristine tree holds no program at unbound
+      candidate-failure unbound-anchor L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure vboot-utils  L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure weex         L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure xar          L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure xilinx-bootgen L5-loaded        runtime-failure      the consumer did not sign the fixture
+      candidate-failure xrdp         L1-admitted-source link-failure         the 24.6 build/link run reached L1-admitted-source, below L4-linked, s
+      candidate-failure yafc         L3-built         link-failure         the 24.6 build/link run reached L3-built, below L4-linked, so there is
+      candidate-failure yapet        L2-configured    link-failure         the 24.6 build/link run reached L2-configured, below L4-linked, so the
+      candidate-failure znc          L4-linked        load-failure         the rebuilt pristine tree holds no program at b/src/znc
+  RT-FAILURE-MINIMIZATION          FAIL   stage=derive
+      finding: 132 atlas leftover(s) have no classified failure record (e.g. [('runtime-functional-atlas', 'run:runtime:authority:afflib'), ('runtime-functional-atlas', 'run:runtime:authority:afftools'), ('runtime-functional-atlas', 'run:runtime:authority:apache2-bin')]): every discovered failure is preserved
+      finding: 1 failure record(s) name a row that is not an atlas leftover (e.g. [('runtime-functional-atlas', 'run:runtime:candidate:ewftools')]): a record is not fabricated
+      finding: failure:runtime-functional-atlas:authority:encfs: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'
+      finding: failure:runtime-functional-atlas:authority:encfs: failure_class 'harness-failure' disagrees with the derived 'load-failure'
+      finding: failure:runtime-functional-atlas:authority:encfs: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')
+      finding: failure:runtime-functional-atlas:authority:fastd: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'
+      finding: failure:runtime-functional-atlas:authority:fastd: failure_class 'harness-failure' disagrees with the derived 'load-failure'
+      finding: failure:runtime-functional-atlas:authority:fastd: classified 'out-of-scope', but the authority did not reach a level the candidate fell below (derived 'venue-limited')
+      finding: failure:runtime-functional-atlas:authority:fdm: residual_class 'functional-divergence' disagrees with the row's 'runtime-failure'
+      finding: failure:runtime-functional-atlas:authority:fdm: failure_class 'functional-failure' disagrees with the derived 'load-failure'
+      finding: failure:runtime-functional-atlas:authority:lastpass-cli: residual_class 'out-of-scope' disagrees with the row's 'runtime-failure'
+      finding: failure:runtime-functional-atlas:authority:lastpass-cli: failure_class 'harness-failure' disagrees with the derived 'load-failure'
+  RT-HIGH-VALUE-TIER               FAIL   stage=derive
+      finding: curl/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:curl')
+      finding: curl/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:curl')
+      finding: haproxy/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:haproxy')
+      finding: haproxy/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:haproxy')
+      finding: monit/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:monit')
+      finding: monit/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:monit')
+      finding: openssh/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:openssh')
+      finding: openssh/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:openssh')
+      finding: pure-ftpd/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:pure-ftpd')
+      finding: pure-ftpd/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:pure-ftpd')
+      finding: redis/authority: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:authority:redis')
+      finding: redis/candidate: the carried row disagrees with the committed 24.7 row it cites ('run:runtime:candidate:redis')
+  RT-HOSTILITY-AUGMENTATION        pass   (no probe, corpus=12 c=11 network=1 bound=12 new_entities=47 covered=600 auth_functional=14 cand_functional=12 cand_failed=2 divergences=6 p1000=1000 overlap=0 separated=True patches=0; 0 finding(s); control honest=True specificity=True injected->True no-new-entity->True resolves-authority->True missing-authority->True unnormalised->True beyond-bound->True)
+      covered surface: symbols=600 headers=42 api_families=39 hash=c18b7a4f90919ac4
+      corpus[ 1] hostility:custom-bio         callback               marg=7 legacy=5
+      corpus[ 2] hostility:threading          threaded               marg=6 legacy=0
+      corpus[ 3] hostility:cms                cms                    marg=5 legacy=0
+      corpus[ 4] hostility:error-queue        callback               marg=4 legacy=0
+      corpus[ 5] hostility:layout             public-layout          marg=4 legacy=0
+      corpus[ 6] hostility:pkcs12             pkcs                   marg=4 legacy=0
+      corpus[ 7] hostility:provider-config    provider-configuration marg=4 legacy=0
+      corpus[ 8] hostility:engine-legacy      legacy-provider        marg=3 legacy=8
+      corpus[ 9] hostility:fork-reinit        forking                marg=3 legacy=0
+      corpus[10] hostility:static             static                 marg=3 legacy=0
+      corpus[11] hostility:tls                tls1.3                 marg=3 legacy=0
+      corpus[12] hostility:dlopen             dlopen                 marg=1 legacy=0
+      run  authority                        hostility:cms                L7-functional    reached  div=None
+      run  candidate                        hostility:cms                L7-functional    reached  div=None
+      run  authority                        hostility:custom-bio         L7-functional    reached  div=None
+      run  candidate                        hostility:custom-bio         L7-functional    reached  div=None
+      run  authority                        hostility:dlopen             L7-functional    reached  div=None
+      run  candidate                        hostility:dlopen             L7-functional    reached  div=None
+      run  authority                        hostility:engine-legacy      L7-functional    reached  div=True
+      run  candidate                        hostility:engine-legacy      L7-functional    reached  div=True
+      run  authority                        hostility:error-queue        L7-functional    reached  div=None
+      run  candidate                        hostility:error-queue        L7-functional    reached  div=None
+      run  authority                        hostility:fork-reinit        L7-functional    reached  div=None
+      run  candidate                        hostility:fork-reinit        L7-functional    reached  div=None
+      run  authority                        hostility:layout             L7-functional    reached  div=None
+      run  candidate                        hostility:layout             L7-functional    reached  div=None
+      run  authority                        hostility:pkcs12             L7-functional    reached  div=None
+      run  candidate                        hostility:pkcs12             L7-functional    reached  div=None
+      run  authority                        hostility:provider-config    L7-functional    reached  div=True
+      run  candidate                        hostility:provider-config    L7-functional    reached  div=True
+      run  authority                        hostility:static             L7-functional    reached  div=True
+      run  candidate                        hostility:static             L3-built         failed   div=True
+      run  authority                        hostility:threading          L7-functional    reached  div=None
+      run  candidate                        hostility:threading          L7-functional    reached  div=None
+      run  authority authority->authority   hostility:tls                L7-functional    reached  div=None
+      run  authority authority->candidate   hostility:tls                L7-functional    reached  div=None
+      run  authority authority->candidate   hostility:tls                L7-functional    reached  div=None
+      run  candidate candidate->authority   hostility:tls                L7-functional    reached  div=None
+      run  candidate candidate->authority   hostility:tls                L6-runtime       failed   div=None
+      run  candidate candidate->candidate   hostility:tls                L7-functional    reached  div=None
+      candidate_failures: {'link-failure': 1, 'runtime-failure': 1}
+      not_selected: []
+  RT-CANDIDATE-FREEZE              FAIL   stage=derive
+      finding: the frozen candidate identity does not reproduce from the committed install: recorded identity_hash '72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5' vs derived 'e7ca50c4686d2ccb2408ebf84f76bbf0be9522d6de403cd538b4cf4d5fd8b3c1'
+  RT-P1000-RUN                     pass   (no probe, families=1000 recipe_backed=307 measurable=181 not_applicable=819 reaches_baseline=180 verdicts={'DROP_IN_FAIL': 1, 'DROP_IN_NOT_APPLICABLE': 819, 'DROP_IN_PARTIAL': 16, 'DROP_IN_PASS': 164, 'DROP_IN_UNKNOWN': 0} patches=0; 0 finding(s); control honest=True specificity=True no-baseline->True patch-count->True duplicate->True below-baseline->True identity->True)
+      candidate identity: libssl=d2165444b16e libcrypto=1c03ec0a8925 version=0.0.46 identity_hash=72e9b2329d1d711f625990669a6511dc223458302b49a4945787c4952a22fda5
+      ladder: families=1000 measurable=181 not_applicable=819 levels={'L2-configured': 202, 'L3-built': 189, 'L4-linked': 181, 'L5-loaded': 162, 'L6-runtime': 150, 'L7-functional': 149}
+      verdicts: {'DROP_IN_FAIL': 1, 'DROP_IN_NOT_APPLICABLE': 819, 'DROP_IN_PARTIAL': 16, 'DROP_IN_PASS': 164, 'DROP_IN_UNKNOWN': 0}
+      verdict afflib       DROP_IN_PARTIAL          baseline=L4-linked candidate=L4-linked residual=runtime-failure
+      verdict afftools     DROP_IN_PARTIAL          baseline=L4-linked candidate=L4-linked residual=runtime-failure
+      verdict aircrack-ng  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict arm-trusted-firmware-tools DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict axel         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict bannergrab   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict bip          DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict bruteforce-salted-openssl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict bruteforce-wallet DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict carbon-c-relay DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict charybdis    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict conserver-client DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict conserver-server DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict coturn       DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict cowpatty     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict curl         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict curl-minimal DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict cyrus-sasl   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict cyrus-sasl-digestmd5 DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict cyrus-sasl-ntlm DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict cyrus-sasl-scram DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict dcap-tunnel-ssl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict dma          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict dovecot      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict duo_unix     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict efitools     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict eggdrop      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict elinks       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict epic5        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict epic5-lite   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ewf-tools    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ewftools     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict exim         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict fdm          DROP_IN_PARTIAL          baseline=L6-runtime candidate=L6-runtime residual=functional-divergence
+      verdict fetchmail    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict fossil       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict fsverity-utils DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict gensio       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict gftp-text    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict git-crypt    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict gmnisrv      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict gsocket      DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict gss-ntlmssp  DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict gvpe         DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict haproxy      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict hcxkeys      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict hcxtools     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict hiredis-ssl  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict hitch        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict hopm         DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict httperf      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict httping      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict hydra        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict icecast2     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ike-scan     DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict ima-evm-utils DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict imapfilter   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict iperf3       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ircd-hybrid  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ircii        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict irssi        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict isync        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict jimtcl       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict kea          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict keepalived   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict kmod         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict krb5         DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict krb5-pkinit  DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict ldns         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ldnsutils    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict lftp         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libafflib0v5 DROP_IN_PARTIAL          baseline=L4-linked candidate=L4-linked residual=runtime-failure
+      verdict libarchive   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcpp-httplib0.11 DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-bignum-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-dsa-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-ec-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-pkcs10-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-random-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-rsa-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-openssl-x509-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libcrypt-smime-perl DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libeac3      DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict libengine-pkcs11-openssl DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict libevent     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libevent-openssl-2.1-7 DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libfsapfs1   DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict libfsverity  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict librdkafka   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libre        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict librelp      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libretls     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libshout     DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=runtime-failure
+      verdict libtpms      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libu2f-server DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict libxmlsec1   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict lighttpd     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict links        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict lua-cqueues  DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict lua-luaossl  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict lua-sec      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict lynx         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict makepasswd   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict medusa       DROP_IN_PARTIAL          baseline=L4-linked candidate=L4-linked residual=runtime-failure
+      verdict memcached    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict mini-httpd   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict mktorrent    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict mokutil      DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict monit        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict monitoring-plugins DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict mosh         DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict mosquitto    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict mutt         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nagios-plugins-http DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nagios-plugins-smtp DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nagios-plugins-tcp DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ncrack       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict net-snmp     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nginx        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict njs          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nmap         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nmap-ncat    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nmh          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nrpe         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict nsca-ng-client DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict nsca-ng-server DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict nsd          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict opendkim     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict openldap     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict openssh      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict openssh-client DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict openssh-server DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict openvpn      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict partclone    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-openssl-aes DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-openssl-bignum DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-openssl-dsa DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-openssl-random DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-openssl-rsa DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-openssl-x509 DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-crypt-smime DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict perl-net-dns-sec DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=functional-divergence
+      verdict perl-net-ssleay DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict pev          DROP_IN_PASS             baseline=L4-linked candidate=L4-linked residual=none
+      verdict php          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict postfix      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict proftpd      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict prosody      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict proxytunnel  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict pure-ftpd    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict radsecproxy  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict redis        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict rhash        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict rsync        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ruby         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict s-nail       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict shellinabox  DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict siege        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict sipsak       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict slowhttptest DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict slrn         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict socat        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict sofia-sip    DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict squid        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict sslscan      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict sslsplit     DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict ssmtp        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict strongswan   DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict stunnel      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict swtpm        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict tcl-tls      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict tcpdump      DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict tinc         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict tnftp        DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict trousers     DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict vsftpd       DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict w3m          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict wrk          DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      verdict xilinx-bootgen DROP_IN_FAIL             baseline=L7-functional candidate=L5-loaded residual=runtime-failure
+      verdict yadifa       DROP_IN_PARTIAL          baseline=L5-loaded candidate=L5-loaded residual=out-of-scope
+      verdict yara         DROP_IN_PASS             baseline=L7-functional candidate=L7-functional residual=none
+      not-applicable 389-ds-base  residual=unavailable no admitted pristine-source build recipe is recorded for this family i
+      not-applicable abuild       residual=unavailable no admitted pristine-source build recipe is recorded for this family i
+      not-applicable accel-ppp    residual=unavailable no admitted pristine-source build recipe is recorded for this family i
+      not-applicable acf-alpine-conf residual=unavailable no admitted pristine-source build recipe is recorded for this family i
+      not-applicable acf-openssl  residual=unavailable no admitted pristine-source build recipe is recorded for this family i
+  RT-ATLAS-RECONCILIATION          FAIL   stage=derive
+      finding: 819/1000 counted families are DROP_IN_NOT_APPLICABLE: the frozen venue admitted a pristine-source recipe and an authority-applicable baseline for only 181 of 1000, so the drop-in rate is measured over 181 families and is not a population-wide rate
+      finding: the measured set exercised 600/6499 exported symbols, 42/81 public headers and 39/152 API families, so the atlas speaks for a thin slice of the authority's public surface
+      finding: 3094 counted leftovers are classified and preserved (2 candidate-specific, so 2 minimized reproducer(s)); the separate hostility corpus adds 2 preserved candidate failures excluded from every P1000 rate
+      finding: 9095 unresolved residual(s) remain classified in the closed vocabulary (unknown is 0), so the residual set is accounted for but not empty
+  RT-FRF-CLOSURE                   pass   (no probe, planes=13 detected=13 not_detected=0 not_driven=0; 0 instrument finding(s); control honest=True specificity=True mutated->True declaration->True probe->True checkpoint->True no-checkpoints->True flipped->True)
+      chain: phase=24 declared=[] probes=[] vacuous=True
+      gemel: projection=forensics/GEMEL_TRAJECTORY.md current=checkpoint.4b913a19e54b61b2f21bf0ed78a152424a79e6dbd291684b2b5f4dc0d713d35d checkpoints=70 chain_named=['K45', 'K48', 'K49', 'K50', 'K51', 'K52', 'K53', 'K54', 'K55', 'K56', 'K57', 'K58', 'K59', 'K60', 'K61', 'K62', 'K63', 'K64', 'K65', 'K66', 'K67', 'K68', 'K69', 'K70'] owed=False
+      plane 24.1   ranking-sources            DETECTED     mutations=4/4
+      plane 24.2   candidate-universe         DETECTED     mutations=4/4
+      plane 24.3   authority-census           DETECTED     mutations=4/4
+      plane 24.4   family-freeze              DETECTED     mutations=5/5
+      plane 24.5   holdout-partition          DETECTED     mutations=6/6
+      plane 24.6   build-link-atlas           DETECTED     mutations=6/6
+      plane 24.7   runtime-functional-atlas   DETECTED     mutations=6/6
+      plane 24.8   failure-minimization       DETECTED     mutations=6/6
+      plane 24.9   high-value-tier            DETECTED     mutations=6/6
+      plane 24.10  hostility-augmentation     DETECTED     mutations=6/6
+      plane 24.11  candidate-freeze           DETECTED     mutations=6/6
+      plane 24.12  p1000-run                  DETECTED     mutations=5/5
+      plane 24.13  atlas-reconciliation       DETECTED     mutations=6/6
+      property_status=NOT_CLAIMED findings=1
+  RT-BLOCKER-LEVERAGE              pass   (no probe, families=1000 blocked=836 resolved=164 classes_present=10 shared=8 recipe_less=697; 0 finding(s); control honest=True specificity=True flip->2 count->2 drop->3 reorder->2 leverage->1)
+      partition_hash=412df51ec22538e27c1efd8ba40d69878d602d7c000386a3d6e76af324247e29
+      ranking: no-admitted-recipe > authority-baseline-limited > candidate-configure-failure > no-fixture > candidate-load-failure > candidate-link-failure > candidate-functional-failure > candidate-runtime-failure > recipe-build-system-unsupported > none > out-of-scope > recipe-build-dependency-missing
+      no-admitted-recipe               blocked=697  mover=697  to_pass=0    leverage=1.0   fix=recipe-admission
+      authority-baseline-limited       blocked=90   mover=90   to_pass=90   leverage=90.0  fix=authority-limited
+      candidate-configure-failure      blocked=28   mover=28   to_pass=28   leverage=28.0  fix=candidate-fix
+      no-fixture                       blocked=9    mover=9    to_pass=9    leverage=1.0   fix=fixture-addition
+      candidate-load-failure           blocked=4    mover=4    to_pass=4    leverage=4.0   fix=candidate-fix
+      candidate-link-failure           blocked=3    mover=3    to_pass=3    leverage=3.0   fix=candidate-fix
+      funnel: counted=1000 -> with-admitted-recipe=307 -> configured=202 -> linked=181 -> loaded=162 -> runtime=150 -> functional=149 -> drop-in-pass=164
+      report=docs/PHASE-24-BIGGEST-MOVERS.md readme=README.md census=docs/SEAL-CENSUS.md
+  DOWNSTREAM-1000-SEAL             FAIL   stage=derive
+      finding: 819 of the 1000 counted families are DROP_IN_NOT_APPLICABLE: only 307 have an admitted pristine-source recipe in this venue, so the drop-in rate is measured over 181 families and is not a population-wide rate; a NOT_APPLICABLE family is neither a pass nor a fail
+      finding: a selected population is not a random sample: the population is selected from frozen ranking evidence, so its rates do not generalise to all downstream software
+      finding: 1000/1000 is not a security proof: a full pass is not a guarantee that any consumer is safe, and it makes no statement about an unmeasured consumer
+      finding: a build is not a functional proof: reaching the built or linked levels is not behaving, and only the functional levels are behavioural evidence
+      finding: direct and transitive consumers are different evidence: the two are never summed into one rate
+  schema inventory: 10 record kind(s)
+  execution ladder: 9 level(s); 14 failure class(es); 10 residual class(es)
+  -> artifacts/phase24/COURTS.json all_pass=False over 19 court(s)

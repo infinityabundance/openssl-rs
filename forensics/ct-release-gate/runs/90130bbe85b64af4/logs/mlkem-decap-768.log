@@ -1,0 +1,39 @@
+==44313== Memcheck, a memory error detector
+==44313== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44313== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44313== Command: /work/court/tmp/ct-release-gate-qqpc_cr6/bin/pfp31_mlkem --lib /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3 --mode taint --param 768
+==44313== Parent PID: 44263
+==44313== 
+==44313== Conditional jump or move depends on uninitialised value(s)
+==44313==    at 0x53F5A99: openssl_rs::ml_kem::arith::matrix_expand (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x5145497: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x5385AFA: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x51B0776: EVP_PKEY_fromdata (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44313==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44313== 
+==44313== Conditional jump or move depends on uninitialised value(s)
+==44313==    at 0x53F5AC4: openssl_rs::ml_kem::arith::matrix_expand (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x5145497: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x5385AFA: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x51B0776: EVP_PKEY_fromdata (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44313==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44313== 
+==44313== Conditional jump or move depends on uninitialised value(s)
+==44313==    at 0x5386EAF: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x5385B62: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x51B0776: EVP_PKEY_fromdata (in /work/target/ct-witness-scratch-out/distribution/libcrypto.so.3)
+==44313==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44313==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44313== 
+==44313== 
+==44313== HEAP SUMMARY:
+==44313==     in use at exit: 345,763 bytes in 3,714 blocks
+==44313==   total heap usage: 11,139 allocs, 7,425 frees, 581,416 bytes allocated
+==44313== 
+==44313== For a detailed leak analysis, rerun with: --leak-check=full
+==44313== 
+==44313== Use --track-origins=yes to see where uninitialised values come from
+==44313== For lists of detected and suppressed errors, rerun with: -s
+==44313== ERROR SUMMARY: 2895 errors from 3 contexts (suppressed: 0 from 0)

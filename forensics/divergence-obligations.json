@@ -237,13 +237,13 @@
       "name": "phase-8-obligations",
       "note": "the Phase 8 ledger, whose open_in_this_stratum is what a freeing row would move",
       "path": "forensics/phase8-obligations.json",
-      "sha256": "6fc7f555e9a4a6bd214878dca019d775476a97d0fa01cb00836183391e6c3ea5"
+      "sha256": "db73c038320b060e14b2fd3239e15ca1b2adc90987c45204f5b242ca6385f4e9"
     },
     {
       "name": "phase-9-obligations",
       "note": "the Phase 9 ledger, whose open_in_this_stratum is what a freeing row would move",
       "path": "forensics/phase9-obligations.json",
-      "sha256": "8a60192867704e86cbfeea50ba1ebd2526c16923ce6cc31bf26888cce2c3bc33"
+      "sha256": "0c4468a82e566e260e692562c32c2009cbf6593c4db34706d1e8a908d8c6be28"
     },
     {
       "name": "provider-algorithms",

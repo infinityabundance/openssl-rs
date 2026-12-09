@@ -24,6 +24,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 REPO_ROOT = TOOLS.parents[1]
@@ -56,6 +57,47 @@ def _run_cli(argv: list[str]) -> tuple[int, str]:
     except SystemExit as exc:  # the parser raises SystemExit(2) on a usage error
         code = int(exc.code or 0)
     return code, buffer.getvalue()
+
+
+class RefusalMappingTests(unittest.TestCase):
+    """build_slice must report the refusal that fired, not the missing stop."""
+
+    def test_a_refused_chain_reports_the_refusal_that_fired(self) -> None:
+        # A provenance refusal is recorded as STATUS_REFUSED and the remaining
+        # stages as NOT_REACHED, so the trace has no STOP. build_slice must
+        # report the provenance refusal, not the absence of a stop it caused.
+        code = vs.VS_REFUSED_STAGE_OVERCLAIM
+        detail = (
+            "the finding's provenance record evidence/a1/SARIF.json is not the "
+            "bytes it cites"
+        )
+        trace = [
+            {
+                "stage": "A3",
+                "status": vs.STATUS_REFUSED,
+                "codes": [code],
+                "detail": {
+                    "summary": detail,
+                    "refusal": {"code": code, "detail": detail},
+                },
+            },
+            {
+                "stage": "A4",
+                "status": vs.STATUS_NOT_REACHED,
+                "codes": [],
+                "detail": {"reason": "the chain stopped at A3"},
+            },
+        ]
+        with mock.patch.object(vs, "bind_artefact", return_value={}), \
+                mock.patch.object(vs, "run_chain", return_value=(trace, [])):
+            with self.assertRaises(vs.SliceRefusal) as raised:
+                vs.build_slice(REPO_ROOT)
+        refusal = raised.exception
+        self.assertEqual(refusal.code, code)
+        self.assertEqual(refusal.stage, "A3")
+        self.assertIn("provenance", refusal.detail)
+        self.assertNotEqual(refusal.code, vs.VS_REFUSED_STOP_NOT_RECORDED)
+        self.assertNotIn("no recorded stop", refusal.detail)
 
 
 class VerticalSliceTests(unittest.TestCase):

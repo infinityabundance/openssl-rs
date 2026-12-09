@@ -1,0 +1,46 @@
+   Compiling openssl-rs v0.0.54 (/work)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.43s
+     Running unittests src/lib.rs (target/debug/deps/openssl_rs-1d7d0450c203e5d1)
+
+running 38 tests
+test ml_dsa::encoders::tests::corrupted_or_truncated_bitstreams_are_refused_without_panic ... ok
+test ml_dsa::encoders::tests::hint_decode_refuses_an_empty_vector ... ok
+test ml_dsa::encoders::tests::a_short_output_buffer_is_refused ... ok
+test ml_dsa::encoders::tests::all_zero_and_all_maximum_polynomials_round_trip ... ok
+test ml_dsa::encoders::tests::hint_encode_refuses_a_hint_over_the_weight_bound ... ok
+test ml_dsa::encoders::tests::ten_bit_packing_is_byte_exact_and_round_trips ... ok
+test ml_dsa::key::tests::a_short_scratch_partition_is_refused ... ok
+test ml_dsa::encoders::tests::the_signed_packings_round_trip ... ok
+test ml_dsa::poly::slice_tests::the_safe_vector_operations_hold_their_preconditions ... ok
+test ml_dsa::poly::tests::a_matrix_with_an_overflowing_shape_names_nothing ... ok
+test ml_dsa::key::tests::a_corrupted_private_key_fails_the_pairwise_check ... ok
+test ml_dsa::key::tests::public_key_derivation_is_byte_identical ... ok
+test ml_dsa::key::tests::the_private_block_derives_the_three_components ... ok
+test ml_dsa::poly::tests::a_vector_allocation_round_trips_and_frees_once ... ok
+test ml_dsa::poly::tests::an_overflowing_element_count_is_refused_without_publication ... ok
+test ml_dsa::poly::tests::ml_dsa_uninit_a_fresh_vector_is_safe_to_read ... ok
+test ml_dsa::sign::uninit_tests::ml_dsa_uninit_scratch_partitions_are_initialised ... ok
+test ml_dsa::poly::tests::ml_dsa_uninit_a_secure_vector_is_cleansed_on_release ... ok
+test ml_dsa::poly::tests::ml_dsa_uninit_canary_the_prefix_shape_exposed_allocator_contents ... ok
+test ml_dsa::tests::decompose_reconstructs_and_bounds_r0 ... ok
+test ml_dsa::tests::keygen_without_retain_seed_releases_a_secure_seed_through_the_secure_heap ... ignored, initialises the process-global secure heap; run alone
+test ml_dsa::tests::keygen_without_retain_seed_erases_the_seed_field ... ok
+test ml_dsa::tests::ntt_then_inverse_scales_by_the_montgomery_r ... ok
+test ml_dsa::tests::a_signature_verifies_and_a_tampered_one_does_not ... ok
+test ml_dsa::tests::power2_round_reconstructs_and_bounds_r0 ... ok
+test ml_dsa::tests::reduce_once_is_the_definition ... ok
+test ml_dsa::tests::the_public_key_encoding_round_trips ... ok
+test provider::der_ml_dsa_key::tests::the_oids_are_the_authoritys_generated_bytes ... ok
+test provider::ml_dsa_codecs::tests::the_codec_lookup_is_the_three_variants ... ok
+test provider::ml_dsa_codecs::tests::the_tables_carry_the_authoritys_shapes ... ok
+test provider::ml_dsa_kmgmt::adv_probe::refused_propq_allocation_cleanses_the_gen_entropy ... ignored, process-global allocator probe; run via scripts/adv-probe.sh
+test provider::ml_dsa_kmgmt::zero_state_sweep_ml_dsa_gen_ctx ... ok
+test provider::ml_dsa_sig::adv_probe::refused_signature_copy_cleanses_the_dupctx_entropy ... ignored, process-global allocator probe; run via scripts/adv-probe.sh
+test provider::ml_dsa_sig::tests::rng_failure_in_message_sign_final_cleanses_entropy_buffer ... ok
+test provider::ml_dsa_sig::tests::rng_failure_in_sign_cleanses_entropy_buffer ... ok
+test ml_dsa::tests::mod_sub_is_the_positive_difference ... ok
+test ml_dsa::tests::a_generated_key_passes_its_pairwise_check ... ok
+test ml_dsa::tests::packed_keys_round_trip_for_every_parameter_set ... ok
+
+test result: ok. 35 passed; 0 failed; 3 ignored; 0 measured; 2707 filtered out; finished in 0.07s
+

@@ -67,9 +67,7 @@ pub(crate) mod params;
 pub(crate) mod params_generate;
 pub(crate) mod params_validate;
 
-use core::ffi::{c_char, c_int, c_uint};
-
-use crate::bn::bignum::BigNum;
+use core::ffi::{c_int, c_uint};
 
 /// `FFC_UNVERIFIABLE_GINDEX` — `include/internal/ffc.h:23`.
 ///
@@ -190,38 +188,10 @@ pub(crate) const FFC_ERROR_PASSED_NULL_PARAM: c_int = 0x40;
 /// params object never owns them, `ossl_ffc_set_digest` stores the caller's pointer, and
 /// `ossl_ffc_params_copy` copies the two pointers rather than the strings — which is why a
 /// caller's digest name must outlive every copy of the params it set it on.
-#[repr(C)]
-pub(crate) struct FfcParams {
-    /// `p` — the prime modulus.
-    pub p: *mut BigNum,
-    /// `q` — the subgroup order. Optional for some DH groups.
-    pub q: *mut BigNum,
-    /// `g` — the generator.
-    pub g: *mut BigNum,
-    /// `j` — the DH X9.42 optional subgroup factor `j >= 2` where `p = j * q + 1`.
-    pub j: *mut BigNum,
-    /// `seed` — required for the FIPS 186-4 validation of `p`, `q` and optionally canonical `g`.
-    pub seed: *mut u8,
-    /// `seedlen` — if zero, the hash size is used as the seed length.
-    pub seedlen: usize,
-    /// `pcounter` — the counter `p` was found at. `-1` means "not set".
-    pub pcounter: c_int,
-    /// `nid` — the identity of a named group, or `NID_undef`.
-    pub nid: c_int,
-    /// `gindex` — required for canonical generation and validation of `g`; `-1` selects
-    /// unverifiable `g`.
-    pub gindex: c_int,
-    /// `h` — the loop counter the unverifiable-`g` search finished at.
-    pub h: c_int,
-    /// `flags` — the `FFC_PARAM_FLAG_*` bit set.
-    pub flags: c_uint,
-    /// `mdname` — the digest to use for generation or validation, or NULL to choose one from `N`.
-    pub mdname: *const c_char,
-    /// `mdprops` — the property query for that digest.
-    pub mdprops: *const c_char,
-    /// `keylength` — the default key length for known named groups, from RFC 7919.
-    pub keylength: c_int,
-}
+///
+/// The definition lives in `evp_leaf` because [`Dh`](crate::evp_leaf::Dh) embeds it by value
+/// and the exported ABI names `Dh`; this re-export preserves the original path.
+pub(crate) use crate::evp_leaf::FfcParams;
 
 #[cfg(test)]
 mod tests {

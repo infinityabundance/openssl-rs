@@ -18,8 +18,11 @@
 //!
 //! `slh_dsa_sign` (`:204-235`) chooses `opt_rand` in this order: the caller's `test-entropy` if it
 //! was set, otherwise freshly drawn private bytes when `deterministic` is 0, otherwise NULL — which
-//! the core turns into `PK_SEED` (`slh_dsa.c:92-93`). The temporary it draws is the only buffer
-//! this unit cleanses on its own, and only when it was the one drawn.
+//! the core turns into `PK_SEED` (`slh_dsa.c:92-93`). The temporary it draws lives in a
+//! [`CleanseOnDrop`], so every exit cleanses it — including an RNG refusal, where the authority's
+//! `return 0` (`slh_dsa_sig.c:222-223`) skips its own cleanse and could leave a partially written
+//! draw behind. That is a deliberate secret-residue improvement over the authority; release
+//! events and observable results are unchanged.
 //!
 //! ## The AlgorithmIdentifier is built even when no key could produce one
 //!
@@ -36,7 +39,11 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
+use crate::bn::rand::CleanseOnDrop;
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{
+    CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::evp::pkey_ctx::{EVP_PKEY_OP_SIGN, EVP_PKEY_OP_VERIFY};
 use crate::evp::signature::{
     OSSL_FUNC_SIGNATURE_DIGEST_SIGN, OSSL_FUNC_SIGNATURE_DIGEST_SIGN_INIT,
@@ -62,9 +69,6 @@ use crate::provider::der_slh_dsa_key::ossl_DER_w_algorithmIdentifier_SLH_DSA;
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::bio::owned::CtxDestroy;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::{
-    CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::slh_dsa::dsa::{ossl_slh_dsa_sign, ossl_slh_dsa_verify};
 use crate::slh_dsa::hash_ctx::{
     ossl_slh_dsa_hash_ctx_dup, ossl_slh_dsa_hash_ctx_free, ossl_slh_dsa_hash_ctx_new,
@@ -536,7 +540,9 @@ unsafe extern "C" fn slh_dsa_sign(
     msg_len: usize,
 ) -> c_int {
     let ctx = vctx.cast::<ProvSlhDsaCtx>();
-    let mut add_rand = [0u8; SLH_DSA_MAX_ADD_RANDOM_LEN];
+    // Owns the draw buffer: the guard cleanses it on the success path, an RNG refusal and an unwind,
+    // so a partially written draw can never escape (AGENTS.md §5).
+    let mut add_rand = CleanseOnDrop::<SLH_DSA_MAX_ADD_RANDOM_LEN>::new();
     let mut opt_rand: *const u8 = ptr::null();
 
     if is_running() == 0 {
@@ -550,10 +556,12 @@ unsafe extern "C" fn slh_dsa_sign(
                 opt_rand = (*ctx).add_random.as_ptr();
             } else if (*ctx).deterministic == 0 {
                 let n = ossl_slh_dsa_key_get_n((*ctx).key);
-                if RAND_priv_bytes_ex((*ctx).libctx, add_rand.as_mut_ptr(), n, 0) <= 0 {
+                if RAND_priv_bytes_ex((*ctx).libctx, add_rand.as_mut_array().as_mut_ptr(), n, 0)
+                    <= 0
+                {
                     return 0;
                 }
-                opt_rand = add_rand.as_ptr();
+                opt_rand = add_rand.as_array().as_ptr();
             }
         }
         let ret = ossl_slh_dsa_sign(
@@ -568,10 +576,8 @@ unsafe extern "C" fn slh_dsa_sign(
             siglen,
             sigsize,
         );
-        /* Only cleanse the temporary buffer generated for this signature. */
-        if opt_rand == add_rand.as_ptr() {
-            OPENSSL_cleanse(add_rand.as_mut_ptr().cast(), add_rand.len());
-        }
+        /* `add_rand`'s guard cleanses the temporary every time it leaves this scope; only the
+         * drawn case ever holds a secret, and an all-zero buffer is harmless. */
         ret
     }
 }
@@ -1064,7 +1070,287 @@ crate::runtime::bio::zero_state::zero_state_sweep!(ProvSlhDsaCtx => zero_state_s
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used)] // the snapshot's absence is this test's whole report
     use super::*;
+    use core::cell::Cell;
+    use core::ffi::c_uchar;
+    use std::sync::OnceLock;
+
+    use crate::context::{OSSL_LIB_CTX_free, OSSL_LIB_CTX_new};
+    use crate::params::OSSL_PARAM_construct_int;
+    use crate::rand::rand_lib::{RAND_set_rand_method, RandMethod};
+    use crate::slh_dsa::key::{
+        ossl_slh_dsa_key_free, ossl_slh_dsa_key_get_sig_len, ossl_slh_dsa_key_new,
+        ossl_slh_dsa_set_priv,
+    };
+    use crate::slh_dsa::tests::{parse_arrays, SLH_DSA_INC};
+
+    /// The two parameter sets these tests are bounded to: the slowest signer's vector proves the
+    /// deterministic arm, the fast one carries the randomized and failure arms.
+    const SHA2_128S: *const c_char = c"SLH-DSA-SHA2-128s".as_ptr();
+    const SHAKE_128F: *const c_char = c"SLH-DSA-SHAKE-128f".as_ptr();
+
+    /// A signing context and the key it borrows, released in dependency order.
+    struct Fixture {
+        ctx: *mut c_void,
+        key: *mut SlhDsaKey,
+        libctx: *mut c_void,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            // SAFETY: all three are this fixture's own objects, each created once in
+            // `with_vector_key`; the hash context is released before the key it borrows.
+            unsafe {
+                slh_dsa_freectx(self.ctx);
+                ossl_slh_dsa_key_free(self.key);
+                OSSL_LIB_CTX_free(self.libctx);
+            }
+        }
+    }
+
+    impl Fixture {
+        /// Run the provider's own init path over `alg` with the vector's private key and
+        /// `deterministic` set through `set_ctx_params` (not by writing the field).
+        fn with_vector_key(alg: *const c_char, priv_bytes: &[u8], deterministic: c_int) -> Self {
+            let mut det = deterministic;
+            // SAFETY: `alg` is a static NUL-terminated name; `priv_bytes` is the admitted vector's
+            // key material; every object created here is released by `Fixture::drop`.
+            unsafe {
+                let libctx = OSSL_LIB_CTX_new();
+                assert!(!libctx.is_null(), "a fresh library context");
+                let key = ossl_slh_dsa_key_new(libctx, ptr::null(), alg);
+                assert!(!key.is_null(), "the vector's algorithm must be known");
+                assert_eq!(
+                    ossl_slh_dsa_set_priv(key, priv_bytes.as_ptr(), priv_bytes.len()),
+                    1,
+                    "the vector's private key must load"
+                );
+                let ctx = slh_dsa_newctx(ptr::null_mut(), alg, ptr::null());
+                assert!(!ctx.is_null(), "a signature context");
+                let mut params = [
+                    OSSL_PARAM_construct_int(OSSL_SIGNATURE_PARAM_DETERMINISTIC, &mut det),
+                    END,
+                ];
+                assert_eq!(
+                    slh_dsa_sign_msg_init(ctx, key.cast(), params.as_mut_ptr()),
+                    1,
+                    "sign init with the deterministic parameter"
+                );
+                Self { ctx, key, libctx }
+            }
+        }
+
+        /// `slh_dsa_sign` over a message, answering the signature. The buffer is sized from the
+        /// key's own `sig_len`, so an undersized destination is not what is being tested here.
+        fn sign(&mut self, msg: &[u8]) -> Vec<u8> {
+            // SAFETY: `ctx` is this fixture's live context, `msg` is readable for its length, and
+            // `sig`/`len` are this frame's.
+            unsafe {
+                let sig_len = ossl_slh_dsa_key_get_sig_len(self.key);
+                let mut sig = vec![0u8; sig_len];
+                let mut len = 0usize;
+                assert_eq!(
+                    slh_dsa_sign(
+                        self.ctx,
+                        sig.as_mut_ptr(),
+                        &mut len,
+                        sig.len(),
+                        msg.as_ptr(),
+                        msg.len(),
+                    ),
+                    1,
+                    "signing must succeed"
+                );
+                assert_eq!(len, sig_len, "the signature length");
+                sig
+            }
+        }
+
+        /// `slh_dsa_verify` of `sig` over `msg`.
+        fn verify(&self, msg: &[u8], sig: &[u8]) -> bool {
+            // SAFETY: `ctx` is this fixture's live context; `msg`/`sig` are readable for their
+            // lengths.
+            unsafe {
+                slh_dsa_verify(self.ctx, sig.as_ptr(), sig.len(), msg.as_ptr(), msg.len()) == 1
+            }
+        }
+    }
+
+    /// FIPS 205's deterministic mode: `deterministic = 1` makes `opt_rand` NULL, the core
+    /// substitutes `PK_SEED`, and two signatures over the same message are byte-identical.
+    #[test]
+    fn deterministic_signing_is_reproducible_and_verifies() {
+        let vectors = parse_arrays(SLH_DSA_INC);
+        let key_bytes = &vectors["slh_dsa_sha2_128s_0_priv"];
+        let msg = &vectors["slh_dsa_sha2_128s_0_msg"];
+        let mut fixture = Fixture::with_vector_key(SHA2_128S, key_bytes, 1);
+
+        let first = fixture.sign(msg);
+        let second = fixture.sign(msg);
+        assert_eq!(
+            first, second,
+            "deterministic signing must be reproducible over the same key and message"
+        );
+        assert!(
+            fixture.verify(msg, &first),
+            "the first signature must verify"
+        );
+        assert!(
+            fixture.verify(msg, &second),
+            "the second signature must verify"
+        );
+    }
+
+    /// FIPS 205's randomized/hedged mode: `deterministic = 0` draws `opt_rand` from the provider
+    /// RNG, so two signatures over the same key and message differ and both verify.
+    #[test]
+    fn randomized_signing_varies_and_every_signature_verifies() {
+        let vectors = parse_arrays(SLH_DSA_INC);
+        let key_bytes = &vectors["slh_dsa_shake_128f_0_priv"];
+        let msg = &vectors["slh_dsa_shake_128f_0_msg"];
+        let mut fixture = Fixture::with_vector_key(SHAKE_128F, key_bytes, 0);
+
+        let first = fixture.sign(msg);
+        let second = fixture.sign(msg);
+        assert_ne!(
+            first, second,
+            "two independent opt_rand draws must produce different signatures"
+        );
+        assert!(
+            fixture.verify(msg, &first),
+            "the first signature must verify"
+        );
+        assert!(
+            fixture.verify(msg, &second),
+            "the second signature must verify"
+        );
+    }
+
+    /// The canary the scripted callback writes before failing.
+    const CANARY: u8 = 0xa5;
+
+    thread_local! {
+        /// One-shot arming, so only this test's thread sees the canary-writing failure and every
+        /// other thread (a concurrent test) delegates to the real generator.
+        static ARMED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    static METHOD: OnceLock<RandMethod> = OnceLock::new();
+
+    /// The crate's real generator, called directly so the installed table cannot recurse.
+    ///
+    /// # Safety
+    /// `buf` is NULL or writable for `num` bytes, per the `RAND_METHOD.bytes` contract.
+    unsafe fn default_bytes(buf: *mut c_uchar, num: c_int) -> c_int {
+        let table = crate::rand::rand_lib::ossl_rand_meth();
+        // SAFETY: `table` is the crate's live default method table.
+        match unsafe { (*table).bytes } {
+            // SAFETY: the callback is the default table's own; `buf` is the caller's contract.
+            Some(callback) => unsafe { callback(buf, num) },
+            None => 0,
+        }
+    }
+
+    /// Write [`CANARY`] across the caller's buffer and fail, but only on the armed thread.
+    ///
+    /// # Safety
+    /// A `RAND_METHOD.bytes` callback contract: `buf` is writable for `num` bytes.
+    unsafe extern "C" fn canary_then_fail(buf: *mut c_uchar, num: c_int) -> c_int {
+        if !ARMED.with(Cell::get) {
+            // SAFETY: `buf` is the caller's contract, forwarded to the default generator.
+            return unsafe { default_bytes(buf, num) };
+        }
+        ARMED.with(|armed| armed.set(false));
+        if num < 0 {
+            return 0;
+        }
+        let len = num as usize;
+        // SAFETY: the unsigned length was just checked non-negative and `buf` is writable for it.
+        unsafe { core::ptr::write_bytes(buf, CANARY, len) };
+        0
+    }
+
+    struct Installed;
+
+    impl Drop for Installed {
+        fn drop(&mut self) {
+            // SAFETY: removes the table `install_canary` set; a later draw resolves the default.
+            let _ = unsafe { RAND_set_rand_method(ptr::null()) };
+        }
+    }
+
+    /// Install the scripted method for the duration of one test. The caller holds
+    /// [`crate::test_support::lock_global_state`], which serialises the process-global method table.
+    fn install_canary() -> Installed {
+        let table = METHOD.get_or_init(|| {
+            let default = crate::rand::rand_lib::ossl_rand_meth();
+            // SAFETY: `default` is the live default table; only `bytes` is replaced.
+            unsafe {
+                RandMethod {
+                    seed: (*default).seed,
+                    bytes: Some(canary_then_fail),
+                    cleanup: (*default).cleanup,
+                    add: (*default).add,
+                    pseudorand: (*default).pseudorand,
+                    status: (*default).status,
+                }
+            }
+        });
+        assert_eq!(
+            // SAFETY: `table` is a process-lifetime static and outlives the installation.
+            unsafe { RAND_set_rand_method(table as *const _) },
+            1
+        );
+        Installed
+    }
+
+    /// An RNG refusal during randomized signing must fail the operation **and** leave no canary in
+    /// the temporary draw buffer.
+    ///
+    /// Mutation control: revert the guard to a plain array with the authority's conditional
+    /// cleanse and the canary written by the failing callback survives in the buffer, so the
+    /// observer's all-zero assertion fails.
+    #[test]
+    fn rng_failure_cleanses_the_temporary_randomness() {
+        let _global = crate::test_support::lock_global_state();
+        let vectors = parse_arrays(SLH_DSA_INC);
+        let key_bytes = &vectors["slh_dsa_shake_128f_0_priv"];
+        let msg = &vectors["slh_dsa_shake_128f_0_msg"];
+
+        // Everything that fetches providers or allocates happens before the scripted table is
+        // installed, so the only draw the callback sees is the signing one.
+        let fixture = Fixture::with_vector_key(SHAKE_128F, key_bytes, 0);
+        let _installed = install_canary();
+        ARMED.with(|armed| armed.set(true));
+        crate::bn::rand::cleanse_observer::arm();
+
+        // SAFETY: `ctx` is this fixture's live context; `msg` is readable; `sig`/`len` are this
+        // frame's. The draw fails before the key or the core signer is reached.
+        unsafe {
+            let sig_len = ossl_slh_dsa_key_get_sig_len(fixture.key);
+            let mut sig = vec![0u8; sig_len];
+            let mut len = 0usize;
+            let ret = slh_dsa_sign(
+                fixture.ctx,
+                sig.as_mut_ptr(),
+                &mut len,
+                sig.len(),
+                msg.as_ptr(),
+                msg.len(),
+            );
+            assert_eq!(ret, 0, "an RNG failure must fail signing");
+        }
+
+        let (len, seen) = crate::bn::rand::cleanse_observer::take_snapshot()
+            .expect("the draw buffer's guard must have cleansed it");
+        assert_eq!(len, SLH_DSA_MAX_ADD_RANDOM_LEN, "the whole draw buffer");
+        assert!(
+            seen[..len].iter().all(|&b| b == 0),
+            "the temporary randomness was not cleansed to zero, saw {:?}",
+            &seen[..len]
+        );
+    }
 
     /// API-level control for cleanup after a refused `WPACKET_init_der` in the SLH-DSA caller.
     ///

@@ -1,0 +1,21 @@
+CT-DSA-REDUCTION timing (one digest, pre-change vs post-change release DSOs)
+===========================================================================
+Harness: court/tmp/ct-dsa/dsa_time (embedded 1024/224 fixture key), 2000 signs
+per sample, five paired replications, taskset -c 1, inside openssl-rs-court.
+before DSO: court/tmp/ct-dsa-mont/dso/before/distribution/libcrypto.so.3
+            67564d91ac605399d6d872b27ce287aade07fef51e2c6bff554aea339878daec
+after  DSO: court/tmp/ct-dsa-mont/dso/after/distribution/libcrypto.so.3
+            b7960760e2ba67fd0598edddecf05a71987e43c25a3a3f6c5ca9654c0744b4f8
+
+run1 before sign_us_per_op 324.127 n=2000 ok=1
+run1 after  sign_us_per_op 327.011 n=2000 ok=1
+run2 before sign_us_per_op 323.603 n=2000 ok=1
+run2 after  sign_us_per_op 327.914 n=2000 ok=1
+run3 before sign_us_per_op 324.078 n=2000 ok=1
+run3 after  sign_us_per_op 326.497 n=2000 ok=1
+run4 before sign_us_per_op 329.044 n=2000 ok=1
+run4 after  sign_us_per_op 326.990 n=2000 ok=1
+run5 before sign_us_per_op 324.618 n=2000 ok=1
+run5 after  sign_us_per_op 326.803 n=2000 ok=1
+
+before median 324.127 us/sign; after median 326.990 us/sign; +0.88 %.

@@ -1,7 +1,7 @@
 {
   "authority": "openssl-3.6.4-production",
   "body": {
-    "all_pass": false,
+    "all_pass": true,
     "authority": "openssl-3.6.4-production",
     "claim": "A passing court means the candidate produced the same observable transcript as the authority for the behaviours this probe exercises. It is a differential-compatibility result, NOT cryptographic or security correctness, and NOT evidence for any behaviour the probe does not touch (docs/PARITY_MODEL.md).",
     "courts": [
@@ -14,26 +14,13 @@
         "court": "RT-LIBCTX",
         "crashed": false,
         "probe": "courts/phase6/rt_libctx_probe.c",
-        "residual_count": 2,
-        "residuals": [
-          {
-            "authority": "1 err=0",
-            "candidate": "0 err=0",
-            "class": "value",
-            "observation": "child.deregister_after_free"
-          },
-          {
-            "authority": "1 err=0",
-            "candidate": "0 err=0",
-            "class": "value",
-            "observation": "child.deregister_handle_matches"
-          }
-        ],
+        "residual_count": 0,
+        "residuals": [],
         "staged_binaries": {
           "authority": "artifacts/phase6/probes/rt_libctx_probe.authority",
           "candidate": "artifacts/phase6/probes/rt_libctx_probe.candidate"
         },
-        "verdict": "fail"
+        "verdict": "pass"
       },
       {
         "authority_exit_code": 0,
@@ -190,8 +177,8 @@
       }
     ],
     "summary": {
-      "fail": 1,
-      "pass": 9,
+      "fail": 0,
+      "pass": 10,
       "total": 10
     }
   },

@@ -1,0 +1,175 @@
+{
+ "axes": {
+  "compatibility": "not measured here",
+  "cryptography": "not measured here",
+  "safety": "indirect-transfer mechanism classification only"
+ },
+ "groups": {
+  "CERT-CHAIN-VERIFY": {
+   "application_interfaces": {
+    "CRYPTO_set_mem_functions allocation hooks": 304,
+    "EVP_PKEY_METHOD": 3,
+    "X509_STORE_CTX.verify_cb": 9
+   },
+   "by_class": {
+    "application-callback": 316,
+    "compiler-materialised": 240,
+    "loader-relocation": 3576,
+    "unresolved": 400
+   },
+   "deciding_witness": {
+    "call_site": "0x13ca1a",
+    "caller": "openssl_rs::rsa::ossl::derive_kdk",
+    "filled_by": "CRYPTO_set_mem_functions (runtime::mem::MALLOC_FN / REALLOC_FN / FREE_FN)",
+    "instruction": "call *%rcx",
+    "interface": "CRYPTO_set_mem_functions allocation hooks"
+   },
+   "narrowed_from": "BLOCKED_NO_FRC_COVERAGE",
+   "specific_dependency": "X509_STORE_CTX.verify_cb (9 sites, application verify callback, called through unwrap_unchecked in asid_validate_path_internal), EVP_PKEY_METHOD (3 sites, application/ENGINE method registry), the allocator seam, and 400 unresolved register targets.",
+   "total": 4532,
+   "verdict": "BLOCKED_TECHNICAL"
+  },
+  "TLS-HANDSHAKE": {
+   "application_interfaces": {
+    "CRYPTO_set_mem_functions allocation hooks": 486,
+    "EC_METHOD": 1
+   },
+   "by_class": {
+    "application-callback": 486,
+    "compiler-materialised": 334,
+    "interface-dispatch": 1,
+    "loader-relocation": 2407,
+    "unresolved": 458
+   },
+   "deciding_witness": {
+    "call_site": "0x1470a5",
+    "caller": "openssl_rs::provider::kdf::hkdf_reset",
+    "filled_by": "CRYPTO_set_mem_functions (runtime::mem::MALLOC_FN / REALLOC_FN / FREE_FN)",
+    "instruction": "call *%rcx",
+    "interface": "CRYPTO_set_mem_functions allocation hooks"
+   },
+   "narrowed_from": "BLOCKED_NO_FRC_COVERAGE",
+   "specific_dependency": "486 application-controlled sites (the allocator seam, CRYPTO_set_mem_functions FREE_FN dispatch) and 458 unresolved register targets; the one library interface dispatch is EC_METHOD.",
+   "total": 3686,
+   "verdict": "BLOCKED_TECHNICAL"
+  },
+  "TLS-RECORD": {
+   "application_interfaces": {
+    "CRYPTO_set_mem_functions allocation hooks": 238,
+    "EvpAesKey.block": 1,
+    "PROV_CIPHER_HW": 99
+   },
+   "by_class": {
+    "application-callback": 238,
+    "compiler-materialised": 65,
+    "interface-dispatch": 100,
+    "loader-relocation": 1944,
+    "unresolved": 188
+   },
+   "deciding_witness": {
+    "call_site": "0x162813",
+    "caller": "openssl_rs::provider::mac::siphash_free",
+    "filled_by": "CRYPTO_set_mem_functions (runtime::mem::MALLOC_FN / REALLOC_FN / FREE_FN)",
+    "instruction": "jmp *%rcx",
+    "interface": "CRYPTO_set_mem_functions allocation hooks"
+   },
+   "narrowed_from": "BLOCKED_NO_FRC_COVERAGE",
+   "specific_dependency": "238 application-controlled sites (the allocator seam) and 100 library interface dispatches (PROV_CIPHER_HW 99, EvpAesKey.block 1), plus 188 unresolved register targets.",
+   "total": 2535,
+   "verdict": "BLOCKED_TECHNICAL"
+  },
+  "X509-PARSE": {
+   "application_interfaces": {
+    "ASN1_ITEM.funcs": 11,
+    "BIO_METHOD": 1,
+    "CRYPTO_set_mem_functions allocation hooks": 148,
+    "FnMut closure (rfunc)": 4
+   },
+   "by_class": {
+    "application-callback": 160,
+    "compiler-materialised": 46,
+    "interface-dispatch": 4,
+    "loader-relocation": 884,
+    "unresolved": 109
+   },
+   "deciding_witness": {
+    "call_site": "0x176f59",
+    "caller": "<openssl_rs::x509::x509_acert::AttDataBuf as core::ops::drop::Drop>::drop",
+    "filled_by": "CRYPTO_set_mem_functions (runtime::mem::MALLOC_FN / REALLOC_FN / FREE_FN)",
+    "instruction": "jmp *%rcx",
+    "interface": "CRYPTO_set_mem_functions allocation hooks"
+   },
+   "narrowed_from": "BLOCKED_NO_FRC_COVERAGE",
+   "specific_dependency": "ASN1_ITEM.funcs (11 sites: ASN1_AUX/ASN1_EXTERN_FUNCS/ASN1_PRIMITIVE_FUNCS callbacks; a caller may build an ASN1_ITEM), BIO_METHOD (1 site), the allocator seam (148 sites), 4 FnMut-closure interface dispatches, and 109 unresolved register targets.",
+   "total": 1203,
+   "verdict": "BLOCKED_TECHNICAL"
+  }
+ },
+ "inventory": "evidence/frc5/NON-KERNEL-CALL-SITES-libssl-adc238f3.json",
+ "limits": [
+  "the four classes classify the *dispatch mechanism*, not the callee's memory safety",
+  "a loader-relocation site proves only that the loader writes the slot; the imported target is not thereby safe",
+  "application-callback sites are not excludable by class; naming the interface is a witness obligation, not a discharge",
+  "unresolved is the conservative limit of the basic-block-local reaching-definition method",
+  "the module filter attributes each function to the first matching group; shared helpers may be counted once"
+ ],
+ "narrowing": {
+  "from": "BLOCKED_NO_FRC_COVERAGE (no FRC-5 inventory covered the four non-kernel mechanism groups)",
+  "not_narrowed": "the algorithmic FRC-1/2/4 coverage of these modules is unchanged; loader-relocation and compiler-materialised only remove the *dispatch* obligation, not the callee's correctness obligation",
+  "to": "BLOCKED_TECHNICAL with a per-site inventory and named interface dependencies"
+ },
+ "obligations": {
+  "discharged": 0,
+  "hidden": 0,
+  "newly_introduced": [],
+  "retained": [
+   "FRC-1 / FRC-2 / FRC-4 remain PARTIAL for the crypto in all four groups",
+   "the observed peak of application-controlled dispatch: CRYPTO_set_mem_functions MALLOC_FN/REALLOC_FN/FREE_FN hooks across all four groups",
+   "X509_STORE_CTX.verify_cb: application verify callback, reached through unwrap_unchecked in x509::v3_asid",
+   "EVP_PKEY_METHOD: application/ENGINE method registry",
+   "ASN1_ITEM.funcs: caller-constructible template callbacks",
+   "BIO_METHOD: caller-registered BIO write path",
+   "library interface dispatch (PROV_CIPHER_HW, EC_METHOD, EvpAesKey.block, Md32 trait object, FnMut closure) needs a per-call-site witness even where the interface is not application-fillable",
+   "unresolved register targets: the basic-block-local method cannot follow a definition across a block or call; a function-scope dominator analysis is required",
+   "FRC-6 EXECUTED remains ABSENT for curl; the inventory does not prove any site is or is not invoked on the witnessed GET",
+   "the STOP-class embedded-copy allocator-state defect"
+  ]
+ },
+ "schema": "openssl-rs.frc5.non-kernel-inventory/v1",
+ "subject": {
+  "artifact": "artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+  "artifact_build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+  "artifact_sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+  "runner": "evidence/frc5/run_nonkernel_libssl_adc238f3.py",
+  "source_binding": "module/interface rules read from this commit, not the working tree",
+  "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "subject": "libssl's embedded static crypto copy; the frozen pair's libssl executes this copy, not the libcrypto DSO"
+ },
+ "subject_per_group": {
+  "CERT-CHAIN-VERIFY": "RSA-2048 signature verification, chain building and name constraints (x509::x509_vfy, x509::v3_*, rsa::*, provider::rsa_sig, evp::pkey_ctx, evp::signature)",
+  "TLS-HANDSHAKE": "ECDHE key agreement and the HKDF-SHA384/SHA-256 key schedule (ssl::tls13_enc, provider::kdf, provider::ecdh_exch, ec::*)",
+  "TLS-RECORD": "AES-256-GCM/GHASH and HMAC-SHA384 record protection (modes::*, aes::*, provider::cipher*, evp::e_aes, digest::sha2, provider::mac)",
+  "X509-PARSE": "ASN.1/BER and X.509 object parsing (asn1::*, x509::x_*, x509::t_*), including name constraints v3_ncons"
+ },
+ "totals": {
+  "by_class": {
+   "application-callback": 1200,
+   "compiler-materialised": 685,
+   "interface-dispatch": 105,
+   "loader-relocation": 8811,
+   "unresolved": 1155
+  },
+  "by_interface": {
+   "ASN1_ITEM.funcs": 11,
+   "BIO_METHOD": 1,
+   "CRYPTO_set_mem_functions allocation hooks": 1176,
+   "EC_METHOD": 1,
+   "EVP_PKEY_METHOD": 3,
+   "EvpAesKey.block": 1,
+   "FnMut closure (rfunc)": 4,
+   "PROV_CIPHER_HW": 99,
+   "X509_STORE_CTX.verify_cb": 9
+  },
+  "total": 11956
+ }
+}

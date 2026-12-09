@@ -29,14 +29,16 @@
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
 
-use crate::bn::bignum::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
-use crate::ffi::guard_ffi;
-use crate::rand::rand_lib::RAND_priv_bytes_ex;
-use crate::runtime::mem::{CRYPTO_strdup, OPENSSL_cleanse};
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::srp::srp_lib::{SRP_Calc_A, SRP_Calc_B_ex, SRP_get_default_gN};
-use crate::srp::srp_vfy::SRP_create_verifier_BN_ex;
+use crate::crypto_abi::RAND_priv_bytes_ex;
+use crate::crypto_abi::SRP_create_verifier_BN_ex;
+use crate::crypto_abi::{BN_bin2bn, BN_clear_free, BN_copy, BN_dup, BN_free};
+use crate::crypto_abi::{SRP_Calc_A, SRP_Calc_B_ex, SRP_get_default_gN};
+use crate::ffi_guard::guard_ffi;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
+#[cfg(test)]
+use crate::srp::srp_vfy::SRP_create_verifier_BN_ex as SRP_create_verifier_BN_ex_local;
+use crate::ssl::crypto_abi::{CRYPTO_strdup, OPENSSL_cleanse};
 use crate::ssl::ssl_lib::{Ssl, SslCtx, SSL_MAX_MASTER_KEY_LENGTH};
 
 /// `SRP_MINIMAL_N` — `include/openssl/srp.h.in:205`; the default minimum group bit length.
@@ -170,8 +172,8 @@ pub(crate) unsafe fn ssl_srp_ctx_init_intern(s: *mut Ssl) -> c_int {
         (*s).srp_ctx.srp_mask = (*src).srp_mask;
 
         let dup_pairs: [(
-            *const crate::bn::bignum::BigNum,
-            *mut *mut crate::bn::bignum::BigNum,
+            *const crate::crypto_abi::BigNum,
+            *mut *mut crate::crypto_abi::BigNum,
         ); 8] = [
             ((*src).n, ptr::addr_of_mut!((*s).srp_ctx.n)),
             ((*src).g, ptr::addr_of_mut!((*s).srp_ctx.g)),
@@ -378,7 +380,7 @@ pub unsafe extern "C" fn SSL_set_srp_server_param_pw(
         }
         // SAFETY: `s` is live; `gn` is a process-lifetime constant row.
         unsafe {
-            (*s).srp_ctx.n = BN_dup((*gn).N);
+            (*s).srp_ctx.n = BN_dup((*gn).n);
             (*s).srp_ctx.g = BN_dup((*gn).g);
             BN_clear_free((*s).srp_ctx.v);
             (*s).srp_ctx.v = ptr::null_mut();
@@ -422,10 +424,10 @@ pub unsafe extern "C" fn SSL_set_srp_server_param_pw(
 #[no_mangle]
 pub unsafe extern "C" fn SSL_set_srp_server_param(
     s: *mut Ssl,
-    big_n: *const crate::bn::bignum::BigNum,
-    g: *const crate::bn::bignum::BigNum,
-    sa: *mut crate::bn::bignum::BigNum,
-    v: *mut crate::bn::bignum::BigNum,
+    big_n: *const crate::crypto_abi::BigNum,
+    g: *const crate::crypto_abi::BigNum,
+    sa: *mut crate::crypto_abi::BigNum,
+    v: *mut crate::crypto_abi::BigNum,
     info: *mut c_char,
 ) -> c_int {
     guard_ffi(-1, || {
@@ -567,7 +569,7 @@ pub unsafe extern "C" fn SRP_Calc_A_param(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` must be NULL or a live connection.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_get_srp_g(s: *mut Ssl) -> *mut crate::bn::bignum::BigNum {
+pub unsafe extern "C" fn SSL_get_srp_g(s: *mut Ssl) -> *mut crate::crypto_abi::BigNum {
     guard_ffi(ptr::null_mut(), || {
         if s.is_null() {
             return ptr::null_mut();
@@ -587,7 +589,7 @@ pub unsafe extern "C" fn SSL_get_srp_g(s: *mut Ssl) -> *mut crate::bn::bignum::B
 /// # Safety
 /// `s` must be NULL or a live connection.
 #[no_mangle]
-pub unsafe extern "C" fn SSL_get_srp_N(s: *mut Ssl) -> *mut crate::bn::bignum::BigNum {
+pub unsafe extern "C" fn SSL_get_srp_N(s: *mut Ssl) -> *mut crate::crypto_abi::BigNum {
     guard_ffi(ptr::null_mut(), || {
         if s.is_null() {
             return ptr::null_mut();
@@ -838,6 +840,163 @@ mod tests {
 
             crate::ssl::ssl_lib::SSL_free(s);
             crate::ssl::ssl_lib::SSL_CTX_free(ctx);
+        }
+    }
+
+    /// Encode a `BIGNUM` to its minimal big-endian bytes (the representation its own
+    /// consumers hash), returning an empty vector for a NULL or zero value.
+    ///
+    /// # Safety
+    /// `bn` must be NULL or a live `BIGNUM`.
+    unsafe fn bn_bytes(bn: *const crate::crypto_abi::BigNum) -> Vec<u8> {
+        if bn.is_null() {
+            return Vec::new();
+        }
+        // SAFETY: `bn` is live per the caller's contract.
+        let bits = unsafe { crate::crypto_abi::BN_num_bits(bn) };
+        let len = ((bits + 7) / 8).max(0) as usize;
+        let mut out = vec![0u8; len];
+        if len != 0 {
+            // SAFETY: `out` is writable for `len` bytes and `bn` is live.
+            let written = unsafe { crate::crypto_abi::BN_bn2bin(bn, out.as_mut_ptr()) };
+            assert_eq!(written as usize, len);
+        }
+        out
+    }
+
+    /// Run `SRP_create_verifier_BN_ex` either through the declared `crypto_abi` entry point
+    /// (`routed == true`) or the direct libcrypto implementation, with a fixed salt when
+    /// `salt_in` is `Some`. Returns the returned salt and verifier as bytes.
+    ///
+    /// # Safety
+    /// `user`/`pass` must be NULL or NUL-terminated; `n`/`g` NULL or live `BIGNUM`s.
+    unsafe fn compute_verifier(
+        routed: bool,
+        user: *const c_char,
+        pass: *const c_char,
+        salt_in: Option<&[u8]>,
+        n: *const crate::crypto_abi::BigNum,
+        g: *const crate::crypto_abi::BigNum,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let mut salt = match salt_in {
+            // SAFETY: the slice is readable for its length.
+            Some(bytes) => unsafe {
+                BN_bin2bn(bytes.as_ptr(), bytes.len() as c_int, ptr::null_mut())
+            },
+            None => ptr::null_mut(),
+        };
+        if salt_in.is_some() {
+            assert!(!salt.is_null());
+        }
+        let mut verifier: *mut crate::crypto_abi::BigNum = ptr::null_mut();
+        // SAFETY: every pointer is NULL or live per the caller's contract and the slots are
+        // writable; both callees have the same signature and contract.
+        let rc = unsafe {
+            if routed {
+                SRP_create_verifier_BN_ex(
+                    user,
+                    pass,
+                    &mut salt,
+                    &mut verifier,
+                    n,
+                    g,
+                    ptr::null_mut(),
+                    ptr::null(),
+                )
+            } else {
+                SRP_create_verifier_BN_ex_local(
+                    user,
+                    pass,
+                    &mut salt,
+                    &mut verifier,
+                    n,
+                    g,
+                    ptr::null_mut(),
+                    ptr::null(),
+                )
+            }
+        };
+        assert_eq!(rc, 1);
+        assert!(!salt.is_null());
+        assert!(!verifier.is_null());
+        // SAFETY: both pointers are live and owned by this call.
+        let salt_bytes = unsafe { bn_bytes(salt) };
+        // SAFETY: `verifier` is live and owned by this call.
+        let verifier_bytes = unsafe { bn_bytes(verifier) };
+        // SAFETY: both BIGNUMs were allocated here (or by the callee and handed back) and are
+        // owned by this call; `BN_clear_free` handles the secret-derived magnitudes.
+        unsafe {
+            BN_clear_free(salt);
+            BN_clear_free(verifier);
+        }
+        (salt_bytes, verifier_bytes)
+    }
+
+    /// The routed verifier must be byte-identical to the direct libcrypto implementation for
+    /// several user/pass/salt shapes, including the generated-salt arm. In the monolithic build
+    /// both names resolve to one symbol; the test pins the wrapper's contract and would catch a
+    /// divergence once the split artifacts provide separate copies.
+    #[test]
+    fn routed_verifier_matches_the_direct_implementation() {
+        let _g = lock_global_state();
+        // SAFETY: every BIGNUM is created, used and released in this test; the global-state
+        // guard serialises the process-wide SRP tables.
+        unsafe {
+            let gn = SRP_get_default_gN(ptr::null());
+            assert!(!gn.is_null());
+            let n = (*gn).n;
+            let g = (*gn).g;
+            assert!(!n.is_null() && !g.is_null());
+
+            let cases: [(&core::ffi::CStr, &core::ffi::CStr, &[u8]); 4] = [
+                (c"alice", c"password", b"\x01\x02\x03\x04"),
+                (c"", c"", b"\x07"),
+                (c"bob", c"correct horse battery staple", &[0xff_u8; 32]),
+                (c"user-with-a-long-name", c"p", b"\x10\x20\x30\x40\x50"),
+            ];
+            for (user, pass, salt) in cases {
+                let (routed_salt, routed_v) =
+                    compute_verifier(true, user.as_ptr(), pass.as_ptr(), Some(salt), n, g);
+                let (direct_salt, direct_v) =
+                    compute_verifier(false, user.as_ptr(), pass.as_ptr(), Some(salt), n, g);
+                assert_eq!(routed_salt, direct_salt);
+                assert_eq!(routed_v, direct_v);
+            }
+
+            // The generated-salt arm is random per call, so compare by replaying its salt
+            // through the direct implementation: both must reach the same verifier.
+            let user = c"alice";
+            let pass = c"password";
+            let (gen_salt, routed_v) =
+                compute_verifier(true, user.as_ptr(), pass.as_ptr(), None, n, g);
+            assert!(!gen_salt.is_empty());
+            let (_, direct_v) =
+                compute_verifier(false, user.as_ptr(), pass.as_ptr(), Some(&gen_salt), n, g);
+            assert_eq!(routed_v, direct_v);
+
+            // Negative control: a changed password changes the verifier, and the byte
+            // comparator notices a one-bit change.
+            let salt = b"\x01\x02\x03\x04";
+            let (_, v_a) = compute_verifier(
+                true,
+                c"alice".as_ptr(),
+                c"password".as_ptr(),
+                Some(salt),
+                n,
+                g,
+            );
+            let (_, v_b) = compute_verifier(
+                true,
+                c"alice".as_ptr(),
+                c"passw0rd".as_ptr(),
+                Some(salt),
+                n,
+                g,
+            );
+            assert_ne!(v_a, v_b);
+            let mut corrupted = v_a.clone();
+            corrupted[0] ^= 1;
+            assert_ne!(v_a, corrupted);
         }
     }
 }

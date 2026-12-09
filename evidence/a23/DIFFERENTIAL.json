@@ -152,6 +152,6 @@
   "schema": "openssl-rs/a23/differential/1",
   "tool": {
     "path": "forensics/tools/verifier_formalisation.py",
-    "sha256": "6dff4ddb2f67423015c7d22388d06320d869069cd3971bc6574e482d25bfbbde"
+    "sha256": "19ad2c99108119509faf8bf8f9f9469e6d455d712c543c87bf6a21c34203c82e"
   }
 }

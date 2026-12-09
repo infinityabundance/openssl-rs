@@ -1,0 +1,51 @@
+==11049== Memcheck, a memory error detector
+==11049== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==11049== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==11049== Command: /work/court/tmp/ct-release-gate/work/bin/ct_bn modexp_len
+==11049== Parent PID: 10992
+==11049== 
+==11049== Conditional jump or move depends on uninitialised value(s)
+==11049==    at 0x4C495AC: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C42A11: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C2D7C6: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==11049==    by 0x109837: main (ct_bn.c:216)
+==11049== 
+==11049== Conditional jump or move depends on uninitialised value(s)
+==11049==    at 0x4C496D2: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C42A11: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C2D7C6: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==11049==    by 0x109837: main (ct_bn.c:216)
+==11049== 
+==11049== Conditional jump or move depends on uninitialised value(s)
+==11049==    at 0x4C496E2: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C42A11: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C2D7C6: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==11049==    by 0x109837: main (ct_bn.c:216)
+==11049== 
+==11049== Conditional jump or move depends on uninitialised value(s)
+==11049==    at 0x4C49716: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C42A11: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C2D7C6: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==11049==    by 0x109837: main (ct_bn.c:216)
+==11049== 
+==11049== Conditional jump or move depends on uninitialised value(s)
+==11049==    at 0x4C49727: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C42A11: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x4C2D7C6: BN_mod_exp_mont_consttime (in /work/artifacts/phase2/libcrypto.so.3)
+==11049==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==11049==    by 0x109837: main (ct_bn.c:216)
+==11049== 
+==11049== 
+==11049== HEAP SUMMARY:
+==11049==     in use at exit: 0 bytes in 0 blocks
+==11049==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==11049== 
+==11049== For a detailed leak analysis, rerun with: --leak-check=full
+==11049== 
+==11049== Use --track-origins=yes to see where uninitialised values come from
+==11049== For lists of detected and suppressed errors, rerun with: -s
+==11049== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)

@@ -18,6 +18,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,13 +38,18 @@ BUILDER_PATH = EVIDENCE / "build_evidence.py"
 INVENTORY = EVIDENCE / "INVENTORY.json"
 TOOL = TOOLS / "sigstore_bundle.py"
 DOCUMENT = REPO / "docs/SIGSTORE-BUNDLES.md"
-# The records are frozen at the commit that carries the identity-exclusion
-# contract.  These two constants name that candidate as its full and
-# nine-character hashes: every record declares ``baseCommit ==
-# frozenAtCandidate == that commit`` and every member digest is read from its
-# tree.
-FULL_COMMIT = "e946294ff0950d704852d06e79abd2d2bf30d60a"
-SHORT_COMMIT = "e946294ff"
+# The identity the committed records declare.  It is evidence data, not a test
+# constant: a re-emission moves it, and a test that hardcoded it would have to be
+# edited by that re-emission -- the tool/evidence cycle this decouples.  It is
+# read from ``INVENTORY.json``'s ``sourceIdentity.baseCommit`` at import; the
+# checks below still require the producer's executed tools and every record
+# (and the frozen population) to agree with it, so a forged identity is refused
+# rather than followed.  The refusal itself is controlled in
+# ``test_a16_identity.IdentityHardening``.
+FULL_COMMIT = json.loads(INVENTORY.read_text(encoding="utf-8"))["sourceIdentity"][
+    "baseCommit"
+]
+SHORT_COMMIT = FULL_COMMIT[:9]
 POPULATION_SELF = "evidence/a16/INVENTORY.json"
 
 
@@ -79,6 +85,90 @@ def committed_blob(commit: str, relative: str) -> bytes:
 
 def fresh_module() -> Any:
     return load_builder()
+
+
+def git_control_repo(root: Path) -> None:
+    """Initialise ``root`` as a git repository with every file tracked.
+
+    ``tracked_files`` discovers the live population with ``git ls-files``, so a
+    control that exercises the non-``live_paths`` branch needs an index.
+    """
+    def git(*arguments: str) -> None:
+        subprocess.run(
+            ["git", "-c", "safe.directory=*", "-C", str(root), *arguments],
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "-q")
+    git("add", "-A")
+    git(
+        "-c",
+        "user.name=control",
+        "-c",
+        "user.email=control@example.invalid",
+        "commit",
+        "-qm",
+        "control",
+    )
+
+
+def snapshot_copy(root: Path) -> None:
+    """Materialise a producer tree at ``root``, away from the checkout.
+
+    Git objects are shared with the checkout through alternates, so the
+    producer can read the declared commit's blobs while the files it executes
+    and reads live under a different absolute path.  The index is set to the
+    candidate's tree, so growth discovery sees the same population, and only
+    the files the producer needs are copied into the working tree (the A16 and
+    A11 records that ``git ls-files`` reports as growth).
+    """
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "safe.directory=*",
+            "clone",
+            "-q",
+            "--shared",
+            "--no-checkout",
+            str(REPO),
+            str(root),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "safe.directory=*",
+            "-C",
+            str(root),
+            "read-tree",
+            FULL_COMMIT,
+        ],
+        check=True,
+        capture_output=True,
+    )
+    shutil.copytree(
+        TOOLS,
+        root / "forensics/tools",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__", "tests"),
+    )
+    shutil.copytree(
+        EVIDENCE,
+        root / "evidence/a16",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copytree(
+        REPO / "evidence/a11",
+        root / "evidence/a11",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
 
 
 class StructuralNoNetwork(unittest.TestCase):
@@ -477,6 +567,59 @@ class DeterminismAndRecords(unittest.TestCase):
                 self.assertEqual(left, right, f"two runs differ: {name}")
                 self.assertEqual(left, committed, f"committed differs: {name}")
 
+    def test_the_producer_is_location_independent(self) -> None:
+        """A producer tree at another path emits the same bytes.
+
+        The ``input-absent`` detail used to embed ``REPO_ROOT``, so a record
+        regenerated from a snapshot at another path embedded the snapshot
+        path and differed from a checkout run.  Each copy here executes its
+        own producer from a different absolute path while reading the same
+        declared commit from shared git objects; the emitted bytes must agree
+        and must not contain either copy's root.
+        """
+        names = ("INVENTORY.json", "PROFILE.json", "CONTROLS.json")
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            roots = [Path(first), Path(second)]
+            emitted: list[dict[str, bytes]] = []
+            for root in roots:
+                snapshot_copy(root)
+                out = root / "out"
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(root / "evidence/a16/build_evidence.py"),
+                        "--out",
+                        str(out),
+                        "--source-commit",
+                        FULL_COMMIT,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    cwd=str(root),
+                    env={"PYTHONDONTWRITEBYTECODE": "1"},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                emitted.append({name: (out / name).read_bytes() for name in names})
+            for name in names:
+                self.assertEqual(emitted[0][name], emitted[1][name], name)
+                for root in roots:
+                    self.assertNotIn(
+                        str(root).encode(), emitted[0][name], f"{name}: {root}"
+                    )
+                    self.assertNotIn(
+                        str(root.resolve()).encode(),
+                        emitted[0][name],
+                        f"{name}: {root}",
+                    )
+            controls = json.loads(emitted[0]["CONTROLS.json"])
+            absent = next(
+                control for control in controls["controls"] if control["id"] == "input-absent"
+            )
+            detail = absent["observed"]["checks"][0]["detail"]
+            self.assertIn("control-only/absent.sigstore.json", detail)
+            self.assertEqual(absent["bundlePath"], "control-only/absent.sigstore.json")
+            self.assertEqual(absent["artefactPath"], "control-only/absent.artefact")
+
     def test_every_record_parses_and_is_bound(self) -> None:
         schemas = {
             "INVENTORY.json": sb.INVENTORY_SCHEMA,
@@ -497,6 +640,17 @@ class DeterminismAndRecords(unittest.TestCase):
                 ).hexdigest(),
                 name,
             )
+
+    def test_the_derived_identity_is_the_records_and_the_producers(self) -> None:
+        # The pin is read from the record rather than hardcoded, so it must be
+        # corroborated by the producer: its own reader returns the same field,
+        # and the tool that executes is the tool that commit carries.  A record
+        # whose identity the producer does not confirm is refused (negative
+        # control: test_a16_identity.IdentityHardening).
+        self.assertRegex(FULL_COMMIT, r"^[0-9a-f]{40}$")
+        builder = load_builder()
+        self.assertEqual(builder._declared_identity(INVENTORY), FULL_COMMIT)
+        builder._require_executed_tools(FULL_COMMIT)
 
     def test_the_source_identity_reads_the_candidate_tool(self) -> None:
         builder = load_builder()
@@ -581,6 +735,12 @@ class FrozenPopulation(unittest.TestCase):
     def test_the_population_is_bound_to_a_declared_candidate(self) -> None:
         self.assertEqual(self.population["binding"], h.POPULATION_FROZEN)
         self.assertEqual(self.population["frozenAtCandidate"], FULL_COMMIT)
+        # The two fields are distinct in the record; the derived pin is the
+        # source identity, so the population must be frozen at the same commit.
+        self.assertEqual(
+            self.record["sourceIdentity"]["baseCommit"],
+            self.population["frozenAtCandidate"],
+        )
         self.assertEqual(self.population["files"], len(self.members))
         self.assertEqual(self.record["populationFiles"], len(self.members))
         self.assertEqual(
@@ -783,6 +943,66 @@ class FrozenPopulation(unittest.TestCase):
             with self.assertRaises(h.Refusal) as caught:
                 sb.verify_population(members, repo_root=mirror)
             self.assertEqual(caught.exception.code, h.PH_REFUSED_POPULATION_DRIFT)
+
+    def test_mixed_suffix_growth_is_evaluated_per_glob(self) -> None:
+        """A16: a ``.pem`` glob must not report a ``.der`` member as removed.
+
+        ``_growth`` passes a multi-suffix certificate list to
+        ``population_growth`` once per glob; each glob discovers only its own
+        suffix, so evaluating every member against it reported the members of
+        the other suffixes as removed (``PH_REFUSED_POPULATION_DRIFT``).  Both
+        suffixes are live here, so the report must be empty and must not refuse.
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "evidence").mkdir()
+            (root / "evidence/ONE.json").write_bytes(b'{"a": 1}\n')
+            (root / "evidence/TWO.pem").write_bytes(b"control pem\n")
+            (root / "evidence/THREE.der").write_bytes(b"control der\n")
+            git_control_repo(root)
+            members = sb.freeze_population(["evidence/ONE.json"], repo_root=root)
+            certificates = sb.freeze_population(
+                ["evidence/TWO.pem", "evidence/THREE.der"], repo_root=root
+            )
+            self.assertEqual(
+                sb.growth_report(members, certificates, repo_root=root), []
+            )
+
+    def test_a_member_removed_from_its_glob_is_still_refused(self) -> None:
+        """Negative control: per-glob partitioning must not weaken removal.
+
+        ``THREE.der`` is removed from the index, so it is gone from the live
+        ``.der`` partition while remaining in the frozen partition.  The
+        removed-member check must still refuse with the drift code.
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "evidence").mkdir()
+            (root / "evidence/ONE.json").write_bytes(b'{"a": 1}\n')
+            (root / "evidence/TWO.pem").write_bytes(b"control pem\n")
+            (root / "evidence/THREE.der").write_bytes(b"control der\n")
+            git_control_repo(root)
+            members = sb.freeze_population(["evidence/ONE.json"], repo_root=root)
+            certificates = sb.freeze_population(
+                ["evidence/TWO.pem", "evidence/THREE.der"], repo_root=root
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(root),
+                    "rm",
+                    "-q",
+                    "--cached",
+                    "evidence/THREE.der",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            with self.assertRaises(h.Refusal) as caught:
+                sb.growth_report(members, certificates, repo_root=root)
+            self.assertEqual(caught.exception.code, h.PH_REFUSED_POPULATION_DRIFT)
+            self.assertIn("evidence/THREE.der", caught.exception.message)
 
     def test_a_record_without_a_frozen_population_is_refused(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

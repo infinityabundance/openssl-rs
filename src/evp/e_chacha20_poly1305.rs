@@ -44,6 +44,9 @@ use core::ptr;
 use core::sync::atomic::AtomicI32;
 
 use crate::chacha::{u8tou32, ChaCha20_ctr32, CHACHA_BLK_SIZE, CHACHA_CTR_SIZE, CHACHA_KEY_SIZE};
+use crate::crypto_abi::{
+    CRYPTO_clear_free, CRYPTO_memcmp, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse,
+};
 use crate::evp::cipher::{CipherLegacyCtrlFn, CipherLegacyDoFn, CipherLegacyInitFn, EvpCipher};
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_get_cipher_data, EVP_CIPHER_CTX_is_encrypting, EvpCipherCtx,
@@ -53,9 +56,6 @@ use crate::mac::poly1305::{
     POLY1305_BLOCK_SIZE,
 };
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{
-    CRYPTO_clear_free, CRYPTO_memcmp, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse,
-};
 use crate::runtime::obj::{NID_chacha20, NID_chacha20_poly1305};
 
 /// `EVP_CIPH_CUSTOM_IV` — `include/openssl/evp.h:327`.

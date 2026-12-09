@@ -1,0 +1,12 @@
+start_utc=2026-12-06T18:48:48Z
+available_before_g=21
+max_before=118533
+cur_before=89538560
+gate_exit=0
+sampled_peak_bytes=205242368
+end_utc=2026-12-06T18:49:01Z
+available_after_g=21
+max_after=118533
+oom_after=0
+oom_kill_after=0
+cgroup_peak=4294967296

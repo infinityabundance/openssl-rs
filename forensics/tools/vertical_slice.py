@@ -77,14 +77,38 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import finding_identity  # noqa: E402
+import identity_guard  # noqa: E402
 
 MODEL_ID = "a27/v1"
 SLICE_SCHEMA = "openssl-rs/a27/slice/1"
 STOPS_SCHEMA = "openssl-rs/a27/stops/1"
 CONTROLS_SCHEMA = "openssl-rs/a27/controls/1"
 
-BASE_COMMIT = "8354cf34626292474b3d28203b8478f69ee1f634"
-BASE_COMMIT_SHORT = "8354cf346"
+# The checkout-relative inputs this slice reads: exactly the records named by
+# CHAIN (plus the artefact's A1 source). Identity is derived from HEAD only when
+# every one is tracked and clean; otherwise the tool refuses rather than stamping
+# a commit that does not describe the bytes it hashed. The A27 output directory is
+# deliberately absent: a producer must not refuse on its own previous output.
+MEASURED_PATHS = (
+    "evidence/a1",
+    "evidence/a4",
+    "evidence/a5",
+    "evidence/a6",
+    "evidence/a7",
+    "evidence/a8",
+    "evidence/a9",
+    "evidence/a10",
+    "evidence/a12",
+    "evidence/a14",
+    "evidence/a15",
+    "evidence/a16",
+    "evidence/a17",
+    "evidence/a18",
+    "evidence/a19",
+    "evidence/a20",
+    "evidence/a21",
+    "evidence/etp-t4",
+)
 
 DEFAULT_SLICE = REPO_ROOT / "evidence/a27/SLICE.json"
 
@@ -1543,6 +1567,24 @@ def check_stop_binding(root: Path, trace: list[dict[str, Any]]) -> list[str]:
     return codes
 
 
+def first_refusal(trace: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The first stage that refused, with the code and detail it recorded.
+
+    ``run_chain`` records a refused stage as a ``STATUS_REFUSED`` entry and then
+    marks the remaining stages ``NOT_REACHED``, so a refused trace has no
+    ``STOP``. A caller that requires a stop must report this refusal, not the
+    absence of a stop that the refusal caused.
+    """
+    for entry in trace:
+        if entry.get("status") != STATUS_REFUSED:
+            continue
+        recorded = (entry.get("detail") or {}).get("refusal") or {}
+        code = recorded.get("code") or (entry.get("codes") or [None])[0]
+        detail = recorded.get("detail") or (entry.get("detail") or {}).get("summary")
+        return {"stage": entry.get("stage"), "code": code, "detail": detail}
+    return None
+
+
 def first_stop(trace: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The first STOP and the record that establishes it, or None."""
     for entry in trace:
@@ -1634,9 +1676,21 @@ def policy_counterfactual(root: Path) -> dict[str, Any]:
     }
 
 
+def candidate_identity(root: Path | None = None) -> dict[str, str]:
+    """The identity of the records this slice measures, or ``IdentityRefusal``.
+
+    Derived from ``git rev-parse HEAD`` with the measured paths required to be
+    tracked and clean. A fixed commit or a dirty tree is refused: either would
+    make ``candidate.baseCommit`` name bytes the run did not read.
+    """
+    root = REPO_ROOT if root is None else root
+    return identity_guard.resolve_identity(root, paths=MEASURED_PATHS)
+
+
 def build_slice(root: Path | None = None) -> dict[str, Any]:
     """The real slice: bind, run, validate, and record the stop and the counterfactual."""
     root = REPO_ROOT if root is None else root
+    identity = candidate_identity(root)
     artefact = bind_artefact(root)
     trace, codes = run_chain(root, artefact)
     if codes:
@@ -1646,6 +1700,13 @@ def build_slice(root: Path | None = None) -> dict[str, Any]:
         raise SliceRefusal(binding[0], "the stop is not bound to its record", "A12")
     stop = first_stop(trace)
     if stop is None:
+        refusal = first_refusal(trace)
+        if refusal is not None:
+            raise SliceRefusal(
+                refusal["code"],
+                f"the chain refused at {refusal['stage']}: {refusal['detail']}",
+                refusal["stage"],
+            )
         raise SliceRefusal(VS_REFUSED_STOP_NOT_RECORDED,
                            "the chain completed with no recorded stop", "trace")
     if stop["stage"] != "A12":
@@ -1668,9 +1729,9 @@ def build_slice(root: Path | None = None) -> dict[str, Any]:
         "model": MODEL_ID,
         "candidate": {
             "branch": "staging",
-            "baseCommit": BASE_COMMIT,
-            "baseCommitShort": BASE_COMMIT_SHORT,
-            "recordedAt": "2026-11-24",
+            "baseCommit": identity["commit"],
+            "baseCommitShort": identity["short"],
+            "recordedAt": identity["generatedAt"],
         },
         "artefact": artefact,
         "chain": [
@@ -2094,6 +2155,9 @@ def main(argv: list[str] | None = None) -> int:
                         )
             print(f"codes={','.join(codes) if codes else 'NONE'}")
             return 0 if not codes else 1
+    except identity_guard.IdentityRefusal as refusal:
+        print(f"code={refusal.code} detail={refusal.message}")
+        return 1
     except SliceRefusal as refusal:
         print(f"code={refusal.code} stage={refusal.stage} detail={refusal.detail}")
         return 1

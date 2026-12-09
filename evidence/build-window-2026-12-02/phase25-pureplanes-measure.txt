@@ -1,0 +1,64 @@
+=== ms_obligations --measure ===
+[ms-obligations] 199702 site(s) bound to 202 grouped contract(s); 1035600 obligation dimension(s)
+  classification: discharged=0 stated=158875 open=876725
+  contexts represented=68807/68807 (site-absent=6894); uncontracted sites=4574
+  escaping sites=67413 over 54859 named obligation(s); high-risk sites=50140
+  crosscheck: census FFI_EXPORT sites with a TCB boundary=6566/6566
+  -> artifacts/phase25/safety-obligations.json all_pass=True (findings=3)
+--- ms_obligations EXIT=0
+=== ms_ownership_planes --measure ===
+[ms-ownership-planes] 1342 allocation site(s), 9119 ownership edge(s), 271 callback(s), 138 Send/Sync impl(s), 556 global(s), 6845 panic boundary/-ies
+  edges by kind: {'ALLOCATES': 688, 'BORROWS': 105, 'DECREMENTS_REFCOUNT': 7223, 'FREES': 610, 'INCREMENTS_REFCOUNT': 330, 'RETURNS_OWNERSHIP': 5, 'TRANSFERS_OWNERSHIP': 158}
+  panic by class: {'CANNOT_PANIC_BY_CONSTRUCTION': 279, 'CATCHES_PANIC': 1487, 'UNKNOWN': 5079}
+  unmatched frees=94 unmatched refcount decrements=393 double-free contexts=25
+  -> artifacts/phase25/ownership-planes.json all_pass=True (findings=8)
+--- ms_ownership_planes EXIT=0
+=== ms_phase22_crosswalk --measure ===
+[ms-phase22-crosswalk] 177380 site(s) mapped to a public root, 22322 unresolved residual(s), over 7 public root(s)
+  sites by root: binary-abi=177380, callbacks=173627, cli=173627, configuration=173627, distribution=0, modules=173627, source-api=177380
+  edge kinds (sites): {'ADDRESS_TAKEN': 48488, 'CLI_DISPATCH': 173627, 'DIRECT_CALL': 171652, 'ENV_READ': 173627, 'EXPORTED_AS': 173627, 'RELOCATION_REFERENCE': 173627}
+  authority: 638 translation unit(s), 8490 entit(ies)
+  -> artifacts/phase25/phase22-crosswalk.json all_pass=True (findings=4)
+--- ms_phase22_crosswalk EXIT=0
+=== ms_phase24_crosswalk --measure ===
+[ms-phase24-crosswalk] 54359 site(s) DOWNSTREAM_RUNTIME_OBSERVED, 0 DOWNSTREAM_IMPORT_OBSERVED, 145343 NOT_OBSERVED over 6 measured consumer(s)
+  top consumers by reachable sites: haproxy=41458, curl=27631, openssh=23591, monit=13410, redis=12118
+  clusters: 3; residuals: 153 (2 unmapped symbol(s))
+  -> artifacts/phase25/phase24-crosswalk.json all_pass=True (findings=5)
+--- ms_phase24_crosswalk EXIT=0
+=== ms_exposure --measure ===
+[ms-exposure] sites by exposure: CLI_INPUT_REACHABLE=112228, CONFIG_REACHABLE=2055, DOWNSTREAM_RUNTIME_OBSERVED=1084, INTERNAL_REACHABLE=0, LOCAL_API_REACHABLE=2156, LOCAL_FILE_INPUT_REACHABLE=51806, NETWORK_CLIENT_REACHABLE=3464, NETWORK_SERVER_REACHABLE=5611, TEST_ONLY=0, TOOLING_ONLY=0, UNKNOWN_REACHABILITY=21298, UNREACHABLE_PROFILE=0
+  externally reachable: 178404; network-reachable: 9075; routed sites: 16956; buffer operations: 39277
+  sites by risk tier: S0=0, SU=21298, S1=139127, S2=37329, S3=0, S4=1948
+  attacker routes: CLI_INPUT=0, CMP=1263, CMS=1479, CONFIGURATION_FILE=350, DER=1320, DTLS_DATAGRAM=22, HTTP_RESPONSE=191, OCSP=348, PEM=307, PKCS12=301, PKCS7=441, PKCS8=82, PROVIDER_PARAMETERS=4762, QUIC_PACKET=52, STORE_URI=370, TLS_CLIENT_STATE=483, TLS_RECORD=1200, X509_CERTIFICATE=4172
+  -> artifacts/phase25/exposure.json all_pass=True (findings=5, residuals=2)
+--- ms_exposure EXIT=0
+=== ms_reduction --measure ===
+[ms-reduction] 178404 externally reachable site(s) over 11 candidate class(es); worklist reductions: 0 applied, 178404 preserved
+  reconstruction: runtime/sparse-array -- 80 operation(s) removed ({'ELIMINATED': 50, 'RELOCATED_TO_BOUNDARY': 30}); subsystem 214 -> 164, crate 199752 -> 199702; downstream drop_in_pass=164, workloads=226 (Phase-24 baseline 8, growth 218)
+  census: 199702 compiler-derived site(s); frozen sha256 c0d0bbaa1cfea6c4; body_hash 4796123746350ace
+       85  CASTED_POINTER_READ_WRITE
+     6561  FFI_EXPORT
+      107  FROM_RAW_PARTS_OVER_SLICE
+      121  FUNCTION_POINTER_TRANSMUTE
+     7990  RAW_POINTER_ARITHMETIC
+    36295  RAW_POINTER_DEREFERENCE
+       10  STATIC_MUT
+        7  UNCHECKED_SLICE_ACCESS
+       18  UNCLASSIFIED
+   126927  UNSAFE_CALL
+      283  UNSAFE_IMPL
+  -> artifacts/phase25/unsafe-reduction.json all_pass=True (findings=3, residuals=11)
+--- ms_reduction EXIT=0
+=== ms_phase18_fuzz_crosswalk --measure ===
+[ms-phase18-fuzz-crosswalk] 7482 fuzzed site(s), 9474 routed-but-unfuzzed, 182746 on no route, over 2 Phase-18 target(s)
+  fuzzed sites by target: RT-HOSTILE-TLS=1683, RT-HOSTILE-X509=5799
+  routes driven: 5/18; corpus entries: 220; findings: 0; residuals: 17
+  -> artifacts/phase25/phase18-fuzz-crosswalk.json all_pass=True (findings=5)
+--- ms_phase18_fuzz_crosswalk EXIT=0
+=== ms_phase24_safety_coverage --measure ===
+[ms-phase24-safety-coverage] 54359 of 178404 reachable site(s) observed by a Phase-24 downstream run; 124045 reachable but unobserved; 21298 not reachable
+  observed by consumer: curl=27631, haproxy=41458, monit=13410, openssh=23591, pure-ftpd=8112, redis=12118
+  unreduced universe: 199702 site(s) (25.8 sites_after=199702); residuals: 9
+  -> artifacts/phase25/phase24-safety-coverage.json all_pass=True (findings=5)
+--- ms_phase24_safety_coverage EXIT=0

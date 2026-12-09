@@ -1,0 +1,38 @@
+ct-release-gate summary
+verdict PASS
+exit_code 0
+started 2026-12-04T21:11:54Z
+finished 2026-12-04T21:12:02Z
+libcrypto 3192f5f13b240987fbd5c7826de9156ea2b35c2eaf7655fc2bc9b50fcfc1cc4d
+libssl 4e2a0c14def0d80023d0ae044543b584c3795afab9cd3ace6a80eccf1a2107e4
+canary 045bd8055f5345a04cba22b5422511508af5823c672d99b8899cffa85f8c9bbb
+source_commit 7ca409908edb3f07b0d577458be0d5636a527314
+src_fingerprint a18006348d1898da9aa6a94e4ea4af2913b0a53bf6b29e2c68f323e5b4e85876
+libcrypto_sha256 3192f5f13b240987fbd5c7826de9156ea2b35c2eaf7655fc2bc9b50fcfc1cc4d
+libssl_sha256 4e2a0c14def0d80023d0ae044543b584c3795afab9cd3ace6a80eccf1a2107e4
+canary_sha256 045bd8055f5345a04cba22b5422511508af5823c672d99b8899cffa85f8c9bbb
+rsa_fixture_sha256 e21dc60477d01d7524cbeb840f15f6d03abf043adebff811d0ad2a9d8fa4e4f1
+gate_sha256 6743252954ae8b9cd57ae2c627a7da78fd9abc6e617d5c27bca7354e83f2769f
+witness_table_sha256 7c4ef8b9c3e4d7293f9d0db2605f6f02b9ea3795bf15431455b4d8cdee26b572
+ld_preload none
+gate_identity 23e7783d54129892
+retain_dir evidence/release-0.0.57/gate-runs/23e7783d54129892
+
+
+entry point              kind     mode       tainted                                          errors   ctx carrier recomb unclass decap residue  verdict
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+bn-modexp                entry    modexp     BN_mod_exp_mont_consttime, exponent contents          0     0       0      0       0     0       0  PASS
+rsa-crt                  entry    crt        RSA_private_encrypt CRT, p,q,d,dmp1,dmq1              4     4       0      0       0     0       4  PASS
+rsa-crt-exp              entry    crt_exp    RSA CRT, d,dmp1,dmq1                                  4     4       0      0       0     0       4  PASS
+rsa-crt-primes           entry    crt_primes RSA CRT, p,q                                          4     4       0      0       0     0       4  PASS
+rsa-crt-dec              entry    crt_dec    RSA_private_decrypt CRT, p,q,d,dmp1,dmq1              1     1       0      0       0     0       1  PASS
+rsa-noncrt               entry    noncrt     RSA non-CRT, d                                      263     9       0      0       0     0       9  PASS
+ecdsa-sign               entry    ecdsa      ECDSA_do_sign, message digest                         9     6       0      0       0     0       6  PASS
+mlkem-decap-512          entry    taint      ML-KEM decapsulation, FIPS 203 seed                1271     3       0      0       0     0       3  PASS
+mlkem-decap-768          entry    taint      ML-KEM decapsulation, FIPS 203 seed                2895     3       0      0       0     0       3  PASS
+mlkem-decap-1024         entry    taint      ML-KEM decapsulation, FIPS 203 seed                4990     3       0      0       0     0       3  PASS
+control-bn-cmpcmp        control  cmpcmp     negative control: CRYPTO_memcmp                       0     0       0      0       0     0       0  PASS
+control-bn-cmpnaive      control  cmpnaive   positive control: deliberately leaky comparator     4096     1       0      0       0     0       1  FIRED
+control-length-taint     control  modexp_len length-taint sensitivity: exponent length             5     5       0      0       0     0       5  PASS
+control-recomb           control  crt_dec    recombination sensitivity: BN_sub/BN_mul must be absent        1     1       0      0       0     0       1  SILENT
+control-canary-B         control  taint      memory-borne canary (must fire)                    1273     5       2      0       0     2       3  FIRED

@@ -156,12 +156,34 @@ RUST_ALIAS_RE = re.compile(
     r"^(?:pub(?:\s*\([a-z]+\s*\))?\s+)?type\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*",
     re.MULTILINE,
 )
+
+
+class _UnresolvedAlias:
+    """Marker for a declared alias that a scope cannot resolve.
+
+    It is deliberately *not* the string ``opaque``. A bare type name that is a real
+    ``#[repr(C)]`` struct (``Bio``, ``AsyncWaitCtx``) legitimately canonicalises to
+    ``opaque``, and the authority renders a pointer to it the same way. A named alias
+    whose definitions disagree, or that is used outside the file that declares it, is
+    a different case: collapsing it to ``opaque`` could make it compare equal to the
+    authority's opaque pointee and turn a genuine mismatch into a silent pass. Rendered
+    as ``unresolved(<name>)`` it can never equal an authority atom, so it is reported.
+    """
+
+
+UNRESOLVED_ALIAS = _UnresolvedAlias()
 C_DEF_RE_TEMPLATE = r"(?m)^[A-Za-z_][A-Za-z0-9_ \t*]*\b{name}\s*\("
 
 # A `macro_rules!` definition, and the `$param` names its body turns into exported
-# symbols. See `macro_defs` and `expand_macro_invocations`.
+# symbols. See `macro_defs` and `expand_macro_invocations`. The declaration must be a
+# `#[no_mangle]` C-ABI function: a macro body may also declare a `pub(crate)` helper
+# (the carry-save width macro does), which is not an exported symbol and therefore not
+# a declaration this court reads or refuses.
 MACRO_RULES_RE = re.compile(r"macro_rules!\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{")
-MACRO_FN_RE_TEMPLATE = r"\bfn\s+\${name}\s*\("
+MACRO_FN_RE_TEMPLATE = (
+    r'#\[no_mangle\]\s*(?:#\[[^\n]*\]\s*)*(?:pub\s+)?(?:unsafe\s+)?extern\s+"C"\s+'
+    r'fn\s+\${name}\s*\('
+)
 MACRO_BINDING_RE = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)")
 
 
@@ -443,8 +465,22 @@ def canon_c_fnptr(t: str, typedefs: dict[str, str], depth: int) -> str | None:
     return "ptr(" * (stars - 1) + inner + ")" * (stars - 1)
 
 
-def canon_rust_type(text: str, aliases: dict[str, str], depth: int = 0) -> str | None:
-    """A Rust type in the same canonical form as :func:`canon_c_type`."""
+def canon_rust_type(
+    text: str,
+    aliases: dict[str, str],
+    depth: int = 0,
+    _seen: frozenset[str] | None = None,
+) -> str | None:
+    """A Rust type in the same canonical form as :func:`canon_c_type`.
+
+    ``_seen`` carries the alias names already expanded on this path. It is an explicit
+    cycle guard: a (syntactically invalid but synthetically possible) chain such as
+    ``type A = B; type B = A;`` stops at the repeat instead of spinning until the
+    depth cap, and the alias is reported unresolved rather than guessed. The depth cap
+    remains as a backstop for genuinely deep but acyclic types.
+    """
+    if _seen is None:
+        _seen = frozenset()
     if depth > 12:
         return None
     t = " ".join(text.split()).strip()
@@ -469,24 +505,24 @@ def canon_rust_type(text: str, aliases: dict[str, str], depth: int = 0) -> str |
         return "void"
     if t.startswith("Option<") and t.endswith(">"):
         # A nullable function pointer and a bare one are the same to the ABI.
-        return canon_rust_type(t[len("Option<"):-1], aliases, depth + 1)
+        return canon_rust_type(t[len("Option<"):-1], aliases, depth + 1, _seen)
     if t.startswith("[") and t.endswith("]") and ";" in t:
         # An array type. This is the Rust side of the array branch in `canon_c_type`:
         # `*mut [u8; 8]` and `DES_cblock *` must canonicalise alike, and the element
         # type and length are both kept so the two do not become a wildcard.
         elem_text, _, len_text = t[1:-1].rpartition(";")
-        elem = canon_rust_type(elem_text.strip(), aliases, depth + 1)
+        elem = canon_rust_type(elem_text.strip(), aliases, depth + 1, _seen)
         if elem is None:
             return None
         return f"arr({elem};{len_text.strip()})"
     if t.startswith("*mut "):
-        inner = canon_rust_type(t[len("*mut "):], aliases, depth + 1)
+        inner = canon_rust_type(t[len("*mut "):], aliases, depth + 1, _seen)
         return None if inner is None else f"ptr({inner})"
     if t.startswith("*const "):
-        inner = canon_rust_type(t[len("*const "):], aliases, depth + 1)
+        inner = canon_rust_type(t[len("*const "):], aliases, depth + 1, _seen)
         return None if inner is None else f"ptr(const({inner}))"
     if t.startswith("unsafe extern \"C\" fn") or t.startswith("extern \"C\" fn"):
-        return canon_rust_fnptr(t, aliases, depth)
+        return canon_rust_fnptr(t, aliases, depth, _seen)
     if t in RUST_FLOAT_WIDTH:
         return f"float:{RUST_FLOAT_WIDTH[t]}"
     if t in RUST_INT_WIDTH:
@@ -501,9 +537,19 @@ def canon_rust_type(text: str, aliases: dict[str, str], depth: int = 0) -> str |
         if leaf != t and leaf in RUST_FLOAT_WIDTH:
             # `core::ffi::c_double` and `c_double` are the same type.
             return f"float:{RUST_FLOAT_WIDTH[leaf]}"
-        target = aliases.get(t) or aliases.get(leaf)
+        target = aliases.get(t)
+        key = t
+        if target is None:
+            target = aliases.get(leaf)
+            key = leaf
+        if target is UNRESOLVED_ALIAS:
+            # A declared alias this scope cannot resolve. Keep it visible as a distinct
+            # atom so it can never compare equal to the authority's `opaque`.
+            return f"unresolved({key})"
         if target is not None:
-            return canon_rust_type(target, aliases, depth + 1)
+            if key in _seen:
+                return f"unresolved({key})"
+            return canon_rust_type(target, aliases, depth + 1, _seen | {key})
         return "opaque"
     return None
 
@@ -540,7 +586,9 @@ def strip_binding(raw: str) -> str:
     return t
 
 
-def canon_rust_fnptr(t: str, aliases: dict[str, str], depth: int) -> str | None:
+def canon_rust_fnptr(
+    t: str, aliases: dict[str, str], depth: int, _seen: frozenset[str] = frozenset()
+) -> str | None:
     body = t[t.index("fn") + 2:].strip()
     if not body.startswith("("):
         return None
@@ -550,7 +598,7 @@ def canon_rust_fnptr(t: str, aliases: dict[str, str], depth: int) -> str | None:
     args_raw = split_top_level(body[1:close])
     rest = body[close + 1:]
     m = re.match(r"\s*->\s*", rest)
-    ret = canon_rust_type(rest[m.end():], aliases, depth + 1) if m else "void"
+    ret = canon_rust_type(rest[m.end():], aliases, depth + 1, _seen) if m else "void"
     if ret is None:
         return None
     args = []
@@ -558,7 +606,7 @@ def canon_rust_fnptr(t: str, aliases: dict[str, str], depth: int) -> str | None:
         if a.strip() == "...":
             args.append("...")
             continue
-        c = canon_rust_type(strip_binding(a), aliases, depth + 1)
+        c = canon_rust_type(strip_binding(a), aliases, depth + 1, _seen)
         if c is None:
             return None
         args.append(c)
@@ -606,7 +654,14 @@ def resolve_c(text: str, typedefs: dict[str, str], depth: int = 0) -> str:
     return resolve_c(nxt, typedefs, depth + 1)
 
 
-def classify_rust(text: str, aliases: dict[str, str], depth: int = 0) -> str:
+def classify_rust(
+    text: str,
+    aliases: dict[str, str],
+    depth: int = 0,
+    _seen: frozenset[str] | None = None,
+) -> str:
+    if _seen is None:
+        _seen = frozenset()
     t = " ".join(text.split()).strip()
     if t in ("()", ""):
         return "void"
@@ -619,7 +674,7 @@ def classify_rust(text: str, aliases: dict[str, str], depth: int = 0) -> str:
         # safe to narrow — but the inner type is usually a local alias, and often an
         # alias *of* an alias (`BioRecvmmsgFn = BioSendmmsgFn`), so it goes back
         # through the same resolver rather than being string-matched once.
-        inner_class = classify_rust(inner, aliases, depth + 1)
+        inner_class = classify_rust(inner, aliases, depth + 1, _seen)
         return inner_class if inner_class in ("function_pointer", "pointer") else "unclassified"
     if t in RUST_FLOAT_WIDTH:
         return "floating"
@@ -634,9 +689,17 @@ def classify_rust(text: str, aliases: dict[str, str], depth: int = 0) -> str:
             return "integer"
         if leaf != t and leaf in RUST_FLOAT_WIDTH:
             return "floating"
-        target = aliases.get(t) or aliases.get(leaf)
+        target = aliases.get(t)
+        key = t
+        if target is None:
+            target = aliases.get(leaf)
+            key = leaf
+        if target is UNRESOLVED_ALIAS:
+            return "unclassified"
         if target is not None:
-            return classify_rust(target, aliases, depth + 1)
+            if key in _seen:
+                return "unclassified"
+            return classify_rust(target, aliases, depth + 1, _seen | {key})
     if re.search(r"\bfn\b", t):
         return "function_pointer"
     return "unclassified"
@@ -1121,6 +1184,10 @@ def _macro_param(kind: str, binds: tuple[str, ...], expansion: str) -> MacroPara
     for bind in binds:
         fn_re = re.compile(MACRO_FN_RE_TEMPLATE.format(name=re.escape(bind)))
         for m in fn_re.finditer(expansion):
+            # A `pub(crate)` helper in a macro body creates no symbol at all (no
+            # `#[no_mangle]`, no C ABI), so it is not a declaration this plane
+            # inspects: reading it would report a non-export the atlas never names as
+            # unreadable. Only an exported symbol is a subject for this court.
             parts = rust_signature_parts(expansion, m.end() - 1)
             if parts is None:
                 continue
@@ -1264,6 +1331,26 @@ def c_definition_signature(
     return c_ret, args
 
 
+def _alias_scope(
+    global_aliases: dict[str, str],
+    ambiguous_aliases: set[str],
+    file_aliases: dict[str, str],
+) -> dict[str, str]:
+    """The alias table a declaration in one file is resolved against.
+
+    Global entries come from aliases whose copies agree; the file's own declarations
+    come last and therefore win, which is what keeps a genuinely ambiguous name such
+    as ``FreeFn`` correct inside the file that defines it. An ambiguous name the file
+    does not define is mapped to ``UNRESOLVED_ALIAS`` rather than omitted: omission
+    would let a bare-name canonicaliser fall through to ``opaque`` and hide a mismatch.
+    """
+    scope: dict[str, str] = dict(global_aliases)
+    for name in ambiguous_aliases:
+        scope.setdefault(name, UNRESOLVED_ALIAS)
+    scope.update(file_aliases)
+    return scope
+
+
 def read_sources() -> tuple[
     dict[str, tuple[str, int]],
     dict[str, tuple[str, list[str]]],
@@ -1273,8 +1360,9 @@ def read_sources() -> tuple[
     str,
     list[str],
 ]:
-    """Rust declarations, raw signatures, per-symbol alias scope, global unique
-aliases, all Rust text, all C text, and every macro the court could not read.
+    """Rust declarations, raw signatures, per-symbol alias scope, global
+consistent aliases, all Rust text, all C text, and every macro the court could not
+read.
 
     Two passes over the Rust sources, not one. An alias is often defined in a file
     that sorts *after* the one that returns it (`method.rs` returns `BioReadFn`, which
@@ -1282,15 +1370,17 @@ aliases, all Rust text, all C text, and every macro the court could not read.
     `unclassified` -- a court reporting its own traversal order as a property of the
     code. Phase 4 learned the same shape of lesson from the ERR coordinates (D60).
 
-    The alias scope is **per file**. `type FreeFn` is declared twice in this crate --
+    The alias scope is **per file**, with a global fallback that is safe rather than
+    order-dependent. `type FreeFn` is declared twice in this crate --
     `src/runtime/stack.rs` has the one-argument `OPENSSL_sk_freefunc` and
-    `src/runtime/mem.rs` has the three-argument `CRYPTO_free_fn` -- and a single
-    global table silently returned whichever file sorted first. That is a property of
-    the court's traversal order, not of the declarations, so each declaration is now
-    resolved against its own file's aliases first, with a name that is defined in
-    exactly one file usable as a fallback. A name defined in more than one file and
-    not present in the declaring file is deliberately left unresolved, so it is
-    reported rather than guessed.
+    `src/runtime/mem.rs` has the three-argument `CRYPTO_free_fn` -- so a single global
+    table silently returned whichever file sorted first. A name whose copies agree
+    (the flat ABI modules repeat `D2iOfVoid`, `I2dOfVoid` and `OsslAsyncFd`
+    verbatim) names one type and is safe as a global fallback; a name whose copies
+    *disagree* is genuinely ambiguous and stays resolvable only inside its declaring
+    file. A use of an ambiguous name outside its declaring file resolves to
+    ``UNRESOLVED_ALIAS`` -- reported as a mismatch, never guessed and never silently
+    collapsed to `opaque`.
     """
     declarations: dict[str, tuple[str, int]] = {}
     signatures: dict[str, tuple[str, list[str]]] = {}
@@ -1316,18 +1406,21 @@ aliases, all Rust text, all C text, and every macro the court could not read.
                 c_text.append(path.read_text(encoding="utf-8"))
             except UnicodeDecodeError:
                 continue
-    seen: dict[str, int] = {}
-    for file_aliases in aliases_by_file.values():
-        for name in file_aliases:
-            seen[name] = seen.get(name, 0) + 1
-    unique_aliases: dict[str, str] = {}
+    targets_by_name: dict[str, set[str]] = {}
     for file_aliases in aliases_by_file.values():
         for name, target in file_aliases.items():
-            if seen[name] == 1:
-                unique_aliases[name] = target
+            targets_by_name.setdefault(name, set()).add(" ".join(target.split()))
+    global_aliases: dict[str, str] = {}
+    ambiguous_aliases: set[str] = set()
+    for file_aliases in aliases_by_file.values():
+        for name, target in file_aliases.items():
+            if len(targets_by_name[name]) == 1:
+                global_aliases.setdefault(name, target)
+            else:
+                ambiguous_aliases.add(name)
     for key, text in rust_files:
-        scope = dict(unique_aliases)
-        scope.update(aliases_by_file.get(key, {}))
+        scope = _alias_scope(
+            global_aliases, ambiguous_aliases, aliases_by_file.get(key, {}))
         for m in DECL_RE.finditer(text):
             sym = m.group(1)
             parsed = parse_rust_declaration(text, m.end() - 1, scope)
@@ -1358,8 +1451,8 @@ aliases, all Rust text, all C text, and every macro the court could not read.
             unreadable.append(
                 f"{sym}: its macro fills a type position in the signature")
             continue
-        scope = dict(unique_aliases)
-        scope.update(aliases_by_file.get(invoking_key, {}))
+        scope = _alias_scope(
+            global_aliases, ambiguous_aliases, aliases_by_file.get(invoking_key, {}))
         declarations.setdefault(sym, (classify_rust(signature[0], scope),
                                       len(signature[1])))
         signatures.setdefault(sym, signature)
@@ -1369,7 +1462,7 @@ aliases, all Rust text, all C text, and every macro the court could not read.
         declarations,
         signatures,
         scopes,
-        unique_aliases,
+        global_aliases,
         "\n".join(t for _, t in rust_files),
         "\n".join(c_text),
         unreadable + expansion_problems,
@@ -1504,7 +1597,7 @@ def compare_all(
     seen to pass has not shown that it can fail, and this project treats a passing
     comparison with no sensitivity evidence as weak evidence rather than as a result.
     """
-    (declarations, signatures, scopes, unique_aliases, rust_text, c_text,
+    (declarations, signatures, scopes, global_aliases, rust_text, c_text,
      unreadable) = parsed
     out: dict[str, list] = {name: [] for name in SCALAR_PLANES}
 
@@ -1577,7 +1670,7 @@ def compare_all(
         # depth, pointee constness, integer width and function-pointer shape are.
         c_sig = c_signature_canon(rec, typedefs) if rec is not None else None
         r_sig = rust_signature_canon(signatures.get(sym),
-                                     scopes.get(sym, unique_aliases))
+                                     scopes.get(sym, global_aliases))
         if c_sig is None or r_sig is None:
             if class_unknown:
                 row["why"] = (

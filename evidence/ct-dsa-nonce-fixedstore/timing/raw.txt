@@ -1,0 +1,15 @@
+auth   sign_us_per_op 67.848 n=2000 ok=1
+before sign_us_per_op 330.430 n=2000 ok=1
+after  sign_us_per_op 328.390 n=2000 ok=1
+auth   sign_us_per_op 67.655 n=2000 ok=1
+before sign_us_per_op 332.350 n=2000 ok=1
+after  sign_us_per_op 328.265 n=2000 ok=1
+auth   sign_us_per_op 67.657 n=2000 ok=1
+before sign_us_per_op 331.088 n=2000 ok=1
+after  sign_us_per_op 327.960 n=2000 ok=1
+auth   sign_us_per_op 67.641 n=2000 ok=1
+before sign_us_per_op 331.096 n=2000 ok=1
+after  sign_us_per_op 329.144 n=2000 ok=1
+auth   sign_us_per_op 67.660 n=2000 ok=1
+before sign_us_per_op 330.583 n=2000 ok=1
+after  sign_us_per_op 328.765 n=2000 ok=1

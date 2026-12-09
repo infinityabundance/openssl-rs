@@ -1,0 +1,70 @@
+==100629== Memcheck, a memory error detector
+==100629== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==100629== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==100629== Command: /work/court/tmp/pfp11/gate-work/bin/ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der
+==100629== Parent PID: 100581
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D890F3: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Use of uninitialised value of size 8
+==100629==    at 0x4D89100: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D89109: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D8910F: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Use of uninitialised value of size 8
+==100629==    at 0x4D8911B: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D89136: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D89154: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D891CC: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== Conditional jump or move depends on uninitialised value(s)
+==100629==    at 0x4D8920A: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x4CD4DA9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==100629==    by 0x109790: run_noncrt (ct_rsa.c:253)
+==100629==    by 0x109F40: main (ct_rsa.c:303)
+==100629== 
+==100629== 
+==100629== HEAP SUMMARY:
+==100629==     in use at exit: 4,861 bytes in 71 blocks
+==100629==   total heap usage: 165 allocs, 94 frees, 31,754 bytes allocated
+==100629== 
+==100629== For a detailed leak analysis, rerun with: --leak-check=full
+==100629== 
+==100629== Use --track-origins=yes to see where uninitialised values come from
+==100629== For lists of detected and suppressed errors, rerun with: -s
+==100629== ERROR SUMMARY: 263 errors from 9 contexts (suppressed: 0 from 0)

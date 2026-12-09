@@ -115,6 +115,16 @@ for lib in libcrypto libssl; do
   echo "  built $(stat -c %s "$lib.so.3") bytes, NEEDED: $(readelf -d "$lib.so.3" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
 done
 
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). Both DSOs were
+# just linked from the same whole archive, so libssl legitimately defines every
+# libcrypto body it carries; the flag would hide any *additional* collision. The
+# helper reports the monolithic count and fails only if it grows beyond the
+# recorded baseline; inability to run prints NOT_RUN and aborts (fail-closed)
+# under `set -e`.
+. /work/forensics/tools/post_link_duplicate_check.sh
+post_link_duplicate_check "$PWD/libssl.so.3" "$PWD/libcrypto.so.3" monolithic \
+  /work/forensics/tools/split_artifact_check.py
+
 # --- static archives ----------------------------------------------------------
 # The authority ships libcrypto.a / libssl.a. Ours are the same object graph in
 # archive form: the crate archive plus that library's scaffolds. libcrypto.a

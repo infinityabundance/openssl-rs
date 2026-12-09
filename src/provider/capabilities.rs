@@ -482,6 +482,52 @@ static PARAM_GROUP_LIST: [[OsslParam; 11]; 59] = [
     tls_group_entry(c"secp256k1", c"secp256k1", c"EC", 21),
 ];
 
+/// The preferred IANA TLS name the capability table publishes for `group_id`, or `None` when the
+/// provider does not know the group.
+///
+/// This is the crate's reduction of `tls1_group_id_lookup(ctx, group_id)->tlsname` (`t1_lib.c:722-732`):
+/// the authority reads the context's loaded group list, which is populated from these provider
+/// rows; the reduced connection has no such list, so the same names are read from the table that
+/// would populate it. The first row for an id is the preferred name (aliases repeat every field but
+/// `tls-group-name`), so the answer matches what `SSL_CTX_get0_implemented_groups` reports.
+pub(crate) fn tls_group_tls_name(group_id: u16) -> Option<&'static CStr> {
+    for row in &PARAM_GROUP_LIST {
+        // `tls_group_entry` fixes these positions: `[0]` is `tls-group-name` and `[3]` is
+        // `tls-group-id`. Both `data` pointers were bound at compile time to a `'static` literal and
+        // a `'static` `GROUP_LIST` field respectively, and neither is mutated.
+        // SAFETY: `row[3].data` points at the `'static` `group_id` field of the row's `GROUP_LIST`
+        // entry; the read does not leave that field.
+        let id = unsafe { *row[3].data.cast::<c_uint>() };
+        if id != u32::from(group_id) {
+            continue;
+        }
+        // SAFETY: `row[0].data` points at the `'static` NUL-terminated `tls-group-name` literal.
+        let name = row[0].data.cast::<c_char>();
+        if name.is_null() {
+            return None;
+        }
+        // SAFETY: the literal's `data_size` includes its NUL, so it is a valid C string that
+        // outlives every reference this function hands out.
+        return Some(unsafe { CStr::from_ptr(name) });
+    }
+    None
+}
+
+/// `const char *openssl_rs_tls_group_tls_name(uint16_t group_id)` — the stateless
+/// internal-ABI accessor for [`tls_group_tls_name`].
+///
+/// The SSL artifact calls this instead of naming `provider::capabilities`, whose
+/// `PARAM_GROUP_LIST`/`GROUP_LIST` tables stay in libcrypto. The answer is NULL or
+/// a pointer to a `'static` NUL-terminated name, exactly the Rust
+/// function's `Option<&'static CStr>` result.
+#[no_mangle]
+pub(crate) extern "C" fn openssl_rs_tls_group_tls_name(group_id: u16) -> *const c_char {
+    match tls_group_tls_name(group_id) {
+        Some(name) => name.as_ptr(),
+        None => core::ptr::null(),
+    }
+}
+
 /// `static int tls_group_capability(OSSL_CALLBACK *cb, void *arg)` — `capabilities.c:260-271`.
 ///
 /// One callback per [`PARAM_GROUP_LIST`] row, in row order, stopping at the first refusal: the

@@ -1,0 +1,13 @@
+warning: file src/dh/prn.rs is a reserved Windows filename, it will not work on Windows platforms
+warning: file src/dsa/prn.rs is a reserved Windows filename, it will not work on Windows platforms
+warning: file src/ec/prn.rs is a reserved Windows filename, it will not work on Windows platforms
+warning: file src/rsa/prn.rs is a reserved Windows filename, it will not work on Windows platforms
+   Packaging openssl-rs v0.0.62 (/work)
+    Updating crates.io index
+warning: package `pin-project-lite v0.2.17` in Cargo.lock is yanked in registry `crates-io`
+  |
+  = help: consider updating to a version that is not yanked
+    Packaged 1328 files, 47.7MiB (10.1MiB compressed)
+   Verifying openssl-rs v0.0.62 (/work)
+   Compiling openssl-rs v0.0.62 (/work/target/package/openssl-rs-0.0.62)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.95s

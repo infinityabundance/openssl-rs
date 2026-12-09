@@ -1,0 +1,283 @@
+{
+  "schema": "openssl-rs/campaign-f/acceptance-matrix/1",
+  "campaign": "F",
+  "title": "Honest acceptance adjudication of the Campaign A-E evidence set",
+  "source_commit": "abe2078d84d44e4f6d713a2446b0e3994ec01d8c",
+  "source_commit_note": "git rev-parse HEAD at adjudication. docs/CAMPAIGN-A..E and the campaign tools cbom_check.py, cbom_export.py and graph_source_bind.py are committed here. forensics/campaign-verify.py is NOT in this commit (see findings F-2).",
+  "evidence_commit": "uncommitted working tree: docs/CAMPAIGN-F/ only; adds no build-relevant input",
+  "generated_utc": "2026-12-01",
+  "method": "Documentary adjudication against the committed artefacts only. No build, cargo, rustc, test, benchmark or consumer run. Only deterministic, code-free Python checks were executed (campaign-verify, docs_consistency, validate, rehearse). Host free -g at start: total 45, used 38, free 5, buff/cache 2, available 6 GiB; swap 45/45/0.",
+  "status_vocabulary": {
+    "DEMONSTRATED": "A committed artefact establishes the criterion for the scope stated in its justification, with a control where the criterion admits one.",
+    "PARTIAL": "The mechanism exists and is inspectable, but at least one named sub-part is absent, unverified or explicitly hedged.",
+    "NOT_DEMONSTRATED": "An artefact addresses the criterion but does not establish it; the claim is not met on the recorded evidence.",
+    "NOT_RUN": "No admissible attempt was made. Usually the build/court gate (AGENTS.md 24.4) forbids it. NOT_RUN is never PASS and never counts toward acceptance."
+  },
+  "status_counts": {
+    "s51": {
+      "counted": 10,
+      "DEMONSTRATED": 3,
+      "PARTIAL": 3,
+      "NOT_DEMONSTRATED": 0,
+      "NOT_RUN": 4
+    },
+    "s52": {
+      "counted": 6,
+      "DEMONSTRATED": 0,
+      "PARTIAL": 2,
+      "NOT_DEMONSTRATED": 3,
+      "NOT_RUN": 1
+    },
+    "s51_tail": "PARTIAL"
+  },
+  "items": [
+    {
+      "id": "51-1",
+      "section": "s51",
+      "criterion": "Versioned, independently inspectable inventory of cryptographic assumptions.",
+      "status": "DEMONSTRATED",
+      "evidence": [
+        "docs/CAMPAIGN-B/assumptions.json (22 assumptions / 19 edges / 29 mechanisms / 39 properties / 13 obligations / 5 consumers / 14 sources; schema_version; sha256 5d31c56a1cbf740a5b65610375fa49d3f5e898701e786d44d5616fd44a369a21)",
+        "docs/CAMPAIGN-B/validate.py + docs/CAMPAIGN-B/validate.log (exit 0, VIOLATIONS: 0; reproduced at HEAD by this adjudication)",
+        "docs/CAMPAIGN-B/validate-negative.log (dangling evidence_ref + numeric field refused)",
+        "docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md (schema, health_state enum, rules)",
+        "docs/CAMPAIGN-B/CBOM.md + docs/CAMPAIGN-B/cbom.cdx.json (CycloneDX 1.6 projection, 29 components)",
+        "docs/CAMPAIGN-B/SOURCE-BINDING.md + docs/CAMPAIGN-B/source-bind.log (29/29 bound, 0 UNBOUND) and source-bind-negative.log",
+        "docs/CAMPAIGN-A/sources.json (retrieval provenance per source)",
+        "docs/CAMPAIGN-E/RECEIPT.md section 2 (non-author re-adjudication of the validator and its counts)"
+      ],
+      "justification": "The inventory is versioned (schema_version plus graph SHA-256), machine-readable, projected to a standard format, gated by a validator and by a source binder, and was independently re-run by a non-author. Scope limit: it inventories the 29-mechanism surface the campaign declares, not every algorithm OpenSSL exposes; and docs/CAMPAIGN-B/CBOM.md section 4 records digests from a pre-source_refs graph (finding F-1).",
+      "move_to_demonstrated": "Already DEMONSTRATED. To remove the two caveats: re-run the CBOM export at graph 5d31c56a and update CBOM.md section 4's three digest lines, and state the inventory's population boundary explicitly."
+    },
+    {
+      "id": "51-2",
+      "section": "s51",
+      "criterion": "Defensible assessment of the triggering structured-lattice research.",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md sections 2 (verbatim excerpts, provenance-labelled), 3 (epistemic categories a-i), 4 (limitations), 6 (parameter impact, confidence LOW-MEDIUM), 8 (13 non-claims), 9 (blockers)",
+        "docs/CAMPAIGN-A/sources.json (VERIFIED 8 / FETCHED 5 / PARTIAL 1 / BLOCKED 2; statuses are retrieval statuses, not truth verdicts)",
+        "docs/CAMPAIGN-A/raw/ (five bounded excerpts with SHA-256 recorded in sources.json)",
+        "docs/CAMPAIGN-A/00-STATE-SNAPSHOT.md"
+      ],
+      "justification": "Defensible as a scoped, provenance-labelled assessment of the REPORTED result from retrieved secondary sources: the authors' README, CIRG and Peikert, with category (a) PARTLY ESTABLISHED and (c) REPORTED-NOT-RUN. It is not an independent evaluation: the paper PDF text was not extractable, the Lean/nanoda replay was not run, no peer review exists, and the per-set analysis carries an explicit LOW-MEDIUM confidence label.",
+      "move_to_demonstrated": "Obtain the raw PDF and extract the abstract, the printed theorem and the limitations section with a hash; run lake build plus the comparator-check in a measured court and record PrintAxioms output; obtain an independent expert review record (CIRG/Peikert do not count)."
+    },
+    {
+      "id": "51-3",
+      "section": "s51",
+      "criterion": "Exact mapping from affected assumptions to algorithms and parameter sets.",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md section 6 (per-set table for ML-KEM-512/768/1024 and ML-DSA-44/65/87; confidence LOW-MEDIUM)",
+        "docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md section 5.6 (module-lattice vs hash-based surface)",
+        "docs/CAMPAIGN-B/assumptions.json (one MODULE_LWE node and one MODULE_SIS node over all implemented parameter sets)",
+        "docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md sections 3 and 4.1",
+        "docs/CAMPAIGN-E/RECEIPT.md section 4 finding 1 and section 7 (the graph cannot express parameter specificity; SYN-2026-001/002/003 route to the same 10 mechanisms)"
+      ],
+      "justification": "A mapping exists at family level, and a hedged per-parameter-set table exists in Campaign A. It is not exact: the graph has one MODULE_LWE node for every parameter set, so three different threat scopes route to one conservative mechanism set; the per-set rows come from unretrieved secondary sources.",
+      "move_to_demonstrated": "Extract the paper's concrete-cost table and re-derive each parameter set under a stated cost model; add per-parameter-set nodes (or an explicit parameter-scope field with a validator rule) so a change to one set yields a set-specific impact; show a parameter-specific route (for example, ML-KEM-512 differing from ML-KEM-1024)."
+    },
+    {
+      "id": "51-4",
+      "section": "s51",
+      "criterion": "Strengthened implementation evidence for ML-KEM, ML-DSA and SLH-DSA.",
+      "status": "NOT_RUN",
+      "evidence": [
+        "docs/CAMPAIGN-B/assumptions.json (every property status UNVERIFIED; every obligation OPEN or UNVERIFIED)",
+        "docs/CAMPAIGN-E/RECEIPT.md section 5 (no obligation state changed)",
+        "docs/CAMPAIGN-B/COMPACT-VERIFY.md stages 7-9 (candidate-build-identity, standard-test-vectors, downstream-execution all NOT_RUN)",
+        "docs/CAMPAIGN-C/RECEIPT.md section 6 (no build, test, vector, timing or consumer run)"
+      ],
+      "justification": "No implementation evidence was produced. The source inventories and source_refs bindings establish that code exists; they establish nothing about its behaviour. Every obligation remains OPEN/UNVERIFIED and no vector, test, timing or constant-time result exists.",
+      "move_to_demonstrated": "In a measured court window (available minus 8g at least 2g, cap at most 4g, headroom per AGENTS.md 6.1/24.4): build the candidate; run the library tests and Wycheproof/ACVP vectors for all three families; run a qualified leakage instrument for MLKEM_IMPLICIT_REJECTION_CT; bind every result to commit S and to the digest of the binary that ran."
+    },
+    {
+      "id": "51-5",
+      "section": "s51",
+      "criterion": "Explicit admission path for FrodoKEM and HQC.",
+      "status": "DEMONSTRATED",
+      "evidence": [
+        "docs/CAMPAIGN-D/ADMISSION-REGISTER.json (per-candidate spec_status, implementation_status, admitted_to_production false, required_evidence, blockers, non_claims)",
+        "docs/CAMPAIGN-D/FRODOKEM-ADMISSION.md",
+        "docs/CAMPAIGN-D/HQC-ADMISSION.md",
+        "docs/CAMPAIGN-D/RECEIPT.md",
+        "docs/CAMPAIGN-B/assumptions.json (candidate-only LWE and CODE_DECODING nodes, UNKNOWN, no edges)"
+      ],
+      "justification": "The criterion asks for an explicit admission PATH, not for admission. Each candidate has a named specification identity, an explicit required-evidence list, exact blockers and non-claims, and is recorded NOT_ADMITTED / NOT_IMPLEMENTED. The register correctly refuses to reuse MODULE_LWE for FrodoKEM and asserts no edge without a defensible reduction.",
+      "move_to_demonstrated": "Already DEMONSTRATED. Exercising the path requires obtaining and hashing the normative text and official vectors, pinning the reference implementation, then running the listed differential, side-channel, cleansing and overflow evidence."
+    },
+    {
+      "id": "51-6",
+      "section": "s51",
+      "criterion": "Standardized hybrid interoperability against independent authorities.",
+      "status": "NOT_RUN",
+      "evidence": [
+        "docs/CAMPAIGN-C/HYBRID-TLS-INVENTORY.md sections 1.1 and 4 (DEFAULT_GROUPS omits every hybrid id; key-share paths are X25519-only; X448MLKEM1024 has no TLS group metadata)",
+        "docs/CAMPAIGN-B/SOURCE-BINDING.md section 6 (absence_notes: the TLS layer is ABSENT for all four hybrids)",
+        "docs/CAMPAIGN-C/DOWNSTREAM-EVIDENCE.md section 3 (candidate hybrid negotiation NOT_RUN)",
+        "docs/CAMPAIGN-C/GAP-REGISTER.json items H-04, H-10, H-13, H-19 (ABSENT / NOT_RUN)",
+        "docs/CAMPAIGN-A/01-RESEARCH-ADMISSION.md section 7 (RFC 9954/10024 titles verified by HTTP only; no conformance)"
+      ],
+      "justification": "There is no hybrid TLS path to interoperate with: the provider concatenates the shared secret but no handshake constructs, parses or consumes a hybrid key share. Standard documents were checked by title only, and no peer, authority or candidate handshake was run.",
+      "move_to_demonstrated": "Implement the TLS hybrid key-share, negotiation and key-schedule consumption; then run a candidate client and server with forced hybrid groups against at least one independent authority implementation, recording the negotiated group, the transcript and the binary digests on both sides."
+    },
+    {
+      "id": "51-7",
+      "section": "s51",
+      "criterion": "Policy enforcement without unauthorized downgrade.",
+      "status": "NOT_RUN",
+      "evidence": [
+        "no artefact: a search of docs/CAMPAIGN-A..E for 'policy' and 'downgrade' returns 0 matches",
+        "docs/CAMPAIGN-B/COMPACT-VERIFY.md stages 7-9 (all build/runtime stages NOT_RUN)",
+        "docs/CAMPAIGN-C/DOWNSTREAM-EVIDENCE.md section 3 (no negotiation policy was exercised)"
+      ],
+      "justification": "No campaign artefact addresses policy enforcement or downgrade resistance at all. This is not an unbuilt mechanism that is documented but untested; the criterion is unaddressed, so nothing can be claimed in either direction. It is recorded NOT_RUN rather than NOT_DEMONSTRATED because there is no attempt.",
+      "move_to_demonstrated": "Name the policy surface (security level / group policy / algorithm policy), add a negative test in which a policy floor cannot be silently downgraded (the forced downgrade must fail closed, including on the hybrid group path), and run it bound to the candidate commit and binary digest."
+    },
+    {
+      "id": "51-8",
+      "section": "s51",
+      "criterion": "Candidate-bound post-quantum execution through real consumers.",
+      "status": "NOT_RUN",
+      "evidence": [
+        "docs/CAMPAIGN-C/DOWNSTREAM-EVIDENCE.md sections 2-4 (curl and OpenSSH records exist but name no negotiated group, signature scheme or PQ execution; D-02..D-12)",
+        "docs/CAMPAIGN-C/DOWNSTREAM-EVIDENCE.md section 1.1 and docs/SEAL-CENSUS.md:835 (atlas specimens curl 8.10.1 / OpenSSH 9.9p1 differ from phase17 curl 8.22.0 / OpenSSH 10.5p1)",
+        "docs/PHASE-17-DOWNSTREAM-SEAL.md:325-333 (the candidate sends a 38-byte X25519 share, no hybrid key share)",
+        "forensics/downstream/runtime-functional-atlas.json:52539,73901,128884,149627 (all four hybrid negotiations are AUTHORITY rows)"
+      ],
+      "justification": "Consumer builds and sessions exist, but no committed receipt shows a PQ or hybrid algorithm executing on the candidate path, and the only recorded hybrid negotiations belong to the authority binary. The consumer specimen identity disagreement makes cross-artifact transfer impermissible.",
+      "move_to_demonstrated": "Build the candidate; run curl and OpenSSH against it with a PQ/hybrid group forced; capture the negotiated group and a per-case transcript; bind each row to the candidate binary digest; and resolve the atlas-vs-phase17 specimen identity mismatch."
+    },
+    {
+      "id": "51-9",
+      "section": "s51",
+      "criterion": "Reproducible mathematical and implementation verification entry point.",
+      "status": "PARTIAL",
+      "evidence": [
+        "forensics/campaign-verify.py (exit 0; 6 RUN PASS, 3 NOT_RUN; --inject-failure exits 1) - working tree only, not in HEAD (finding F-2)",
+        "docs/CAMPAIGN-B/COMPACT-VERIFY.md + docs/CAMPAIGN-B/campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log",
+        "docs/CAMPAIGN-B/validate.py + impact.py; docs/CAMPAIGN-E/rehearse.py; forensics/tools/cbom_check.py; forensics/tools/graph_source_bind.py",
+        "observed at HEAD by this adjudication: validate.py exit 0 (VIOLATIONS: 0); rehearse.py --all exit 0 and byte-identical to rehearsal.log"
+      ],
+      "justification": "One command reproduces the deterministic, code-free evidence and honestly states the three stages that did not run. It is an entry point, but it reproduces only the structural/compatibility axis: the mathematical stage (Lean/nanoda) is NOT_RUN and the implementation stage (build, vectors, consumers) is NOT_RUN, so it is not yet a mathematical-plus-implementation verification entry point.",
+      "move_to_demonstrated": "Commit forensics/campaign-verify.py so the entry point is part of S; add stages that actually RUN in a measured court - the Lean kernel replay for the mathematical axis and a build plus vector replay plus consumer transcript for the implementation axis - so the same command reproduces all three evidence axes."
+    },
+    {
+      "id": "51-10",
+      "section": "s51",
+      "criterion": "Demonstrated simulated cryptanalytic incident response.",
+      "status": "DEMONSTRATED",
+      "evidence": [
+        "docs/CAMPAIGN-E/incidents.json (12 events: 8 real-category, 3 hybrid, 1 canary; sha256 d7d1de65e527d2e0afce5a9cfc5227190b86e2a594b284508a283a28281ff7c2)",
+        "docs/CAMPAIGN-E/rehearse.py + docs/CAMPAIGN-E/RECEIPT.md sections 3-6 and 10",
+        "docs/CAMPAIGN-E/rehearsal.log (938 lines; sha256 2e37389443231ceeedb8d5385afae2f0318180ca90b87cdd80cf6c0fd0636df5) and canary.log (canary AFFECTED: 0 with the full unaffected set)",
+        "docs/CAMPAIGN-E/hybrid-surviving.log (SYN-010/011 SURVIVES, SYN-012 FAILS) and hybrid-inverted.log (mutation control flips all four)",
+        "observed at HEAD by this adjudication: rehearse.py --all exit 0 and byte-identical to rehearsal.log"
+      ],
+      "justification": "A simulated response is exactly what the criterion asks for, and it is demonstrated at the mechanism level: propagation, affected/unaffected/migration/required-evidence/preserved-evidence sections, an authored-vs-derived cross-check, a canary negative control, a survivorship mutation control and determinism. It is explicitly SYNTHETIC and closes no obligation; it is not evidence about the binary.",
+      "move_to_demonstrated": "Already DEMONSTRATED for the simulation. To extend it toward 52-e, add a scenario corpus, a score and a cost/timing statistic over repeated runs."
+    },
+    {
+      "id": "51-tail",
+      "section": "s51-tail",
+      "criterion": "Preservation/invalidation of evidence and continued downstream mission (the tail of the 51 minimum).",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/CAMPAIGN-E/RECEIPT.md section 3 PRESERVED EVIDENCE and section 10.5",
+        "docs/CAMPAIGN-B/SOURCE-BINDING.md section 8 (rename or edit invalidates the witness)",
+        "docs/CAMPAIGN-E/RECEIPT.md section 1 and section 10.1 (the graph digest moved 9103f0a3 -> 5d31c56a after source_refs; the receipt still names the earlier digest - finding F-3)",
+        "docs/CAMPAIGN-C/RECEIPT.md section 6 and docs/CAMPAIGN-B/COMPACT-VERIFY.md stage 9 (downstream mission NOT_RUN)"
+      ],
+      "justification": "The preservation/invalidation RULE is modelled and reproducible (unaffected sets enumerated, source binding invalidates on edit, re-run at HEAD is byte-identical). The downstream mission is not executed: no consumer run, no PQ execution, and the E receipt's graph digest is historical rather than current.",
+      "move_to_demonstrated": "Record a supersede line naming graph 5d31c56a and the observed identical re-run; then execute the downstream consumer replay after a build and bind preserved evidence to the binary digests."
+    },
+    {
+      "id": "52-a",
+      "section": "s52",
+      "criterion": "Assumption change yields a mechanically checkable, scoped claim-impact inventory.",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/CAMPAIGN-B/impact.py + docs/CAMPAIGN-B/impact-MODULE_LWE.log, impact-EC_DLOG.log, impact-CODE_DECODING.log, impact-LWE.log, impact-all.log",
+        "docs/CAMPAIGN-B/ASSUMPTION-GRAPH.md section 5 (four deterministic propagation steps, explicit UNAFFECTED lists)",
+        "docs/CAMPAIGN-B/validate.py (every edge bound) and docs/CAMPAIGN-B/SOURCE-BINDING.md",
+        "docs/CAMPAIGN-E/RECEIPT.md section 4 finding 1 (one scope node gives one conservative set for three scopes)"
+      ],
+      "justification": "An assumption change yields a deterministic, mechanically checkable impact over mechanisms, properties, obligations and consumers, with explicit unaffected sets. It is not scoped to CLAIMS in the earned-trust sense, and it is not exact: one MODULE_LWE node collapses three threat scopes into one conservative set.",
+      "move_to_demonstrated": "Link each obligation/assumption to claim ids in the earned-trust registry and have impact.py emit the scoped claim set; add parameter-scope nodes so impact is scoped rather than conservative; add a negative control in which an unrelated assumption change leaves the claim set byte-identical."
+    },
+    {
+      "id": "52-b",
+      "section": "s52",
+      "criterion": "Consumer migration preserves unaffected evidence.",
+      "status": "NOT_DEMONSTRATED",
+      "evidence": [
+        "docs/CAMPAIGN-E/RECEIPT.md section 3 PRESERVED EVIDENCE (model-level unaffected sets only)",
+        "docs/CAMPAIGN-C/RECEIPT.md section 4 and docs/CAMPAIGN-B/SOURCE-BINDING.md section 6 (no hybrid TLS path exists, so a hybrid migration cannot be performed)",
+        "docs/CAMPAIGN-C/DOWNSTREAM-EVIDENCE.md section 3 (no consumer migration was run)"
+      ],
+      "justification": "The graph can enumerate an unaffected set, which is a model property. No consumer was migrated, so no migration was observed to preserve (or fail to preserve) its prior evidence. The criterion requires the latter.",
+      "move_to_demonstrated": "Implement the hybrid TLS path, migrate one real consumer from classical to hybrid, then re-run that consumer's prior evidence courts and show the unaffected evidence is unchanged and independently bound; include a negative control where an affected obligation is correctly invalidated."
+    },
+    {
+      "id": "52-c",
+      "section": "s52",
+      "criterion": "A diverse configuration's exact surviving guarantees under a stated component compromise.",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/CAMPAIGN-E/RECEIPT.md section 10 and docs/CAMPAIGN-E/hybrid-surviving.log (three events; all four hybrids SURVIVE 010/011, FAIL 012)",
+        "docs/CAMPAIGN-E/hybrid-inverted.log (--invert-combiner flips the model, so the outcome follows the model and not a constant)",
+        "docs/CAMPAIGN-B/assumptions.json combiner blocks (components, pq_components, surviving AT_LEAST_ONE, spec_ref CA-RFC9954/CA-RFC10024)",
+        "docs/CAMPAIGN-E/RECEIPT.md section 10.5 (combiner is a stated property; the SP 800-227 / RFC 9954 binding is UNVERIFIED)"
+      ],
+      "justification": "At the mechanism level the surviving guarantee is mechanically derived for the stated AT_LEAST_ONE combiner, with a mutation control. It is not EXACT: the survivorship is a stated combiner property with no retrieved proof, the graph over-approximates with a single EC_DH_CDH and a single MLKEM_INDCCA_REDUCTION node, and the hybrid exists only at the provider layer, so the guarantee is not about a negotiated key.",
+      "move_to_demonstrated": "Retrieve and bind the combiner proof (SP 800-227 / RFC 9954) and state the guarantee per hybrid; split EC_DH_CDH per curve; add the TLS path so the surviving guarantee concerns a negotiated session key; bind the result to a built binary."
+    },
+    {
+      "id": "52-d",
+      "section": "s52",
+      "criterion": "A complete vertical chain from specification to machine code to consumer.",
+      "status": "NOT_RUN",
+      "evidence": [
+        "docs/EARNED-TRUST.md Article 7 ('no source-to-binary correspondence is established')",
+        "docs/CAMPAIGN-B/COMPACT-VERIFY.md stage 7 candidate-build-identity NOT_RUN",
+        "docs/CAMPAIGN-C/RECEIPT.md section 6 (no build, no link, no consumer run)"
+      ],
+      "justification": "No link in the chain exists. There is no built artefact at this candidate, no translation validation and no consumer transcript bound to a binary. The constitution states the absence directly, so this is a blocked, unattempted criterion rather than a failed attempt.",
+      "move_to_demonstrated": "Build the candidate with a recorded build-id and digest; establish spec-to-source and source-to-object links (for example FRC-4-style translation validation or an equivalent admitted instrument); run a consumer and bind its transcript to the same binary digest; report every link with its own identity."
+    },
+    {
+      "id": "52-e",
+      "section": "s52",
+      "criterion": "A reproducible cryptanalytic shock benchmark.",
+      "status": "NOT_DEMONSTRATED",
+      "evidence": [
+        "docs/CAMPAIGN-E/RECEIPT.md section 7 ('This demonstrates mechanism, not cryptanalysis')",
+        "docs/CAMPAIGN-E/incidents.json (synthetic scenario labels, no metric)",
+        "docs/CAMPAIGN-E/rehearsal.log and canary.log (deterministic transcripts, no score, corpus or timing statistic)"
+      ],
+      "justification": "The incident rehearsal is a deterministic routing exercise, not a benchmark: it has no metric, no held-out scenario corpus, no repeated-run cost, and no cryptanalytic input. Determinism alone does not make a shock benchmark.",
+      "move_to_demonstrated": "Define a shock-scenario corpus with expected affected sets, implement a scorer and cost measure, run it over held-out scenarios with a negative control, and record reproducible results across runs."
+    },
+    {
+      "id": "52-f",
+      "section": "s52",
+      "criterion": "DSFB/FRF materially improve detection, adjudication or cost.",
+      "status": "NOT_DEMONSTRATED",
+      "evidence": [
+        "AGENTS.md section 20 (FRF-Fuzz is an external instrument; the ablation and comparison against AFL++/libFuzzer/LibAFL are the experiment that must earn the claim)",
+        "forensics/frf/ (courts and harnesses only; no conversion-defect detection, adjudication or cost comparison)",
+        "docs/CAMPAIGN-B/COMPACT-VERIFY.md (a deterministic reproduction entry point, not a DSFB/FRF experiment)"
+      ],
+      "justification": "No DSFB/FRF experiment was run in this campaign, and no held-out conversion-defect comparison exists. There is nothing to compare, so the improvement is neither shown nor refuted.",
+      "move_to_demonstrated": "Run the four-arm ablation (coverage / coverage+compare / residual / full) against AFL++, libFuzzer and a LibAFL configuration at equal CPU, time, corpus and instrumentation; measure verified unique defects, time-to-first-confirmed-divergence, reproducible witnesses and cost; include an external corpus and independent replay."
+    }
+  ],
+  "single_hard_blocker": "AGENTS.md 24.4 memory floor: free -g at adjudication reported available 6 GiB with swap free 0, so cap = min(4g, 6 - 8) is below the 2 GiB floor. No court, build, test, vector replay, timing run or consumer execution is admissible. Every build-gated criterion is NOT_RUN or PARTIAL, never PASS.",
+  "findings": [
+    "F-1: docs/CAMPAIGN-B/CBOM.md section 4 records sha256(assumptions.json)=9103f0a3..., serial urn:uuid:9103f0a3-..., sha256(cbom.cdx.json)=3bbaeefb..., but the committed files hash to 5d31c56a... and 1449e602.... docs/CAMPAIGN-B/cbom-export.log records the same pre-source_refs export. The committed BOM is current (its serial and graph_sha256 property are 5d31c56a) and cbom_check passes, but the recorded reproduction log no longer reproduces the committed BOM. Correction: re-run forensics/tools/cbom_export.py into cbom-export.log and update CBOM.md section 4's three lines.",
+    "F-2: forensics/campaign-verify.py is present on disk but absent from HEAD (git cat-file -e HEAD:forensics/campaign-verify.py exits 128), while its output logs are committed. The reproduction entry point is therefore not part of the frozen candidate S. Correction: add the tool to the commit that carries its logs.",
+    "F-3: docs/CAMPAIGN-E/RECEIPT.md binds its analysis to graph sha256 9103f0a3...; the committed graph is 5d31c56a... (source_refs added later). The rehearsal logs were observed by this adjudication to re-run byte-identically at HEAD, so the routing evidence survives, but the receipt's stated digest is historical. Correction: add a supersede line recording graph 5d31c56a and the identical re-run, preserving the earlier record (Article 10).",
+    "F-4: docs/CHECKPOINT.json source_commit is 28170f76d while HEAD is abe2078d8. Recorded here; the checkpoint update for Campaign F is additive and does not rewrite the existing key."
+  ]
+}

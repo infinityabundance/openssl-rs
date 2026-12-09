@@ -1,0 +1,32 @@
+== candidate lib with backtrace handler ==
+
+
+****** Xilinx Bootgen v2022.2
+  **** Build date : Dec  3 2026-07:08:26
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+
+/work/court/libsegvbt.so(+0x116e)[0x7f35283d216e]
+/lib/x86_64-linux-gnu/libc.so.6(+0x3c050)[0x7f3527640050]
+/lib/x86_64-linux-gnu/libc.so.6(+0x152a89)[0x7f3527756a89]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x1d414)[0x5601d4330414]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x1ead6)[0x5601d4331ad6]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x1d35d)[0x5601d433035d]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x19240)[0x5601d432c240]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x4c097)[0x5601d435f097]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x521c6)[0x5601d43651c6]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x9409b)[0x5601d43a709b]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0x934f9)[0x5601d43a64f9]
+/lib/x86_64-linux-gnu/libc.so.6(+0x2724a)[0x7f352762b24a]
+/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x85)[0x7f352762b305]
+/work/court/xl-diag/build/xilinx-bootgen-2022.2/bootgen(+0xfd81)[0x5601d4322d81]
+exit=139
+== addr2line the frame offsets ==
+0x1d414 _ZN3Key15ParseOpenSSLKeyEP8_IO_FILE ??:? 
+0x1ead6 _ZN3Key5ParseERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEb ??:? 
+0x1d35d _ZN3Key11ParseSecretERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE ??:? 
+0x19240 _ZN21AuthenticationContext14ParsePSKeyFileERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE ??:? 
+0x4c097 _ZN15ZynqMpBootImage3AddEP10BifOptions ??:? 
+0x521c6 _ZN8BIF_File7ProcessER7Options ??:? 
+0x9409b _ZN10BootGenApp3RunEiPPKc ??:? 
+0x934f9 main ??:? 
+0xfd81 _start ??:? 

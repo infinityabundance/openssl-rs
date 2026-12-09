@@ -83,6 +83,8 @@ use crate::asn1::a_type::{d2i_ASN1_TYPE, i2d_ASN1_TYPE};
 use crate::asn1::layout::Asn1Type;
 use crate::bn::bignum::{BN_bn2nativepad, BN_free, BN_num_bits, BigNum};
 use crate::bn::ctx::{BN_CTX_free, BN_CTX_get, BN_CTX_new_ex};
+use crate::crypto_abi::CRYPTO_malloc;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::dh::group_params::DH_get_nid;
 use crate::dh::key::ossl_dh_key2buf;
 use crate::dh::object::{DH_get0_g, DH_get0_p, DH_get0_priv_key, DH_get0_pub_key, DH_get0_q};
@@ -150,12 +152,9 @@ use crate::runtime::bio::sys::{strcmp, strlen, strtol};
 use crate::runtime::err::raise_site_data;
 use crate::runtime::err::{err_sites, raise_site};
 use crate::runtime::err::{ERR_clear_last_mark, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::CRYPTO_malloc;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
-    NID_X9_62_id_ecPublicKey, NID_dhKeyAgreement, NID_dhpublicnumber, NID_dsa, NID_rsaEncryption,
-    NID_rsassaPss, NID_sm2, NID_undef, NID_ED25519, NID_ED448, NID_X25519, NID_X448,
+    NID_dhKeyAgreement, NID_dhpublicnumber, NID_sm2, NID_undef, NID_X25519, NID_X448,
 };
 use crate::runtime::obj::{OBJ_nid2sn, OBJ_sn2nid};
 use crate::runtime::obj::{OBJ_obj2txt, OBJ_txt2obj};
@@ -293,17 +292,7 @@ const LINE_FREE_HEXCTRL: c_int = 1605;
 // `CRYPTO_free`.
 
 /// `struct evp_pkey_ctx_st`'s `cached_parameters` member.
-#[repr(C)]
-pub struct CachedParameters {
-    /// `char *dist_id_name` — the name the caller used, or NULL.
-    pub(crate) dist_id_name: *mut c_char,
-    /// `void *dist_id`.
-    pub(crate) dist_id: *mut c_void,
-    /// `size_t dist_id_len`.
-    pub(crate) dist_id_len: usize,
-    /// `unsigned int dist_id_set : 1` — the bit the replay test reads.
-    pub(crate) dist_id_set: c_int,
-}
+pub use crate::evp_leaf::CachedParameters;
 
 /// `EVP_PKEY_gen_cb` — `typedef int EVP_PKEY_gen_cb(EVP_PKEY_CTX *ctx)`,
 /// `include/openssl/evp.h:2076`.
@@ -313,7 +302,7 @@ pub struct CachedParameters {
 /// through an alias it can name, and an inline spelling of the same type was rendered as
 /// `fptr(void; ptr(opaque))` — a `void` return — and reported as a mismatch on
 /// `EVP_PKEY_CTX_get_cb`. `BIO_meth_get_read -> Option<BioReadFn>` is the crate's precedent.
-pub(crate) type EvpPkeyGenCb = unsafe extern "C" fn(*mut EvpPkeyCtx) -> c_int;
+pub(crate) use crate::evp_leaf::EvpPkeyGenCb;
 
 /// `struct evp_pkey_ctx_st` — `EVP_PKEY_CTX`, with the `op` union **flattened**.
 ///
@@ -335,86 +324,97 @@ pub(crate) type EvpPkeyGenCb = unsafe extern "C" fn(*mut EvpPkeyCtx) -> c_int;
 /// internal layout** — the deltas between `legacy_keytype`, `pmeth`, `engine`, `pkey`, `peerkey`,
 /// `data` and `rsa_pubexp` — which is what the callbacks read and what the measurement in
 /// `courts/layout/measure-evp-pkey-ctx.c` records from the authority.
-#[repr(C)]
-pub struct EvpPkeyCtx {
-    /// `int operation` — the bit set `EVP_PKEY_OP_*` names.
-    pub(crate) operation: c_int,
-    /// `OSSL_LIB_CTX *libctx`.
-    pub(crate) libctx: *mut c_void,
-    /// `char *propquery` — owned.
-    pub(crate) propquery: *mut c_char,
-    /// `const char *keytype` — **not** owned; it points at the caller's name or at a method's.
-    pub(crate) keytype: *const c_char,
-    /// `EVP_KEYMGMT *keymgmt` — holding a reference.
-    pub(crate) keymgmt: *mut EvpKeyMgmt,
+pub use crate::evp_leaf::EvpPkeyCtx;
 
-    /// `op.keymgmt.genctx` — the generation context, when the operation is a generation one.
-    pub(crate) op_keymgmt_genctx: *mut c_void,
-    /// `op.kex.exchange` — the key exchange method, holding a reference.
-    pub(crate) op_kex_exchange: *mut EvpKeyExch,
-    /// `op.kex.algctx`.
-    pub(crate) op_kex_algctx: *mut c_void,
-    /// `op.sig.signature` — the signature method, holding a reference.
-    pub(crate) op_sig_signature: *mut EvpSignature,
-    /// `op.sig.algctx`.
-    pub(crate) op_sig_algctx: *mut c_void,
-    /// `op.ciph.cipher` — the asymmetric cipher method, holding a reference.
-    pub(crate) op_ciph_cipher: *mut EvpAsymCipher,
-    /// `op.ciph.algctx`.
-    pub(crate) op_ciph_algctx: *mut c_void,
-    /// `op.encap.kem` — the KEM method, holding a reference.
-    pub(crate) op_encap_kem: *mut EvpKem,
-    /// `op.encap.algctx`.
-    pub(crate) op_encap_algctx: *mut c_void,
+impl EvpPkeyCtx {
+    /// A context at the authority's zero state: `operation` UNDEFINED, every pointer NULL, the
+    /// cached-parameter block cleared. Used to stage a context and by tests that need a context
+    /// without a provider.
+    #[allow(dead_code)] // the hand-built test contexts are its callers; production uses the C constructors
+    pub(crate) const fn blank() -> Self {
+        Self {
+            operation: EVP_PKEY_OP_UNDEFINED,
+            libctx: core::ptr::null_mut(),
+            propquery: core::ptr::null_mut(),
+            keytype: core::ptr::null(),
+            keymgmt: core::ptr::null_mut(),
+            op_keymgmt_genctx: core::ptr::null_mut(),
+            op_kex_exchange: core::ptr::null_mut(),
+            op_kex_algctx: core::ptr::null_mut(),
+            op_sig_signature: core::ptr::null_mut(),
+            op_sig_algctx: core::ptr::null_mut(),
+            op_ciph_cipher: core::ptr::null_mut(),
+            op_ciph_algctx: core::ptr::null_mut(),
+            op_encap_kem: core::ptr::null_mut(),
+            op_encap_algctx: core::ptr::null_mut(),
+            cached_parameters: CachedParameters {
+                dist_id_name: core::ptr::null_mut(),
+                dist_id: core::ptr::null_mut(),
+                dist_id_len: 0,
+                dist_id_set: 0,
+            },
+            app_data: core::ptr::null_mut(),
+            pkey_gencb: None,
+            keygen_info: core::ptr::null_mut(),
+            keygen_info_count: 0,
+            legacy_keytype: 0,
+            pmeth: core::ptr::null(),
+            engine: core::ptr::null_mut(),
+            pkey: core::ptr::null_mut(),
+            peerkey: core::ptr::null_mut(),
+            data: core::ptr::null_mut(),
+            flag_call_digest_custom: 0,
+            rsa_pubexp: core::ptr::null_mut(),
+        }
+    }
 
-    /// `cached_parameters`.
-    pub(crate) cached_parameters: CachedParameters,
-    /// `void *app_data`.
-    pub(crate) app_data: *mut c_void,
-    /// `EVP_PKEY_gen_cb *pkey_gencb`.
-    pub(crate) pkey_gencb: Option<EvpPkeyGenCb>,
-    /// `int *keygen_info` — the caller's array, **not** owned.
-    pub(crate) keygen_info: *mut c_int,
-    /// `int keygen_info_count`.
-    pub(crate) keygen_info_count: c_int,
-    /// `int legacy_keytype`.
-    pub(crate) legacy_keytype: c_int,
-    /// `const EVP_PKEY_METHOD *pmeth` — the legacy method this context was built from, or NULL.
-    ///
-    /// **8.8's writer is its enabler.** `int_ctx_new` and the `app_pmeth` arm are the authority's
-    /// writers; neither is landed here, so the field is written by nothing yet and read by the
-    /// `ossl_<alg>_pkey_method` callbacks this stratum publishes — `pkey_ctx_is_pss`
-    /// (`crypto/rsa/rsa_local.h:151`) and `pkey_dh_keygen`'s assignment type
-    /// (`crypto/dh/dh_pmeth.c:387`) are the two.
-    pub(crate) pmeth: *const EvpPkeyMethod,
-    /// `ENGINE *engine` — "Engine that implements this method or NULL if builtin". Phase 13's
-    /// object; present so the legacy block's internal layout is the authority's, and written by
-    /// nothing in this crate.
-    #[allow(dead_code)]
-    // present for the measured layout; Phase 13's `int_ctx_new` arm is its writer
-    pub(crate) engine: *mut Engine,
-    /// `EVP_PKEY *pkey` — holding a reference, or NULL.
-    pub(crate) pkey: *mut EvpPkey,
-    /// `EVP_PKEY *peerkey` — holding a reference, or NULL.
-    pub(crate) peerkey: *mut EvpPkey,
-    /// `void *data` — algorithm-specific, owned by whoever set it.
-    pub(crate) data: *mut c_void,
-    /// `unsigned int flag_call_digest_custom : 1` — "Indicator if `digest_custom` needs to be
-    /// called". Projected as its four-byte storage, as `EvpPkey`'s `foreign` is, and present so
-    /// `rsa_pubexp`'s offset follows `data`'s by the authority's own sixteen bytes. Written by
-    /// `sigver_legacy` and read by `EVP_DigestSignUpdate`/`EVP_DigestVerifyUpdate` and the two
-    /// legacy finalisers.
-    pub(crate) flag_call_digest_custom: c_int,
-    /// `BIGNUM *rsa_pubexp` — the authority's own comment: *"Used to support taking custody of
-    /// memory in the case of a provider being used with the deprecated
-    /// `EVP_PKEY_CTX_set_rsa_keygen_pubexp()` API. This member should NOT be used for any other
-    /// purpose and should be removed when said deprecated API is excised completely."*
-    ///
-    /// It is the **last** member of the authority's structure, after the `flag_call_digest_custom`
-    /// bit-field, and it is the only field this crate had left out for a reason other than a missing
-    /// stratum: nothing wrote it until 8.4's slice E landed `EVP_PKEY_CTX_set_rsa_keygen_pubexp`,
-    /// which is its only setter and `EVP_PKEY_CTX_free`'s only reader.
-    pub(crate) rsa_pubexp: *mut BigNum,
+    /// # Contract
+    /// `keymgmt` is NULL or a live `EVP_KEYMGMT` reference owned by this context.
+    pub(crate) fn keymgmt(&self) -> *mut EvpKeyMgmt {
+        self.keymgmt.cast::<EvpKeyMgmt>()
+    }
+
+    /// # Contract
+    /// As [`Self::keymgmt`]; transfers the reference to the context.
+    pub(crate) fn set_keymgmt(&mut self, keymgmt: *mut EvpKeyMgmt) {
+        self.keymgmt = keymgmt.cast::<c_void>();
+    }
+
+    /// # Contract
+    /// `op_ciph_cipher` is NULL or the live asymmetric-cipher method this operation references.
+    pub(crate) fn op_ciph_cipher(&self) -> *mut EvpAsymCipher {
+        self.op_ciph_cipher.cast::<EvpAsymCipher>()
+    }
+
+    /// # Contract
+    /// As [`Self::op_ciph_cipher`].
+    pub(crate) fn set_op_ciph_cipher(&mut self, cipher: *mut EvpAsymCipher) {
+        self.op_ciph_cipher = cipher.cast::<c_void>();
+    }
+
+    /// # Contract
+    /// `op_encap_kem` is NULL or the live KEM method this operation holds a reference to.
+    pub(crate) fn op_encap_kem(&self) -> *mut EvpKem {
+        self.op_encap_kem.cast::<EvpKem>()
+    }
+
+    /// # Contract
+    /// As [`Self::op_encap_kem`].
+    pub(crate) fn set_op_encap_kem(&mut self, kem: *mut EvpKem) {
+        self.op_encap_kem = kem.cast::<c_void>();
+    }
+
+    /// # Contract
+    /// `pmeth` is NULL or a live `EVP_PKEY_METHOD`; the context borrows it.
+    pub(crate) fn pmeth(&self) -> *const EvpPkeyMethod {
+        self.pmeth.cast::<EvpPkeyMethod>()
+    }
+
+    /// # Contract
+    /// As [`Self::pmeth`].
+    pub(crate) fn set_pmeth(&mut self, pmeth: *const EvpPkeyMethod) {
+        self.pmeth = pmeth.cast::<c_void>();
+    }
 }
 
 /// The measured legacy block, pinned member by member.
@@ -485,7 +485,7 @@ impl EvpPkeyCtx {
     /// live, and `is_legacy()` is what makes `do_sigver_init` take `sigver_legacy` rather than the
     /// provider path. `docs/DECISIONS.md` D168 records what reading it by its name would have cost.
     pub(crate) fn is_legacy(&self) -> bool {
-        self.keymgmt.is_null()
+        self.keymgmt().is_null()
     }
 
     /// `EVP_PKEY_CTX_IS_FROMDATA_OP(ctx)`.
@@ -594,7 +594,7 @@ unsafe fn int_ctx_new(
         } else {
             if !pkey.is_null() {
                 // SAFETY: `pkey` is live and provided (its `keymgmt` is non-NULL).
-                let pkey_keymgmt = unsafe { (*pkey).keymgmt };
+                let pkey_keymgmt = unsafe { (*pkey).keymgmt() };
                 if !pkey_keymgmt.is_null() {
                     // SAFETY: `pkey_keymgmt` is live.
                     keytype = unsafe { crate::evp::keymgmt::EVP_KEYMGMT_get0_name(pkey_keymgmt) };
@@ -676,10 +676,10 @@ unsafe fn int_ctx_new(
      * method and a name. `engine.is_null()` is the authority's `e == NULL`. */
     if engine.is_null() && !keytype.is_null() && app_pmeth.is_null() {
         // SAFETY: `pkey` is NULL or live per this function's contract.
-        let pkey_is_provided = unsafe { !pkey.is_null() && !(*pkey).keymgmt.is_null() };
+        let pkey_is_provided = unsafe { !pkey.is_null() && !(*pkey).keymgmt().is_null() };
         if pkey_is_provided {
             // SAFETY: `pkey` is live.
-            let pkey_keymgmt = unsafe { (*pkey).keymgmt };
+            let pkey_keymgmt = unsafe { (*pkey).keymgmt() };
             // SAFETY: `pkey_keymgmt` is live.
             if unsafe { crate::evp::keymgmt::EVP_KEYMGMT_up_ref(pkey_keymgmt) } == 0 {
                 // SAFETY: a compile-time-constant site.
@@ -768,10 +768,10 @@ unsafe fn int_ctx_new(
     unsafe {
         (*ret.as_ptr()).libctx = libctx;
         (*ret.as_ptr()).keytype = keytype;
-        (*ret.as_ptr()).keymgmt = keymgmt;
+        (*ret.as_ptr()).set_keymgmt(keymgmt);
         (*ret.as_ptr()).legacy_keytype = id;
         (*ret.as_ptr()).engine = engine;
-        (*ret.as_ptr()).pmeth = pmeth;
+        (*ret.as_ptr()).set_pmeth(pmeth);
         (*ret.as_ptr()).operation = EVP_PKEY_OP_UNDEFINED;
     }
 
@@ -929,26 +929,26 @@ pub(crate) unsafe fn evp_pkey_ctx_free_old_ops(ctx: *mut EvpPkeyCtx) {
         c.op_kex_algctx = ptr::null_mut();
         c.op_kex_exchange = ptr::null_mut();
     } else if c.is_kem_op() {
-        if !c.op_encap_algctx.is_null() && !c.op_encap_kem.is_null() {
+        if !c.op_encap_algctx.is_null() && !c.op_encap_kem().is_null() {
             // SAFETY: both are live and the method's `freectx` is the provider's own.
-            unsafe { kem_freectx(c.op_encap_kem, c.op_encap_algctx) };
+            unsafe { kem_freectx(c.op_encap_kem(), c.op_encap_algctx) };
         }
         // SAFETY: `op_encap_kem` is live or NULL.
-        unsafe { crate::evp::kem::EVP_KEM_free(c.op_encap_kem) };
+        unsafe { crate::evp::kem::EVP_KEM_free(c.op_encap_kem()) };
         c.op_encap_algctx = ptr::null_mut();
-        c.op_encap_kem = ptr::null_mut();
+        c.set_op_encap_kem(ptr::null_mut());
     } else if c.is_asym_cipher_op() {
-        if !c.op_ciph_algctx.is_null() && !c.op_ciph_cipher.is_null() {
+        if !c.op_ciph_algctx.is_null() && !c.op_ciph_cipher().is_null() {
             // SAFETY: both are live and the method's `freectx` is the provider's own.
-            unsafe { asym_cipher_freectx(c.op_ciph_cipher, c.op_ciph_algctx) };
+            unsafe { asym_cipher_freectx(c.op_ciph_cipher(), c.op_ciph_algctx) };
         }
         // SAFETY: `op_ciph_cipher` is live or NULL.
-        unsafe { crate::evp::asymcipher::EVP_ASYM_CIPHER_free(c.op_ciph_cipher) };
+        unsafe { crate::evp::asymcipher::EVP_ASYM_CIPHER_free(c.op_ciph_cipher()) };
         c.op_ciph_algctx = ptr::null_mut();
-        c.op_ciph_cipher = ptr::null_mut();
-    } else if c.is_gen_op() && !c.op_keymgmt_genctx.is_null() && !c.keymgmt.is_null() {
+        c.set_op_ciph_cipher(ptr::null_mut());
+    } else if c.is_gen_op() && !c.op_keymgmt_genctx.is_null() && !c.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live and `op_keymgmt_genctx` belongs to it.
-        unsafe { crate::evp::keymgmt::evp_keymgmt_gen_cleanup(c.keymgmt, c.op_keymgmt_genctx) };
+        unsafe { crate::evp::keymgmt::evp_keymgmt_gen_cleanup(c.keymgmt(), c.op_keymgmt_genctx) };
     }
 }
 
@@ -1141,7 +1141,7 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_free(ctx: *mut EvpPkeyCtx) {
 unsafe impl CtxDestroy for EvpPkeyCtx {
     unsafe fn destroy_body(ptr: *mut EvpPkeyCtx) {
         // SAFETY: `ptr` is live per the trait contract.
-        let pmeth = unsafe { (*ptr).pmeth };
+        let pmeth = unsafe { (*ptr).pmeth() };
         if !pmeth.is_null() {
             // SAFETY: `pmeth` is the method this context was built from and is live for it.
             if let Some(cleanup) = unsafe { (*pmeth).cleanup } {
@@ -1156,7 +1156,7 @@ unsafe impl CtxDestroy for EvpPkeyCtx {
         // SAFETY: `ptr` is live.
         let (keymgmt, propquery, pkey, peerkey) = unsafe {
             (
-                (*ptr).keymgmt,
+                (*ptr).keymgmt(),
                 (*ptr).propquery,
                 (*ptr).pkey,
                 (*ptr).peerkey,
@@ -1175,11 +1175,7 @@ unsafe impl CtxDestroy for EvpPkeyCtx {
         /* The authority's `ENGINE_finish(ctx->engine)`: the functional reference the constructor
          * took when it adopted an engine-supplied method, or NULL. */
         // SAFETY: `engine` is NULL or the functional reference this context holds.
-        unsafe {
-            crate::engine::eng_init::ENGINE_finish(
-                (*ptr).engine.cast::<crate::engine::eng_lib::Engine>(),
-            )
-        };
+        unsafe { crate::engine::eng_init::ENGINE_finish((*ptr).engine) };
         /* The authority's `BN_free(ctx->rsa_pubexp)`: the deprecated
          * `EVP_PKEY_CTX_set_rsa_keygen_pubexp` hands the caller's `BIGNUM` to the context on
          * success, so the context releases it. NULL for every context that never saw that control.
@@ -1261,14 +1257,14 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
         unsafe { (*rctx.as_ptr()).propquery = dup };
     }
 
-    if !src.keymgmt.is_null() {
+    if !src.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live.
-        if unsafe { crate::evp::keymgmt::EVP_KEYMGMT_up_ref(src.keymgmt) } == 0 {
+        if unsafe { crate::evp::keymgmt::EVP_KEYMGMT_up_ref(src.keymgmt()) } == 0 {
             // `rctx` is released by its `Drop` as this frame returns.
             return ptr::null_mut();
         }
         // SAFETY: `rctx` is live.
-        unsafe { (*rctx.as_ptr()).keymgmt = src.keymgmt };
+        unsafe { (*rctx.as_ptr()).set_keymgmt(src.keymgmt()) };
     }
 
     if src.is_derive_op() {
@@ -1336,28 +1332,29 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
     } else if src.is_asym_cipher_op() {
         // SAFETY: `rctx` is this call's own object and `Drop` has not released it.
         let r = unsafe { &mut *rctx.as_ptr() };
-        if !src.op_ciph_cipher.is_null() {
+        if !src.op_ciph_cipher().is_null() {
             // SAFETY: `op_ciph_cipher` is live.
-            if unsafe { crate::evp::asymcipher::EVP_ASYM_CIPHER_up_ref(src.op_ciph_cipher) } == 0 {
+            if unsafe { crate::evp::asymcipher::EVP_ASYM_CIPHER_up_ref(src.op_ciph_cipher()) } == 0
+            {
                 // `rctx` is released by its `Drop` as this frame returns; its method slot is still
                 // NULL, so no reference this call never took can be released.
                 return ptr::null_mut();
             }
             /* Store only after the reference is held; see the key-exchange arm above. */
-            r.op_ciph_cipher = src.op_ciph_cipher;
+            r.set_op_ciph_cipher(src.op_ciph_cipher());
         }
         if !src.op_ciph_algctx.is_null() {
-            if src.op_ciph_cipher.is_null() {
+            if src.op_ciph_cipher().is_null() {
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
             // SAFETY: both are live and the duplicator is the provider's own.
             r.op_ciph_algctx =
-                unsafe { asym_cipher_dupctx(src.op_ciph_cipher, src.op_ciph_algctx) };
+                unsafe { asym_cipher_dupctx(src.op_ciph_cipher(), src.op_ciph_algctx) };
             if r.op_ciph_algctx.is_null() {
-                // SAFETY: `r.op_ciph_cipher` is live and holds the reference taken above.
-                unsafe { crate::evp::asymcipher::EVP_ASYM_CIPHER_free(r.op_ciph_cipher) };
-                r.op_ciph_cipher = ptr::null_mut();
+                // SAFETY: `r.op_ciph_cipher()` is live and holds the reference taken above.
+                unsafe { crate::evp::asymcipher::EVP_ASYM_CIPHER_free(r.op_ciph_cipher()) };
+                r.set_op_ciph_cipher(ptr::null_mut());
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
@@ -1366,27 +1363,27 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
     } else if src.is_kem_op() {
         // SAFETY: `rctx` is this call's own object and `Drop` has not released it.
         let r = unsafe { &mut *rctx.as_ptr() };
-        if !src.op_encap_kem.is_null() {
+        if !src.op_encap_kem().is_null() {
             // SAFETY: `op_encap_kem` is live.
-            if unsafe { crate::evp::kem::EVP_KEM_up_ref(src.op_encap_kem) } == 0 {
+            if unsafe { crate::evp::kem::EVP_KEM_up_ref(src.op_encap_kem()) } == 0 {
                 // `rctx` is released by its `Drop` as this frame returns; its method slot is still
                 // NULL, so no reference this call never took can be released.
                 return ptr::null_mut();
             }
             /* Store only after the reference is held; see the key-exchange arm above. */
-            r.op_encap_kem = src.op_encap_kem;
+            r.set_op_encap_kem(src.op_encap_kem());
         }
         if !src.op_encap_algctx.is_null() {
-            if src.op_encap_kem.is_null() {
+            if src.op_encap_kem().is_null() {
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
             // SAFETY: both are live and the duplicator is the provider's own.
-            r.op_encap_algctx = unsafe { kem_dupctx(src.op_encap_kem, src.op_encap_algctx) };
+            r.op_encap_algctx = unsafe { kem_dupctx(src.op_encap_kem(), src.op_encap_algctx) };
             if r.op_encap_algctx.is_null() {
-                // SAFETY: `r.op_encap_kem` is live and holds the reference taken above.
-                unsafe { crate::evp::kem::EVP_KEM_free(r.op_encap_kem) };
-                r.op_encap_kem = ptr::null_mut();
+                // SAFETY: `r.op_encap_kem()` is live and holds the reference taken above.
+                unsafe { crate::evp::kem::EVP_KEM_free(r.op_encap_kem()) };
+                r.set_op_encap_kem(ptr::null_mut());
                 // `rctx` is released by its `Drop` as this frame returns.
                 return ptr::null_mut();
             }
@@ -1408,9 +1405,9 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
         unsafe { (*rctx.as_ptr()).peerkey = src.peerkey };
     }
 
-    if src.pmeth.is_null() {
+    if src.pmeth().is_null() {
         if src.operation == EVP_PKEY_OP_UNDEFINED && !src.pkey.is_null() {
-            let mut tmp_keymgmt = src.keymgmt;
+            let mut tmp_keymgmt = src.keymgmt();
             // SAFETY: `pkey` is live and `tmp_keymgmt` is live; the out-parameter is a live local.
             let provkey = unsafe {
                 crate::evp::pkey::evp_pkey_export_to_provider(
@@ -1430,11 +1427,11 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
                 return ptr::null_mut();
             }
             // SAFETY: `rctx` is live.
-            let previous = unsafe { (*rctx.as_ptr()).keymgmt };
+            let previous = unsafe { (*rctx.as_ptr()).keymgmt() };
             // SAFETY: `previous` is NULL or holds the reference taken above.
             unsafe { EVP_KEYMGMT_free(previous) };
             // SAFETY: `rctx` is live.
-            unsafe { (*rctx.as_ptr()).keymgmt = tmp_keymgmt };
+            unsafe { (*rctx.as_ptr()).set_keymgmt(tmp_keymgmt) };
             return rctx.into_raw();
         }
         if !src.pkey.is_null() && src.operation == EVP_PKEY_OP_UNDEFINED {
@@ -1451,12 +1448,7 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
      * reference is taken for the copy first, as the authority does above the allocation. */
     if !src.engine.is_null() {
         // SAFETY: `src.engine` is live and the source context holds a functional reference.
-        if unsafe {
-            crate::engine::eng_init::ENGINE_init(
-                src.engine.cast::<crate::engine::eng_lib::Engine>(),
-            )
-        } == 0
-        {
+        if unsafe { crate::engine::eng_init::ENGINE_init(src.engine) } == 0 {
             // SAFETY: a compile-time-constant site.
             unsafe { raise_site(&err_sites::PMETH_LIB_459) };
             // `rctx` is released by its `Drop` as this frame returns.
@@ -1466,9 +1458,9 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_dup(pctx: *const EvpPkeyCtx) -> *mut EvpPk
         unsafe { (*rctx.as_ptr()).engine = src.engine };
     }
     // SAFETY: `rctx` is live.
-    unsafe { (*rctx.as_ptr()).pmeth = src.pmeth };
-    // SAFETY: `src.pmeth` is live and is the source context's method.
-    if let Some(copy) = unsafe { (*src.pmeth).copy } {
+    unsafe { (*rctx.as_ptr()).set_pmeth(src.pmeth()) };
+    // SAFETY: `src.pmeth()` is live and is the source context's method.
+    if let Some(copy) = unsafe { (*src.pmeth()).copy } {
         // SAFETY: the method's own duplicator, with the copy and the source it expects.
         if unsafe { copy(rctx.as_ptr(), pctx) } > 0 {
             return rctx.into_raw();
@@ -1659,20 +1651,20 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_get0_provider(ctx: *const EvpPkeyCtx) -> *
             return unsafe { crate::evp::exchange::EVP_KEYEXCH_get0_provider(c.op_kex_exchange) };
         }
     } else if c.is_kem_op() {
-        if !c.op_encap_kem.is_null() {
+        if !c.op_encap_kem().is_null() {
             // SAFETY: `op_encap_kem` is live.
-            return unsafe { crate::evp::kem::EVP_KEM_get0_provider(c.op_encap_kem) };
+            return unsafe { crate::evp::kem::EVP_KEM_get0_provider(c.op_encap_kem()) };
         }
     } else if c.is_asym_cipher_op() {
-        if !c.op_ciph_cipher.is_null() {
+        if !c.op_ciph_cipher().is_null() {
             // SAFETY: `op_ciph_cipher` is live.
             return unsafe {
-                crate::evp::asymcipher::EVP_ASYM_CIPHER_get0_provider(c.op_ciph_cipher)
+                crate::evp::asymcipher::EVP_ASYM_CIPHER_get0_provider(c.op_ciph_cipher())
             };
         }
-    } else if c.is_gen_op() && !c.keymgmt.is_null() {
+    } else if c.is_gen_op() && !c.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live.
-        return unsafe { crate::evp::keymgmt::EVP_KEYMGMT_get0_provider(c.keymgmt) };
+        return unsafe { crate::evp::keymgmt::EVP_KEYMGMT_get0_provider(c.keymgmt()) };
     }
 
     ptr::null()
@@ -1737,7 +1729,7 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_get_operation(ctx: *mut EvpPkeyCtx) -> c_i
 #[no_mangle]
 pub unsafe extern "C" fn EVP_PKEY_CTX_is_a(ctx: *mut EvpPkeyCtx, keytype: *const c_char) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    let keymgmt = unsafe { (*ctx).keymgmt };
+    let keymgmt = unsafe { (*ctx).keymgmt() };
     /* The legacy arm above is unreachable: it needs `keymgmt == NULL`, and every context this crate
      * can build with a NULL `keymgmt` is refused before it exists (`int_ctx_new` always fetches a
      * method). Reading the context is what keeps that statement checkable at the site rather than in
@@ -1786,33 +1778,33 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_gettable_params(ctx: *const EvpPkeyCtx) ->
             return unsafe { f(c.op_sig_algctx, provctx) };
         }
     }
-    if c.is_asym_cipher_op() && !c.op_ciph_cipher.is_null() {
+    if c.is_asym_cipher_op() && !c.op_ciph_cipher().is_null() {
         // SAFETY: `op_ciph_cipher` is live.
-        let f = unsafe { (*c.op_ciph_cipher).gettable_ctx_params };
+        let f = unsafe { (*c.op_ciph_cipher()).gettable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_ciph_cipher` is live, so its provider is readable.
             let provctx =
-                unsafe { ossl_provider_ctx(EVP_ASYM_CIPHER_get0_provider(c.op_ciph_cipher)) };
+                unsafe { ossl_provider_ctx(EVP_ASYM_CIPHER_get0_provider(c.op_ciph_cipher())) };
             // SAFETY: `f` is the provider's own callback and `op_ciph_algctx` is its context.
             return unsafe { f(c.op_ciph_algctx, provctx) };
         }
     }
-    if c.is_kem_op() && !c.op_encap_kem.is_null() {
+    if c.is_kem_op() && !c.op_encap_kem().is_null() {
         // SAFETY: `op_encap_kem` is live.
-        let f = unsafe { (*c.op_encap_kem).gettable_ctx_params };
+        let f = unsafe { (*c.op_encap_kem()).gettable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_encap_kem` is live, so its provider is readable.
-            let provctx = unsafe { ossl_provider_ctx(EVP_KEM_get0_provider(c.op_encap_kem)) };
+            let provctx = unsafe { ossl_provider_ctx(EVP_KEM_get0_provider(c.op_encap_kem())) };
             // SAFETY: `f` is the provider's own callback and `op_encap_algctx` is its context.
             return unsafe { f(c.op_encap_algctx, provctx) };
         }
     }
-    if c.is_gen_op() && !c.keymgmt.is_null() {
+    if c.is_gen_op() && !c.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live.
-        let f = unsafe { (*c.keymgmt).gen_gettable_params };
+        let f = unsafe { (*c.keymgmt()).gen_gettable_params };
         if let Some(f) = f {
             // SAFETY: `keymgmt` is live, so its provider is readable.
-            let provctx = unsafe { ossl_provider_ctx(EVP_KEYMGMT_get0_provider(c.keymgmt)) };
+            let provctx = unsafe { ossl_provider_ctx(EVP_KEYMGMT_get0_provider(c.keymgmt())) };
             // SAFETY: `f` is the provider's own callback and `op_keymgmt_genctx` is its context.
             return unsafe { f(c.op_keymgmt_genctx, provctx) };
         }
@@ -1861,33 +1853,33 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_settable_params(ctx: *const EvpPkeyCtx) ->
             return unsafe { f(c.op_sig_algctx, provctx) };
         }
     }
-    if c.is_asym_cipher_op() && !c.op_ciph_cipher.is_null() {
+    if c.is_asym_cipher_op() && !c.op_ciph_cipher().is_null() {
         // SAFETY: `op_ciph_cipher` is live.
-        let f = unsafe { (*c.op_ciph_cipher).settable_ctx_params };
+        let f = unsafe { (*c.op_ciph_cipher()).settable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_ciph_cipher` is live, so its provider is readable.
             let provctx =
-                unsafe { ossl_provider_ctx(EVP_ASYM_CIPHER_get0_provider(c.op_ciph_cipher)) };
+                unsafe { ossl_provider_ctx(EVP_ASYM_CIPHER_get0_provider(c.op_ciph_cipher())) };
             // SAFETY: `f` is the provider's own callback and `op_ciph_algctx` is its context.
             return unsafe { f(c.op_ciph_algctx, provctx) };
         }
     }
-    if c.is_gen_op() && !c.keymgmt.is_null() {
+    if c.is_gen_op() && !c.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live.
-        let f = unsafe { (*c.keymgmt).gen_settable_params };
+        let f = unsafe { (*c.keymgmt()).gen_settable_params };
         if let Some(f) = f {
             // SAFETY: `keymgmt` is live, so its provider is readable.
-            let provctx = unsafe { ossl_provider_ctx(EVP_KEYMGMT_get0_provider(c.keymgmt)) };
+            let provctx = unsafe { ossl_provider_ctx(EVP_KEYMGMT_get0_provider(c.keymgmt())) };
             // SAFETY: `f` is the provider's own callback and `op_keymgmt_genctx` is its context.
             return unsafe { f(c.op_keymgmt_genctx, provctx) };
         }
     }
-    if c.is_kem_op() && !c.op_encap_kem.is_null() {
+    if c.is_kem_op() && !c.op_encap_kem().is_null() {
         // SAFETY: `op_encap_kem` is live.
-        let f = unsafe { (*c.op_encap_kem).settable_ctx_params };
+        let f = unsafe { (*c.op_encap_kem()).settable_ctx_params };
         if let Some(f) = f {
             // SAFETY: `op_encap_kem` is live, so its provider is readable.
-            let provctx = unsafe { ossl_provider_ctx(EVP_KEM_get0_provider(c.op_encap_kem)) };
+            let provctx = unsafe { ossl_provider_ctx(EVP_KEM_get0_provider(c.op_encap_kem())) };
             // SAFETY: `f` is the provider's own callback and `op_encap_algctx` is its context.
             return unsafe { f(c.op_encap_algctx, provctx) };
         }
@@ -4780,28 +4772,23 @@ pub(crate) unsafe extern "C" fn default_fixup_args(
 /// offset, which is what keeps the five algorithm headers' ctrl spaces disjoint.
 pub(crate) const EVP_PKEY_ALG_CTRL: c_int = 0x1000;
 
-/// `EVP_PKEY_RSA` = `NID_rsaEncryption` — `include/openssl/evp.h:63`.
-pub(crate) const EVP_PKEY_RSA: c_int = NID_rsaEncryption;
-/// `EVP_PKEY_RSA_PSS` = `NID_rsassaPss` — `include/openssl/evp.h:65`.
-pub(crate) const EVP_PKEY_RSA_PSS: c_int = NID_rsassaPss;
-/// `EVP_PKEY_DSA` = `NID_dsa` — `include/openssl/evp.h:66`.
-pub(crate) const EVP_PKEY_DSA: c_int = NID_dsa;
+// The six `EVP_PKEY_*` identities the SSL tree names live in the
+// dependency-free `evp_leaf` module; re-exported here because the rest of `evp`
+// still reads them by this path.
+pub(crate) use crate::evp_leaf::{
+    EVP_PKEY_DSA, EVP_PKEY_EC, EVP_PKEY_ED25519, EVP_PKEY_ED448, EVP_PKEY_RSA, EVP_PKEY_RSA_PSS,
+};
+
 /// `EVP_PKEY_DH` = `NID_dhKeyAgreement` — `include/openssl/evp.h:71`.
 pub(crate) const EVP_PKEY_DH: c_int = NID_dhKeyAgreement;
 /// `EVP_PKEY_DHX` = `NID_dhpublicnumber` — `include/openssl/evp.h:72`.
 pub(crate) const EVP_PKEY_DHX: c_int = NID_dhpublicnumber;
-/// `EVP_PKEY_EC` = `NID_X9_62_id_ecPublicKey` — `include/openssl/evp.h:73`.
-pub(crate) const EVP_PKEY_EC: c_int = NID_X9_62_id_ecPublicKey;
 /// `EVP_PKEY_SM2` = `NID_sm2` — `include/openssl/evp.h:74`.
 pub(crate) const EVP_PKEY_SM2: c_int = NID_sm2;
 /// `EVP_PKEY_X25519` = `NID_X25519` — `include/openssl/evp.h:82`.
 pub(crate) const EVP_PKEY_X25519: c_int = NID_X25519;
-/// `EVP_PKEY_ED25519` = `NID_ED25519` — `include/openssl/evp.h:83`.
-pub(crate) const EVP_PKEY_ED25519: c_int = NID_ED25519;
 /// `EVP_PKEY_X448` = `NID_X448` — `include/openssl/evp.h:84`.
 pub(crate) const EVP_PKEY_X448: c_int = NID_X448;
-/// `EVP_PKEY_ED448` = `NID_ED448` — `include/openssl/evp.h:85`.
-pub(crate) const EVP_PKEY_ED448: c_int = NID_ED448;
 
 /// `EVP_PKEY_CTRL_MD` — `include/openssl/evp.h:1807`.
 pub(crate) const EVP_PKEY_CTRL_MD: c_int = 1;
@@ -4961,19 +4948,16 @@ pub(crate) const EVP_KDF_HKDF_MODE_EXTRACT_ONLY: c_int = 1;
 /// `EVP_KDF_HKDF_MODE_EXPAND_ONLY` — `include/openssl/kdf.h:68`.
 pub(crate) const EVP_KDF_HKDF_MODE_EXPAND_ONLY: c_int = 2;
 
-/// `RSA_PKCS1_PADDING` — `include/openssl/rsa.h:194`.
-pub(crate) const RSA_PKCS1_PADDING: c_int = 1;
-/// `RSA_NO_PADDING` — `include/openssl/rsa.h:195`.
-pub(crate) const RSA_NO_PADDING: c_int = 3;
+// The three RSA padding modes the SSL tree names live in `evp_leaf`; the rest
+// stay here with the legacy ctrl tables that read them.
+pub(crate) use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING, RSA_PKCS1_WITH_TLS_PADDING};
+
 /// `RSA_PKCS1_OAEP_PADDING` — `include/openssl/rsa.h:196`.
 pub(crate) const RSA_PKCS1_OAEP_PADDING: c_int = 4;
 /// `RSA_X931_PADDING` — `include/openssl/rsa.h:197`.
 pub(crate) const RSA_X931_PADDING: c_int = 5;
 /// `RSA_PKCS1_PSS_PADDING` — `include/openssl/rsa.h:200`.
 pub(crate) const RSA_PKCS1_PSS_PADDING: c_int = 6;
-/// `RSA_PKCS1_WITH_TLS_PADDING` — `include/openssl/rsa.h:201`. The one padding mode with **no**
-/// ctrl_str spelling, which is why `fix_rsa_padding_mode`'s map ends in a NULL string.
-pub(crate) const RSA_PKCS1_WITH_TLS_PADDING: c_int = 7;
 /// `RSA_PSS_SALTLEN_DIGEST` — `include/openssl/rsa.h:138`.
 pub(crate) const RSA_PSS_SALTLEN_DIGEST: c_int = -1;
 /// `RSA_PSS_SALTLEN_MAX` — `include/openssl/rsa.h:142`.
@@ -9802,7 +9786,7 @@ pub(crate) unsafe extern "C" fn evp_pkey_ctx_set_params_to_ctrl(
     params: *const OsslParam,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    if !unsafe { (*ctx).keymgmt }.is_null() {
+    if !unsafe { (*ctx).keymgmt() }.is_null() {
         return 0;
     }
     // SAFETY: `ctx` and `params` are as the contract states; the cast only discards `const`.
@@ -9819,7 +9803,7 @@ pub(crate) unsafe extern "C" fn evp_pkey_ctx_get_params_to_ctrl(
     params: *mut OsslParam,
 ) -> c_int {
     // SAFETY: `ctx` is live per the contract.
-    if !unsafe { (*ctx).keymgmt }.is_null() {
+    if !unsafe { (*ctx).keymgmt() }.is_null() {
         return 0;
     }
     // SAFETY: `ctx` and `params` are as the contract states.
@@ -10021,24 +10005,24 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_set_params(
             return unsafe { f(c.op_sig_algctx, params) };
         }
     }
-    if c.is_asym_cipher_op() && !c.op_ciph_cipher.is_null() {
+    if c.is_asym_cipher_op() && !c.op_ciph_cipher().is_null() {
         // SAFETY: `op_ciph_cipher` is live.
-        let f = unsafe { (*c.op_ciph_cipher).set_ctx_params };
+        let f = unsafe { (*c.op_ciph_cipher()).set_ctx_params };
         if let Some(f) = f {
             // SAFETY: as above.
             return unsafe { f(c.op_ciph_algctx, params) };
         }
     }
-    if c.is_gen_op() && !c.keymgmt.is_null() {
+    if c.is_gen_op() && !c.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live.
-        if unsafe { (*c.keymgmt).gen_set_params }.is_some() {
+        if unsafe { (*c.keymgmt()).gen_set_params }.is_some() {
             // SAFETY: `keymgmt` is live and its genctx belongs to it.
-            return unsafe { evp_keymgmt_gen_set_params(c.keymgmt, c.op_keymgmt_genctx, params) };
+            return unsafe { evp_keymgmt_gen_set_params(c.keymgmt(), c.op_keymgmt_genctx, params) };
         }
     }
-    if c.is_kem_op() && !c.op_encap_kem.is_null() {
+    if c.is_kem_op() && !c.op_encap_kem().is_null() {
         // SAFETY: `op_encap_kem` is live.
-        let f = unsafe { (*c.op_encap_kem).set_ctx_params };
+        let f = unsafe { (*c.op_encap_kem()).set_ctx_params };
         if let Some(f) = f {
             // SAFETY: as above.
             return unsafe { f(c.op_encap_algctx, params) };
@@ -10097,27 +10081,27 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_get_params(
             return unsafe { f(c.op_sig_algctx, params) };
         }
     }
-    if c.is_asym_cipher_op() && !c.op_ciph_cipher.is_null() {
+    if c.is_asym_cipher_op() && !c.op_ciph_cipher().is_null() {
         // SAFETY: `op_ciph_cipher` is live.
-        let f = unsafe { (*c.op_ciph_cipher).get_ctx_params };
+        let f = unsafe { (*c.op_ciph_cipher()).get_ctx_params };
         if let Some(f) = f {
             // SAFETY: as above.
             return unsafe { f(c.op_ciph_algctx, params) };
         }
     }
-    if c.is_kem_op() && !c.op_encap_kem.is_null() {
+    if c.is_kem_op() && !c.op_encap_kem().is_null() {
         // SAFETY: `op_encap_kem` is live.
-        let f = unsafe { (*c.op_encap_kem).get_ctx_params };
+        let f = unsafe { (*c.op_encap_kem()).get_ctx_params };
         if let Some(f) = f {
             // SAFETY: as above.
             return unsafe { f(c.op_encap_algctx, params) };
         }
     }
-    if c.is_gen_op() && !c.keymgmt.is_null() {
+    if c.is_gen_op() && !c.keymgmt().is_null() {
         // SAFETY: `keymgmt` is live.
-        if unsafe { (*c.keymgmt).gen_get_params }.is_some() {
+        if unsafe { (*c.keymgmt()).gen_get_params }.is_some() {
             // SAFETY: `keymgmt` is live and its genctx belongs to it.
-            return unsafe { evp_keymgmt_gen_get_params(c.keymgmt, c.op_keymgmt_genctx, params) };
+            return unsafe { evp_keymgmt_gen_get_params(c.keymgmt(), c.op_keymgmt_genctx, params) };
         }
     }
     0
@@ -11167,7 +11151,7 @@ unsafe extern "C" fn evp_pkey_ctx_ctrl_int(
 
     /* `case EVP_PKEY_STATE_UNKNOWN: case EVP_PKEY_STATE_LEGACY:` — the legacy method's own ctrl. */
     // SAFETY: `ctx` is live.
-    let pmeth = unsafe { (*ctx).pmeth };
+    let pmeth = unsafe { (*ctx).pmeth() };
     if pmeth.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::PMETH_LIB_1325) };
@@ -11435,7 +11419,7 @@ unsafe extern "C" fn evp_pkey_ctx_store_cached_data(
         let state = unsafe { evp_pkey_ctx_state(ctx) };
         if state == EVP_PKEY_STATE_PROVIDER {
             // SAFETY: `ctx` is live.
-            let keymgmt = unsafe { (*ctx).keymgmt };
+            let keymgmt = unsafe { (*ctx).keymgmt() };
             if keymgmt.is_null() {
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::PMETH_LIB_1468) };
@@ -11926,40 +11910,7 @@ mod tests {
 
     /// A context built by hand, so the state test can be read without a provider.
     fn a_hand_built_ctx() -> EvpPkeyCtx {
-        EvpPkeyCtx {
-            operation: EVP_PKEY_OP_UNDEFINED,
-            libctx: ptr::null_mut(),
-            propquery: ptr::null_mut(),
-            keytype: ptr::null(),
-            keymgmt: ptr::null_mut(),
-            op_keymgmt_genctx: ptr::null_mut(),
-            op_kex_exchange: ptr::null_mut(),
-            op_kex_algctx: ptr::null_mut(),
-            op_sig_signature: ptr::null_mut(),
-            op_sig_algctx: ptr::null_mut(),
-            op_ciph_cipher: ptr::null_mut(),
-            op_ciph_algctx: ptr::null_mut(),
-            op_encap_kem: ptr::null_mut(),
-            op_encap_algctx: ptr::null_mut(),
-            cached_parameters: CachedParameters {
-                dist_id_name: ptr::null_mut(),
-                dist_id: ptr::null_mut(),
-                dist_id_len: 0,
-                dist_id_set: 0,
-            },
-            app_data: ptr::null_mut(),
-            pkey_gencb: None,
-            keygen_info: ptr::null_mut(),
-            keygen_info_count: 0,
-            legacy_keytype: 0,
-            pmeth: ptr::null(),
-            engine: ptr::null_mut(),
-            pkey: ptr::null_mut(),
-            peerkey: ptr::null_mut(),
-            data: ptr::null_mut(),
-            flag_call_digest_custom: 0,
-            rsa_pubexp: ptr::null_mut(),
-        }
+        EvpPkeyCtx::blank()
     }
 
     /// The three states, and the two transitions between them that matter: an operation bit with no
@@ -12340,7 +12291,7 @@ mod tests {
             // SAFETY: `ctx` is a live owned context and `obs` outlives every use below.
             unsafe {
                 (*ctx).operation = $op;
-                (*ctx).$method_field = method;
+                (*ctx).$method_field = method.cast();
                 (*ctx).$algctx_field = std::ptr::addr_of!(obs).cast_mut().cast::<c_void>();
             }
 

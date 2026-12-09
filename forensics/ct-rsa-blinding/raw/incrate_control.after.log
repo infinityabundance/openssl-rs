@@ -1,0 +1,29 @@
+==9333== Memcheck, a memory error detector
+==9333== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==9333== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==9333== Command: /work/target/debug/deps/openssl_rs-bbd926a658e09206 --exact rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control --test-threads=1 --nocapture
+==9333== Parent PID: 9327
+==9333== 
+==9333== Thread 2 rsa::ossl::test:
+==9333== Conditional jump or move depends on uninitialised value(s)
+==9333==    at 0x1F907C1: openssl_rs::rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x19F5C52: openssl_rs::rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control::{closure#0} (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x1C1D735: <openssl_rs::rsa::ossl::tests::ctgrind_rsa_blinding_factor_branch_control::{closure#0} as core::ops::function::FnOnce<()>>::call_once (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x20C5CFA: test::__rust_begin_short_backtrace::<core::result::Result<(), alloc::string::String>, fn() -> core::result::Result<(), alloc::string::String>> (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x20D3344: test::run_test::{closure#0} (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x20CCCF3: std::sys::backtrace::__rust_begin_short_backtrace::<test::run_test::{closure#1}, ()> (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x20D6491: <std::thread::lifecycle::spawn_unchecked<test::run_test::{closure#1}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x2142B2E: <std::sys::thread::unix::Thread>::new::thread_start (in /work/target/debug/deps/openssl_rs-bbd926a658e09206)
+==9333==    by 0x48FE1F4: start_thread (pthread_create.c:442)
+==9333==    by 0x497DB4F: clone (clone.S:100)
+==9333== 
+==9333== 
+==9333== HEAP SUMMARY:
+==9333==     in use at exit: 288,450 bytes in 5,774 blocks
+==9333==   total heap usage: 1,610,831 allocs, 1,605,057 frees, 113,219,797 bytes allocated
+==9333== 
+==9333== For a detailed leak analysis, rerun with: --leak-check=full
+==9333== 
+==9333== Use --track-origins=yes to see where uninitialised values come from
+==9333== For lists of detected and suppressed errors, rerun with: -s
+==9333== ERROR SUMMARY: 32 errors from 1 contexts (suppressed: 0 from 0)

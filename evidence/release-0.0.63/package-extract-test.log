@@ -1,0 +1,4 @@
+   Compiling openssl-rs v0.0.63 (/tmp/crate-063/openssl-rs-0.0.63)
+    Finished `test` profile [unoptimized] target(s) in 17.34s
+  Executable unittests src/lib.rs (/tmp/crate-063/target/debug/deps/openssl_rs-5ae96db0277e5847)
+EXTRACT_EXIT=0

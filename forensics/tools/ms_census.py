@@ -139,6 +139,10 @@ import unsafe_footprint as lexical  # noqa: E402
 # exactly one implementation.
 import ms_codec  # noqa: E402
 
+# The fail-closed measured-identity resolver: HEAD is recorded only when the
+# measured paths are tracked and clean, and never as the placeholder "unknown".
+import identity_guard  # noqa: E402
+
 OUT = REPO_ROOT / "artifacts" / "phase25" / "source-census.json"
 GENERATOR = "forensics/tools/ms_census.py"
 TOOL = REPO_ROOT / "forensics" / "tools" / "ms_census.py"
@@ -1026,7 +1030,7 @@ def build_body(tc: dict, expansion: dict, diagnostics: list[dict]) -> dict:
 
     # The `sites` list and every site's `candidate_commit` are stamped with the toolchain call's
     # commit; `_commit_placeholder` is resolved once by the caller and rewritten here.
-    commit = _CANDIDATE_COMMIT
+    commit = _commit_placeholder()
     for site in sites:
         site["candidate_commit"] = commit
 
@@ -1295,13 +1299,31 @@ AUTHORITY_PREFIX_LIB = Path(
     "/work/forensics/authorities/prefix/openssl-3.6.4-production/lib")
 
 
+# The checkout-relative inputs this census actually reads. HEAD describes them
+# only when every one is tracked and clean; otherwise the census refuses rather
+# than writing a record whose candidate_commit names bytes it did not measure.
+MEASURED_PATHS = (
+    "src",
+    "tests",
+    "Cargo.toml",
+    "build.rs",
+    "rust-toolchain.toml",
+)
+
 # The candidate commit, resolved once at measure time by `main` from `git rev-parse HEAD` (the
 # commit being measured; the census lands in the commit after it). Module-level so the row builder
-# does not thread it through every helper.
-_CANDIDATE_COMMIT = "unknown"
+# does not thread it through every helper. `None` means unresolved, which is a refusal rather
+# than a placeholder an artefact can record.
+_CANDIDATE_COMMIT: str | None = None
 
 
 def _commit_placeholder() -> str:
+    if _CANDIDATE_COMMIT is None:
+        raise identity_guard.IdentityRefusal(
+            identity_guard.IDENTITY_UNAVAILABLE,
+            "the candidate commit is unresolved; the census refuses to write a record "
+            "without the identity of the tree it measured",
+        )
     return _CANDIDATE_COMMIT
 
 
@@ -1421,9 +1443,15 @@ def decode_body(body: dict) -> dict:
     return restore_view(ms_codec.decode_body(body))
 
 
-def _resolve_commit() -> str:
-    res = _run(["git", "rev-parse", "HEAD"])
-    return res.stdout.strip() if res.returncode == 0 else "unknown"
+def _resolve_commit(root: Path | None = None) -> str:
+    """The commit that describes the measured source tree, or a refusal.
+
+    Never returns a placeholder: an unreadable HEAD or a dirty measured path is
+    an ``IdentityRefusal``, so no census can be written with
+    ``candidate_commit: "unknown"``.
+    """
+    root = REPO_ROOT if root is None else root
+    return identity_guard.resolve_identity(root, paths=MEASURED_PATHS)["commit"]
 
 
 # --------------------------------------------------------------------------------------------
@@ -1456,6 +1484,12 @@ def _derived_operation_sets(body: dict) -> dict[str, set[tuple]]:
     for c in contexts:
         by_file.setdefault(c.get("file"), []).append(c)
     raw_cache: dict[str, bytes] = {}
+    # The line-start table is a function of the file's bytes alone, so build it once per file
+    # rather than once per context. Rebuilding it inside the per-context loop below was
+    # O(contexts x file-size) and dominated the scan on large files (e.g. `src/ssl/ssl_lib.rs`:
+    # 1542 contexts x 607 KB); the cache bounds it to one scan per distinct file, matching
+    # `build_body`, which already precomputes `line_starts` per file.
+    starts_cache: dict[str, list[int]] = {}
     out: dict[str, set[tuple]] = {}
     for c in contexts:
         cid = c.get("context_id")
@@ -1473,7 +1507,10 @@ def _derived_operation_sets(body: dict) -> dict[str, set[tuple]]:
         children = [{"bs": (o.get("span") or [0, 0])[0], "be": (o.get("span") or [0, 0])[1]}
                     for o in by_file.get(file, []) if o is not c
                     and bs <= (o.get("span") or [0, 0])[0] and (o.get("span") or [0, 0])[1] <= be]
-        starts = _byte_line_starts(raw)
+        starts = starts_cache.get(file)
+        if starts is None:
+            starts = _byte_line_starts(raw)
+            starts_cache[file] = starts
         ops = _context_operations(file, raw, bs, be, children, c.get("kind"), starts)
         out[cid] = {(k, s, e) for k, s, e, _ln, _col in ops}
     _DERIVED_OPS_CACHE[key] = out
@@ -2009,11 +2046,15 @@ def main(argv: list[str]) -> int:
     if args.self_test:
         return self_test()
 
-    if args.measure:
-        return _measure()
+    try:
+        if args.measure:
+            return _measure()
 
-    if args.check:
-        return _check()
+        if args.check:
+            return _check()
+    except identity_guard.IdentityRefusal as refusal:
+        print(f"[ms-census] refused {refusal.code}: {refusal.message}", file=sys.stderr)
+        return 1
 
     ap.print_help()
     return 2

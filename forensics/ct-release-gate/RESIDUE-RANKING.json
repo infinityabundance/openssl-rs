@@ -1,0 +1,174 @@
+{
+  "schema": "openssl-rs.ct-release-gate.residue-ranking/v1",
+  "gate": "ct-release-gate",
+  "binding": {
+    "run_identity": "6ba0f75e81e449a4",
+    "source_commit": "440355272179eb8a951af6fb6db7139b14a12254",
+    "libcrypto_sha256": "d90996fa2318d43c45a4f4f30ea5ad723c4f189077bdc99e771a3b8fc85cc77a",
+    "libssl_sha256": "85ca5d012d041a25ee2027bd4ca81c74331a4b8ad531ca8f5fc075aaaa3ec0c8",
+    "canary_sha256": "9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86",
+    "gate_sha256": "357c8c78d1e904c6934d2edaec71f0f40d82a0f953809d9018059134580c4570",
+    "witness_table_sha256": "24260806d0e8bafab1b0e16467ed8db3e762172c7a9fe588b1952790ee721498",
+    "raw_report": "forensics/ct-release-gate/runs/6ba0f75e81e449a4/report.json",
+    "rerun_report": "court/tmp/residue-rank-gate/report.json",
+    "rerun_court": "openssl-rs-ctgate",
+    "rerun_verdict": "PASS",
+    "rerun_exit_code": 0
+  },
+  "note": "A probability annotation is not a severity claim. A rare event can still be decisive if an attacker can repeat it; the ranking only orders the residue classes by how often the non-default (leak-relevant) event is estimated to occur, so a frequent class cannot hide beside a structurally unreachable one. No acceptance, mandatory-matrix, exit-code, canary, control, or PASS/FAIL rule is changed by this annotation.",
+  "ranking_basis": "Highest-frequency supported configuration: P-521 for curve-generic EC classes, P-256 for P-256-only classes, all ML-KEM parameter sets. The gate-measured P-256 value is given as gate_value where it differs, so the rank never hides a class that occurs more often on a supported curve. The observed counts are the residue contexts in the run above, not per-operation frequencies.",
+  "classes": [
+    {
+      "rank": 1,
+      "profile": "mlkem",
+      "class": "ML-KEM matrix expansion from the imported seed",
+      "registry_pattern": "matrix_expand\\b",
+      "witness_patterns": [
+        "sample_scalar\\ \\(arith\\.rs:302\\)",
+        "sample_scalar\\ \\(arith\\.rs:310\\)"
+      ],
+      "observed_contexts": {
+        "mlkem-decap-512": 2,
+        "mlkem-decap-768": 2,
+        "mlkem-decap-1024": 2,
+        "control-canary-B": 2,
+        "entry_total": 6
+      },
+      "mechanism": "FIPS 203 Algorithm 7 rejection sampling: each 12-bit draw d is accepted iff d < q = 3329 in sample_scalar; otherwise the draw is discarded and the sampler continues.",
+      "event": "a draw is rejected (d >= 3329)",
+      "probability": {
+        "gate": {
+          "value": 1.0,
+          "expression": "P(at least one rejection) = 1 - (3329/4096)^(256 * rank^2) ~= 1",
+          "arithmetic": "P(reject per draw) = (4096-3329)/4096 = 767/4096 = 0.187255859375. Draws per coefficient = 4096/3329 = 1.2303995..., so rejections per coefficient = 767/3329 = 0.2303995...; per scalar (256 coefficients) = 58.9823. Matrix elements = rank^2: 4/9/16 for ML-KEM-512/768/1024, so 235.93/530.84/943.72 rejections per matrix_expand."
+        },
+        "curve_sensitivity": null,
+        "ranking_value": 1.0,
+        "ranking_expression": "~1 (hundreds of rejections per expansion)"
+      }
+    },
+    {
+      "rank": 2,
+      "profile": "ecdsa",
+      "class": "ECDSA nonce import (recorded residue)",
+      "registry_pattern": "bignum::from_bytes\\b",
+      "witness_patterns": [
+        "eq\\ \\(library/core/src/cmp\\.rs:1878\\)"
+      ],
+      "observed_contexts": {
+        "ecdsa-sign": 1
+      },
+      "mechanism": "BN_bin2bn imports the truncated digest/nonce-width value (sign_sig_impl:1044); from_bytes normalises the magnitude, trimming the top zero limb.",
+      "event": "the imported value has a zero top limb",
+      "probability": {
+        "gate": {
+          "value": 5.421010862427522e-20,
+          "expression": "2^-64",
+          "arithmetic": "P-256 import: 32 bytes = 256 bits = 4 limbs, top limb holds 64 bits, so P(top limb == 0) = 2^-64 = 5.421010862427522e-20."
+        },
+        "curve_sensitivity": "P-384: 48-byte import = 384 bits = 6 limbs, top limb 64 bits -> 2^-64. P-521: 66-byte import = 528 bits = 8 full limbs + 16 bits, top limb 16 bits -> 2^-16 (1.52587890625e-5); the subsequent 7-bit truncation leaves a 521-bit value whose top limb holds 9 bits -> 2^-9 (1.953125e-3, about once per 512 such values).",
+        "ranking_value": 1.52587890625e-05,
+        "ranking_expression": "2^-16 (P-521 raw 528-bit import); 2^-9 after the 7-bit truncation",
+        "gate_value": 5.421010862427522e-20,
+        "gate_expression": "2^-64 (P-256 32-byte import)"
+      }
+    },
+    {
+      "rank": 3,
+      "profile": "ecdsa",
+      "class": "ECDSA nonce derivation (recorded residue)",
+      "registry_pattern": "ossl_bn_gen_dsa_nonce_fixed_top_be32\\b",
+      "witness_patterns": [
+        "\\{closure\\#0\\}\\ \\(rand\\.rs:1429\\)"
+      ],
+      "observed_contexts": {
+        "ecdsa-sign": 1
+      },
+      "mechanism": "The fixed-top 32-byte draw tests candidate < order (be32_lt at rand.rs:1428); a candidate >= n is rejected and the outer loop redraws.",
+      "event": "candidate >= n (reject/redraw)",
+      "probability": {
+        "gate": {
+          "value": 2.328306435996595e-10,
+          "expression": "(2^256 - n) / 2^256",
+          "arithmetic": "For P-256 n = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551. 2^256 - n = 0x00000000FFFFFFFF00000000000000004319055258E8617B0C46353D039CDAAF = (2^32-1)*2^192 + ...; dividing by 2^256 gives 2.328306435996595e-10 ~= 2^-32. Expected retries per nonce ~= 2^-32."
+        },
+        "curve_sensitivity": "P-256 only in this build (the fixed_top_be32 generator takes 32-byte arrays). The P-384/P-521 generator is a different code path and is not this class.",
+        "ranking_value": 2.328306435996595e-10,
+        "ranking_expression": "2^-32 (P-256)"
+      }
+    },
+    {
+      "rank": 4,
+      "profile": "ecdsa",
+      "class": "ECDSA signature assembly (recorded residue)",
+      "registry_pattern": "sign_sig_impl\\b",
+      "witness_patterns": [
+        "UnknownInlinedFun\\ \\(library/core/src/slice/iter/macros\\.rs:315\\)"
+      ],
+      "observed_contexts": {
+        "ecdsa-sign": 1
+      },
+      "mechanism": "The published s is finalised at order width (the normalising store at ecdsa_ossl.rs:1360) and tested by BN_is_zero(s) at :1371; limbs::is_zero scans limbs from index 0 until the first non-zero.",
+      "event": "a zero limb is encountered in the BN_is_zero scan (the recorded context); the separate s == 0 retry is rarer",
+      "probability": {
+        "gate": {
+          "value": 5.421010862427522e-20,
+          "expression": "2^-64 (recorded scan; s == 0 is 1/n ~= 2^-256)",
+          "arithmetic": "The scan starts at limb 0, so the first value-dependent stop is a zero low limb: 2^-64 = 5.421010862427522e-20 per attempt. The s == 0 retry is 1/n = 2^-256 = 8.636e-78 for P-256."
+        },
+        "curve_sensitivity": "The normalising published-s store is a separate sub-event at order width: P-384 6 limbs, top limb 64 bits -> 2^-64; P-521 top limb 9 bits -> 2^-9 (1.953125e-3). The recorded witness is the zero test, not the store.",
+        "ranking_value": 5.421010862427522e-20,
+        "ranking_expression": "2^-64 (recorded BN_is_zero scan); published-s store would be 2^-9 at P-521"
+      }
+    },
+    {
+      "rank": 5,
+      "profile": "ecdsa",
+      "class": "ECDSA nonce setup (recorded PFP-7 baseline)",
+      "registry_pattern": "ecdsa_sign_setup\\b",
+      "witness_patterns": [
+        "ecdsa_sign_setup\\b (0x4a3014a)",
+        "ecdsa_sign_setup\\b (0x4a301b1)"
+      ],
+      "observed_contexts": {
+        "ecdsa-sign": 2
+      },
+      "mechanism": "The two typed redraw tests in ecdsa_sign_setup: k_scalar.is_zero_mask() (nonce == 0) and r_typed.is_zero_mask() (r == 0 redraw).",
+      "event": "the nonce is zero or r is zero (redraw)",
+      "probability": {
+        "gate": {
+          "value": 1.727233711018889e-77,
+          "expression": "2 * (1/n) ~= 2^-255",
+          "arithmetic": "P(k == 0) = 1/(n-1) ~= 2^-256; P(r == 0) = 1/n ~= 2^-256 because r = x(kG) mod n is uniform in [0,n); the two tests together are ~2^-255 = 1.7272337110188889e-77 for P-256."
+        },
+        "curve_sensitivity": "P-384: ~2^-383 (2.53794e-116); P-521: ~2^-520 (1.4567e-157).",
+        "ranking_value": 1.727233711018889e-77,
+        "ranking_expression": "2^-255 (P-256; highest supported)"
+      }
+    },
+    {
+      "rank": 6,
+      "profile": "ecdsa",
+      "class": "ECDSA fixed-base multiplication (recorded residue)",
+      "registry_pattern": "fixed_base::typed_base_mul_x\\b",
+      "witness_patterns": [
+        "fixed_base::typed_base_mul_x\\b"
+      ],
+      "observed_contexts": {
+        "ecdsa-sign": 1
+      },
+      "mechanism": "The typed P-256 comb's affine export tests affine.infinity (line 1251); the caller has already rejected k == 0 at ecdsa_ossl.rs:615, so kG is never the point at infinity.",
+      "event": "affine.infinity != 0 (the recorded outer-symbol branch)",
+      "probability": {
+        "gate": {
+          "value": 0.0,
+          "expression": "0 (structurally unreachable on the measured path); upper bound 2^-63 if the recorded instruction is the inlined affine export instead",
+          "arithmetic": "k == 0 is rejected before typed_base_mul_x (ecdsa_ossl.rs:615), so the infinity mask is always 0. If the witness is instead an inlined export canonicalising x and y, the zero-top-limb event is at most 2 * 2^-64 = 2^-63 at P-256 (two coordinates)."
+        },
+        "curve_sensitivity": "P-256-only typed path. The P-384/P-521 zero-top-limb arithmetic (6 limbs -> 2^-64; 9-bit top limb -> 2^-9 per coordinate) applies to the generic export, which is not this class.",
+        "ranking_value": 0.0,
+        "ranking_expression": "0 (structurally unreachable; upper bound 2^-63 if inlined export)"
+      }
+    }
+  ]
+}

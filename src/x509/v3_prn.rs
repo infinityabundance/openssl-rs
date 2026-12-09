@@ -1044,7 +1044,7 @@ mod tests {
         }
         // SAFETY: the literal is a static NUL-terminated string; the allocator answers NULL or a
         // fresh block the dispatcher releases once.
-        unsafe { crate::runtime::mem::CRYPTO_strdup(c"b54".as_ptr(), ptr::null(), 0) }
+        unsafe { crate::crypto_abi::CRYPTO_strdup(c"b54".as_ptr(), ptr::null(), 0) }
     }
 
     /// The `i2v` twin of [`tag_probe_i2r`]: it checks the tag and, on success, answers a fresh

@@ -37,7 +37,7 @@ use core::ffi::{c_int, c_uint, c_void};
 use core::ptr;
 
 use crate::ssl::ssl_lib::{SSL_CTX_ct_is_enabled, Ssl, SslCtx};
-use crate::x509::x_x509::X509;
+use crate::x509_leaf::X509;
 
 // -------------------------------------------------------------------------------------------
 // The `ENDPOINT` role and `SSL_EXT_*` flags / `TLSEXT_TYPE_*` numbers the unit reads.

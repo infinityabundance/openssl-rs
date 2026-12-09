@@ -1628,12 +1628,16 @@ def git_head(root: str) -> str | None:
 
 SOURCE_UNCHANGED = "SOURCE_UNCHANGED"
 SOURCE_CHANGED = "SOURCE_CHANGED"
+SOURCE_PREDATES_RECORD = "SOURCE_PREDATES_RECORD"
 SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
 SOURCE_COMPARISON_FAILED = "SOURCE_COMPARISON_FAILED"
 
 SOURCE_DRIFT_MESSAGE = {
     SOURCE_UNCHANGED: "source tree matches inventory source head",
     SOURCE_CHANGED: "source tree changed vs inventory source head",
+    SOURCE_PREDATES_RECORD: (
+        "inventory source head predates the record (the record did not exist "
+        "there): the declared head is a pre-work marker, not a drift"),
     SOURCE_UNAVAILABLE: (
         "cannot resolve inventory source head: git cat-file -e "
         "<base>^{commit} failed"),
@@ -1648,6 +1652,7 @@ class SourceDrift(NamedTuple):
     base_commit: str | None
     git_exit_code: int | None
     stderr: str
+    first_added: str | None = None
 
 
 def _git_run(root: str, args: list[str]) -> tuple[int | None, str]:
@@ -1659,13 +1664,55 @@ def _git_run(root: str, args: list[str]) -> tuple[int | None, str]:
         return None, f"git could not start: {exc}"
 
 
-def src_tree_status(root: str, base_commit: str | None) -> SourceDrift:
+def _git_capture(root: str, args: list[str]) -> tuple[int | None, str, str]:
+    try:
+        out = subprocess.run(
+            ["git", "-C", root, *args], capture_output=True, text=True)
+        return out.returncode, out.stdout, out.stderr
+    except Exception as exc:
+        return None, "", f"git could not start: {exc}"
+
+
+def _first_added(root: str, relpath: str) -> str | None:
+    """Return the oldest commit that added ``relpath``, or ``None``.
+
+    Mirrors ``evidence_currency.Repo.first_added``: ``git log --diff-filter=A``
+    lists newest first, so the oldest add is the last line.  ``None`` means the
+    record is untracked (or git failed), in which case a pre-work marker cannot
+    be proven and the caller must fall through to the ordinary comparison.
+    """
+    rc, stdout, _err = _git_capture(
+        root, ["log", "--diff-filter=A", "--format=%H", "--", relpath])
+    if rc != 0:
+        return None
+    commits = stdout.split()
+    return commits[-1] if commits else None
+
+
+def _is_ancestor(root: str, ancestor: str, descendant: str) -> bool | None:
+    """``True``/``False`` from ``merge-base --is-ancestor``, ``None`` on error."""
+    rc, _out, _err = _git_capture(
+        root, ["merge-base", "--is-ancestor", ancestor, descendant])
+    if rc == 0:
+        return True
+    if rc == 1:
+        return False
+    return None
+
+
+def src_tree_status(root: str, base_commit: str | None,
+                    record_path: str | None = None) -> SourceDrift:
     """Classify ``src/`` against ``base_commit`` without collapsing outcomes.
 
     * ``SOURCE_UNCHANGED`` — the base resolves and ``src/`` is identical
       (``git diff --quiet`` exit 0).
     * ``SOURCE_CHANGED`` — the base resolves and ``src/`` differs
       (``git diff --quiet`` exit 1).
+    * ``SOURCE_PREDATES_RECORD`` — the base resolves, but ``record_path`` (the
+      record that declared that base) did not exist there: ``git log
+      --diff-filter=A`` shows it was added after the base, so the declared head
+      is a **pre-work marker**.  Comparing ``src/`` at it is meaningless and no
+      drift is claimed.  This is the ``base-predates-record`` distinction.
     * ``SOURCE_UNAVAILABLE`` — the base is absent/empty, or
       ``git cat-file -e <base>^{commit}`` fails, so the base cannot be
       resolved at all.
@@ -1673,9 +1720,15 @@ def src_tree_status(root: str, base_commit: str | None) -> SourceDrift:
       not a git work tree, or the comparison exited with a code other than
       0/1.
 
-    ``SOURCE_UNAVAILABLE`` and ``SOURCE_COMPARISON_FAILED`` are deliberately
-    distinct from both ``SOURCE_UNCHANGED`` and ``SOURCE_CHANGED``: neither
-    claims to know whether ``src/`` matches, because no comparison was made.
+    ``SOURCE_PREDATES_RECORD``, ``SOURCE_UNAVAILABLE`` and
+    ``SOURCE_COMPARISON_FAILED`` are deliberately distinct from both
+    ``SOURCE_UNCHANGED`` and ``SOURCE_CHANGED``: none claims to know whether
+    ``src/`` matches, because no meaningful comparison was made.
+
+    ``record_path`` is the repository-relative path of the record whose
+    ``inventory_source_head`` field is being checked; when it is ``None`` (or
+    untracked) the pre-work-marker distinction cannot be established and the
+    ordinary comparison runs, so a real defect is never hidden.
     """
     if not base_commit:
         return SourceDrift(
@@ -1697,6 +1750,23 @@ def src_tree_status(root: str, base_commit: str | None) -> SourceDrift:
         return SourceDrift(SOURCE_COMPARISON_FAILED, base_commit, None, err)
     if rc != 0:
         return SourceDrift(SOURCE_UNAVAILABLE, base_commit, rc, err.strip())
+
+    # A record that did not exist at the base it declares was written under a
+    # pre-work HEAD marker; comparing ``src/`` at that base measures the wrong
+    # identity.  Only claim this when the add commit is known.
+    first_added = None
+    if record_path:
+        first_added = _first_added(root, record_path)
+        if first_added is not None:
+            ancestor = _is_ancestor(root, first_added, base_commit)
+            if ancestor is None:
+                return SourceDrift(
+                    SOURCE_COMPARISON_FAILED, base_commit, None,
+                    "git merge-base --is-ancestor failed")
+            if not ancestor:
+                return SourceDrift(
+                    SOURCE_PREDATES_RECORD, base_commit, None, "",
+                    first_added)
 
     rc, err = _git_run(root, ["diff", "--quiet", base_commit, "--", "src"])
     if rc is None:
@@ -1856,8 +1926,16 @@ def main(argv: list[str] | None = None) -> int:
     source_head = git_head(args.root)
     inv_head = (closure.get("source_identity", {})
                 .get("inventory_source_head"))
-    drift = src_tree_status(args.root, inv_head)
+    # The record that declares ``inventory_source_head`` is the closure file.
+    # If the file did not exist at that head, the head is a pre-work marker.
+    record_relpath = None
+    rel = os.path.relpath(closure_path, root)
+    if not rel.startswith(os.pardir + os.sep) and rel != os.pardir:
+        record_relpath = rel.replace(os.sep, "/")
+    drift = src_tree_status(args.root, inv_head, record_relpath)
     if not args.allow_source_drift:
+        # SOURCE_PREDATES_RECORD is "not applicable", not drift: the record
+        # did not exist at the head it names, so the comparison is meaningless.
         if drift.verdict in (SOURCE_CHANGED, SOURCE_UNAVAILABLE,
                              SOURCE_COMPARISON_FAILED):
             gate["pass"] = False
@@ -1865,6 +1943,7 @@ def main(argv: list[str] | None = None) -> int:
     source_drift = {
         "verdict": drift.verdict,
         "base_commit": drift.base_commit,
+        "first_added": drift.first_added,
         "git_exit_code": drift.git_exit_code,
         "stderr": drift.stderr,
         "message": SOURCE_DRIFT_MESSAGE[drift.verdict],

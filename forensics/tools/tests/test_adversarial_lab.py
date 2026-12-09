@@ -87,7 +87,7 @@ class AdversarialLabControls(unittest.TestCase):
                          {"classes": 12, "detector_fired": 8,
                           "instrument_absent": 4, "findings": 0})
         self.assertEqual(document["schema"], lab.SCHEMA)
-        self.assertEqual(document["base_commit"], lab.BASE_COMMIT)
+        self.assertEqual(document["base_commit"], lab._candidate_identity()["commit"])
 
     def test_a_non_firing_detector_is_reported_not_skipped(self):
         result = lab._evaluate(lambda _subject: [], lab.positive_subject(1),

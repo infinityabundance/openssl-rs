@@ -38,23 +38,10 @@ pub const BUF_MEM_FLAG_SECURE: c_ulong = 0x01;
 /// exact boundary at which `BUF_MEM_grow` starts failing.
 const LIMIT_BEFORE_EXPANSION: usize = 0x5fff_fffc;
 
-/// The C `BUF_MEM` structure (`openssl/buffer.h`).
-///
-/// Public and caller-inspectable, so the field order, names and types are ABI.
-/// `Copy` mirrors C's struct-assignment semantics, which the memory BIO relies on
-/// when it copies the write header over the read header.
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct BufMem {
-    /// Current number of valid bytes.
-    pub length: usize,
-    /// The allocation; `NULL` before the first `grow`.
-    pub data: *mut c_char,
-    /// The allocation size.
-    pub max: usize,
-    /// `BUF_MEM_FLAG_SECURE` when the block came from the secure heap.
-    pub flags: c_ulong,
-}
+/// The C `BUF_MEM` structure, now defined in the dependency-free
+/// `crate::x509_leaf` so an artifact can name it without the `runtime::buffer`
+/// tree. The field order, names and types are ABI and are unchanged.
+pub use crate::x509_leaf::BufMem;
 
 /// An owned `BUF_MEM` data block: the object's growable storage.
 ///

@@ -93,9 +93,9 @@ use crate::runtime::err::err_sites::{self, ErrSite};
 use crate::runtime::err::{raise_site, raise_site_data, ERR_pop_to_mark, ERR_set_mark};
 // Not imported: `raise_site_dynamic` is unnecessary here; every rand_lib/randfile raise has a constant
 // reason, so the dynamic form is deliberately not imported.
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::getenv::ossl_safe_getenv;
 use crate::runtime::init::OPENSSL_INIT_BASE_ONLY;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_str::OwnedStr;
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
@@ -940,6 +940,17 @@ pub(crate) mod deterministic_test_source {
         // that a redraw consumed the same number of RNG requests as the
         // authority's draw.
         static DRAWS: Cell<u64> = const { Cell::new(0) };
+        // When set, every byte the armed stream produces is marked undefined with
+        // valgrind's client request. This is how a ctgrind case taints quantities
+        // the code draws internally (a DSA nonce and its blinding factor) that no
+        // caller-supplied argument can reach.
+        static TAINT: Cell<bool> = const { Cell::new(false) };
+        // A fixed byte sequence served cyclically, the analogue of the authority's
+        // `test/sm2_internal_test.c` `fake_rand` callback. Used to give a signing
+        // routine a caller-chosen nonce so its output can be compared byte for byte
+        // with a published vector.
+        static FIXED: Cell<Option<&'static [u8]>> = const { Cell::new(None) };
+        static FIXED_OFF: Cell<usize> = const { Cell::new(0) };
     }
 
     /// Arms the current thread with a fixed stream. The returned guard restores the
@@ -958,12 +969,70 @@ pub(crate) mod deterministic_test_source {
         let previous = STREAM.with(|s| s.replace(Some(seed | 1)));
         ArmedStream {
             previous,
+            previous_taint: TAINT.with(|t| t.get()),
+            _thread_bound: PhantomData,
+        }
+    }
+
+    /// As [`arm`], but every byte the stream produces is marked undefined, so the
+    /// quantities the caller derives from it (a nonce, a blinding factor) are
+    /// secret for valgrind's memcheck. The output bytes are still deterministic.
+    #[must_use = "bind the guard for the armed scope; dropping it immediately restores the DRBG path"]
+    pub(crate) fn arm_tainted(seed: u64) -> ArmedStream {
+        let previous = STREAM.with(|s| s.replace(Some(seed | 1)));
+        let previous_taint = TAINT.with(|t| t.replace(true));
+        ArmedStream {
+            previous,
+            previous_taint,
+            _thread_bound: PhantomData,
+        }
+    }
+
+    /// Arms the current thread with a fixed byte sequence served cyclically, the
+    /// analogue of the authority's `fake_rand` provider callback. A `BN_priv_rand_range_ex`
+    /// draw of `len` bytes that begins at offset 0 therefore becomes exactly the first
+    /// `len` bytes of `bytes`, which lets a test pin a signing nonce.
+    ///
+    /// The returned guard restores the previous fixed sequence (including its offset)
+    /// on drop, and the sequence is thread-bound by the same `PhantomData<Rc<()>>` that
+    /// makes [`ArmedStream`] neither `Send` nor `Sync`.
+    #[must_use = "bind the guard for the armed scope; dropping it immediately restores the DRBG path"]
+    pub(crate) fn arm_bytes(bytes: &'static [u8]) -> ArmedBytes {
+        let previous = FIXED.with(|f| f.replace(Some(bytes)));
+        let previous_off = FIXED_OFF.with(|o| o.replace(0));
+        ArmedBytes {
+            previous,
+            previous_off,
             _thread_bound: PhantomData,
         }
     }
 
     /// Fills `buf` from the armed stream, answering `false` when the thread is not armed.
     pub(crate) fn fill(buf: &mut [u8]) -> bool {
+        if let Some(bytes) = FIXED.with(|f| f.get()) {
+            if bytes.is_empty() {
+                return false;
+            }
+            let mut off = FIXED_OFF.with(|o| o.get());
+            for b in buf.iter_mut() {
+                *b = bytes[off];
+                off += 1;
+                if off == bytes.len() {
+                    off = 0;
+                }
+            }
+            FIXED_OFF.with(|o| o.set(off));
+            DRAWS.with(|d| d.set(d.get() + 1));
+            if TAINT.with(|t| t.get()) {
+                #[cfg(target_arch = "x86_64")]
+                // SAFETY: `buf` is the caller's live writable slice; the client
+                // request only changes its valgrind definedness.
+                unsafe {
+                    mark_undefined(buf.as_mut_ptr(), buf.len())
+                };
+            }
+            return true;
+        }
         STREAM.with(|s| match s.get() {
             None => false,
             Some(mut state) => {
@@ -975,6 +1044,14 @@ pub(crate) mod deterministic_test_source {
                 }
                 s.set(Some(state));
                 DRAWS.with(|d| d.set(d.get() + 1));
+                if TAINT.with(|t| t.get()) {
+                    #[cfg(target_arch = "x86_64")]
+                    // SAFETY: `buf` is the caller's live writable slice; the client
+                    // request only changes its valgrind definedness.
+                    unsafe {
+                        mark_undefined(buf.as_mut_ptr(), buf.len())
+                    };
+                }
                 true
             }
         })
@@ -1019,6 +1096,8 @@ pub(crate) mod deterministic_test_source {
     #[must_use = "dropping the guard restores the previous stream state"]
     pub(crate) struct ArmedStream {
         previous: Option<u64>,
+        /// The thread's taint setting when this guard was created.
+        previous_taint: bool,
         /// Keeps the guard on the thread whose thread-local `Drop` restores.
         _thread_bound: PhantomData<Rc<()>>,
     }
@@ -1026,6 +1105,47 @@ pub(crate) mod deterministic_test_source {
     impl Drop for ArmedStream {
         fn drop(&mut self) {
             STREAM.with(|s| s.set(self.previous));
+            TAINT.with(|t| t.set(self.previous_taint));
+        }
+    }
+
+    /// Guard returned by [`arm_bytes`]; restores the fixed sequence and its offset.
+    #[must_use = "dropping the guard restores the previous stream state"]
+    pub(crate) struct ArmedBytes {
+        previous: Option<&'static [u8]>,
+        previous_off: usize,
+        /// Keeps the guard on the thread whose thread-local `Drop` restores.
+        _thread_bound: PhantomData<Rc<()>>,
+    }
+
+    impl Drop for ArmedBytes {
+        fn drop(&mut self) {
+            FIXED.with(|f| f.set(self.previous));
+            FIXED_OFF.with(|o| o.set(self.previous_off));
+        }
+    }
+
+    /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request. The sequence is
+    /// `valgrind.h`'s `__SPECIAL_INSTRUCTION_PREAMBLE` followed by `xchgq rbx, rbx`;
+    /// outside valgrind it is a few harmless register rotations.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn mark_undefined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: the sequence is the documented valgrind client-request pattern;
+        // `args` lives for the duration of the asm and is only read.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
         }
     }
 

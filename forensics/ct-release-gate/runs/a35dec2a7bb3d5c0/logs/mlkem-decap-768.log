@@ -1,0 +1,39 @@
+==12810== Memcheck, a memory error detector
+==12810== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==12810== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==12810== Command: /work/court/tmp/ct-release-gate-q03sr2xg/bin/pfp31_mlkem --lib /work/artifacts/phase2/libcrypto.so.3 --mode taint --param 768
+==12810== Parent PID: 12739
+==12810== 
+==12810== Conditional jump or move depends on uninitialised value(s)
+==12810==    at 0x53BF3F9: openssl_rs::ml_kem::arith::matrix_expand (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x5151A08: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x515E896: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x533652B: EVP_PKEY_fromdata (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==12810==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==12810== 
+==12810== Conditional jump or move depends on uninitialised value(s)
+==12810==    at 0x53BF424: openssl_rs::ml_kem::arith::matrix_expand (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x5151A08: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x515E896: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x533652B: EVP_PKEY_fromdata (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==12810==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==12810== 
+==12810== Conditional jump or move depends on uninitialised value(s)
+==12810==    at 0x515FE93: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x515E8FE: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x533652B: EVP_PKEY_fromdata (in /work/artifacts/phase2/libcrypto.so.3)
+==12810==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==12810==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==12810== 
+==12810== 
+==12810== HEAP SUMMARY:
+==12810==     in use at exit: 345,709 bytes in 3,714 blocks
+==12810==   total heap usage: 11,139 allocs, 7,425 frees, 581,362 bytes allocated
+==12810== 
+==12810== For a detailed leak analysis, rerun with: --leak-check=full
+==12810== 
+==12810== Use --track-origins=yes to see where uninitialised values come from
+==12810== For lists of detected and suppressed errors, rerun with: -s
+==12810== ERROR SUMMARY: 2895 errors from 3 contexts (suppressed: 0 from 0)

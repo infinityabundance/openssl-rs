@@ -74,6 +74,7 @@ use crate::bn::mont::{
     BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set, BN_mod_exp_mont, MontCtx,
 };
 use crate::bn::primes::BN_check_prime;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::evp::digest::{
     EVP_Digest, EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free,
     EVP_MD_CTX_new, EVP_MD_fetch, EVP_MD_free, EVP_MD_get_size, EvpMd, EvpMdCtx,
@@ -83,7 +84,6 @@ use crate::runtime::err::err_sites::{
     FFC_PARAMS_GENERATE_77, FFC_PARAMS_GENERATE_82, FFC_PARAMS_GENERATE_94,
 };
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 
 use super::params::{ossl_ffc_params_enable_flags, ossl_ffc_params_set_validate_params};
 use super::params_validate::ossl_ffc_params_validate_unverifiable_g;

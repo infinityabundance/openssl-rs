@@ -124,7 +124,7 @@
         {
           "kind": "file",
           "path": "evidence/etp6/MANIFEST.json",
-          "sha256": "d41a740f57719ab613b6a7f43cc8f566ab132ff599bb46b6c4860243bb76306d",
+          "sha256": "83ee15c3b07e9ca150fa17e08dcdac052d46f74880569c46c6187e2cc475302a",
           "state": "present"
         }
       ],
@@ -152,7 +152,7 @@
         {
           "kind": "file",
           "path": "forensics/tools/etp6_package.py",
-          "sha256": "dd8ec33e9d50ba168bff0076b41c7c0361e74473b055998d473b1fdca8a68d05",
+          "sha256": "e07d12b0c0621cdeed6105347c693764893f02b4c3177c2968d2bfafd73e07e6",
           "state": "present"
         }
       ]
@@ -681,7 +681,7 @@
         {
           "kind": "file",
           "path": "evidence/etp-t9/DEPENDENCIES.json",
-          "sha256": "f48202bfba1f78e5b248d2f8b3c104c6e720ee7104a0cc0d28213aefc7d4e2d8",
+          "sha256": "80e3d2bda311f8f06a9a1c0a54723f0b8837053fb513c6fe84c39b875f9e9535",
           "state": "present"
         }
       ],

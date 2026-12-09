@@ -1,0 +1,241 @@
+{
+ "basis_counts": {
+  "dispatcher-row-binding": 0,
+  "edge-witness": 38,
+  "module-name-match": 85,
+  "unique-name-match": 0
+ },
+ "callback_basis_counts": {
+  "dispatcher-row-binding": 0,
+  "edge-witness": 37,
+  "module-name-match": 72,
+  "unique-name-match": 0
+ },
+ "classification": {
+  "PROVEN_EXCLUDED": 0,
+  "REACHABLE_BOUND": 109,
+  "UNRESOLVED": 0
+ },
+ "classification_labels": {
+  "reachable": "REACHABLE_BOUND",
+  "reachable_bases": [
+   "edge-witness",
+   "module-name-match",
+   "unique-name-match",
+   "dispatcher-row-binding"
+  ],
+  "reachable_is_proof": false
+ },
+ "closure": {
+  "family": "openssh",
+  "path": "evidence/closure-ssh-b87.json",
+  "sha256": "addcb09415cea2a4254380211f3c13bcf453fc289dbdc1b7d5e1ade1bae6d0c3"
+ },
+ "enrolment": {
+  "count": 0,
+  "path": "court/freeze-b87/callback-gate/callback-enrolment-blockers.json"
+ },
+ "excluded_without_assumption": [],
+ "excluded_without_assumption_count": 0,
+ "exit_code": 0,
+ "false_positive_check": {
+  "inventory_matched_reported_missing": 0,
+  "names": []
+ },
+ "gate": "callback-enumeration-completeness",
+ "inventory": {
+  "obligation_count": 288,
+  "path": "evidence/closure-ssh-b87.json",
+  "sha256": "addcb09415cea2a4254380211f3c13bcf453fc289dbdc1b7d5e1ade1bae6d0c3",
+  "unsafe_fn_identity_count": 263
+ },
+ "inventory_accounting": {
+  "inventory_callbacks_accounted": 109,
+  "slot_prefix_inventory_not_seen": [],
+  "slot_prefix_inventory_without_source_definition": [],
+  "unaccounted": [],
+  "unit": "distinct inventory callbacks accounted for by the source enumeration; entries are file-qualified"
+ },
+ "inventory_matched_callbacks": 109,
+ "manifest": {
+  "bytes": 104424,
+  "parts": {
+   "callbacks.json": {
+    "bytes": 96358,
+    "count": 109,
+    "path": "callback-registration-manifest/callbacks.json",
+    "sha256": "80772cc35d384d59238c6301c7ebca8c9639fad3888494262a438d6539119d03"
+   },
+   "registrations.d2i.json": {
+    "bytes": 4671,
+    "count": 3,
+    "path": "callback-registration-manifest/registrations.d2i.json",
+    "sha256": "5bdfd4708ea50e7cc9cbf5d6bfd9daa57c1f4b733964e6712efe6eb105d9f58c"
+   },
+   "registrations.ext_free.json": {
+    "bytes": 11304,
+    "count": 3,
+    "path": "callback-registration-manifest/registrations.ext_free.json",
+    "sha256": "5444866de344818ea456b5ffb19af7ca4535ed4298a6aab34d8e7f6c0b037e27"
+   },
+   "registrations.ext_new.json": {
+    "bytes": 1672,
+    "count": 1,
+    "path": "callback-registration-manifest/registrations.ext_new.json",
+    "sha256": "193904c3909abb9f566076856451c7fa24d3e9a371dfb7b8ba1d60793badc366"
+   },
+   "registrations.i2d.json": {
+    "bytes": 4435,
+    "count": 3,
+    "path": "callback-registration-manifest/registrations.i2d.json",
+    "sha256": "ecb1e40503b7733c8b55ed0c08b06bc0d19285db442d8179f7bec071eddb53ed"
+   },
+   "registrations.i2r.json": {
+    "bytes": 124266,
+    "count": 57,
+    "path": "callback-registration-manifest/registrations.i2r.json",
+    "sha256": "4a40f99f397c52b4967e4340b4a48acb8ae92c4efd11dfe0e8d13dbbeebd6309"
+   },
+   "registrations.i2s.json": {
+    "bytes": 51896,
+    "count": 23,
+    "path": "callback-registration-manifest/registrations.i2s.json",
+    "sha256": "033cb8694d8501d3754f9182664293492b444b688cdc58c06fdbe010bf6083db"
+   },
+   "registrations.i2v.json": {
+    "bytes": 38378,
+    "count": 18,
+    "path": "callback-registration-manifest/registrations.i2v.json",
+    "sha256": "70d28979a9744095b5d92f02f64e079bbd41139a918f24ed63c277d728631f38"
+   },
+   "registrations.it.part1.json": {
+    "bytes": 148424,
+    "count": 44,
+    "path": "callback-registration-manifest/registrations.it.part1.json",
+    "sha256": "78dcaba11d52a503bd4bf4730937006e9373646ff0cb04293b06228cfb6ee705"
+   },
+   "registrations.it.part2.json": {
+    "bytes": 75098,
+    "count": 21,
+    "path": "callback-registration-manifest/registrations.it.part2.json",
+    "sha256": "bc17c9eac84af14736a15828523732a832dc438d1a72b035365d5c3a624580e5"
+   },
+   "registrations.r2i.json": {
+    "bytes": 12665,
+    "count": 8,
+    "path": "callback-registration-manifest/registrations.r2i.json",
+    "sha256": "590e2bb8484685c7c18730f262e57a5c58bc3070bf304bf586b1f0eed25a37c4"
+   },
+   "registrations.s2i.json": {
+    "bytes": 39577,
+    "count": 19,
+    "path": "callback-registration-manifest/registrations.s2i.json",
+    "sha256": "80fc313321cf94bf08ca4008b96b19fd9259735cb9e1f4b488d02c1451f4a732"
+   },
+   "registrations.v2i.json": {
+    "bytes": 68198,
+    "count": 33,
+    "path": "callback-registration-manifest/registrations.v2i.json",
+    "sha256": "34748b49e9f32ed20b203ee4d6f385e6d96fbfb51d8025519d4bcd6193c70814"
+   }
+  },
+  "path": "court/freeze-b87/callback-gate/callback-registration-manifest.json",
+  "sha256": "f67cde74cacb067771ba5c7a129b8cf2f5a958a387dcb1ca8611fde3b26e268e",
+  "split": true
+ },
+ "missing": [],
+ "missing_count": 0,
+ "missing_count_unit": "entries are per file-qualified callback definition; distinct_names counts callback names",
+ "missing_distinct_name_count": 0,
+ "missing_entry_count": 0,
+ "non_claims": [
+  "The gate proves inventory-vs-source agreement for the registrations this parser can see; it does not prove that every registration in the source was parsed (macro-generated rows and build-script-generated source are outside the parser).",
+  "REACHABLE_BOUND is a bound, not a proof. edge-witness records a concrete source call-graph edge from a caller that is itself reachable-bound; module-name-match and unique-name-match rest only on the closure's converged MAY-bound reachable_functions set (unresolved-site-bound/v1, whose own contract says monotonicity is not completeness); dispatcher-row-binding records a STANDARD_EXTS row plus a reachable dispatcher and states that no callback symbol was found in the reachable set.",
+  "PROVEN_EXCLUDED carries the written closed-world assumption CE-1; it is a scoped reachability claim about the pinned consumer family, not a property of the callback in general.",
+  "The gate does not adjudicate whether an inventoried callback is safe, and it does not change any obligation status."
+ ],
+ "overrides": {
+  "present": false,
+  "sha256": null,
+  "test_only": false
+ },
+ "pass": true,
+ "reconciliation": {
+  "ext_free_callbacks_absent_from_queue": 0,
+  "gate_missing_distinct_definitions": 0,
+  "gate_missing_distinct_names": 0,
+  "gate_missing_entries": 0,
+  "note": "name-prefix matching is not the enumeration; these counts reconcile the six-prefix definition census with the slot-driven manifest and explain why the gate's missing set differs from a raw prefix grep",
+  "prefix_definitions_absent_and_definition_only": 0,
+  "prefix_definitions_absent_and_registered": 0,
+  "prefix_definitions_absent_from_queue": 0,
+  "prefix_definitions_distinct": 88,
+  "prefix_definitions_in_queue_inventory": 89,
+  "prefix_definitions_not_registered_in_any_slot": 36,
+  "prefix_definitions_registered_in_a_slot": 53,
+  "prefix_definitions_total": 89,
+  "registered_callbacks_with_non_prefix_names": 20
+ },
+ "registration_classification": {
+  "PROVEN_EXCLUDED": 0,
+  "REACHABLE_BOUND": 123,
+  "UNRESOLVED": 0
+ },
+ "schema": "openssl-rs/campaign/safe-c33/callback-gate-report/v1",
+ "source_identity": {
+  "instrument": {
+   "path": "forensics/tools/callback_enumeration_gate.py",
+   "sha256": "36ba225698054afaa1c5c2797ffda276cb0aae6287c863653bc688708b7f0c1b"
+  },
+  "inventory_source_head": "71d7ee7305582717fd692c177fc9f6d36d74fadb",
+  "repository_head": "71d7ee7305582717fd692c177fc9f6d36d74fadb",
+  "source_drift": {
+   "base_commit": "71d7ee7305582717fd692c177fc9f6d36d74fadb",
+   "enforced": true,
+   "git_exit_code": 0,
+   "message": "source tree matches inventory source head",
+   "stderr": "",
+   "verdict": "SOURCE_UNCHANGED"
+  },
+  "source_mode": "worktree"
+ },
+ "summary": {
+  "aux_registrations_by_slot": {
+   "d2i": 3,
+   "i2d": 3
+  },
+  "aux_registrations_recorded_not_gated": 6,
+  "definition_only_by_slot": {
+   "i2r": 15,
+   "i2s": 6,
+   "i2v": 4,
+   "s2i": 4,
+   "v2i": 7
+  },
+  "definition_only_callbacks_gated": 36,
+  "distinct_aux_callbacks": 5,
+  "distinct_definition_only_callbacks": 36,
+  "distinct_gated_callbacks": 109,
+  "distinct_slot_registered_callbacks": 73,
+  "gate_scope_note": "gated = six extension slots + ext_free, source-defined `unsafe fn`, production only; safe extern item functions and imported/macro targets are recorded but are not census-eligible",
+  "imported_or_macro_callbacks_not_gated": 19,
+  "registrations_total": 233,
+  "rows_parsed": 76,
+  "safe_extern_callbacks_not_gated": 60,
+  "slot_prefix_definitions": 89,
+  "slot_registrations_by_slot": {
+   "ext_free": 3,
+   "i2r": 33,
+   "i2s": 8,
+   "i2v": 13,
+   "r2i": 2,
+   "s2i": 5,
+   "v2i": 23
+  },
+  "slot_registrations_gated": 87,
+  "standard_exts_entries": 73,
+  "test_only_registrations_excluded": 16
+ },
+ "unresolved": [],
+ "unresolved_count": 0
+}

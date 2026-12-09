@@ -140,10 +140,15 @@ def registry_counts() -> dict:
     this file's verdicts: the runner deletes and rewrites it, and it currently records every row
     as `pass` while the re-derivation fails six. Reading it here keeps that discrepancy visible in
     the generated seal instead of letting one record silently stand for the other.
+
+    The file is absent while the runner is deriving the registry -- `run_courts.py` deletes it
+    before invoking `phase25_courts.py`, and this seal court runs inside that invocation -- so an
+    absent registry is a normal state, not a failure to construct the seal. `_load` raises
+    `NotDriven` rather than an `OSError` in that case, so it must be tolerated here too.
     """
     try:
         body = _body(_load(REGISTRY))
-    except (OSError, ValueError, KeyError):
+    except (NotDriven, OSError, ValueError, KeyError):
         return {}
     rows = body.get("courts") or []
     passed = [r for r in rows if str(r.get("verdict")) == "pass"]

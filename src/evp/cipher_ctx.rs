@@ -67,6 +67,7 @@ use crate::asn1::evp_asn1::{
 };
 use crate::asn1::layout::*;
 use crate::asn1::owned::OwnedBlock;
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::evp::cipher::{
     evp_do_ciph_ctx_getparams, evp_do_ciph_ctx_setparams, EVP_CIPHER_free,
     EVP_CIPHER_get0_provider, EVP_CIPHER_get_block_size, EVP_CIPHER_get_flags,
@@ -83,7 +84,6 @@ use crate::provider::{ossl_provider_ctx, ossl_provider_libctx};
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::obj::OBJ_nid2sn;
@@ -239,72 +239,8 @@ const LINE_FREE_AID: c_int = 1517;
 /// a second one.
 pub use crate::asn1::x_algor::X509Algor;
 
-/// `struct evp_cipher_ctx_st` — `EVP_CIPHER_CTX`, from `crypto/evp/evp_local.h`.
-///
-/// The authority's field order, and the two runs of it are commented as the authority comments
-/// them: everything above `numpipes` is the state the legacy half maintains, and `algctx` /
-/// `fetched_cipher` are the provider-side pair. `engine` is always NULL in this crate — see the
-/// module documentation — and is kept so the layout is the authority's.
-///
-/// **`pub` for the reason every internal type in an exported signature is**: `EVP_CIPHER_CTX_new`,
-/// `EVP_CIPHER_CTX_dup` and the rest are exported, Rust requires an exported parameter's type to
-/// be at least as visible, and the authority keeps this struct in a non-installed header. Every
-/// field is `pub(crate)`.
-#[repr(C)]
-pub struct EvpCipherCtx {
-    /// `const EVP_CIPHER *cipher` — borrowed; the reference is held by `fetched_cipher`.
-    pub(crate) cipher: *const EvpCipher,
-    /// `ENGINE *engine` — **always NULL** here; ENGINE is Phase 13's.
-    pub(crate) engine: *mut c_void,
-    /// `int encrypt` — 1 while encrypting, 0 while decrypting.
-    pub(crate) encrypt: c_int,
-    /// `int buf_len` — how many bytes of a partial block are held in `buf`.
-    pub(crate) buf_len: c_int,
-    /// `unsigned char oiv[EVP_MAX_IV_LENGTH]` — the IV as it was given.
-    pub(crate) oiv: [c_uchar; EVP_MAX_IV_LENGTH],
-    /// `unsigned char iv[EVP_MAX_IV_LENGTH]` — the running IV.
-    pub(crate) iv: [c_uchar; EVP_MAX_IV_LENGTH],
-    /// `unsigned char buf[EVP_MAX_BLOCK_LENGTH]` — the partial block.
-    pub(crate) buf: [c_uchar; EVP_MAX_BLOCK_LENGTH],
-    /// `int num` — the counter CFB, OFB and CTR keep; not a byte count.
-    pub(crate) num: c_int,
-    /// `void *app_data` — untouched by this crate.
-    pub(crate) app_data: *mut c_void,
-    /// `int key_len` — cached, and **-1 means "ask the provider"**.
-    pub(crate) key_len: c_int,
-    /// `int iv_len` — cached, and -1 means "ask the provider".
-    pub(crate) iv_len: c_int,
-    /// `unsigned long flags` — `EVP_CIPH_*`, and on a context the caller may set.
-    pub(crate) flags: c_ulong,
-    /// `void *cipher_data` — the legacy implementation's own block.
-    ///
-    /// **Retained raw boundary.** The block is a `#[repr(C)]` member whose stable address the ABI
-    /// hands out (`EVP_CIPHER_CTX_get_cipher_data`), whose size is the *dynamic* `cipher->ctx_size`
-    /// rather than `size_of::<Self>()`, and whose release the authority performs inline in
-    /// `EVP_CIPHER_CTX_reset` and in the two legacy init sites at their own `__LINE__`s. It cannot
-    /// become an owned Rust block without changing the layout the ABI publishes or the release
-    /// coordinate a caller's `CRYPTO_set_mem_functions` hook observes, so it stays a raw pointer
-    /// released by the authority's own `CRYPTO_free`/`CRYPTO_clear_free` at those sites.
-    ///
-    /// The allocation provenance and extent come from one of two places: this file's own
-    /// `CRYPTO_zalloc` in `evp_cipher_init_legacy_internal` (where the size is exactly
-    /// `cipher->ctx_size`), or the caller of `EVP_CIPHER_CTX_set_cipher_data` (whose contract
-    /// requires a seam-allocated block of at least that size). Both release sites rely on that
-    /// contract; see the setter's `# Safety` section.
-    pub(crate) cipher_data: *mut c_void,
-    /// `int final_used`.
-    pub(crate) final_used: c_int,
-    /// `int block_mask` — `block_size - 1`, set at init.
-    pub(crate) block_mask: c_int,
-    /// `unsigned char final[EVP_MAX_BLOCK_LENGTH]`.
-    pub(crate) final_: [c_uchar; EVP_MAX_BLOCK_LENGTH],
-    /// `size_t numpipes` — 0 unless this context was armed for a pipeline.
-    pub(crate) numpipes: usize,
-    /// `void *algctx` — the provider's own context, from `newctx`.
-    pub(crate) algctx: *mut c_void,
-    /// `EVP_CIPHER *fetched_cipher` — **owned**; `cipher` borrows it.
-    pub(crate) fetched_cipher: *mut EvpCipher,
-}
+/// `struct evp_cipher_ctx_st` — see [`crate::evp_leaf::EvpCipherCtx`].
+pub use crate::evp_leaf::EvpCipherCtx;
 
 /// The context's destructor is the authority's `EVP_CIPHER_CTX_free` body: `EVP_CIPHER_CTX_reset`
 /// (the same reset a caller may call itself), which releases the provider's `algctx`, drops the
@@ -379,7 +315,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_reset(ctx: *mut EvpCipherCtx) -> c_int {
         ptr::null_mut()
     } else {
         // SAFETY: `cipher` is NULL or the live method this context holds.
-        unsafe { (*cipher).prov }
+        unsafe { (*cipher).provider() }
     };
 
     if cipher.is_null() || prov.is_null() {
@@ -400,7 +336,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_reset(ctx: *mut EvpCipherCtx) -> c_int {
                 // SAFETY: `cipher_data` is this context's own seam-allocated block of at least
                 // `ctx_size` bytes: either the exact block this file allocated at the legacy init,
                 // or the block `EVP_CIPHER_CTX_set_cipher_data`'s contract admitted.
-                unsafe { crate::runtime::mem::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
+                unsafe { crate::crypto_abi::OPENSSL_cleanse(cipher_data, ctx_size as usize) };
             }
         }
         // SAFETY: `ctx` is live.
@@ -788,7 +724,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_get_key_length(ctx: *const EvpCipherCtx)
         return 0;
     }
     // SAFETY: `ctx` and `cipher` are live.
-    let (key_len, prov, algctx) = unsafe { ((*ctx).key_len, (*cipher).prov, (*ctx).algctx) };
+    let (key_len, prov, algctx) = unsafe { ((*ctx).key_len, (*cipher).provider(), (*ctx).algctx) };
     if key_len <= 0 && !prov.is_null() {
         let mut len: usize = 0;
         let mut params: [OsslParam; 2] = [OSSL_PARAM_construct_end(); 2];
@@ -1089,7 +1025,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_copy(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    let prov = unsafe { (*cipher).prov };
+    let prov = unsafe { (*cipher).provider() };
     if !prov.is_null() {
         // SAFETY: `cipher` is live.
         let dupctx = unsafe { (*cipher).dupctx };
@@ -1434,7 +1370,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_set_key_length(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    let prov = unsafe { (*cipher).prov };
+    let prov = unsafe { (*cipher).provider() };
     if !prov.is_null() {
         let mut len: usize = 0;
         let mut params: [OsslParam; 2] = [OSSL_PARAM_construct_end(); 2];
@@ -1517,7 +1453,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_set_padding(ctx: *mut EvpCipherCtx, pad:
     let cipher = unsafe { (*ctx).cipher };
     if !cipher.is_null() {
         // SAFETY: `cipher` is live.
-        if unsafe { (*cipher).prov }.is_null() {
+        if unsafe { (*cipher).provider() }.is_null() {
             return 1;
         }
     }
@@ -1603,7 +1539,7 @@ pub unsafe extern "C" fn EVP_CIPHER_CTX_ctrl(
     }
 
     // SAFETY: `cipher` is live.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // The legacy arm.
         // SAFETY: `cipher` is live.
         let ctrl = unsafe { (*cipher).ctrl };
@@ -2015,7 +1951,7 @@ unsafe fn evp_cipher_init_internal(
     }
 
     // SAFETY: `cipher` is live.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // A legacy method is replaced by its provider counterpart, looked up by short name. The
         // fetch is against the **default** context, which is the authority's own argument.
         // SAFETY: `cipher` is live.
@@ -2040,7 +1976,7 @@ unsafe fn evp_cipher_init_internal(
     }
 
     // SAFETY: `cipher` is live.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_322) };
         return 0;
@@ -2075,7 +2011,7 @@ unsafe fn evp_cipher_init_internal(
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).algctx }.is_null() {
         // SAFETY: `cipher` is live.
-        let prov = unsafe { (*cipher).prov };
+        let prov = unsafe { (*cipher).provider() };
         // SAFETY: `prov` is the live provider that published this method.
         let provctx = unsafe { crate::provider::ossl_provider_ctx(prov) };
         // SAFETY: `cipher` is live.
@@ -2538,7 +2474,7 @@ unsafe fn evp_cipher_init_skey_internal(
     }
 
     // SAFETY: `cipher` is live, either as the argument or as the context's own.
-    if unsafe { (*cipher).prov }.is_null() {
+    if unsafe { (*cipher).provider() }.is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_539) };
         return 0;
@@ -2564,7 +2500,7 @@ unsafe fn evp_cipher_init_skey_internal(
     // SAFETY: `ctx` is live.
     if unsafe { (*ctx).algctx }.is_null() {
         // SAFETY: `cipher` is live, so its provider is readable.
-        let prov = unsafe { (*cipher).prov };
+        let prov = unsafe { (*cipher).provider() };
         // SAFETY: `prov` is live, so its context is readable.
         let provctx = unsafe { ossl_provider_ctx(prov) };
         // SAFETY: `cipher` is live, so its constructor is readable.
@@ -2594,7 +2530,7 @@ unsafe fn evp_cipher_init_skey_internal(
             // SAFETY: `skey_mgmt` is the method this key holds a reference to.
             let skey_prov = unsafe { (*skey_mgmt).prov };
             // SAFETY: `cipher` is live.
-            if skey_prov != unsafe { (*cipher).prov } {
+            if skey_prov != unsafe { (*cipher).provider() } {
                 // SAFETY: a compile-time-constant site.
                 unsafe { raise_site(&err_sites::EVP_ENC_563) };
                 return 0;
@@ -3179,7 +3115,7 @@ pub(crate) unsafe fn evp_cipher_param_to_asn1_ex(
             }
         }
     // SAFETY: `cipher` is NULL or the live method this context holds.
-    } else if !(unsafe { (*cipher).prov }).is_null() {
+    } else if !(unsafe { (*cipher).provider() }).is_null() {
         let mut alg = X509Algor {
             algorithm: ptr::null_mut(),
             parameter: type_,
@@ -3242,7 +3178,7 @@ pub(crate) unsafe fn evp_cipher_asn1_to_param_ex(
             }
         }
     // SAFETY: `cipher` is NULL or the live method this context holds.
-    } else if !(unsafe { (*cipher).prov }).is_null() {
+    } else if !(unsafe { (*cipher).provider() }).is_null() {
         let alg = X509Algor {
             algorithm: ptr::null_mut(),
             parameter: type_,
@@ -3810,7 +3746,7 @@ pub unsafe extern "C" fn EVP_EncryptUpdate(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: `ctx` is live and the rest is the caller's.
         return unsafe { evp_EncryptDecryptUpdate(ctx, out, outl, in_, inl) };
     }
@@ -3913,7 +3849,7 @@ pub unsafe extern "C" fn EVP_EncryptFinal_ex(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // The legacy arm, below.
     } else {
         // SAFETY: `ctx` is live.
@@ -4088,7 +4024,7 @@ pub unsafe extern "C" fn EVP_DecryptUpdate(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // The legacy arm, below.
     } else {
         // SAFETY: `ctx` is live.
@@ -4316,7 +4252,7 @@ pub unsafe extern "C" fn EVP_DecryptFinal_ex(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if !(unsafe { (*cipher).prov }).is_null() {
+    if !(unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: `ctx` is live.
         let blocksize = unsafe { EVP_CIPHER_CTX_get_block_size(ctx) };
         // SAFETY: `cipher` is live.
@@ -4463,7 +4399,7 @@ pub unsafe extern "C" fn EVP_Cipher(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if !(unsafe { (*cipher).prov }).is_null() {
+    if !(unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: `ctx` is live.
         let blocksize = unsafe { EVP_CIPHER_CTX_get_block_size(ctx) } as usize;
         if blocksize == 0 {
@@ -4613,7 +4549,7 @@ pub unsafe extern "C" fn EVP_CipherPipelineUpdate(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_743) };
         return 0;
@@ -4664,7 +4600,7 @@ pub unsafe extern "C" fn EVP_CipherPipelineFinal(
         return 0;
     }
     // SAFETY: `cipher` is live.
-    if (unsafe { (*cipher).prov }).is_null() {
+    if (unsafe { (*cipher).provider() }).is_null() {
         // SAFETY: a compile-time-constant site.
         unsafe { raise_site(&err_sites::EVP_ENC_793) };
         return 0;
@@ -4843,7 +4779,7 @@ mod tests {
         // to be non-NULL so the provider arm would be selected without the guard.
         let mut cipher: EvpCipher = unsafe { core::mem::zeroed() };
         cipher.block_size = 16;
-        cipher.prov = core::ptr::dangling_mut::<crate::provider::OsslProvider>();
+        cipher.set_provider(core::ptr::dangling_mut::<crate::provider::OsslProvider>());
         cipher.dupctx = Some(refusing_dupctx);
         // SAFETY: `ctx` is this test's live context; the dummy is a live local and is never
         // dereferenced on the guarded path.
@@ -4904,7 +4840,7 @@ mod tests {
         // SAFETY: the all-zero block is a valid `EvpCipher`; the `CtxDestroy` comment in
         // `evp/cipher.rs` records why.
         let mut cipher: EvpCipher = unsafe { core::mem::zeroed() };
-        cipher.prov = core::ptr::dangling_mut::<crate::provider::OsslProvider>();
+        cipher.set_provider(core::ptr::dangling_mut::<crate::provider::OsslProvider>());
         cipher.set_ctx_params = Some(fake_set_ctx_params);
         cipher.get_ctx_params = Some(fake_get_ctx_params);
         cipher

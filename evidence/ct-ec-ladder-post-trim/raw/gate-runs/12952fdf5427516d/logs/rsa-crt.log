@@ -1,0 +1,40 @@
+==20115== Memcheck, a memory error detector
+==20115== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==20115== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==20115== Command: /work/court/tmp/pfp11/gate-work-trim/bin/ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der
+==20115== Parent PID: 20071
+==20115== 
+==20115== Conditional jump or move depends on uninitialised value(s)
+==20115==    at 0x49F0968: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x49F36B7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==20115==    by 0x109E76: main (ct_rsa.c:289)
+==20115== 
+==20115== Conditional jump or move depends on uninitialised value(s)
+==20115==    at 0x4CF56C9: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x49F37E9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==20115==    by 0x109E76: main (ct_rsa.c:289)
+==20115== 
+==20115== Conditional jump or move depends on uninitialised value(s)
+==20115==    at 0x4CF56F6: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x49F37E9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==20115==    by 0x109E76: main (ct_rsa.c:289)
+==20115== 
+==20115== Conditional jump or move depends on uninitialised value(s)
+==20115==    at 0x4CF5714: BN_bn2binpad (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x49F37E9: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/pfp11/distribution/libcrypto.so.3)
+==20115==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==20115==    by 0x109E76: main (ct_rsa.c:289)
+==20115== 
+==20115== 
+==20115== HEAP SUMMARY:
+==20115==     in use at exit: 4,861 bytes in 71 blocks
+==20115==   total heap usage: 224 allocs, 153 frees, 42,602 bytes allocated
+==20115== 
+==20115== For a detailed leak analysis, rerun with: --leak-check=full
+==20115== 
+==20115== Use --track-origins=yes to see where uninitialised values come from
+==20115== For lists of detected and suppressed errors, rerun with: -s
+==20115== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

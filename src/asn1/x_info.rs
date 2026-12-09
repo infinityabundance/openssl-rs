@@ -26,9 +26,9 @@
 use core::ffi::{c_char, c_int, c_void};
 
 use crate::asn1::x_pkey::{X509Pkey, X509_PKEY_free};
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::pem_bridge::EvpCipherInfo;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::mem::CRYPTO_free;
 use crate::x509::x_crl::{X509Crl, X509_CRL_free};
 use crate::x509::x_x509::{X509_free, X509};
 

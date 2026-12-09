@@ -1,0 +1,35 @@
+== mode: install ==
+libssl   base = 0x7f5d42800000 (/work/artifacts/phase2/install/lib/libssl.so.3)
+libcrypto base = 0x7f5d43200000 (/work/artifacts/phase2/install/lib/libcrypto.so.3)
+local CRYPTO_malloc resolves to /work/artifacts/phase2/install/lib/libssl.so.3 at base 0x7f5d42800000 (offset 0x370eb0)
+-- (a) entry-point pointer comparison --
+dlsym(libcrypto,"CRYPTO_malloc") = 0x7f5d435b7ec0
+dlsym(libssl,   "CRYPTO_malloc") = 0x7f5d435b7ec0
+libssl LOCAL    CRYPTO_malloc    = 0x7f5d42b70eb0  (crypto==0x7f5d435b7ec0 local==0x7f5d435b7ec0)
+dlsym(libcrypto,"CRYPTO_free")   = 0x7f5d435b7de0
+dlsym(libssl,   "CRYPTO_free")   = 0x7f5d435b7de0
+libssl LOCAL    CRYPTO_free      = 0x7f5d42b70dd0
+dlsym(libcrypto,"OPENSSL_cleanse")= 0x7f5d435bcf00
+dlsym(libssl,   "OPENSSL_cleanse")= 0x7f5d435bcf00
+libssl LOCAL    OPENSSL_cleanse  = 0x7f5d42b75ef0
+-- CRYPTO_get_mem_functions --
+libcrypto reports malloc=0x7f5d435b7ec0 realloc=0x7f5d435b8090 free=0x7f5d435b7de0
+libssl   reports malloc=0x7f5d42b70eb0 realloc=0x7f5d42b71080 free=0x7f5d42b70dd0
+get_mem malloc equal=0  free equal=0
+-- hook slots (MALLOC_FN/REALLOC_FN/FREE_FN) before any install --
+libcrypto MALLOC_FN=(nil) REALLOC_FN=(nil) FREE_FN=(nil)
+libssl   MALLOC_FN=(nil) REALLOC_FN=(nil) FREE_FN=(nil)
+hook FREE_FN equal=1 (both null => both use libc default free)
+-- instalment via libcrypto CRYPTO_set_mem_functions: rc=1 --
+after install: libcrypto MALLOC_FN=0x5637f8a31209 FREE_FN=0x5637f8a3128d
+after install: libssl   MALLOC_FN=(nil) FREE_FN=(nil)
+storage equality MALLOC_FN=0 FREE_FN=0 (split if 0)
+libcrypto FREE_FN == w_free: 1; libssl FREE_FN == w_free: 0
+libssl LOCAL CRYPTO_malloc(64) = 0x56382f1cd7c0; wrapper malloc fired=1
+libssl LOCAL CRYPTO_free     -> wrapper free fired=1
+libcrypto CRYPTO_malloc(64) = 0x56382f1cd7c0; wrapper malloc fired=1
+cross free via libssl LOCAL -> wrapper free fired=1 (1 => routed to the same table)
+-- (b) is allocator().is_shared() true? (queue-witness inference) --
+raise via libssl LOCAL ERR_new, read via libcrypto ERR_peek_error = 0x400010e1 (expect 0x400010e1)
+cross-visible => libssl err_state_ptr took the shared branch => is_shared() true: 1
+== end mode install ==

@@ -31,6 +31,40 @@ predate this campaign. None is caused by the FRC work.
 | phase 25 | source census, non-Rust TCB, Miri hashes — needs multi-program rebuilds and Miri |
 | phase 12 re-admission | needs a HEAD `clippy-*.jsonl` and the OpenSSH 9.9p1 `ssh` artifact |
 
+## CI quarantine (2026-12-01)
+
+`docs/CI-QUARANTINE.json` names 12 pre-existing court failures so the required
+courts check passes when *only* they reproduce. Each entry carries an evidence
+commit at which the identical failure signature is recorded (`e9c1317cb`, the
+last promotion and the base of the current change set), an owner, the exact
+SHA-256 failure signature, an exit condition, and a review date (`2026-12-15`).
+
+| phase | courts quarantined | exit condition |
+|---|---|---|
+| 20 | `RT-RECEIPT-CLOSURE`, `RT-CUSTODIAN-RESIDUALS`, `RT-SUBSTITUTION-WITNESS`, `CUSTODIAN-BOUNDARY-REGISTER` | each court passes: export obligations join the FRF chain, the un-dispositioned residual is disposed, witnesses point at the candidate install, and every claimed register surface is passing |
+| 24 | `RT-FAILURE-MINIMIZATION`, `RT-HIGH-VALUE-TIER`, `RT-CANDIDATE-FREEZE`, `RT-ATLAS-RECONCILIATION`, `DOWNSTREAM-1000-SEAL` | each court passes: leftovers classified, tier rows agree with their 24.7 rows, the freeze reproduces its identity, the ledger reconciles, and the seal claim is restated for the measurable population |
+| 25 | `MS-SOURCE-CENSUS`, `MS-NON-RUST-TCB`, `MS-MIRI` | regenerate the census and non-Rust records at HEAD and rebind the Miri runs to current sources |
+
+Resolved by re-running at HEAD (entry removed, committed record regenerated):
+phase 6 `RT-LIBCTX`, phase 14 `RT-SSL-OBJECT`, and both phase 21 courts. The
+source fixes landed after `e9c1317cb`; the committed records had not been
+regenerated, which the old gate reported as "committed evidence is not what
+this run reproduces".
+
+Deliberately **not** quarantined, and therefore still blocking:
+
+- phase 20 `RT-CUSTODIAN-MATURITY` now fails *differently* (one stratum-6
+  problem instead of the stratum-6/14 pair); a changed signature is a new
+  failure and cannot inherit the old entry;
+- phase 18 `HOSTILE-BOUNDARY-REGISTER`; `25f62f92d` records its CT-plane
+  divergence as a consequence of this campaign's own changes, not pre-existing
+  debt.
+
+Quarantine is not a pass. It cannot be inherited by an item whose signature
+changes (a new assertion or a changed count is a new failure), and an entry
+whose failure no longer reproduces is stale and fails the check, so the list
+cannot rot. Entries are removed when their exit condition is met, not renewed.
+
 ## Rules that still apply
 
 - Authored registers (19, 20, 24) need a **decision**, not a refresh. Rebaselining

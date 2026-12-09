@@ -22,7 +22,7 @@ use core::ffi::{c_char, c_int, c_long, c_void};
 use crate::asn1::items::ASN1_ENUMERATED_it;
 use crate::asn1::layout::{Asn1String, BitStringBitname};
 use crate::asn1::prim::ASN1_ENUMERATED_get;
-use crate::runtime::mem::CRYPTO_strdup;
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::runtime::obj::NID_crl_reason;
 use crate::x509::v3_lib::X509V3ExtMethod;
 use crate::x509::v3_utl::i2s_ASN1_ENUMERATED;

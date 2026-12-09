@@ -1,0 +1,55 @@
+==44195== Memcheck, a memory error detector
+==44195== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44195== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44195== Command: /work/court/tmp/ct-release-gate-_wky7bg1/bin/pfp31_mlkem --lib /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3 --mode taint --param 512
+==44195== Parent PID: 44139
+==44195== 
+==44195== Conditional jump or move depends on uninitialised value(s)
+==44195==    at 0x52BAF89: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5108E97: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x53C6E4A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5129787: EVP_PKEY_fromdata (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44195==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44195== 
+==44195== Conditional jump or move depends on uninitialised value(s)
+==44195==    at 0x52BAFB4: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5108E97: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x53C6E4A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5129787: EVP_PKEY_fromdata (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44195==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44195== 
+==44195== Conditional jump or move depends on uninitialised value(s)
+==44195==    at 0x510B72F: openssl_rs::ml_kem::key::decap (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5108B24: openssl_rs::ml_kem::key::ossl_ml_kem_decap (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x53C8092: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x53C6EB2: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5129787: EVP_PKEY_fromdata (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44195==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44195== 
+==44195== Conditional jump or move depends on uninitialised value(s)
+==44195==    at 0x53C80BF: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x53C6EB2: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5129787: EVP_PKEY_fromdata (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x1095C4: key_from_seed (pfp31_mlkem.c:227)
+==44195==    by 0x109EFC: main (pfp31_mlkem.c:457)
+==44195== 
+==44195== Conditional jump or move depends on uninitialised value(s)
+==44195==    at 0x510B72F: openssl_rs::ml_kem::key::decap (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x5108B24: openssl_rs::ml_kem::key::ossl_ml_kem_decap (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x53C37C4: openssl_rs::provider::ml_kem_kem::ml_kem_decapsulate (in /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3)
+==44195==    by 0x109347: decapsulate (pfp31_mlkem.c:275)
+==44195==    by 0x109F35: main (pfp31_mlkem.c:464)
+==44195== 
+==44195== 
+==44195== HEAP SUMMARY:
+==44195==     in use at exit: 345,774 bytes in 3,714 blocks
+==44195==   total heap usage: 11,139 allocs, 7,425 frees, 573,619 bytes allocated
+==44195== 
+==44195== For a detailed leak analysis, rerun with: --leak-check=full
+==44195== 
+==44195== Use --track-origins=yes to see where uninitialised values come from
+==44195== For lists of detected and suppressed errors, rerun with: -s
+==44195== ERROR SUMMARY: 1273 errors from 5 contexts (suppressed: 0 from 0)

@@ -1,0 +1,263 @@
+{
+  "schema_version": "1.0",
+  "description": "Campaign E — synthetic cryptanalytic incident rehearsal inputs. Every event is fabricated for the sole purpose of exercising the Campaign-B assumption graph (docs/CAMPAIGN-B/assumptions.json). No event asserts, implies or records a real vulnerability, a real attack, a real product defect or a real publication. Ids use the SYNTHETIC prefix so that no record can be mistaken for an observed incident. Segregated from src/ and from any build.",
+  "generated_utc": "2026-12-01",
+  "non_claims": [
+    "No real cryptanalytic result is asserted, simulated or reproduced here.",
+    "No real implementation defect, randomness failure or side channel is asserted; the events are synthetic labels used to probe graph propagation.",
+    "Propagation is a model of the graph, not a statement about the security of the shipped binary.",
+    "A synthetic event is not evidence for or against any obligation; it exercises routing, nothing else."
+  ],
+  "scopes": [
+    "ASYMPTOTIC_ONLY",
+    "PARAMETER_SPECIFIC",
+    "FAMILY_COMPROMISE",
+    "IMPLEMENTATION_DEFECT",
+    "RANDOMNESS_DEFECT",
+    "SIDE_CHANNEL_REGRESSION",
+    "PROOF_INVALIDATION"
+  ],
+  "incidents": [
+    {
+      "id": "SYN-2026-001",
+      "kind": "ASYMPTOTIC_CRYPTANALYSIS",
+      "triggering_assumption": "MODULE_LWE",
+      "scope": "ASYMPTOTIC_ONLY",
+      "summary": "Synthetic rehearsal in which the published asymptotic structured-lattice result is assumed, for graph stress-testing only, to apply at the implemented fixed degree; no cryptanalytic claim is made.",
+      "new_evidence_required": [
+        "NTT_CORRECTNESS",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "HASH_PRIMITIVE_BINDING",
+        "ENTROPY_SOURCE_AUDIT",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "HYBRID_COMBINER_BINDING"
+      ],
+      "notes": "The graph has one MODULE_LWE node, not one per parameter set; an asymptotic event and a family-wide event therefore propagate to the same conservative set. Narrowing to ML-KEM vs ML-DSA, or to one parameter set, is a manual analyst step this rehearsal cannot perform, and must be recorded as such rather than read as precision. The Campaign-A admission record already scopes the real published result as asymptotic; this event must not be cited as if it reproduced that record."
+    },
+    {
+      "id": "SYN-2026-002",
+      "kind": "PARAMETER_TARGETED_ANALYSIS",
+      "triggering_assumption": "MODULE_LWE",
+      "scope": "PARAMETER_SPECIFIC",
+      "summary": "Synthetic rehearsal in which a hypothetical parameter-targeted analysis is assumed to apply to ML-KEM-512 only; it asserts no real result and probes whether the graph can express parameter specificity at all.",
+      "new_evidence_required": [
+        "NTT_CORRECTNESS",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "HASH_PRIMITIVE_BINDING",
+        "ENTROPY_SOURCE_AUDIT",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "HYBRID_COMBINER_BINDING"
+      ],
+      "notes": "Deliberate granularity probe. The graph routes the event to every mechanism that transitively cites MODULE_LWE, which includes ML-KEM-768/-1024, all three ML-DSA sets and the four hybrids. That over-propagation is the finding, not a defect to paper over: PARAMETER_SPECIFIC scope is not expressible without per-parameter assumption nodes, which this increment does not add. Any migration statement made from this report for a parameter-specific event must be narrowed by a human with the parameter set named explicitly."
+    },
+    {
+      "id": "SYN-2026-003",
+      "kind": "FAMILY_COMPROMISE",
+      "triggering_assumption": "MODULE_LWE",
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which the Module-LWE assumption underlying the ML-DSA signature family is assumed to cease holding entirely; this is a family-scope graph stress test, not a statement about any deployed system.",
+      "new_evidence_required": [
+        "NTT_CORRECTNESS",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "HASH_PRIMITIVE_BINDING",
+        "ENTROPY_SOURCE_AUDIT",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "HYBRID_COMBINER_BINDING"
+      ],
+      "notes": "The intended reading is ML-DSA-only, but the shared MODULE_LWE node makes ML-KEM and the hybrids affected too; the rehearsal reports the conservative set and states the narrowing limit. SLH-DSA is untouched by construction, which is the migration signal this event exists to test."
+    },
+    {
+      "id": "SYN-2026-004",
+      "kind": "PRIMITIVE_WEAKENING",
+      "triggering_assumption": "HASH_COLLISION",
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which SHA-2 collision resistance is assumed to fail as a family; the single graph node also covers SHA-3/SHAKE, so the propagated set is a deliberate over-approximation.",
+      "new_evidence_required": [
+        "NTT_CORRECTNESS",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH",
+        "HASH_PRIMITIVE_BINDING",
+        "ENTROPY_SOURCE_AUDIT",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING"
+      ],
+      "notes": "The scope field is FAMILY_COMPROMISE rather than PARAMETER_SPECIFIC because the modelled weakening is family-wide; the graph supports neither reading precisely. Two over-approximations must be stated: (1) HASH_COLLISION is one node for SHA-2 and SHA-3/SHAKE, so a SHA-2-only event flags SHAKE-bound mechanisms; (2) ML-KEM cites HASH_COLLISION only through ROM/QROM modelling edges, so it is reached as a model dependency and not as a direct digest use. Both are conservative, and both would be wrong to report as hit precisely."
+    },
+    {
+      "id": "SYN-2026-005",
+      "kind": "IMPLEMENTATION_DEFECT",
+      "triggering_assumption": "AES_GCM_INTEGRITY",
+      "scope": "IMPLEMENTATION_DEFECT",
+      "summary": "Synthetic rehearsal of an internal provider defect in AEAD IV/nonce handling, used to check that an implementation-scope event names the IV-uniqueness obligation and reaches no lattice assumption.",
+      "new_evidence_required": [
+        "AES_GCM_IV_UNIQUENESS"
+      ],
+      "notes": "Deliberately an implementation event, not a mathematical one: the PRP assumption AES_PRP is left unaffected, and the event must not be read as a statement about AES. The obligation AES_GCM_IV_UNIQUENESS is already OPEN, so the rehearsal changes no state; it shows which evidence would have to be re-established (a fixed-IV/nonce-reuse test) rather than asserting any defect exists."
+    },
+    {
+      "id": "SYN-2026-006",
+      "kind": "ENTROPY_DEFECT",
+      "triggering_assumption": "ENTROPY",
+      "scope": "RANDOMNESS_DEFECT",
+      "summary": "Synthetic rehearsal in which the operating-system entropy source is assumed defective, used to check whether the graph routes an entropy failure through the common-mode IMPLEMENTATION_SOUNDNESS binding to every mechanism.",
+      "new_evidence_required": [
+        "AES_GCM_IV_UNIQUENESS",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH"
+      ],
+      "notes": "ENTROPY is now cited directly by every mechanism's IMPLEMENTATION_SOUNDNESS property (the common-mode binding), so this event reaches all 29 mechanisms and all 13 obligations; before that property the effect was only indirect through the three security-reduction nodes. This is a common-mode entropy source: mathematical diversity does NOT mitigate this class. ENTROPY's health_state is UNKNOWN, and the rehearsal does not change it."
+    },
+    {
+      "id": "SYN-2026-007",
+      "kind": "COMPILER_SIDE_CHANNEL",
+      "triggering_assumption": "IMPL_CONSTANT_TIME",
+      "scope": "SIDE_CHANNEL_REGRESSION",
+      "summary": "Synthetic rehearsal in which a compiler change is assumed to reintroduce secret-dependent control flow into the constant-time code paths.",
+      "new_evidence_required": [
+        "NTT_CORRECTNESS",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "HASH_PRIMITIVE_BINDING",
+        "ENTROPY_SOURCE_AUDIT"
+      ],
+      "notes": "IMPL_CONSTANT_TIME has no outgoing edge to any other assumption, so this event reaches only the mechanisms that cite it directly (three ML-KEM and three ML-DSA). SLH-DSA is untouched, which matches the graph's recorded non-claim that no constant-time helper usage was found for that family. The event is a compiler-level re-test prompt only; no timing measurement is performed by this rehearsal. The id is IMPL_CONSTANT_TIME, not IMP_CONSTANT_TIME; the exact graph id is used."
+    },
+    {
+      "id": "SYN-2026-008",
+      "kind": "PROOF_INVALIDATION",
+      "triggering_assumption": "MLKEM_INDCCA_REDUCTION",
+      "scope": "PROOF_INVALIDATION",
+      "summary": "Synthetic rehearsal in which the ML-KEM IND-CCA security-reduction proof is assumed invalidated, used to check that a proof-scope event leaves the other two reduction nodes unaffected.",
+      "new_evidence_required": [
+        "NTT_CORRECTNESS",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "HASH_PRIMITIVE_BINDING",
+        "ENTROPY_SOURCE_AUDIT",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "HYBRID_COMBINER_BINDING"
+      ],
+      "notes": "A proof-invalidation event weakens nothing about the underlying mathematical assumptions: MODULE_LWE, MODULE_SIS, PRF, QROM and the rest stay in the unaffected set. What is lost is the licence to infer confidentiality from them, which is exactly the distinction the rehearsal must not blur. The four hybrid mechanisms cite the same node, so they are affected even though their classical half is not."
+    },
+    {
+      "id": "SYN-2026-009",
+      "kind": "CANARY",
+      "triggering_assumption": null,
+      "scope": "ASYMPTOTIC_ONLY",
+      "summary": "Synthetic canary with no triggering assumption; it must propagate to zero mechanisms and is the negative control for this rehearsal tool.",
+      "new_evidence_required": [],
+      "notes": "The canary asserts nothing at all. If it ever reports a nonzero AFFECTED count, the propagation logic is inventing reachability and every other report from this tool is suspect. It must still enumerate the complete unaffected set, so that a tool that silently returns nothing is distinguishable from a tool that correctly returns zero."
+    },
+    {
+      "id": "SYN-2026-010",
+      "kind": "COMPONENT_COMPROMISE",
+      "triggering_assumption": null,
+      "broken_assumptions": ["MLKEM_INDCCA_REDUCTION"],
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which the ML-KEM / Module-LWE component assumption is broken while the classical EC-DH component stays intact; it exercises the hybrid AT_LEAST_ONE survivorship model and asserts no real cryptanalytic result.",
+      "new_evidence_required": [
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS"
+      ],
+      "notes": "The broken set names the ML-KEM security-reduction component directly; the classical half EC_DH_CDH is not in the broken set. Under the AT_LEAST_ONE combiner every hybrid survives because the classical component survives, so the hybrids are absent from AFFECTED even though the standalone ML-KEM mechanisms are flagged. The survivorship is a specified combiner property whose normative binding is UNVERIFIED; this event establishes routing, not security."
+    },
+    {
+      "id": "SYN-2026-011",
+      "kind": "COMPONENT_COMPROMISE",
+      "triggering_assumption": null,
+      "broken_assumptions": ["EC_DH_CDH"],
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which the classical EC-DH component assumption is broken while the ML-KEM component stays intact; it exercises the hybrid AT_LEAST_ONE survivorship model and asserts no real cryptanalytic result.",
+      "new_evidence_required": [
+        "ECDH_PUBLIC_KEY_VALIDATION"
+      ],
+      "notes": "The broken set names EC_DH_CDH. Because EC_DH_CDH depends on EC_DLOG (not the reverse), breaking CDH does not reach EC_DLOG, so the affected classical mechanisms are only X25519 and P-256 ECDH (P-256 ECDSA is not affected in this model). Under the AT_LEAST_ONE combiner every hybrid survives because ML-KEM survives. The classical-only conclusion (interoperability lost, post-quantum confidentiality retained) is a survivorship refinement, not a proof."
+    },
+    {
+      "id": "SYN-2026-012",
+      "kind": "COMPONENT_COMPROMISE",
+      "triggering_assumption": null,
+      "broken_assumptions": ["EC_DH_CDH", "MLKEM_INDCCA_REDUCTION"],
+      "scope": "FAMILY_COMPROMISE",
+      "summary": "Synthetic rehearsal in which both the classical EC-DH and the ML-KEM component assumptions are broken at once; it is the control that makes the hybrid combiner fail and asserts no real cryptanalytic result.",
+      "new_evidence_required": [
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS"
+      ],
+      "notes": "Both components are in the broken set, so under AT_LEAST_ONE no component survives and all four hybrids are affected: the FAILS branch is reachable. Comparing SYN-2026-010 and -011 (one component broken, hybrids survive) against this event (both broken, hybrids fail) is the surviving-component property the rehearsal demonstrates."
+    },
+    {
+      "id": "SYN-2026-013",
+      "kind": "IMPLEMENTATION_DEFECT",
+      "triggering_assumption": "ALLOC_ROUTING",
+      "scope": "IMPLEMENTATION_DEFECT",
+      "summary": "Synthetic rehearsal in which the single all-or-nothing allocator routing is assumed defective (for example a partial or inconsistent CRYPTO_malloc/realloc/free resolution across DSOs); every mechanism's IMPLEMENTATION_SOUNDNESS cites it, so the whole implemented cohort is affected. No real defect is asserted.",
+      "new_evidence_required": [
+        "AES_GCM_IV_UNIQUENESS",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH"
+      ],
+      "notes": "COMMON-MODE event: ALLOC_ROUTING is not a per-family mathematical assumption, so mathematical diversity does NOT mitigate this class. Every mechanism, every obligation and every named consumer (including OPENSSH/CURL, whose families_exposed is empty) is affected because a shared allocator defect is runtime-wide. The graph models propagation only; the routing fix itself has separate evidence (COMMIT-b587a5704, src/runtime/dso_shared.rs) and is not re-measured here."
+    },
+    {
+      "id": "SYN-2026-014",
+      "kind": "IMPLEMENTATION_DEFECT",
+      "triggering_assumption": "DSO_STATE_OWNERSHIP",
+      "scope": "IMPLEMENTATION_DEFECT",
+      "summary": "Synthetic rehearsal in which the single-owner runtime is assumed absent, so duplicated mutable runtime/provider state (DRBG, provider/lib-ctx registry, ex_data, init state) is exercised per artifact; every mechanism's IMPLEMENTATION_SOUNDNESS cites it. No real defect is asserted.",
+      "new_evidence_required": [
+        "AES_GCM_IV_UNIQUENESS",
+        "ECDH_PUBLIC_KEY_VALIDATION",
+        "ENTROPY_SOURCE_AUDIT",
+        "HASH_PRIMITIVE_BINDING",
+        "HYBRID_COMBINER_BINDING",
+        "MLDSA_RANDOMIZED_SIGNING",
+        "MLDSA_REJECTION_SAMPLING",
+        "MLKEM_IMPLICIT_REJECTION_CT",
+        "NTT_CORRECTNESS",
+        "RSA_PADDING_CHECKS",
+        "SHA2_PRIMITIVE_BINDING",
+        "SLHDSA_ADDRESS_DOMAIN",
+        "SLHDSA_HASH_DISPATCH"
+      ],
+      "notes": "COMMON-MODE event: an absent single-owner runtime is an architecture-level assumption, not a mathematical one, so mathematical diversity does NOT mitigate this class; every mechanism and consumer is affected. This is the P0 prerequisite recorded in docs/CHECKPOINT.json and evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md; the rehearsal does not assert that the duplication is fixed."
+    }
+  ]
+}

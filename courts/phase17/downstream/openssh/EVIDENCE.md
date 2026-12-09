@@ -6,7 +6,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 
 - **openssh 10.5p1**, `https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.5p1.tar.gz`
   sha256 `d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11` (parsed from `build.sh`).
-- Candidate identity: `0.0.46` (the `RT-DOWNSTREAM-CORPUS` freshness key).
+- Candidate identity: `0.0.54` (the `RT-DOWNSTREAM-CORPUS` freshness key).
 - Authority: `openssl-rt-3.6.4-r2`.
 
 ## Measured result
@@ -14,7 +14,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 | field | result | detail |
 |---|---|---|
 | build | PASS | OpenSSH 10.5p1 (portable), libcrypto-only consumer |
-| link | PASS | libcrypto.so.3 -> /work/artifacts/phase2/install/lib/libcrypto.so.3 (no libssl) |
+| link | PASS | libcrypto.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3 (no libssl) |
 | start | PASS | the candidate-linked sshd starts on a high port |
 | functional | PASS | live sshd+ssh login, the forced kex/cipher/MAC/host-key matrix including RSA/ECDSA, ssh-keygen RSA/ECDSA/Ed25519 sign+verify, and the regress unit suite |
 | concurrency | 16/16 | parallel operations completed |

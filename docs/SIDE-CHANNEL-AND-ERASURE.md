@@ -48,14 +48,14 @@ public; the length is its own entry when it matters.
 
 ## 2. The register
 
-`evidence/etp-t7/SECRETS.json` holds 51 entries. The validator recomputes the
+`evidence/etp-t7/SECRETS.json` holds 49 entries. The validator recomputes the
 counts from the entries and refuses a mismatch.
 
 | class | entries |
 |---|---:|
 | `PUBLIC_DATA` | 3 |
 | `SECRET_DATA` | 29 |
-| `SECRET_DEPENDENT_CONTROL` | 9 |
+| `SECRET_DEPENDENT_CONTROL` | 7 |
 | `CLEANSING_REQUIRED` | 5 |
 | `DECLASSIFICATION_BOUNDARY` | 5 |
 
@@ -66,7 +66,7 @@ operation, the TLS 1.3 and TLS 1.2 connection schedules and record keys, the
 session master key, the HPKE key schedule, CMS content keys and KEKs and
 passwords, the provider KDF Argon2 secret and password copies, the provider
 private-key decoders, `apps/kdf` and `apps/mac` scratch, the digest pads, the BN
-random draw buffer, the AES/SM4/ARIA/Camellia table lookups, the ECDSA and BN
+random draw buffer, the ARIA/Camellia table lookups, the ECDSA and BN
 declassification points, and the PKCS#12 plaintext handoff.
 
 Every entry names its source path, line, symbol and a token checked within three
@@ -76,12 +76,10 @@ not a footnote.
 ### 2.1 Secret-dependent control with no evidence
 
 The rule is direct: a `SECRET_DEPENDENT_CONTROL` entry whose evidence is `NONE`
-**is** the finding. Six entries meet it.
+**is** the finding. Four entries meet it.
 
 | id | source | control |
 |---|---|---|
-| `AES-SBOX` | `src/aes.rs:107` | `AES_SBOX[state byte]` in the byte-oriented round |
-| `SM4-SBOX` | `src/sm4.rs:190` | `SM4_SBOX_T0[state byte]` |
 | `ARIA-SBOX` | `src/aria.rs:316` | four 256-entry tables indexed by state bytes |
 | `CAMELLIA-SBOX` | `src/camellia.rs:95` | `CAMELLIA_SBOX[..][state byte]` |
 | `LIMB-NORMALISE` | `src/bn/limbs.rs:41` | trim loop whose count is the number of trailing zero limbs |
@@ -148,8 +146,17 @@ The fixed-width primitives are classified as they are written:
 - The AEAD field multiply (`src/modes/gcm.rs:145`) avoids Shoup's
   secret-indexed table and runs a fixed 128-bit multiplication; that is a design
   statement and carries no timing evidence.
-- The AES, SM4, ARIA and Camellia rounds are table lookups indexed by secret
-  state bytes; those are the four `NONE` findings above.
+- The ARIA and Camellia rounds are table lookups indexed by secret state bytes;
+  those are the two cipher entries among the four `NONE` findings. The AES and
+  SM4 default paths are table-free: the AES portable arm is the fixed-slice
+  Boyar–Peralta–Calik circuit (`src/aes/portable.rs:1099`, dispatched at
+  `src/aes.rs:398/414`; AES-NI on capable x86_64), and SM4 applies the
+  compile-time ANF circuit (`src/sm4.rs:179` → `src/sm4/portable.rs:85`). The
+  residual `AES_SBOX`/`SM4_SBOX_T*` tables are `#[cfg(test)]` or `const`-eval
+  only (`src/aes/reference.rs:1`, `src/digest/tables.rs:494`, `src/sm4.rs:69`),
+  so the earlier `AES-SBOX`/`SM4-SBOX` observations were retired on 2026-12-06.
+  This is a statement about which addresses are formed, not a constant-time
+  claim; no timing evidence covers either path.
 
 ## 5. Error paths and declassification points
 
@@ -243,7 +250,7 @@ present identity is not the identity of the binary the log came from.
 | 2 | `CTGRIND_WITHOUT_HARNESS_IDENTITY_TAINT` | a ctgrind claim lacks the harness, the binary identity or the tainted inputs | `NC-2` refused, `PC-2` accepted |
 | 2 | `CTGRIND_BINARY_IDENTITY_MISMATCH` | a ctgrind claim's recorded binary identity differs from the identity the caller supplies for the artefact under test | `NC-2B` refused, `PC-2` accepted against the matching identity |
 | 3 | `DEBUG_BINARY_GENERALISED_TO_RELEASE` | a debug/test artefact is generalised to the release artefact | `NC-3` refused, `PC-3` accepted |
-| 4 | `SECRET_DEPENDENT_CONTROL_WITHOUT_EVIDENCE` | a mechanism with class `SECRET_DEPENDENT_CONTROL` and evidence `NONE` is claimed constant-time or safe | `NC-4` refused (`AES-SBOX`), `PC-4` accepted |
+| 4 | `SECRET_DEPENDENT_CONTROL_WITHOUT_EVIDENCE` | a mechanism with class `SECRET_DEPENDENT_CONTROL` and evidence `NONE` is claimed constant-time or safe | `NC-4` refused (`ARIA-SBOX`), `PC-4` accepted |
 | 5 | `EXCLUSIONS_CHANGED_AFTER_RUN` | the exclusion set differs from the preregistration, or is marked changed after the run | `NC-5` refused, `PC-5` accepted |
 | 6 | `DUDECT_STATE_1_TREATED_AS_PROOF` | dudect state 1 is presented as a constant-time or safe verdict instead of absence of evidence at the geometry | `NC-6` refused, `PC-6` accepted |
 

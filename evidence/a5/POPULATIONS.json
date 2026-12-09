@@ -5,13 +5,13 @@
    "boundDeclared": false,
    "declared": "COMPLETE",
    "declaredBasis": "a record-set: every projected result is present and carries a distinct exact fingerprint",
-   "distinctMembers": 4245,
-   "examined": 4245,
-   "expected": 4245,
+   "distinctMembers": 4243,
+   "examined": 4243,
+   "expected": 4243,
    "id": "a1-sarif-results",
    "kind": "record-set",
    "locator": "/runs",
-   "membersBasis": "every result carries a distinct a1Exact/v1 fingerprint; 4245 distinct over 4245 results",
+   "membersBasis": "every result carries a distinct a1Exact/v1 fingerprint; 4243 distinct over 4243 results",
    "membersIdentified": true,
    "method": "each run's projectedTotal is compared with its result count and with sumMatchesPopulation; each result's a1Exact/v1 fingerprint is collected",
    "omitted": 0,
@@ -24,17 +24,17 @@
     "examined": {
      "locator": "runs[*].results (length)",
      "record": "evidence/a1/SARIF.json",
-     "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+     "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     },
     "expected": {
      "locator": "runs[*].properties.a1.projection.projectedTotal",
      "record": "evidence/a1/SARIF.json",
-     "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+     "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     },
     "omitted": {
      "locator": "derived: expected - examined",
      "record": "evidence/a1/SARIF.json",
-     "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+     "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
     }
    },
    "subject": "every result the A1 SARIF adapter emits, across its six runs"
@@ -43,13 +43,13 @@
    "boundDeclared": false,
    "declared": "COMPLETE",
    "declaredBasis": "a census: the summary count and every row's unique id are both present",
-   "distinctMembers": 62297,
-   "examined": 62297,
-   "expected": 62297,
+   "distinctMembers": 63261,
+   "examined": 63261,
+   "expected": 63261,
    "id": "t4-unsafe-sites",
    "kind": "census",
    "locator": "/sites/rows",
-   "membersBasis": "62297 distinct site ids over 62297 rows",
+   "membersBasis": "63261 distinct site ids over 63261 rows",
    "membersIdentified": true,
    "method": "summary.sites is compared with the row count and with the distinct id set",
    "omitted": 0,
@@ -62,17 +62,17 @@
     "examined": {
      "locator": "sites.rows (length)",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     },
     "expected": {
      "locator": "summary.sites",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     },
     "omitted": {
      "locator": "derived: expected - examined",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     }
    },
    "subject": "the lexical unsafe-site census"
@@ -83,14 +83,14 @@
    "declaredBasis": "the record presents suppressions.total with a complete per-lint partition and no member row, which a consumer reads as the whole suppression population",
    "distinctMembers": null,
    "examined": 0,
-   "expected": 1999,
+   "expected": 2063,
    "id": "t4-suppressions",
    "kind": "enumeration",
    "locator": "/suppressions",
    "membersBasis": "the record carries a per-lint partition and no member row, so no suppression is identified",
    "membersIdentified": false,
    "method": "suppressions.total is compared with summary.suppressions and with the sum of the per-lint partition; no member row exists",
-   "omitted": 1999,
+   "omitted": 2063,
    "omittedMembersRecorded": false,
    "presenceBasis": "the cited record is present in the tracked tree",
    "present": true,
@@ -100,17 +100,17 @@
     "examined": {
      "locator": "suppressions (no member row exists)",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     },
     "expected": {
      "locator": "suppressions.total",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     },
     "omitted": {
      "locator": "derived: expected - examined",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     }
    },
    "subject": "the lint suppressions reported for the scanned tree"
@@ -119,9 +119,9 @@
    "boundDeclared": false,
    "declared": "COMPLETE",
    "declaredBasis": "the census lists every ignored test and the summary states the count",
-   "distinctMembers": 54,
-   "examined": 54,
-   "expected": 54,
+   "distinctMembers": 56,
+   "examined": 56,
+   "expected": 56,
    "id": "t4-ignored-tests",
    "kind": "census",
    "locator": "/assertions/ignored",
@@ -138,17 +138,17 @@
     "examined": {
      "locator": "assertions.ignored (length)",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     },
     "expected": {
      "locator": "summary.ignored_tests",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     },
     "omitted": {
      "locator": "derived: expected - examined",
      "record": "evidence/etp-t4/SAFETY-SITES.json",
-     "sha256": "7fb1ef96b7b7b36b9d49ae7283743b51ec9db6170bbde74074a6af0a8856e7da"
+     "sha256": "fdb8dfa489db38a975126c1d7da06e9bd26fec59dc84e2916a0e7f2dd9b8184e"
     }
    },
    "subject": "the ignored-test census"
@@ -552,17 +552,17 @@
     "examined": {
      "locator": "consumers.p1000_corpus: families - not_attempted",
      "record": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
-     "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38"
+     "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
     },
     "expected": {
      "locator": "consumers.p1000_corpus.families",
      "record": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
-     "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38"
+     "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
     },
     "omitted": {
      "locator": "consumers.p1000_corpus.not_attempted",
      "record": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
-     "sha256": "8affeac4d2280289cda17b1716e39bc63535cd893d71642b8cda21735e314e38"
+     "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
     }
    },
    "subject": "the 1000-family corpus the campaign status reports"

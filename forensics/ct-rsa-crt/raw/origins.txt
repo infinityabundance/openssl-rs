@@ -1,0 +1,70 @@
+--- ct-after_crt.log
+     32 openssl_rs::bn::limbs::mul_fallible
+     32 openssl_rs::bn::limbs::divide_fallible
+     30 memmove
+     23 memset
+     22 BN_sub
+     14 <alloc::raw_vec::RawVecInner>::finish_grow
+      9 openssl_rs::bn::limbs::add_fallible
+      9 BN_bn2binpad
+      8 openssl_rs::bn::limbs::sub_fallible
+      8 openssl_rs::bn::arith::mod_exp_core
+      7 BN_to_montgomery
+      6 BN_mod_exp_mont_consttime
+      6 BN_MONT_CTX_set
+      5 BN_nnmod
+      4 openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+--- ct-after_crt_ctl.log
+--- ct-after_crt_exp.log
+     32 openssl_rs::bn::limbs::mul_fallible
+     32 openssl_rs::bn::limbs::divide_fallible
+     30 memmove
+     23 memset
+     22 BN_sub
+     14 <alloc::raw_vec::RawVecInner>::finish_grow
+      9 openssl_rs::bn::limbs::add_fallible
+      9 BN_bn2binpad
+      8 openssl_rs::bn::limbs::sub_fallible
+      8 openssl_rs::bn::arith::mod_exp_core
+      5 BN_to_montgomery
+      5 BN_nnmod
+      4 malloc
+      4 alloc (unix.rs:13)
+      4 BN_add
+--- ct-after_crt_primes.log
+     32 openssl_rs::bn::limbs::mul_fallible
+     32 openssl_rs::bn::limbs::divide_fallible
+     30 memmove
+     23 memset
+     22 BN_sub
+     14 <alloc::raw_vec::RawVecInner>::finish_grow
+      9 openssl_rs::bn::limbs::add_fallible
+      9 BN_bn2binpad
+      8 openssl_rs::bn::limbs::sub_fallible
+      8 openssl_rs::bn::arith::mod_exp_core
+      7 BN_to_montgomery
+      6 BN_mod_exp_mont_consttime
+      6 BN_MONT_CTX_set
+      5 BN_nnmod
+      4 openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+--- ct-after_noncrt.log
+      9 BN_bn2binpad
+--- ct-after_noncrt_ctl.log
+--- ct-before_crt.log
+     32 openssl_rs::bn::limbs::mul_fallible
+     32 openssl_rs::bn::limbs::divide_fallible
+     30 memmove
+     23 memset
+     22 BN_sub
+     14 <alloc::raw_vec::RawVecInner>::finish_grow
+      9 openssl_rs::bn::limbs::add_fallible
+      9 BN_bn2binpad
+      8 openssl_rs::bn::limbs::sub_fallible
+      8 openssl_rs::bn::arith::mod_exp_core
+      7 BN_to_montgomery
+      6 BN_mod_exp_mont_consttime
+      6 BN_MONT_CTX_set
+      5 BN_nnmod
+      4 openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+--- ct-before_crt_exp.log
+      1 openssl_rs::bn::arith::run_mont_ladder

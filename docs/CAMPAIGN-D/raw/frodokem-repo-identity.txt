@@ -1,0 +1,23 @@
+SOURCE:    https://api.github.com/repos/microsoft/PQCrypto-LWEKE
+STATUS:    FETCHED (HTTP 200, JSON)
+RETRIEVED: 2026-12-01 (UTC) via the fetch tool
+SCOPE:     Repository IDENTITY ONLY. No source code was retrieved or copied.
+
+IDENTITY FACTS (from the API record):
+- full_name:    microsoft/PQCrypto-LWEKE
+- description:  "FrodoKEM: Learning with Errors Key Encapsulation. FrodoKEM is a
+                family of key-encapsulation mechanisms ... security derives from
+                cautious parameterizations of the well-studied learning with
+                errors problem."
+- homepage:     https://frodokem.org/
+- language:     C
+- license:      MIT (spdx_id MIT)
+- default_branch: master
+- archived:     false
+- created_at:   2017-12-01 ; pushed_at: 2026-09-15
+
+NEGATIVE RESULTS (to avoid re-guessing):
+- https://github.com/microsoft/FrodoKEM  -> HTTP 404 (NOT the repository).
+- HQC reference-implementation repository URL: NOT RETRIEVED. The guessed
+  https://api.github.com/repos/hqc-org/hqc returned HTTP 404. No authoritative
+  HQC repository URL was obtained in this task; recorded as UNVERIFIED.

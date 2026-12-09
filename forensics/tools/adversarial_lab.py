@@ -87,11 +87,11 @@ REPO_ROOT = TOOLS_DIR.parents[1]
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+import identity_guard  # noqa: E402
+
 TOOL_PATH = "forensics/tools/adversarial_lab.py"
 RESULTS_PATH = "evidence/frc9/LAB-RESULTS.json"
 SCHEMA = "openssl-rs/frc9/adversarial-lab/1"
-BASE_COMMIT = "7622549773b5ad5bbcd1500d54a7b0a58ee5d856"
-BASE_COMMIT_SHORT = "76225497"
 
 # A fixed instant, so the omission manifests we build in-process are
 # deterministic and carry no wall-clock time.
@@ -213,6 +213,25 @@ CLASSES: list[LabClass] = [
 ]
 
 CLASS_BY_NUMBER = {c.number: c for c in CLASSES}
+
+# The checkout-relative instrument files this laboratory hashes into its record.
+# The lab's own source is one of them: several classes name it as the instrument
+# under test, so a dirty or untracked copy means the recorded ``instrument_sha256``
+# does not describe HEAD. The output (``RESULTS_PATH``) is deliberately absent: a
+# producer must not refuse on the record it wrote in a previous run.
+MEASURED_PATHS = tuple(sorted({spec.instrument for spec in CLASSES}))
+
+
+def _candidate_identity(root: Path | None = None) -> dict[str, str]:
+    """The identity of the tree whose instruments this run measured, or a refusal.
+
+    Derived from ``git rev-parse HEAD`` with every measured instrument path
+    required to be tracked and clean. A fixed commit, or a dirty tree, is refused:
+    either would make ``base_commit`` name bytes the run did not hash.
+    """
+    root = REPO_ROOT if root is None else root
+    return identity_guard.resolve_identity(root, paths=MEASURED_PATHS)
+
 
 # ---------------------------------------------------------------------------
 # Detectors.  Each returns a list of finding strings; [] means "clean".
@@ -701,6 +720,7 @@ def _injected_defect(number: int) -> str:
 
 
 def run_experiments(classes: list[int] | None = None) -> dict[str, Any]:
+    identity = _candidate_identity()
     selected = [CLASS_BY_NUMBER[n] for n in classes] if classes else list(CLASSES)
     rows = [_result_for(spec) for spec in selected]
     fired = sum(1 for row in rows if row["outcome"] == "PASS")
@@ -709,8 +729,8 @@ def run_experiments(classes: list[int] | None = None) -> dict[str, Any]:
     return {
         "schema": SCHEMA,
         "item": "FRC-9",
-        "base_commit": BASE_COMMIT,
-        "base_commit_short": BASE_COMMIT_SHORT,
+        "base_commit": identity["commit"],
+        "base_commit_short": identity["short"],
         "produced_by": TOOL_PATH,
         "produced_by_sha256": _sha256_file(REPO_ROOT / TOOL_PATH),
         "classes": rows,
@@ -822,14 +842,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
 
-    if getattr(args, "self_test", False):
-        return _self_test()
+    try:
+        if getattr(args, "self_test", False):
+            return _self_test()
 
-    handler = getattr(args, "handler", None)
-    if handler is None:
-        print("frc9: a subcommand is required (list, run, --self-test)")
-        return EXIT_USAGE
-    return handler(args)
+        handler = getattr(args, "handler", None)
+        if handler is None:
+            print("frc9: a subcommand is required (list, run, --self-test)")
+            return EXIT_USAGE
+        return handler(args)
+    except identity_guard.IdentityRefusal as refusal:
+        print(f"frc9: {refusal}", file=sys.stderr)
+        return EXIT_REFUSED
 
 
 if __name__ == "__main__":

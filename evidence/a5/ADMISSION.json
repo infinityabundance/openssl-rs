@@ -4,7 +4,7 @@
   {
    "declared": "COMPLETE",
    "detail": "declared COMPLETE, facts support COMPLETE",
-   "examined": 4245,
+   "examined": 4243,
    "id": "a1-sarif-results",
    "membersRecorded": true,
    "omitted": 0,
@@ -14,7 +14,7 @@
   {
    "declared": "COMPLETE",
    "detail": "declared COMPLETE, facts support COMPLETE",
-   "examined": 62297,
+   "examined": 63261,
    "id": "t4-unsafe-sites",
    "membersRecorded": true,
    "omitted": 0,
@@ -27,14 +27,14 @@
    "examined": 0,
    "id": "t4-suppressions",
    "membersRecorded": false,
-   "omitted": 1999,
+   "omitted": 2063,
    "refusal": "CA_REFUSED_OMITTED_UNRECORDED",
    "state": "AGGREGATE_ONLY"
   },
   {
    "declared": "COMPLETE",
    "detail": "declared COMPLETE, facts support COMPLETE",
-   "examined": 54,
+   "examined": 56,
    "id": "t4-ignored-tests",
    "membersRecorded": true,
    "omitted": 0,

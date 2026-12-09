@@ -101,7 +101,7 @@ const FILE_SEAM: SeamFile = SeamFile::new(c"../../src/openssl-3.6.4/crypto/dh/dh
 unsafe fn d2i_dhp(pkey: *const EvpPkey, pp: *mut *const c_uchar, length: c_long) -> *mut Dh {
     let is_dhx = ptr::eq(
         // SAFETY: `pkey` is live per the contract.
-        unsafe { (*pkey).ameth.cast_const() },
+        unsafe { (*pkey).ameth().cast_const() },
         &raw const ossl_dhx_asn1_meth,
     );
 
@@ -122,7 +122,7 @@ unsafe fn d2i_dhp(pkey: *const EvpPkey, pp: *mut *const c_uchar, length: c_long)
 unsafe fn i2d_dhp(pkey: *const EvpPkey, a: *const Dh, pp: *mut *mut c_uchar) -> c_int {
     let is_dhx = ptr::eq(
         // SAFETY: `pkey` is live per the contract.
-        unsafe { (*pkey).ameth.cast_const() },
+        unsafe { (*pkey).ameth().cast_const() },
         &raw const ossl_dhx_asn1_meth,
     );
 
@@ -240,7 +240,7 @@ unsafe extern "C" fn dh_pub_decode(pkey: *mut EvpPkey, pubkey: *const X509Pubkey
         ASN1_STRING_free(public_key);
         EVP_PKEY_assign(
             pkey,
-            (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id),
+            (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id),
             dh.cast(),
         );
     }
@@ -321,7 +321,7 @@ unsafe extern "C" fn dh_pub_encode(pk: *mut X509Pubkey, pkey: *const EvpPkey) ->
     if unsafe {
         X509_PUBKEY_set0_param(
             pk,
-            OBJ_nid2obj((*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id)),
+            OBJ_nid2obj((*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id)),
             ptype,
             str_.cast(),
             penc,
@@ -357,7 +357,7 @@ unsafe extern "C" fn dh_priv_decode(
         unsafe {
             EVP_PKEY_assign(
                 pkey,
-                (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id),
+                (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id),
                 dh.cast(),
             );
         }
@@ -437,7 +437,7 @@ unsafe extern "C" fn dh_priv_encode(
     if unsafe {
         PKCS8_pkey_set0(
             p8,
-            OBJ_nid2obj((*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id)),
+            OBJ_nid2obj((*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id)),
             0,
             V_ASN1_SEQUENCE,
             params.cast(),
@@ -476,7 +476,7 @@ unsafe extern "C" fn dh_param_decode(
         (*dh).dirty_cnt += 1;
         EVP_PKEY_assign(
             pkey,
-            (*pkey).ameth.as_ref().map_or(0, |m| m.pkey_id),
+            (*pkey).ameth().as_ref().map_or(0, |m| m.pkey_id),
             dh.cast(),
         );
     }
@@ -626,7 +626,7 @@ unsafe extern "C" fn dh_security_bits(pkey: *const EvpPkey) -> c_int {
 unsafe extern "C" fn dh_cmp_parameters(a: *const EvpPkey, b: *const EvpPkey) -> c_int {
     let not_dhx = c_int::from(!ptr::eq(
         // SAFETY: `a` is live.
-        unsafe { (*a).ameth.cast_const() },
+        unsafe { (*a).ameth().cast_const() },
         &raw const ossl_dhx_asn1_meth,
     ));
     // SAFETY: both keys are live.
@@ -703,7 +703,7 @@ unsafe extern "C" fn dh_copy_parameters(to: *mut EvpPkey, from: *const EvpPkey) 
             }
         }
         let is_x942 = c_int::from(ptr::eq(
-            (*from).ameth.cast_const(),
+            (*from).ameth().cast_const(),
             &raw const ossl_dhx_asn1_meth,
         ));
         int_dh_param_copy((*to).pkey.cast::<Dh>(), (*from).pkey.cast::<Dh>(), is_x942)

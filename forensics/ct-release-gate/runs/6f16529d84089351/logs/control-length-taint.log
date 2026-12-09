@@ -1,0 +1,98 @@
+==44193== Memcheck, a memory error detector
+==44193== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==44193== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==44193== Command: /work/court/tmp/ct-release-gate-_wky7bg1/bin/ct_bn modexp_len
+==44193== Parent PID: 44139
+==44193== 
+==44193== Conditional jump or move depends on uninitialised value(s)
+==44193==    at 0x4A761A2: ladder_geometry (arith.rs:2597)
+==44193==    by 0x4A761A2: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (arith.rs:2725)
+==44193==    by 0x4A6F817: {closure#0} (mont.rs:1766)
+==44193==    by 0x4A6F817: call_once<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44193==    by 0x4A6F817: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44193==    by 0x4A6F817: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44193==    by 0x4A6F817: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44193==    by 0x4A6F817: guard_ffi<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (mod.rs:78)
+==44193==    by 0x4A6F817: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (mont.rs:1694)
+==44193==    by 0x4A56136: BN_mod_exp_mont_consttime (mont.rs:1644)
+==44193==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==44193==    by 0x109837: main (ct_bn.c:216)
+==44193== 
+==44193== Conditional jump or move depends on uninitialised value(s)
+==44193==    at 0x4A762C3: get<u64> (library/core/src/slice/index.rs:184)
+==44193==    by 0x4A762C3: get<u64, usize> (library/core/src/slice/mod.rs:576)
+==44193==    by 0x4A762C3: stage_fixed_width_exponent (arith.rs:1898)
+==44193==    by 0x4A762C3: fixed_width_exponent (arith.rs:1907)
+==44193==    by 0x4A762C3: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (arith.rs:2733)
+==44193==    by 0x4A6F817: {closure#0} (mont.rs:1766)
+==44193==    by 0x4A6F817: call_once<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44193==    by 0x4A6F817: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44193==    by 0x4A6F817: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44193==    by 0x4A6F817: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44193==    by 0x4A6F817: guard_ffi<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (mod.rs:78)
+==44193==    by 0x4A6F817: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (mont.rs:1694)
+==44193==    by 0x4A56136: BN_mod_exp_mont_consttime (mont.rs:1644)
+==44193==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==44193==    by 0x109837: main (ct_bn.c:216)
+==44193== 
+==44193== Conditional jump or move depends on uninitialised value(s)
+==44193==    at 0x4A762D4: get<u64> (library/core/src/slice/index.rs:184)
+==44193==    by 0x4A762D4: get<u64, usize> (library/core/src/slice/mod.rs:576)
+==44193==    by 0x4A762D4: stage_fixed_width_exponent (arith.rs:1898)
+==44193==    by 0x4A762D4: fixed_width_exponent (arith.rs:1907)
+==44193==    by 0x4A762D4: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (arith.rs:2733)
+==44193==    by 0x4A6F817: {closure#0} (mont.rs:1766)
+==44193==    by 0x4A6F817: call_once<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44193==    by 0x4A6F817: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44193==    by 0x4A6F817: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44193==    by 0x4A6F817: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44193==    by 0x4A6F817: guard_ffi<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (mod.rs:78)
+==44193==    by 0x4A6F817: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (mont.rs:1694)
+==44193==    by 0x4A56136: BN_mod_exp_mont_consttime (mont.rs:1644)
+==44193==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==44193==    by 0x109837: main (ct_bn.c:216)
+==44193== 
+==44193== Conditional jump or move depends on uninitialised value(s)
+==44193==    at 0x4A76307: get<u64> (library/core/src/slice/index.rs:184)
+==44193==    by 0x4A76307: get<u64, usize> (library/core/src/slice/mod.rs:576)
+==44193==    by 0x4A76307: stage_fixed_width_exponent (arith.rs:1898)
+==44193==    by 0x4A76307: fixed_width_exponent (arith.rs:1907)
+==44193==    by 0x4A76307: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (arith.rs:2733)
+==44193==    by 0x4A6F817: {closure#0} (mont.rs:1766)
+==44193==    by 0x4A6F817: call_once<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44193==    by 0x4A6F817: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44193==    by 0x4A6F817: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44193==    by 0x4A6F817: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44193==    by 0x4A6F817: guard_ffi<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (mod.rs:78)
+==44193==    by 0x4A6F817: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (mont.rs:1694)
+==44193==    by 0x4A56136: BN_mod_exp_mont_consttime (mont.rs:1644)
+==44193==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==44193==    by 0x109837: main (ct_bn.c:216)
+==44193== 
+==44193== Conditional jump or move depends on uninitialised value(s)
+==44193==    at 0x4A76318: get<u64> (library/core/src/slice/index.rs:184)
+==44193==    by 0x4A76318: get<u64, usize> (library/core/src/slice/mod.rs:576)
+==44193==    by 0x4A76318: stage_fixed_width_exponent (arith.rs:1898)
+==44193==    by 0x4A76318: fixed_width_exponent (arith.rs:1907)
+==44193==    by 0x4A76318: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (arith.rs:2733)
+==44193==    by 0x4A6F817: {closure#0} (mont.rs:1766)
+==44193==    by 0x4A6F817: call_once<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (library/core/src/panic/unwind_safe.rs:275)
+==44193==    by 0x4A6F817: do_call<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panicking.rs:576)
+==44193==    by 0x4A6F817: catch_unwind<i32, core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>> (library/std/src/panicking.rs:544)
+==44193==    by 0x4A6F817: catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}>, i32> (library/std/src/panic.rs:359)
+==44193==    by 0x4A6F817: guard_ffi<i32, openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored::{closure_env#0}> (mod.rs:78)
+==44193==    by 0x4A6F817: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (mont.rs:1694)
+==44193==    by 0x4A56136: BN_mod_exp_mont_consttime (mont.rs:1644)
+==44193==    by 0x1094DB: do_modexp (ct_bn.c:100)
+==44193==    by 0x109837: main (ct_bn.c:216)
+==44193== 
+==44193== 
+==44193== HEAP SUMMARY:
+==44193==     in use at exit: 0 bytes in 0 blocks
+==44193==   total heap usage: 33 allocs, 33 frees, 1,784 bytes allocated
+==44193== 
+==44193== For a detailed leak analysis, rerun with: --leak-check=full
+==44193== 
+==44193== Use --track-origins=yes to see where uninitialised values come from
+==44193== For lists of detected and suppressed errors, rerun with: -s
+==44193== ERROR SUMMARY: 5 errors from 5 contexts (suppressed: 0 from 0)

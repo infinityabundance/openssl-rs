@@ -1,0 +1,4 @@
+ctgrind.base=0x4852000 consttime=0x4d6ac70 off=0x518c70
+ctgrind.inverse=0x4d6bb50 off=0x519b50
+ctgrind.exe_base=0x108000
+ctgrind.modexp.returned=1

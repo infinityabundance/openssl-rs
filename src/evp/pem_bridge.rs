@@ -97,6 +97,7 @@ use core::ptr;
 
 use crate::asn1::asn_mime::i2d_ASN1_bio_stream;
 use crate::asn1::layout::Asn1Item;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::evp::bio_enc::BIO_f_base64;
 use crate::evp::cipher::{EVP_CIPHER_get_iv_length, EvpCipher};
 use crate::evp::digest::{EVP_DigestInit_ex, EVP_DigestUpdate, EvpMd, EvpMdCtx};
@@ -119,7 +120,6 @@ use crate::runtime::buffer::BufMem;
 use crate::runtime::ctype::ossl_ctype_check;
 use crate::runtime::ctype_table::mask::{MASK_BASE64, MASK_CNTRL};
 use crate::runtime::err::{err_sites, raise_site, raise_site_dynamic};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::secure::{CRYPTO_secure_clear_free, CRYPTO_secure_malloc};
@@ -181,9 +181,9 @@ const _: () = {
 
 /// `pem_password_cb` — `include/openssl/pem.h:57`'s function *type*.
 ///
-/// A type and not a pointer, exactly as `d2i_of_void` is, so a parameter spelled
-/// `pem_password_cb *` is a bare function pointer and a NULL one is `Option::None`.
-pub type PemPasswordCb = unsafe extern "C" fn(*mut c_char, c_int, c_int, *mut c_void) -> c_int;
+/// Moved to the dependency-free `evp_leaf` module so naming it does not recreate
+/// the `ssl -> evp` edge; re-exported here for the existing call sites.
+pub use crate::evp_leaf::PemPasswordCb;
 
 /// `PEM_MALLOC(num, flags)` — `crypto/pem/pem_lib.c:234`.
 ///

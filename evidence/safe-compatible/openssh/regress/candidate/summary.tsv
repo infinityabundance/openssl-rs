@@ -1,0 +1,13 @@
+sshbuf	PASS	0	121 tests ok
+sshkey	PASS	0	101 tests ok
+kex	PASS	0	332 tests ok
+hostkeys	PASS	0	18 tests ok
+crypto	PASS	0	18 tests ok
+sshsig	PASS	0	8 tests ok
+authopt	PASS	0	146 tests ok
+bitmap	PASS	0	2 tests ok
+conversion	PASS	0	1 tests ok
+match	PASS	0	7 tests ok
+misc	PASS	0	108 tests ok
+servconf	PASS	0	6 tests ok
+utf8	FAIL	134	none

@@ -34,8 +34,13 @@ a claim silently becomes unverifiable.
 
 Usage
 -----
-    python3 forensics/tools/evidence_determinism.py          # regenerate and check
-    python3 forensics/tools/evidence_determinism.py --keep   # leave outputs written
+    python3 forensics/tools/evidence_determinism.py          # regenerate and converge
+    python3 forensics/tools/evidence_determinism.py --keep   # leave converged outputs written
+    python3 forensics/tools/evidence_determinism.py --max-passes 3
+
+A bounded convergence search runs the registry until the normalised comparison
+shows zero moves, then stops. A generator that returns different bytes for the
+same input is refused immediately as nondeterministic rather than iterated.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -47,7 +52,9 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -1293,9 +1300,173 @@ def artefact_differences(relpath: str, committed_text: str, now_text: str,
     return [f"{relpath}: {d}" for d in differences(a, b)]
 
 
-def run_generators() -> None:
+def moved_between_passes(before: dict[str, str], after: dict[str, str]
+                         ) -> tuple[list[str], list[str]]:
+    """Split byte movement between two passes into evidence movement and masked movement.
+
+    The fixed-point assertion is about **evidence**, so it must use the same policy
+    as the staleness comparison: a field `normalise` declares not to be evidence in
+    `artefact_differences` cannot be evidence of a broken fixed point here either.
+    The two shapes that motivate this are a recorded `inputs[].sha256` of a
+    *compared* artefact and the declared build-product fields -- both are blanked by
+    `normalise` because the inner artefact is compared directly, and both move on a
+    second pass whenever the first pass rewrote an input that another generator had
+    already hashed. Applying one policy to staleness and another to convergence made
+    the same field simultaneously non-evidence and decisive.
+
+    The "inner artefact is compared directly" argument fails for a **self-hash**: an
+    artefact that records its own file digest would have its only instability masked.
+    Such a recording is never treated as masked here, so a self-reference remains a
+    fixed-point failure.
+
+    Byte identity is still required for everything else, **including key order and
+    formatting**: a document whose masked-normalised content matches but whose
+    serialisation differs is reported as moved, so an unordered-set iteration order
+    or a whitespace change is still a failure.
+
+    Returns `(moved, masked_only)` in `before`'s key order.
+    """
+    moved: list[str] = []
+    masked_only: list[str] = []
+    for relpath in before:
+        a, b = before[relpath], after[relpath]
+        if a == b:
+            continue
+        masked = False
+        if relpath.endswith(".json"):
+            try:
+                da, db = json.loads(a), json.loads(b)
+            except ValueError:
+                pass  # unparseable is a content change, never a masked field
+            else:
+                recorded = {
+                    entry.get("path")
+                    for document in (da, db)
+                    if isinstance(document, dict)
+                    for entry in (document.get("inputs") or [])
+                    if isinstance(entry, dict)
+                }
+                fired: set[str] = set()
+                masked = (
+                    relpath not in recorded
+                    and json.dumps(normalise(da, fired), sort_keys=True)
+                    == json.dumps(normalise(db, fired), sort_keys=True)
+                    and json.dumps(da, sort_keys=True) != json.dumps(db, sort_keys=True)
+                )
+        (masked_only if masked else moved).append(relpath)
+    return moved, masked_only
+
+
+# ---------------------------------------------------------------------------
+# Bounded fixed-point search. Two failures are kept distinct: genuine
+# nondeterminism (a generator that returns different bytes for the *same* input)
+# can never be fixed by iterating, while a declared feedback edge is expected to
+# settle in one extra pass. Only the second may consume a pass budget.
+# ---------------------------------------------------------------------------
+
+DEFAULT_MAX_PASSES = 3
+
+
+@dataclass
+class ConvergenceOutcome:
+    """Result of iterating the generator registry to a fixed point.
+
+    `first` is the first sample of the determinism probe (pass 1), retained so the
+    caller can still ask the separate staleness question -- *is the committed
+    artefact what the generator produces?* -- against a single pass.
+    """
+
+    converged: bool
+    passes_used: int
+    first: dict[str, str]
+    final: dict[str, str]
+    probe_moved: list[str]
+    probe_masked: list[str]
+    moves: list[tuple[int, list[str], list[str]]]
+    nondeterministic: list[str]
+    bound_exceeded: bool
+
+
+def converge(
+    initial: dict[str, str],
+    generate: Callable[[dict[str, str]], dict[str, str]],
+    max_passes: int = DEFAULT_MAX_PASSES,
+) -> ConvergenceOutcome:
+    """Iterate `generate` from `initial` until the normalised comparison shows zero moves.
+
+    Three outcomes, deliberately not collapsed:
+
+    * **Converged.**  `moved_between_passes` reports zero *evidence* movement, so
+      the normalised fixed point is reached. A move confined to a declared
+      non-evidence field (the build-product fields, or a recorded hash of a
+      compared artefact) is reported as masked and never counts as content drift.
+    * **Genuine nondeterminism.**  A generator that returns different bytes for
+      the *same* input is not a slow fixed point and iteration cannot settle it.
+      The probe runs `generate` twice from the identical `initial` snapshot --
+      the same input bytes on two passes -- and compares under the one
+      `normalise` policy. Any evidence move is refused immediately, before a
+      single iteration, with the offending artefacts named.
+    * **Bound exceeded.**  A deterministic system that did not settle within
+      `max_passes` passes. The per-pass moves are reported so the edges can be
+      re-examined rather than iterated forever.
+    """
+    if max_passes < 2:
+        raise ValueError(
+            "max_passes must be at least 2: a fixed point needs a second pass")
+
+    # Determinism probe: identical input bytes, two independent passes. This is
+    # the only place a change is unambiguously an input-less change.
+    probe_a = generate(dict(initial))
+    probe_b = generate(dict(initial))
+    probe_moved, probe_masked = moved_between_passes(probe_a, probe_b)
+    if probe_moved:
+        return ConvergenceOutcome(
+            converged=False, passes_used=1, first=probe_a, final=probe_a,
+            probe_moved=probe_moved, probe_masked=probe_masked, moves=[],
+            nondeterministic=probe_moved, bound_exceeded=False)
+
+    moves: list[tuple[int, list[str], list[str]]] = []
+    prev = probe_a
+    for pass_no in range(2, max_passes + 1):
+        cur = generate(dict(prev))
+        moved, masked_only = moved_between_passes(prev, cur)
+        moves.append((pass_no, moved, masked_only))
+        if not moved:
+            return ConvergenceOutcome(
+                converged=True, passes_used=pass_no, first=probe_a, final=cur,
+                probe_moved=probe_moved, probe_masked=probe_masked, moves=moves,
+                nondeterministic=[], bound_exceeded=False)
+        prev = cur
+
+    return ConvergenceOutcome(
+        converged=False, passes_used=max_passes, first=probe_a, final=prev,
+        probe_moved=probe_moved, probe_masked=probe_masked, moves=moves,
+        nondeterministic=[], bound_exceeded=True)
+
+
+def snapshot_state() -> dict[str, str]:
+    return {relpath: (REPO_ROOT / relpath).read_text(encoding="utf-8")
+            for relpath in COMPARED}
+
+
+def generate_from(state: dict[str, str],
+                  generators: list[str] | None = None) -> dict[str, str]:
+    """Make `state` the on-disk input, run the generators, snapshot the result.
+
+    Writing the whole snapshot before each pass is what makes a pass a true
+    function of its input: the determinism probe can then run twice from the
+    *same* bytes instead of the second run silently inheriting the first run's
+    output.
+    """
+    for relpath, text in state.items():
+        (REPO_ROOT / relpath).write_text(text, encoding="utf-8")
+    run_generators(generators)
+    return snapshot_state()
+
+
+def run_generators(generators: list[str] | None = None) -> None:
     """Run every generator once, in registry order, failing on the first nonzero exit."""
-    for gen in GENERATORS:
+    for gen in (GENERATORS if generators is None else generators):
         res = subprocess.run([sys.executable, gen], cwd=REPO_ROOT,
                              capture_output=True, text=True, check=False)
         if res.returncode != 0:
@@ -1307,52 +1478,63 @@ def run_generators() -> None:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--keep", action="store_true",
-                    help="leave the regenerated artefact in place (default: restore)")
+                    help="leave the converged artefact in place (default: restore)")
+    ap.add_argument("--max-passes", type=int, default=DEFAULT_MAX_PASSES,
+                    metavar="N",
+                    help="bound the fixed-point search at N generator passes "
+                         f"(default {DEFAULT_MAX_PASSES}; at least 2); the search stops "
+                         "as soon as the normalised comparison shows zero moves")
     args = ap.parse_args(argv)
 
-    # Snapshot the committed artefacts, then regenerate.
-    committed: dict[str, object] = {}
+    if args.max_passes < 2:
+        print("[evidence-determinism] FAIL: --max-passes must be at least 2: "
+              "a fixed point needs a second pass", file=sys.stderr)
+        return 2
+
+    # Snapshot the committed artefacts, then iterate to a fixed point.
+    committed: dict[str, str] = {}
     for relpath in COMPARED:
         p = REPO_ROOT / relpath
         if not p.is_file():
             raise SystemExit(f"[evidence-determinism] missing artefact: {relpath}")
         committed[relpath] = p.read_text(encoding="utf-8")
 
-    run_generators()
+    # Never leave an unconverged tree behind if a generator fails mid-search.
+    try:
+        outcome = converge(committed, generate_from, args.max_passes)
+    except BaseException:
+        for relpath in COMPARED:
+            (REPO_ROOT / relpath).write_text(committed[relpath], encoding="utf-8")
+        raise
 
-    # The prose checks run against the freshly regenerated evidence, so a document that
-    # contradicts the *current* generator output fails here rather than one release later.
-    for check in CHECKS:
-        res = subprocess.run([sys.executable, check], cwd=REPO_ROOT,
-                             capture_output=True, text=True, check=False)
-        if res.returncode != 0:
-            raise SystemExit(
-                f"[evidence-determinism] {check} failed with {res.returncode}:\n"
-                f"{res.stdout}\n{res.stderr}")
-
-    # Fixed point: run the same registry a second time over the artefacts the first
-    # pass just wrote. Every generator is a declared pure function of committed inputs,
-    # so identical output is the determinism property; a generator that consumes an
-    # artefact produced later in the same pass (a non-topological edge, or one of
-    # `FEEDBACK_EDGES`) only reaches it after two passes. The assertion does not care
-    # whether the first pass was *correct* -- only that the order has converged.
-    first: dict[str, str] = {
-        relpath: (REPO_ROOT / relpath).read_text(encoding="utf-8")
-        for relpath in COMPARED
-    }
-    run_generators()
-    moved = [relpath for relpath in COMPARED
-             if (REPO_ROOT / relpath).read_text(encoding="utf-8") != first[relpath]]
-
+    # Staleness is a separate, one-pass question, asked against the committed corpus:
+    # *is the committed artefact what the generator produces?* A stale corpus can still
+    # converge, and a converged corpus can still be stale; neither answer implies the
+    # other. `outcome.first` (pass 1) is the regenerated baseline this test is about.
     problems: list[str] = []
     fired: set[str] = set()
     for relpath in COMPARED:
-        problems += artefact_differences(relpath, committed[relpath], first[relpath],
-                                         fired)
-        if args.keep:
-            (REPO_ROOT / relpath).write_text(first[relpath], encoding="utf-8")
-        else:
-            (REPO_ROOT / relpath).write_text(committed[relpath], encoding="utf-8")
+        problems += artefact_differences(relpath, committed[relpath],
+                                         outcome.first[relpath], fired)
+
+    # The prose checks read the regenerated evidence. Run them only once the evidence
+    # has settled, so a failure to converge is not hidden behind a prose check.
+    check_failure: str | None = None
+    if outcome.converged:
+        for check in CHECKS:
+            res = subprocess.run([sys.executable, check], cwd=REPO_ROOT,
+                                 capture_output=True, text=True, check=False)
+            if res.returncode != 0:
+                check_failure = (
+                    f"[evidence-determinism] {check} failed with {res.returncode}:\n"
+                    f"{res.stdout}\n{res.stderr}")
+                break
+
+    # A settled result may be kept; anything else is restored, because an unconverged
+    # or nondeterministic tree must never be mistaken for regenerated evidence.
+    target = outcome.final if (outcome.converged and args.keep) else committed
+    for relpath in COMPARED:
+        (REPO_ROOT / relpath).write_text(target[relpath], encoding="utf-8")
 
     if fired:
         print("[evidence-determinism] normalised declared build-product fields: "
@@ -1363,26 +1545,66 @@ def main(argv: list[str]) -> int:
         print("  every other field is compared exactly "
               "(docs/DECISIONS.md D30, D33).")
 
-    if moved:
-        print(f"[evidence-determinism] FAIL: fixed point not reached -- "
-              f"{len(moved)} artefact(s) moved on a second identical pass")
-        for relpath in moved:
-            print(f"  MOVED: {relpath}")
+    # Report masked-only movement per pass: it is not evidence, so it never blocks a
+    # fixed point, but it is where a stale recorded input hash would otherwise hide.
+    for pass_no, _moved, masked_only in outcome.moves:
+        if masked_only:
+            print(f"[evidence-determinism] pass {pass_no}: {len(masked_only)} "
+                  "artefact(s) moved only in declared non-evidence fields (a recorded "
+                  "hash of a compared artefact, or of the build product):")
+            for relpath in masked_only:
+                print(f"  NORMALISED-MOVE: {relpath}")
+
+    if outcome.probe_moved:
+        print("[evidence-determinism] FAIL: genuine nondeterminism -- "
+              f"{len(outcome.probe_moved)} artefact(s) changed between two passes from "
+              "identical input bytes:")
+        for relpath in outcome.probe_moved:
+            print(f"  NONDETERMINISTIC: {relpath}")
+        if outcome.probe_masked:
+            print("  (masked-field-only changes on the same probe, not failures: "
+                  + ", ".join(outcome.probe_masked) + ")")
+        print("  A generator that returns different bytes for the same input is not a "
+              "slow fixed point; iteration cannot settle it. Fix the generator -- do "
+              "not raise --max-passes.")
+        return 1
+
+    if outcome.bound_exceeded:
+        print(f"[evidence-determinism] FAIL: no fixed point within "
+              f"{args.max_passes} pass(es)")
+        for pass_no, moved, _masked in outcome.moves:
+            print(f"  pass {pass_no}: {len(moved)} evidence move(s)")
+            for relpath in moved:
+                print(f"    MOVED: {relpath}")
         if FEEDBACK_EDGES:
-            print("  Declared feedback edges (a second pass is required for these inputs):")
+            print("  Declared feedback edges (each is expected to settle in one extra "
+                  "pass):")
             for edge in FEEDBACK_EDGES:
                 print(f"    {edge['consumer']} reads {edge['reads']} from "
                       f"{edge['artefact']}")
-        print("  Order the registries topologically, or split the tool: a second pass "
-              "must produce identical bytes.")
+        print("  A declared feedback edge must settle; a move that persists is either "
+              "an undeclared edge or nondeterminism. Raise --max-passes only after "
+              "showing the extra pass settles.")
+        return 1
+
+    print(f"[evidence-determinism] converged: fixed point reached after "
+          f"{outcome.passes_used} pass(es)")
+    for pass_no, moved, masked_only in outcome.moves:
+        print(f"  pass {pass_no}: {len(moved)} evidence move(s), "
+              f"{len(masked_only)} masked-only")
+    if outcome.probe_masked:
+        print("[evidence-determinism] determinism probe: "
+              f"{len(outcome.probe_masked)} masked-only, 0 evidence move(s)")
+
+    if check_failure:
+        print(check_failure)
+        return 1
 
     if problems:
         print(f"[evidence-determinism] FAIL: {len(problems)} stale artefact(s)")
         for p in problems:
             print(f"  STALE: {p}")
         print("  Regenerate and commit: the generators are the source of truth.")
-
-    if moved or problems:
         return 1
 
     print(f"[evidence-determinism] ok: {len(COMPARED)} artefact(s) reproduce "

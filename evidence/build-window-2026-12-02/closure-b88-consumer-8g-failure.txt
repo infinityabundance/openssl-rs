@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/work/forensics/tools/consumer_closure.py", line 49952, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/work/forensics/tools/consumer_closure.py", line 49877, in main
+    receipt = build_receipt(args)
+              ^^^^^^^^^^^^^^^^^^^
+  File "/work/forensics/tools/consumer_closure.py", line 39489, in build_receipt
+    g.precision.run()
+  File "/work/forensics/tools/consumer_closure.py", line 1978, in run
+    self.build_summary()
+  File "/work/forensics/tools/consumer_closure.py", line 1183, in build_summary
+    self.summary[f][k] |= consumer_obtainable
+MemoryError

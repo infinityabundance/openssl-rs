@@ -528,7 +528,7 @@ PHASE4_MODULES = [
     "src/runtime/bio/mod.rs",
     "src/runtime/bio/iolib.rs",
     "src/runtime/bio/method.rs",
-    "src/runtime/bio/sys.rs",
+    "src/bio_sys_leaf.rs",
     "src/runtime/bio/print.rs",
     "src/runtime/bio/dump.rs",
     "src/runtime/bio/retry.rs",

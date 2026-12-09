@@ -46,19 +46,10 @@ use crate::runtime::str::OPENSSL_strlcpy;
 
 use crate::runtime::bio::sys;
 
-/// `LP_ENTRY_SIZE` — `PATH_MAX` on the admitted profile.
-const LP_ENTRY_SIZE: usize = 4096;
-
-/// `struct LP_dir_context_st`, as far as its size and its `entry_name` interior
-/// pointer are concerned. The `DIR *` is kept as an opaque `*mut c_void` because
-/// only the C shim ever dereferences it.
-#[repr(C)]
-pub struct OpenSslDirCtx {
-    /// The platform's `DIR *`, from `openssl_rs_dir_open`.
-    dir: *mut c_void,
-    /// `char entry_name[LP_ENTRY_SIZE + 1]`.
-    entry_name: [c_char; LP_ENTRY_SIZE + 1],
-}
+// The context layout is a leaf definition (`dir_leaf`): it reaches no
+// `static`/`thread_local!`/`OnceLock`, so the SSL artifact can name the handle
+// type while the allocation, `errno` and the exports stay here.
+pub(crate) use crate::dir_leaf::OpenSslDirCtx;
 
 extern "C" {
     /// `opendir(3)`, wrapped so the `DIR` type never escapes C.

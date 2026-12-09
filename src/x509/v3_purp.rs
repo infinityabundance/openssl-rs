@@ -72,6 +72,7 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use crate::asn1::layout::{Asn1String, V_ASN1_NEG_INTEGER};
 use crate::asn1::prim::{ASN1_INTEGER_cmp, ASN1_INTEGER_get, ASN1_OBJECT_free};
 use crate::asn1::string::{ASN1_BIT_STRING_free, ASN1_OCTET_STRING_cmp, ASN1_OCTET_STRING_free};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::evp::legacy_sha::EVP_sha1;
 use crate::evp::pkey::{EVP_PKEY_is_a, EvpPkey};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
@@ -82,7 +83,6 @@ use crate::runtime::err::err_reasons::{
 };
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{raise_site, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     Asn1Object, NID_OCSP_sign, NID_anyExtendedKeyUsage, NID_authority_key_identifier,
@@ -1700,10 +1700,10 @@ impl CacheBuild {
             (*x).ex_nscert = nscert;
             (*x).sha1_hash = sha1_hash;
             (*x).skid = skid.map_or(ptr::null_mut(), |v| v.into_raw());
-            (*x).akid = akid.map_or(ptr::null_mut(), |v| v.into_raw().cast::<c_void>());
-            (*x).crldp = crldp.map_or(ptr::null_mut(), |v| v.into_raw().cast::<c_void>());
-            (*x).altname = altname.map_or(ptr::null_mut(), |v| v.into_raw().cast::<c_void>());
-            (*x).nc = nc.map_or(ptr::null_mut(), |v| v.into_raw().cast::<c_void>());
+            (*x).set_akid(akid.map_or(ptr::null_mut(), |v| v.into_raw()));
+            (*x).crldp = crldp.map_or(ptr::null_mut(), |v| v.into_raw());
+            (*x).altname = altname.map_or(ptr::null_mut(), |v| v.into_raw());
+            (*x).set_nc(nc.map_or(ptr::null_mut(), |v| v.into_raw()));
             (*x).rfc3779_addr =
                 rfc3779_addr.map_or(ptr::null_mut(), |v| v.into_raw().cast::<c_void>());
             (*x).rfc3779_asid =
@@ -1905,13 +1905,15 @@ unsafe fn check_sig_alg_match(issuer_key: *const EvpPkey, subject: *const X509) 
 #[no_mangle]
 pub unsafe extern "C" fn ossl_x509v3_cache_extensions(x: *mut X509) -> c_int {
     // SAFETY: `x` is live per the contract; its lock field is NULL or live.
-    if unsafe { CRYPTO_THREAD_write_lock((*x).lock) } == 0 {
+    if unsafe { CRYPTO_THREAD_write_lock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
+        == 0
+    {
         return 0;
     }
     // SAFETY: `x` is live and now write-locked.
     if (unsafe { (*x).ex_flags } & EXFLAG_SET) != 0 {
         // SAFETY: the lock is held.
-        unsafe { CRYPTO_THREAD_unlock((*x).lock) };
+        unsafe { CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) };
         // SAFETY: `x` is live.
         return c_int::from(unsafe { ((*x).ex_flags & EXFLAG_INVALID) == 0 });
     }
@@ -1944,7 +1946,7 @@ pub unsafe extern "C" fn ossl_x509v3_cache_extensions(x: *mut X509) -> c_int {
     // SAFETY: `x` is live and write-locked.
     let invalid = (unsafe { (*x).ex_flags } & EXFLAG_INVALID) != 0;
     // SAFETY: the lock is held.
-    unsafe { CRYPTO_THREAD_unlock((*x).lock) };
+    unsafe { CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) };
     if invalid {
         // SAFETY: the site is a compiled-in constant.
         unsafe { raise_site(&V3_PURP_677) };
@@ -1973,22 +1975,16 @@ pub(crate) unsafe fn ossl_x509v3_cache_free(x: *mut X509) {
             core::mem::replace(&mut (*x).skid, ptr::null_mut()),
             ASN1_OCTET_STRING_free,
         ));
+        release_cache_value(CacheValue::adopt((*x).take_akid(), AUTHORITY_KEYID_free));
         release_cache_value(CacheValue::adopt(
-            core::mem::replace(&mut (*x).akid, ptr::null_mut()).cast::<AuthorityKeyid>(),
-            AUTHORITY_KEYID_free,
-        ));
-        release_cache_value(CacheValue::adopt(
-            core::mem::replace(&mut (*x).crldp, ptr::null_mut()).cast::<OpenSslStack>(),
+            core::mem::replace(&mut (*x).crldp, ptr::null_mut()),
             release_dist_points,
         ));
         release_cache_value(CacheValue::adopt(
-            core::mem::replace(&mut (*x).altname, ptr::null_mut()).cast::<OpenSslStack>(),
+            core::mem::replace(&mut (*x).altname, ptr::null_mut()),
             GENERAL_NAMES_free,
         ));
-        release_cache_value(CacheValue::adopt(
-            core::mem::replace(&mut (*x).nc, ptr::null_mut()).cast::<NameConstraints>(),
-            NAME_CONSTRAINTS_free,
-        ));
+        release_cache_value(CacheValue::adopt((*x).take_nc(), NAME_CONSTRAINTS_free));
         release_cache_value(CacheValue::adopt(
             core::mem::replace(&mut (*x).rfc3779_addr, ptr::null_mut()).cast::<OpenSslStack>(),
             release_address_families,
@@ -2088,11 +2084,13 @@ unsafe fn check_ca(x: *const X509) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn X509_set_proxy_flag(x: *mut X509) {
     // SAFETY: `x` is live; its lock is live per the contract.
-    if unsafe { CRYPTO_THREAD_write_lock((*x).lock) } != 0 {
+    if unsafe { CRYPTO_THREAD_write_lock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) }
+        != 0
+    {
         // SAFETY: `x` is live and now write-locked.
         unsafe { (*x).ex_flags |= EXFLAG_PROXY };
         // SAFETY: the lock is held.
-        unsafe { CRYPTO_THREAD_unlock((*x).lock) };
+        unsafe { CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>()) };
     }
 }
 
@@ -2513,7 +2511,7 @@ pub unsafe extern "C" fn ossl_x509_likely_issued(issuer: *mut X509, subject: *mu
         return X509_V_ERR_UNSPECIFIED;
     }
     // SAFETY: both are live and now cached.
-    let ret = unsafe { X509_check_akid(issuer, (*subject).akid.cast::<AuthorityKeyid>()) };
+    let ret = unsafe { X509_check_akid(issuer, (*subject).akid()) };
     if ret != X509_V_OK {
         return ret;
     }
@@ -2724,7 +2722,7 @@ pub unsafe extern "C" fn X509_get0_authority_key_id(
     // SAFETY: `x` is live; its akid cache slot is NULL or a live AUTHORITY_KEYID.
     if !unsafe { (*x).akid.is_null() } {
         // SAFETY: the akid is non-NULL and live.
-        unsafe { (*(*x).akid.cast::<AuthorityKeyid>()).keyid }
+        unsafe { (*(*x).akid()).keyid }
     } else {
         ptr::null()
     }
@@ -2745,7 +2743,7 @@ pub unsafe extern "C" fn X509_get0_authority_issuer(x: *mut X509) -> *const Open
     // SAFETY: `x` is live; its akid cache slot is NULL or a live AUTHORITY_KEYID.
     if !unsafe { (*x).akid.is_null() } {
         // SAFETY: the akid is non-NULL and live.
-        unsafe { (*(*x).akid.cast::<AuthorityKeyid>()).issuer }
+        unsafe { (*(*x).akid()).issuer }
     } else {
         ptr::null()
     }
@@ -2768,7 +2766,7 @@ pub unsafe extern "C" fn X509_get0_authority_serial(
     // SAFETY: `x` is live; its akid cache slot is NULL or a live AUTHORITY_KEYID.
     if !unsafe { (*x).akid.is_null() } {
         // SAFETY: the akid is non-NULL and live.
-        unsafe { (*(*x).akid.cast::<AuthorityKeyid>()).serial }
+        unsafe { (*(*x).akid()).serial }
     } else {
         ptr::null()
     }
@@ -2943,7 +2941,7 @@ mod crldp_lazy_tests {
     /// `x` must be a live certificate whose extensions were cached.
     unsafe fn dp_at(x: *mut X509, i: c_int) -> *mut DistPoint {
         // SAFETY: `x` is live; `crldp` is its cached stack.
-        let stack = unsafe { (*x).crldp }.cast::<OpenSslStack>();
+        let stack = unsafe { (*x).crldp };
         // SAFETY: `i` is in range per the caller.
         unsafe { OPENSSL_sk_value(stack, i) }.cast::<DistPoint>()
     }
@@ -2978,7 +2976,7 @@ mod crldp_lazy_tests {
     unsafe fn canary_eager_expand(x: *mut X509) -> usize {
         // SAFETY: `x` is live and cached per the contract.
         unsafe {
-            let stack = (*x).crldp.cast::<OpenSslStack>();
+            let stack = (*x).crldp;
             let n = OPENSSL_sk_num(stack);
             let mut expanded = 0;
             for i in 0..n {
@@ -3017,7 +3015,7 @@ mod crldp_lazy_tests {
             let x = cert_with_crldp(RDNS, 64, &der);
             assert_eq!(ossl_x509v3_cache_extensions(x), 1);
             // SAFETY: `x` is live and cached.
-            let stack = (*x).crldp.cast::<OpenSslStack>();
+            let stack = (*x).crldp;
             // SAFETY: the stack is live.
             assert_eq!(OPENSSL_sk_num(stack), DPS as c_int);
             let mut expanded = 0usize;

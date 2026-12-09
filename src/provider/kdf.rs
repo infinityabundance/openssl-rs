@@ -76,6 +76,10 @@ use crate::context::thread_data::{
     ossl_crypto_thread_clean, ossl_crypto_thread_join, ossl_crypto_thread_start,
     ossl_get_avail_threads,
 };
+use crate::crypto_abi::{
+    cleanse, CRYPTO_calloc, CRYPTO_clear_free, CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc,
+    CRYPTO_memcmp, CRYPTO_strdup, CRYPTO_zalloc,
+};
 use crate::der_writer::{
     ossl_DER_w_begin_sequence, ossl_DER_w_end_sequence, ossl_DER_w_octet_string,
     ossl_DER_w_octet_string_uint32, ossl_DER_w_precompiled,
@@ -152,10 +156,6 @@ use crate::provider::util::{
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::err_reasons;
 use crate::runtime::err::{err_sites, raise_site, raise_site_data, raise_site_dynamic};
-use crate::runtime::mem::{
-    cleanse, CRYPTO_calloc, CRYPTO_clear_free, CRYPTO_clear_realloc, CRYPTO_free, CRYPTO_malloc,
-    CRYPTO_memcmp, CRYPTO_strdup, CRYPTO_zalloc,
-};
 use crate::runtime::obj::NID_des_ede3_cbc;
 use crate::runtime::secure::{CRYPTO_secure_calloc, CRYPTO_secure_clear_free};
 use crate::runtime::str::{OPENSSL_strcasecmp, OPENSSL_strncasecmp};
@@ -13281,9 +13281,7 @@ mod tests {
     /// `Ctrl.<anything> = <key>:<value>` is one parameter whose **key is the value's** -- so the
     /// file's own `Ctrl.lanes = threads:0` really does set `threads`, as it does in the harness.
     /// A `hex` prefix means the octets the hex spells; anything else is the value's own ASCII.
-    const ARGON2_VECTORS: &str = include_str!(
-        "../../forensics/authorities/src/openssl-3.6.4/test/recipes/30-test_evp_data/evpkdf_argon2.txt"
-    );
+    const ARGON2_VECTORS: &str = include_str!("testdata/evpkdf_argon2.txt");
 
     /// A NUL-terminated copy of an ASCII token, for the C-ABI key arguments.
     fn argon2_cstr(s: &str) -> Vec<u8> {
@@ -14085,7 +14083,8 @@ mod tests {
     /// replaced, and installs the new one.
     #[test]
     fn x942kdf_set_buffer_wipes_and_replaces_the_previous_secret() {
-        use crate::runtime::mem::{free_probe, CRYPTO_malloc};
+        use crate::crypto_abi::CRYPTO_malloc;
+        use crate::runtime::mem::free_probe;
 
         let old_len = 8usize;
         let mut replacement = [0x11u8, 0x22, 0x33, 0x44];

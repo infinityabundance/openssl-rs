@@ -1,0 +1,182 @@
+[
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "m-prime recovery",
+    "file": "src/ml_kem/key.rs",
+    "lines": "612; src/ml_kem/arith.rs:1299-1328",
+    "observation": "decrypt_cpa decodes/decompresses u and v, computes v - s^T u, compresses to one bit and encodes m-prime. No conditional on the recovered value appears.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Tampered-ciphertext decaps returns 1 and 32 bytes with an unchanged error queue; disassemble/count instructions across inputs differing in one bit."
+  },
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "c-prime recomputation",
+    "file": "src/ml_kem/key.rs",
+    "lines": "618-625; src/ml_kem/arith.rs:1227-1292",
+    "observation": "hash_g then encrypt_cpa recompute c-prime. The only conditionals test XOF success, not data.",
+    "classification": "BRANCHFUL",
+    "build_test_target": "Force an internal XOF failure and confirm decap takes the failure_key path and returns 1; confirm normal c-prime recomputation has no data-dependent branch."
+  },
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "c versus c-prime comparison",
+    "file": "src/ml_kem/key.rs",
+    "lines": "633-636; src/runtime/mem.rs:1138-1161",
+    "observation": "constant_time_eq_int_8(0, CRYPTO_memcmp(ctext, tmp_ctext, ctext_bytes)). CRYPTO_memcmp OR-accumulates every byte over the whole ciphertext length before one normalising test; len==0 and NULL are the only branches.",
+    "classification": "FULL_LENGTH_COMPARE",
+    "build_test_target": "Compile CRYPTO_memcmp and assert one loop with no early-exit conditional jump; compare buffers differing at byte 0 and at the last byte under callgrind; re-run the T14/T15 machine-code check."
+  },
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "implicit-rejection selection of K",
+    "file": "src/ml_kem/key.rs",
+    "lines": "637-639; src/runtime/constant_time.rs:128-138",
+    "observation": "Per-byte constant_time_select_8(mask, kr[i], failure_key[i]); constant_time_select is (value_barrier(mask) & a) | (value_barrier(!mask) & b) with value_barrier = black_box. No if/else chooses K.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Disassemble decap release machine code for the two mask values and assert no conditional jump/call; dudect/ctgrind on decap."
+  },
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "failure key J(z||c)",
+    "file": "src/ml_kem/key.rs",
+    "lines": "594-601; src/ml_kem/arith.rs:251-276",
+    "observation": "J(z||c) is computed unconditionally before the comparison, so the rejection key exists on both paths.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Assert tampered-c decaps output equals SHAKE256-32(z||c), deterministic and distinct per tampered c."
+  },
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "error-return uniformity",
+    "file": "src/ml_kem/key.rs",
+    "lines": "1336-1360; 601-611; 624-631",
+    "observation": "Argument rejection and kdf failure return 0; hash_g/encrypt_cpa internal failure returns 1 with failure_key; a valid-length tampered ciphertext takes the mask path and returns 1 with 32 bytes. No branch depends on ciphertext validity.",
+    "classification": "BRANCHFUL",
+    "build_test_target": "Decaps of c versus one-bit-tampered c must produce identical return codes and identical error-queue state; wrong-length c returns 0 and writes 32 RNG bytes."
+  },
+  {
+    "mechanism": "ML-KEM decapsulation",
+    "boundary": "secret zeroization",
+    "file": "src/ml_kem/key.rs",
+    "lines": "609-610; 628-630; 640-642; 1373-1374; 1387-1388; 1401-1402",
+    "observation": "decrypted m-prime (32 of 96 bytes; tail is public pkhash), all 64 bytes of kr, and all 32 bytes of failure_key are cleansed on failure and success; caller scratch is cleansed per arm.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Instrument OPENSSL_cleanse/CRYPTO_secure_clear_free and assert the ranges are zeroed after success and forced internal failure."
+  },
+  {
+    "mechanism": "ML-DSA signing",
+    "boundary": "rnd production",
+    "file": "src/provider/ml_dsa_sig.rs",
+    "lines": "523-539; 593-609; src/ml_dsa/sign.rs:474-489",
+    "observation": "Precedence: test_entropy, else deterministic rnd=0, else RAND_priv_bytes_ex of 32 bytes. rnd is always ML_DSA_ENTROPY_LEN via src/ml_dsa/mod.rs:71; rho_prime = H(K||rnd||mu).",
+    "classification": "BRANCHFUL",
+    "build_test_target": "Assert each mode is reachable; deterministic mode is byte-reproducible; random mode differs; test-entropy is used verbatim; signature is byte-identical to the authority for fixed key+rnd+mu."
+  },
+  {
+    "mechanism": "ML-DSA signing",
+    "boundary": "rejection-sampling loop",
+    "file": "src/ml_dsa/sign.rs",
+    "lines": "500-595",
+    "observation": "loop with kappa += l; two continue branches on secret-derived z_max/r0_max and ct0_max/h_ones (combined branchlessly then black_box); break on success; XOF-failure breaks with ret=0. No explicit kappa upper bound.",
+    "classification": "BRANCHFUL",
+    "build_test_target": "Sign 10k messages across all parameter sets, assert every signature verifies and record max kappa iterations; force a first-attempt rejection and assert no output bytes are written before acceptance."
+  },
+  {
+    "mechanism": "ML-DSA signing",
+    "boundary": "SampleInBall challenge generation",
+    "file": "src/ml_dsa/sample.rs",
+    "lines": "360-425; call at src/ml_dsa/sign.rs:538-548",
+    "observation": "Fisher-Yates sampler with a rejection loop (candidate <= end) and re-squeeze; the source explicitly documents that it is not constant time and that the leak is an accepted index/nibble acceptance.",
+    "classification": "BRANCHFUL",
+    "build_test_target": "For fixed c_tilde assert tau coefficients set, indices distinct, and output byte-identical to the authority; confirm the seed is the public/derived c_tilde."
+  },
+  {
+    "mechanism": "ML-DSA signing",
+    "boundary": "hint generation",
+    "file": "src/ml_dsa/sign.rs",
+    "lines": "582; src/ml_dsa/poly.rs:319-322; src/ml_dsa/key_compress.rs:93-97",
+    "observation": "vector_make_hint and poly_make_hint are pure arithmetic (mod_sub, reduce_once, high_bits); the only branch is on the public parameter gamma2.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Assert vector_count_ones(hint) <= omega and that use_hint reconstructs a verifying signature; omega+1 ones must fail verification."
+  },
+  {
+    "mechanism": "ML-DSA verify",
+    "boundary": "hint consumption and c_tilde comparison",
+    "file": "src/ml_dsa/sign.rs",
+    "lines": "772-773; 793-796; extern memcmp declared 76-81",
+    "observation": "poly_use_hint is branchful on public hint/r0; verify compares recomputed c_tilde to the signature's c_tilde with plain libc memcmp (early exit), on public data only.",
+    "classification": "EARLY_EXIT",
+    "build_test_target": "Witness that only public values reach the memcmp; confirm no secret is an operand."
+  },
+  {
+    "mechanism": "ML-DSA signing",
+    "boundary": "RNG failure handling",
+    "file": "src/provider/ml_dsa_sig.rs",
+    "lines": "529-537; 599-607",
+    "observation": "FINDING-1 (LOW): on RAND_priv_bytes_ex <= 0 both entry points return 0 without cleansing the 32-byte stack rand_tmp, which a failing DRBG or custom RAND_METHOD.bytes may have partially written. The ML-KEM port cleanses on the same failure at src/ml_kem/key.rs:1179-1183.",
+    "classification": "EARLY_EXIT",
+    "build_test_target": "Install a RAND_METHOD.bytes that writes a 32-byte canary then returns -1; assert sign returns 0 and the canary is not left on the stack. Expected to fail today (confirms FINDING-1)."
+  },
+  {
+    "mechanism": "ML-DSA signing",
+    "boundary": "secret zeroization",
+    "file": "src/ml_dsa/sign.rs",
+    "lines": "601-602; 399-404; 600; 160-163; 874",
+    "observation": "rho_prime and c_tilde cleansed on every exit; the signing scratch blob (y, s1_ntt, s2_ntt, t0_ntt, cs1, cs2, sig.z, hint) uses Release::Cleansed and CRYPTO_clear_free via drop(alloc); local mu cleansed. Verify scratch is Release::Plain (public).",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Instrument and assert rho_prime, c_tilde and the whole scratch blob are zeroed after signing, including an early break-err path."
+  },
+  {
+    "mechanism": "SLH-DSA ADRS",
+    "boundary": "field offsets and sizes",
+    "file": "src/slh_dsa/adrs.rs",
+    "lines": "64-84; 110-127",
+    "observation": "Uncompressed: layer 0, tree 4, type 16, keypair 20, chain/height 24, hash/index 28; type-clear length 12. Compressed: layer 0, tree 1, type 9, keypair 10, chain 14, hash 18; type-clear length 12 (reuses the uncompressed constant deliberately).",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Static/assert test that constants match the table and that the compressed clear (12 bytes from offset 10) stays within the 22-byte blob."
+  },
+  {
+    "mechanism": "SLH-DSA ADRS",
+    "boundary": "set_type_and_clear (uncompressed)",
+    "file": "src/slh_dsa/adrs.rs",
+    "lines": "165-175",
+    "observation": "Writes type at 16..20 then clears 20..32 (keypair, chain/height, hash/index), i.e. the type-specific region. It does not clear layer 0..4 or tree 4..16, which are shared context.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Prefill 0xFF, call with a type, assert bytes 20..32 are zero, type is in place, layer/tree unchanged."
+  },
+  {
+    "mechanism": "SLH-DSA ADRS",
+    "boundary": "set_type_and_clear (compressed)",
+    "file": "src/slh_dsa/adrs.rs",
+    "lines": "291-301",
+    "observation": "Writes type at 9 then clears 10..22 (12 bytes, exactly the 22-byte blob); bytes 22..32 untouched.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Prefill 0xFF, call, assert 10..22 zero and 22..32 unchanged."
+  },
+  {
+    "mechanism": "SLH-DSA ADRS",
+    "boundary": "setters and stale-type risk",
+    "file": "src/slh_dsa/adrs.rs",
+    "lines": "136-254; 265-385; callers src/slh_dsa/wots.rs:203-206,260-263,327-331,490-493; src/slh_dsa/fors.rs:101-107,445-448; src/slh_dsa/xmss.rs:67-70,104-107,163-166,227-230,237-241; src/slh_dsa/dsa.rs:221-224,405-408",
+    "observation": "Every type change routes through set_type_and_clear, which zeros keypair/chain/hash after writing the new type, so no stale type-specific bytes can survive. Layer/tree are preserved deliberately by a preceding copy.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Populate type A chain/hash/keypair, switch to type B, assert keypair/chain/hash zero and layer/tree preserved."
+  },
+  {
+    "mechanism": "SLH-DSA ADRS",
+    "boundary": "tree-address high half precondition",
+    "file": "src/slh_dsa/adrs.rs",
+    "lines": "141-156; callers src/slh_dsa/hypertree.rs:63-67,170-174; src/slh_dsa/dsa.rs:166,343",
+    "observation": "set_tree_address writes only 8..16 and assumes 4..8 are already zero. This is a documented value precondition; every caller zeroes the blob first. Not hidden, but retained.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "zero then set_tree_address(x): assert 4..8 zero and 8..16 equals BE(x); negative control with a dirty high half shows it persists."
+  },
+  {
+    "mechanism": "SLH-DSA ADRS",
+    "boundary": "index extraction and size",
+    "file": "src/slh_dsa/adrs.rs",
+    "lines": "215-231; 402-404; callers src/slh_dsa/xmss.rs:252-256; src/slh_dsa/fors.rs:418-426",
+    "observation": "set_tree_index is an alias of set_hash_address writing u32 BE at 28..32; set_tree_height is an alias of set_chain_address writing u32 BE at 24..28. Callers pass u32 node ids.",
+    "classification": "BRANCHLESS_LOOKING",
+    "build_test_target": "Round-trip set_tree_index(0) and set_tree_index(0xFFFFFFFF) at 28..32 BE; set_tree_height at 24..28."
+  }
+]

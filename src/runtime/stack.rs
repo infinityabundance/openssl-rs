@@ -71,11 +71,8 @@ use crate::ffi::guard_ffi;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
 
-/// Opaque handle matching the C `OPENSSL_STACK *`.
-#[repr(C)]
-pub struct OpenSslStack {
-    _private: [u8; 0],
-}
+/// Opaque handle matching the C `OPENSSL_STACK *` — defined in [`crate::evp_leaf`].
+pub use crate::evp_leaf::OpenSslStack;
 
 type CompFn = unsafe extern "C" fn(*const c_void, *const c_void) -> c_int;
 type FreeFn = unsafe extern "C" fn(*mut c_void);

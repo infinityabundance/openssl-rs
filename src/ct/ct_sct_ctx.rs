@@ -27,10 +27,10 @@ use crate::runtime::owned_str::OwnedStr;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
 use crate::evp::pkey::{EVP_PKEY_free, EvpPkey};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_authority_key_identifier, NID_ct_precert_poison, NID_ct_precert_scts,
@@ -490,7 +490,7 @@ pub(crate) unsafe fn SCT_CTX_set1_issuer(sctx: *mut SctCtx, issuer: *const X509)
     // SAFETY: `issuer` is live per the contract; the key field is the embedded `X509_PUBKEY *`.
     let pubkey = unsafe { (*issuer).cert_info.key };
     // SAFETY: `sctx` and `pubkey` are live per the contract.
-    unsafe { SCT_CTX_set1_issuer_pubkey(sctx, pubkey) }
+    unsafe { SCT_CTX_set1_issuer_pubkey(sctx, pubkey.cast::<X509Pubkey>()) }
 }
 
 /// `int SCT_CTX_set1_issuer_pubkey(SCT_CTX *sctx, X509_PUBKEY *pubkey)` —

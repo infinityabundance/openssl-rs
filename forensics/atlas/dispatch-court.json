@@ -2,7 +2,7 @@
   "authority": "openssl-3.6.4-production",
   "body": {
     "authority_census": {
-      "crate_files_read": 878,
+      "crate_files_read": 941,
       "function_type_typedefs": 631,
       "identity_macros": 277,
       "identity_macros_non_numeric": 0
@@ -12,14 +12,18 @@
       "identities_authority_only": 39,
       "identities_checked": 238,
       "identities_mismatches": 0,
-      "links_convention": 302,
+      "linked": 358,
+      "links_convention": 304,
       "links_documented": 25,
-      "links_explicit": 23,
+      "links_explicit": 29,
       "problems": 0,
-      "signatures_authority_only": 285,
-      "signatures_checked": 357,
+      "signatures_authority_only": 282,
+      "signatures_checked": 368,
+      "signatures_exempt_authority_exported_prototype": 10,
+      "signatures_exempt_crate_local": 3,
       "signatures_mismatches": 0,
-      "signatures_not_a_dispatch": 267,
+      "signatures_not_a_dispatch": 289,
+      "signatures_refused_exemptions": 0,
       "signatures_unlinked": 0,
       "signatures_unmapped": 0
     },
@@ -135,43 +139,43 @@
         {
           "authority": 50,
           "crate": 50,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_CTRL"
         },
         {
           "authority": 45,
           "crate": 45,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_FREE"
         },
         {
           "authority": 49,
           "crate": 49,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_GETS"
         },
         {
           "authority": 48,
           "crate": 48,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_PUTS"
         },
         {
           "authority": 42,
           "crate": 42,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_READ_EX"
         },
         {
           "authority": 44,
           "crate": 44,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_UP_REF"
         },
         {
           "authority": 43,
           "crate": 43,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_BIO_WRITE_EX"
         },
         {
@@ -297,25 +301,25 @@
         {
           "authority": 102,
           "crate": 102,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_CLEANUP_ENTROPY"
         },
         {
           "authority": 104,
           "crate": 104,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_CLEANUP_NONCE"
         },
         {
           "authority": 96,
           "crate": 96,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_CLEANUP_USER_ENTROPY"
         },
         {
           "authority": 97,
           "crate": 97,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_CLEANUP_USER_NONCE"
         },
         {
@@ -531,25 +535,25 @@
         {
           "authority": 101,
           "crate": 101,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_GET_ENTROPY"
         },
         {
           "authority": 103,
           "crate": 103,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_GET_NONCE"
         },
         {
           "authority": 98,
           "crate": 98,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_GET_USER_ENTROPY"
         },
         {
           "authority": 99,
           "crate": 99,
-          "crate_at": "src/context/dispatch.rs",
+          "crate_at": "src/dispatch_leaf.rs",
           "symbol": "OSSL_FUNC_GET_USER_NONCE"
         },
         {
@@ -1497,7 +1501,7 @@
       ],
       "mismatches": []
     },
-    "link_rule": "an alias is resolved to its authority typedef by `NOT_A_DISPATCH` first, then `LINKS`, then the squashed name with an optional `OSSLFunc`/`OsslFunc` prefix and `Fn` suffix removed, then the `OSSL_FUNC_*_fn` names in its doc comment. An alias that none of them resolves must be exempted with a reason, so a typo cannot silently acquire no counterpart; the tables accept `Name@src/path.rs` for a name the crate declares twice with different types",
+    "link_rule": "an alias is resolved to its authority typedef by `NOT_A_DISPATCH` first, then `LINKS`, then the squashed name with an optional `OSSLFunc`/`OsslFunc` prefix and `Fn` suffix removed, then the `OSSL_FUNC_*_fn` names in its doc comment. An alias that none of them resolves must be exempted with a reason, so a typo cannot silently acquire no counterpart; the tables accept `Name@src/path.rs` for a name the crate declares twice with different types. An exemption that belongs to a named class also carries a category and the export it restates, reported as `exempt_authority_exported_prototype` or `exempt_crate_local`; a classified alias the convention still resolves to a real typedef is refused, so the category cannot hide a checkable dispatch callback",
     "note": "`signatures_authority_only` is coverage, not a defect: the authority declares the dispatch contract for every stratum and the crate has reached seven of them, so an unclaimed typedef is work not yet done rather than a disagreement. What is a defect is a claim that disagrees, an alias that links to nothing and is not exempted, and a link or exemption that names something that does not exist.",
     "problems": [],
     "sensitivity": {
@@ -1579,9 +1583,6 @@
         "OSSL_FUNC_BIO_vsnprintf_fn",
         "OSSL_FUNC_CRYPTO_clear_free_fn",
         "OSSL_FUNC_CRYPTO_clear_realloc_fn",
-        "OSSL_FUNC_CRYPTO_free_fn",
-        "OSSL_FUNC_CRYPTO_malloc_fn",
-        "OSSL_FUNC_CRYPTO_realloc_fn",
         "OSSL_FUNC_CRYPTO_secure_allocated_fn",
         "OSSL_FUNC_CRYPTO_secure_clear_free_fn",
         "OSSL_FUNC_CRYPTO_secure_free_fn",
@@ -1985,60 +1986,84 @@
           "how": "convention"
         },
         {
-          "alias": "OsslFuncBioReadEx",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_read_ex_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), int:8:u, ptr(int:8:u))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), int:8:u, ptr(int:8:u))",
+          "alias": "D2iOfVoid",
+          "at": "src/crypto_abi.rs",
+          "authority": "d2i_of_void",
+          "authority_signature": "fptr(ptr(opaque); ptr(ptr(opaque)), ptr(ptr(const(int:1:u))), int:8:s)",
+          "crate_signature": "fptr(ptr(opaque); ptr(ptr(opaque)), ptr(ptr(const(int:1:u))), int:8:s)",
           "how": "convention"
         },
         {
-          "alias": "OsslFuncBioWriteEx",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_write_ex_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)), int:8:u, ptr(int:8:u))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)), int:8:u, ptr(int:8:u))",
+          "alias": "I2dOfVoid",
+          "at": "src/crypto_abi.rs",
+          "authority": "i2d_of_void",
+          "authority_signature": "fptr(int:4:s; ptr(const(opaque)), ptr(ptr(int:1:u)))",
+          "crate_signature": "fptr(int:4:s; ptr(const(opaque)), ptr(ptr(int:1:u)))",
           "how": "convention"
         },
         {
-          "alias": "OsslFuncBioGets",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_gets_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
-          "how": "convention"
+          "alias": "ExNewFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "CRYPTO_EX_new",
+          "authority_signature": "fptr(void; ptr(opaque), ptr(opaque), ptr(opaque), int:4:s, int:8:s, ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque), ptr(opaque), ptr(opaque), int:4:s, int:8:s, ptr(opaque))",
+          "how": "explicit"
         },
         {
-          "alias": "OsslFuncBioPuts",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_puts_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
-          "how": "convention"
+          "alias": "ExDupFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "CRYPTO_EX_dup",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)), ptr(ptr(opaque)), int:4:s, int:8:s, ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)), ptr(ptr(opaque)), int:4:s, int:8:s, ptr(opaque))",
+          "how": "explicit"
         },
         {
-          "alias": "OsslFuncBioCtrl",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_ctrl_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque))",
-          "how": "convention"
+          "alias": "MemMallocFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "CRYPTO_malloc_fn",
+          "authority_signature": "fptr(ptr(opaque); int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "crate_signature": "fptr(ptr(opaque); int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "how": "explicit"
         },
         {
-          "alias": "OsslFuncBioUpRef",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_up_ref_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
+          "alias": "MemMallocFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "OSSL_FUNC_CRYPTO_malloc_fn",
+          "authority_signature": "fptr(ptr(opaque); int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "crate_signature": "fptr(ptr(opaque); int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "how": "explicit"
         },
         {
-          "alias": "OsslFuncBioFree",
-          "at": "src/context/dispatch.rs",
-          "authority": "OSSL_FUNC_BIO_free_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
+          "alias": "MemReallocFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "CRYPTO_realloc_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque), int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque), int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "how": "explicit"
+        },
+        {
+          "alias": "MemReallocFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "OSSL_FUNC_CRYPTO_realloc_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque), int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque), int:8:u, ptr(const(int:1:s)), int:4:s)",
+          "how": "explicit"
+        },
+        {
+          "alias": "MemFreeFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "CRYPTO_free_fn",
+          "authority_signature": "fptr(void; ptr(opaque), ptr(const(int:1:s)), int:4:s)",
+          "crate_signature": "fptr(void; ptr(opaque), ptr(const(int:1:s)), int:4:s)",
+          "how": "explicit"
+        },
+        {
+          "alias": "MemFreeFn",
+          "at": "src/crypto_abi.rs",
+          "authority": "OSSL_FUNC_CRYPTO_free_fn",
+          "authority_signature": "fptr(void; ptr(opaque), ptr(const(int:1:s)), int:4:s)",
+          "crate_signature": "fptr(void; ptr(opaque), ptr(const(int:1:s)), int:4:s)",
+          "how": "explicit"
         },
         {
           "alias": "DecoderNewCtxFn",
@@ -2127,6 +2152,62 @@
           "authority_signature": "fptr(void; ptr(opaque))",
           "crate_signature": "fptr(void; ptr(opaque))",
           "how": "explicit"
+        },
+        {
+          "alias": "OsslFuncBioReadEx",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_read_ex_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), int:8:u, ptr(int:8:u))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), int:8:u, ptr(int:8:u))",
+          "how": "convention"
+        },
+        {
+          "alias": "OsslFuncBioWriteEx",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_write_ex_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)), int:8:u, ptr(int:8:u))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)), int:8:u, ptr(int:8:u))",
+          "how": "convention"
+        },
+        {
+          "alias": "OsslFuncBioGets",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_gets_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
+          "how": "convention"
+        },
+        {
+          "alias": "OsslFuncBioPuts",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_puts_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
+          "how": "convention"
+        },
+        {
+          "alias": "OsslFuncBioCtrl",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_ctrl_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "OsslFuncBioUpRef",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_up_ref_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "OsslFuncBioFree",
+          "at": "src/dispatch_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_free_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
         },
         {
           "alias": "EncoderNewCtxFn",
@@ -2265,70 +2346,6 @@
           "how": "convention"
         },
         {
-          "alias": "EngineGenIntFuncPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_GEN_INT_FUNC_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "EngineCtrlFuncPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_CTRL_FUNC_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque), fptr(void; ))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque), fptr(void; ))",
-          "how": "convention"
-        },
-        {
-          "alias": "EngineLoadKeyPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_LOAD_KEY_PTR",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "EngineSslClientCertPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_SSL_CLIENT_CERT_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "EngineCiphersPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_CIPHERS_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
-          "how": "convention"
-        },
-        {
-          "alias": "EngineDigestsPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_DIGESTS_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
-          "how": "convention"
-        },
-        {
-          "alias": "EnginePkeyMethsPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_PKEY_METHS_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
-          "how": "convention"
-        },
-        {
-          "alias": "EnginePkeyAsn1MethsPtr",
-          "at": "src/engine/eng_lib.rs",
-          "authority": "ENGINE_PKEY_ASN1_METHS_PTR",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
-          "how": "convention"
-        },
-        {
           "alias": "AsymCipherNewctxFn",
           "at": "src/evp/asymcipher.rs",
           "authority": "OSSL_FUNC_asym_cipher_newctx_fn",
@@ -2417,286 +2434,6 @@
           "how": "convention"
         },
         {
-          "alias": "CipherNewCtxFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_newctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherInitFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_encrypt_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "how": "explicit"
-        },
-        {
-          "alias": "CipherInitFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_decrypt_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "how": "explicit"
-        },
-        {
-          "alias": "CipherUpdateFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherFinalFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherCipherFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_cipher_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherFreeCtxFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_freectx_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherDupCtxFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_dupctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherGetParamsFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_get_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherGetCtxParamsFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_get_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherSetCtxParamsFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_set_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherGettableParamsFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_gettable_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherGettableCtxParamsFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_gettable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherSettableCtxParamsFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_settable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherPipelineInitFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_pipeline_encrypt_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
-          "how": "explicit"
-        },
-        {
-          "alias": "CipherPipelineInitFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_pipeline_decrypt_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
-          "how": "explicit"
-        },
-        {
-          "alias": "CipherPipelineUpdateFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_pipeline_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)), ptr(ptr(const(int:1:u))), ptr(const(int:8:u)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)), ptr(ptr(const(int:1:u))), ptr(const(int:8:u)))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherPipelineFinalFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_pipeline_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)))",
-          "how": "convention"
-        },
-        {
-          "alias": "CipherSkeyInitFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_encrypt_skey_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "how": "explicit"
-        },
-        {
-          "alias": "CipherSkeyInitFn",
-          "at": "src/evp/cipher.rs",
-          "authority": "OSSL_FUNC_cipher_decrypt_skey_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "how": "explicit"
-        },
-        {
-          "alias": "DigestNewCtxFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_newctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestInitFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestUpdateFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestFinalFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestSqueezeFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_squeeze_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestDigestFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_digest_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestFreeCtxFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_freectx_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestDupCtxFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_dupctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestCopyCtxFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_copyctx_fn",
-          "authority_signature": "fptr(void; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestGetParamsFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_get_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestSetCtxParamsFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_set_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestGetCtxParamsFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_get_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestGettableParamsFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_gettable_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestSettableCtxParamsFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_settable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "DigestGettableCtxParamsFn",
-          "at": "src/evp/digest.rs",
-          "authority": "OSSL_FUNC_digest_gettable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
           "alias": "Ecb128F",
           "at": "src/evp/e_sm4.rs",
           "authority": "ecb128_f",
@@ -2718,190 +2455,6 @@
           "authority": "EVP_PBE_KEYGEN_EX",
           "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), int:4:s, ptr(opaque), ptr(const(opaque)), ptr(const(opaque)), int:4:s, ptr(opaque), ptr(const(int:1:s)))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), int:4:s, ptr(opaque), ptr(const(opaque)), ptr(const(opaque)), int:4:s, ptr(opaque), ptr(const(int:1:s)))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchNewctxFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_newctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchInitFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchSetPeerFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_set_peer_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchDeriveFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_derive_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchFreectxFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_freectx_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchDupctxFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_dupctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchSetCtxParamsFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_set_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchSettableCtxParamsFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_settable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchGetCtxParamsFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_get_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchGettableCtxParamsFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_gettable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KeyexchDeriveSkeyFn",
-          "at": "src/evp/exchange.rs",
-          "authority": "OSSL_FUNC_keyexch_derive_skey_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), fptr(ptr(opaque); ptr(opaque), int:4:s, ptr(const(opaque))), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), fptr(ptr(opaque); ptr(opaque), int:4:s, ptr(const(opaque))), int:8:u, ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfNewCtxFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_newctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfDupCtxFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_dupctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfFreeCtxFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_freectx_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfResetFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_reset_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfDeriveFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_derive_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), int:8:u, ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfGettableParamsFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_gettable_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfGettableCtxParamsFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_gettable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfSettableCtxParamsFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_settable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfGetParamsFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_get_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfGetCtxParamsFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_get_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfSetCtxParamsFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_set_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "KdfSetSkeyFn",
-          "at": "src/evp/kdf.rs",
-          "authority": "OSSL_FUNC_kdf_set_skey_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:s)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:s)))",
           "how": "convention"
         },
         {
@@ -3225,126 +2778,6 @@
           "how": "convention"
         },
         {
-          "alias": "MacNewCtxFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_newctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacDupCtxFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_dupctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacFreeCtxFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_freectx_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacInitFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacUpdateFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "MacFinalFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "MacGettableParamsFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_gettable_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacGettableCtxParamsFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_gettable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacSettableCtxParamsFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_settable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacGetParamsFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_get_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacGetCtxParamsFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_get_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacSetCtxParamsFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_set_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "MacInitSkeyFn",
-          "at": "src/evp/mac.rs",
-          "authority": "OSSL_FUNC_mac_init_skey_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "PemPasswordCb",
-          "at": "src/evp/pem_bridge.rs",
-          "authority": "pem_password_cb",
-          "authority_signature": "fptr(int:4:s; ptr(int:1:s), int:4:s, int:4:s, ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(int:1:s), int:4:s, int:4:s, ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "EvpPkeyGenCb",
-          "at": "src/evp/pkey_ctx.rs",
-          "authority": "EVP_PKEY_gen_cb",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
           "alias": "RandNewCtxFn",
           "at": "src/evp/rand.rs",
           "authority": "OSSL_FUNC_rand_newctx_fn",
@@ -3497,262 +2930,6 @@
           "how": "convention"
         },
         {
-          "alias": "SignatureNewctxFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_newctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSignInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_sign_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSignFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_sign_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSignMessageInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_sign_message_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSignMessageUpdateFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_sign_message_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSignMessageFinalFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_sign_message_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyMessageInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_message_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyMessageUpdateFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_message_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyMessageFinalFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_message_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyRecoverInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_recover_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureVerifyRecoverFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_verify_recover_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestSignInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_sign_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestSignUpdateFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_sign_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestSignFinalFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_sign_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestSignFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_sign_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestVerifyInitFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_verify_init_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestVerifyUpdateFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_verify_update_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestVerifyFinalFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_verify_final_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDigestVerifyFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_digest_verify_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureFreectxFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_freectx_fn",
-          "authority_signature": "fptr(void; ptr(opaque))",
-          "crate_signature": "fptr(void; ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureDupctxFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_dupctx_fn",
-          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureGetCtxParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_get_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureGettableCtxParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_gettable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSetCtxParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_set_ctx_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSettableCtxParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_settable_ctx_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureGetCtxMdParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_get_ctx_md_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureGettableCtxMdParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_gettable_ctx_md_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSetCtxMdParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_set_ctx_md_params_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureSettableCtxMdParamsFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_settable_ctx_md_params_fn",
-          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
-          "how": "convention"
-        },
-        {
-          "alias": "SignatureQueryKeyTypesFn",
-          "at": "src/evp/signature.rs",
-          "authority": "OSSL_FUNC_signature_query_key_types_fn",
-          "authority_signature": "fptr(ptr(ptr(const(int:1:s))); )",
-          "crate_signature": "fptr(ptr(ptr(const(int:1:s))); )",
-          "how": "convention"
-        },
-        {
           "alias": "SkeymgmtFreeFn",
           "at": "src/evp/skeymgmt.rs",
           "authority": "OSSL_FUNC_skeymgmt_free_fn",
@@ -3806,6 +2983,950 @@
           "authority": "OSSL_FUNC_skeymgmt_get_key_id_fn",
           "authority_signature": "fptr(ptr(const(int:1:s)); ptr(opaque))",
           "crate_signature": "fptr(ptr(const(int:1:s)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "PemPasswordCb",
+          "at": "src/evp_leaf.rs",
+          "authority": "pem_password_cb",
+          "authority_signature": "fptr(int:4:s; ptr(int:1:s), int:4:s, int:4:s, ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(int:1:s), int:4:s, int:4:s, ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherNewCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_newctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherCipherFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_cipher_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherFreeCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_freectx_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherDupCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_dupctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherPipelineUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_pipeline_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)), ptr(ptr(const(int:1:u))), ptr(const(int:8:u)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)), ptr(ptr(const(int:1:u))), ptr(const(int:8:u)))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherPipelineFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_pipeline_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), int:8:u, ptr(ptr(int:1:u)), ptr(int:8:u), ptr(const(int:8:u)))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_encrypt_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "how": "explicit"
+        },
+        {
+          "alias": "CipherInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_decrypt_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "how": "explicit"
+        },
+        {
+          "alias": "CipherGetParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_get_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherGetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_get_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherSetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_set_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherGettableParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_gettable_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherGettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_gettable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherSettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_settable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "CipherPipelineInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_pipeline_encrypt_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
+          "how": "explicit"
+        },
+        {
+          "alias": "CipherPipelineInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_pipeline_decrypt_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, int:8:u, ptr(ptr(const(int:1:u))), int:8:u, ptr(const(opaque)))",
+          "how": "explicit"
+        },
+        {
+          "alias": "CipherSkeyInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_encrypt_skey_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "how": "explicit"
+        },
+        {
+          "alias": "CipherSkeyInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_cipher_decrypt_skey_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "how": "explicit"
+        },
+        {
+          "alias": "DigestNewCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_newctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestSqueezeFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_squeeze_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestDigestFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_digest_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestFreeCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_freectx_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestDupCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_dupctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestCopyCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_copyctx_fn",
+          "authority_signature": "fptr(void; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestGetParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_get_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestSetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_set_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestGetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_get_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestGettableParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_gettable_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestSettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_settable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "DigestGettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_digest_gettable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "EvpPkeyGenCb",
+          "at": "src/evp_leaf.rs",
+          "authority": "EVP_PKEY_gen_cb",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchNewctxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_newctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchSetPeerFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_set_peer_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchDeriveFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_derive_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchFreectxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_freectx_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchDupctxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_dupctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchSetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_set_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchSettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_settable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchGetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_get_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchGettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_gettable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KeyexchDeriveSkeyFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_keyexch_derive_skey_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), fptr(ptr(opaque); ptr(opaque), int:4:s, ptr(const(opaque))), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), fptr(ptr(opaque); ptr(opaque), int:4:s, ptr(const(opaque))), int:8:u, ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureNewctxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_newctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSignInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_sign_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSignFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_sign_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSignMessageInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_sign_message_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSignMessageUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_sign_message_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSignMessageFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_sign_message_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyMessageInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_message_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyMessageUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_message_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyMessageFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_message_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyRecoverInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_recover_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureVerifyRecoverFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_verify_recover_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestSignInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_sign_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestSignUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_sign_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestSignFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_sign_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestSignFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_sign_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestVerifyInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_verify_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestVerifyUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_verify_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestVerifyFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_verify_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDigestVerifyFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_digest_verify_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureFreectxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_freectx_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureDupctxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_dupctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureGetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_get_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureGettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_gettable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_set_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_settable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureGetCtxMdParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_get_ctx_md_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureGettableCtxMdParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_gettable_ctx_md_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSetCtxMdParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_set_ctx_md_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureSettableCtxMdParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_settable_ctx_md_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "SignatureQueryKeyTypesFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_signature_query_key_types_fn",
+          "authority_signature": "fptr(ptr(ptr(const(int:1:s))); )",
+          "crate_signature": "fptr(ptr(ptr(const(int:1:s))); )",
+          "how": "convention"
+        },
+        {
+          "alias": "EngineGenIntFuncPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_GEN_INT_FUNC_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "EngineCtrlFuncPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_CTRL_FUNC_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque), fptr(void; ))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:8:s, ptr(opaque), fptr(void; ))",
+          "how": "convention"
+        },
+        {
+          "alias": "EngineLoadKeyPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_LOAD_KEY_PTR",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(int:1:s)), ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "EngineSslClientCertPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_SSL_CLIENT_CERT_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(ptr(opaque)), ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "EngineCiphersPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_CIPHERS_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
+          "how": "convention"
+        },
+        {
+          "alias": "EngineDigestsPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_DIGESTS_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(const(opaque))), ptr(ptr(const(int:4:s))), int:4:s)",
+          "how": "convention"
+        },
+        {
+          "alias": "EnginePkeyMethsPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_PKEY_METHS_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
+          "how": "convention"
+        },
+        {
+          "alias": "EnginePkeyAsn1MethsPtr",
+          "at": "src/evp_leaf.rs",
+          "authority": "ENGINE_PKEY_ASN1_METHS_PTR",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(ptr(const(int:4:s))), int:4:s)",
+          "how": "convention"
+        },
+        {
+          "alias": "BioInfoCb",
+          "at": "src/evp_leaf.rs",
+          "authority": "BIO_info_cb",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:4:s)",
+          "how": "explicit"
+        },
+        {
+          "alias": "BioCallbackFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "BIO_callback_fn",
+          "authority_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:4:s, int:8:s, int:8:s)",
+          "crate_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:4:s, int:8:s, int:8:s)",
+          "how": "explicit"
+        },
+        {
+          "alias": "BioCallbackExFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "BIO_callback_fn_ex",
+          "authority_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:u, int:4:s, int:8:s, int:4:s, ptr(int:8:u))",
+          "crate_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:u, int:4:s, int:8:s, int:4:s, ptr(int:8:u))",
+          "how": "explicit"
+        },
+        {
+          "alias": "BioPutsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_puts_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
+          "how": "convention"
+        },
+        {
+          "alias": "BioGetsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_BIO_gets_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfNewCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_newctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfDupCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_dupctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfFreeCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_freectx_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfResetFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_reset_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfDeriveFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_derive_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), int:8:u, ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfGettableParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_gettable_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfGettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_gettable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfSettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_settable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfGetParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_get_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfGetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_get_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfSetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_set_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "KdfSetSkeyFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_kdf_set_skey_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:s)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(int:1:s)))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacNewCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_newctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacDupCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_dupctx_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacFreeCtxFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_freectx_fn",
+          "authority_signature": "fptr(void; ptr(opaque))",
+          "crate_signature": "fptr(void; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacInitFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_init_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u, ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_update_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:u)), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "MacFinalFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_final_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:u), ptr(int:8:u), int:8:u)",
+          "how": "convention"
+        },
+        {
+          "alias": "MacGettableParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_gettable_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacGettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_gettable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacSettableCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_settable_ctx_params_fn",
+          "authority_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(const(opaque)); ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacGetParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_get_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacGetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_get_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacSetCtxParamsFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_set_ctx_params_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(opaque)))",
+          "how": "convention"
+        },
+        {
+          "alias": "MacInitSkeyFn",
+          "at": "src/evp_leaf.rs",
+          "authority": "OSSL_FUNC_mac_init_skey_fn",
+          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
+          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(const(opaque)))",
           "how": "convention"
         },
         {
@@ -4071,46 +4192,6 @@
           "authority_signature": "fptr(void; ptr(const(opaque)), ptr(int:1:u), int:8:u)",
           "crate_signature": "fptr(void; ptr(const(opaque)), ptr(int:1:u), int:8:u)",
           "how": "documented"
-        },
-        {
-          "alias": "BioInfoCb",
-          "at": "src/runtime/bio/mod.rs",
-          "authority": "BIO_info_cb",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, int:4:s)",
-          "how": "explicit"
-        },
-        {
-          "alias": "BioCallbackFn",
-          "at": "src/runtime/bio/mod.rs",
-          "authority": "BIO_callback_fn",
-          "authority_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:4:s, int:8:s, int:8:s)",
-          "crate_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:4:s, int:8:s, int:8:s)",
-          "how": "explicit"
-        },
-        {
-          "alias": "BioCallbackExFn",
-          "at": "src/runtime/bio/mod.rs",
-          "authority": "BIO_callback_fn_ex",
-          "authority_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:u, int:4:s, int:8:s, int:4:s, ptr(int:8:u))",
-          "crate_signature": "fptr(int:8:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:u, int:4:s, int:8:s, int:4:s, ptr(int:8:u))",
-          "how": "explicit"
-        },
-        {
-          "alias": "BioPutsFn",
-          "at": "src/runtime/bio/mod.rs",
-          "authority": "OSSL_FUNC_BIO_puts_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(const(int:1:s)))",
-          "how": "convention"
-        },
-        {
-          "alias": "BioGetsFn",
-          "at": "src/runtime/bio/mod.rs",
-          "authority": "OSSL_FUNC_BIO_gets_fn",
-          "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
-          "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(int:1:s), int:4:s)",
-          "how": "convention"
         },
         {
           "alias": "ConfInitFn",
@@ -4449,6 +4530,14 @@
           "how": "convention"
         },
         {
+          "alias": "StorePostProcessInfoFn",
+          "at": "src/store_leaf.rs",
+          "authority": "OSSL_STORE_post_process_info_fn",
+          "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(opaque))",
+          "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(opaque))",
+          "how": "explicit"
+        },
+        {
           "alias": "TsSerialCb",
           "at": "src/ts/ts_rsp_sign.rs",
           "authority": "TS_serial_cb",
@@ -4538,7 +4627,7 @@
         },
         {
           "alias": "X509_LOOKUP_ctrl_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_ctrl_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:s, ptr(ptr(int:1:s)))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:s, ptr(ptr(int:1:s)))",
@@ -4546,7 +4635,7 @@
         },
         {
           "alias": "X509_LOOKUP_ctrl_ex_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_ctrl_ex_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:s, ptr(ptr(int:1:s)), ptr(opaque), ptr(const(int:1:s)))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:8:s, ptr(ptr(int:1:s)), ptr(opaque), ptr(const(int:1:s)))",
@@ -4554,7 +4643,7 @@
         },
         {
           "alias": "X509_LOOKUP_get_by_subject_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_get_by_subject_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(opaque)), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(opaque)), ptr(opaque))",
@@ -4562,7 +4651,7 @@
         },
         {
           "alias": "X509_LOOKUP_get_by_subject_ex_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_get_by_subject_ex_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(opaque)), ptr(opaque), ptr(opaque), ptr(const(int:1:s)))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(opaque)), ptr(opaque), ptr(opaque), ptr(const(int:1:s)))",
@@ -4570,7 +4659,7 @@
         },
         {
           "alias": "X509_LOOKUP_get_by_issuer_serial_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_get_by_issuer_serial_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(opaque)), ptr(const(opaque)), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(opaque)), ptr(const(opaque)), ptr(opaque))",
@@ -4578,7 +4667,7 @@
         },
         {
           "alias": "X509_LOOKUP_get_by_fingerprint_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_get_by_fingerprint_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:u)), int:4:s, ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:u)), int:4:s, ptr(opaque))",
@@ -4586,7 +4675,7 @@
         },
         {
           "alias": "X509_LOOKUP_get_by_alias_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_LOOKUP_get_by_alias_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:4:s, ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), int:4:s, ptr(const(int:1:s)), int:4:s, ptr(opaque))",
@@ -4594,7 +4683,7 @@
         },
         {
           "alias": "X509_STORE_CTX_verify_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_verify_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque))",
@@ -4602,7 +4691,7 @@
         },
         {
           "alias": "X509_STORE_CTX_verify_cb",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_verify_cb",
           "authority_signature": "fptr(int:4:s; int:4:s, ptr(opaque))",
           "crate_signature": "fptr(int:4:s; int:4:s, ptr(opaque))",
@@ -4610,7 +4699,7 @@
         },
         {
           "alias": "X509_STORE_CTX_get_issuer_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_get_issuer_fn",
           "authority_signature": "fptr(int:4:s; ptr(ptr(opaque)), ptr(opaque), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(ptr(opaque)), ptr(opaque), ptr(opaque))",
@@ -4618,7 +4707,7 @@
         },
         {
           "alias": "X509_STORE_CTX_check_issued_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_check_issued_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque))",
@@ -4626,7 +4715,7 @@
         },
         {
           "alias": "X509_STORE_CTX_check_revocation_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_check_revocation_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque))",
@@ -4634,7 +4723,7 @@
         },
         {
           "alias": "X509_STORE_CTX_get_crl_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_get_crl_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(ptr(opaque)), ptr(opaque))",
@@ -4642,7 +4731,7 @@
         },
         {
           "alias": "X509_STORE_CTX_check_crl_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_check_crl_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque))",
@@ -4650,7 +4739,7 @@
         },
         {
           "alias": "X509_STORE_CTX_cert_crl_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_cert_crl_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque), ptr(opaque), ptr(opaque))",
@@ -4658,7 +4747,7 @@
         },
         {
           "alias": "X509_STORE_CTX_check_policy_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_check_policy_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque))",
@@ -4666,7 +4755,7 @@
         },
         {
           "alias": "X509_STORE_CTX_lookup_certs_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_lookup_certs_fn",
           "authority_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(opaque)))",
           "crate_signature": "fptr(ptr(opaque); ptr(opaque), ptr(const(opaque)))",
@@ -4674,7 +4763,7 @@
         },
         {
           "alias": "X509_STORE_CTX_lookup_crls_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_lookup_crls_fn",
           "authority_signature": "fptr(ptr(opaque); ptr(const(opaque)), ptr(const(opaque)))",
           "crate_signature": "fptr(ptr(opaque); ptr(const(opaque)), ptr(const(opaque)))",
@@ -4682,11 +4771,149 @@
         },
         {
           "alias": "X509_STORE_CTX_cleanup_fn",
-          "at": "src/x509/x509_lu.rs",
+          "at": "src/x509_leaf.rs",
           "authority": "X509_STORE_CTX_cleanup_fn",
           "authority_signature": "fptr(int:4:s; ptr(opaque))",
           "crate_signature": "fptr(int:4:s; ptr(opaque))",
           "how": "convention"
+        }
+      ],
+      "exempt_authority_exported_prototype": [
+        {
+          "alias": "ConfListCb",
+          "at": "src/crypto_abi.rs",
+          "authority": [
+            "CONF_parse_list"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "CleanupFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [
+            "OPENSSL_cleanup"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjCreateFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_create"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2NameFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2sn",
+            "OBJ_nid2ln"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjName2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_sn2nid",
+            "OBJ_ln2nid",
+            "OBJ_txt2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjObj2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_obj2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjTxt2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_txt2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNewNidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_new_nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjAddObjectFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_add_object"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        }
+      ],
+      "exempt_crate_local": [
+        {
+          "alias": "ThreadGetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_get_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadSetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_set_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadEventAccessorFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_event_key",
+            "openssl_rs_thread_event_register"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
         }
       ],
       "mismatches": [],
@@ -4697,9 +4924,29 @@
           "why": "not an authority type: a crate-local callback shape with no header counterpart"
         },
         {
+          "alias": "BnModExpFn",
+          "at": "src/bn/blinding.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BN_BLINDING_create_param`, spelled `int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, BN_CTX *ctx, BN_MONT_CTX *m_ctx)` inline in the header rather than as a typedef"
+        },
+        {
           "alias": "BnModExp",
           "at": "src/bn/blinding.rs",
           "why": "not a provider dispatch: the type of a parameter of `BN_BLINDING_create_param`, spelled `int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, BN_CTX *ctx, BN_MONT_CTX *m_ctx)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "WordOp",
+          "at": "src/bn/invariance.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
+        },
+        {
+          "alias": "ModBinOp",
+          "at": "src/bn/invariance.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
+        },
+        {
+          "alias": "NistFn",
+          "at": "src/bn/invariance.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
         },
         {
           "alias": "NistReduce",
@@ -4715,6 +4962,16 @@
           "alias": "RecipientInfoPushFn",
           "at": "src/cms/cms_env.rs",
           "why": "not a provider dispatch: the prototype of the authority's exported `OPENSSL_sk_push` (`int OPENSSL_sk_push(OPENSSL_STACK *, const void *)`), named so the crate's `UnpublishedRecipient::publish_with` can take a test double for the push step; the authority declares a function rather than a callback typedef, so there is no typedef for the atlas to record"
+        },
+        {
+          "alias": "ConfListCb",
+          "at": "src/crypto_abi.rs",
+          "authority": [
+            "CONF_parse_list"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
         },
         {
           "alias": "DhGenerateKeyFn",
@@ -5067,63 +5324,8 @@
           "why": "not a provider dispatch: the authority declares it as a member of `OSSL_METHOD_CONSTRUCT_METHOD` (`include/internal/core.h:41-47`), a struct of plain function pointers in an internal header, so there is no typedef for the atlas to record"
         },
         {
-          "alias": "CipherLegacyInitFn",
-          "at": "src/evp/cipher.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "CipherLegacyDoFn",
-          "at": "src/evp/cipher.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "CipherLegacyCleanupFn",
-          "at": "src/evp/cipher.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "CipherLegacyAsn1Fn",
-          "at": "src/evp/cipher.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "CipherLegacyCtrlFn",
-          "at": "src/evp/cipher.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
           "alias": "CipherDoAllFn",
           "at": "src/evp/cipher.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "MdLegacyInitFn",
-          "at": "src/evp/digest.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "MdLegacyUpdateFn",
-          "at": "src/evp/digest.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "MdLegacyFinalFn",
-          "at": "src/evp/digest.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "MdLegacyCopyFn",
-          "at": "src/evp/digest.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "MdLegacyCleanupFn",
-          "at": "src/evp/digest.rs",
-          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
-        },
-        {
-          "alias": "MdLegacyCtrlFn",
-          "at": "src/evp/digest.rs",
           "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
         },
         {
@@ -5305,6 +5507,106 @@
           "alias": "XlatGetByNameFn",
           "at": "src/evp/pkey_ctx.rs",
           "why": "not a provider dispatch: the type of `fix_cipher_md`'s two function-pointer parameters (`ctrl_params_translate.c:748-751`), which the authority spells inline in its own signature rather than as typedefs; the crate names them to parameterise one function over `EVP_CIPHER` and `EVP_MD`"
+        },
+        {
+          "alias": "CipherLegacyInitFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "CipherLegacyDoFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "CipherLegacyCleanupFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "CipherLegacyAsn1Fn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "CipherLegacyCtrlFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "MdLegacyInitFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "MdLegacyUpdateFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "MdLegacyFinalFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "MdLegacyCopyFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "MdLegacyCleanupFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "MdLegacyCtrlFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: a member of `EVP_CIPHER`'s or `EVP_MD`'s legacy callback list in `evp.h`, declared as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "BioWriteFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_write`, spelled `int (*write)(BIO *, const char *, int)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioWriteExFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_write_ex`, spelled `int (*bwrite)(BIO *, const char *, size_t, size_t *)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioReadFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_read`, spelled `int (*read)(BIO *, char *, int)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioReadExFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_read_ex`, spelled `int (*bread)(BIO *, char *, size_t, size_t *)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioCtrlFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_ctrl`, spelled `long (*ctrl)(BIO *, int, long, void *)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioCreateFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_create`, spelled `int (*create)(BIO *)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioDestroyFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_destroy`, spelled `int (*destroy)(BIO *)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioCallbackCtrlFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_callback_ctrl`, spelled `long (*callback_ctrl)(BIO *, int, BIO_info_cb *)` inline in the header rather than as a typedef"
+        },
+        {
+          "alias": "BioSendmmsgFn",
+          "at": "src/evp_leaf.rs",
+          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_sendmmsg`, spelled `int (*f)(BIO *, BIO_MSG *, size_t, size_t, uint64_t, size_t *)` inline in the header rather than as a typedef"
         },
         {
           "alias": "MethodUpRefFn",
@@ -5512,51 +5814,6 @@
           "why": "not a provider dispatch: the type of a parameter of `BIO_dump_cb`, spelled `int (*cb)(const void *, size_t, void *)` inline in the header rather than as a typedef"
         },
         {
-          "alias": "BioWriteFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_write`, spelled `int (*write)(BIO *, const char *, int)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioWriteExFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_write_ex`, spelled `int (*bwrite)(BIO *, const char *, size_t, size_t *)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioReadFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_read`, spelled `int (*read)(BIO *, char *, int)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioReadExFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_read_ex`, spelled `int (*bread)(BIO *, char *, size_t, size_t *)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioCtrlFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_ctrl`, spelled `long (*ctrl)(BIO *, int, long, void *)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioCreateFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_create`, spelled `int (*create)(BIO *)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioDestroyFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_destroy`, spelled `int (*destroy)(BIO *)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioCallbackCtrlFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_callback_ctrl`, spelled `long (*callback_ctrl)(BIO *, int, BIO_info_cb *)` inline in the header rather than as a typedef"
-        },
-        {
-          "alias": "BioSendmmsgFn",
-          "at": "src/runtime/bio/mod.rs",
-          "why": "not a provider dispatch: the type of a parameter of `BIO_meth_set_sendmmsg`, spelled `int (*f)(BIO *, BIO_MSG *, size_t, size_t, uint64_t, size_t *)` inline in the header rather than as a typedef"
-        },
-        {
           "alias": "LhHash",
           "at": "src/runtime/conf/api.rs",
           "why": "not a provider dispatch: `lhash.h.in`'s `LHASH_HASH_FN` / `LHASH_COMP_FN` / `LHASH_DOALL*` macros generate it per type, so there is no single typedef"
@@ -5642,6 +5899,67 @@
           "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
         },
         {
+          "alias": "CleanupFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [
+            "OPENSSL_cleanup"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "LibCtxGet0GlobalDefaultFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "LibCtxGetDataFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "LibCtxGetConfDiagnosticsFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "LibCtxSetConfDiagnosticsFn",
+          "at": "src/runtime/dso_shared.rs",
+          "why": "not a provider dispatch: a function-pointer prototype for a `dlsym(RTLD_DEFAULT, ...)` lookup of an authority export, used only to type the resolved address at the call site; the authority declares the function directly rather than through `OSSL_CORE_MAKE_FUNC`"
+        },
+        {
+          "alias": "ThreadGetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_get_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadSetLocalExFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_local_set_ex"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
+          "alias": "ThreadEventAccessorFn",
+          "at": "src/runtime/dso_shared.rs",
+          "authority": [],
+          "category": "CRATE_LOCAL",
+          "crate": [
+            "openssl_rs_thread_event_key",
+            "openssl_rs_thread_event_register"
+          ],
+          "why": "not a provider dispatch: the function-pointer prototype of this project's own `openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share thread-local state; it names no authority symbol, so there is no typedef to link to"
+        },
+        {
           "alias": "ErrPrintCb",
           "at": "src/runtime/err.rs",
           "why": "not a provider dispatch: the type of a parameter of `ERR_print_errors_cb`, spelled `int (*cb)(const char *, size_t, void *)` inline in the header rather than as a typedef"
@@ -5685,6 +6003,89 @@
           "alias": "DoallArgThunk",
           "at": "src/runtime/lhash.rs",
           "why": "not a provider dispatch: `lhash.h.in`'s `LHASH_HASH_FN` / `LHASH_COMP_FN` / `LHASH_DOALL*` macros generate it per type, so there is no single typedef"
+        },
+        {
+          "alias": "ObjCreateFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_create"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNid2NameFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_nid2sn",
+            "OBJ_nid2ln"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjName2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_sn2nid",
+            "OBJ_ln2nid",
+            "OBJ_txt2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjObj2NidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_obj2nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjTxt2ObjFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_txt2obj"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjNewNidFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_new_nid"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
+        },
+        {
+          "alias": "ObjAddObjectFn",
+          "at": "src/runtime/obj.rs",
+          "authority": [
+            "OBJ_add_object"
+          ],
+          "category": "AUTHORITY_EXPORTED_PROTOTYPE",
+          "crate": [],
+          "why": "not a provider dispatch: restates the type of an exported authority function's prototype (`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), so the crate can call the export through a pointer; the authority declares the function (and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no function-type typedef for the convention rule to join on; the `EXEMPT_CLASSIFICATION` entry names the export it corresponds to"
         },
         {
           "alias": "ObjNameHashFn",
@@ -6007,6 +6408,11 @@
           "why": "not a provider dispatch: a member of `X509V3_CONF_METHOD` (`include/openssl/x509v3.h.in:79-85`), declared inline as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
         },
         {
+          "alias": "It",
+          "at": "src/x509/v3_prn.rs",
+          "why": "not a provider dispatch: a test-only function-pointer shape for calling an authority export through a pointer; the authority declares that function directly and has no function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no dispatch identity"
+        },
+        {
           "alias": "CheckPurpose",
           "at": "src/x509/v3_purp.rs",
           "why": "not a provider dispatch: `struct x509_purpose_st`'s `check_purpose` member (`include/openssl/x509v3.h.in:489`), declared inline as a plain function pointer rather than through `OSSL_CORE_MAKE_FUNC`"
@@ -6027,6 +6433,7 @@
           "why": "not a provider dispatch: `struct x509_trust_st`'s `check_trust` member and `X509_TRUST_set_default`'s argument (`include/openssl/x509_vfy.h.in:83-88,145`), declared inline as plain function pointers rather than through `OSSL_CORE_MAKE_FUNC`"
         }
       ],
+      "refused_exemptions": [],
       "unlinked": [],
       "unmapped": []
     },

@@ -1367,7 +1367,7 @@
     {
       "name": "implemented-surface",
       "path": "forensics/atlas/implemented-surface.json",
-      "sha256": "dcdfd203d40d862a0f22b3ae3e7d4a9a6cdd314a3e6285e45eaa6e593d06320c"
+      "sha256": "bf01fb7ccdac175998529b9de07d0b6905362e007e90dd140b6b1cc963e33886"
     },
     {
       "name": "authority-symbols",
@@ -1402,37 +1402,37 @@
     {
       "name": "ledger-7",
       "path": "forensics/phase7-obligations.json",
-      "sha256": "726370413197ea62e23ff588c403feb5920d10b77bd8bc07c0ae732b119a6d4e"
+      "sha256": "5b66a0a7b75dd44283e2810054871b923e1f10129ed4b4621731ec2f8f99423a"
     },
     {
       "name": "ledger-8",
       "path": "forensics/phase8-obligations.json",
-      "sha256": "6fc7f555e9a4a6bd214878dca019d775476a97d0fa01cb00836183391e6c3ea5"
+      "sha256": "db73c038320b060e14b2fd3239e15ca1b2adc90987c45204f5b242ca6385f4e9"
     },
     {
       "name": "ledger-9",
       "path": "forensics/phase9-obligations.json",
-      "sha256": "8a60192867704e86cbfeea50ba1ebd2526c16923ce6cc31bf26888cce2c3bc33"
+      "sha256": "0c4468a82e566e260e692562c32c2009cbf6593c4db34706d1e8a908d8c6be28"
     },
     {
       "name": "ledger-10",
       "path": "forensics/phase10-obligations.json",
-      "sha256": "0f215675a55fafe5dd5ce78f9f0ac0c5c24aae0902273cacd0c545475c2a7912"
+      "sha256": "1fb1827a4749651c71e80b8b95bdbacb683651864374cdfc9af3c359015639a4"
     },
     {
       "name": "ledger-11",
       "path": "forensics/phase11-obligations.json",
-      "sha256": "0ec0eba50151d2e3767f12f75b55c3d5810c91feb1d3b2852573ec05513fbeda"
+      "sha256": "38ba71d84130a2a7849784236cb38160f292c1ec2cba8cc9f168dc8bbe8795ae"
     },
     {
       "name": "ledger-12",
       "path": "forensics/phase12-obligations.json",
-      "sha256": "fdd9e3e59529dc380b5a992b7d566ed71fa75f218eca87dca88d680c37955464"
+      "sha256": "b2fa5886afbd2d54b23ea030268766b16c16e2a85a5fb3c58ca6fd5e818b0f51"
     },
     {
       "name": "ledger-13",
       "path": "forensics/phase13-obligations.json",
-      "sha256": "f9c87b9f7994df22c0027ef07dcb9269bf628d5e81fedf5dce74041ce689bf61"
+      "sha256": "a29df1b66ef82785be8c4ed2139f4e3d7a80947d55d6827b5b5b0c5850f1fcf7"
     },
     {
       "name": "ledger-14",

@@ -35,6 +35,7 @@ use core::ptr;
 
 use crate::asn1::prim::ASN1_OBJECT_free;
 use crate::bn::ctx::{BN_GENCB_free, BN_GENCB_new};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup};
 use crate::dh::ctrl::{
     EVP_PKEY_CTX_set_dh_pad, EVP_PKEY_CTX_set_dh_paramgen_generator,
     EVP_PKEY_CTX_set_dh_paramgen_prime_len, EVP_PKEY_CTX_set_dh_paramgen_subprime_len,
@@ -67,7 +68,6 @@ use crate::ffc::FFC_PARAM_TYPE_DH;
 use crate::rand::sys::atoi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{Asn1Object, NID_undef, OBJ_dup, OBJ_sn2nid};
 use crate::runtime::owned_buf::OwnedBuf;
@@ -681,7 +681,7 @@ unsafe extern "C" fn pkey_dh_keygen(ctx: *mut EvpPkeyCtx, pkey: *mut EvpPkey) ->
     }
     // SAFETY: `ctx` is live and `pmeth` is the method this context was built from.
     // SAFETY: `pkey` and `dh` are live.
-    unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth).pkey_id, dh.cast::<c_void>()) };
+    unsafe { EVP_PKEY_assign(pkey, (*(*ctx).pmeth()).pkey_id, dh.cast::<c_void>()) };
     /* Note: if the copy fails, `pkey` is freed by the caller's own cleanup. */
     // SAFETY: `ctx` is live.
     if !unsafe { (*ctx).pkey }.is_null() {

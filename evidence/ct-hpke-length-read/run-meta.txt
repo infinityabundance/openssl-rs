@@ -1,0 +1,8 @@
+case=decap: valgrind memcheck, P-256 recipient private scalar tainted
+case=encap: valgrind memcheck, sender ikme seed tainted (recipient private key is not read by encap)
+controls: CTGRIND_CONTROL=1 branches on a marked limb/byte
+binary sha256=008d0db0c0b350aa8775ec5c01f0c0dd7bf9596fa2b4e48bac86b401aded2403
+source commit=435f88932faf0b371e1a79ca9ef9d5e42e145c0e + uncommitted src/hpke/mod.rs test code
+valgrind=3.19.0, court image openssl-rs-court-tools:1, cap 4 GiB
+build=CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4
+authority=OpenSSL 3.6.4 artifacts/phase2/install, harness evidence/ct-hpke-length-read/authority_hpke.c

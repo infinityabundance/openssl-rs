@@ -146,9 +146,9 @@ class RefusalRules(unittest.TestCase):
             {
                 "id": "R4",
                 "kind": "constant_time",
-                "statement": "The AES S-box lookup is constant-time.",
+                "statement": "The ARIA S-box lookup is constant-time.",
                 "evidence": {"kind": "source-contract", "reference": "x", "result": "OK"},
-                "mechanism_ref": "AES-SBOX",
+                "mechanism_ref": "ARIA-SBOX",
                 "scope": {"artefact": "release"},
             },
             sce.R4,

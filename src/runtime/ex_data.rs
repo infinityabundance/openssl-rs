@@ -77,7 +77,7 @@ use crate::runtime::err::err_sites::{ErrSite, EX_DATA_37, EX_DATA_474, EX_DATA_4
 use crate::runtime::err::raise_site;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_set,
-    OPENSSL_sk_value, OpenSslStack,
+    OPENSSL_sk_value,
 };
 
 /// `CRYPTO_EX_INDEX__COUNT` from the authority's `crypto.h`.
@@ -88,17 +88,17 @@ const CLASS_COUNT: usize = 18;
 // that branches on them keep working. Measured from the authority's own header.
 
 /// `CRYPTO_EX_INDEX_SSL`.
-pub const CRYPTO_EX_INDEX_SSL: c_int = 0;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_SSL;
 /// `CRYPTO_EX_INDEX_SSL_CTX`.
-pub const CRYPTO_EX_INDEX_SSL_CTX: c_int = 1;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_SSL_CTX;
 /// `CRYPTO_EX_INDEX_SSL_SESSION`.
-pub const CRYPTO_EX_INDEX_SSL_SESSION: c_int = 2;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_SSL_SESSION;
 /// `CRYPTO_EX_INDEX_X509`.
 pub const CRYPTO_EX_INDEX_X509: c_int = 3;
 /// `CRYPTO_EX_INDEX_X509_STORE`.
 pub const CRYPTO_EX_INDEX_X509_STORE: c_int = 4;
 /// `CRYPTO_EX_INDEX_X509_STORE_CTX`.
-pub const CRYPTO_EX_INDEX_X509_STORE_CTX: c_int = 5;
+pub use crate::evp_leaf::CRYPTO_EX_INDEX_X509_STORE_CTX;
 /// `CRYPTO_EX_INDEX_DH`.
 pub const CRYPTO_EX_INDEX_DH: c_int = 6;
 /// `CRYPTO_EX_INDEX_DSA`.
@@ -126,19 +126,10 @@ pub const CRYPTO_EX_INDEX_EVP_PKEY: c_int = 17;
 /// `CRYPTO_EX_INDEX__COUNT`.
 pub const CRYPTO_EX_INDEX__COUNT: c_int = CLASS_COUNT as c_int;
 
-/// The layout-compatible representation of C's `CRYPTO_EX_DATA`.
-///
-/// The struct is public and caller-allocated, so its field order and size are
-/// ABI. See the module documentation for the header this reproduces.
-#[repr(C)]
-pub struct CryptoExData {
-    /// `OSSL_LIB_CTX *ctx` — stored and copied verbatim; not otherwise used
-    /// yet because this crate has no `OSSL_LIB_CTX`.
-    pub ctx: *mut c_void,
-    /// `STACK_OF(void) *sk` — one slot per registered index, allocated lazily
-    /// by [`CRYPTO_set_ex_data`].
-    pub sk: *mut OpenSslStack,
-}
+/// The layout-compatible representation of C's `CRYPTO_EX_DATA` — defined in
+/// [`crate::evp_leaf`]. The struct is public and caller-allocated, so its field
+/// order and size are ABI.
+pub use crate::evp_leaf::CryptoExData;
 
 /// `void (*)(void *parent, void *ptr, CRYPTO_EX_DATA *ad, int idx, long argl,
 /// void *argp)` — `CRYPTO_EX_new`.

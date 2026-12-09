@@ -45,6 +45,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::dsa::object::{DSA_free, DSA_up_ref};
 use crate::dsa::sign::{ossl_dsa_sign_int, DSA_size, DSA_verify};
 use crate::dsa::Dsa;
@@ -88,7 +89,6 @@ use crate::provider::ctx::prov_libctx_of;
 use crate::provider::der_dsa_sig::ossl_DER_w_algorithmIdentifier_DSA_with_MD;
 use crate::provider::digest_to_nid::ossl_digest_get_approved_nid;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::str::{OPENSSL_strcasecmp, OPENSSL_strlcpy};

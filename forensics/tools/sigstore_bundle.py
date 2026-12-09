@@ -1976,29 +1976,46 @@ def _growth(
     live_paths: Iterable[str] | None,
 ) -> list[dict[str, Any]]:
     members = list(members)
-    if live_paths is not None:
-        live = [
-            path
-            for path in live_paths
-            if any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+    live = None if live_paths is None else list(live_paths)
+    # A member that belongs to no glob belongs to no partition.  Keep it in the
+    # first one so ``population_growth`` still refuses it as removed instead of
+    # dropping it silently.
+    unmatched = [
+        member
+        for member in members
+        if not any(
+            fnmatch.fnmatchcase(member["path"], pattern) for pattern in patterns
+        )
+    ]
+    entries: list[dict[str, Any]] = []
+    for index, pattern in enumerate(patterns):
+        # Each glob is evaluated against the members that belong to it, never the
+        # whole multi-suffix member list.  ``population_growth`` refuses a frozen
+        # member absent from that glob's live set, so passing every member here
+        # would report the members of the *other* suffixes as removed.
+        pattern_members = [
+            member
+            for member in members
+            if fnmatch.fnmatchcase(member["path"], pattern)
         ]
-        entries: list[dict[str, Any]] = []
-        for pattern in patterns:
-            entries.extend(
-                harden.population_growth(
-                    members,
-                    glob=pattern,
-                    repo_root=repo_root,
-                    excluded_prefixes=(),
-                    live_paths=live,
-                )
-            )
-        return entries
-    entries = []
-    for pattern in patterns:
+        if index == 0:
+            pattern_members = pattern_members + unmatched
+        pattern_live = (
+            None
+            if live is None
+            else [
+                path
+                for path in live
+                if fnmatch.fnmatchcase(path, pattern)
+            ]
+        )
         entries.extend(
             harden.population_growth(
-                members, glob=pattern, repo_root=repo_root, excluded_prefixes=()
+                pattern_members,
+                glob=pattern,
+                repo_root=repo_root,
+                excluded_prefixes=(),
+                live_paths=pattern_live,
             )
         )
     return entries

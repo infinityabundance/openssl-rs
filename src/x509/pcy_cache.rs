@@ -200,7 +200,7 @@ unsafe fn policy_cache_set_int(out: *mut c_long, value: *mut Asn1String) -> c_in
 /// `STACK_OF(POLICYINFO)` this call takes over.
 unsafe fn policy_cache_create(x: *mut X509, policies: *mut OpenSslStack, crit: c_int) -> c_int {
     // SAFETY: `x` is live per the contract; its cache was set by the caller.
-    let cache = unsafe { (*x).policy_cache }.cast::<X509PolicyCache>();
+    let cache = unsafe { (*x).policy_cache() };
     let mut data: *mut X509PolicyData = core::ptr::null_mut();
 
     let ret: c_int = 'flow: {
@@ -306,7 +306,7 @@ unsafe fn policy_cache_new(x: *mut X509) -> c_int {
     // is a valid `X509PolicyCache`; `x` takes ownership of the one handle below.
     let cache = unsafe { raw.assume_init().into_raw() };
     // SAFETY: `x` is live and writable; the block's single owner is now the certificate.
-    unsafe { (*x).policy_cache = cache.cast::<c_void>() };
+    unsafe { (*x).set_policy_cache(cache) };
 
     let mut i: c_int = 0;
     // SAFETY: `x` is live; the `crit`/`idx` out-parameters are this frame's own.
@@ -464,13 +464,15 @@ pub(crate) unsafe fn ossl_policy_cache_set(x: *mut X509) -> *const X509PolicyCac
     // SAFETY: `x` is NULL or live per the contract.
     unsafe {
         if (*x).policy_cache.is_null() {
-            if CRYPTO_THREAD_write_lock((*x).lock) == 0 {
+            if CRYPTO_THREAD_write_lock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>())
+                == 0
+            {
                 return core::ptr::null();
             }
             policy_cache_new(x);
-            CRYPTO_THREAD_unlock((*x).lock);
+            CRYPTO_THREAD_unlock((*x).lock.cast::<crate::runtime::thread::CryptoRwlock>());
         }
-        (*x).policy_cache.cast::<X509PolicyCache>()
+        (*x).policy_cache()
     }
 }
 
@@ -512,7 +514,7 @@ pub(crate) unsafe fn ossl_policy_cache_find_data(
 /// `STACK_OF(POLICY_MAPPING)` this call takes over.
 pub(crate) unsafe fn ossl_policy_cache_set_mapping(x: *mut X509, maps: *mut OpenSslStack) -> c_int {
     // SAFETY: `x` is live per the contract; its cache was set by `policy_cache_new`.
-    let cache = unsafe { (*x).policy_cache }.cast::<X509PolicyCache>();
+    let cache = unsafe { (*x).policy_cache() };
 
     let ret: c_int = 'flow: {
         // SAFETY: `maps` is NULL or live per the contract.
@@ -647,7 +649,7 @@ mod tests {
             let sk = stack_of(&[policy(NID_basic_constraints), policy(NID_any_policy)]);
             // SAFETY: `x` has a live empty cache and `sk` transfers to this call.
             assert_eq!(policy_cache_create(x, sk, -1), 1);
-            let cache = (*x).policy_cache.cast::<X509PolicyCache>();
+            let cache = (*x).policy_cache();
             assert!(
                 !(*cache).anyPolicy.is_null(),
                 "anyPolicy is classified apart"
@@ -668,7 +670,7 @@ mod tests {
             // `EXFLAG_INVALID_POLICY` clear because `ret` never became -1.
             assert_eq!(policy_cache_create(x, stack_of(&[]), -1), 0);
             assert_eq!((*x).ex_flags & EXFLAG_INVALID_POLICY, 0);
-            let cache = (*x).policy_cache.cast::<X509PolicyCache>();
+            let cache = (*x).policy_cache();
             assert!((*cache).data.is_null());
             X509_free(x);
         }

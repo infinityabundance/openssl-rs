@@ -39,8 +39,13 @@ edit to a member cannot be absorbed.  This item's own records
 (``INVENTORY.json``, ``PROFILE.json``, ``CONTROLS.json``) are excluded by
 identity because each embeds ``sourceIdentity.baseCommit``.
 
-``BASE_COMMIT`` is the declared default candidate.  The tests pin it separately;
-see the comment beside it.
+``--source-commit`` is the identity the records describe; it is validated as a
+commit and the tool that executes must be the tool that commit carries.  When
+the flag is absent the identity is read from the committed
+``evidence/a16/INVENTORY.json`` (``sourceIdentity.baseCommit``) and a missing or
+invalid record is a refusal, never a hardcoded base.  Every digest is read from
+the declared commit's tree, so a syntactically valid id that is not a commit is
+refused before any write.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -51,10 +56,11 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 import subprocess
 import sys
+from collections import OrderedDict
 from datetime import datetime, timezone
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -63,17 +69,15 @@ TOOLS = REPO_ROOT / "forensics/tools"
 A16 = REPO_ROOT / "evidence/a16"
 sys.path.insert(0, str(TOOLS))
 
+import git_blob_stream as gbs  # noqa: E402
 import harden as h  # noqa: E402
 import sigstore_bundle as sb  # noqa: E402
 
-# The record's declared default candidate: the commit that carries the
-# identity-exclusion contract and the candidate-blob reader.  The records name
-# it as ``sourceIdentity.baseCommit`` and ``population.frozenAtCandidate``, and
-# every member digest is read from its tree.  A later build-relevant change to
-# the generator or the tool invalidates that binding and requires a new
-# candidate, not an edit here alone.
-BASE_COMMIT = "e946294ff0950d704852d06e79abd2d2bf30d60a"
-BASE_COMMIT_SHORT = "e946294ff"
+# The record's declared identity is an input, never a module constant: it is
+# taken from ``--source-commit`` or from the committed record's
+# ``sourceIdentity.baseCommit``.  Every member digest is read from that commit's
+# tree; a later build-relevant change requires a new candidate, not an edit here.
+_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 RECORD_PATHS = (
     "evidence/a16/INVENTORY.json",
     "evidence/a16/PROFILE.json",
@@ -318,6 +322,21 @@ def _policy_without(*keys: str) -> dict[str, Any]:
     return {key: value for key, value in POLICY.items() if key not in keys}
 
 
+def _repo_relative(text: str) -> str:
+    """Rewrite the checkout root out of recorded text.
+
+    The producer is regenerated both from the repository and from a read-only
+    snapshot copied to another path.  A record that embedded ``REPO_ROOT``
+    would then differ between the two locations.  The one path-carrying detail
+    is the ``input-absent`` message from ``sigstore_bundle.validate_paths``,
+    which quotes the path it was given; recording that path relative to the
+    repository keeps the information (which absent input) without the
+    machine-specific prefix.
+    """
+    root = str(REPO_ROOT)
+    return text.replace(root + "/", "").replace(root, ".")
+
+
 def _observed(report: dict[str, Any]) -> dict[str, Any]:
     return {
         "outcome": report["outcome"],
@@ -327,7 +346,7 @@ def _observed(report: dict[str, Any]) -> dict[str, Any]:
                 "check": check["check"],
                 "status": check["status"],
                 "code": check["code"],
-                "detail": check["detail"],
+                "detail": _repo_relative(check["detail"]),
             }
             for check in report["checks"]
         ],
@@ -781,9 +800,198 @@ def boundary_controls() -> list[dict[str, Any]]:
     return records
 
 
-@lru_cache(maxsize=None)
-def _candidate_blob(commit: str, relative: str) -> bytes:
-    """Read ``relative`` from ``commit``'s tree, never from the working tree."""
+# ---------------------------------------------------------------------------
+# Candidate blob access.  The producer never retains blob content across calls:
+# digest-only callers read compact facts through a bounded cache, and the one
+# byte consumer (``sigstore_bundle.inventory``) streams a single blob at a time.
+# The unbounded ``lru_cache(maxsize=None)`` this replaces retained the whole
+# ~2.28 GB evidence population in memory.
+# ---------------------------------------------------------------------------
+
+#: The identity/tool/record lookups need at most seven distinct blobs; 256 is
+#: deliberate headroom.  Every entry is a ``BlobFacts`` (a digest, a size and a
+#: bool), so the cache is a few tens of kilobytes and cannot grow with the
+#: population.  Eviction is oldest-first, so memory stays bounded whatever the
+#: caller asks for.
+_FACT_CACHE_MAX = 256
+_FACTS: "OrderedDict[tuple[str, str], BlobFacts]" = OrderedDict()
+_PREFIX_BYTES = sb.SIGSTORE_BUNDLE_PREFIX.encode("ascii")
+
+
+class BlobFacts:
+    """Compact, content-free facts about one candidate blob.
+
+    The fields are deliberately scalar so the fact cache cannot retain blob
+    bytes: construction refuses a bytes-like value outright and the instance is
+    immutable.  This is why it is a small class rather than a tuple of opaque
+    values that a future caller could populate with content.
+    """
+
+    __slots__ = ("_digest", "_size", "_has_bundle_prefix")
+
+    def __init__(self, digest: str, size: int, has_bundle_prefix: bool) -> None:
+        for value in (digest, size, has_bundle_prefix):
+            if isinstance(value, (bytes, bytearray, memoryview)):
+                raise TypeError("BlobFacts must never retain blob content")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise ValueError("digest must be a 64-character sha256 hex string")
+        if any(character not in "0123456789abcdef" for character in digest):
+            raise ValueError("digest must be lowercase hexadecimal")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            raise ValueError("size must be a non-negative integer")
+        if not isinstance(has_bundle_prefix, bool):
+            raise ValueError("has_bundle_prefix must be a bool")
+        object.__setattr__(self, "_digest", digest)
+        object.__setattr__(self, "_size", size)
+        object.__setattr__(self, "_has_bundle_prefix", has_bundle_prefix)
+
+    @property
+    def digest(self) -> str:
+        return self._digest
+
+    @property
+    def size(self) -> int:
+        return self._size
+
+    @property
+    def has_bundle_prefix(self) -> bool:
+        return self._has_bundle_prefix
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("BlobFacts is immutable")
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, BlobFacts):
+            return NotImplemented
+        return (
+            self._digest,
+            self._size,
+            self._has_bundle_prefix,
+        ) == (
+            other._digest,
+            other._size,
+            other._has_bundle_prefix,
+        )
+
+    def __hash__(self) -> int:
+        return hash((self._digest, self._size, self._has_bundle_prefix))
+
+    def __repr__(self) -> str:
+        return (
+            f"BlobFacts(digest={self._digest!r}, size={self._size}, "
+            f"has_bundle_prefix={self._has_bundle_prefix})"
+        )
+
+
+class _PrefixProbe:
+    """Detect a byte string across chunk boundaries with a fixed-size tail."""
+
+    __slots__ = ("_needle", "_tail", "found")
+
+    def __init__(self, needle: bytes) -> None:
+        self._needle = needle
+        self._tail = b""
+        self.found = False
+
+    def feed(self, chunk: bytes) -> None:
+        if self.found or not chunk:
+            return
+        if self._needle in chunk:
+            self.found = True
+            self._tail = b""
+            return
+        overlap = len(self._needle) - 1
+        if self._tail and overlap and self._needle in (self._tail + chunk[:overlap]):
+            self.found = True
+            self._tail = b""
+            return
+        self._tail = chunk[-overlap:] if overlap else b""
+
+
+def _facts_from_stream(
+    stream: "gbs.GitBlobStream", commit: str, relative: str
+) -> BlobFacts:
+    """Digest and media-type probe in one bounded pass over the stream."""
+    digest = hashlib.sha256()
+    size = 0
+    probe = _PrefixProbe(_PREFIX_BYTES)
+    for chunk in stream.iter_chunks(f"{commit}:{relative}"):
+        digest.update(chunk)
+        size += len(chunk)
+        probe.feed(chunk)
+    return BlobFacts(digest.hexdigest(), size, probe.found)
+
+
+def _not_readable(relative: str, commit: str, detail: str) -> SystemExit:
+    return SystemExit(
+        f"{relative} is not readable at candidate {commit}: {detail}; a live glob "
+        "or the working tree is not a substitute"
+    )
+
+
+def _remember_facts(key: tuple[str, str], facts: BlobFacts) -> None:
+    """Insert one fact and evict the oldest beyond the documented bound."""
+    _FACTS[key] = facts
+    _FACTS.move_to_end(key)
+    while len(_FACTS) > _FACT_CACHE_MAX:
+        _FACTS.popitem(last=False)
+
+
+def _candidate_facts(commit: str, relative: str) -> BlobFacts:
+    """Digest, size and media-type probe for one blob; cached, never content."""
+    key = (commit, relative)
+    cached = _FACTS.get(key)
+    if cached is not None:
+        _FACTS.move_to_end(key)
+        return cached
+    try:
+        with gbs.GitBlobStream(REPO_ROOT) as stream:
+            facts = _facts_from_stream(stream, commit, relative)
+    except gbs.MissingBlob:
+        raise _not_readable(relative, commit, "the object is missing") from None
+    except gbs.GitError as error:
+        raise _not_readable(relative, commit, str(error)) from None
+    _remember_facts(key, facts)
+    return facts
+
+
+def _candidate_bytes(commit: str, relative: str) -> bytes:
+    """One blob's bytes, streamed into a single result; never cached."""
+    try:
+        with gbs.GitBlobStream(REPO_ROOT) as stream:
+            return b"".join(stream.iter_chunks(f"{commit}:{relative}"))
+    except gbs.MissingBlob:
+        raise _not_readable(relative, commit, "the object is missing") from None
+    except gbs.GitError as error:
+        raise _not_readable(relative, commit, str(error)) from None
+
+
+def _blob_reader(commit: str):
+    """A byte reader for ``sigstore_bundle`` over one persistent stream.
+
+    The consumer needs bytes to parse a bundle, so this path materialises one
+    blob at a time and holds no cache; it is released with ``read.close()``.
+    A protocol failure marks the stream unusable and later reads fail closed.
+    """
+    stream = gbs.GitBlobStream(REPO_ROOT)
+
+    def read(relative: str) -> bytes:
+        try:
+            return b"".join(stream.iter_chunks(f"{commit}:{relative}"))
+        except gbs.MissingBlob:
+            raise _not_readable(relative, commit, "the object is missing") from None
+        except gbs.GitError as error:
+            raise _not_readable(relative, commit, str(error)) from None
+
+    def close() -> None:
+        stream.close()
+
+    read.close = close  # type: ignore[attr-defined]
+    return read
+
+
+def _resolved_commit(commit: str) -> str:
+    """The full object id of ``commit``; a non-commit is a refusal."""
     result = subprocess.run(
         [
             "git",
@@ -791,27 +999,67 @@ def _candidate_blob(commit: str, relative: str) -> bytes:
             "safe.directory=*",
             "-C",
             str(REPO_ROOT),
-            "cat-file",
-            "blob",
-            f"{commit}:{relative}",
+            "rev-parse",
+            "--verify",
+            f"{commit}^{{commit}}",
         ],
         capture_output=True,
+        text=True,
         check=False,
     )
     if result.returncode != 0:
         raise SystemExit(
-            f"{relative} is not readable at candidate {commit}: "
-            f"{result.stderr.decode('utf-8', 'replace').strip()}; a live glob "
-            "or the working tree is not a substitute"
+            f"a16: {commit} is not a readable commit: {result.stderr.strip()}; a "
+            "syntactically valid id is not accepted on the caller's word"
         )
-    return result.stdout
+    return result.stdout.strip()
 
 
-def _blob_reader(commit: str):
-    def read(relative: str) -> bytes:
-        return _candidate_blob(commit, relative)
+def _declared_identity(record: Path) -> str:
+    """The commit the committed record declares; never a hardcoded base.
 
-    return read
+    Used only when ``--source-commit`` is absent.  A missing explicit identity
+    is taken from the record under observation (``sourceIdentity.baseCommit``);
+    a record that is absent, unreadable or declares no valid commit is a
+    refusal, not a fallback.
+    """
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise SystemExit(
+            f"a16: no --source-commit was given and {record} declares no readable "
+            f"identity: {error}"
+        )
+    identity = (
+        document.get("sourceIdentity") if isinstance(document, dict) else None
+    )
+    declared = identity.get("baseCommit") if isinstance(identity, dict) else None
+    if not isinstance(declared, str) or not _COMMIT_RE.match(declared):
+        raise SystemExit(
+            f"a16: no --source-commit was given and {record} declares no valid "
+            "sourceIdentity.baseCommit; refusing rather than defaulting to a "
+            "hardcoded base"
+        )
+    return declared
+
+
+def _require_executed_tools(source_commit: str) -> None:
+    """The tool that ran must be the tool the declared identity carries.
+
+    ``source_identity`` records tool digests read from ``source_commit``'s
+    blobs.  The module that actually executes is imported from the working
+    tree, so a different working-tree tool would make the record name a tool
+    that did not produce it.  That is a refusal, not a note.
+    """
+    for relative in (TOOL_PATH, *DELEGATED_TOOLS):
+        declared = _candidate_bytes(source_commit, relative)
+        executed = (REPO_ROOT / relative).read_bytes()
+        if executed != declared:
+            raise SystemExit(
+                f"a16: the executed {relative} differs from the tool at "
+                f"{source_commit}; the record would name a tool that did not "
+                "produce it"
+            )
 
 
 def source_identity(source_commit: str) -> dict[str, Any]:
@@ -822,16 +1070,12 @@ def source_identity(source_commit: str) -> dict[str, Any]:
         "asOf": AS_OF,
         "tool": {
             "path": TOOL_PATH,
-            "sha256": hashlib.sha256(
-                _candidate_blob(source_commit, TOOL_PATH)
-            ).hexdigest(),
+            "sha256": _candidate_facts(source_commit, TOOL_PATH).digest,
         },
         "delegatedTools": [
             {
                 "path": path,
-                "sha256": hashlib.sha256(
-                    _candidate_blob(source_commit, path)
-                ).hexdigest(),
+                "sha256": _candidate_facts(source_commit, path).digest,
             }
             for path in DELEGATED_TOOLS
         ],
@@ -841,12 +1085,15 @@ def source_identity(source_commit: str) -> dict[str, Any]:
 def build(source_commit: str, population: dict[str, Any] | None = None) -> dict[str, Any]:
     declared = population if population is not None else _declared_population(None, source_commit)
     blobs = _blob_reader(source_commit)
-    measured = sb.inventory(
-        declared["members"],
-        declared["certificateMembers"],
-        frozen_at_candidate=declared["frozenAtCandidate"],
-        blobs=blobs,
-    )
+    try:
+        measured = sb.inventory(
+            declared["members"],
+            declared["certificateMembers"],
+            frozen_at_candidate=declared["frozenAtCandidate"],
+            blobs=blobs,
+        )
+    finally:
+        blobs.close()
     if declared.get("superseded"):
         measured["population"]["superseded"] = declared["superseded"]
     measured.update(
@@ -898,11 +1145,22 @@ def build(source_commit: str, population: dict[str, Any] | None = None) -> dict[
         "positive": positive,
         "boundaries": boundaries,
     }
-    return {
+    records = {
         "INVENTORY.json": measured,
         "PROFILE.json": profile,
         "CONTROLS.json": controls_document,
     }
+    # Location independence is a property of the emitted bytes, not a promise
+    # about one call site: a record restored from a snapshot at another path
+    # must be byte-identical.  Refuse to write a record that names this
+    # checkout's absolute root.
+    for name, value in records.items():
+        if str(REPO_ROOT) in _dump(value).decode("utf-8"):
+            raise SystemExit(
+                f"a16: {name} embeds the repository root {str(REPO_ROOT)!r}; a "
+                "record must be reproducible from a snapshot at another path"
+            )
+    return records
 
 
 def _dump(value: Any) -> bytes:
@@ -979,7 +1237,7 @@ def candidate_population(commit: str) -> tuple[list[str], list[str]]:
 def _prior_record(source_commit: str) -> dict[str, Any] | None:
     """The record the re-freeze supersedes, read from ``source_commit``'s tree."""
     try:
-        raw = _candidate_blob(source_commit, "evidence/a16/INVENTORY.json")
+        raw = _candidate_bytes(source_commit, "evidence/a16/INVENTORY.json")
     except SystemExit:
         return None
     try:
@@ -993,12 +1251,10 @@ def _record_digests(commit: str) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     for relative in RECORD_PATHS:
         try:
-            data = _candidate_blob(commit, relative)
+            digest = _candidate_facts(commit, relative).digest
         except SystemExit:
             continue
-        rows.append(
-            {"path": relative, "sha256": hashlib.sha256(data).hexdigest()}
-        )
+        rows.append({"path": relative, "sha256": digest})
     return rows
 
 
@@ -1078,12 +1334,17 @@ def _declared_population(
     if freeze_candidate is not None:
         paths, certificate_paths = candidate_population(freeze_candidate)
         blobs = _blob_reader(freeze_candidate)
+        try:
+            members = sb.freeze_population(paths, blobs=blobs)
+            certificate_members = sb.freeze_population(
+                certificate_paths, blobs=blobs
+            )
+        finally:
+            blobs.close()
         result: dict[str, Any] = {
             "frozenAtCandidate": freeze_candidate,
-            "members": sb.freeze_population(paths, blobs=blobs),
-            "certificateMembers": sb.freeze_population(
-                certificate_paths, blobs=blobs
-            ),
+            "members": members,
+            "certificateMembers": certificate_members,
         }
         superseded = _superseded_entries(
             _prior_record(source_commit), source_commit, freeze_candidate, paths
@@ -1162,7 +1423,15 @@ def _declared_population(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(A16))
-    parser.add_argument("--source-commit", default=None)
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help=(
+            "the commit the records describe; default: the "
+            "sourceIdentity.baseCommit the committed evidence/a16/INVENTORY.json "
+            "already declares"
+        ),
+    )
     parser.add_argument(
         "--freeze-population",
         metavar="CANDIDATE",
@@ -1173,6 +1442,12 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     args = parser.parse_args(argv)
+    if args.source_commit is not None and not _COMMIT_RE.match(args.source_commit):
+        parser.error("--source-commit must be a 7-40 character hex commit")
+    if args.freeze_population is not None and not _COMMIT_RE.match(
+        args.freeze_population
+    ):
+        parser.error("--freeze-population must be a 7-40 character hex commit")
     if args.freeze_population is not None:
         source_commit = args.source_commit or args.freeze_population
         if source_commit != args.freeze_population:
@@ -1183,8 +1458,14 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
+    elif args.source_commit is not None:
+        source_commit = args.source_commit
     else:
-        source_commit = args.source_commit or BASE_COMMIT
+        source_commit = _declared_identity(A16 / "INVENTORY.json")
+    # A syntactically valid id is not accepted blindly: it must resolve to a
+    # commit, and the tool that runs must be that commit's tool.
+    _resolved_commit(source_commit)
+    _require_executed_tools(source_commit)
     try:
         declared = _declared_population(args.freeze_population, source_commit)
         records = build(source_commit, declared)

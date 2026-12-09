@@ -50,6 +50,7 @@ use crate::bn::arith::BN_cmp;
 use crate::bn::bignum::BigNum;
 use crate::bn::ctx::{BN_GENCB_free, BN_GENCB_get_arg, BN_GENCB_new, BN_GENCB_set, BnGencb};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::dsa::backend::{ossl_dsa_dup, ossl_dsa_key_fromdata};
 use crate::dsa::check::{
     ossl_dsa_check_pairwise, ossl_dsa_check_params, ossl_dsa_check_priv_key, ossl_dsa_check_pub_key,
@@ -101,7 +102,6 @@ use crate::provider::ctx::prov_libctx_of;
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::str::OPENSSL_strcasecmp;

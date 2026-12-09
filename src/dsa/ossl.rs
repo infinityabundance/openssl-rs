@@ -51,6 +51,27 @@
 //! `err_sites::DSA_OSS_195` is the authority's only **dynamic-reason** site in this stratum —
 //! which is why the transcription routes it through `raise_site_dynamic`.
 //!
+//! ## The modular add is a constant pattern
+//!
+//! The blinded sum uses `bn::arith::mod_add_reduced_ct_fixed`, the crate's transcription of the
+//! authority's masked fixed-top add, rather than the generic `BN_mod_add_quick`, whose
+//! `limbs::cmp` branches on the (secret-derived) sum. The five mod-`q` products of the signing
+//! equation are fixed-width Montgomery multiplications in a domain prepared once per signing
+//! operation (`bn::mont::to_montgomery_fixed_width`/`mod_mul_montgomery_fixed_width`), which is
+//! the same division-free route ECDSA's signing equation takes. The conversion reduces an
+//! the operand that may exceed `q` (the digest `m`, an unvalidated private key) inside `R^2 mod q`,
+//! so `BN_nnmod` -> `limbs::rem_fallible` is no longer on those products' path. The remaining
+//! `dsa_sign_setup` reduction `r = (g^k mod p) mod q` is now division-free too: the public order
+//! `q` prepares a fixed-width Barrett domain (`bn::barrett`) once per setup and `reduce_wide`
+//! walks the `p`-width residue in `q`-sized windows, using only multiplication, shifts and a
+//! fixed number of masked conditional subtractions. `div_rem_ct_fallible` was measured at a 2.7x
+//! signing cost and remains deliberately unwired from `BN_nnmod`; Barrett is the cheaper route.
+//! A refused Barrett allocation falls back to the authority's `BN_div` (an allocation failure is
+//! not a value-dependent decision). The domain preparation reads only the public order `q`, and
+//! any order that cannot carry a Montgomery domain (even/zero — not a DSA group) or a negative
+//! private key keeps the authority's `BN_mod_mul` sequence, so compatibility is preserved for
+//! every accepted input.
+//!
 //! ## The blinding, and why its observables are properties rather than values
 //!
 //! The second half of the signature is computed as `s = blind⁻¹ · k⁻¹ · (blind·m + blind·r·x) mod
@@ -65,15 +86,23 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
 
-use crate::bn::arith::{BN_add, BN_div, BN_mod_add_quick, BN_mod_inverse, BN_mod_mul, BN_sub};
+use crate::bn::arith::{
+    add_fixed_width, bn_mod_inverse_fixed_width, mod_add_reduced_ct_fixed, BN_div, BN_mod_inverse,
+    BN_mod_mul, BN_sub,
+};
+use crate::bn::barrett::BarrettCtx;
 use crate::bn::bignum::{
-    bn_get_top, bn_wexpand, ossl_bn_is_word_fixed_top, BN_bin2bn, BN_clear_free, BN_consttime_swap,
-    BN_free, BN_is_bit_set, BN_is_negative, BN_is_zero, BN_new, BN_num_bits, BN_set_flags,
-    BN_set_word, BigNum, BN_FLG_CONSTTIME,
+    as_mut, as_ref, bn_get_top, bn_wexpand, copy_magnitude_fixed_width, magnitude,
+    ossl_bn_is_word_fixed_top, store_consttime, store_consttime_fixed,
+    store_consttime_fixed_secret, zero_extend_storage, BN_bin2bn, BN_clear_free, BN_consttime_swap,
+    BN_free, BN_is_bit_set, BN_is_negative, BN_is_odd, BN_is_zero, BN_new, BN_num_bits,
+    BN_set_flags, BN_set_word, BigNum, BN_FLG_CONSTTIME,
 };
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::bn::mont::{
-    BN_MONT_CTX_free, BN_MONT_CTX_set_locked, BN_mod_exp2_mont, BN_mod_exp_mont, MontCtx,
+    bn_mod_exp_mont_fixed_top, bn_mod_exp_mont_public_exponent, mod_mul_montgomery_fixed_width,
+    to_montgomery_fixed_width, BN_MONT_CTX_free, BN_MONT_CTX_new, BN_MONT_CTX_set,
+    BN_MONT_CTX_set_locked, BN_mod_exp2_mont, MontCtx,
 };
 use crate::bn::rand::{
     ossl_bn_gen_dsa_nonce_fixed_top, ossl_bn_priv_rand_range_fixed_top, BN_priv_rand_ex,
@@ -82,7 +111,9 @@ use crate::bn::rand::{
 use crate::runtime::bio::ERR_RFLAG_COMMON;
 use crate::runtime::err::err_reasons;
 use crate::runtime::err::err_sites;
-use crate::runtime::err::{raise_site, raise_site_dynamic};
+use crate::runtime::err::{
+    raise_site, raise_site_dynamic, ERR_clear_last_mark, ERR_pop, ERR_pop_to_mark, ERR_set_mark,
+};
 
 use super::{
     Dsa, DsaDoSignFn, DsaDoVerifyFn, DsaLifecycleFn, DsaMethod, DsaSig, DsaSignSetupFn,
@@ -182,6 +213,164 @@ pub extern "C" fn DSA_OpenSSL() -> *const DsaMethod {
     dsa_ossl()
 }
 
+/// The signing order's Montgomery domain, prepared once per signing operation and
+/// released exactly once, on every exit including a panic.
+///
+/// `q` is public domain geometry, so preparing the domain reads no secret: the
+/// only value-dependent work is inside `BN_MONT_CTX_set`, which is the fixed-pattern
+/// `R^2 mod q` preparation keyed on `q` (or a clean `None` for an even/zero order,
+/// which is not a valid DSA group and keeps the authority's `BN_mod_mul` path).
+struct OrderMont(*mut MontCtx);
+
+impl OrderMont {
+    /// Prepare a domain for the order, or answer `None` when `q` cannot carry one
+    /// (even, zero, or an allocation/preparation failure). The caller then keeps
+    /// the authority's division-based reduction rather than failing the signature.
+    ///
+    /// # Safety
+    ///
+    /// `q` is null or a live `BIGNUM` that outlives the returned owner.
+    unsafe fn prepare(q: *const BigNum) -> Option<Self> {
+        /*
+         * Neutral preparation, as far as the error queue is concerned.
+         * `BN_MONT_CTX_set` raises `BN_GCD_532` on a refused modulus and on an
+         * allocation failure; a caller that falls back to `BN_mod_mul` and still
+         * signs must not leave a record the authority would not have produced.
+         * `ERR_set_mark` answers 0 when the queue is empty (there is nothing to
+         * mark), in which case the one record this call adds is removed directly;
+         * otherwise the mark bounds the removal to records added here.
+         */
+        let marked = ERR_set_mark();
+        // SAFETY: `BN_MONT_CTX_new` takes no pointers.
+        let mont = unsafe { BN_MONT_CTX_new() };
+        if mont.is_null() {
+            if marked != 0 {
+                ERR_clear_last_mark();
+            }
+            return None;
+        }
+        // SAFETY: `mont` was just created and is this call's own; `q` is null-or-live
+        // per this function's contract; `BN_MONT_CTX_set` ignores its context.
+        if unsafe { BN_MONT_CTX_set(mont, q, ptr::null_mut()) } != 1 {
+            // SAFETY: `mont` came from `BN_MONT_CTX_new` and has not been released.
+            unsafe { BN_MONT_CTX_free(mont) };
+            if marked != 0 {
+                ERR_pop_to_mark();
+            } else {
+                // The queue was empty, so every record now present was added by
+                // this preparation; drain them all.
+                while ERR_pop() != 0 {}
+            }
+            return None;
+        }
+        if marked != 0 {
+            ERR_clear_last_mark();
+        }
+        Some(Self(mont))
+    }
+
+    fn as_ptr(&self) -> *const MontCtx {
+        self.0
+    }
+}
+
+impl Drop for OrderMont {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: `self.0` came from `BN_MONT_CTX_new` and is released exactly
+            // once here; the field is private and only `prepare` sets it.
+            unsafe { BN_MONT_CTX_free(self.0) };
+        }
+    }
+}
+
+/// Stage a private magnitude into a **public-width** buffer through the masked
+/// fixed-width copy.
+///
+/// The value's own trimmed limb count is secret-derived after a normalising
+/// store, so a later `pad_to` would use it as a copy count (the T8 class). The
+/// staging keeps the same value but gives the magnitude exactly `width` limbs,
+/// every one initialised; the masked copy's write count is the public width and
+/// the stored length is only a constant-time mask input.
+///
+/// # Safety
+///
+/// `v` is null or a live, uniquely-owned `BIGNUM`.
+unsafe fn stage_fixed_width(v: *mut BigNum, width: usize) -> bool {
+    let fixed = {
+        // SAFETY: `v` is null-or-live and uniquely owned per this function's contract;
+        // the extension may reallocate its storage and keeps its value and normalised
+        // length.
+        let Some(view) = (unsafe { zero_extend_storage(as_mut(v), width) }) else {
+            return false;
+        };
+        let Some(mut fixed) = crate::bn::alloc::try_zeroed(width, 0u64) else {
+            return false;
+        };
+        if !copy_magnitude_fixed_width(&mut fixed, &view) {
+            return false;
+        }
+        fixed
+    };
+    // SAFETY: the view's shared borrow ended when `fixed` was produced, and `v` is a
+    // live, uniquely-owned object per this function's contract.
+    unsafe { (*v).d = fixed };
+    true
+}
+
+/// `dst := (convert * ordinary) mod q` through the prepared order domain.
+///
+/// The conversion forms `convert * R mod q` as part of producing the Montgomery
+/// residue, so `convert` need not already be below `q`: REDC's input bound is
+/// `a * b < q * R`, and `convert < R` with `b = R^2 mod q` stays inside it while
+/// still reducing the value. That is what lets the digest `m` (which may exceed
+/// `q`) and an adversarially wide private key take the division-free path. The
+/// other operand, `ordinary`, is multiplied in as an ordinary residue and must
+/// already lie in `[0, q)`.
+///
+/// `fixed` selects the store: `true` leaves an intermediate at the order's public
+/// limb width (no value-dependent trim between secret products), while `false`
+/// normalises the published signature component.
+///
+/// # Safety
+///
+/// `mont` is null or a live, unmutated [`MontCtx`] for `q`; `dst`, `convert` and
+/// `ordinary` are null or live `BIGNUM`s, and `ordinary` is in `[0, q)`. `dst` may
+/// alias either operand: both operand borrows end before `dst` is borrowed for the
+/// store, which is what makes the in-place-capable contract sound.
+unsafe fn mont_scale_order(
+    mont: *const MontCtx,
+    dst: *mut BigNum,
+    convert: *const BigNum,
+    ordinary: *const BigNum,
+    fixed: bool,
+    width: usize,
+) -> bool {
+    let product = {
+        // SAFETY: `convert` is null-or-live per this function's contract.
+        let converted = magnitude(unsafe { as_ref(convert) });
+        // SAFETY: `mont` and `converted` are readable per this function's contract.
+        let Some(monted) = (unsafe { to_montgomery_fixed_width(mont, converted) }) else {
+            return false;
+        };
+        // SAFETY: as above; the multiplied operand is below the order by contract.
+        let Some(product) =
+            (unsafe { mod_mul_montgomery_fixed_width(mont, &monted, magnitude(as_ref(ordinary))) })
+        else {
+            return false;
+        };
+        product
+    };
+    // SAFETY: `dst` is null-or-live per this function's contract, and every shared
+    // borrow of the operands has ended.
+    let dst = unsafe { as_mut(dst) };
+    if fixed {
+        store_consttime_fixed(dst, product, false, width)
+    } else {
+        store_consttime(dst, product, false, width)
+    }
+}
+
 /// `DSA_SIG *ossl_dsa_do_sign_int(const unsigned char *dgst, int dlen, DSA *dsa,`
 /// `unsigned int nonce_type, const char *digestname, OSSL_LIB_CTX *libctx, const char *propq)` —
 /// `dsa_ossl.c:88-200`. Internal (`include/crypto/dsa.h:39`), so `pub(crate)`.
@@ -264,6 +453,36 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
         return unsafe { finish_sign_int(ret, rv, reason, ctx, kinv) };
     }
 
+    /*
+     * The order's Montgomery domain, prepared once for this signing operation.
+     *
+     * `q` is public domain geometry. The domain is attempted only when `q` is a
+     * positive odd order of at least `MIN_DSA_SIGN_QBITS` bits — the class the
+     * sign path accepts — so an even or tiny order takes the authority's
+     * `BN_mod_mul` sequence without the Montgomery preparation's refusal. A
+     * negative private key also keeps that sequence, because `BN_nnmod` reduces
+     * `-x` to `q - (x mod q)`, a value the magnitude-only conversion does not
+     * reproduce. A refused allocation inside preparation falls back the same way
+     * and leaves no error record (`OrderMont::prepare` is queue-neutral).
+     * `order_words` is `q`'s public limb count, the width the intermediate
+     * products are stored at.
+     */
+    // SAFETY: `dsa` and its private key are live (checked above).
+    let order_mont = unsafe {
+        let q = (*dsa).params.q;
+        if BN_is_negative((*dsa).priv_key) != 0
+            || BN_is_negative(q) != 0
+            || BN_is_odd(q) == 0
+            || BN_num_bits(q) < MIN_DSA_SIGN_QBITS
+        {
+            None
+        } else {
+            OrderMont::prepare(q)
+        }
+    };
+    // SAFETY: `dsa` is live.
+    let order_words = unsafe { (BN_num_bits((*dsa).params.q) as usize).div_ceil(64) };
+
     'redo: loop {
         // SAFETY: `dsa` is live, `ctx` is live, and the two out-parameters are locals; `ret` is
         // this call's own object, so `&raw mut (*ret).r` is a live slot.
@@ -329,6 +548,14 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
                 break;
             }
         }
+        // The blinding factor is private scratch. Stage it into a fixed-width buffer
+        // through the masked copy, so the three products that read it take their copy
+        // count from the order's public limb width rather than the value's trimmed
+        // length (T8). The value is unchanged; only trailing zero limbs differ.
+        // SAFETY: `blind` is a live, uniquely-owned slot.
+        if !unsafe { stage_fixed_width(blind, order_words) } {
+            break 'redo;
+        }
         // SAFETY: `blind`, `blindm` and `tmp` are live slots.
         unsafe {
             BN_set_flags(blind, BN_FLG_CONSTTIME);
@@ -338,33 +565,90 @@ pub(crate) unsafe fn ossl_dsa_do_sign_int(
 
         // SAFETY: every `BIGNUM` here is live; `dsa` and `ret` are this call's own.
         unsafe {
-            /* tmp := blind * priv_key * r mod q */
-            if BN_mod_mul(tmp, blind, (*dsa).priv_key, (*dsa).params.q, ctx) == 0
-                || BN_mod_mul(tmp, tmp, (*ret).r, (*dsa).params.q, ctx) == 0
+            /*
+             * tmp := blind * priv_key * r mod q
+             * blindm := blind * m mod q
+             *
+             * Through the order's Montgomery domain when it was prepared: one
+             * operand is taken into the domain, which also reduces a digest `m`
+             * that may exceed `q`, and the other is multiplied as an ordinary
+             * residue. A refused operand shape — a private key or digest wider
+             * than the order's public width, outside every valid DSA group — falls
+             * back to the authority's `BN_mod_mul` sequence for the whole triple,
+             * so the value is identical either way.
+             */
+            let mut through_mont = order_mont.is_some();
+            if let Some(mont) = order_mont.as_ref() {
+                through_mont =
+                    mont_scale_order(
+                        mont.as_ptr(),
+                        tmp,
+                        (*dsa).priv_key,
+                        blind,
+                        true,
+                        order_words,
+                    ) && mont_scale_order(mont.as_ptr(), tmp, tmp, (*ret).r, true, order_words)
+                        && mont_scale_order(mont.as_ptr(), blindm, m, blind, true, order_words);
+            }
+            if !through_mont
+                && (BN_mod_mul(tmp, blind, (*dsa).priv_key, (*dsa).params.q, ctx) == 0
+                    || BN_mod_mul(tmp, tmp, (*ret).r, (*dsa).params.q, ctx) == 0
+                    || BN_mod_mul(blindm, blind, m, (*dsa).params.q, ctx) == 0)
             {
                 break 'redo;
             }
 
-            /* blindm := blind * m mod q */
-            if BN_mod_mul(blindm, blind, m, (*dsa).params.q, ctx) == 0 {
-                break 'redo;
-            }
-
-            /* s : = (blind * priv_key * r) + (blind * m) mod q */
-            if BN_mod_add_quick((*ret).s, tmp, blindm, (*dsa).params.q) == 0 {
+            /*
+             * s : = (blind * priv_key * r) + (blind * m) mod q
+             *
+             * The authority's `BN_mod_add_quick` is `bn_mod_add_fixed_top`: a masked
+             * conditional subtraction over `q`'s public width. The crate's generic quick add
+             * compares the magnitudes with `limbs::cmp` and branches — on `tmp`, which is a
+             * function of the private key — and then conditionally subtracts. Both addends
+             * are reduced residues in `[0, q)` (a Montgomery product or a `BN_mod_mul`
+             * output), which is the arithmetic precondition of the constant-pattern helper.
+             * The fixed-width store leaves `s` ready for the next Montgomery product with no
+             * value-dependent trim. `r` does not alias either addend, so the in-place-capable
+             * contract is satisfied trivially.
+             */
+            if !mod_add_reduced_ct_fixed((*ret).s, tmp, blindm, (*dsa).params.q) {
                 break 'redo;
             }
 
             /* s := s * k^-1 mod q */
-            if BN_mod_mul((*ret).s, (*ret).s, kinv, (*dsa).params.q, ctx) == 0 {
+            let mut s_through_mont = order_mont.is_some();
+            if let Some(mont) = order_mont.as_ref() {
+                s_through_mont =
+                    mont_scale_order(mont.as_ptr(), (*ret).s, (*ret).s, kinv, true, order_words);
+            }
+            if !s_through_mont && BN_mod_mul((*ret).s, (*ret).s, kinv, (*dsa).params.q, ctx) == 0 {
                 break 'redo;
             }
 
             /* s:= s * blind^-1 mod q */
-            if BN_mod_inverse(blind, blind, (*dsa).params.q, ctx).is_null() {
+            // `blind` carries `BN_FLG_CONSTTIME` and `q` is a public prime, so the
+            // fixed-width inverse computes the same `blind^(q-2)` without the
+            // normalising store that would make the next read's length a value
+            // property.
+            if !bn_mod_inverse_fixed_width(blind, blind, (*dsa).params.q) {
                 break 'redo;
             }
-            if BN_mod_mul((*ret).s, (*ret).s, blind, (*dsa).params.q, ctx) == 0 {
+            // The inverse is already stored at `q`'s public width; re-stage it at the
+            // order's public width before the final product reads it (T8).
+            // SAFETY: `blind` is a live, uniquely-owned slot; this body already runs
+            // inside the `unsafe` block that holds the signing operands.
+            if !stage_fixed_width(blind, order_words) {
+                break 'redo;
+            }
+            /* The one normalising store on the chain: `s` becomes the published value. */
+            let mut final_through_mont = order_mont.is_some();
+            if let Some(mont) = order_mont.as_ref() {
+                final_through_mont =
+                    mont_scale_order(mont.as_ptr(), (*ret).s, (*ret).s, blind, false, order_words);
+            }
+            if !final_through_mont
+                && BN_mod_mul((*ret).s, (*ret).s, blind, (*dsa).params.q, ctx) == 0
+            {
                 break 'redo;
             }
 
@@ -661,7 +945,9 @@ unsafe fn dsa_sign_setup(
      */
     // SAFETY: `l`, `k`, `dsa`, `r` and `ctx` are live.
     unsafe {
-        if BN_add(l, k, (*dsa).params.q) == 0 || BN_add(k, l, (*dsa).params.q) == 0 {
+        if !add_fixed_width(l, k, (*dsa).params.q, (q_words + 2) as usize)
+            || !add_fixed_width(k, l, (*dsa).params.q, (q_words + 2) as usize)
+        {
             sign_setup_err(0, ctx, ctx_in, k, l, kinv);
             return ret;
         }
@@ -685,8 +971,10 @@ unsafe fn dsa_sign_setup(
                 ctx,
                 (*dsa).method_mont_p,
             ),
-            // SAFETY: every argument is live.
-            None => BN_mod_exp_mont(
+            // SAFETY: every argument is live. The dividend is read again at the
+            // modulus' public width by `reduce_wide_fixed`, so the result is
+            // stored fixed rather than trimmed (T8).
+            None => bn_mod_exp_mont_fixed_top(
                 r,
                 (*dsa).params.g,
                 k,
@@ -700,8 +988,39 @@ unsafe fn dsa_sign_setup(
             return ret;
         }
 
-        /* `BN_mod(r, r, q, ctx)` is the header's macro over `BN_div(NULL, r, r, q, ctx)`. */
-        if BN_div(ptr::null_mut(), r, r, (*dsa).params.q, ctx) == 0 {
+        /*
+         * `r = (g^k mod p) mod q`.
+         *
+         * The authority reduces with `BN_div(NULL, r, r, q, ctx)`. The dividend
+         * is the whole `p`-width residue, so the crate's constant-pattern
+         * division (2.7x signing cost) is not a usable replacement. Instead the
+         * public order `q` prepares a fixed-width Barrett domain once for this
+         * setup, and `reduce_wide` walks the residue in `q`-sized windows over
+         * the *public* `p` limb width. Both the window count and the
+         * precomputed `mu` are functions of public parameters only. The residue
+         * is identical to `BN_div`'s, so the signature is byte-identical.
+         *
+         * A refused Barrett allocation falls back to the authority's `BN_div`
+         * (an allocation failure is not a value-dependent decision), preserving
+         * the authority's answer on that path.
+         */
+        let p_words = core::cmp::max(
+            1,
+            crate::bn::limbs::significant_len(magnitude(as_ref((*dsa).params.p))),
+        );
+        let q_words = crate::bn::limbs::significant_len(magnitude(as_ref((*dsa).params.q)));
+        let reduced = match BarrettCtx::new(magnitude(as_ref((*dsa).params.q))) {
+            Some(domain) => domain.reduce_wide_fixed(magnitude(as_ref(r)), p_words),
+            None => None,
+        };
+        let reduced_ok = match reduced {
+            // `r` is read again at the order's public width by the signing equation's
+            // Montgomery product, so it is stored fixed-width: the trim would make its
+            // recorded length a value property (the T8 class).
+            Some(value) => store_consttime_fixed_secret(as_mut(r), value, false, q_words),
+            None => BN_div(ptr::null_mut(), r, r, (*dsa).params.q, ctx) != 0,
+        };
+        if !reduced_ok {
             sign_setup_err(0, ctx, ctx_in, k, l, kinv);
             return ret;
         }
@@ -1015,12 +1334,9 @@ unsafe extern "C" fn dsa_finish(dsa: *mut Dsa) -> c_int {
 ///
 /// # Safety
 ///
-/// `k` and `q` are live; `ctx` is live.
-unsafe fn dsa_mod_inverse_fermat(
-    k: *const BigNum,
-    q: *const BigNum,
-    ctx: *mut BnCtx,
-) -> *mut BigNum {
+/// `k` is live and unaliased for the duration of the call (the base staging may
+/// reallocate its storage); `q` is live; `ctx` is live.
+unsafe fn dsa_mod_inverse_fermat(k: *mut BigNum, q: *const BigNum, ctx: *mut BnCtx) -> *mut BigNum {
     // SAFETY: `BN_new` allocates without touching a caller pointer.
     let r = unsafe { BN_new() };
     if r.is_null() {
@@ -1034,7 +1350,12 @@ unsafe fn dsa_mod_inverse_fermat(
         if !e.is_null()
             && BN_set_word(r, 2) != 0
             && BN_sub(e, q, r) != 0
-            && BN_mod_exp_mont(r, k, e, q, ctx, ptr::null_mut()) != 0
+            // The exponent `q - 2` is public, so the fixed-schedule entry point may
+            // size its ladder from the exponent's length; its result is stored at the
+            // modulus' public limb count. `k⁻¹` is then read again at that width by
+            // the signing products, so a trimmed length would be their `pad_to` copy
+            // count — a value property (T8). The value is the authority's `k^(q-2)`.
+            && bn_mod_exp_mont_public_exponent(r, k, e, q, ptr::null_mut()) != 0
         {
             BN_CTX_end(ctx);
             return r;
@@ -1168,6 +1489,376 @@ mod tests {
             BN_free(a2);
             BN_free(a1);
             BN_free(m);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // `CT-DSA-MODADD` ctgrind harness
+    // ---------------------------------------------------------------------
+
+    /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_undefined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: the documented client-request pattern; `args` outlives the asm.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// `VALGRIND_MAKE_MEM_DEFINED` as the amd64 client request.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn valgrind_make_mem_defined(addr: *mut u8, len: usize) {
+        let args: [usize; 6] = [0x4D43_0002, addr as usize, len, 0, 0, 0];
+        let _result: usize;
+        // SAFETY: as `valgrind_make_mem_undefined`.
+        unsafe {
+            core::arch::asm!(
+                "rol rdi, 3",
+                "rol rdi, 13",
+                "rol rdi, 61",
+                "rol rdi, 51",
+                "xchg rbx, rbx",
+                in("rax") args.as_ptr(),
+                inout("rdx") 0usize => _result,
+                out("rdi") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// Marks a live `BIGNUM`'s magnitude secret.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live, non-NULL `BIGNUM`.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn taint_magnitude(b: *const BigNum) {
+        // SAFETY: `b` is live per the contract.
+        unsafe {
+            let d = &(*b).d;
+            valgrind_make_mem_undefined(d.as_ptr() as *mut u8, d.len() * 8);
+        }
+    }
+
+    /// Declassifies a produced signature component (its `BigNum` header, hence its
+    /// `Vec` length word, and its limb storage) before the published value is read.
+    ///
+    /// # Safety
+    ///
+    /// `b` is a live, non-NULL `BIGNUM` this case owns.
+    #[cfg(target_arch = "x86_64")]
+    unsafe fn declassify(b: *const BigNum) {
+        // SAFETY: `b` is live per the contract; the header is defined before the
+        // `Vec` pointer/length it holds is read.
+        unsafe {
+            valgrind_make_mem_defined(b as *mut u8, core::mem::size_of::<BigNum>());
+            let d = &(*b).d;
+            valgrind_make_mem_defined(d.as_ptr() as *mut u8, d.len() * 8);
+        }
+    }
+
+    /// ctgrind case for `CT-DSA-MODADD`: DSA signing with the private key, the
+    /// derived nonce and the blinding factor marked undefined.
+    ///
+    /// The key is the fixed 1024/160 group of `courts/phase17/fixtures/dsa-key.pem`,
+    /// rebuilt from its hex parameters so no PEM/EVP machinery is on the path. `x`
+    /// is tainted directly. The nonce `k` is derived from `x` through
+    /// `ossl_bn_gen_dsa_nonce_fixed_top`, and the blinding factor is drawn from the
+    /// test-only deterministic source armed to mark its output undefined — so both
+    /// `k` and `blind` are secret, and every one of their products is too. The
+    /// published `r`/`s` are declassified before verify and the assertions, so the
+    /// harness does not itself branch on the taint.
+    ///
+    /// Gate: `valgrind --tool=memcheck --error-exitcode=99 <test-bin> --exact
+    /// dsa::ossl::tests::ctgrind_dsa_sign_taints_key_nonce_and_blind --nocapture`.
+    /// `CTGRIND_CONTROL=1` adds a deliberate branch on a marked key limb.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn ctgrind_dsa_sign_taints_key_nonce_and_blind() {
+        use crate::bn::bignum::BN_hex2bn;
+        use crate::dsa::object::{DSA_set0_key, DSA_set0_pqg};
+        use crate::dsa::sign::{DSA_SIG_free, DSA_SIG_get0, DSA_do_sign};
+        use crate::dsa::vrf::DSA_do_verify;
+        use crate::rand::rand_lib::deterministic_test_source;
+
+        // `courts/phase17/fixtures/dsa-key.pem` (1024-bit p, 160-bit q).
+        const P: &core::ffi::CStr = c"fed9f0e3065a87eb5d8f22dda84343b6b511f03039652b103a794654abb99a9fe4e83f44b2ad3695da689a26ef6204932d1fc347a1bf25c89b5f13efcd7bf9174d4964ef4733ef71cb4312ecc233b45ccab0ddfc1084ff3748b4a6c5721aa86f903b915725732a1f6de561c0ec0b97c00f470a7b2af82a8783406d58bd98fcdb";
+        const Q: &core::ffi::CStr = c"faa892ea39244bc4701fdbd3a1afa82e75ea10e36e095c4fc9df5279";
+        const G: &core::ffi::CStr = c"b0fb0d1679b56cbcf62709ae4c6891e57acdf1e8ef56f4b3e26da747bc40b8db3efda4a67b200b6fa98c41a0719be52bc2867c44ee72dffc669a87f790146afc4438153bd753991ace262135e899b73a0fd3f4ad3a31199e7f80b842205562d29eef74150883e2d6c8c74b601f37ba2c5aa08a2f4c0b80abee300796dbbda858";
+        const X: &core::ffi::CStr = c"74dc933accd915e4446fdc8cbfe569f984f9dd7976030e1e4c06a8a9";
+        const Y: &core::ffi::CStr = c"0a7ec3f036cc0f20bcd26a68aa2b0bc8c357b48ddf3227a387c97c4f2c3ed07c8a6533d377da1cbd79917c48ba1f85e97a6154d74e7d7db5495cf13e776858ec3bbe41dd75af8e07c253a1627b7532c503edde681d5d404d8775b3e36bb313255d761965c8da4b2250ef2c878d265ca997288c50a32cb45f60aebac16a2b40ed";
+
+        // SAFETY: every object below is this case's own, null-checked, and the key
+        // parameters are the fixture's.
+        unsafe {
+            let dsa = DSA_new();
+            assert!(!dsa.is_null());
+            let mut p: *mut BigNum = ptr::null_mut();
+            let mut q: *mut BigNum = ptr::null_mut();
+            let mut g: *mut BigNum = ptr::null_mut();
+            let mut x: *mut BigNum = ptr::null_mut();
+            let mut y: *mut BigNum = ptr::null_mut();
+            assert!(BN_hex2bn(ptr::addr_of_mut!(p), P.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(q), Q.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(g), G.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(x), X.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(y), Y.as_ptr()) != 0);
+            assert_eq!(DSA_set0_pqg(dsa, p, q, g), 1);
+            assert_eq!(DSA_set0_key(dsa, y, x), 1);
+
+            taint_magnitude((*dsa).priv_key);
+            if std::env::var_os("CTGRIND_CONTROL").is_some() {
+                // Negative control: a real conditional jump on an undefined limb.
+                #[inline(never)]
+                fn control_odd(v: u64) -> u64 {
+                    core::hint::black_box(v.wrapping_add(1))
+                }
+                #[inline(never)]
+                fn control_even(v: u64) -> u64 {
+                    core::hint::black_box(v.wrapping_sub(1))
+                }
+                let mut acc = 0u64;
+                for &limb in &(*(*dsa).priv_key).d {
+                    acc = if core::hint::black_box(limb & 1) == 1 {
+                        control_odd(acc)
+                    } else {
+                        control_even(acc)
+                    };
+                }
+                core::hint::black_box(acc);
+            }
+
+            let dgst: [u8; 20] = [
+                0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54,
+                0x32, 0x10, 0x0f, 0x1e, 0x2d, 0x3c,
+            ];
+            // The nonce derivation and the blinding factor are the two internal
+            // random draws; arming the tainted stream makes both undefined.
+            let sig = {
+                let _source = deterministic_test_source::arm_tainted(0x5a5a_1f1f_c3c3_0909);
+                DSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, dsa)
+            };
+            assert!(!sig.is_null(), "the tainted sign must succeed");
+
+            let mut r: *const BigNum = ptr::null();
+            let mut s: *const BigNum = ptr::null();
+            DSA_SIG_get0(sig, ptr::addr_of_mut!(r), ptr::addr_of_mut!(s));
+            assert!(!r.is_null() && !s.is_null());
+            assert!(
+                !core::ptr::eq(r, (*dsa).priv_key) && !core::ptr::eq(s, (*dsa).priv_key),
+                "the published components must not alias the private key"
+            );
+            declassify(r);
+            declassify(s);
+            assert_eq!(BN_is_zero(r), 0);
+            assert_eq!(BN_is_zero(s), 0);
+            assert_eq!(
+                DSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, dsa),
+                1,
+                "the declassified signature verifies against its key"
+            );
+
+            DSA_SIG_free(sig);
+            DSA_free(dsa);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // `CT-DSA-REDUCTION` order-domain differential
+    // ---------------------------------------------------------------------
+
+    /// The order-domain product must be exactly `BN_mod_mul`'s residue for every
+    /// operand shape the signing body can present: an `ordinary` residue in
+    /// `[0, q)`, and a `convert` operand that may exceed `q` (the digest `m`, or an
+    /// unvalidated private key). `convert` is held below `R = 2^(64*width)`, which
+    /// is what the conversion's REDC bound requires; a wider operand is refused by
+    /// the helper and takes the `BN_mod_mul` fallback in the signing body.
+    #[test]
+    fn mont_scale_order_matches_bn_mod_mul() {
+        use crate::bn::arith::{BN_add, BN_sub_word, BN_ucmp};
+        use crate::bn::bignum::BN_dup;
+        use crate::bn::ctx::BN_CTX_new;
+
+        // The fixture order (224-bit prime, four limbs).
+        const Q: &core::ffi::CStr = c"faa892ea39244bc4701fdbd3a1afa82e75ea10e36e095c4fc9df5279";
+
+        // SAFETY: every object below is this test's own and live.
+        unsafe {
+            let mut q: *mut BigNum = ptr::null_mut();
+            assert!(crate::bn::bignum::BN_hex2bn(ptr::addr_of_mut!(q), Q.as_ptr()) != 0);
+            let ctx = BN_CTX_new();
+            let dst = BN_new();
+            let expect = BN_new();
+            assert!(!ctx.is_null() && !dst.is_null() && !expect.is_null());
+
+            let one = BN_new();
+            let q_minus_1 = BN_dup(q);
+            assert!(!one.is_null() && !q_minus_1.is_null());
+            assert_eq!(BN_set_word(one, 1), 1);
+            assert_eq!(BN_sub_word(q_minus_1, 1), 1);
+            // 2q - 1, the widest `convert` below `2q`.
+            let two_q_minus_1 = BN_new();
+            assert!(!two_q_minus_1.is_null());
+            assert_eq!(BN_add(two_q_minus_1, q, q), 1);
+            assert_eq!(BN_sub_word(two_q_minus_1, 1), 1);
+
+            // `ordinary < q`; `convert` includes q and 2q-1, i.e. an unreduced operand.
+            let ordinary = [one, q_minus_1];
+            let convert = [one, q_minus_1, q, two_q_minus_1];
+            let order = OrderMont::prepare(q);
+            assert!(
+                order.is_some(),
+                "the fixture order carries a Montgomery domain"
+            );
+            let Some(order) = order else {
+                return;
+            };
+            for &o in ordinary.iter() {
+                for &c in convert.iter() {
+                    assert_eq!(BN_mod_mul(expect, c, o, q, ctx), 1);
+                    assert!(
+                        mont_scale_order(order.as_ptr(), dst, c, o, false, 4),
+                        "the conversion must accept every case below R"
+                    );
+                    assert_eq!(BN_ucmp(dst, expect), 0, "normalised store");
+                    assert!(
+                        mont_scale_order(order.as_ptr(), dst, c, o, true, 4),
+                        "the fixed store must accept the same operands"
+                    );
+                    assert_eq!(BN_ucmp(dst, expect), 0, "fixed-width store");
+                }
+            }
+
+            // An even order has no Montgomery inverse; the signing body must fall
+            // back rather than compute a wrong residue, and the refused preparation
+            // must leave the error queue exactly as the authority leaves it.
+            let even = BN_new();
+            assert!(!even.is_null());
+            assert_eq!(BN_set_word(even, 0x100), 1);
+            crate::runtime::err::ERR_clear_error();
+            assert!(OrderMont::prepare(even).is_none());
+            // SAFETY: every output pointer is NULL, which `ERR_peek_error_all` accepts.
+            assert_eq!(
+                crate::runtime::err::ERR_peek_error_all(
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                ),
+                0,
+                "a refused preparation must not enqueue an error record"
+            );
+
+            BN_free(even);
+            BN_free(two_q_minus_1);
+            BN_free(q_minus_1);
+            BN_free(one);
+            BN_free(expect);
+            BN_free(dst);
+            BN_free(q);
+            BN_CTX_free(ctx);
+        }
+    }
+
+    /// Value-identity check across a change to the signature's order arithmetic.
+    ///
+    /// DSA has no interface for supplying a nonce or blinding factor, so a
+    /// cross-implementation byte comparison is impossible. The test-only
+    /// deterministic source can, however, pin the two internal draws, which makes
+    /// the whole signing operation a deterministic function of the key and digest.
+    /// The recorded `r`/`s` bytes below were captured from the pre-change
+    /// implementation (the `BN_mod_mul` reductions) with this same seed; a
+    /// representation that computes the same residues must reproduce them exactly,
+    /// so a changed value anywhere in the chain is a hard failure rather than a
+    /// signature that merely verifies.
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn dsa_sign_fixed_draw_matches_the_recorded_reduction() {
+        use crate::bn::bignum::BN_hex2bn;
+        use crate::dsa::object::{DSA_set0_key, DSA_set0_pqg};
+        use crate::dsa::sign::{DSA_SIG_free, DSA_SIG_get0, DSA_do_sign};
+        use crate::dsa::vrf::DSA_do_verify;
+        use crate::rand::rand_lib::deterministic_test_source;
+
+        // `courts/phase17/fixtures/dsa-key.pem` (1024-bit p, 224-bit q).
+        const P: &core::ffi::CStr = c"fed9f0e3065a87eb5d8f22dda84343b6b511f03039652b103a794654abb99a9fe4e83f44b2ad3695da689a26ef6204932d1fc347a1bf25c89b5f13efcd7bf9174d4964ef4733ef71cb4312ecc233b45ccab0ddfc1084ff3748b4a6c5721aa86f903b915725732a1f6de561c0ec0b97c00f470a7b2af82a8783406d58bd98fcdb";
+        const Q: &core::ffi::CStr = c"faa892ea39244bc4701fdbd3a1afa82e75ea10e36e095c4fc9df5279";
+        const G: &core::ffi::CStr = c"b0fb0d1679b56cbcf62709ae4c6891e57acdf1e8ef56f4b3e26da747bc40b8db3efda4a67b200b6fa98c41a0719be52bc2867c44ee72dffc669a87f790146afc4438153bd753991ace262135e899b73a0fd3f4ad3a31199e7f80b842205562d29eef74150883e2d6c8c74b601f37ba2c5aa08a2f4c0b80abee300796dbbda858";
+        const X: &core::ffi::CStr = c"74dc933accd915e4446fdc8cbfe569f984f9dd7976030e1e4c06a8a9";
+        const Y: &core::ffi::CStr = c"0a7ec3f036cc0f20bcd26a68aa2b0bc8c357b48ddf3227a387c97c4f2c3ed07c8a6533d377da1cbd79917c48ba1f85e97a6154d74e7d7db5495cf13e776858ec3bbe41dd75af8e07c253a1627b7532c503edde681d5d404d8775b3e36bb313255d761965c8da4b2250ef2c878d265ca997288c50a32cb45f60aebac16a2b40ed";
+        // Captured from the pre-change build with `arm(0x5a5a_1f1f_c3c3_0909)`.
+        const EXPECTED_R: &str = "d75432715ae9e0f15f9dfb2c00ecc498bdade11de0cc544a6edfab49";
+        const EXPECTED_S: &str = "8d4bfd9c6c70796bcef82afbfa8c4ed0dc40aeeab4ff150d0e932a1f";
+
+        let dgst: [u8; 20] = [
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54,
+            0x32, 0x10, 0x0f, 0x1e, 0x2d, 0x3c,
+        ];
+
+        fn hex_order(b: *const BigNum) -> String {
+            let mut bytes = [0u8; 28];
+            // SAFETY: `b` is a live `BIGNUM` this test owns and `bytes` is the
+            // order's byte length (28 for the fixture's 224-bit q).
+            let n = unsafe { crate::bn::bignum::BN_bn2bin(b, bytes.as_mut_ptr()) };
+            assert_eq!(n, 28);
+            bytes.iter().map(|b| format!("{b:02x}")).collect()
+        }
+
+        // SAFETY: every object below is this test's own, null-checked, and the key
+        // parameters are the fixture's.
+        unsafe {
+            let dsa = DSA_new();
+            assert!(!dsa.is_null());
+            let mut p: *mut BigNum = ptr::null_mut();
+            let mut q: *mut BigNum = ptr::null_mut();
+            let mut g: *mut BigNum = ptr::null_mut();
+            let mut x: *mut BigNum = ptr::null_mut();
+            let mut y: *mut BigNum = ptr::null_mut();
+            assert!(BN_hex2bn(ptr::addr_of_mut!(p), P.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(q), Q.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(g), G.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(x), X.as_ptr()) != 0);
+            assert!(BN_hex2bn(ptr::addr_of_mut!(y), Y.as_ptr()) != 0);
+            assert_eq!(DSA_set0_pqg(dsa, p, q, g), 1);
+            assert_eq!(DSA_set0_key(dsa, y, x), 1);
+
+            let sig = {
+                let _source = deterministic_test_source::arm(0x5a5a_1f1f_c3c3_0909);
+                DSA_do_sign(dgst.as_ptr(), dgst.len() as c_int, dsa)
+            };
+            assert!(!sig.is_null(), "the fixed-draw sign must succeed");
+
+            let mut r: *const BigNum = ptr::null();
+            let mut s: *const BigNum = ptr::null();
+            DSA_SIG_get0(sig, ptr::addr_of_mut!(r), ptr::addr_of_mut!(s));
+            assert!(!r.is_null() && !s.is_null());
+            let (produced_r, produced_s) = (hex_order(r), hex_order(s));
+            println!("fixed-draw r={produced_r} s={produced_s}");
+            assert_eq!(
+                (produced_r.as_str(), produced_s.as_str()),
+                (EXPECTED_R, EXPECTED_S)
+            );
+            assert_eq!(
+                DSA_do_verify(dgst.as_ptr(), dgst.len() as c_int, sig, dsa),
+                1,
+                "the recorded signature verifies against its key"
+            );
+
+            DSA_SIG_free(sig);
+            DSA_free(dsa);
         }
     }
 }

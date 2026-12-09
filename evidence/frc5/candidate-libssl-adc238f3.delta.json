@@ -1,0 +1,490 @@
+{
+ "artifact": {
+  "artifact": "artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3",
+  "artifact_build_id": "9d99245edb5d200b3e9224b4dc03a04e677bc673",
+  "artifact_sha256": "adc238f399dae2c191f40f87c1fb6e88b564166ca2220a0c4233cacf873028ac",
+  "runner": "evidence/frc5/run_callsites_libssl_adc238f3.py",
+  "same_source_as": "artifacts/install-2ec587d7-adc238f3/lib/libcrypto.so.3",
+  "source_binding": "src/ read from the commit, not the working tree",
+  "source_commit": "d6b0c395cc348a3d1f9cc9a8cc252d04825d78ac",
+  "subject": "libssl's embedded static crypto copy; the frozen pair's libssl executes this copy, not the libcrypto DSO"
+ },
+ "counts": {
+  "blocked": 63,
+  "discharged": 0,
+  "excluded": 36,
+  "object": 26,
+  "source": 73,
+  "total": 99
+ },
+ "indirect_calls": {
+  "note": "unresolved indirect call/jmp instructions are attributed to their enclosing function but cannot be resolved to a kernel target, so they are counted here and not listed as kernel sites",
+  "resolved_to_kernel": 13,
+  "total": 71299,
+  "unresolved": 71286
+ },
+ "inventory": "evidence/frc5/CALL-SITES-libssl-adc238f3.json",
+ "kernel_slots": {
+  "0x8acec0": "mont_reduce_into"
+ },
+ "libcrypto_inventory": "evidence/frc5/CALL-SITES-2ec587d7.json",
+ "reconciliation": {
+  "common_detail": [
+   {
+    "crate_hash": null,
+    "key": [
+     "object",
+     "BN_MONT_CTX_set",
+     "mont_mul_fallible",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x331ae8"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x2ebad8"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": null,
+    "key": [
+     "object",
+     "BN_mod_mul_montgomery",
+     "mont_mul_fallible",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x337f3c"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x2f1f2c"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": null,
+    "key": [
+     "object",
+     "BN_to_montgomery",
+     "mont_mul_fallible",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x33cbd3"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x2f6bc3"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RINvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base9to_affineINtB4_4MontNtB4_11FieldDomainEEB8_",
+     "mont_reduce_into",
+     "register-reaching-def"
+    ],
+    "libcrypto_count": 2,
+    "libcrypto_locations": [
+     "0x3cbded",
+     "0x3cc10c"
+    ],
+    "libssl_count": 2,
+    "libssl_locations": [
+     "0x385ddd",
+     "0x3860fc"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE12to_canonicalB9_",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3cfd92"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x389d82"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvMsi_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_9P256FieldINtB5_4MontNtB5_11FieldDomainEE14from_canonicalB9_",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3d016d"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x38a15d"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar12to_canonical",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3d0367"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x38a357"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar22from_canonical_reduced.llvm.4742558309013170001",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3d0742"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x38a732"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar3mul",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3d0aff"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x38aaef"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvMsj_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_10P256Scalar6invert.llvm.4742558309013170001",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3d0ebd"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x38aead"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn4mont20bn_mod_exp_mont_impl",
+     "mod_exp_core_consttime_staged",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x34a723"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x304713"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "mont_mul_fallible",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x34f4fa"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3094ea"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith15run_mont_ladder",
+     "mont_mul_ladder_into",
+     "direct"
+    ],
+    "libcrypto_count": 4,
+    "libcrypto_locations": [
+     "0x34fe58",
+     "0x34fff1",
+     "0x35022c",
+     "0x3503fe"
+    ],
+    "libssl_count": 4,
+    "libssl_locations": [
+     "0x309e48",
+     "0x309fe1",
+     "0x30a21c",
+     "0x30a3ee"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith29mod_exp_core_consttime_staged",
+     "mont_mul_fallible",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x353d9b"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x30dd8b"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtCs1uDuBDmqPpp_10openssl_rs2bn5arith42mod_exp_core_consttime_from_parts_prepared",
+     "mod_exp_core_consttime_staged",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x354562"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x30e552"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base12sign_adopted",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3f9e14"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3b3e04"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base16typed_base_mul_x",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3fbcca"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3b5cba"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvNtNtNtCs1uDuBDmqPpp_10openssl_rs2ec4p25610fixed_base17try_inverse_order",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x3fcb2e"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3b6b1e"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3mulB9_",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x402780"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3bc770"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvXsc_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256INtB5_4MontNtB5_11FieldDomainEINtB5_11FieldKernelBS_E3sqrB9_",
+     "mont_reduce_into",
+     "rip-relative-memory-slot"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x402aba"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3bcaaa"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3mul",
+     "wide_mul_x86",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x406a24"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3c0a14"
+    ],
+    "same_crate_hash": true
+   },
+   {
+    "crate_hash": "Cs1uDuBDmqPpp",
+    "key": [
+     "object",
+     "_RNvXsg_NtNtCs1uDuBDmqPpp_10openssl_rs2ec4p256NtB5_4ArchINtB5_11FieldKernelNtB5_11FieldDomainE3sqr",
+     "wide_mul_x86",
+     "direct"
+    ],
+    "libcrypto_count": 1,
+    "libcrypto_locations": [
+     "0x4070b4"
+    ],
+    "libssl_count": 1,
+    "libssl_locations": [
+     "0x3c10a4"
+    ],
+    "same_crate_hash": true
+   }
+  ],
+  "common_same_code_sites": 22,
+  "crate_disambiguator": {
+   "libcrypto": "Cs1uDuBDmqPpp",
+   "libssl": "Cs1uDuBDmqPpp"
+  },
+  "kernel_symbols": {
+   "mod_exp_core_consttime_staged": {
+    "libcrypto": "0x353bc0",
+    "libssl": "0x30dbb0",
+    "size_identical": true
+   },
+   "mont_mul_fallible": {
+    "libcrypto": "0x161fc0",
+    "libssl": "0x11bfa0",
+    "size_identical": true
+   },
+   "mont_mul_ladder_into": {
+    "libcrypto": "0x3514f0",
+    "libssl": "0x30b4e0",
+    "size_identical": true
+   },
+   "mont_reduce_into": {
+    "libcrypto": "0x3d6b40",
+    "libssl": "0x390b30",
+    "size_identical": true
+   },
+   "wide_mul_x86": {
+    "libcrypto": "0x3d69b0",
+    "libssl": "0x3909a0",
+    "size_identical": true
+   }
+  },
+  "llvm_module_hashes": {
+   "libcrypto": [
+    ".llvm.4742558309013170001"
+   ],
+   "libssl": [
+    ".llvm.4742558309013170001"
+   ]
+  },
+  "object_callers_identical": true,
+  "only_in_libcrypto": 0,
+  "only_in_libcrypto_detail": [],
+  "only_in_libssl": 0,
+  "only_in_libssl_detail": []
+ },
+ "resolution_classes": {
+  "direct": 13,
+  "register-reaching-def": 2,
+  "rip-relative-memory-slot": 11
+ },
+ "schema": "openssl-rs.frc5.libssl-inventory/v1"
+}

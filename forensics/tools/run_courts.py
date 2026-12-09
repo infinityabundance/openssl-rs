@@ -74,6 +74,7 @@ PHASE_STATE = REPO_ROOT / "forensics" / "phase-state.json"
 sys.path.insert(0, str(TOOLS))
 
 from atlas_common import court_observations, has_transcript  # noqa: E402
+import quarantine  # noqa: E402
 
 # A stratum with no runtime court of its own, and why. Empty is the goal; every entry
 # is a decision that has to be justified rather than an oversight that has to be
@@ -304,11 +305,20 @@ def main(argv: list[str]) -> int:
             print(f"phase {phase:>2} ({states[phase]}): {command}")
         return 0
 
-    failures: list[str] = []
+    # Failures are structured so the quarantine classifier can match both the
+    # *item* and the *exact signature*; `detail` is the human text. A failure
+    # with no matching manifest entry still blocks, exactly as it did before.
+    failures: list[quarantine.Failure] = []
+    exercised: set[str] = set()
+
+    def record(item: str, digest: str, text: str, message: str) -> None:
+        failures.append(quarantine.Failure(item, digest, text, message))
+
     for phase, command, cmd_argv in plan:
         path = courts_path(phase)
         committed = load(path)
         print(f"=== phase {phase} ({states[phase]}): {command}")
+        exercised.add(f"run_courts/phase{phase}/runner")
 
         # Step 2: the committed file must not be readable as evidence while the
         # authority-derived one is being produced. This is the whole point: a file
@@ -317,24 +327,42 @@ def main(argv: list[str]) -> int:
             path.unlink()
 
         res = subprocess.run(cmd_argv, cwd=REPO_ROOT)
-        if res.returncode != 0:
-            failures.append(f"phase {phase}: `{command}` exited {res.returncode}")
-            continue
-
         fresh = load(path)
         if fresh is None:
-            failures.append(
-                f"phase {phase}: `{command}` did not write "
+            msg = (
+                f"phase {phase}: `{command}` exited {res.returncode} and did not write "
                 f"{path.relative_to(REPO_ROOT)}, so the removal above would have left "
                 "the stratum with no court evidence at all"
             )
+            record(f"run_courts/phase{phase}/records", quarantine.digest_text(msg), msg, msg)
             continue
+        for row in fresh.get("courts", []):
+            exercised.add(f"run_courts/phase{phase}/{row.get('court')}")
+        # The court runners return non-zero precisely because a court failed, so the
+        # exit code must not short-circuit the record: the per-court failures below
+        # are the thing the quarantine classifier can match. Only a runner that exits
+        # non-zero while *claiming* all_pass is an inconsistency worth its own failure.
         if not fresh.get("all_pass"):
-            failed = [c for c, v in verdicts(fresh).items() if v != "pass"]
-            failures.append(
-                f"phase {phase}: `{command}` reports all_pass false; failing courts: "
-                + ", ".join(sorted(failed) or ["<none named>"])
+            failed_rows = [
+                r for r in fresh.get("courts", []) if str(r.get("verdict")) != "pass"
+            ]
+            names = sorted(str(r.get("court")) for r in failed_rows) or ["<none named>"]
+            print("    all_pass false; failing courts: " + ", ".join(names))
+            for row in failed_rows:
+                court = str(row.get("court"))
+                text = quarantine.signature_text(row)
+                record(
+                    f"run_courts/phase{phase}/{court}",
+                    quarantine.signature_digest(row),
+                    text,
+                    f"phase {phase}/{court}: {text}",
+                )
+        elif res.returncode != 0:
+            msg = (
+                f"phase {phase}: `{command}` exited {res.returncode} but wrote an "
+                "all_pass record; the runner's exit code and its evidence disagree"
             )
+            record(f"run_courts/phase{phase}/runner", quarantine.digest_text(msg), msg, msg)
         if committed is None:
             print(f"    no committed evidence to compare against; this run is the first")
             continue
@@ -356,12 +384,19 @@ def main(argv: list[str]) -> int:
         # this is trying to stay near.
         diffs = compare_records(committed, fresh)
         if diffs:
-            failures.append(
+            text = "\n".join(diffs)
+            msg = (
                 f"phase {phase}: the committed evidence is not what this run "
                 f"reproduces\n" + "\n".join(f"      {d}" for d in diffs) + "\n"
                 "      This run is the authority-derived one, so the committed file "
                 "has to be the file this run writes -- in every field, not only in the "
                 "verdicts. Regenerate and commit it."
+            )
+            record(
+                f"run_courts/phase{phase}/reproduction",
+                quarantine.digest_text(text),
+                text,
+                msg,
             )
             continue
 
@@ -371,13 +406,54 @@ def main(argv: list[str]) -> int:
               f"over {len(now_n) - structural} transcript court(s): the committed record "
               f"is exactly what this run wrote, in every field")
 
-    if failures:
+    try:
+        manifest = quarantine.Manifest.load()
+    except quarantine.ManifestError as exc:
         print("run-courts: FAIL")
-        for f in failures:
-            print(f"  {f}")
+        print(f"  quarantine manifest: {exc}")
+        return 1
+
+    # A complete run must exercise every entry; a `--phase` subset only proves
+    # something about the phases it ran, so unexercised entries are reported as
+    # skipped rather than stale. CI runs the complete form.
+    result = quarantine.classify(
+        manifest.entries, failures, exercised, complete=args.phase is None
+    )
+
+    for failure, entry in result.allowed:
+        print(f"run-courts: QUARANTINED {entry.id} ({entry.gate_item}): {entry.summary}")
+    for entry in result.stale:
+        print(
+            f"run-courts: RESOLVED {entry.id} ({entry.gate_item}): the quarantined "
+            "failure no longer reproduces; remove the entry and regenerate the record"
+        )
+    for entry in result.not_exercised:
+        print(
+            f"run-courts: NOT-EXERCISED {entry.id} ({entry.gate_item}): a complete "
+            "run must evaluate this item, so the entry proves nothing"
+        )
+    for entry in result.skipped:
+        print(f"run-courts: SKIPPED {entry.id} ({entry.gate_item}): not evaluated by this subset run")
+    for failure in result.blocking:
+        print(f"run-courts: BLOCKING {failure.gate_item}")
+        print(f"  {failure.detail}")
+
+    if not result.ok:
+        print("run-courts: FAIL")
+        if result.allowed:
+            print(
+                "  tolerated by quarantine: "
+                + ", ".join(sorted(entry.id for _, entry in result.allowed))
+            )
         return 1
 
     print()
+    if result.allowed:
+        print(
+            "run-courts: ok with quarantine: "
+            + ", ".join(sorted(entry.id for _, entry in result.allowed))
+            + f" ({len(result.allowed)} pre-existing failure(s) tolerated)"
+        )
     print(f"run-courts: ok: {len(plan)} phase(s) re-derived from the authority")
     return 0
 

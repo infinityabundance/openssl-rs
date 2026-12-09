@@ -1,0 +1,494 @@
+{
+ "schema": "openssl-rs.frc.item-status/v1",
+ "source_document": "evidence/frc/FRC-1-2-4-DECOMPOSITION.md",
+ "source_identity": "03a7bc3dc",
+ "projection_note": "Machine-readable projection of the status cells in the cited document. It adds no verdict of its own; every status, scope and evidence string is copied from that document. Where this projection and the document differ, the document governs, except where a `supersessions` entry records an execution that post-dates the document. Per-kernel bearing is the decomposition's own mapping (sections 1, 2, 3 and 5), not a new claim.",
+ "supersessions": [
+  {
+   "item": "FRC-1 1.17",
+   "from": "NOT_RUN",
+   "to": "BLOCKED_INFEASIBLE",
+   "qualifier": "unwinding_assertion",
+   "recorded": "2026-12-01",
+   "reason": "the committed harness was executed: Kani 0.68.0 / CBMC 6.11.0 reported VERIFICATION:- FAILED on kani_proofs::reduce_512.unwind.0 (unwinding assertion loop 0); no mathematical verdict was produced and no counterexample to the identity was found",
+   "evidence": "evidence/frc5/cios4-full-width/RECEIPT.md; evidence/frc5/cios4-full-width/RESULT.json; evidence/frc5/cios4-full-width/kani.log"
+  }
+ ],
+ "status_vocabulary": {
+  "ESTABLISHED": "the item's whole acceptance clause is met at a named identity",
+  "ESTABLISHED_SCOPED": "the clause is met for a stated scope (a kernel, a width, a boundary); the scope is named and the remainder is listed",
+  "NOT_RUN": "the method exists or is admitted, but was not executed",
+  "BLOCKED_INFEASIBLE": "a named method was tried and produced no verdict, and the successor method is absent",
+  "BLOCKED_ABSENT_INSTRUMENT": "the required instrument is not installed on the venue"
+ },
+ "items": {
+  "FRC-1": {
+   "1.1": {
+    "item": "mont_n0 base lemma: odd m0 => m0^2 = 1 (mod 2^3)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "u8 + symbolic",
+    "evidence": "evidence/frc1/RECEIPT.md section 5 base; evidence/frc/REDC-DECOMPOSITION.md L1 base",
+    "source_line": 44,
+    "bears_on": ["mont_n0"]
+   },
+   "1.2": {
+    "item": "mont_n0 Newton step, residual form f(r)=r(2-r) doubles precision",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "5 instances b=3,6,12,24,32; mutant fails",
+    "evidence": "evidence/frc1/RECEIPT.md sections 5-6",
+    "source_line": 45,
+    "bears_on": ["mont_n0"]
+   },
+   "1.3": {
+    "item": "residual <-> nested connection m*(x(2-mx)) = (mx)(2-mx)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "all widths, polynomial",
+    "evidence": "evidence/frc1/RECEIPT.md; forensics/tools/ring_identity.py",
+    "source_line": 46,
+    "bears_on": ["mont_n0"]
+   },
+   "1.4": {
+    "item": "mont_n0 composition to -m0^-1 (mod 2^64)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "source-level",
+    "evidence": "evidence/frc1/RECEIPT.md section 7",
+    "source_line": 47,
+    "bears_on": ["mont_n0"]
+   },
+   "1.5": {
+    "item": "P256Scalar::add/sub modular correctness, symbolic m",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "P-256 scalar add/sub",
+    "evidence": "evidence/frc/P256-INVARIANTS.md I2",
+    "source_line": 48,
+    "bears_on": ["mont_reduce_into"]
+   },
+   "1.6": {
+    "item": "REDC per-limb identity x*n0*m0+x = 0 (mod 2^64)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "all widths, symbolic",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L1",
+    "source_line": 49,
+    "bears_on": ["mont_reduce_into", "redc_into", "mont_mul_sos_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.7": {
+    "item": "carry primitives + lane headroom at u64",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "L2a/L2b/L2c (0 of 28 failed, 40 s)",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L2a/L2b/L2c",
+    "source_line": 50,
+    "bears_on": ["mul_add_carry", "mont_n0", "mont_mul_cios_into", "mont_mul_cios_fixed", "mont_mul_cios_dispatch", "mont_mul_ladder_into", "mont_mul_sos_into", "redc_into", "mont_mul_fallible", "mont_mul_fallible_with", "mont_reduce_into", "wide_mul_x86"]
+   },
+   "1.8": {
+    "item": "REDC correction: A<2M / A<3M => out<M, out = A (mod M)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "u64, both domains",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L4b",
+    "source_line": 51,
+    "bears_on": ["mont_reduce_into", "redc_into", "mont_mul_sos_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.9": {
+    "item": "wide_mul_into u128 accumulator headroom",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "P-256 wide multiply",
+    "evidence": "evidence/frc/P256-INVARIANTS.md I3",
+    "source_line": 52,
+    "bears_on": ["wide_mul_x86", "mont_reduce_into"]
+   },
+   "1.10": {
+    "item": "domain separation; ORDER_MINUS_2 = n-2",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "P-256 scalars",
+    "evidence": "evidence/frc/P256-INVARIANTS.md I6; constants 17/17",
+    "source_line": 53,
+    "bears_on": ["mont_reduce_into"]
+   },
+   "1.11": {
+    "item": "REDC loop accounting R*A = T + Q*M, Q<R at production width (L2d)",
+    "status": "BLOCKED_INFEASIBLE",
+    "scope": "model at B=2^8, L=2",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L2d; 04_redc_smallwidth_full.rs",
+    "source_line": 54,
+    "bears_on": ["mont_reduce_into", "redc_into", "mont_mul_sos_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.12": {
+    "item": "REDC exact divisibility R | (T+Q*M) at production width (L3)",
+    "status": "BLOCKED_INFEASIBLE",
+    "scope": "model width, all T",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L3",
+    "source_line": 55,
+    "bears_on": ["mont_reduce_into", "redc_into", "mont_mul_sos_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.13": {
+    "item": "REDC bound A<2M / A<3M at production width (L4a)",
+    "status": "BLOCKED_INFEASIBLE",
+    "scope": "model width",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L4a",
+    "source_line": 56,
+    "bears_on": ["mont_reduce_into", "redc_into", "mont_mul_sos_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.14": {
+    "item": "REDC composition out = T*R^-1 (mod M), out<M (L5)",
+    "status": "BLOCKED_INFEASIBLE",
+    "scope": "model width",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L5",
+    "source_line": 57,
+    "bears_on": ["mont_reduce_into", "redc_into", "mont_mul_sos_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.15": {
+    "item": "wide_mul_into exact 8-limb product (I3') / wide_mul_x86 value equivalence",
+    "status": "BLOCKED_INFEASIBLE",
+    "scope": "production width",
+    "evidence": "evidence/frc/P256-INVARIANTS.md I3'",
+    "source_line": 58,
+    "bears_on": ["wide_mul_x86", "mont_reduce_into"]
+   },
+   "1.16": {
+    "item": "SOS multiply correctness (mont_mul_sos_into + redc_into, any n); the kernel mont_mul_fallible uses (MontSchedule::Sos, src/bn/arith.rs:2269)",
+    "status": "NOT_RUN",
+    "scope": "no harness: Kani proofs exist only for cios4 and Lemma 1; the FRC-1 queue row does not name SOS",
+    "evidence": "evidence/frc/FRC-1-2-4-DECOMPOSITION.md item 1.16",
+    "source_line": 59,
+    "bears_on": ["mont_mul_sos_into", "redc_into", "mont_mul_fallible", "mont_mul_fallible_with"]
+   },
+   "1.17": {
+    "item": "CIOS loop invariant, 4-limb (mont_mul_cios_fixed::<4,6>)",
+    "status": "BLOCKED_INFEASIBLE",
+    "qualifier": "unwinding_assertion",
+    "scope": "harness executed 2026-12-01; Kani 0.68.0/CBMC 6.11.0 VERIFICATION FAILED on reduce_512.unwind.0 with no mathematical verdict; 600 s bound, completed in 85 s at a 4 GiB cap",
+    "evidence": "evidence/frc5/cios4-full-width/RECEIPT.md; evidence/frc5/cios4-full-width/RESULT.json; evidence/frc5/cios4-full-width/kani.log",
+    "source_line": 60,
+    "bears_on": ["mont_mul_cios_fixed"]
+   },
+   "1.18": {
+    "item": "CIOS loop invariant at deployed widths (6, 9, 16, 32, 48, 64, 128)",
+    "status": "NOT_RUN",
+    "scope": "mont_mul_cios_dispatch (src/bn/arith.rs:2153-2162); FRC-5-reachable widths 6,9,32,48,64",
+    "evidence": "evidence/frc/FRC-1-2-4-DECOMPOSITION.md item 1.18",
+    "source_line": 61,
+    "bears_on": ["mont_mul_cios_fixed", "mont_mul_cios_dispatch", "mont_mul_ladder_into", "mont_mul_fallible_with"]
+   },
+   "1.19": {
+    "item": "ladder schedule correctness (run_mont_ladder computes x^e)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "model B=2^8, M=31",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L6b; 07_fermat_ladder_model.rs",
+    "source_line": 62,
+    "bears_on": ["mont_mul_ladder_into", "mod_exp_core_consttime_staged"]
+   },
+   "1.20": {
+    "item": "staged modexp composition (mod_exp_core_consttime_staged = base fold + ladder)",
+    "status": "NOT_RUN",
+    "scope": "no theorem; depends on 1.16/1.18/1.19",
+    "evidence": "evidence/frc/FRC-1-2-4-DECOMPOSITION.md item 1.20",
+    "source_line": 63,
+    "bears_on": ["mod_exp_core_consttime_staged"]
+   },
+   "1.21": {
+    "item": "Fermat (x^(n-1)=1, n prime)",
+    "status": "NOT_RUN",
+    "scope": "OPEN; primality probable only; out of scope for the five FRC-5 kernels",
+    "evidence": "evidence/frc/REDC-DECOMPOSITION.md L6c",
+    "source_line": 64,
+    "bears_on": []
+   }
+  },
+  "FRC-2": {
+   "2.1": {
+    "item": "allocator/ownership TCB (CRYPTO_* seam under the Rust shim)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "Miri 9 passed",
+    "evidence": "evidence/frc2/RECEIPT.md section 3",
+    "source_line": 97,
+    "bears_on": []
+   },
+   "2.2": {
+    "item": "ASN.1 owned blocks",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "3 passed",
+    "evidence": "evidence/frc2/RECEIPT.md",
+    "source_line": 98,
+    "bears_on": []
+   },
+   "2.3": {
+    "item": "BIO owned blocks",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "26 passed",
+    "evidence": "evidence/frc2/RECEIPT.md",
+    "source_line": 99,
+    "bears_on": []
+   },
+   "2.4": {
+    "item": "five-kernel path interiors are safe Rust (0 unsafe)",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "closed 2026-12-01; source-level identity recorded",
+    "evidence": "evidence/frc2/KERNEL-PATH-CONTRACT.md; evidence/frc2/KERNEL-SCOPE.json; kernel_scope_scan.py --self-test/--check",
+    "source_line": 100,
+    "bears_on": ["mont_reduce_into", "wide_mul_x86", "mont_mul_fallible", "mont_mul_ladder_into", "mod_exp_core_consttime_staged", "mont_mul_cios_into", "mont_mul_cios_fixed", "mont_mul_cios_dispatch", "mont_mul_fallible_with", "mont_mul_sos_into", "redc_into", "mont_n0", "mul_add_carry"]
+   },
+   "2.5": {
+    "item": "wide_mul_x86 intrinsic boundary: # Safety + target_feature + ArchProof precondition",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "source contract and caller precondition",
+    "evidence": "src/ec/p256.rs:1045-1056, 926-944; KERNEL-PATH-CONTRACT.md section 2",
+    "source_line": 101,
+    "bears_on": ["wide_mul_x86"]
+   },
+   "2.6": {
+    "item": "Miri corroboration of the kernel path + refused canaries",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "3 tests ok; 3 canaries refused",
+    "evidence": "evidence/frc2/RECEIPT-KERNEL-SCOPE.md sections 2-3",
+    "source_line": 102,
+    "bears_on": ["mont_reduce_into", "wide_mul_x86", "mont_mul_fallible", "mont_mul_ladder_into", "mod_exp_core_consttime_staged", "mont_mul_cios_into", "mont_mul_cios_fixed", "mont_mul_cios_dispatch", "mont_mul_fallible_with", "mont_mul_sos_into", "redc_into", "mont_n0", "mul_add_carry"]
+   },
+   "2.7": {
+    "item": "per-boundary contract + refused control for the whole crate's boundary classes",
+    "status": "NOT_RUN",
+    "scope": "crate-wide",
+    "evidence": "evidence/frc2/RECEIPT.md section 6",
+    "source_line": 103,
+    "bears_on": []
+   },
+   "2.8": {
+    "item": "libc allocator branch, DSO/dlopen, ucontext, getrandom/rdtsc, FILE* BIO, thread_arch",
+    "status": "BLOCKED_ABSENT_INSTRUMENT",
+    "scope": "Miri cannot model these facilities",
+    "evidence": "evidence/frc2/RECEIPT.md section 6; forensics/miri-tcb-suite.json",
+    "source_line": 104,
+    "bears_on": []
+   },
+   "2.9": {
+    "item": "full-crate interior check",
+    "status": "NOT_RUN",
+    "scope": "crate-wide",
+    "evidence": "evidence/frc2/RECEIPT.md section 6",
+    "source_line": 105,
+    "bears_on": []
+   }
+  },
+  "FRC-4": {
+   "3.1": {
+    "item": "an admitted machine-code prover or translation validator",
+    "status": "BLOCKED_ABSENT_INSTRUMENT",
+    "scope": "13 probers command -v exit 1",
+    "evidence": "evidence/frc4/RECEIPT.md; forensics/frc/TOOLS.json",
+    "source_line": 127,
+    "bears_on": []
+   },
+   "3.2": {
+    "item": "object-code correspondence for the exact artefact",
+    "status": "BLOCKED_ABSENT_INSTRUMENT",
+    "scope": "Correspondence NOT_ESTABLISHED",
+    "evidence": "evidence/frc4/RECEIPT.md",
+    "source_line": 128,
+    "bears_on": []
+   },
+   "3.3": {
+    "item": "named instruction extents for the sign kernels",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "candidate 44ed26db only",
+    "evidence": "evidence/frc/FRC10-REFINEMENT.md section 3; evidence/frc/FRC10-EXTENTS.json",
+    "source_line": 129,
+    "bears_on": []
+   },
+   "3.4": {
+    "item": "shipped bytes = proved bytes (reproducible packaging)",
+    "status": "BLOCKED_INFEASIBLE",
+    "qualifier": "PARTIAL",
+    "scope": "CORRECTED; release debug=2 split/strip/ship not matched by two same-config builds",
+    "evidence": "evidence/frc4/RECEIPT.md; evidence/frc4/CANDIDATE-2ec587d7.json",
+    "source_line": 130,
+    "bears_on": []
+   },
+   "3.5": {
+    "item": "reassembly question: is any routine built outside the proved toolchain?",
+    "status": "ESTABLISHED_SCOPED",
+    "scope": "five-kernel scope; 0 .s/.S/.asm; 0 global_asm!",
+    "evidence": "evidence/frc/FRC-1-2-4-DECOMPOSITION.md item 3.5",
+    "source_line": 131,
+    "bears_on": []
+   },
+   "3.6": {
+    "item": "source<->machine semantic refinement of mont_n0 / mul_add_carry",
+    "status": "BLOCKED_ABSENT_INSTRUMENT",
+    "scope": "extents not resolved for mont_n0 / mul_add_carry",
+    "evidence": "evidence/frc4/RECEIPT.md",
+    "source_line": 132,
+    "bears_on": ["mont_n0", "mul_add_carry"]
+   }
+  },
+  "FRC-6": {
+   "EXECUTED": {
+    "item": "per-kernel EXECUTED reachability at the loaded DSO",
+    "status": "ABSENT",
+    "scope": "the dynamic witness attributes executed exported calls; it does not trace the internal kernels",
+    "evidence": "evidence/frc5/candidate-2ec587d7.json reachability_axis; evidence/frc6/WITNESSES-libssl-adc238f3.json",
+    "source_line": 7,
+    "bears_on": []
+   }
+  }
+ },
+ "kernel_coverage": {
+  "mont_reduce_into": {
+   "family": "REDC",
+   "algorithm": "P-256 field/scalar Montgomery reduction (REDC)",
+   "deployed_widths_limbs": [4],
+   "frc1_items": ["1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 (items 1.11-1.15 are the P-256 REDC remainder), section 5 (13 object sites)"
+  },
+  "wide_mul_x86": {
+   "family": "WIDE-MUL",
+   "algorithm": "P-256 4x4-limb wide multiply (BMI2/mulx intrinsic boundary)",
+   "deployed_widths_limbs": [4],
+   "frc1_items": ["1.7", "1.9", "1.15"],
+   "frc2_items": ["2.4", "2.5", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.15 (2 object sites); section 2 item 2.5"
+  },
+  "mont_mul_fallible": {
+   "family": "SOS",
+   "algorithm": "Montgomery multiply via SOS schedule + REDC (variable n)",
+   "deployed_widths_limbs": [4, 6, 9, 32, 48, 64],
+   "frc1_items": ["1.6", "1.7", "1.8", "1.11", "1.12", "1.13", "1.14", "1.16"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.16 (mont_mul_fallible uses MontSchedule::Sos); section 5 (5 object sites)"
+  },
+  "mont_mul_fallible_with": {
+   "family": "SOS/CIOS-DISPATCH",
+   "algorithm": "schedule-parameterised Montgomery multiply wrapper (Sos or Cios)",
+   "deployed_widths_limbs": [4, 6, 9, 32, 48, 64],
+   "frc1_items": ["1.6", "1.7", "1.8", "1.11", "1.12", "1.13", "1.14", "1.16", "1.18"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "src/bn/arith.rs:2274-2292; sos arm covered by item 1.16, cios arm by item 1.18"
+  },
+  "mont_mul_sos_into": {
+   "family": "SOS",
+   "algorithm": "SOS Montgomery multiply (variable n)",
+   "deployed_widths_limbs": [4, 6, 9, 32, 48, 64],
+   "frc1_items": ["1.6", "1.7", "1.8", "1.11", "1.12", "1.13", "1.14", "1.16"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.16 (3 production source sites)"
+  },
+  "redc_into": {
+   "family": "REDC",
+   "algorithm": "REDC pass used by SOS (variable n)",
+   "deployed_widths_limbs": [4, 6, 9, 32, 48, 64],
+   "frc1_items": ["1.6", "1.7", "1.8", "1.11", "1.12", "1.13", "1.14", "1.16"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.16 (redc_into is named with mont_mul_sos_into)"
+  },
+  "mont_mul_cios_into": {
+   "family": "CIOS-GENERIC",
+   "algorithm": "generic CIOS Montgomery multiply (runtime n fallback)",
+   "deployed_widths_limbs": [],
+   "frc1_items": [],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "no FRC-1 item names mont_mul_cios_into: item 1.17 is mont_mul_cios_fixed::<4,6> and item 1.18 is mont_mul_cios_dispatch at fixed widths; the queue row's 'mont_mul_cios_*' wildcard is a TODO, not an item with a status"
+  },
+  "mont_mul_cios_fixed": {
+   "family": "CIOS-FIXED",
+   "algorithm": "CIOS Montgomery multiply specialised to compile-time limb count",
+   "deployed_widths_limbs": [4, 6, 9, 16, 32, 48, 64, 128],
+   "frc1_items": ["1.17", "1.18"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 items 1.17 (N=4) and 1.18 (6,9,16,32,48,64,128)"
+  },
+  "mont_mul_cios_dispatch": {
+   "family": "CIOS-DISPATCH",
+   "algorithm": "CIOS width dispatch to fixed-width instances, generic fallback",
+   "deployed_widths_limbs": [4, 6, 9, 16, 32, 48, 64, 128],
+   "frc1_items": ["1.17", "1.18"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.18 names mont_mul_cios_dispatch (src/bn/arith.rs:2153-2162)"
+  },
+  "mont_mul_ladder_into": {
+   "family": "CIOS-LADDER",
+   "algorithm": "constant-time Montgomery ladder using CIOS dispatch",
+   "deployed_widths_limbs": [6, 9, 32, 48, 64],
+   "frc1_items": ["1.18", "1.19"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.18 (deployed CIOS widths); item 1.19 ladder schedule; section 5 (4 object sites)"
+  },
+  "mod_exp_core_consttime_staged": {
+   "family": "STAGED-MODEXP",
+   "algorithm": "staged constant-time modexp (base fold + ladder)",
+   "deployed_widths_limbs": [6, 9, 32, 48, 64],
+   "frc1_items": ["1.16", "1.18", "1.19", "1.20"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.20 (depends on 1.16/1.18/1.19); section 5 (2 object sites)"
+  },
+  "mont_n0": {
+   "family": "MONT-INVERSE",
+   "algorithm": "Montgomery inverse constant -m0^-1 mod 2^64",
+   "deployed_widths_limbs": [1],
+   "frc1_items": ["1.1", "1.2", "1.3", "1.4", "1.7"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 items 1.1-1.4; FRC-4 item 3.6 names mont_n0"
+  },
+  "mul_add_carry": {
+   "family": "CARRY-PRIMITIVE",
+   "algorithm": "a*b+c+d as u128 (no overflow)",
+   "deployed_widths_limbs": [1],
+   "frc1_items": ["1.7"],
+   "frc2_items": ["2.4", "2.6"],
+   "frc4_items": ["3.1", "3.2", "3.4", "3.6"],
+   "frc6": "ABSENT",
+   "basis": "decomposition section 1 item 1.7 (carry primitives); FRC-4 item 3.6 names mul_add_carry"
+  }
+ },
+ "mechanism_coverage": {
+  "TLS-HANDSHAKE": {
+   "frc1_items": [],
+   "frc2_items": [],
+   "frc4_items": [],
+   "frc6": "ABSENT",
+   "note": "TLS 1.3 ECDHE and the HKDF key schedule execute libssl adc238f3's embedded static crypto copy, not the five FRC-5 kernels; no FRC-1/2/4 item names this code."
+  },
+  "TLS-RECORD": {
+   "frc1_items": [],
+   "frc2_items": [],
+   "frc4_items": [],
+   "frc6": "ABSENT",
+   "note": "AES-256-GCM/GHASH/HMAC-SHA384 execute the embedded copy in libssl adc238f3; they are not FRC-5 kernels and no FRC-1/2/4 item names this code."
+  },
+  "CERT-CHAIN-VERIFY": {
+   "frc1_items": [],
+   "frc2_items": [],
+   "frc4_items": [],
+   "frc6": "ABSENT",
+   "note": "RSA PKCS#1 v1.5 verify reaches the generic Montgomery kernels (separately inventoried as GENERIC-MONT-MUL / -LADDER / -MODEXP-STAGED), but the RSA/BIGNUM surrounding code is not an FRC-5 kernel and no FRC-1/2/4 item names it. The group is therefore labelled no-coverage while the kernel groups keep their own per-kernel labels."
+  },
+  "X509-PARSE": {
+   "frc1_items": [],
+   "frc2_items": [],
+   "frc4_items": [],
+   "frc6": "ABSENT",
+   "note": "The handshake's X.509/ASN.1 chain parse executes the embedded copy in libssl adc238f3; ASN.1/X.509 decoding is not an FRC-5 kernel and no FRC-1/2/4 item names this code."
+  }
+ }
+}

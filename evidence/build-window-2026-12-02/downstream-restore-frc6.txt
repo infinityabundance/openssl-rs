@@ -1,0 +1,5 @@
+wrote evidence/frc6/WITNESSES-836b3675.json
+dso sha256: 836b367539246e4b30e62d97859a2db4b72c5805718a62d5d57818075aa7b6c7
+counts: {"NO_PATH": 187}
+imports: 187
+per-binary: {"ssh": 169, "ssh-keygen": 169, "sshd": 136}

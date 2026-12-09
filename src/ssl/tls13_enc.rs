@@ -49,26 +49,37 @@
 use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr;
 
-use crate::evp::cipher::{
-    EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_iv_length, EVP_CIPHER_get_key_length,
-};
-use crate::evp::cipher_ctx::{
+use crate::crypto_abi::EVP_PKEY_new_raw_public_key_ex;
+use crate::crypto_abi::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex,
     EVP_DecryptInit_ex, EVP_DecryptUpdate, EVP_EncryptFinal_ex, EVP_EncryptInit_ex,
     EVP_EncryptUpdate,
 };
-use crate::evp::digest::{
-    EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
-    EVP_MD_CTX_new, EVP_MD_get_size, EvpMd,
+use crate::crypto_abi::{
+    EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_get_iv_length, EVP_CIPHER_get_key_length,
 };
-use crate::evp::exchange::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
-use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384};
-use crate::evp::pkey::{EVP_PKEY_new_raw_public_key_ex, EvpPkey};
-use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+use crate::crypto_abi::{
+    EVP_DigestFinal_ex, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_copy_ex, EVP_MD_CTX_free,
+    EVP_MD_CTX_new, EVP_MD_get_size,
+};
+use crate::crypto_abi::{
+    EVP_KDF_CTX_free, EVP_KDF_CTX_new, EVP_KDF_derive, EVP_KDF_fetch, EVP_KDF_free,
+    OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OSSL_PARAM_construct_utf8_string,
+};
+use crate::crypto_abi::{
+    EVP_MAC_CTX_free, EVP_MAC_CTX_new, EVP_MAC_fetch, EVP_MAC_final, EVP_MAC_free, EVP_MAC_init,
+    EVP_MAC_update,
+};
+use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+use crate::crypto_abi::{EVP_PKEY_derive, EVP_PKEY_derive_init, EVP_PKEY_derive_set_peer};
+use crate::crypto_abi::{EVP_sha256, EVP_sha384};
+use crate::evp_leaf::EvpPkey;
+use crate::evp_leaf::{EvpMd, OsslParam};
+#[cfg(test)]
 use crate::mac::hmac::HMAC;
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::secret::SecretArray;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
+use crate::owned_leaf::SecretArray;
 use crate::ssl::ssl_lib::{Ssl, TLS13_HS_BUF_LEN};
 
 // --- `ssl3.h` change-cipher-state selectors ------------------------------------------------
@@ -132,8 +143,10 @@ const HASH_MAX: usize = crate::ssl::ssl_lib::EVP_MAX_MD_SIZE;
 /// The largest `HkdfLabel` RFC 8446 §7.1 can encode: a two-byte output length, a
 /// one-byte `"tls13 " || label` length (at most 255), and a one-byte context length
 /// (at most 255) followed by that context.
+#[cfg(test)]
 const HKDF_LABEL_MAX: usize = 2 + 1 + u8::MAX as usize + 1 + u8::MAX as usize;
-/// The largest `HKDF-Expand` HMAC input: `T(i-1) | info | i`.
+/// The largest `HKDF-Expand` HMAC input: `T(i-1) | info | i` (direct reference).
+#[cfg(test)]
 const HKDF_EXPAND_INPUT_MAX: usize = HASH_MAX + HKDF_LABEL_MAX + 1;
 
 // Test-only view of the shared stack wipe: `(drops, drops that held a non-zero
@@ -141,18 +154,20 @@ const HKDF_EXPAND_INPUT_MAX: usize = HASH_MAX + HKDF_LABEL_MAX + 1;
 // failure-path test can therefore attribute the events to itself.
 #[cfg(test)]
 fn cleanse_events() -> (usize, usize) {
-    let events = crate::runtime::secret::cleanse_hooks::events();
+    let events = crate::owned_leaf::secret::cleanse_hooks::events();
     let non_zero = events.iter().filter(|e| e.nonzero_before > 0).count();
     (events.len(), non_zero)
 }
 
 /// Bounds-checked writer for the `HkdfLabel` fields; the analogue of the
 /// authority's `WPACKET` calls, without an unsafe byte store or a raw pointer.
+#[cfg(test)]
 struct LabelWriter<'a> {
     buf: &'a mut [u8],
     pos: usize,
 }
 
+#[cfg(test)]
 impl<'a> LabelWriter<'a> {
     fn new(buf: &'a mut [u8]) -> Self {
         Self { buf, pos: 0 }
@@ -190,6 +205,7 @@ impl<'a> LabelWriter<'a> {
 /// its field is refused instead of truncating or overrunning the buffer. The
 /// limits match `tls13_hkdf_expand_ex`'s `TLS13_MAX_LABEL_LEN` and the
 /// provider's `WPACKET_*_u8`/`u16` framing.
+#[cfg(test)]
 fn encode_hkdf_label(
     out_len: usize,
     label: &[u8],
@@ -212,14 +228,188 @@ fn encode_hkdf_label(
     ok.then(|| w.written())
 }
 
+/// Map the live handshake digest method to the provider's digest name.
+///
+/// TLS 1.3 selects only SHA-256 or SHA-384 ([`handshake_md`]); any other method is
+/// refused rather than silently mapped to a different digest.
+fn hkdf_digest_name(md: *const EvpMd) -> Option<&'static core::ffi::CStr> {
+    let (sha256, sha384) = (EVP_sha256(), EVP_sha384());
+    if md == sha384 {
+        Some(c"SHA384")
+    } else if md == sha256 {
+        Some(c"SHA256")
+    } else {
+        None
+    }
+}
+
+/// One-shot `HMAC` through the provider `EVP_MAC` `"HMAC"` implementation.
+///
+/// The finished/binder sites (`COMPUTE-ROUTING-PLAN.md` sites 8–9) compute
+/// `HMAC(key = finished_key, data = transcript_hash)`; `md` selects the digest.
+/// The provider copies the key into its own context and cleanses that copy with
+/// `CRYPTO_clear_free` on free (`provider/mac.rs` `hmac_free`), so routing adds
+/// no uncleansed key storage; the caller's `SecretArray` is still cleansed. The
+/// fetched method and the context are freed on every path.
+///
+/// # Safety
+/// `md` is live; `out` does not overlap `key` or `data`.
+unsafe fn evp_hmac(md: *const EvpMd, key: &[u8], data: &[u8], out: &mut [u8]) -> c_int {
+    // SAFETY: `md` is live per this function's contract.
+    let sz = unsafe { EVP_MD_get_size(md) };
+    if sz <= 0 {
+        return 0;
+    }
+    let hash_len = sz as usize;
+    if hash_len > HASH_MAX || out.len() < hash_len {
+        return 0;
+    }
+    let Some(name) = hkdf_digest_name(md) else {
+        return 0;
+    };
+    // The direct `HMAC` writes exactly `hash_len` bytes; ask the provider for that.
+    let out = &mut out[..hash_len];
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let mac = unsafe { EVP_MAC_fetch(ptr::null_mut(), c"HMAC".as_ptr(), ptr::null()) };
+    if mac.is_null() {
+        return 0;
+    }
+    // SAFETY: `mac` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_MAC_CTX_new(mac) };
+    if ctx.is_null() {
+        // SAFETY: `mac` is owned here and not freed again.
+        unsafe { EVP_MAC_free(mac) };
+        return 0;
+    }
+    let mut params: [OsslParam; 2] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name` is a static NUL-terminated string; `key`/`data` stay live across the calls
+    // below; the constructor only writes a descriptor.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+    }
+    let mut outl: usize = 0;
+    // SAFETY: `ctx` is live; `key`/`data` are the caller's slices; `params` is an
+    // `OSSL_PARAM_END`-terminated array of live descriptors; `out` is writable for `out.len()`.
+    let r = unsafe {
+        let mut r = EVP_MAC_init(ctx, key.as_ptr(), key.len(), params.as_ptr());
+        if r > 0 && !data.is_empty() {
+            r = EVP_MAC_update(ctx, data.as_ptr(), data.len());
+        }
+        if r > 0 {
+            r = EVP_MAC_final(ctx, out.as_mut_ptr(), &mut outl, out.len());
+        }
+        r
+    };
+    // SAFETY: `ctx` and `mac` are owned here and not freed again.
+    unsafe {
+        EVP_MAC_CTX_free(ctx);
+        EVP_MAC_free(mac);
+    }
+    if r <= 0 {
+        return 0;
+    }
+    // HMAC's output is exactly the digest size; anything else would be a truncated or
+    // over-long MAC and is refused rather than reported as success.
+    c_int::from(outl == hash_len)
+}
+
 /// `int HKDF_Extract(...)` — `hkdf.c:1044-1057`: `PRK = HMAC-Hash(salt, IKM)`.
 ///
-/// `salt`, `ikm` and `out` are slices, so their extents are the actual buffers;
-/// `out` must hold the digest. The only FFI precondition is that `md` is live.
+/// Routed through the provider `HKDF` KDF (`mode=EXTRACT_ONLY`): `key` carries the
+/// IKM and `salt` the salt. An empty salt is HMAC's zero-padded empty key, exactly
+/// as the direct call. [`hkdf_extract_local`] is the direct-HMAC reference the
+/// parity test compares against.
 ///
 /// # Safety
 /// `md` is live; `out` does not overlap `salt` or `ikm`.
 unsafe fn hkdf_extract(md: *const EvpMd, salt: &[u8], ikm: &[u8], out: &mut [u8]) -> c_int {
+    // SAFETY: `md` is live per this function's contract.
+    let sz = unsafe { EVP_MD_get_size(md) };
+    if sz <= 0 {
+        return 0;
+    }
+    let hash_len = sz as usize;
+    if hash_len > HASH_MAX || out.len() < hash_len {
+        return 0;
+    }
+    let Some(name) = hkdf_digest_name(md) else {
+        return 0;
+    };
+    // The direct call writes exactly `hash_len` bytes even when `out` is longer, so
+    // the provider is asked for exactly that.
+    let out = &mut out[..hash_len];
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let kdf = unsafe { EVP_KDF_fetch(ptr::null_mut(), c"HKDF".as_ptr(), ptr::null()) };
+    if kdf.is_null() {
+        return 0;
+    }
+    // SAFETY: `kdf` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_KDF_CTX_new(kdf) };
+    if ctx.is_null() {
+        // SAFETY: `kdf` is owned here and not freed again.
+        unsafe { EVP_KDF_free(kdf) };
+        return 0;
+    }
+    let mut params: [OsslParam; 5] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name` and the mode are static NUL-terminated strings; `salt`/`ikm` stay live
+    // across the derive call below; the constructors only write descriptors.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+        params[1] = OSSL_PARAM_construct_utf8_string(
+            c"mode".as_ptr(),
+            c"EXTRACT_ONLY".as_ptr().cast_mut(),
+            0,
+        );
+        params[2] = OSSL_PARAM_construct_octet_string(
+            c"key".as_ptr(),
+            ikm.as_ptr().cast_mut().cast::<c_void>(),
+            ikm.len(),
+        );
+        params[3] = OSSL_PARAM_construct_octet_string(
+            c"salt".as_ptr(),
+            salt.as_ptr().cast_mut().cast::<c_void>(),
+            salt.len(),
+        );
+    }
+    // SAFETY: `ctx` is live; `out` is writable for `out.len()`; `params` is an `OSSL_PARAM_END`-
+    // terminated array of live descriptors.
+    let r = unsafe { EVP_KDF_derive(ctx, out.as_mut_ptr(), out.len(), params.as_ptr()) };
+    // SAFETY: `ctx` and `kdf` are owned here and not freed again.
+    unsafe {
+        EVP_KDF_CTX_free(ctx);
+        EVP_KDF_free(kdf);
+    }
+    if r > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Direct-HMAC `HKDF-Extract` (`hkdf.c:1044-1057`), kept as the parity reference.
+///
+/// # Safety
+/// `md` is live; `out` does not overlap `salt` or `ikm`.
+#[cfg(test)]
+unsafe fn hkdf_extract_local(md: *const EvpMd, salt: &[u8], ikm: &[u8], out: &mut [u8]) -> c_int {
     // SAFETY: `md` is live per this function's contract.
     let sz = unsafe { EVP_MD_get_size(md) };
     if sz <= 0 {
@@ -258,6 +448,10 @@ unsafe fn hkdf_extract(md: *const EvpMd, salt: &[u8], ikm: &[u8], out: &mut [u8]
 /// # Safety
 /// `md` is live. Every buffer is a Rust slice, so length and initialization are
 /// carried by the type; `info` longer than an `HkdfLabel` is refused with 0.
+///
+/// Direct-HMAC reference for the parity test; production expand-label routing goes
+/// through the provider `TLS13-KDF`.
+#[cfg(test)]
 unsafe fn hkdf_expand(md: *const EvpMd, prk: &[u8], info: &[u8], out: &mut [u8]) -> c_int {
     // SAFETY: `md` is live per this function's contract.
     let sz = unsafe { EVP_MD_get_size(md) };
@@ -326,13 +520,123 @@ unsafe fn hkdf_expand(md: *const EvpMd, prk: &[u8], info: &[u8], out: &mut [u8])
 
 /// `static int prov_tls13_hkdf_expand(...)` — `hkdf.c:1212-1246`, the `HkdfLabel` it packs.
 ///
-/// Every buffer is a Rust slice, so the output extent is the caller's actual
-/// buffer rather than a separately asserted length. The only FFI precondition is
-/// that `md` is live.
+/// Routed through the provider `TLS13-KDF` (`mode=EXPAND_ONLY`): `key` is the
+/// secret, `prefix` is `"tls13 "`, `label` the caller's label, and `data` the
+/// context (the provider names its context parameter `data`). The provider packs
+/// the identical `u16 length | u8 label length | label | u8 context length |
+/// context` frame. [`hkdf_expand_label_local`] is the direct reference.
 ///
 /// # Safety
 /// `md` is live; `out` does not overlap `secret` or `context`.
 unsafe fn hkdf_expand_label(
+    md: *const EvpMd,
+    secret: &[u8],
+    label: &[u8],
+    context: &[u8],
+    out: &mut [u8],
+) -> c_int {
+    // SAFETY: `md` is live per this function's contract.
+    let sz = unsafe { EVP_MD_get_size(md) };
+    if sz <= 0 {
+        return 0;
+    }
+    let hash_len = sz as usize;
+    if hash_len > HASH_MAX {
+        return 0;
+    }
+    // Conserve the direct encoder's bounds: the u16 output length, the u8
+    // `"tls13 " || label` and context lengths, and the 255-block HKDF limit.
+    const PREFIX: &[u8] = b"tls13 ";
+    if out.len() > u16::MAX as usize
+        || out.len().div_ceil(hash_len) > 255
+        || label.len() > u8::MAX as usize - PREFIX.len()
+        || context.len() > u8::MAX as usize
+    {
+        return 0;
+    }
+    let Some(name) = hkdf_digest_name(md) else {
+        return 0;
+    };
+    // SAFETY: NULL libctx/properties select the default library context and properties.
+    let kdf = unsafe { EVP_KDF_fetch(ptr::null_mut(), c"TLS13-KDF".as_ptr(), ptr::null()) };
+    if kdf.is_null() {
+        return 0;
+    }
+    // SAFETY: `kdf` is live; the new context holds its own reference.
+    let ctx = unsafe { EVP_KDF_CTX_new(kdf) };
+    if ctx.is_null() {
+        // SAFETY: `kdf` is owned here and not freed again.
+        unsafe { EVP_KDF_free(kdf) };
+        return 0;
+    }
+    let mut params: [OsslParam; 7] = [
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+        // SAFETY: see above.
+        unsafe { OSSL_PARAM_construct_end() },
+    ];
+    // SAFETY: `name`, the mode and `PREFIX` are static; `secret`/`label`/`context` stay live
+    // across the derive call below; the constructors only write descriptors.
+    unsafe {
+        params[0] =
+            OSSL_PARAM_construct_utf8_string(c"digest".as_ptr(), name.as_ptr().cast_mut(), 0);
+        params[1] = OSSL_PARAM_construct_utf8_string(
+            c"mode".as_ptr(),
+            c"EXPAND_ONLY".as_ptr().cast_mut(),
+            0,
+        );
+        params[2] = OSSL_PARAM_construct_octet_string(
+            c"key".as_ptr(),
+            secret.as_ptr().cast_mut().cast::<c_void>(),
+            secret.len(),
+        );
+        params[3] = OSSL_PARAM_construct_octet_string(
+            c"prefix".as_ptr(),
+            PREFIX.as_ptr().cast_mut().cast::<c_void>(),
+            PREFIX.len(),
+        );
+        params[4] = OSSL_PARAM_construct_octet_string(
+            c"label".as_ptr(),
+            label.as_ptr().cast_mut().cast::<c_void>(),
+            label.len(),
+        );
+        params[5] = OSSL_PARAM_construct_octet_string(
+            c"data".as_ptr(),
+            context.as_ptr().cast_mut().cast::<c_void>(),
+            context.len(),
+        );
+    }
+    // SAFETY: `ctx` is live; `out` is writable for `out.len()`; `params` is an `OSSL_PARAM_END`-
+    // terminated array of live descriptors.
+    let r = unsafe { EVP_KDF_derive(ctx, out.as_mut_ptr(), out.len(), params.as_ptr()) };
+    // SAFETY: `ctx` and `kdf` are owned here and not freed again.
+    unsafe {
+        EVP_KDF_CTX_free(ctx);
+        EVP_KDF_free(kdf);
+    }
+    if r > 0 {
+        1
+    } else {
+        0
+    }
+}
+
+/// Direct `HkdfLabel` encoder + `HKDF-Expand`, kept as the parity reference.
+///
+/// # Safety
+/// `md` is live; `out` does not overlap `secret` or `context`.
+#[cfg(test)]
+unsafe fn hkdf_expand_label_local(
     md: *const EvpMd,
     secret: &[u8],
     label: &[u8],
@@ -417,7 +721,7 @@ unsafe fn hash_empty(md: *const EvpMd, out: &mut [u8]) -> c_int {
         return 0;
     }
     // SAFETY: no preconditions.
-    let ctx = EVP_MD_CTX_new();
+    let ctx = unsafe { EVP_MD_CTX_new() };
     if ctx.is_null() {
         return 0;
     }
@@ -1004,7 +1308,7 @@ pub(crate) unsafe fn tls13_psk_do_binder(
     }
     // `hash = Hash(msgstart[..binderoffset])` (`extensions.c:1574-1591`).
     // SAFETY: no preconditions.
-    let ctx = EVP_MD_CTX_new();
+    let ctx = unsafe { EVP_MD_CTX_new() };
     if ctx.is_null() {
         return 0;
     }
@@ -1026,21 +1330,20 @@ pub(crate) unsafe fn tls13_psk_do_binder(
     if !ok {
         return 0;
     }
-    // `binder = HMAC(finishedkey, hash)` (`extensions.c:1610-1627`). `binder.len() == hashsize`
-    // was established above, so the HMAC output cannot leave the caller's slice.
-    // SAFETY: `md`/`finishedkey`/`th` are live for the hash length; `binder` is writable for it.
-    let ret = unsafe {
-        HMAC(
+    // `binder = HMAC(finishedkey, hash)` (`extensions.c:1610-1627`), routed through the
+    // provider `EVP_MAC` `"HMAC"`. `binder.len() == hashsize` was established above, so the
+    // MAC cannot leave the caller's slice.
+    // SAFETY: `md` is live; `finishedkey`/`th` are live for `hashsize`; `binder` is disjoint
+    // from both and writable for `hashsize`.
+    if unsafe {
+        evp_hmac(
             md,
-            finishedkey.as_ptr().cast(),
-            hashsize as c_int,
-            th.as_ptr(),
-            hashsize,
-            binder.as_mut_ptr(),
-            ptr::null_mut(),
+            &finishedkey.as_slice()[..hashsize],
+            &th.as_slice()[..hashsize],
+            binder,
         )
-    };
-    if ret.is_null() {
+    } == 0
+    {
         return 0;
     }
     if !sign {
@@ -1169,26 +1472,21 @@ pub(crate) unsafe fn tls13_finished_mac(s: *mut Ssl, secret: &[u8], out: &mut [u
         if transcript_hash(s, hash.as_mut_ptr(), ptr::null_mut()) == 0 {
             return 0;
         }
-        let mut l: c_uint = 0;
-        // SAFETY: `md` is live; `finsecret`/`hash` are the digest-sized prefixes; `out` is writable
-        // for at least `hash_len` bytes (checked above).
-        let r = HMAC(
+        // `verify_data = HMAC(finishedkey, transcript_hash)`, routed through the provider
+        // `EVP_MAC` `"HMAC"`; `evp_hmac` writes exactly `hash_len` bytes and refuses any other
+        // length. The direct call's output length was `l`, always `hash_len`.
+        // SAFETY: `md` is live; `finsecret`/`hash` are live for `hash_len`; `out` is writable
+        // for at least `hash_len` bytes (checked above) and disjoint from both.
+        if evp_hmac(
             md,
-            finsecret.as_ptr().cast(),
-            hash_len as c_int,
-            hash.as_ptr(),
-            hash_len,
-            out.as_mut_ptr().cast(),
-            &mut l,
-        );
-        if r.is_null() {
+            &finsecret.as_slice()[..hash_len],
+            &hash.as_slice()[..hash_len],
+            out,
+        ) == 0
+        {
             return 0;
         }
-        let n = l as usize;
-        if n > out.len() {
-            return 0;
-        }
-        n
+        hash_len
     }
 }
 
@@ -1307,22 +1605,235 @@ pub(crate) unsafe fn tls13_setup_cipher(s: *mut Ssl, cipher_id: u16) -> c_int {
     }
 }
 
-/// `EVP_PKEY_new_raw_public_key_ex` for an X25519 key share (`tls1_set_peer_legacy_sigalg`/
-/// `tls_parse_stoc_key_share`): wrap the peer's 32 encoded bytes in an `EVP_PKEY`.
+/// TLS1.3 NIST-curve key shares use the uncompressed point form (`0x04 || X || Y`). The
+/// provider's point import also accepts compressed and hybrid encodings, and a bare `0x00` is its
+/// point-at-infinity encoding, so the wire boundary pins the form here. The length is separately
+/// fixed by the group table. Raw curves (`X25519`/`X448`) and the KEM hybrids carry opaque bytes
+/// and are not constrained.
+pub(crate) fn tls13_ec_share_is_uncompressed(group: u16, share: &[u8]) -> bool {
+    match crate::ssl::t1_lib::tls1_group_id2kex(group) {
+        Some((alg, _)) if alg == c"EC" => share.first() == Some(&0x04),
+        _ => true,
+    }
+}
+
+/// Generate this side's TLS1.3 ephemeral for `group` and write its encoded `KeyShareEntry` into
+/// `out`. Returns the generated key (owned by the caller) and the share length, or `None` on
+/// failure.
+///
+/// Every group in [`crate::ssl::t1_lib::TLS13_GROUPS`] is accepted: the classical ECDHE rows
+/// (`X25519`, `X448`, `secp256r1`, `secp384r1`, `secp521r1`) and the RFC 10024 hybrid KEMs. A
+/// generated share whose length disagrees with the group table fails closed rather than being
+/// written.
 ///
 /// # Safety
-/// `s` is live; `bytes` readable for `len`.
-pub(crate) unsafe fn tls13_pkey_from_share(
+/// `s` is live; `out` is writable for `out_cap` bytes.
+pub(crate) unsafe fn tls13_generate_key_share(
     s: *mut Ssl,
-    bytes: *const u8,
-    len: usize,
-) -> *mut c_void {
-    // SAFETY: `s` is live.
-    unsafe {
-        let libctx = (*(*s).ctx).libctx;
-        let propq = (*(*s).ctx).propq();
-        EVP_PKEY_new_raw_public_key_ex(libctx, c"X25519".as_ptr(), propq, bytes, len).cast()
+    group: u16,
+    out: *mut u8,
+    out_cap: usize,
+) -> Option<(*mut c_void, usize)> {
+    use crate::crypto_abi::evp_pkey_keygen;
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+    use crate::ssl::crypto_abi::CRYPTO_free;
+
+    let info = crate::ssl::t1_lib::tls13_group_info(group)?;
+    if out.is_null() || out_cap < info.client_share_len {
+        return None;
     }
+    // SAFETY: `s` is live per the contract.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // A classical NIST-curve row needs its named group supplied to the provider keygen; the
+    // raw-curve (`X25519`/`X448`) rows and the KEM hybrids take no group parameter.
+    // `tls1_group_id2kex` is the authority's own table, so the curve name cannot drift from the
+    // TLS1.2 ECDHE path.
+    let mut params = [crate::evp_leaf::OSSL_PARAM_END; 2];
+    if info.hybrid.is_none() {
+        let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)?;
+        if alg != info.keygen_alg {
+            return None;
+        }
+        if alg == c"EC" {
+            // SAFETY: `group_name` is a `'static` NUL-terminated string; `params` has room.
+            params[0] = unsafe {
+                crate::crypto_abi::OSSL_PARAM_construct_utf8_string(
+                    c"group".as_ptr(),
+                    group_name.as_ptr().cast_mut(),
+                    0,
+                )
+            };
+        }
+    }
+    // SAFETY: `libctx`/`propq` are the context's; `info.keygen_alg` is a static NUL-terminated
+    // name; `params` is a terminated array. The answer is a fresh, owned key.
+    let key =
+        unsafe { evp_pkey_keygen(libctx, info.keygen_alg.as_ptr(), propq, params.as_mut_ptr()) };
+    if key.is_null() {
+        return None;
+    }
+    let mut pub_ = ptr::null_mut::<u8>();
+    // SAFETY: `key` is live; `pub_` is this frame's writable slot.
+    let len = unsafe { EVP_PKEY_get1_encoded_public_key(key, &mut pub_) };
+    if len != info.client_share_len || len > out_cap {
+        // SAFETY: a non-NULL `pub_` is the allocator's block owned here; `key` is this frame's.
+        unsafe {
+            if !pub_.is_null() {
+                CRYPTO_free(pub_.cast(), ptr::null(), 0);
+            }
+            EVP_PKEY_free(key);
+        }
+        return None;
+    }
+    // SAFETY: `pub_` is readable for `len`; `out` is writable for `out_cap >= len`; the ranges do
+    // not overlap (one is a fresh allocation, the other the caller's).
+    unsafe {
+        ptr::copy_nonoverlapping(pub_, out, len);
+        CRYPTO_free(pub_.cast(), ptr::null(), 0);
+    }
+    Some((key.cast(), len))
+}
+
+/// Wrap a peer's hybrid `KeyShareEntry` as the public key the KEM encapsulate/decapsulate path
+/// expects. The bytes are the provider's own encoded hybrid public key, so the length is the
+/// group's client-share length.
+///
+/// # Safety
+/// `s` is live; `share` is readable for its length.
+pub(crate) unsafe fn tls13_hybrid_peer_key(s: *mut Ssl, group: u16, share: &[u8]) -> *mut c_void {
+    let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
+        return ptr::null_mut();
+    };
+    if info.hybrid.is_none() || share.len() != info.client_share_len {
+        return ptr::null_mut();
+    }
+    // SAFETY: `s` is live.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // SAFETY: the algorithm name is a static NUL-terminated string; `share` is readable for its
+    // length; the constructor answers a fresh key owned by the caller.
+    unsafe {
+        EVP_PKEY_new_raw_public_key_ex(
+            libctx,
+            info.keygen_alg.as_ptr(),
+            propq,
+            share.as_ptr(),
+            share.len(),
+        )
+        .cast()
+    }
+}
+
+/// The responder's half of a hybrid TLS1.3 exchange: encapsulate to the client's hybrid public
+/// key, writing the server's `KeyShareEntry` into `out_share` and the combined shared secret into
+/// `out_secret` (classical ‖ ML-KEM in the authority's per-group order).
+///
+/// A length that disagrees with the group table is a refusal, and the secret buffer is cleansed
+/// before returning so no partial secret survives.
+///
+/// # Safety
+/// `s` is live; `peer_key` is a live hybrid `EVP_PKEY`; the output buffers are writable for
+/// their stated capacities.
+pub(crate) unsafe fn tls13_server_encapsulate(
+    s: *mut Ssl,
+    group: u16,
+    peer_key: *mut c_void,
+    out_share: *mut u8,
+    out_share_cap: usize,
+    out_secret: *mut u8,
+    out_secret_cap: usize,
+) -> Option<(usize, usize)> {
+    use crate::crypto_abi::{EVP_PKEY_encapsulate, EVP_PKEY_encapsulate_init};
+
+    let info = crate::ssl::t1_lib::tls13_group_info(group)?;
+    if info.hybrid.is_none()
+        || peer_key.is_null()
+        || out_share.is_null()
+        || out_secret.is_null()
+        || out_share_cap < info.server_share_len
+        || out_secret_cap < info.shared_len
+    {
+        return None;
+    }
+    // SAFETY: `s` is live.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // SAFETY: `peer_key` is a live key; the context borrows it for this call only.
+    let ctx = unsafe { EVP_PKEY_CTX_new_from_pkey(libctx, peer_key.cast::<EvpPkey>(), propq) };
+    if ctx.is_null() {
+        return None;
+    }
+    let mut clen = out_share_cap;
+    let mut slen = out_secret_cap;
+    // SAFETY: `ctx` is live; the output buffers are writable for their capacities; the lengths are
+    // this frame's locals.
+    let ok = unsafe {
+        EVP_PKEY_encapsulate_init(ctx, ptr::null()) > 0
+            && EVP_PKEY_encapsulate(ctx, out_share, &mut clen, out_secret, &mut slen) > 0
+    };
+    // SAFETY: `ctx` is this frame's own context.
+    unsafe { EVP_PKEY_CTX_free(ctx) };
+    if !ok || clen != info.server_share_len || slen != info.shared_len {
+        // SAFETY: `out_secret` is writable for `out_secret_cap` bytes.
+        unsafe { crate::ssl::crypto_abi::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
+        return None;
+    }
+    Some((clen, slen))
+}
+
+/// The initiator's half of a hybrid TLS1.3 exchange: decapsulate the server's `KeyShareEntry`
+/// with the client's hybrid private key. A wrong-length share is refused before any KEM call
+/// (a decode error), distinct from a correct-length ciphertext the KEM rejects or implicitly
+/// rejects.
+///
+/// # Safety
+/// `s` is live; `client_key` is a live hybrid `EVP_PKEY`; `server_share` is readable for its
+/// length; `out_secret` is writable for `out_secret_cap` bytes.
+pub(crate) unsafe fn tls13_client_decapsulate(
+    s: *mut Ssl,
+    group: u16,
+    client_key: *mut c_void,
+    server_share: &[u8],
+    out_secret: *mut u8,
+    out_secret_cap: usize,
+) -> Option<usize> {
+    use crate::crypto_abi::{EVP_PKEY_decapsulate, EVP_PKEY_decapsulate_init};
+
+    let info = crate::ssl::t1_lib::tls13_group_info(group)?;
+    if info.hybrid.is_none()
+        || client_key.is_null()
+        || out_secret.is_null()
+        || server_share.len() != info.server_share_len
+        || out_secret_cap < info.shared_len
+    {
+        return None;
+    }
+    // SAFETY: `s` is live.
+    let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
+    // SAFETY: `client_key` is a live key; the context borrows it for this call only.
+    let ctx = unsafe { EVP_PKEY_CTX_new_from_pkey(libctx, client_key.cast::<EvpPkey>(), propq) };
+    if ctx.is_null() {
+        return None;
+    }
+    let mut slen = out_secret_cap;
+    // SAFETY: `ctx` is live; `out_secret` is writable for `out_secret_cap`; `server_share` is
+    // readable for its length.
+    let ok = unsafe {
+        EVP_PKEY_decapsulate_init(ctx, ptr::null()) > 0
+            && EVP_PKEY_decapsulate(
+                ctx,
+                out_secret,
+                &mut slen,
+                server_share.as_ptr(),
+                server_share.len(),
+            ) > 0
+    };
+    // SAFETY: `ctx` is this frame's own context.
+    unsafe { EVP_PKEY_CTX_free(ctx) };
+    if !ok || slen != info.shared_len {
+        // SAFETY: `out_secret` is writable for `out_secret_cap` bytes.
+        unsafe { crate::ssl::crypto_abi::OPENSSL_cleanse(out_secret.cast(), out_secret_cap) };
+        return None;
+    }
+    Some(slen)
 }
 
 /// `int ssl_derive(...)` — `s3_lib.c:5474-5528`, the ECDH half: `shared = derive(privkey,
@@ -1962,7 +2473,7 @@ pub(crate) unsafe fn tls13_process_finished(s: *mut Ssl, msg: &[u8], secret: *co
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::ssl::crypto_abi::CRYPTO_free;
 
     fn hdr_of(rec: &[u8]) -> [u8; 5] {
         let mut hdr = [0u8; 5];
@@ -2129,6 +2640,106 @@ mod tests {
         assert_ne!(out, [0u8; 32], "the accepted expansion produced output");
     }
 
+    /// The provider `HKDF`/`TLS13-KDF` paths must be byte-identical to the direct
+    /// HMAC reference: extract (non-empty and empty salt), expand-label at the
+    /// boundary lengths, and Derive-Secret, over both SHA-256 and SHA-384.
+    #[test]
+    fn provider_hkdf_matches_the_direct_reference() {
+        let (sha256, sha384) = (EVP_sha256(), EVP_sha384());
+        for (md, hash_len) in [(sha256, 32usize), (sha384, 48usize)] {
+            let ikm = [0x5au8; 64];
+            let salt = [0xa5u8; 48];
+            for s in [&salt[..], &[][..]] {
+                let mut got = vec![0u8; hash_len];
+                let mut want = vec![0u8; hash_len];
+                // SAFETY: `md` is a live method table; buffers are this frame's slices.
+                let rg = unsafe { hkdf_extract(md, s, &ikm, &mut got) };
+                // SAFETY: as above.
+                let rw = unsafe { hkdf_extract_local(md, s, &ikm, &mut want) };
+                assert_eq!((rg, rw), (1, 1), "extract success (hash_len {hash_len})");
+                assert_eq!(got, want, "extract parity (hash_len {hash_len})");
+            }
+
+            let secret = [0x11u8; 48];
+            let context = [0x22u8; 32];
+            for len in [1usize, hash_len, 2 * hash_len, 255 * hash_len] {
+                let mut got = vec![0u8; len];
+                let mut want = vec![0u8; len];
+                // SAFETY: `md` is a live method table; buffers are this frame's slices.
+                let rg =
+                    unsafe { hkdf_expand_label(md, &secret, b"c hs traffic", &context, &mut got) };
+                // SAFETY: as above.
+                let rw = unsafe {
+                    hkdf_expand_label_local(md, &secret, b"c hs traffic", &context, &mut want)
+                };
+                assert_eq!((rg, rw), (1, 1), "expand-label success at {len}");
+                assert_eq!(got, want, "expand-label parity at {len}");
+            }
+
+            let hash = vec![0x33u8; hash_len];
+            let mut got = vec![0u8; hash_len];
+            let mut want = vec![0u8; hash_len];
+            // SAFETY: `md` is a live method table; buffers are this frame's slices.
+            let rg = unsafe { derive_secret(md, &secret, b"derived", &hash, &mut got) };
+            // SAFETY: as above.
+            let rw = unsafe { hkdf_expand_label_local(md, &secret, b"derived", &hash, &mut want) };
+            assert_eq!((rg, rw), (1, 1), "derive-secret success");
+            assert_eq!(got, want, "derive-secret parity");
+        }
+    }
+
+    /// The provider `EVP_MAC` `"HMAC"` path used for Finished verify_data and the PSK
+    /// binder must be byte-identical to the direct `HMAC` reference for both SHA-256 and
+    /// SHA-384. The key is the digest-sized finished/binder key and the data is the
+    /// transcript hash (tested across several transcript lengths).
+    #[test]
+    fn provider_hmac_matches_the_direct_reference() {
+        let (sha256, sha384) = (EVP_sha256(), EVP_sha384());
+        for (md, hash_len) in [(sha256, 32usize), (sha384, 48usize)] {
+            let key = vec![0x9cu8; hash_len];
+            for data_len in [
+                0usize,
+                1,
+                hash_len - 1,
+                hash_len,
+                hash_len + 1,
+                4 * hash_len,
+            ] {
+                let data = vec![0x3cu8; data_len];
+                let mut got = vec![0u8; hash_len];
+                let mut want = vec![0u8; hash_len];
+                // SAFETY: `md` is a live method table; the buffers are this frame's slices.
+                let rg = unsafe { evp_hmac(md, &key, &data, &mut got) };
+                let mut l: c_uint = 0;
+                // SAFETY: `md` is live; key/data/want are this frame's slices.
+                let rw = unsafe {
+                    HMAC(
+                        md,
+                        key.as_ptr().cast(),
+                        key.len() as c_int,
+                        data.as_ptr(),
+                        data.len(),
+                        want.as_mut_ptr().cast(),
+                        &mut l,
+                    )
+                };
+                assert!(
+                    !rw.is_null(),
+                    "direct HMAC succeeded (hash_len {hash_len}, data {data_len})"
+                );
+                assert_eq!(l as usize, hash_len, "direct output length");
+                assert_eq!(
+                    rg, 1,
+                    "provider HMAC succeeded (hash_len {hash_len}, data {data_len})"
+                );
+                assert_eq!(
+                    got, want,
+                    "HMAC parity (hash_len {hash_len}, data {data_len})"
+                );
+            }
+        }
+    }
+
     /// One unsafe block owns the zeroed `Ssl`, its digest context and its single release; the
     /// tests below see only slices and byte vectors.
     fn transcript_sha256(before_init: &[u8], after_init: &[&[u8]]) -> Vec<Vec<u8>> {
@@ -2202,7 +2813,7 @@ mod tests {
         unsafe {
             let s = crate::ssl::adv_alloc::zeroed_ssl();
             assert!(!s.is_null());
-            (*s).tls13_cipher = crate::evp::e_aes::EVP_aes_128_gcm().cast_mut().cast();
+            (*s).tls13_cipher = crate::crypto_abi::EVP_aes_128_gcm().cast_mut().cast();
             (*s).cipher_key_len = key.len();
             (*s).cipher_iv_len = iv.len();
             (*s).cipher_tag_len = 16;
@@ -2535,7 +3146,7 @@ mod tests {
     /// drops on this test thread, not freed memory.
     #[test]
     fn tls13_enc_failure_path_cleanses_intermediate_secrets() {
-        crate::runtime::secret::cleanse_hooks::reset();
+        crate::owned_leaf::secret::cleanse_hooks::reset();
         let secret = [0xA5u8; 32];
         let mut out = [0u8; HASH_MAX];
         // SAFETY: `s` is a live zeroed connection owned here; `hs_md_ctx` stays NULL so
@@ -2559,7 +3170,7 @@ mod tests {
             "an intermediate secret was non-zero when it was cleansed"
         );
         assert!(
-            crate::runtime::secret::cleanse_hooks::events()
+            crate::owned_leaf::secret::cleanse_hooks::events()
                 .iter()
                 .all(|e| e.zero_after),
             "every observed stack wipe actually zeroed its block"
@@ -2610,5 +3221,809 @@ mod tests {
             "tls13_enc canary: pre-fix binder compare read {hashsize} bytes from a {short}-byte \
              input (out of bounds); post-fix refuses before any read"
         );
+    }
+}
+
+/// End-to-end exercises of the RFC 10024 hybrid key exchange through the exact helpers the
+/// handshake calls: client key-share generation, responder encapsulation, initiator decapsulation.
+/// They need no network and no external tool, and they assert byte-identical secrets on both
+/// sides as well as the group's own geometry.
+#[cfg(test)]
+mod tls13_hybrid_exchange {
+    #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use crate::crypto_abi::EVP_PKEY_free;
+    use crate::ssl::methods::TLS_method;
+    use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
+    use crate::ssl::t1_lib::{
+        tls13_group_info, OSSL_TLS_GROUP_ID_x25519, TLS13_MAX_KEY_SHARE, TLS13_MAX_SHARED_SECRET,
+    };
+
+    /// Drive one full hybrid exchange and assert both sides derive the same `expected`-byte secret.
+    fn exchange(group: u16, expected: usize) {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function; the buffers are this
+        // frame's and outlive the calls that write into them.
+        unsafe {
+            let cctx = SSL_CTX_new(TLS_method());
+            let sctx = SSL_CTX_new(TLS_method());
+            assert!(!cctx.is_null() && !sctx.is_null());
+            let c = SSL_new(cctx);
+            let s = SSL_new(sctx);
+            assert!(!c.is_null() && !s.is_null());
+
+            let info = tls13_group_info(group).expect("registered hybrid group");
+            let mut cshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, clen) =
+                tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len())
+                    .expect("client key share");
+            assert_eq!(clen, info.client_share_len);
+
+            let peer = tls13_hybrid_peer_key(s, group, &cshare[..clen]);
+            assert!(
+                !peer.is_null(),
+                "the client share imports as a hybrid public key"
+            );
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let mut ssecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let (slen, sseclen) = tls13_server_encapsulate(
+                s,
+                group,
+                peer,
+                sshare.as_mut_ptr(),
+                sshare.len(),
+                ssecret.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .expect("server encapsulation");
+            assert_eq!(slen, info.server_share_len);
+            assert_eq!(sseclen, expected);
+            assert_eq!(sseclen, info.shared_len);
+
+            let mut csecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let cseclen = tls13_client_decapsulate(
+                c,
+                group,
+                cpriv,
+                &sshare[..slen],
+                csecret.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .expect("client decapsulation");
+            assert_eq!(cseclen, expected);
+            assert_eq!(
+                &csecret.as_slice()[..cseclen],
+                &ssecret.as_slice()[..sseclen],
+                "both sides must derive byte-identical shared secrets"
+            );
+
+            EVP_PKEY_free(peer.cast());
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(c);
+            SSL_free(s);
+            SSL_CTX_free(cctx);
+            SSL_CTX_free(sctx);
+        }
+    }
+
+    #[test]
+    fn x25519mlkem768_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768, 64);
+    }
+
+    #[test]
+    fn secp256r1mlkem768_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_SecP256r1MLKEM768, 64);
+    }
+
+    #[test]
+    fn secp384r1mlkem1024_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024, 80);
+    }
+
+    /// A truncated or over-long server share is refused before any KEM call, and an over-long
+    /// client share is not importable.
+    #[test]
+    fn wrong_length_shares_are_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+            let group = crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768;
+            let info = tls13_group_info(group).unwrap();
+            let mut share = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, n) = tls13_generate_key_share(s, group, share.as_mut_ptr(), share.len())
+                .expect("client share");
+            assert_eq!(n, info.client_share_len);
+
+            let mut out = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let short = [0u8; 1];
+            assert!(tls13_client_decapsulate(
+                s,
+                group,
+                cpriv,
+                &short,
+                out.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET
+            )
+            .is_none());
+
+            let long = vec![0u8; info.server_share_len + 1];
+            assert!(tls13_client_decapsulate(
+                s,
+                group,
+                cpriv,
+                &long,
+                out.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET
+            )
+            .is_none());
+
+            let overlong = vec![0u8; info.client_share_len + 1];
+            assert!(tls13_hybrid_peer_key(s, group, &overlong).is_null());
+
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// A correct-length ciphertext whose ML-KEM half is zeroed must never reproduce the legitimate
+    /// secret. ML-KEM defines *implicit rejection* rather than a failure, so the honest assertion
+    /// is "not accepted as the real secret" — either an explicit refusal or a different secret.
+    #[test]
+    fn zeroed_ml_kem_ciphertext_never_yields_the_real_secret() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let cctx = SSL_CTX_new(TLS_method());
+            let sctx = SSL_CTX_new(TLS_method());
+            assert!(!cctx.is_null() && !sctx.is_null());
+            let c = SSL_new(cctx);
+            let s = SSL_new(sctx);
+            assert!(!c.is_null() && !s.is_null());
+
+            let group = crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024;
+            let info = tls13_group_info(group).unwrap();
+            let h = info.hybrid.unwrap();
+            let mut cshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, clen) =
+                tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len()).unwrap();
+            let peer = tls13_hybrid_peer_key(s, group, &cshare[..clen]);
+            assert!(!peer.is_null());
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let mut real = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let (slen, real_len) = tls13_server_encapsulate(
+                s,
+                group,
+                peer,
+                sshare.as_mut_ptr(),
+                sshare.len(),
+                real.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .unwrap();
+
+            let mut tampered = sshare[..slen].to_vec();
+            let start = if h.ml_kem_first {
+                0
+            } else {
+                h.classical_pub_len
+            };
+            tampered[start..start + h.mlkem_ctext_len].fill(0);
+
+            let mut got = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            match tls13_client_decapsulate(
+                c,
+                group,
+                cpriv,
+                &tampered,
+                got.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            ) {
+                None => {}
+                Some(n) => assert_ne!(
+                    &got.as_slice()[..n],
+                    &real.as_slice()[..real_len],
+                    "implicit rejection must not reproduce the legitimate secret"
+                ),
+            }
+
+            EVP_PKEY_free(peer.cast());
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(c);
+            SSL_free(s);
+            SSL_CTX_free(cctx);
+            SSL_CTX_free(sctx);
+        }
+    }
+
+    /// A low-order (all-zero) X25519 public key must not produce a shared secret.
+    #[test]
+    fn low_order_x25519_share_is_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+
+            let mut own = [0u8; TLS13_MAX_KEY_SHARE];
+            let (own_key, n) =
+                tls13_generate_key_share(s, OSSL_TLS_GROUP_ID_x25519, own.as_mut_ptr(), own.len())
+                    .expect("client X25519 share");
+            assert_eq!(n, 32);
+
+            let zero = [0u8; 32];
+            let peer: *mut c_void = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                s,
+                OSSL_TLS_GROUP_ID_x25519,
+                &zero,
+            )
+            .cast();
+            assert!(!peer.is_null(), "a raw public key still constructs");
+
+            let mut out = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let mut len = 0usize;
+            let r = tls13_derive_shared(
+                s,
+                own_key,
+                peer,
+                out.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+                &mut len,
+            );
+            assert_eq!(
+                r, 0,
+                "an all-zero X25519 peer point must be rejected, not hashed into a secret"
+            );
+
+            EVP_PKEY_free(peer.cast());
+            EVP_PKEY_free(own_key.cast());
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+}
+
+/// End-to-end exercises of the classical TLS1.3 ECDHE exchange for the NIST curves, through the
+/// exact helpers the handshake calls: per-side key-share generation, peer-point import and the
+/// ECDH derive that feeds the key schedule. No network or external tool is needed, and both sides
+/// must derive byte-identical secrets.
+#[cfg(test)]
+mod tls13_ecdhe_exchange {
+    #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use crate::crypto_abi::EVP_PKEY_free;
+    use crate::ssl::methods::TLS_method;
+    use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
+    use crate::ssl::t1_lib::{
+        tls13_group_info, OSSL_TLS_GROUP_ID_secp256r1, OSSL_TLS_GROUP_ID_secp384r1,
+        TLS13_MAX_KEY_SHARE, TLS13_MAX_SHARED_SECRET,
+    };
+
+    /// Drive one full ECDHE exchange and assert both sides derive the same `expected`-byte secret.
+    fn exchange(group: u16, expected: usize) {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function; the buffers are this
+        // frame's and outlive the calls that write into them.
+        unsafe {
+            let cctx = SSL_CTX_new(TLS_method());
+            let sctx = SSL_CTX_new(TLS_method());
+            assert!(!cctx.is_null() && !sctx.is_null());
+            let c = SSL_new(cctx);
+            let s = SSL_new(sctx);
+            assert!(!c.is_null() && !s.is_null());
+
+            let info = tls13_group_info(group).expect("registered ECDHE group");
+
+            let mut cshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (cpriv, clen) =
+                tls13_generate_key_share(c, group, cshare.as_mut_ptr(), cshare.len())
+                    .expect("client key share");
+            assert_eq!(clen, info.client_share_len);
+            if info.keygen_alg == c"EC" {
+                // NIST-curve TLS1.3 shares are uncompressed points, never a compressed form. The
+                // raw X25519/X448 rows carry opaque bytes with no prefix byte of their own.
+                assert_eq!(cshare[0], 0x04, "client share is an uncompressed point");
+            }
+            assert!(tls13_ec_share_is_uncompressed(group, &cshare[..clen]));
+
+            let s_peer = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                s,
+                group,
+                &cshare[..clen],
+            );
+            assert!(!s_peer.is_null(), "the client share imports on the server");
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let (spriv, slen) =
+                tls13_generate_key_share(s, group, sshare.as_mut_ptr(), sshare.len())
+                    .expect("server key share");
+            assert_eq!(slen, info.server_share_len);
+            if info.keygen_alg == c"EC" {
+                assert_eq!(sshare[0], 0x04, "server share is an uncompressed point");
+            }
+
+            let c_peer = crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                c,
+                group,
+                &sshare[..slen],
+            );
+            assert!(!c_peer.is_null(), "the server share imports on the client");
+
+            let mut ssecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let mut sl = 0usize;
+            assert_eq!(
+                tls13_derive_shared(
+                    s,
+                    spriv,
+                    s_peer.cast(),
+                    ssecret.as_mut_ptr(),
+                    TLS13_MAX_SHARED_SECRET,
+                    &mut sl,
+                ),
+                1,
+                "server derives"
+            );
+            assert_eq!(sl, expected);
+            assert_eq!(sl, info.shared_len);
+
+            let mut csecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let mut cl = 0usize;
+            assert_eq!(
+                tls13_derive_shared(
+                    c,
+                    cpriv,
+                    c_peer.cast(),
+                    csecret.as_mut_ptr(),
+                    TLS13_MAX_SHARED_SECRET,
+                    &mut cl,
+                ),
+                1,
+                "client derives"
+            );
+            assert_eq!(cl, expected);
+            assert_eq!(
+                &csecret.as_slice()[..cl],
+                &ssecret.as_slice()[..sl],
+                "both sides must derive byte-identical shared secrets"
+            );
+
+            EVP_PKEY_free(s_peer.cast());
+            EVP_PKEY_free(c_peer.cast());
+            EVP_PKEY_free(spriv.cast());
+            EVP_PKEY_free(cpriv.cast());
+            SSL_free(c);
+            SSL_free(s);
+            SSL_CTX_free(cctx);
+            SSL_CTX_free(sctx);
+        }
+    }
+
+    #[test]
+    fn secp256r1_end_to_end_shared_secret() {
+        exchange(OSSL_TLS_GROUP_ID_secp256r1, 32);
+    }
+
+    #[test]
+    fn secp384r1_end_to_end_shared_secret() {
+        exchange(OSSL_TLS_GROUP_ID_secp384r1, 48);
+    }
+
+    #[test]
+    fn x448_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x448, 56);
+    }
+
+    #[test]
+    fn secp521r1_end_to_end_shared_secret() {
+        exchange(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp521r1, 66);
+    }
+
+    /// The group table's wire lengths are not trusted blindly: the provider is asked for a fresh
+    /// key's encoded public key and its length must equal the row (1 + 2*66 = 133 for P-521, and
+    /// the raw 56-byte X448 key). The same lengths are also the share lengths the exchange needs.
+    #[test]
+    fn curve_share_lengths_match_the_provider() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every key and block is created, read and released in this function.
+        unsafe {
+            for (group, expected) in [
+                (crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x448, 56usize),
+                (crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp521r1, 133usize),
+            ] {
+                let info = tls13_group_info(group).expect("registered group");
+                assert_eq!(info.client_share_len, expected, "group table length");
+                assert_eq!(info.server_share_len, expected);
+
+                let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)
+                    .expect("provider key-management row");
+                let mut params = [crate::evp_leaf::OSSL_PARAM_END; 2];
+                if alg == c"EC" {
+                    // SAFETY: a static NUL-terminated group name and a two-entry array.
+                    params[0] = crate::params::OSSL_PARAM_construct_utf8_string(
+                        c"group".as_ptr(),
+                        group_name.as_ptr().cast_mut(),
+                        0,
+                    );
+                }
+                // SAFETY: the names are static; `params` is terminated; the answer is a fresh key.
+                let key = crate::crypto_abi::evp_pkey_keygen(
+                    core::ptr::null_mut(),
+                    alg.as_ptr(),
+                    core::ptr::null(),
+                    params.as_mut_ptr(),
+                );
+                assert!(!key.is_null(), "{group:#06x}: provider keygen");
+                let mut raw: *mut u8 = core::ptr::null_mut();
+                // SAFETY: `key` is live; `raw` is this frame's writable slot.
+                let n = crate::crypto_abi::EVP_PKEY_get1_encoded_public_key(key, &mut raw);
+                assert_eq!(
+                    n, expected,
+                    "{group:#06x}: provider encoded public key length"
+                );
+                assert!(!raw.is_null());
+                // SAFETY: `raw` is the allocator's block from `get1`, owned here.
+                crate::ssl::crypto_abi::CRYPTO_free(raw.cast(), core::ptr::null(), 0);
+                crate::crypto_abi::EVP_PKEY_free(key);
+            }
+        }
+    }
+
+    /// Malformed NIST-curve shares fail closed: a wrong length, an off-curve point, the infinity
+    /// form and a compressed/hybrid form are all refused before any derivation.
+    #[test]
+    fn malformed_ec_points_are_refused() {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+            let group = OSSL_TLS_GROUP_ID_secp256r1;
+            let info = tls13_group_info(group).unwrap();
+
+            // One byte short of the group's 65-byte share.
+            let short = vec![0x04u8; info.client_share_len - 1];
+            assert!(
+                crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(s, group, &short)
+                    .is_null(),
+                "a wrong-length share must be refused"
+            );
+
+            // Off-curve: uncompressed form with x = y = 0, which is not on P-256.
+            let mut off = vec![0u8; info.client_share_len];
+            off[0] = 0x04;
+            assert!(
+                crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(s, group, &off)
+                    .is_null(),
+                "an off-curve point must be refused"
+            );
+
+            // Point at infinity: the canonical encoding is the single 0x00 octet, which is not the
+            // uncompressed form and not the group's length, so both gates refuse it.
+            assert!(
+                !tls13_ec_share_is_uncompressed(group, &[0x00]),
+                "the infinity form is not an uncompressed point"
+            );
+            assert_ne!(1usize, info.client_share_len);
+
+            // A compressed/hybrid form is not the TLS1.3 uncompressed encoding.
+            let mut hybrid = vec![0x02u8; info.client_share_len];
+            hybrid[0] = 0x06;
+            assert!(!tls13_ec_share_is_uncompressed(group, &hybrid));
+
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+}
+
+/// Pins the RFC 10024 component order **independently of the provider**.
+///
+/// `7a3e0b8f5` completed the hybrid exchange against the provider's `ECDH_VINFO`
+/// `ml_kem_slot` table. Both endpoints read the same table, so a wrong slot order would still
+/// round-trip: the existing exchange tests would pass while the wire format disagreed with
+/// RFC 10024. These tests do not round-trip the provider. They build the client `key_share`
+/// from a standalone ML-KEM keypair (`ossl_ml_kem_genkey`) and a standalone classical keypair,
+/// laid out exactly as RFC 10024 §4.1 says, then:
+///
+/// * run the responder's encapsulation and read the ML-KEM ciphertext from the §4.2 position;
+/// * decapsulate it with the standalone ML-KEM private key;
+/// * compare against the ML-KEM half read from the §4.3 position of the combined secret.
+///
+/// Equality pins the client-share, server-share and shared-secret positions at once. The
+/// reversed layout is the negative control: it must not reproduce the real ML-KEM secret.
+///
+/// Authority: RFC 10024 (August 2026), §4.1-§4.3 and §5, retrieved 2026-12-03 from
+/// <https://www.rfc-editor.org/rfc/rfc10024.txt>.
+#[cfg(test)]
+mod tls13_hybrid_order {
+    #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use core::ffi::CStr;
+
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+
+    use crate::crypto_abi::{
+        EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name, EVP_PKEY_CTX_set_group_name,
+    };
+    use crate::crypto_abi::{EVP_PKEY_keygen, EVP_PKEY_keygen_init};
+    use crate::evp_leaf::EvpPkey;
+    use crate::ml_kem::key::{
+        ossl_ml_kem_decap, ossl_ml_kem_genkey, ossl_ml_kem_key_free, ossl_ml_kem_key_new,
+    };
+    use crate::ml_kem::{EVP_PKEY_ML_KEM_1024, EVP_PKEY_ML_KEM_768, ML_KEM_SHARED_SECRET_BYTES};
+    use crate::ssl::crypto_abi::CRYPTO_free;
+    use crate::ssl::methods::TLS_method;
+    use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
+    use crate::ssl::t1_lib::{
+        tls13_group_info, OSSL_TLS_GROUP_ID_SecP256r1MLKEM768,
+        OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024, OSSL_TLS_GROUP_ID_X25519MLKEM768,
+        TLS13_MAX_KEY_SHARE, TLS13_MAX_SHARED_SECRET,
+    };
+
+    /// The RFC 10024 geometry, transcribed from §4.1-§4.3 rather than read back from
+    /// `TLS13_GROUPS`, so that editing the table cannot silently move this pin.
+    struct RfcLayout {
+        group: u16,
+        classical_pub_len: usize,
+        mlkem_pub_len: usize,
+        mlkem_ctext_len: usize,
+        shared_len: usize,
+        /// §4.1 puts the ML-KEM encapsulation key first for X25519MLKEM768, and the ECDHE share
+        /// first for both SecP groups. §4.3 uses the same order for the shared secret; §5 states
+        /// the reason ("the ML-KEM shared secret is placed first in X25519MLKEM768, while the
+        /// ECDHE shared secret is placed first in SecP256r1MLKEM768 and SecP384r1MLKEM1024").
+        ml_kem_first: bool,
+        mlkem_variant: c_int,
+        classical_alg: &'static CStr,
+        classical_group: Option<&'static CStr>,
+    }
+
+    const RFC10024: [RfcLayout; 3] = [
+        RfcLayout {
+            group: OSSL_TLS_GROUP_ID_X25519MLKEM768,
+            classical_pub_len: 32,
+            mlkem_pub_len: 1184,
+            mlkem_ctext_len: 1088,
+            shared_len: 64,
+            ml_kem_first: true,
+            mlkem_variant: EVP_PKEY_ML_KEM_768,
+            classical_alg: c"X25519",
+            classical_group: None,
+        },
+        RfcLayout {
+            group: OSSL_TLS_GROUP_ID_SecP256r1MLKEM768,
+            classical_pub_len: 65,
+            mlkem_pub_len: 1184,
+            mlkem_ctext_len: 1088,
+            shared_len: 64,
+            ml_kem_first: false,
+            mlkem_variant: EVP_PKEY_ML_KEM_768,
+            classical_alg: c"EC",
+            classical_group: Some(c"P-256"),
+        },
+        RfcLayout {
+            group: OSSL_TLS_GROUP_ID_SecP384r1MLKEM1024,
+            classical_pub_len: 97,
+            mlkem_pub_len: 1568,
+            mlkem_ctext_len: 1568,
+            shared_len: 80,
+            ml_kem_first: false,
+            mlkem_variant: EVP_PKEY_ML_KEM_1024,
+            classical_alg: c"EC",
+            classical_group: Some(c"P-384"),
+        },
+    ];
+
+    /// The encoded public half of a fresh standalone classical key.
+    fn classical_public(alg: &CStr, group: Option<&CStr>, expected_len: usize) -> Vec<u8> {
+        // SAFETY: every object is created, read and released in this function; `raw` is the
+        // helper's own allocation and is freed with the matching `CRYPTO_free`.
+        unsafe {
+            let ctx = EVP_PKEY_CTX_new_from_name(ptr::null_mut(), alg.as_ptr(), ptr::null());
+            assert!(!ctx.is_null(), "{alg:?}: keygen context");
+            assert!(EVP_PKEY_keygen_init(ctx) > 0, "{alg:?}: keygen init");
+            if let Some(g) = group {
+                assert!(
+                    EVP_PKEY_CTX_set_group_name(ctx, g.as_ptr()) > 0,
+                    "{alg:?}: group {g:?}"
+                );
+            }
+            let mut key: *mut EvpPkey = ptr::null_mut();
+            assert!(EVP_PKEY_keygen(ctx, &mut key) > 0, "{alg:?}: keygen");
+            EVP_PKEY_CTX_free(ctx);
+
+            let mut raw: *mut u8 = ptr::null_mut();
+            let n = EVP_PKEY_get1_encoded_public_key(key, &mut raw);
+            assert_eq!(n, expected_len, "{alg:?}: encoded public key length");
+            assert!(!raw.is_null());
+            let bytes = core::slice::from_raw_parts(raw, n).to_vec();
+            CRYPTO_free(raw.cast(), ptr::null(), 0);
+            EVP_PKEY_free(key);
+            bytes
+        }
+    }
+
+    /// Drive one hybrid exchange against a client share assembled from independent components.
+    fn pin_order(row: &RfcLayout) {
+        let _g = crate::test_support::lock_global_state();
+        // SAFETY: every object is created and released in this function; the buffers are this
+        // frame's and outlive every call that writes into them; `mlkem` is released exactly once
+        // with `ossl_ml_kem_key_free`.
+        unsafe {
+            let ctx = SSL_CTX_new(TLS_method());
+            assert!(!ctx.is_null());
+            let s = SSL_new(ctx);
+            assert!(!s.is_null());
+
+            // A standalone ML-KEM keypair: its public half goes into the share at the RFC
+            // position; its private half decapsulates the server's ciphertext.
+            let mlkem = ossl_ml_kem_key_new(ptr::null_mut(), ptr::null(), row.mlkem_variant);
+            assert!(!mlkem.is_null(), "standalone ML-KEM key");
+            let mut mlkem_pub = vec![0u8; row.mlkem_pub_len];
+            assert_eq!(
+                ossl_ml_kem_genkey(mlkem_pub.as_mut_ptr(), mlkem_pub.len(), mlkem),
+                1,
+                "standalone ML-KEM keygen"
+            );
+
+            let classical_pub = classical_public(
+                row.classical_alg,
+                row.classical_group,
+                row.classical_pub_len,
+            );
+
+            // RFC 10024 §4.1: classical part and ML-KEM encapsulation key in the stated order.
+            let mut share = vec![0u8; row.classical_pub_len + row.mlkem_pub_len];
+            let (first, second) = if row.ml_kem_first {
+                (mlkem_pub.as_slice(), classical_pub.as_slice())
+            } else {
+                (classical_pub.as_slice(), mlkem_pub.as_slice())
+            };
+            share[..first.len()].copy_from_slice(first);
+            share[first.len()..].copy_from_slice(second);
+
+            let peer = tls13_hybrid_peer_key(s, row.group, &share);
+            assert!(!peer.is_null(), "the RFC 10024 layout must import");
+
+            let mut sshare = [0u8; TLS13_MAX_KEY_SHARE];
+            let mut secret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+            let (slen, seclen) = tls13_server_encapsulate(
+                s,
+                row.group,
+                peer,
+                sshare.as_mut_ptr(),
+                sshare.len(),
+                secret.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+            )
+            .expect("server encapsulation against the RFC 10024 layout");
+            assert_eq!(slen, row.classical_pub_len + row.mlkem_ctext_len);
+            assert_eq!(seclen, row.shared_len);
+
+            // RFC 10024 §4.2: the ML-KEM ciphertext is at the same side as the client's ML-KEM
+            // public key.
+            let ctext_start = if row.ml_kem_first {
+                0
+            } else {
+                row.classical_pub_len
+            };
+            let ctext = &sshare[ctext_start..ctext_start + row.mlkem_ctext_len];
+            let mut mlkem_secret = [0u8; ML_KEM_SHARED_SECRET_BYTES];
+            assert_eq!(
+                ossl_ml_kem_decap(
+                    mlkem_secret.as_mut_ptr(),
+                    mlkem_secret.len(),
+                    ctext.as_ptr(),
+                    ctext.len(),
+                    mlkem,
+                ),
+                1,
+                "the §4.2 position must hold the ciphertext for our key"
+            );
+
+            // RFC 10024 §4.3: the same side of the combined shared secret.
+            let secret_start = if row.ml_kem_first {
+                0
+            } else {
+                row.shared_len - ML_KEM_SHARED_SECRET_BYTES
+            };
+            assert_eq!(
+                &secret.as_slice()[secret_start..secret_start + ML_KEM_SHARED_SECRET_BYTES],
+                &mlkem_secret[..],
+                "the ML-KEM shared-secret half must occupy the RFC 10024 position; \
+                 a swapped component order fails here"
+            );
+
+            // Negative control: the reversed layout must not reproduce this ML-KEM secret. The
+            // provider may reject it outright (encapsulation-key check or ECDH point check).
+            let mut reversed = vec![0u8; share.len()];
+            reversed[..second.len()].copy_from_slice(second);
+            reversed[second.len()..].copy_from_slice(first);
+            let rpeer = tls13_hybrid_peer_key(s, row.group, &reversed);
+            if !rpeer.is_null() {
+                let mut rshare = [0u8; TLS13_MAX_KEY_SHARE];
+                let mut rsecret = SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+                if let Some((_, rlen)) = tls13_server_encapsulate(
+                    s,
+                    row.group,
+                    rpeer,
+                    rshare.as_mut_ptr(),
+                    rshare.len(),
+                    rsecret.as_mut_ptr(),
+                    TLS13_MAX_SHARED_SECRET,
+                ) {
+                    assert_eq!(rlen, row.shared_len);
+                    assert_ne!(
+                        &rsecret.as_slice()
+                            [secret_start..secret_start + ML_KEM_SHARED_SECRET_BYTES],
+                        &mlkem_secret[..],
+                        "the reversed order must not reproduce the real ML-KEM secret"
+                    );
+                }
+                EVP_PKEY_free(rpeer.cast());
+            }
+
+            EVP_PKEY_free(peer.cast());
+            ossl_ml_kem_key_free(mlkem);
+            SSL_free(s);
+            SSL_CTX_free(ctx);
+        }
+    }
+
+    /// The table itself, against the §4.1-§4.3 lengths and the per-group order.
+    #[test]
+    fn rfc10024_geometry_and_order_match_the_normative_text() {
+        for row in RFC10024 {
+            let info = tls13_group_info(row.group).expect("the group is registered");
+            let h = info.hybrid.expect("the group is a hybrid row");
+            assert_eq!(
+                info.client_share_len,
+                row.classical_pub_len + row.mlkem_pub_len,
+                "§4.1 client share"
+            );
+            assert_eq!(
+                info.server_share_len,
+                row.classical_pub_len + row.mlkem_ctext_len,
+                "§4.2 server share"
+            );
+            assert_eq!(info.shared_len, row.shared_len, "§4.3 shared secret");
+            assert_eq!(h.ml_kem_first, row.ml_kem_first, "§4.1/§4.3 order");
+            assert_eq!(h.classical_pub_len, row.classical_pub_len);
+            assert_eq!(h.mlkem_pub_len, row.mlkem_pub_len);
+            assert_eq!(h.mlkem_ctext_len, row.mlkem_ctext_len);
+            assert_eq!(
+                h.classical_secret_len,
+                row.shared_len - ML_KEM_SHARED_SECRET_BYTES
+            );
+        }
+    }
+
+    #[test]
+    fn rfc10024_x25519mlkem768_places_ml_kem_first() {
+        pin_order(&RFC10024[0]);
+    }
+
+    #[test]
+    fn rfc10024_secp256r1mlkem768_places_ecdh_first() {
+        pin_order(&RFC10024[1]);
+    }
+
+    #[test]
+    fn rfc10024_secp384r1mlkem1024_places_ecdh_first() {
+        pin_order(&RFC10024[2]);
     }
 }

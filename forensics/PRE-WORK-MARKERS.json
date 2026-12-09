@@ -1,0 +1,127 @@
+{
+  "schema": "openssl-rs/pre-work-markers/1",
+  "generated": "2026-12-07",
+  "convention": "forensics/EVIDENCE-MIGRATION-PREFLIGHT.md §2: a declared base is an observation identity only if the record's measured bytes existed there; otherwise it is a pre-work marker and the fix is NO_OBSERVATION, with generated_at only from a unique full-digest-set commit search. The record is not rewritten; re-observation at the current candidate is a separate owner decision.",
+  "decision_record": "forensics/PRE-WORK-MARKERS.md",
+  "precedent": [
+    {
+      "generator": "A12",
+      "declared": "1d571da35",
+      "verdict": "pre-work marker",
+      "fix": "NO_OBSERVATION at 1d571da35; generated_at=eeb8b96d82",
+      "appliedHere": false,
+      "note": "Cited precedent; the preflight decision is not re-applied to A12 in this batch."
+    },
+    {
+      "generator": "A21",
+      "declared": "ad49d33f2",
+      "verdict": "pre-work marker",
+      "fix": "NO_OBSERVATION at ad49d33f2; observed_at=a1c3fa61b, generated_at",
+      "appliedHere": false,
+      "note": "A21 records carry no identity field; they are already NO_OBSERVATION."
+    }
+  ],
+  "markers": [
+    {
+      "generator": "A15",
+      "declared": "b099cd599b6728a7b7686a76b515ff0b67a7acc1",
+      "declaredField": "sourceIdentity.baseCommit",
+      "records": [
+        "evidence/a15/APPROVALS.json",
+        "evidence/a15/CONTROLS.json",
+        "evidence/a15/DOMAINS.json",
+        "evidence/a15/EVALUATION.json",
+        "evidence/a15/THRESHOLDS.json"
+      ],
+      "firstAdded": "02fce14a413ec2f695257e75f661949cdfdba950",
+      "producerPresentAtDeclared": false,
+      "recordPresentAtDeclared": false,
+      "ancestorOfHead": false,
+      "verdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "fix": "NO_OBSERVATION; do not stamp the declared base as observed_at; no record rewrite",
+      "evidence": "forensics/PIN-RECONCILIATION-RECEIPT.md §C; forensics/PIN-RECOVERY-RECEIPT.md"
+    },
+    {
+      "generator": "A17",
+      "declared": "731b066e261ebc64cf8acb909df18d23b9b11883",
+      "declaredField": "sourceIdentity.baseCommit",
+      "records": [
+        "evidence/a17/STATUS.json"
+      ],
+      "firstAdded": "8d617b203d7b6125a0670a9cf3407a21c709409d",
+      "producerPresentAtDeclared": false,
+      "recordPresentAtDeclared": false,
+      "ancestorOfHead": false,
+      "verdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "fix": "NO_OBSERVATION; do not stamp the declared base as observed_at; no record rewrite",
+      "evidence": "forensics/PIN-RECONCILIATION-RECEIPT.md §C; forensics/PIN-RECOVERY-RECEIPT.md; the other five A17 records carry no identity field and are already NO_OBSERVATION"
+    },
+    {
+      "generator": "B2",
+      "declared": "ebc539869f887ae5df9a93572ecc54fe79943830",
+      "declaredField": "baseCommit",
+      "records": [
+        "evidence/b2/CONTROLS.json",
+        "evidence/b2/TIMES.json",
+        "evidence/b2/TOKENS.json",
+        "evidence/b2/VERIFICATION.json"
+      ],
+      "firstAdded": "5b2b7a73e7dc9c265d704f844756d3bec542eb38",
+      "producerPresentAtDeclared": false,
+      "recordPresentAtDeclared": false,
+      "ancestorOfHead": false,
+      "verdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "fix": "NO_OBSERVATION; do not stamp the declared base as observed_at; no record rewrite",
+      "evidence": "forensics/PIN-RECONCILIATION-RECEIPT.md §C; forensics/PIN-RECOVERY-RECEIPT.md"
+    },
+    {
+      "generator": "B4",
+      "declared": "dc5855733d6c98095425b4f1a36655afaec866ce",
+      "declaredField": "baseCommit",
+      "records": [
+        "evidence/b4/CLASSIFICATION.json",
+        "evidence/b4/PUBLICATION.json"
+      ],
+      "firstAdded": "9a0e7772261f9f6964b63fc2a9d68336069c12e5",
+      "producerPresentAtDeclared": false,
+      "recordPresentAtDeclared": false,
+      "ancestorOfHead": false,
+      "verdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "fix": "NO_OBSERVATION; do not stamp the declared base as observed_at; no record rewrite",
+      "evidence": "forensics/PIN-RECONCILIATION-RECEIPT.md §C; forensics/PIN-RECOVERY-RECEIPT.md; evidence/b4/BUNDLE/ members are payload copies with their own declared base and are not part of this pin's marker"
+    },
+    {
+      "generator": "A13",
+      "declared": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+      "declaredField": "sourceIdentity.baseCommit",
+      "records": [
+        "evidence/a13/ARTEFACT.json",
+        "evidence/a13/CLASSIFICATION.json",
+        "evidence/a13/CONTROLS.json",
+        "evidence/a13/SIGNATURE.json"
+      ],
+      "firstAdded": "244cbb512926c53fde21945601fa6deedeb5c167",
+      "producerPresentAtDeclared": false,
+      "recordPresentAtDeclared": false,
+      "ancestorOfHead": false,
+      "verdict": "pre-work-marker",
+      "observation": "NO_OBSERVATION",
+      "generatedAt": null,
+      "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
+      "fix": "NO_OBSERVATION; do not stamp the declared base as observed_at; no record rewrite",
+      "evidence": "forensics/PIN-RECONCILIATION-RECEIPT.md §C; forensics/PIN-RECOVERY-RECEIPT.md; A13 additionally requires a Rust-built libcrypto.so.3 (NEEDS_BUILD)"
+    }
+  ]
+}

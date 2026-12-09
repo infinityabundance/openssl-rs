@@ -38,10 +38,10 @@ use core::mem::size_of;
 use core::ptr;
 use core::sync::atomic::{AtomicI32, Ordering};
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::evp::pem_bridge::PemPasswordCb;
 use crate::pem::pem_lib::{PEM_def_callback, PEM_BUFSIZE};
 use crate::runtime::ex_data::{CRYPTO_get_ex_new_index, CryptoExData, CRYPTO_EX_INDEX_UI_METHOD};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc, OPENSSL_cleanse};
 use crate::runtime::thread::CRYPTO_THREAD_run_once;
 use crate::ui::ui_lib::{
     UI_add_input_string, UI_add_verify_string, UI_create_method, UI_destroy_method, UI_free,

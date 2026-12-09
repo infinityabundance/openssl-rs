@@ -29,6 +29,7 @@ use core::ptr;
 
 use crate::asn1::asn_mime::SMIME_crlf_copy;
 use crate::asn1::string::ASN1_STRING_free;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::cipher::{EVP_CIPHER_get_flags, EvpCipher};
 use crate::evp::cipher_ctx::{EVP_CIPHER_CTX_get0_cipher, EvpCipherCtx};
 use crate::evp::digest::EvpMd;
@@ -42,7 +43,6 @@ use crate::runtime::bio::{
     BIO_CTRL_FLUSH, BIO_CTRL_INFO, BIO_C_GET_CIPHER_CTX, BIO_TYPE_CIPHER, BIO_TYPE_MEM,
 };
 use crate::runtime::err::ERR_clear_error;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::obj::{
     NID_id_ct_asciiTextWithCRLF, NID_id_smime_ct_authEnvelopedData, NID_id_smime_ct_receipt,
     NID_pkcs7_data, NID_pkcs7_digest, NID_pkcs7_encrypted, NID_pkcs7_enveloped, OBJ_nid2obj,

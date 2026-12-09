@@ -47,11 +47,11 @@ use core::ptr::NonNull;
 
 use crate::asn1::layout::V_ASN1_GENERALSTRING;
 use crate::asn1::text::{i2t_ASN1_OBJECT, to_hex};
+use crate::crypto_abi::CRYPTO_free;
 use crate::ffi::guard_ffi;
 use crate::runtime::buffer::{BUF_MEM_free, BUF_MEM_grow, BUF_MEM_new, BufMem};
 use crate::runtime::err::err_sites::{self, ErrSite};
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_free;
 use crate::runtime::obj::{NID_undef, OBJ_nid2sn, OBJ_obj2nid};
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
 use crate::x509::x_name::{X509Name, X509NameEntry};

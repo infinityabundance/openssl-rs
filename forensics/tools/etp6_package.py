@@ -92,6 +92,16 @@ SELECTION: list[tuple[str, bool, str]] = [
     ("evidence/etp5", True, "evidence"),
 ]
 
+# A directory entry selects every tracked file beneath it.  This one file is
+# selected only because it lives under `forensics/tools`, but it is mutable
+# verification pin data (written by the re-emission driver) rather than package
+# code: every re-emission moves it, so packaging it makes the re-emission dirty
+# the manifest the re-emission consumes.  The offline verifier does not read it;
+# only `forensics/tools/pin_resolvability.py` does, and that is a maintenance
+# tool, not a verification step.  Excluded by exact path, never by narrowing the
+# directory entry (which would silently drop tools).
+SELECTION_EXCLUDED: tuple[str, ...] = ("forensics/tools/pin_manifest.json",)
+
 # Artefacts named by ETP-0 that are absent from a clean checkout.  They are
 # probed by the builder and recorded as refusals when they are still ignored.
 NAMED_GAPS = [
@@ -383,8 +393,9 @@ def provisional_commit(paths: list[str]) -> tuple[str, str]:
 
 
 def stage_tree(stage: Path, commit: str, paths: list[str]) -> None:
+    exclude = [f":(exclude){path}" for path in SELECTION_EXCLUDED]
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar",
-                              commit, "--", *paths], capture_output=True,
+                              commit, "--", *paths, *exclude], capture_output=True,
                              check=False)
     if archive.returncode != 0:
         raise RuntimeError(f"git archive failed: {archive.stderr.decode()[:400]}")
@@ -728,6 +739,7 @@ def main(argv: list[str]) -> int:
                 "method": f"git archive {commit} -- <paths> (never a copy of the "
                           "working tree)",
                 "paths": paths,
+                "excluded": list(SELECTION_EXCLUDED),
             },
             "object_store": store,
             "input_count": len(inputs),

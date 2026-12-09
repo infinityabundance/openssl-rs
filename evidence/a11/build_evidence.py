@@ -10,10 +10,14 @@ Usage
     python3 evidence/a11/build_evidence.py --out /tmp/a11a --source-commit e94c7fdf127d2f2290f7f7c248924a4d6755add6
     python3 evidence/a11/build_evidence.py --freeze-population CANDIDATE
 
-The default output is ``evidence/a11``.  The source identity is supplied; it is
-never read from a live ``HEAD``.  ``--freeze-population CANDIDATE`` is the only
-way the population moves: it takes the path set from CANDIDATE's tree and binds
-each member to its digest at this tree.  Growth is never absorbed implicitly.
+The default output is ``evidence/a11``.  ``--source-commit`` is the identity the
+records describe and is validated as a commit; when it is absent the identity is
+read from the committed ``evidence/a11/SCAN.json`` (``sourceIdentity.baseCommit``)
+and a missing or invalid record is a refusal, never a hardcoded base.  The
+working tree must be at the declared identity because the scan hashes it.
+``--freeze-population CANDIDATE`` is the only way the population moves: it takes
+the path set from CANDIDATE's tree and binds each member to its digest at this
+tree.  Growth is never absorbed implicitly.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -28,6 +32,7 @@ import argparse
 import fnmatch
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -37,7 +42,7 @@ sys.path.insert(0, str(TOOLS))
 
 import harden as h  # noqa: E402
 
-BASE_COMMIT = "ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde"
+_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 EVIDENCE = REPO_ROOT / "evidence" / "a11"
 TOOL_RELATIVE = "forensics/tools/harden.py"
 
@@ -52,8 +57,108 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def tool_identity() -> dict[str, object]:
-    raw = (REPO_ROOT / TOOL_RELATIVE).read_bytes()
+def _git(*arguments: str) -> bytes:
+    result = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(REPO_ROOT), *arguments],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            f"a11: git {' '.join(arguments)} failed: "
+            f"{result.stderr.decode('utf-8', 'replace').strip()}"
+        )
+    return result.stdout
+
+
+def _blob_at(commit: str, relative: str) -> bytes:
+    """Read ``relative`` from ``commit``'s tree, never from the working tree."""
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "safe.directory=*",
+            "-C",
+            str(REPO_ROOT),
+            "cat-file",
+            "blob",
+            f"{commit}:{relative}",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise SystemExit(
+            f"a11: {relative} is not readable at {commit}: "
+            f"{result.stderr.decode('utf-8', 'replace').strip()}"
+        )
+    return result.stdout
+
+
+def _resolved_commit(commit: str) -> str:
+    """The full object id of ``commit``; a non-commit is a refusal."""
+    return _git("rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
+
+
+def _declared_identity(record: Path) -> str:
+    """The commit the committed record declares; never a hardcoded base.
+
+    Used only when ``--source-commit`` is absent.  A missing explicit identity
+    is taken from the record under observation (``sourceIdentity.baseCommit``);
+    a record that is absent, unreadable or declares no valid commit is a
+    refusal, not a fallback.
+    """
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise SystemExit(
+            f"a11: no --source-commit was given and {record} declares no readable "
+            f"identity: {error}"
+        )
+    identity = (
+        document.get("sourceIdentity")
+        if isinstance(document, dict)
+        else None
+    )
+    declared = identity.get("baseCommit") if isinstance(identity, dict) else None
+    if not isinstance(declared, str) or not _COMMIT_RE.match(declared):
+        raise SystemExit(
+            f"a11: no --source-commit was given and {record} declares no valid "
+            "sourceIdentity.baseCommit; refusing rather than defaulting to a "
+            "hardcoded base"
+        )
+    return declared
+
+
+def _require_working_tree(commit: str) -> None:
+    """Refuse to stamp an identity the working tree does not establish.
+
+    The scan hashes the working tree, so the declared identity is only honest
+    when the checkout is the declared commit and the executed tool is the tool
+    that commit carries.  A syntactically valid ``--source-commit`` is not
+    accepted on the caller's word.
+    """
+    resolved = _resolved_commit(commit)
+    head = _resolved_commit("HEAD")
+    if head != resolved:
+        raise SystemExit(
+            f"a11: --source-commit {commit} resolves to {resolved}, but the "
+            f"checked-out working tree is {head}; the scan hashes the working "
+            "tree, so run in a detached checkout of the declared identity "
+            "rather than stamping a different tree"
+        )
+    declared_tool = _blob_at(resolved, TOOL_RELATIVE)
+    executed_tool = (REPO_ROOT / TOOL_RELATIVE).read_bytes()
+    if executed_tool != declared_tool:
+        raise SystemExit(
+            f"a11: the executed {TOOL_RELATIVE} differs from the tool at "
+            f"{commit}; the record would name a tool that did not produce it"
+        )
+
+
+def tool_identity(source_commit: str) -> dict[str, object]:
+    """The tool as the declared identity carries it, not the working tree."""
+    raw = _blob_at(source_commit, TOOL_RELATIVE)
     return {"path": TOOL_RELATIVE, "sha256": sha256_bytes(raw), "bytes": len(raw)}
 
 
@@ -163,7 +268,7 @@ def build_scan(source_commit: str, members: list[dict] | None = None) -> dict:
         "schema": SCAN_SCHEMA,
         "sourceIdentity": {
             "baseCommit": source_commit,
-            "tool": tool_identity(),
+            "tool": tool_identity(source_commit),
         },
         "population": {
             "binding": h.POPULATION_FROZEN,
@@ -339,7 +444,7 @@ def build_differential(source_commit: str) -> dict:
         "schema": DIFFERENTIAL_SCHEMA,
         "sourceIdentity": {
             "baseCommit": source_commit,
-            "tool": tool_identity(),
+            "tool": tool_identity(source_commit),
         },
         "readers": {
             "strict": "harden.loads",
@@ -474,7 +579,7 @@ def build_controls(source_commit: str) -> dict:
         "schema": CONTROLS_SCHEMA,
         "sourceIdentity": {
             "baseCommit": source_commit,
-            "tool": tool_identity(),
+            "tool": tool_identity(source_commit),
         },
         "codes": {code: h.REFUSALS[code] for code in sorted(h.REFUSALS)},
         "controls": rows,
@@ -488,7 +593,14 @@ def build_controls(source_commit: str) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="produce evidence/a11")
     parser.add_argument("--out", default=str(EVIDENCE))
-    parser.add_argument("--source-commit", default=BASE_COMMIT)
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help=(
+            "the commit the records describe; default: the sourceIdentity.baseCommit "
+            "the committed evidence/a11/SCAN.json already declares"
+        ),
+    )
     parser.add_argument(
         "--freeze-population",
         metavar="CANDIDATE",
@@ -499,6 +611,37 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     arguments = parser.parse_args(argv)
+    if arguments.source_commit is not None and not _COMMIT_RE.match(
+        arguments.source_commit
+    ):
+        parser.error("--source-commit must be a 7-40 character hex commit")
+    if arguments.freeze_population is not None and not _COMMIT_RE.match(
+        arguments.freeze_population
+    ):
+        parser.error("--freeze-population must be a 7-40 character hex commit")
+
+    if arguments.source_commit is not None:
+        source_commit = arguments.source_commit
+    elif arguments.freeze_population is not None:
+        source_commit = arguments.freeze_population
+    else:
+        source_commit = _declared_identity(SCAN_RECORD)
+
+    if arguments.freeze_population is not None and _resolved_commit(
+        source_commit
+    ) != _resolved_commit(arguments.freeze_population):
+        print(
+            "a11: --freeze-population CANDIDATE must be the same candidate as "
+            "--source-commit: the member digests and the recorded sourceIdentity "
+            "must name the same commit",
+            file=sys.stderr,
+        )
+        return 2
+
+    # The scan hashes the working tree; the declared identity is only honest
+    # when that tree and the executed tool are the declared commit's.
+    _require_working_tree(source_commit)
+
     output = Path(arguments.out)
     output.mkdir(parents=True, exist_ok=True)
 
@@ -507,9 +650,9 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.freeze_population is not None
         else None
     )
-    scan = build_scan(arguments.source_commit, members)
-    differential = build_differential(arguments.source_commit)
-    controls = build_controls(arguments.source_commit)
+    scan = build_scan(source_commit, members)
+    differential = build_differential(source_commit)
+    controls = build_controls(source_commit)
 
     write_json(output / "SCAN.json", scan)
     write_json(output / "DIFFERENTIAL.json", differential)
@@ -524,7 +667,7 @@ def main(argv: list[str] | None = None) -> int:
         f"refused={scan['summary']['refused']} "
         f"codes={controls['summary']['codes']} "
         f"controls={controls['summary']['controls']} "
-        f"commit={arguments.source_commit}"
+        f"commit={source_commit}"
     )
     return 0
 

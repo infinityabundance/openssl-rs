@@ -4052,7 +4052,7 @@
           {
             "check": "input-present",
             "code": "SB_REFUSED_INPUT_ABSENT",
-            "detail": "the bundle '/home/user/openssl-rs/control-only/absent.sigstore.json' does not exist; absence is NOT_RUN",
+            "detail": "the bundle 'control-only/absent.sigstore.json' does not exist; absence is NOT_RUN",
             "status": "not-run"
           }
         ],
@@ -4321,8 +4321,8 @@
   "schema": "openssl-rs/a16/controls/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "e946294ff0950d704852d06e79abd2d2bf30d60a",
-    "baseCommitShort": "e946294ff",
+    "baseCommit": "5f2bd83c554a0934bf1745373d9db55dcb1494d8",
+    "baseCommitShort": "5f2bd83c5",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",
@@ -4336,7 +4336,7 @@
     "item": "A16",
     "tool": {
       "path": "forensics/tools/sigstore_bundle.py",
-      "sha256": "91d93f1dde456af174e9d63354375122d76a51d66ffd1aecee7d037deee54282"
+      "sha256": "19cf994d27fb6510b820ba3fcf9e43f4908484577aad24205a983da685092874"
     }
   },
   "summary": {

@@ -1,0 +1,70 @@
+     13 openssl_rs::bn::limbs::normalise
+     13 openssl_rs::bn::limbs::cmp
+     12 memmove
+     10 openssl_rs::bn::limbs::bit_len
+      9 openssl_rs::bn::barrett::fixed_mul
+      6 openssl_rs::bn::limbs::sub_fallible
+      6 <alloc::raw_vec::RawVecInner>::finish_grow
+      5 openssl_rs::ec::asn1::encode_der_length
+      5 openssl_rs::bn::bignum::to_bytes
+      4 openssl_rs::ec::asn1::encode_der_integer
+      4 openssl_rs::bn::limbs::normalise_branchless
+      4 core::ptr::copy_nonoverlapping::precondition_check
+      4 core::hint::assert_unchecked::precondition_check
+      4 <alloc::raw_vec::RawVecInner>::deallocate
+      3 <usize>::checked_mul
+      3 <usize>::checked_add
+      3 <usize as core::cmp::Ord>::min
+      3 openssl_rs::bn::bignum::padded_bytes
+      3 openssl_rs::bn::arith::pad_to
+      2 openssl_rs::runtime::alloc::try_reserve::<u8>
+      2 openssl_rs::runtime::alloc::try_clone_slice::<u64>
+      2 openssl_rs::bn::mont::BN_mod_mul_montgomery::{closure#0}
+      2 openssl_rs::bn::limbs::normalise_consttime
+      2 openssl_rs::bn::limbs::add_fallible
+      2 openssl_rs::bn::arith::BN_sub::{closure#0}::{closure#0}
+      2 core::ub_checks::maybe_is_nonoverlapping::runtime
+      2 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>
+      2 core::slice::copy_from_slice_impl::<u64>
+      2 <core::ops::range::Range<usize> as core::slice::index::SliceIndex<[u64]>>::index_mut
+      2 <*const _>::offset_from_unsigned::precondition_check
+      2 <alloc::vec::Vec<u8>>::extend_with
+      2 <alloc::vec::Vec<u64>>::resize
+      2 <alloc::vec::Vec<u64>>::reserve
+      2 <alloc::vec::Vec<u64>>::extend_with
+      2 <alloc::raw_vec::RawVecInner>::try_reserve_exact
+      2 <alloc::raw_vec::RawVecInner>::grow_exact
+      1 <usize>::unchecked_sub::precondition_check
+      1 <usize>::div_ceil
+      1 <usize as core::slice::index::SliceIndex<[u64]>>::index
+      1 <usize as core::slice::index::SliceIndex<[u64]>>::get
+      1 <usize as core::cmp::Ord>::max
+      1 <[u64]>::last
+      1 __rustc::__rdl_realloc
+      1 __rustc::__rdl_alloc
+      1 realloc
+      1 openssl_rs::runtime::alloc::try_zeroed::<u64>
+      1 openssl_rs::ec::mult::ossl_ec_scalar_mul_ladder
+      1 openssl_rs::bn::mont::BN_to_montgomery::{closure#0}
+      1 openssl_rs::bn::limbs::reserve_cleansed
+      1 openssl_rs::bn::arith::run_mont_ladder
+      1 openssl_rs::bn::arith::pad_secret
+      1 openssl_rs::bn::arith::BN_mod_lshift1_quick::{closure#0}
+      1 openssl_rs::bn::arith::BN_cmp::{closure#0}
+      1 openssl_rs::bn::arith::BN_add::{closure#0}::{closure#0}
+      1 malloc
+      1 core::slice::raw::from_raw_parts::precondition_check
+      1 core::slice::raw::from_raw_parts_mut::precondition_check
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::rposition::<openssl_rs::bn::limbs::bit_len::{closure#0}>
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::next
+      1 <core::slice::iter::Iter<u64> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+      1 <core::slice::iter::IterMut<u8> as core::iter::traits::iterator::Iterator>::next
+      1 <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next_back
+      1 <alloc::vec::Vec<u8>>::resize
+      1 <alloc::vec::Vec<u8>>::reserve
+      1 <alloc::vec::Vec<u8>>::push_mut
+      1 <alloc::vec::Vec<u64>>::truncate
+      1 <alloc::vec::Vec<u64>>::append_elements
+      1 <alloc::vec::Vec<_, _>>::set_len::precondition_check
+      1 <alloc::raw_vec::RawVecInner>::try_reserve
+      1 <alloc::raw_vec::RawVecInner>::grow_amortized

@@ -1,0 +1,5 @@
+  ran ct_rsa crt_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+  ran ct_rsa crt_dec_blind /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.7s
+crt_blind: contexts=5 (expected 5), normalise_top=1, control_witnesses=4 (fixed 4), unclassified=['0x51a006: BN_mod_mul_montgomery (in /work/court/ctrsa-work/before/libcrypto.so.3)'], verdict=UNCLASSIFIED -> FIRED
+crt_dec_blind: contexts=2 (expected 2), normalise_top=1, control_witnesses=1 (fixed 1), unclassified=['0x51a006: BN_mod_mul_montgomery (in /work/court/ctrsa-work/before/libcrypto.so.3)'], verdict=UNCLASSIFIED -> FIRED
+control FIRED

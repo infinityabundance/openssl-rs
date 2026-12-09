@@ -258,6 +258,10 @@
         "gf_serialize",
         "gf_strong_reduce",
         "gf_sub",
+        "openssl_rs_alloc_report_refused",
+        "openssl_rs_conf_ssl_get",
+        "openssl_rs_conf_ssl_get_cmd",
+        "openssl_rs_conf_ssl_name_find",
         "openssl_rs_dir_close",
         "openssl_rs_dir_next",
         "openssl_rs_dir_open",
@@ -269,10 +273,18 @@
         "openssl_rs_err_set_error",
         "openssl_rs_err_take_data",
         "openssl_rs_evp_pkey_q_keygen",
+        "openssl_rs_ffi_panic_recorded",
+        "openssl_rs_init_crypto",
+        "openssl_rs_init_crypto_default",
         "openssl_rs_lstat_exists",
         "openssl_rs_stat_exists",
         "openssl_rs_stat_is_dir",
         "openssl_rs_store_vctrl",
+        "openssl_rs_thread_event_key",
+        "openssl_rs_thread_event_register",
+        "openssl_rs_thread_local_get_ex",
+        "openssl_rs_thread_local_set_ex",
+        "openssl_rs_tls_group_tls_name",
         "openssl_rs_ucontext_align",
         "openssl_rs_ucontext_capable",
         "openssl_rs_ucontext_getcontext",
@@ -516,7 +528,7 @@
         "x25519_fe64_tobytes",
         "x509v3_add_len_value_uchar"
       ],
-      "compiler_emitted_count": 18798,
+      "compiler_emitted_count": 18971,
       "definition": "global symbols defined by the crate's static archive that are not authority exports; the version script's `local: *;` hides them from the DSO, so they are not part of the ABI",
       "note": "`c_style` is compared exactly: these are the names a consumer's own symbols could collide with. `compiler_emitted_count` is a property of the toolchain (its codegen), not of the source, so it is recorded as a count and evidence_determinism.py normalises and reports it. It is excluded from body_hash for the same reason. The symbol tables are read by elf_symbols.py rather than by `nm`, so the set does not depend on the host's binutils.",
       "status": "build-product observation, not contract evidence"
@@ -7049,7 +7061,7 @@
     {
       "name": "crate-archive",
       "path": "target/release/libopenssl_rs.a",
-      "sha256": "bf0e165db3d03f7e48b1bf3d558be8e80181f1840ea13eb5aced5c4223be08f5"
+      "sha256": "5dd31c7a9142be2cbb07171591694d51b957b9a281f2dbee161b725500b38bbe"
     },
     {
       "name": "authority-exports",

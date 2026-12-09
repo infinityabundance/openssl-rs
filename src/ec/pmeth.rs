@@ -34,6 +34,7 @@ use core::ffi::{c_char, c_int, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::bn::bignum::BN_is_one;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup};
 use crate::ec::ctrl::{
     EVP_PKEY_CTX_set_ec_param_enc, EVP_PKEY_CTX_set_ec_paramgen_curve_nid,
     EVP_PKEY_CTX_set_ecdh_cofactor_mode, EVP_PKEY_CTX_set_ecdh_kdf_md,
@@ -65,7 +66,6 @@ use crate::evp::pkey_ctx::{
 use crate::rand::sys::atoi;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_ecdsa_with_SHA1, NID_sha1, NID_sha224, NID_sha256, NID_sha384, NID_sha3_224, NID_sha3_256,

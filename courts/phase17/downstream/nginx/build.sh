@@ -5,7 +5,7 @@
 # This is the TLS-*server* proof slice for the Phase 17 downstream court. The client slice
 # (courts/phase17/downstream/curl) proved the candidate can *consume* TLS; this proves it can
 # *terminate* TLS as a real https server. The only inputs are the pinned tarball (URL + sha256
-# below) and the candidate distribution surface (`artifacts/phase2/install/{include,lib}`).
+# below) and the candidate distribution surface (`artifacts/install-2ec587d7-adc238f3/{include,lib}`).
 #
 # Everything runs inside Docker. With the court container:
 #
@@ -48,7 +48,7 @@ NGINX_VERSION=1.26.3
 NGINX_URL=https://nginx.org/download/nginx-1.26.3.tar.gz
 NGINX_SHA256=69ee2b237744036e61d24b836668aad3040dda461fe6f570f1787eab570c75aa
 
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 WORK=${WORK:-/court/nginx}
 INSTALL=${INSTALL:-$WORK/install}
 

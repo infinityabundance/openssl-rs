@@ -64,6 +64,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -1196,6 +1197,44 @@ def _declared_state(text: str, token: str) -> tuple[str, str | None]:
     return "VALID", None
 
 
+# A superseded *value* can be cited by a short literal (a byte, a percentage,
+# a size phrase) as well as by a digest.  A short literal is not unique, so it
+# is a citation only when the same record also names the event or artifact that
+# carries the value: the event id, the predecessor id, the subject (or an
+# identifier-like leading segment such as ``HAZ-15``), or a record path.
+# Without that identity reference the literal is incidental and must not create
+# a dependent.
+_DIGEST_RE = re.compile(r"[0-9a-f]{64}")
+
+
+def _is_digest_token(token: str) -> bool:
+    return _DIGEST_RE.fullmatch(token) is not None
+
+
+def _event_identity_references(event: Mapping[str, Any]) -> set[str]:
+    """The references that bind a short value literal to this event."""
+    references: set[str] = {event["eventId"]}
+    previous = (event.get("supersedes") or {}).get("previousEventId")
+    if isinstance(previous, str) and previous:
+        references.add(previous)
+    subject = event.get("subject")
+    if isinstance(subject, str) and subject:
+        references.add(subject)
+        leading = subject.split("/", 1)[0]
+        # ``HAZ-15``, ``ETP0-CLM-004`` and ``gate-reliability`` identify a
+        # record; a bare area tag such as ``A4`` is too small to be a unique
+        # reference and is deliberately omitted.
+        if "-" in leading:
+            references.add(leading)
+    for tag in ("oldValue", "newValue"):
+        record = (event.get(tag) or {}).get("record") or {}
+        path = record.get("path")
+        if isinstance(path, str) and path:
+            references.add(path)
+            references.add(path.rsplit("/", 1)[-1])
+    return references
+
+
 def derive_dependents(
     log: Mapping[str, Any],
     repo_root: Path | str = REPO_ROOT,
@@ -1203,13 +1242,19 @@ def derive_dependents(
     """Build dependencies from the records' own citations.
 
     Each correct/retract contributes its superseded value digest, its superseded
-    record digest and its ``oldValue.citation``.  A file that contains one of
-    those tokens cites the superseded record; the citation line and the
-    supersession marker are recorded with it.  No dependent list is hand-written.
+    record digest and its ``oldValue.citation``.  A **digest** token is an
+    identity: any file that contains it cites the superseded record.  A short
+    **value** literal (a byte, a percentage, a size phrase) is not unique, so it
+    counts only when the same file also names the event or the artifact that
+    carries the value (the event id, predecessor id, subject, or a record
+    path); an incidental repetition of the literal is not a citation.
+    The citation line and the supersession marker are recorded with each
+    dependent.  No dependent list is hand-written.
     """
     check_log(log)
     index = superseded_index(log)
     tokens: dict[str, str] = {}
+    value_references: dict[str, set[str]] = {}
     for event in log["events"]:
         if event["kind"] not in (KIND_CORRECT, KIND_RETRACT):
             continue
@@ -1217,8 +1262,10 @@ def derive_dependents(
         for digest in superseded_digests(event):
             tokens[digest] = digest
         citation = old.get("citation")
-        if isinstance(citation, str) and citation:
-            tokens.setdefault(citation, old["digest"])
+        if isinstance(citation, str) and citation and citation not in tokens:
+            tokens[citation] = old["digest"]
+            if not _is_digest_token(citation):
+                value_references[citation] = _event_identity_references(event)
     root = Path(repo_root)
     rows: list[dict[str, Any]] = []
     for path in _iter_dependent_files(root):
@@ -1234,6 +1281,14 @@ def derive_dependents(
         for token, digest in tokens.items():
             found = _citation_lines(text, token)
             if not found:
+                continue
+            references = value_references.get(token)
+            if references is not None and not any(
+                reference and reference in text for reference in references
+            ):
+                # The literal occurs, but nothing in the file names the event
+                # or artifact that carries the superseded value: this is an
+                # incidental repetition, not a citation of the record.
                 continue
             if digest not in cites:
                 cites.append(digest)

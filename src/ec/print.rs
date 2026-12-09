@@ -34,11 +34,11 @@ use core::ptr;
 
 use crate::asn1::text::to_hex;
 use crate::bn::ctx::BnCtx;
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc};
 use crate::ec::lib::{EC_POINT_clear_free, EC_POINT_new};
 use crate::ec::oct::{EC_POINT_oct2point, EC_POINT_point2buf};
 use crate::ec::{EcGroup, EcPoint, PointConversionForm};
 use crate::runtime::bio::sys::strlen;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::str::OPENSSL_hexstr2buf_ex;
 
@@ -260,7 +260,7 @@ pub unsafe extern "C" fn EC_POINT_hex2point(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::crypto_abi::CRYPTO_free;
     use core::ffi::c_void;
     use core::ptr;
 

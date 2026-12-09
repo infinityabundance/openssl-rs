@@ -34,12 +34,12 @@ use core::ffi::{c_char, c_int, c_uchar, c_ulong, c_void};
 use crate::asn1::a_d2i_fp::{ASN1_item_d2i_bio_ex, ASN1_item_d2i_fp_ex};
 use crate::asn1::a_i2d_fp::{ASN1_item_i2d_bio, ASN1_item_i2d_fp};
 use crate::asn1::a_utf8::{UTF8_getc, UTF8_putc};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::pkcs12::p12_asn::{PKCS12_it, Pkcs12};
 use crate::pkcs12::p12_init::ossl_pkcs12_get0_pkcs7ctx;
 use crate::pkcs7::{ossl_pkcs7_ctx_get0_libctx, ossl_pkcs7_ctx_get0_propq};
 use crate::runtime::bio::sys::{strlen, FILE as StdioFile};
 use crate::runtime::bio::Bio;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 
 /// `crypto/pkcs12/p12_utl.c` — the authority's `__FILE__` string, for the allocator's bookkeeping.
@@ -542,7 +542,7 @@ mod tests {
     #![allow(clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::CRYPTO_free;
+    use crate::crypto_abi::CRYPTO_free;
 
     /// The owning conversion buffer is safe to borrow immediately: `new` zero-initialises the
     /// block before any typed view exists, so `as_mut_slice` never covers uninitialised storage.

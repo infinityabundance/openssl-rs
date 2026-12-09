@@ -95,8 +95,10 @@ mod err_strings;
 #[path = "err_sites.rs"]
 pub(crate) mod err_sites;
 
-#[path = "err_reasons.rs"]
-pub(crate) mod err_reasons;
+// The generated reason table is declared at the crate root (`crate::err_reasons`)
+// because it carries no state; re-exported here so existing
+// `runtime::err::err_reasons::...` paths keep resolving.
+pub(crate) use crate::err_reasons;
 
 #[path = "err_loaders.rs"]
 mod err_loaders;
@@ -555,45 +557,9 @@ pub(crate) fn peek_first_reason() -> c_ulong {
     }
 }
 
-/// `ERR_GET_REASON(ERR_peek_last_error())` — the reason code of the queue's last entry.
-///
-/// Exists because one caller has to *branch* on a reason rather than report it:
-/// `asn1_d2i_read_bio` asks whether a header `ASN1_get_object` rejected was merely
-/// `ASN1_R_TOO_LONG` — recoverable, because the buffer has not received the whole length
-/// yet — or a genuinely malformed header.
-///
-/// # Safety
-///
-/// There is no precondition: the function takes no arguments and touches only the
-/// calling thread's own queue.
-pub(crate) fn peek_last_reason() -> c_ulong {
-    let e = ERR_peek_last_error();
-    if e == 0 {
-        0
-    } else {
-        get_reason(e)
-    }
-}
-
-/// `ERR_GET_LIB(ERR_peek_last_error())` — the library code of the queue's last entry.
-///
-/// The companion of [`peek_last_reason`], for the same kind of caller: `crypto/rsa/
-/// rsa_gen.c`'s multi-prime generator has to distinguish "this prime has no inverse
-/// modulo `e`, so draw another" from any other failure, and the authority spells that
-/// test `ERR_GET_LIB(error) == ERR_LIB_BN && ERR_GET_REASON(error) == BN_R_NO_INVERSE`.
-///
-/// # Safety
-///
-/// There is no precondition: the function takes no arguments and touches only the
-/// calling thread's own queue.
-pub(crate) fn peek_last_lib() -> c_ulong {
-    let e = ERR_peek_last_error();
-    if e == 0 {
-        0
-    } else {
-        get_lib(e)
-    }
-}
+// The stateless `raise_with` and `peek_last_*` live in `crate::err_shim` so the
+// SSL artifact can reach them without compiling this module's queue.
+pub(crate) use crate::err_shim::{peek_last_lib, peek_last_reason, raise_with};
 
 /// The `__FILE__`/`__LINE__` the error-state **allocations** record.
 ///
@@ -1148,32 +1114,6 @@ pub(crate) fn with_state<R>(f: impl FnOnce(&mut ErrState) -> R) -> Option<R> {
     // returns (or this DSO's, on the fallback path), so the only reachable `&mut` is on this
     // thread. `f` must not retain the reference; every caller uses it for the call.
     Some(f(unsafe { &mut *state }))
-}
-
-/// Raise a complete error from inside the library, the way the authority's
-/// `ERR_raise` macro does.
-///
-/// This is the crate-internal path (the public `ERR_set_error` is C-variadic and
-/// cannot be called from Rust). `file`/`line` are the values the *raising
-/// function received*, because the authority attributes such errors to its
-/// caller: `CRYPTO_malloc_array` on overflow reports the caller's file and line,
-/// which the RT-MEM probe measures directly through `ERR_peek_error_all`. The
-/// function name is the empty string, which `err_set_debug` stores as NULL and
-/// the read side renders as `""`; no data is attached, so the flags read as 0.
-///
-/// # Safety
-/// `file` must be NULL or a NUL-terminated C string.
-pub(crate) unsafe fn raise_with(lib: c_int, reason: c_int, file: *const c_char, line: c_int) {
-    // SAFETY: `file` is NULL or NUL-terminated per this function's contract; `EMPTY_C` is the
-    // authority's empty function name (stored as NULL).
-    let parts = unsafe { debug_parts(file, EMPTY_C) };
-    with_state(|s| {
-        s.get_slot();
-        let t = s.top as usize;
-        s.clear(t, false);
-        s.install_debug(t, line, parts);
-        s.set_error(t, lib, reason);
-    });
 }
 
 /// `ERR_raise(lib, reason)` at a recorded authority site.
@@ -2901,6 +2841,51 @@ mod tests {
             frees >= 1,
             "clear must release the strings through the seam"
         );
+    }
+
+    /// Reads the coordinates of the oldest queued error and removes it.
+    fn pop_coordinates() -> (c_ulong, *const c_char, *const c_char, c_int) {
+        let mut file: *const c_char = ptr::null();
+        let mut line = 0;
+        let mut func: *const c_char = ptr::null();
+        let mut data: *const c_char = ptr::null();
+        let mut flags = 0;
+        // SAFETY: every output pointer is this frame's own variable.
+        let code = unsafe {
+            get_error_values(
+                Action::Pop,
+                Outputs {
+                    file: &mut file,
+                    line: &mut line,
+                    func: &mut func,
+                    data: &mut data,
+                    flags: &mut flags,
+                },
+            )
+        };
+        (code, file, func, line)
+    }
+
+    /// `raise_with` is now a stateless shim over the authority's exported
+    /// `ERR_new`/`ERR_set_debug`/`ERR_set_error(.., NULL)` calls. This pins the
+    /// coordinates it records through that path: the packed code, the debug
+    /// file and line, and the empty function name.
+    #[test]
+    fn raise_with_shim_records_the_expected_coordinates() {
+        let _g = lock();
+
+        drain();
+        // SAFETY: a static NUL-terminated string.
+        unsafe { raise_with(15, 44, c"ssl/ssl_rsa.c".as_ptr(), 517) };
+        let (code, file, func, line) = pop_coordinates();
+
+        assert_ne!(code, 0, "the raise must be recorded");
+        assert_ne!(file, EMPTY_C, "the debug file must be non-empty");
+        // SAFETY: a recorded debug string is NUL-terminated for its lifetime.
+        let file = unsafe { core::ffi::CStr::from_ptr(file) };
+        assert_eq!(file, c"ssl/ssl_rsa.c");
+        assert_eq!(func, EMPTY_C, "raise_with records no function name");
+        assert_eq!(line, 517);
     }
 
     /// The stunnel 5.73 path: `SSL_CTX_use_certificate_chain_file` on an empty file fails,

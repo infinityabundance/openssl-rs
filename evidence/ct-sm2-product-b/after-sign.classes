@@ -1,0 +1,27 @@
+      8 openssl_rs::bn::limbs::bit_len
+      5 openssl_rs::ec::asn1::encode_der_length
+      5 openssl_rs::bn::bignum::to_bytes
+      3 <usize>::checked_add
+      3 openssl_rs::bn::bignum::padded_bytes
+      3 core::hint::assert_unchecked::precondition_check
+      2 openssl_rs::runtime::alloc::try_reserve::<u8>
+      2 openssl_rs::ec::asn1::encode_der_integer
+      2 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::rposition::<openssl_rs::bn::limbs::bit_len::{closure#0}>
+      2 <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::all::<openssl_rs::bn::limbs::is_zero::{closure#0}>
+      2 <core::slice::iter::Iter<u64> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+      2 <*const _>::offset_from_unsigned::precondition_check
+      2 <alloc::vec::Vec<u8>>::push_mut
+      2 <alloc::vec::Vec<u8>>::extend_with
+      2 <alloc::raw_vec::RawVecInner>::deallocate
+      1 <usize>::div_ceil
+      1 <usize as core::slice::index::SliceIndex<[u64]>>::get
+      1 __rustc::__rdl_realloc
+      1 realloc
+      1 core::slice::raw::from_raw_parts_mut::precondition_check
+      1 <core::slice::iter::IterMut<u8> as core::iter::traits::iterator::Iterator>::next
+      1 <alloc::vec::Vec<u8>>::resize
+      1 <alloc::vec::Vec<u8>>::reserve
+      1 <alloc::vec::Vec<_, _>>::set_len::precondition_check
+      1 <alloc::raw_vec::RawVecInner>::try_reserve
+      1 <alloc::raw_vec::RawVecInner>::grow_amortized
+      1 <alloc::raw_vec::RawVecInner>::finish_grow

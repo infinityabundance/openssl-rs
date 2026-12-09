@@ -1,0 +1,22 @@
+==11361== Memcheck, a memory error detector
+==11361== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==11361== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==11361== Command: /work/court/tmp/ct-release-gate/work/bin/ct_rsa crt_dec /work/courts/phase18/timing/fixtures/rsa2048.der
+==11361== Parent PID: 11303
+==11361== 
+==11361== Conditional jump or move depends on uninitialised value(s)
+==11361==    at 0x4CC4334: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+==11361==    by 0x4CC696E: openssl_rs::rsa::ossl::rsa_ossl_private_decrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==11361==    by 0x10AC52: run_crt (ct_rsa.c:378)
+==11361==    by 0x10BC5F: main (ct_rsa.c:637)
+==11361== 
+==11361== 
+==11361== HEAP SUMMARY:
+==11361==     in use at exit: 4,861 bytes in 71 blocks
+==11361==   total heap usage: 227 allocs, 156 frees, 42,297 bytes allocated
+==11361== 
+==11361== For a detailed leak analysis, rerun with: --leak-check=full
+==11361== 
+==11361== Use --track-origins=yes to see where uninitialised values come from
+==11361== For lists of detected and suppressed errors, rerun with: -s
+==11361== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)

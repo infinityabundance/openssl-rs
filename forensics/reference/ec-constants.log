@@ -1,0 +1,17 @@
+test_mutation_controls (forensics.reference.test_ec_constants.ECConstantsTest.test_mutation_controls)
+One independently-generated constant per curve must be detectable. ... ok
+test_p256_base_on_curve (forensics.reference.test_ec_constants.ECConstantsTest.test_p256_base_on_curve) ... ok
+test_p256_constants_match (forensics.reference.test_ec_constants.ECConstantsTest.test_p256_constants_match) ... ok
+test_p256_order (forensics.reference.test_ec_constants.ECConstantsTest.test_p256_order) ... ok
+test_p384_base_on_curve (forensics.reference.test_ec_constants.ECConstantsTest.test_p384_base_on_curve) ... ok
+test_p384_constants_match (forensics.reference.test_ec_constants.ECConstantsTest.test_p384_constants_match) ... ok
+test_p384_order (forensics.reference.test_ec_constants.ECConstantsTest.test_p384_order) ... ok
+test_x25519_commutativity (forensics.reference.test_ec_constants.ECConstantsTest.test_x25519_commutativity) ... ok
+test_x25519_constants_match (forensics.reference.test_ec_constants.ECConstantsTest.test_x25519_constants_match) ... ok
+test_x25519_rfc7748_kat (forensics.reference.test_ec_constants.ECConstantsTest.test_x25519_rfc7748_kat) ... ok
+test_x25519_scalar_one_identity (forensics.reference.test_ec_constants.ECConstantsTest.test_x25519_scalar_one_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.155s
+
+OK

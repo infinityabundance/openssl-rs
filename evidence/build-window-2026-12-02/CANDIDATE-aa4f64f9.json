@@ -1,0 +1,293 @@
+{
+ "schema": "openssl-rs.frc-candidate-receipt/v1",
+ "candidate": "aa4f64f9dd55972eb1484b8d37842b819b6e33b77c0ec9d25c1a93b59e8d9455",
+ "candidate_short": "aa4f64f9",
+ "derivation": "every digest is the SHA-256 of the file bytes at the recorded path, computed by this build after the file was written; no expected value is read during emission (expected-value comparison is --reproduce-of)",
+ "source": {
+  "commit": "9e5b7df634b8bc76facfaa19e0a3ceffc93ad7b4",
+  "tree": "78ac38d1a18d3fab15184e2fa023c70901a45ab9",
+  "clean": false,
+  "status_porcelain": [
+   "?? .phase25-miri-sysroot",
+   "?? artifacts/install-3ddeb977cdf80d62-64f3447a0a303a41/",
+   "?? artifacts/install-64e8a439-99d2b637/",
+   "?? artifacts/install-b240aa41-b3968391/",
+   "?? evidence/build-window-2026-12-02/gate-out/",
+   "?? forensics/reference/mldsa_sig_ref.py",
+   "?? forensics/reference/vectors/"
+  ]
+ },
+ "input_families": [
+  {
+   "name": "source",
+   "kind": "cargo dep-info, build-script outputs and mandatory manifests",
+   "root": "2f939b545cbbec8909a4d75c17aa1848374abc5576df3811aadf6583d6e754e1",
+   "input_count": 923,
+   "tree_root": null
+  },
+  {
+   "name": "cargo-index",
+   "kind": "vendored crates.io sparse-index metadata (install with `cp -a forensics/repro/crates-index/registry $CARGO_HOME/`)",
+   "root": "9126251117836e0be4b26e48e6c292a16583ade7db85add03136b972608f1977",
+   "input_count": 31,
+   "tree_root": "ce44d55b313b5fd7ddde862837654d16f1616f4df13eb201f99d11b30f51d4fe"
+  },
+  {
+   "name": "packaging",
+   "kind": "declared DSO packaging inputs and their imports",
+   "root": "c56adde3f6bf6aa60cf1f995a24c742237e6c558577e33805c0d846d1282fa06",
+   "input_count": 17,
+   "tree_root": null
+  }
+ ],
+ "manifest_root": "136868003a76d2e0b0c3881d117d181a749b1d73dbfe43d83559f5fb7a81fb50",
+ "input_schema": "openssl-rs.build-input-identity/v2",
+ "toolchain": {
+  "pinned_channel": "1.98.1",
+  "rustc_path": "/usr/local/cargo/bin/rustc",
+  "rustc_version": "rustc 1.98.1 (48a229cea 2026-09-01)"
+ },
+ "declared_env": {
+  "AR": "<unset>",
+  "CC": "<unset>",
+  "OPENSSL_RS_COMPAT": "<unset>",
+  "OPENSSL_RS_ENGINESDIR": "<unset>",
+  "OPENSSL_RS_MODULESDIR": "<unset>",
+  "OPENSSL_RS_OPENSSLDIR": "<unset>"
+ },
+ "excluded_inputs": [],
+ "configuration": {
+  "profile": "release",
+  "debug": "2",
+  "incremental": "false (cargo release default; CARGO_INCREMENTAL unset)",
+  "overflow_checks": true,
+  "panic": "unwind (crate default)",
+  "features": [],
+  "dependencies": [],
+  "remap": [
+   "/work=/build/src",
+   "/work/court/frc4/bw-mlkem-target=/build/target",
+   "/work/court/frc4/bw-mlkem/shell=/build/src"
+  ],
+  "offline": true,
+  "source_date_epoch": "1609459200",
+  "cargo_build_jobs": "4",
+  "env": {
+   "LC_ALL": "C.UTF-8",
+   "LANG": "C.UTF-8",
+   "HOSTNAME": "frc4-bwmlkem",
+   "TMPDIR": "/work/court/frc4/bw-mlkem/tmp"
+  },
+  "tool_versions": {
+   "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+   "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
+   "cc": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+   "ld": "GNU ld (GNU Binutils for Debian) 2.40"
+  },
+  "wrappers": {
+   "cc": {
+    "path": "/work/court/frc4/bw-mlkem/cc.sh",
+    "content": "#!/bin/sh\nexec cc -ffile-prefix-map=/work=/build/src \"$@\"\n",
+    "sha256": "8c026076786dd0b3be4f3e515f02226e0cba3178b10ee4f3f5f7c565d0812ee5"
+   },
+   "ar": {
+    "path": "/work/court/frc4/bw-mlkem/ar.sh",
+    "content": "#!/bin/sh\nop=$1; shift; exec ar \"${op}D\" \"$@\"\n",
+    "sha256": "8700355bb8af3732c93659e859f8c70de30d745bbfbcbb3e8fe619fdaca0d14c"
+   }
+  },
+  "packaging_tools": {
+   "phase2_shell": {
+    "path": "forensics/tools/phase2_shell.py",
+    "sha256": "25678eee6cc2ba2e04ccd460511d309df34a2e3ce38710e7534c45ded54830d8"
+   },
+   "implemented_surface": {
+    "path": "forensics/tools/implemented_surface.py",
+    "sha256": "f5df950e8f08b14777ef427e5ee5cca07e54880fd0599d17c9adb15e2d87401a"
+   },
+   "split_strip": {
+    "path": "evidence/frc4/split_strip.py",
+    "sha256": "e9443c872c0f290b3d5c56205468e1141a196c06709bf578673e64ebfaded6d9"
+   },
+   "build_identity": {
+    "path": "forensics/tools/build_identity.py",
+    "sha256": "a053375ef076e41f1fb94af2579ec680fec67ef026bed280c4ff3590f41df07b"
+   }
+  },
+  "version_script": {
+   "path": "/work/court/frc4/bw-mlkem/shell/libcrypto.ld",
+   "sha256": "75fb6eff05e5cf7677f46f03fb8ed6e7bbaa24a96f1e20702f74c524e1b51275"
+  },
+  "libssl_version_script": {
+   "path": "/work/court/frc4/bw-mlkem/shell/libssl.ld",
+   "sha256": "aa776c13532893a179cfa8c5609d082d8604771ae8bfc9587e673b972712df1b"
+  },
+  "implemented_surface_used_for_link": {
+   "path": "/work/court/frc4/bw-mlkem/logs/bwmlkem.implemented-surface.json",
+   "sha256": "165d0c3686280cbe4853030c153855a0a4be09e3a7a670423f55e14163f64288"
+  }
+ },
+ "artifacts": {
+  "archive": {
+   "path": "court/frc4/bw-mlkem-target/release/libopenssl_rs.a",
+   "sha256": "5c2aa6983ae60d6bf2741823b56459d0b129cf9ed23b4eccaeedb227e1a48b4e",
+   "size": 164301580
+  },
+  "rlib": {
+   "path": "court/frc4/bw-mlkem-target/release/libopenssl_rs.rlib",
+   "sha256": "596aa1adb8678351098724817382b488660848b64207302f1b0d966da0cc56fb",
+   "size": 177326586
+  },
+  "unstripped_dso": {
+   "path": "court/frc4/bw-mlkem/candidate/libcrypto.so.3.unstripped",
+   "sha256": "88b43671198fddc35d69797d3923dad4bd00c978a79a38f06c81d444bade815e",
+   "size": 70432528
+  },
+  "detached_dwarf": {
+   "path": "court/frc4/bw-mlkem/candidate/libcrypto.so.3.debug",
+   "sha256": "9765699ab65a62a83060145bcf3bc06e54fbc88de9fe8d21ade473821b69e3e6",
+   "size": 61018680
+  },
+  "stripped_dso": {
+   "path": "court/frc4/bw-mlkem/candidate/libcrypto.so.3.stripped",
+   "sha256": "aa4f64f9dd55972eb1484b8d37842b819b6e33b77c0ec9d25c1a93b59e8d9455",
+   "size": 12420104
+  },
+  "libssl_unstripped_dso": {
+   "path": "court/frc4/bw-mlkem/candidate/libssl.so.3.unstripped",
+   "sha256": "cbdc5b268623f1b576adb822a9a79e9e9c2393a78cae125e2b12441f96104cec",
+   "size": 70141504
+  },
+  "libssl_detached_dwarf": {
+   "path": "court/frc4/bw-mlkem/candidate/libssl.so.3.debug",
+   "sha256": "c7c5dbe949f44172993f00bba1486ef399f352ae18a852d97e3d92dba3d3379d",
+   "size": 61018488
+  },
+  "libssl_stripped_dso": {
+   "path": "court/frc4/bw-mlkem/candidate/libssl.so.3.stripped",
+   "sha256": "9c4e4e2faaad809b54550314a28015ffa848aeec4e13e0fdfba96ae953ed1b0c",
+   "size": 12129088
+  }
+ },
+ "build_id": "7e285b704f387b644d3b4bcdb45d4e1d2bd8f9d6",
+ "build_id_forms": {
+  "unstripped": "7e285b704f387b644d3b4bcdb45d4e1d2bd8f9d6",
+  "detached_dwarf": "7e285b704f387b644d3b4bcdb45d4e1d2bd8f9d6",
+  "stripped": "7e285b704f387b644d3b4bcdb45d4e1d2bd8f9d6"
+ },
+ "executable_sections": {
+  ".fini": {
+   "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+   "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+   "identical": true
+  },
+  ".init": {
+   "sha256": "711e1f78867e8d9776ba1014e9a1a35d2834fca9574a24bb6c7db6576b57debb",
+   "stripped_sha256": "711e1f78867e8d9776ba1014e9a1a35d2834fca9574a24bb6c7db6576b57debb",
+   "identical": true
+  },
+  ".plt": {
+   "sha256": "b180ea6b888a499a8604a0b6cbd568c08fe2a57cc571a7e2234beda17df07a4a",
+   "stripped_sha256": "b180ea6b888a499a8604a0b6cbd568c08fe2a57cc571a7e2234beda17df07a4a",
+   "identical": true
+  },
+  ".plt.got": {
+   "sha256": "1059816bec5d40af82d6cbcb7cb8762616b422aac9b521ef0f81bc14707e958d",
+   "stripped_sha256": "1059816bec5d40af82d6cbcb7cb8762616b422aac9b521ef0f81bc14707e958d",
+   "identical": true
+  },
+  ".text": {
+   "sha256": "37624b42d13d9430984c189236ad4d5df28462d05dc6c5bbf74f24311d9a21fc",
+   "stripped_sha256": "37624b42d13d9430984c189236ad4d5df28462d05dc6c5bbf74f24311d9a21fc",
+   "identical": true
+  }
+ },
+ "split": {
+  "verdict": "VERIFIED",
+  "removed_sections": [
+   ".debug_abbrev",
+   ".debug_aranges",
+   ".debug_frame",
+   ".debug_info",
+   ".debug_line",
+   ".debug_loc",
+   ".debug_ranges",
+   ".debug_str"
+  ],
+  "added_sections": [],
+  "non_debug_removed": [],
+  "retained_section_mismatches": []
+ },
+ "libssl": {
+  "build_id": "e8a42f71e5b9332f6ee9f4371158ab85be4154a6",
+  "build_id_forms": {
+   "unstripped": "e8a42f71e5b9332f6ee9f4371158ab85be4154a6",
+   "detached_dwarf": "e8a42f71e5b9332f6ee9f4371158ab85be4154a6",
+   "stripped": "e8a42f71e5b9332f6ee9f4371158ab85be4154a6"
+  },
+  "executable_sections": {
+   ".fini": {
+    "sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+    "stripped_sha256": "66e6f54550612182b4ad78f30b140dd08318b968db3878de2db65fef87dc04d7",
+    "identical": true
+   },
+   ".init": {
+    "sha256": "b602c17c17e3f387628c1b6303cdb51954811f5f4067ca32e588237140fddac0",
+    "stripped_sha256": "b602c17c17e3f387628c1b6303cdb51954811f5f4067ca32e588237140fddac0",
+    "identical": true
+   },
+   ".plt": {
+    "sha256": "6df3f8c87b877d74611d5e883edce82b16ad85f4b4df7d07a8b74a7820bbf007",
+    "stripped_sha256": "6df3f8c87b877d74611d5e883edce82b16ad85f4b4df7d07a8b74a7820bbf007",
+    "identical": true
+   },
+   ".plt.got": {
+    "sha256": "75126d8f88447f0b9f925c05a78865a700dcb30bd31024b2d603693c98d61828",
+    "stripped_sha256": "75126d8f88447f0b9f925c05a78865a700dcb30bd31024b2d603693c98d61828",
+    "identical": true
+   },
+   ".text": {
+    "sha256": "6ff8753db00ec31334c20a09ea31791c6cae25bfb779e463e4db4040c3865204",
+    "stripped_sha256": "6ff8753db00ec31334c20a09ea31791c6cae25bfb779e463e4db4040c3865204",
+    "identical": true
+   }
+  },
+  "split": {
+   "verdict": "VERIFIED",
+   "removed_sections": [
+    ".debug_abbrev",
+    ".debug_aranges",
+    ".debug_frame",
+    ".debug_info",
+    ".debug_line",
+    ".debug_loc",
+    ".debug_ranges",
+    ".debug_str"
+   ],
+   "added_sections": [],
+   "non_debug_removed": [],
+   "retained_section_mismatches": []
+  }
+ },
+ "pair": {
+  "libcrypto": "aa4f64f9dd55972eb1484b8d37842b819b6e33b77c0ec9d25c1a93b59e8d9455",
+  "libssl": "9c4e4e2faaad809b54550314a28015ffa848aeec4e13e0fdfba96ae953ed1b0c",
+  "rule": "libcrypto.so.3 and libssl.so.3 are produced by one canonical build from one source tree and one static archive; a consumer claim that names either digest must name both. libssl carries its own whole-archive copy of the crate, so the handshake path executes from this libssl artefact, not from the libcrypto DSO."
+ },
+ "predecessors": [
+  "evidence/frc4/CANDIDATE-1d3aac93.json",
+  "evidence/frc4/CANDIDATE-2d546e10.json",
+  "evidence/frc4/CANDIDATE-2ec587d7.json",
+  "evidence/frc4/CANDIDATE-44ed26db.json",
+  "evidence/frc4/CANDIDATE-6054e5a7.json",
+  "evidence/frc4/CANDIDATE-6179ff38.json",
+  "evidence/frc4/CANDIDATE-642d3e74.json",
+  "evidence/frc4/CANDIDATE-8e48150a.json",
+  "evidence/frc4/CANDIDATE-e44afcdb.json"
+ ],
+ "reproduction": {
+  "slot": "REPRODUCTION-aa4f64f9.json",
+  "status": "AWAITING_SECOND_BUILD",
+  "note": "filled by a second identical build run with --reproduce-of; the verdict is computed from that build's digests, not transcribed"
+ }
+}

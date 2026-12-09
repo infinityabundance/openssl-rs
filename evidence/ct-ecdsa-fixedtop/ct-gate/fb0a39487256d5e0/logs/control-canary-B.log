@@ -1,0 +1,55 @@
+==5404== Memcheck, a memory error detector
+==5404== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==5404== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==5404== Command: /work/court/tmp/ct-release-gate-j7wdwi7y/bin/pfp31_mlkem --lib /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3 --mode taint --param 512
+==5404== Parent PID: 5346
+==5404== 
+==5404== Conditional jump or move depends on uninitialised value(s)
+==5404==    at 0x5115ED9: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x4FD7BB7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x52FFFBA: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x505DDFB: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==5404==    by 0x109E66: main (pfp31_mlkem.c:450)
+==5404== 
+==5404== Conditional jump or move depends on uninitialised value(s)
+==5404==    at 0x5115F04: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x4FD7BB7: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x52FFFBA: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x505DDFB: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==5404==    by 0x109E66: main (pfp31_mlkem.c:450)
+==5404== 
+==5404== Conditional jump or move depends on uninitialised value(s)
+==5404==    at 0x4FDA44F: openssl_rs::ml_kem::key::decap (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x4FD7844: openssl_rs::ml_kem::key::ossl_ml_kem_decap (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x5301242: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x5300022: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x505DDFB: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==5404==    by 0x109E66: main (pfp31_mlkem.c:450)
+==5404== 
+==5404== Conditional jump or move depends on uninitialised value(s)
+==5404==    at 0x530126F: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x5300022: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x505DDFB: EVP_PKEY_fromdata (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==5404==    by 0x109E66: main (pfp31_mlkem.c:450)
+==5404== 
+==5404== Conditional jump or move depends on uninitialised value(s)
+==5404==    at 0x4FDA44F: openssl_rs::ml_kem::key::decap (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x4FD7844: openssl_rs::ml_kem::key::ossl_ml_kem_decap (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x52FC934: openssl_rs::provider::ml_kem_kem::ml_kem_decapsulate (in /work/court/tmp/pqmlkem/canary-ecL/distribution/libcrypto.so.3)
+==5404==    by 0x109337: decapsulate (pfp31_mlkem.c:275)
+==5404==    by 0x109E9F: main (pfp31_mlkem.c:457)
+==5404== 
+==5404== 
+==5404== HEAP SUMMARY:
+==5404==     in use at exit: 345,768 bytes in 3,714 blocks
+==5404==   total heap usage: 11,139 allocs, 7,425 frees, 573,613 bytes allocated
+==5404== 
+==5404== For a detailed leak analysis, rerun with: --leak-check=full
+==5404== 
+==5404== Use --track-origins=yes to see where uninitialised values come from
+==5404== For lists of detected and suppressed errors, rerun with: -s
+==5404== ERROR SUMMARY: 1273 errors from 5 contexts (suppressed: 0 from 0)

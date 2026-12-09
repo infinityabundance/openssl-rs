@@ -73,6 +73,7 @@ use crate::runtime::owned_buf::OwnedBuf;
 use core::ffi::{c_char, c_int, c_uchar, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc};
 use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EvpCipher};
 use crate::evp::cipher_ctx::{
     EVP_CIPHER_CTX_ctrl, EVP_CIPHER_CTX_free, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex,
@@ -107,7 +108,6 @@ use crate::rand::rand_uniform::ossl_rand_uniform_uint32;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::secret::SecretArray;
 
@@ -926,7 +926,7 @@ pub(crate) unsafe fn hpke_labeled_expand(
 /// `p` must be writable for `len` bytes.
 unsafe fn cleanse_ptr(p: *mut c_uchar, len: usize) {
     // SAFETY: `p` is writable for `len` per the contract.
-    unsafe { crate::runtime::mem::cleanse(p, len) };
+    unsafe { crate::crypto_abi::cleanse(p, len) };
 }
 
 /// `EVP_KDF_CTX *ossl_kdf_ctx_create(const char *kdfname, const char *mdname,

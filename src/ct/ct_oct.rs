@@ -32,6 +32,7 @@ use core::ptr;
 use crate::asn1::layout::Asn1String;
 use crate::asn1::string::ASN1_OCTET_STRING_free;
 use crate::asn1::typ::{d2i_ASN1_OCTET_STRING, i2d_ASN1_OCTET_STRING};
+use crate::crypto_abi::CRYPTO_memdup;
 use crate::ct::ct_sct::{
     SCT_LIST_free, SCT_free, SCT_get_signature_nid, SCT_is_complete, SCT_new, SCT_set1_signature,
     SCT_signature_is_complete, Sct, CT_V1_HASHLEN, SCT_VERSION_V1,
@@ -42,7 +43,6 @@ use crate::runtime::err::err_reasons::{
 };
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::CRYPTO_memdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::NID_undef;
 use crate::runtime::stack::{

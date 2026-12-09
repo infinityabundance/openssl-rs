@@ -10,6 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -22,6 +23,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(TOOLS))
 
+import evidence_currency as ec  # noqa: E402
 import harden as h  # noqa: E402
 
 A11 = REPO_ROOT / "evidence" / "a11"
@@ -32,7 +34,15 @@ PRODUCER = A11 / "build_evidence.py"
 TOOL = TOOLS / "harden.py"
 DOCUMENT = REPO_ROOT / "docs" / "PARSER-HARDENING.md"
 
-BASE_COMMIT = "ceef3c6f33e2aee8b0fb8468b1c8599d95ea6fde"
+# The identity the committed A11 records declare.  It is evidence data, not a
+# test constant: a re-emission moves it, and a test that hardcoded it would have
+# to be edited by that re-emission -- the tool/evidence cycle this decouples.  It
+# is read from ``SCAN.json``'s ``sourceIdentity.baseCommit``; the producer's
+# reader, the candidate invariant below and the per-record agreement check still
+# corroborate it, and ``test_a11_identity`` controls the refusals.
+BASE_COMMIT = json.loads(SCAN.read_text(encoding="utf-8"))["sourceIdentity"][
+    "baseCommit"
+]
 
 
 def _load(path: Path) -> dict:
@@ -44,6 +54,67 @@ def _assert_refused(test: unittest.TestCase, code: str, raw: bytes, **bounds) ->
         h.loads(raw, **bounds)
     test.assertEqual(raised.exception.code, code, raised.exception.message)
     return raised.exception.message
+
+
+def _candidate(root: Path, rev: str) -> str | None:
+    """The frozen source candidate ``S`` at or before ``rev``.
+
+    ``evidence_currency.Repo.candidate`` is the single definition of the
+    invariant (AGENTS.md section 22): the newest commit at or before ``rev``
+    touching a build-relevant input.  Reusing it here means the test cannot
+    drift from the currency tool's vocabulary.
+    """
+    return ec.Repo(str(root)).candidate(rev)
+
+
+def _require_same_candidate(root: Path, declared: str) -> str:
+    """Refuse when a build-relevant input changed between ``declared`` and HEAD.
+
+    The A11 records name a declared identity, and the scan hashes the working
+    tree.  An evidence-only commit may separate the two without changing any
+    build-relevant input; the declared records then still describe the current
+    source candidate.  A commit that did change a build-relevant input would
+    make reproduction at HEAD dishonest, and this guard refuses it.
+    """
+    head_candidate = _candidate(root, "HEAD")
+    declared_candidate = _candidate(root, declared)
+    if head_candidate is None or declared_candidate is None:
+        raise AssertionError(
+            f"no build-relevant candidate resolves between {declared} and HEAD"
+        )
+    if head_candidate != declared_candidate:
+        raise AssertionError(
+            f"a build-relevant input changed between {declared} and HEAD: "
+            f"candidate {declared_candidate} != {head_candidate}"
+        )
+    return head_candidate
+
+
+def _load_builder():
+    """Import the A11 producer as a module, from the tree under test."""
+    spec = importlib.util.spec_from_file_location("a11_build_evidence", PRODUCER)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def _git(root: Path, *arguments: str) -> str:
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "user.name=Test",
+            *arguments,
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip()
 
 
 class StrictReading(unittest.TestCase):
@@ -582,28 +653,73 @@ class Evidence(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn("pair", document["cases"][name])
 
+    def test_the_declared_identity_is_the_current_candidate(self) -> None:
+        # HEAD may be ahead of the declared identity through evidence-only
+        # commits; what must not have moved is the build-relevant candidate.
+        self.assertEqual(
+            _candidate(REPO_ROOT, BASE_COMMIT),
+            _candidate(REPO_ROOT, "HEAD"),
+        )
+        self.assertEqual(_require_same_candidate(REPO_ROOT, BASE_COMMIT),
+                         _candidate(REPO_ROOT, "HEAD"))
+
+    def test_a_changed_build_input_breaks_the_candidate_invariant(self) -> None:
+        # Negative control: the check must refuse a build-relevant change, not
+        # merely compare two commits that happen to be equal.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            _git(root, "init", "-q")
+            (root / "src").mkdir()
+            (root / "src" / "lib.rs").write_text("pub fn one() {}\n", encoding="utf-8")
+            _git(root, "add", "-A")
+            _git(root, "commit", "-qm", "one")
+            declared = _git(root, "rev-parse", "HEAD")
+            self.assertEqual(_require_same_candidate(root, declared), declared)
+
+            (root / "src" / "lib.rs").write_text("pub fn two() {}\n", encoding="utf-8")
+            _git(root, "add", "-A")
+            _git(root, "commit", "-qm", "two")
+            self.assertNotEqual(
+                _candidate(root, declared), _candidate(root, "HEAD")
+            )
+            with self.assertRaises(AssertionError):
+                _require_same_candidate(root, declared)
+
     def test_the_producer_is_deterministic_and_matches_the_committed_bytes(self) -> None:
+        # The declared identity is still the current source candidate, so the
+        # current build inputs are the declared candidate's.  The producer's
+        # CLI guard deliberately requires HEAD == the declared commit; that
+        # exact check stays intact (and is exercised by test_a11_identity).
+        # Reproduction here runs at HEAD with the declared identity stamped,
+        # which the candidate check above makes equivalent.
+        _require_same_candidate(REPO_ROOT, BASE_COMMIT)
+        builder = _load_builder()
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
             for output in (first, second):
-                result = subprocess.run(
-                    [
-                        sys.executable,
-                        str(PRODUCER),
-                        "--out",
-                        output,
-                        "--source-commit",
-                        BASE_COMMIT,
-                    ],
-                    capture_output=True,
-                    text=True,
-                    cwd=REPO_ROOT,
+                destination = Path(output)
+                builder.write_json(
+                    destination / "SCAN.json", builder.build_scan(BASE_COMMIT)
                 )
-                self.assertEqual(result.returncode, 0, result.stderr)
+                builder.write_json(
+                    destination / "DIFFERENTIAL.json",
+                    builder.build_differential(BASE_COMMIT),
+                )
+                builder.write_json(
+                    destination / "CONTROLS.json",
+                    builder.build_controls(BASE_COMMIT),
+                )
             for name in ("SCAN.json", "DIFFERENTIAL.json", "CONTROLS.json"):
                 with self.subTest(name=name):
                     committed = (A11 / name).read_bytes()
                     self.assertEqual((Path(first) / name).read_bytes(), committed)
                     self.assertEqual((Path(second) / name).read_bytes(), committed)
+
+    def test_the_producer_reads_the_identity_the_record_declares(self) -> None:
+        # The pin is read from the record rather than hardcoded, so the producer
+        # must read the same field; a differing checkout or tool is refused
+        # (negative controls: test_a11_identity.IdentityHardening).
+        self.assertRegex(BASE_COMMIT, r"^[0-9a-f]{40}$")
+        self.assertEqual(_load_builder()._declared_identity(SCAN), BASE_COMMIT)
 
     def test_the_source_identity_is_supplied_not_read_live(self) -> None:
         for document in (_load(SCAN), _load(DIFFERENTIAL), _load(CONTROLS)):

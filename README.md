@@ -23,12 +23,50 @@ LibreSSL, or `ring`.
 > which are authoritative; this page does not restate the counts. `IMPLEMENTED` is
 > neither `PARITY_VERIFIED` nor a compatibility claim.
 
+> **Version and publication status.** `Cargo.toml` on `staging` declares
+> `0.0.65`, and **`0.0.65` is published**: crates.io serves it from
+> 2026-12-09T19:51:05Z with sha256
+> `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, packaged
+> from source commit `235afc629`. The annotated tag `v0.0.65` dereferences to
+> `235afc629` (it supersedes the development tag at `3ac87e83e`), and the
+> GitHub release is
+> [`v0.0.65`](https://github.com/infinityabundance/openssl-rs/releases/tag/v0.0.65).
+> The 2026-12-08 `cargo publish` attempt recorded `BLOCKED` with
+> `error: no token found` remains a historical record
+> ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)).
+> `PROMO-02` / `PROMO-08` are `DONE` for the publication step. Publication is a
+> packaging fact, **not** a verification, gate-green, CT or `SAFE_COMPATIBLE`
+> claim. The `0.0.54` named in the generated achievement block below is a
+> measurement at that identity, not a publication statement. Candidate identity,
+> scoped measurements and the `NOT_RUN` list:
+> [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) and
+> [`docs/CANDIDATE-2026-12-08.md`](docs/CANDIDATE-2026-12-08.md).
+
 ## What is achieved
 
-Measured at the source identity rendered below. The reuse row states how many
-measurements are carried forward, and the superseded identity they were measured
-at. Every row names its own machine-readable evidence; none of them is a claim
-of completeness.
+Each row names its own machine-readable evidence and the identity that evidence
+records. The block's first line names the candidate it was rendered against, but
+carried-forward rows keep the older identity their evidence records; none of
+them is a claim of completeness.
+
+> **Measurement identity (2026-12-09).** The generated block below is a rendered
+> measurement set. Its first line names candidate `4d93c937` / crate `0.0.54`, but
+> individual rows keep the identity their own evidence records: the test row is
+> the `4d93c937` run, while the safety census is pinned to `0.0.27` / `c09eef8b`
+> with a nine-file delta at `98aa601cd`. The block is **not** a measurement at the
+> current `staging` HEAD (`b3dd4fa93`; docs-only commits do not move the
+> build-relevant candidate) and does not describe the current `0.0.65`
+> tree. **Measurements are identity-scoped; not a release certification.** The
+> `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
+> renderer-relative and resolve under
+> `forensics/memory-safety/campaign/safe-c33/`. Scoped memory peaks are recorded
+> in [`docs/CANDIDATE-2026-12-08.md`](docs/CANDIDATE-2026-12-08.md) §2.3 and the
+> `NOT_RUN` list in §3; this page does not restate them. The recorded ledger and
+> release-candidate figures that supersede its test and L7 rows are stated
+> immediately after the block. The block is retained, not regenerated:
+> `forensics/tools/render_docs.py --check` resolves the crate version `0.0.65`
+> and exits 2 because `atlas-refresh/publish-0.0.65.json` does not exist, so it
+> cannot render or verify a current-version block at this tree.
 
 <!-- BEGIN GENERATED: readme-achievements -->
 Source identity: candidate commit `4d93c937d5f153a1560e9a7d2a3fec9215143508`; build source-tree digest `6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f`; crate version `0.0.54` (payload identity recorded in `atlas-refresh/publish-0.0.54.json`); `libcrypto.so.3` sha256 `6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52`; `libssl.so.3` sha256 `b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
@@ -50,7 +88,40 @@ Source identity: candidate commit `4d93c937d5f153a1560e9a7d2a3fec9215143508`; bu
 Downstream evidence reuse: **283 of 307 recipe-backed families reuse committed rows at the same candidate identity** (`committed-rows`, `candidate_identity_match=true`); 24 families were newly measured in the latest batch. A reused row is still a measurement at the identity above, but it was not re-run in that batch. The Safe-33 cohort has 33/33 of its families in the reused set.
 <!-- END GENERATED: readme-achievements -->
 
-**Release position.** The current release, the commit it was built from, the tag that carries it, and the registry payload identity (served file count, compressed size and sha256 recomputed from the downloaded `.crate`) live in the publish receipt named by the generated Release row above; the install-tree identity lives in the build receipt that row names. This paragraph deliberately names no version, commit, tag or checksum: those are facts about one specific release, and a hand-written copy of them is stale the moment the next one ships. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row and the receipts it names are the authoritative statement.*
+### Current recorded figures versus the generated block (2026-12-09)
+
+The generated block above is retained as a measurement at candidate
+`4d93c937` / crate `0.0.54`. It is not the current record:
+
+- **Library test floor.** The ledger's `current_test_floor` is **2,823 passed /
+  0 failed / 56 ignored** (`docs/TODO-LEDGER.json`), measured in the typed-
+  restoration work at `9f661089d` with the recorded batches B/C commit-pending
+  ([`forensics/rt-split/TYPED-RESTORATION.md`](forensics/rt-split/TYPED-RESTORATION.md)).
+  Later recorded full-library runs are **2,831 passed / 0 failed / 56 ignored**
+  at the 0.0.65 release-candidate gate (`d4adaa4e9` / `3ac87e83e`,
+  [`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md)) and
+  **2,833 passed / 0 failed / 56 ignored** in the CT-T8 receipt (`29c2b1fa3`)
+  and the split milestone (`c9eac5264`). The highest recorded is **2,833**; the
+  ledger still says **2,823**. None of these is a fresh run at `b3dd4fa93`; no
+  test suite was run for this audit. The generated **2,610** row is the older
+  `4d93c937` measurement.
+- **Downstream L7.** The ledger's `DS-COUNT-200` records the frozen P1000
+  **L7-functional 184 / 1,000** (authority **185**) at P1000 candidate
+  `d72c60d9` ([`forensics/downstream/p1000-run.json`](forensics/downstream/p1000-run.json)).
+  The generated block's **142 candidate / 143 authority** is the
+  `runtime-functional-atlas.json` measurement at the identity named by its
+  `candidate_identity` DSO digests (`6188dbdc…` / `b98a8ef1…`, rendered above
+  as candidate `4d93c937`). These are different measurement identities, not a
+  regression or an improvement claim. The generated `184` in the Phase-24
+  blockers block below is the count at **L5 or above**, not the L7 figure.
+- **Safety and release.** Mechanism/boundary discharges, `SAFE_COMPATIBLE`
+  0/33 with one risk-accepted family, and `BOUNDARY`/`SEAL` `NOT_RUN` are
+  unchanged in the ledger. The generated Release row names `0.0.54`, which was
+  published; the newest published version is now `0.0.65` (crates.io,
+  2026-12-09), while the `0.0.54` row remains a measurement at that identity
+  (see [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2).
+
+**Release position.** The newest published version is **`0.0.65`** (crates.io, 2026-12-09T19:51:05Z, sha256 `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, source commit `235afc629`, published `.crate` 10,332,878 B / 1,375 files), with tag `v0.0.65` and the GitHub release linked above. `PROMO-02` / `PROMO-08` are `DONE` for publication. The dry-run publish measured a cgroup peak of 3,354,984,448 B (~3.12 GiB) at an 8 GiB cap on the host because the court container was unavailable; the actual upload's peak was not separately captured. That host run is a recorded deviation from the court-only rule, and publication is not a verification result. The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.65.json` receipt. The install-tree identity lives in the build receipt that row names. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
 
 ### The families at `L7-functional`
 
@@ -335,16 +406,19 @@ claims.
   binaries). Nine engine cleanup
   callbacks were discharged as the scoped boundary **B45**; the remaining
   engine-package sites stay BLOCKED and the mechanism stays `UNSAFE_OPEN`.
-- **Release-evidence debt**: FRF's 143 manifests are still `0.0.27`; the
-  Phase-18 unsafe-bounds ratchet is +3,017 real sites and needs a reviewable
-  re-base; the Phase-24 candidate freeze and P1000 counts are pinned to
-  `0.0.27`; the Phase-25 planes carry 47k per-file hashes and four Miri findings
-  from the stale candidate; 892 prerequisite findings are correctly gated until
-  those strata seal; and the required CI gates remain **red** (892 prerequisite
-  findings; phases 18/20/23/24/25). They were relaxed and then restored for the
-  0.0.43 merge; that is recorded as debt, not as a success. The 0.0.44 release was
-  **not** a verification event, and 0.0.51 is likewise a packaging/documentation
-  release, **not** a verification event.
+- **Release-evidence debt (recorded at 0.0.43).** FRF's 143 manifests are still
+  `0.0.27`; the Phase-18 unsafe-bounds ratchet is +3,017 real sites and needs a
+  reviewable re-base; the Phase-24 candidate freeze and P1000 counts are pinned
+  to `0.0.27`; the Phase-25 planes carry 47k per-file hashes and four Miri
+  findings from the stale candidate; 892 prerequisite findings were then gated
+  until those strata seal, and the required CI gates were then **red** (892
+  prerequisite findings; phases 18/20/23/24/25). They were relaxed and then
+  restored for the 0.0.43 merge; that is recorded as debt, not as a success. At
+  the 2026-12-08 status the prerequisite count is **844**, and the CI/merge
+  blockers are the docs-consistency gate (2 new A13 findings), the Phase-24
+  downstream seal and Docker access; `main` cannot advance
+  ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §7). The 0.0.44 and
+  0.0.51 releases were **not** verification events.
 - The 13 `src/evp/legacy_sha.rs` update/final/ctrl callbacks still dereference
   `md_data` without a check (`atlas-refresh/openssh-v1j-sites.json`; BLOCKED).
 - S56/S57 races are not established; no faithful Loom model exists
@@ -397,16 +471,16 @@ Every one of the 1000 counted families, partitioned by its **deepest blocker** a
 | blocker class | families | mover potential | fixability | per-fix leverage |
 |---|---|---|---|---|
 | `no-admitted-recipe` | 697 | 697 | `recipe-admission` | 1.0 |
-| `authority-baseline-limited` | 90 | 90 | `authority-limited` | 90.0 |
-| `candidate-configure-failure` | 28 | 28 | `candidate-fix` | 28.0 |
-| `no-fixture` | 9 | 9 | `fixture-addition` | 1.0 |
+| `candidate-configure-failure` | 43 | 43 | `candidate-fix` | 43.0 |
+| `authority-baseline-limited` | 31 | 31 | `authority-limited` | 31.0 |
+| `no-fixture` | 12 | 12 | `fixture-addition` | 1.0 |
 | `candidate-load-failure` | 4 | 4 | `candidate-fix` | 4.0 |
+| `candidate-functional-failure` | 3 | 3 | `candidate-fix` | 3.0 |
 | `candidate-link-failure` | 3 | 3 | `candidate-fix` | 3.0 |
-| `candidate-functional-failure` | 2 | 2 | `candidate-fix` | 2.0 |
-| `candidate-runtime-failure` | 2 | 2 | `candidate-fix` | 2.0 |
+| `candidate-runtime-failure` | 3 | 3 | `candidate-fix` | 3.0 |
 | `recipe-build-system-unsupported` | 1 | 1 | `recipe-build-system` | 1.0 |
 
-**836 of the 1000 counted families are blocked; 164 are `DROP_IN_PASS`** (819 are `DROP_IN_NOT_APPLICABLE`, 181 measurable). The `drop-in-pass` figure is a baseline-normalized verdict count, not a rung: of the 164 drop-in passes, 15 are at L4-linked with no admitted runtime workload for those families and 149 reach L5 or above.
+**797 of the 1000 counted families are blocked; 203 are `DROP_IN_PASS`** (774 are `DROP_IN_NOT_APPLICABLE`, 226 measurable). The `drop-in-pass` figure is a baseline-normalized verdict count, not a rung: of the 203 drop-in passes, 19 are at L4-linked with no admitted runtime workload for those families and 184 reach L5 or above.
 
 * a selected population is not a random sample: the 1,000 counted families are selected from frozen ranking evidence, so their blocker shares do not generalise to all downstream software
 * 1000/1000 is not a security proof: a full pass is not a guarantee that any consumer is safe, and the analysis makes no statement about an unmeasured consumer
@@ -451,12 +525,16 @@ under "Implementation state"; this page types none of those counts. No symbol is
 > Generated evidence is authoritative over descriptive prose. Where a document
 > and a generated artifact disagree, the artifact is right.
 
-**Performance position (current, approximate).** Against the pinned upstream
-authority, the private Rust implementation is a few times slower on RSA, DH and
-modexp, near parity on AES-GCM and SHA-256, and still around 10× slower on P-256
-ECDSA. These are approximate current measurements, not a uniform multiplier and
-not a compatibility result; no symbol is `PARITY_VERIFIED`, and no performance
-figure promotes a symbol to any verified state.
+**Performance position (not measured at the current candidate).**
+[`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §6 records performance
+as `NOT_RUN` at the frozen candidate. Historical points at an earlier candidate
+([`docs/PERFORMANCE-FRONTIER.md`](docs/PERFORMANCE-FRONTIER.md) §1) measured
+P-256 ECDSA sign **34.71×** slower and RSA-2048 private **5.43×** slower; a
+later SHA-256 SHA-NI change measured **1.052×** (parity) at that point
+(`docs/PERFORMANCE-FRONTIER-TODO.md`, PFP-12). These are historical
+measurements, not a fresh benchmark at `b3dd4fa93`, not a uniform multiplier,
+and not a compatibility result; no symbol is `PARITY_VERIFIED`, and no
+performance figure promotes a symbol.
 
 Evidence and method:
 [`PARITY_MODEL.md`](https://github.com/infinityabundance/openssl-rs/blob/main/docs/PARITY_MODEL.md) ·
@@ -500,16 +578,24 @@ The local gate is exactly:
 cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test --lib -- --test-threads=4
 ```
 
-The last full library run on record is **2,610 passed, 0 failed, 56 ignored**
-(`cargo test --lib -- --test-threads=4`; `atlas-refresh/test-baseline.json`). It
-was measured on 2026-11-28 against the 0.0.51 working tree (HEAD `9bc9c387` plus
-the four uncommitted `bn` tests and the version bump); the corresponding
-clean-HEAD figure is **2,606 passed / 0 failed / 56 ignored**. The older
-2,231/52 record at `cc7762e5d` and the campaign's earlier 1,962/42 floor are
-superseded; the rule is no unexplained removals and no newly ignored tests, not a
-frozen literal. 0.0.51 is a packaging/documentation release, **not a verification
-event**. The `cargo test` line above is the library gate only: it is not the
-differential courts, which run in the court against the pinned authority.
+The highest recorded full-library run is **2,833 passed / 0 failed / 56
+ignored**, in the CT-T8 receipt (`29c2b1fa3` / `4f80950f6`) and the split
+milestone (`c9eac5264`, [SPLIT-MILESTONE.md](forensics/rt-split/SPLIT-MILESTONE.md)).
+The 0.0.65 release-candidate gate records **2,831 passed / 0 failed / 56
+ignored** at `d4adaa4e9` / `3ac87e83e`
+([`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md) §Gate).
+The ledger's `current_test_floor` remains **2,823** (`docs/TODO-LEDGER.json`),
+measured in the typed-restoration work at `9f661089d` with the recorded batches
+B/C commit-pending ([`forensics/rt-split/TYPED-RESTORATION.md`](forensics/rt-split/TYPED-RESTORATION.md));
+it was not updated after those runs. None of these figures was re-observed at
+`b3dd4fa93` for this audit. The generated **2,610** row is an older `4d93c937`
+measurement (`atlas-refresh/test-baseline.json`, whose own record says it is
+**not** a clean-commit measurement); the 2,231/52 record at `cc7762e5d` and the
+campaign's earlier 1,962/42 floor are superseded. The rule is no unexplained
+removals and no newly ignored tests, not a frozen literal. 0.0.51 is a
+packaging/documentation release, **not a verification event**. The `cargo test`
+line above is the library gate only: it is not the differential courts, which
+run in the court against the pinned authority.
 
 ## Architecture
 
@@ -521,13 +607,18 @@ Zero runtime and zero build dependencies. The only dependency in the manifest is
 one `cfg(loom)` dev-dependency, `loom 0.7`, enabled only when a test build sets
 `--cfg loom`; ordinary builds and ordinary test runs never link it.
 
-The export sets are unchanged across the candidates this page names. Counting
-rule: `nm -D --defined-only <file> | wc -l`, which **includes** the
-linker-emitted version-node definition symbols and gives **5,906** for
-`libcrypto.so.3` and **608** for `libssl.so.3`. The owned-export rule, which
-strips those definitions, gives **5,896** and **603**. Both rule totals are
-identical at v1p, the 0.0.43 rebuild and the 0.0.51 rebuild, with 0 added and 0
-removed (`atlas-refresh/build-0.0.51.json`).
+The export totals quoted here are historical at v1p, the 0.0.43 rebuild and
+the 0.0.51 rebuild, with 0 added and 0 removed between those identities
+(`atlas-refresh/build-0.0.51.json`). Counting rule: `nm -D --defined-only
+<file> | wc -l`, which **includes** the linker-emitted version-node definition
+symbols, gives **5,906** for `libcrypto.so.3` and **608** for `libssl.so.3`.
+The owned-export rule, which strips those definitions, gives **5,896** and
+**603**. They are **not re-measured at 0.0.65**. The 0.0.65 candidate records a
+deliberate divergence of seven declared internal symbols
+([`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md)
+§Non-claims), and `internal_export_check` counters of 6,538 exported
+definitions / 246 non-authority / 7 declared internal; those counters use a
+different rule and do not replace the historical `nm` totals.
 
 The single implementation still emits the multiple runtime artifacts the
 distribution contract requires, with their own symbol namespaces, SONAMEs and
@@ -564,9 +655,9 @@ are under [`docs/`](https://github.com/infinityabundance/openssl-rs/tree/main/do
 - **Memory safety is measured, not established.** The memory-safety benefit of
   Rust is not asserted here: the crate still carries a large `unsafe` surface,
   measured per module by `forensics/tools/unsafe_footprint.py` and rendered in
-  `forensics/STATUS.md`: **62,824 unsafe sites, 11,013 `extern "C" fn`, 878
-  files, 894,609 lines, 89.5% of the unsafe sites in the parser/algorithm core
-  rather than a boundary shim**. `docs/UNSAFE.md` cites the generated table and
+  `forensics/STATUS.md` (generated): **63,339 unsafe sites, 11,148
+  `extern "C" fn`, 76 modules, over 900 files, 947,054 lines, 89.4% of the
+  unsafe sites in the parser/algorithm core rather than a boundary shim**. `docs/UNSAFE.md` cites the generated table and
   the `UNSAFE-FOOTPRINT` growth ceiling; the count is a footprint, not a proof
   that the unsafe code is correct.
 - **No universal claims from finite evidence.** Every claim names its authority,

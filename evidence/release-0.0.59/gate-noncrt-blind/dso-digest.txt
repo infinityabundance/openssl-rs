@@ -1,0 +1,9 @@
+source HEAD 91e84972267ec812864f6b18cc3f23b74a47a402 (staging)
+build: forensics/tools/build_phase2.sh in openssl-rs-court-58-tools (4g)
+libcrypto_sha256 9434e81f1579d96475c3fc9ddfd6d50a4380aafc8e52f76ae45c08c620c9c190  artifacts/phase2/install/lib/libcrypto.so.3
+libssl_sha256 df103ab3f1b5513b332972a9161ac59fd8d40c835479ebad2662e278be95c8a8  artifacts/phase2/install/lib/libssl.so.3
+canary_sha256 290f39c273fb55c3b012d8e455a00e666e48435f8f640068be01323356ee13ef  court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3
+
+Note: the rebuild reproduces libcrypto 9434e81f, the digest recorded in
+docs/TODO-LEDGER.json for the HEAD blinding-path fix. It differs from the
+gate-blinding candidate a83bc089, so no a83bc089 witness binds to it.

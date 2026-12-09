@@ -398,7 +398,7 @@ def step_instruments(step: Step, manifest: dict) -> None:
     for index, entry in enumerate(instruments):
         ident = entry.get("id", f"instruments[{index}]") if isinstance(entry, dict) else f"[{index}]"
         try:
-            iq.validate_instrument(index, entry, ROOT)
+            absent_note = iq.validate_instrument(index, entry, ROOT)
         except iq.Refusal as exc:
             first = str(entry.get("version_validation", {}).get("command", "")).split()
             tool_name = first[0] if first else "?"
@@ -412,6 +412,13 @@ def step_instruments(step: Step, manifest: dict) -> None:
         except Exception as exc:  # noqa: BLE001 - refusal, not a pass
             results.append((ident, "FAIL", f"{type(exc).__name__}: {exc}"))
             failures.append(f"{ident}: {type(exc).__name__}: {exc}")
+            continue
+
+        # A tool that is not installed is NOT_RUN: the instrument's version
+        # identity is unverified, which is neither a pass nor a failure.
+        if absent_note is not None:
+            results.append((ident, "NOT_RUN", f"external tool absent: {absent_note}"))
+            missing.append(ident)
             continue
 
         control = entry.get("sensitivity_control", {})

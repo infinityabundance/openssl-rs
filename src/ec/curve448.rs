@@ -46,12 +46,12 @@ use core::ffi::{c_char, c_int, c_void};
 use core::hint::black_box;
 use core::ptr;
 
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::ec::curve448_tables::{CURVE448_PRECOMPUTED_BASE, CURVE448_WNAF_BASE};
 use crate::evp::digest::{
     EVP_DigestFinalXOF, EVP_DigestInit_ex, EVP_DigestUpdate, EVP_MD_CTX_free, EVP_MD_CTX_new,
     EVP_MD_fetch, EVP_MD_free, EvpMdCtx,
 };
-use crate::runtime::mem::OPENSSL_cleanse;
 
 const NLIMBS: usize = 8;
 const SER_BYTES: usize = 56;

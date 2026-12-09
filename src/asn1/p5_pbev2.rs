@@ -51,6 +51,7 @@ use crate::asn1::string::{
 use crate::asn1::x_algor::{
     ossl_X509_ALGOR_from_nid, X509Algor, X509_ALGOR_free, X509_ALGOR_it, X509_ALGOR_new,
 };
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::evp::cipher::{
     EVP_CIPHER_get_iv_length, EVP_CIPHER_get_key_length, EVP_CIPHER_get_type, EvpCipher,
 };
@@ -60,7 +61,6 @@ use crate::evp::cipher_ctx::{
 };
 use crate::rand::rand_lib::RAND_bytes_ex;
 use crate::runtime::err::{err_sites, raise_site, ERR_pop_to_mark, ERR_set_mark};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{
     NID_hmacWithSHA1, NID_hmacWithSHA256, NID_id_pbkdf2, NID_pbes2, NID_rc2_cbc, NID_undef,

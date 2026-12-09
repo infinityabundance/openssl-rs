@@ -1078,7 +1078,6 @@ pub unsafe extern "C" fn i2d_RSA_PUBKEY_fp(fp: *mut FILE, rsa: *const Rsa) -> c_
 /// # Safety
 ///
 /// `bp` must be a live BIO; `rsa` NULL or a writable slot.
-#[no_mangle]
 pub unsafe extern "C" fn d2i_RSAPrivateKey_bio(bp: *mut Bio, rsa: *mut *mut Rsa) -> *mut Rsa {
     // SAFETY: the caller's contract, forwarded.
     unsafe { ASN1_item_d2i_bio(RSAPrivateKey_it(), bp, rsa.cast::<c_void>()).cast::<Rsa>() }
@@ -2163,8 +2162,8 @@ mod typed_door_tests {
     use super::*;
     use crate::asn1::layout::V_ASN1_UNDEF;
     use crate::asn1::owned::OwnedBlock;
+    use crate::crypto_abi::CRYPTO_free;
     use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_free, BIO_new};
-    use crate::runtime::mem::CRYPTO_free;
     use crate::runtime::mem_coords::SeamFile;
     use crate::runtime::obj::{NID_rsaEncryption, OBJ_nid2obj};
     use crate::x509::x_pubkey::{

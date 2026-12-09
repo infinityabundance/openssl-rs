@@ -60,6 +60,7 @@ use core::ffi::{c_char, c_int, c_long, c_ulong, c_void, CStr};
 use core::mem::{size_of, MaybeUninit};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strndup};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::sys;
@@ -71,7 +72,6 @@ use crate::runtime::err::err_reasons::{
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{raise_site, ERR_clear_error, ERR_pop_to_mark, ERR_set_mark};
 use crate::runtime::getenv::ossl_safe_getenv;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strndup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::stack::{
     OPENSSL_sk_find, OPENSSL_sk_is_sorted, OPENSSL_sk_new, OPENSSL_sk_new_null, OPENSSL_sk_num,
@@ -572,7 +572,7 @@ unsafe extern "C" fn get_cert_by_subject_ex(
     xl: *mut X509Lookup,
     type_: X509_LOOKUP_TYPE,
     name: *const X509Name,
-    ret: *mut X509Object,
+    ret: *mut c_void,
     libctx: *mut c_void,
     propq: *const c_char,
 ) -> c_int {
@@ -793,7 +793,9 @@ unsafe extern "C" fn get_cert_by_subject_ex(
 
             if !tmp.is_null() {
                 ok = 1;
-                // SAFETY: `ret` is the caller's writable slot; `tmp` is a live object.
+                let ret = ret.cast::<X509Object>();
+                // SAFETY: `ret` is the caller's writable slot (an erased `X509_OBJECT *`);
+                // `tmp` is a live object.
                 unsafe {
                     (*ret).type_ = (*tmp).type_;
                     (*ret).data = (*tmp).data;
@@ -834,7 +836,7 @@ unsafe extern "C" fn get_cert_by_subject(
     xl: *mut X509Lookup,
     type_: X509_LOOKUP_TYPE,
     name: *const X509Name,
-    ret: *mut X509Object,
+    ret: *mut c_void,
 ) -> c_int {
     // SAFETY: the contract is `get_cert_by_subject_ex`'s with NULL libctx/propq.
     unsafe { get_cert_by_subject_ex(xl, type_, name, ret, ptr::null_mut(), ptr::null()) }

@@ -1,0 +1,44 @@
+=== identity ===
+curl 8.22.0 (x86_64-pc-linux-gnu) libcurl/8.22.0 OpenSSL/3.6.4 zlib/1.2.13
+Release-Date: 2026-09-02
+Protocols: file ftp ftps http https ipfs ipns ws wss
+Features: alt-svc HSTS HTTPS-proxy IPv6 Largefile libz SSL threadsafe UnixSockets
+	libssl.so.3 => /work/court/curl-hybrid/install/lib/libssl.so.3 (0x00007fc557800000)
+	libcrypto.so.3 => /work/court/curl-hybrid/install/lib/libcrypto.so.3 (0x00007fc556e00000)
+OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)
+built on: Tue Dec  1 17:47:39 2026 UTC
+e999531cdf47ccc3ff0b690626dada1ce7db55aebea304f4e70fa3cdb4c47cb1  /work/court/hybrid-interop/peer-bundle/bin/openssl
+e5f2c573776d3edb5a5315a8aba58b5f6a940da7e7d21089848d5f0627ddecab  /work/court/hybrid-interop/peer-bundle/lib/libssl.so.4
+0948ce82b3096e9eaa070d02db18a306844c520e96f90d6d269bc9cf1d5c12df  /work/court/hybrid-interop/peer-bundle/lib/libcrypto.so.4
+=== group X25519MLKEM768 (port 9451) ===
+curl_exit=0 http_code=200 size_download=4874 body_bytes=4874 ssl_verify=0
+curl_reports_group='X25519MLKEM768'
+peer_witness='NamedGroup: X25519MLKEM768 (4588)'
+body_start_marker=1 body_end_marker=1
+RESULT X25519MLKEM768 PASS
+=== group SecP256r1MLKEM768 (port 9452) ===
+curl_exit=0 http_code=200 size_download=4886 body_bytes=4886 ssl_verify=0
+curl_reports_group='SecP256r1MLKEM768'
+peer_witness='NamedGroup: SecP256r1MLKEM768 (4587)'
+body_start_marker=1 body_end_marker=1
+RESULT SecP256r1MLKEM768 PASS
+=== group SecP384r1MLKEM1024 (port 9453) ===
+curl_exit=0 http_code=200 size_download=4890 body_bytes=4890 ssl_verify=0
+curl_reports_group='SecP384r1MLKEM1024'
+peer_witness='NamedGroup: SecP384r1MLKEM1024 (4589)'
+body_start_marker=1 body_end_marker=1
+RESULT SecP384r1MLKEM1024 PASS
+=== negative control: peer=curveSM2MLKEM768 only, curl --curves X25519MLKEM768 ===
+neg_curl_exit=35 neg_body_bytes=0
+neg_curl_sent='NamedGroup: X25519MLKEM768 (4588)'
+neg_peer_error='error:0A000065:SSL routines:final_key_share:no suitable key share:ssl/statem/extensions.c:1814'
+neg_curl_error='* TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure'
+*   Trying 127.0.0.1:9454...
+* ALPN: curl offers http/1.1
+* SSL Trust Anchors:
+*   CAfile: ca.crt
+*   CApath: /etc/ssl/certs
+* TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure
+RESULT negative PASS
+SUMMARY failures=0
+hybrid_probe.sh: OK

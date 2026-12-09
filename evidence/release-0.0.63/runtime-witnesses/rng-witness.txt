@@ -1,0 +1,55 @@
+handle libcrypto = 0x563f3dcb72e0
+handle libssl   = 0x563f3dcb8cd0
+-- objects the loader actually mapped --
+LOADED: linux-vdso.so.1
+LOADED: /lib/x86_64-linux-gnu/libc.so.6
+LOADED: /lib64/ld-linux-x86-64.so.2
+LOADED: /work/artifacts/phase2/install/lib/libcrypto.so.3
+LOADED: /lib/x86_64-linux-gnu/libgcc_s.so.1
+LOADED: /work/artifacts/phase2/install/lib/libssl.so.3
+dlsym(libcrypto,"RAND_get0_primary") = 0x7f39b89c1ce0
+dlsym(libssl,   "RAND_get0_primary") = 0x7f39b89c1ce0
+dlsym(libcrypto,"RAND_get0_public")  = 0x7f39b89c1d40
+dlsym(libssl,   "RAND_get0_public")  = 0x7f39b89c1d40
+dlsym(libcrypto,"RAND_get0_private") = 0x7f39b89c1d10
+dlsym(libssl,   "RAND_get0_private") = 0x7f39b89c1d10
+SSL_new is in /work/artifacts/phase2/install/lib/libssl.so.3 at base 0x7f39b7c00000
+libssl base = 0x7f39b7c00000
+LOCAL RAND_get0_primary = 0x7f39b7f7acd0 (st_value 0x37acd0)
+LOCAL RAND_get0_private = 0x7f39b7f7ad00 (st_value 0x37ad00)
+LOCAL RAND_get0_public  = 0x7f39b7f7ad30 (st_value 0x37ad30)
+LOCAL RAND_status       = 0x7f39b7f7c120 (st_value 0x37c120)
+dlsym(libssl,"RAND_get0_primary") DIFFER LOCAL derived (0x7f39b89c1ce0 vs 0x7f39b7f7acd0)
+-- concrete default context --
+OSSL_LIB_CTX_get0_global_default via libcrypto = 0x7f39b8f1cbb8
+OSSL_LIB_CTX_get0_global_default via libssl LOCAL = 0x7f39b8f1cbb8
+  default ctx EQUAL
+-- (a) object identity, ctx=NULL --
+primary  via libcrypto = 0x563f3dccff70
+primary  via libssl LOCAL = 0x563f3dccff70
+  primary  EQUAL
+public   via libcrypto = 0x563f3dcfdd00
+public   via libssl LOCAL = 0x563f3dcfdd00
+  public   EQUAL
+private  via libcrypto = 0x563f3dcff4f0
+private  via libssl LOCAL = 0x563f3dcff4f0
+  private  EQUAL
+primary  second libcrypto = 0x563f3dccff70 (same first)
+primary  second libssl    = 0x563f3dccff70 (same first)
+public   second libcrypto = 0x563f3dcfdd00 (same first)
+public   second libssl    = 0x563f3dcfdd00 (same first)
+private  second libcrypto = 0x563f3dcff4f0 (same first)
+private  second libssl    = 0x563f3dcff4f0 (same first)
+-- (b) state operation visibility --
+RAND_status via libcrypto  (before) = 1
+RAND_status via libssl LOCAL(before) = 1
+RAND_add via libcrypto = 1
+RAND_seed via libcrypto = 1
+RAND_status via libcrypto  (after)  = 1
+RAND_status via libssl LOCAL(after)  = 1
+  status AGREE
+RAND_bytes via libcrypto = 1
+RAND_bytes via libssl LOCAL = 1
+-- verdict inputs --
+default_ctx_equal=1 primary_equal=1 public_equal=1 private_equal=1 status_agree=1
+VERDICT: shared -- the DRBG contexts are one object through both copies

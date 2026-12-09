@@ -1,0 +1,420 @@
+{
+  "candidate_dso": "cdf26521a07ad1646d0e1dc97ac1448677c22a8241fe34606ebc2cf58f7834e5",
+  "previous_candidate_dso": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+  "previous_table": "evidence/release-0.0.60/witnesses-ad5ebc48da3a82cf.json",
+  "observed_table": "evidence/release-0.0.60/gate-noncrt-blind/witnesses-cdf26521.json",
+  "profile": "rsa_noncrt",
+  "category": "authorised-boundary",
+  "pattern": "\\bBN_bn2binpad\\b",
+  "previous_count": 9,
+  "observed_count": 3,
+  "superseded_count": 6,
+  "reason": "The producer-side width fix (rsa_ossl_private_encrypt -> bn_mod_exp_mont_fixed_top_secret) stores the non-CRT result at the public modulus limb width, so BN_bn2binpad's length/bounds branches read public geometry and become defined; the six length-dependent contexts have no observed context on cdf26521.",
+  "correspondence_note": "Cross-build instruction offsets are not comparable (different DSO digest/layout), so the six superseded records are identified by class and count, not by a fabricated 1:1 old-offset mapping. All nine previous offsets are retained in previous_records.",
+  "rebound_offsets_current": [
+    "0x16ff59",
+    "0x16ff86",
+    "0x16ffa4"
+  ],
+  "previous_offsets": [
+    "0x20b2a3",
+    "0x20b2b0",
+    "0x20b2b9",
+    "0x20b2bf",
+    "0x20b2cb",
+    "0x20b2e6",
+    "0x20b304",
+    "0x20b37c",
+    "0x20b3ba"
+  ],
+  "superseded": [
+    {
+      "count": 6,
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "disposition": "superseded",
+      "reason": "length/bounds branch became defined after the producer stored the result at the public modulus width"
+    }
+  ],
+  "previous_records": [
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b2a3",
+        "0x20b2a3"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b2b0",
+        "0x20b2b0"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b2b9",
+        "0x20b2b9"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b2bf",
+        "0x20b2bf"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b2cb",
+        "0x20b2cb"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b2e6",
+        "0x20b2e6"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b304",
+        "0x20b304"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b37c",
+        "0x20b37c"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    },
+    {
+      "dso_sha256": "4ce7a722cde86414da2961be2ff02161adcff17f7176e85166cd6d3478c8f44a",
+      "profile": "rsa_noncrt",
+      "pattern": "\\bBN_bn2binpad\\b",
+      "category": "authorised-boundary",
+      "attribution": "public-signature export: fixed-width result encoding",
+      "inline_top": false,
+      "section": ".text",
+      "instruction_range": [
+        "0x20b3ba",
+        "0x20b3ba"
+      ],
+      "caller_frames": [
+        {
+          "pattern": "\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b",
+          "image": "dso",
+          "range": [
+            "0x1e2637",
+            "0x1e2637"
+          ],
+          "section": ".text"
+        },
+        {
+          "pattern": "\\brun_noncrt\\b",
+          "image": "exe",
+          "range": [
+            "0x31ba",
+            "0x31ba"
+          ],
+          "section": "exe"
+        },
+        {
+          "pattern": "\\bmain\\b",
+          "image": "exe",
+          "range": [
+            "0x3d50",
+            "0x3d50"
+          ],
+          "section": "exe"
+        }
+      ]
+    }
+  ]
+}

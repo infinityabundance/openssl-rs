@@ -54,6 +54,8 @@ from atlas_common import (  # noqa: E402
     REPO_ROOT,
 )
 
+from internal_exports import INTERNAL_EXPORTS, INTERNAL_EXPORT_NODE  # noqa: E402
+
 PHASE2 = REPO_ROOT / "artifacts" / "phase2"
 COURT_DIR = PHASE2 / "courts"
 LIBS = {"libcrypto": "libcrypto.so.3", "libssl": "libssl.so.3"}
@@ -114,6 +116,13 @@ def court_abi_symbol(auth, atlas: dict) -> dict:
     linker binding a function are not interchangeable. The shell generates every
     scaffold as `extern "C" fn`, so this court is specifically what proves that
     choice did not silently change any symbol's ELF type.
+
+    Project-internal cross-DSO symbols (`internal_exports.INTERNAL_EXPORTS`) are
+    a separate, declared surface: they are required to be present as
+    `FUNC/GLOBAL` *in their own declared node* (`INTERNAL_EXPORT_NODE`), so
+    `OPENSSL_3.0.0` remains exactly the authority's symbol set. Any exported
+    symbol that is neither the authority's nor declared there is still an
+    `extra` and still fails.
     """
     result = {"court": "ABI-SYMBOL", "libraries": {}}
     for lib, soname in sorted(LIBS.items()):
@@ -128,9 +137,33 @@ def court_abi_symbol(auth, atlas: dict) -> dict:
             for r in doc["body"]["records"] if (r.get("dso") or {}).get("present")
         }
         actual = candidate_export(PHASE2 / soname)
+        internal_declared = sorted(INTERNAL_EXPORTS.get(lib, ()))
+        internal_missing = sorted(s for s in internal_declared if s not in actual)
+        internal_wrong = sorted(
+            s for s in internal_declared if s in actual
+            and (actual[s]["type"] != "FUNC" or actual[s]["bind"] != "GLOBAL")
+        )
+        # The internal symbols must live in their own node, never in an
+        # authority node. This is what keeps `OPENSSL_3.0.0` exactly the
+        # authority's surface even though the names are declared extras.
+        internal_wrong_node = sorted(
+            s for s in internal_declared if s in actual
+            and actual[s]["version"] != INTERNAL_EXPORT_NODE
+        )
         common = set(expected) & set(actual)
         missing = sorted(set(expected) - set(actual))
-        extra = sorted(set(actual) - set(expected))
+        extra = sorted(s for s in (set(actual) - set(expected))
+                       if s not in internal_declared)
+
+        # Explicit node-bound parity: the set of symbols carrying
+        # OPENSSL_3.0.0 in the candidate must equal the authority's set. The
+        # per-symbol version check below would catch a moved authority symbol,
+        # but this states the requirement directly.
+        expected_300 = sorted(s for s, v in expected.items()
+                              if v["version"] == "OPENSSL_3.0.0")
+        actual_300 = sorted(s for s, v in actual.items()
+                            if v["version"] == "OPENSSL_3.0.0")
+        openssl_3_0_0_parity = expected_300 == actual_300
 
         def mismatch(field: str) -> list[dict]:
             return [
@@ -148,12 +181,23 @@ def court_abi_symbol(auth, atlas: dict) -> dict:
             "authority_exported": len(expected),
             "candidate_exported": len(actual),
             "missing": missing, "extra": extra,
+            "internal_declared": internal_declared,
+            "internal_node": INTERNAL_EXPORT_NODE,
+            "internal_missing": internal_missing,
+            "internal_wrong_type": internal_wrong,
+            "internal_wrong_node": internal_wrong_node,
+            "openssl_3_0_0_parity": openssl_3_0_0_parity,
+            "openssl_3_0_0_expected": len(expected_300),
+            "openssl_3_0_0_candidate": len(actual_300),
             "version_mismatch": version_mismatch,
             "type_mismatch": type_mismatch,
             "bind_mismatch": bind_mismatch,
             "visibility_mismatch": visibility_mismatch,
             "fields_compared": ["name", "version", "type", "bind", "visibility"],
-            "verdict": "pass" if not (missing or extra or version_mismatch
+            "verdict": "pass" if not (missing or extra or internal_missing
+                                      or internal_wrong or internal_wrong_node
+                                      or not openssl_3_0_0_parity
+                                      or version_mismatch
                                       or type_mismatch or bind_mismatch
                                       or visibility_mismatch) else "fail",
         }
@@ -249,16 +293,47 @@ def court_abi_version(auth, atlas: dict) -> dict:
         doc = json.loads((authority_atlas_dir(auth.id) / f"symbols-{lib}.json").read_text())
         auth_defs = read_version_definition_names(auth.dso(lib))
         cand_defs = read_version_definition_names(PHASE2 / soname)
+        internal = sorted(INTERNAL_EXPORTS.get(lib, ()))
+        allowed_extra = {INTERNAL_EXPORT_NODE} if internal else set()
+        auth_set, cand_set = set(auth_defs), set(cand_defs)
+        unexpected_nodes = sorted(cand_set - auth_set - allowed_extra)
+        missing_nodes = sorted(auth_set - cand_set)
+        internal_node_present = INTERNAL_EXPORT_NODE in cand_set
+        internal_node_ok = internal_node_present == bool(internal)
+
+        # A version *node* set alone would miss an authority symbol that moved
+        # into the newly permitted node. So every authority symbol that is
+        # still exported must carry exactly the authority's version node.
+        expected_version = {
+            r["symbol"]: (r["dso"] or {}).get("version")
+            for r in doc["body"]["records"] if (r.get("dso") or {}).get("present")
+        }
+        cand_version = {
+            s.name: s.version for s in read_dynsyms(PHASE2 / soname)
+            if s.defined and s.bind in ("GLOBAL", "WEAK") and s.ndx != "ABS"
+        }
+        authority_version_mismatch = sorted(
+            s for s, v in expected_version.items()
+            if s in cand_version and cand_version[s] != v
+        )
+
         per_node: dict[str, int] = {}
         for s in read_dynsyms(PHASE2 / soname):
             if s.defined and s.bind in ("GLOBAL", "WEAK") and s.ndx != "ABS":
                 per_node[s.version or "(unversioned)"] = per_node.get(s.version or "(unversioned)", 0) + 1
+        nodes_ok = not unexpected_nodes and not missing_nodes and internal_node_ok
         result["libraries"][lib] = {
             "authority_nodes": auth_defs,
             "candidate_nodes": cand_defs,
-            "nodes_match": auth_defs == cand_defs,
+            "declared_internal_node": INTERNAL_EXPORT_NODE,
+            "internal_node_expected": bool(internal),
+            "internal_node_present": internal_node_present,
+            "unexpected_nodes": unexpected_nodes,
+            "missing_nodes": missing_nodes,
+            "authority_version_mismatch": authority_version_mismatch,
+            "nodes_match": nodes_ok,
             "candidate_symbols_by_node": dict(sorted(per_node.items())),
-            "verdict": "pass" if auth_defs == cand_defs else "fail",
+            "verdict": "pass" if (nodes_ok and not authority_version_mismatch) else "fail",
         }
     result["verdict"] = "pass" if all(
         v["verdict"] == "pass" for v in result["libraries"].values()) else "fail"
@@ -381,6 +456,7 @@ def court_abi_load(auth) -> dict:
             '    {"' + s + '", "' + v + '"},' for s, v in pairs
         )
         src = (
+            '#define _GNU_SOURCE\n'
             '#include <dlfcn.h>\n#include <stdio.h>\n\n'
             'static const struct { const char *name; const char *ver; } syms[] = {\n'
             + rows + '\n};\n\n'

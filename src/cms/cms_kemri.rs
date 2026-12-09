@@ -14,6 +14,7 @@ use crate::asn1::string::{
     ASN1_STRING_length, ASN1_STRING_set0,
 };
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_copy, X509_ALGOR_get0};
+use crate::crypto_abi::OPENSSL_cleanse;
 use crate::evp::cipher_ctx::{EVP_CIPHER_CTX_reset, EVP_CipherInit_ex, EVP_CipherUpdate};
 use crate::evp::kdf::{
     EVP_KDF_CTX_free, EVP_KDF_CTX_new, EVP_KDF_derive, EVP_KDF_fetch, EVP_KDF_free, EvpKdf,
@@ -25,7 +26,6 @@ use crate::evp::kem::{
 };
 use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey, OSSL_KDF_PARAM_INFO};
 use crate::params::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string, OsslParam};
-use crate::runtime::mem::OPENSSL_cleanse;
 use crate::runtime::obj::Asn1Object;
 use crate::runtime::obj::{NID_id_smime_ori_kem, OBJ_obj2txt};
 use crate::runtime::owned_buf::OwnedBuf;

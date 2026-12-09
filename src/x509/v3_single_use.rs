@@ -20,8 +20,8 @@ use core::ffi::{c_char, c_int, c_void};
 
 use crate::asn1::items::ASN1_NULL_it;
 use crate::asn1::typ::ASN1_NULL_new;
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::runtime::bio::Bio;
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::obj::NID_single_use;
 use crate::x509::v3_lib::X509V3ExtMethod;
 

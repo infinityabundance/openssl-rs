@@ -155,7 +155,7 @@ pub unsafe extern "C" fn DH_generate_parameters_ex(
     cb: *mut BnGencb,
 ) -> c_int {
     // SAFETY: `ret` is live per the contract.
-    let meth = unsafe { (*ret).meth };
+    let meth = unsafe { (*ret).meth() };
     // SAFETY: `meth` is the object's own table; the header marks `generate_params` nullable, and
     // `dh_ossl` leaves it NULL by design — that NULL is what selects the builtin generator.
     if let Some(generate_params) = unsafe { (*meth).generate_params } {

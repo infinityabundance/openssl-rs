@@ -1,0 +1,31 @@
+--- crt
+      8 BN_sub
+      6 openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored
+      6 BN_MONT_CTX_set
+      4 openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+      3 openssl_rs::rsa::ossl::rsa_ossl_mod_exp
+      3 BN_bn2binpad
+      2 BN_to_montgomery
+      2 BN_from_montgomery
+--- crt_exp
+      8 BN_sub
+      3 BN_bn2binpad
+--- crt_dec
+      8 BN_sub
+      6 openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored
+      6 BN_MONT_CTX_set
+      4 openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+      3 openssl_rs::rsa::ossl::rsa_ossl_mod_exp
+      2 BN_to_montgomery
+      2 BN_from_montgomery
+--- crt_primes
+      8 BN_sub
+      6 openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored
+      6 BN_MONT_CTX_set
+      4 openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared
+      3 openssl_rs::rsa::ossl::rsa_ossl_mod_exp
+      3 BN_bn2binpad
+      2 BN_to_montgomery
+      2 BN_from_montgomery
+--- crt_ctl
+--- crt_dec_ctl

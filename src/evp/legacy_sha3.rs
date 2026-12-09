@@ -49,7 +49,6 @@
 //! SPDX-License-Identifier: Apache-2.0
 
 use core::ffi::{c_int, c_uchar, c_ulong, c_void};
-use core::sync::atomic::AtomicI32;
 
 use crate::digest::sha3::{ossl_sha3_final, ossl_sha3_init, ossl_sha3_update, KeccakCtx};
 use crate::evp::digest::{
@@ -104,10 +103,6 @@ const EVP_MD_CTRL_XOF_LEN: c_int = 0x3;
 const EVP_MD_FLAG_XOF: c_ulong = 0x0002;
 /// `EVP_MD_FLAG_DIGALGID_ABSENT` — `include/openssl/evp.h:191`.
 const EVP_MD_FLAG_DIGALGID_ABSENT: c_ulong = 0x0008;
-
-/// `EVP_ORIG_GLOBAL` — `include/crypto/evp.h:255`. A global method is not reference counted and not
-/// freed, which is why the mutating arms of `EVP_MD_up_ref`/`EVP_MD_free` both refuse it.
-const EVP_ORIG_GLOBAL: c_int = 1;
 
 /// `EVP_MD_CTX_get0_md_data(ctx)` — `crypto/evp/evp_lib.c:1087`, which the authority's legacy macros
 /// call. A bare `return ctx->md_data;`, factored out because every callback below opens with it.
@@ -194,44 +189,9 @@ const fn legacy_md(
     final_: Option<MdLegacyFinalFn>,
     md_ctrl: Option<MdLegacyCtrlFn>,
 ) -> StaticMd {
-    let md = EvpMd {
-        type_,
-        pkey_type,
-        md_size,
-        flags,
-        origin: EVP_ORIG_GLOBAL,
-        init,
-        update,
-        final_,
-        // The authority's table writes `NULL, NULL` for `copy` and `cleanup`.
-        copy: None,
-        cleanup: None,
-        block_size,
-        // **Zero, and that is the authority's value rather than an omission**; the fetch-replacement
-        // arm replaces this method before any callback would read `md_data`.
-        ctx_size: 0,
-        md_ctrl,
-        name_id: 0,
-        type_name: core::ptr::null_mut(),
-        description: core::ptr::null(),
-        prov: core::ptr::null_mut(),
-        refcnt: AtomicI32::new(0),
-        newctx: None,
-        dinit: None,
-        dupdate: None,
-        dfinal: None,
-        dsqueeze: None,
-        digest: None,
-        freectx: None,
-        copyctx: None,
-        dupctx: None,
-        get_params: None,
-        set_ctx_params: None,
-        get_ctx_params: None,
-        gettable_params: None,
-        settable_ctx_params: None,
-        gettable_ctx_params: None,
-    };
+    let md = EvpMd::legacy(
+        type_, pkey_type, md_size, flags, init, update, final_, block_size, 0, md_ctrl,
+    );
     // The owner-identity arm of `init_keccak` (`:152`) admits a context bound to one of these
     // tables **without** the extent check, and that is sound only while every table built here has
     // `ctx_size == 0`: `evp_md_init_legacy` then allocates no block (`digest.rs:2336`), so the
@@ -604,6 +564,10 @@ pub extern "C" fn EVP_shake128() -> *const EvpMd {
 pub extern "C" fn EVP_shake256() -> *const EvpMd {
     core::ptr::addr_of!(SHAKE256_MD.0)
 }
+
+/// `EVP_ORIG_GLOBAL` — `include/crypto/evp.h:255`; the tests read it back.
+#[cfg(test)]
+const EVP_ORIG_GLOBAL: c_int = 1;
 
 #[cfg(test)]
 mod tests {

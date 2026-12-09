@@ -34,6 +34,7 @@ use core::ptr::NonNull;
 use crate::asn1_dsa::{ossl_decode_der_dsa_sig, ossl_encode_der_dsa_sig};
 use crate::bn::bignum::{BN_clear_free, BN_new, BigNum};
 use crate::bn::ctx::BnCtx;
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::dsa::ossl::{ossl_dsa_do_sign_int, DSA_get_default_method};
 use crate::dsa::vrf::DSA_do_verify;
 use crate::packet::{
@@ -41,7 +42,6 @@ use crate::packet::{
     WPACKET_init_null, WPACKET_init_static_len, Wpacket,
 };
 use crate::runtime::buffer::{BUF_MEM_free, BUF_MEM_new, BufMem};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_zalloc};
 use crate::runtime::owned_buf::OwnedBuf;
 
 use super::{Dsa, DsaSig};

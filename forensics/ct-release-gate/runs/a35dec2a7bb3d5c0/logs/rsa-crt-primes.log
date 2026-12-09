@@ -1,0 +1,40 @@
+==12784== Memcheck, a memory error detector
+==12784== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==12784== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==12784== Command: /work/court/tmp/ct-release-gate-q03sr2xg/bin/ct_rsa crt_primes /work/courts/phase18/timing/fixtures/rsa2048.der
+==12784== Parent PID: 12739
+==12784== 
+==12784== Conditional jump or move depends on uninitialised value(s)
+==12784==    at 0x4D28EFF: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x4D2BE1F: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==12784==    by 0x10BC17: main (ct_rsa.c:633)
+==12784== 
+==12784== Conditional jump or move depends on uninitialised value(s)
+==12784==    at 0x4AECE19: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x4D2BE97: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==12784==    by 0x10BC17: main (ct_rsa.c:633)
+==12784== 
+==12784== Conditional jump or move depends on uninitialised value(s)
+==12784==    at 0x4AECE46: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x4D2BE97: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==12784==    by 0x10BC17: main (ct_rsa.c:633)
+==12784== 
+==12784== Conditional jump or move depends on uninitialised value(s)
+==12784==    at 0x4AECE64: BN_bn2binpad (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x4D2BE97: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/artifacts/phase2/libcrypto.so.3)
+==12784==    by 0x10AE31: run_crt (ct_rsa.c:379)
+==12784==    by 0x10BC17: main (ct_rsa.c:633)
+==12784== 
+==12784== 
+==12784== HEAP SUMMARY:
+==12784==     in use at exit: 4,861 bytes in 71 blocks
+==12784==   total heap usage: 225 allocs, 154 frees, 42,226 bytes allocated
+==12784== 
+==12784== For a detailed leak analysis, rerun with: --leak-check=full
+==12784== 
+==12784== Use --track-origins=yes to see where uninitialised values come from
+==12784== For lists of detected and suppressed errors, rerun with: -s
+==12784== ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)

@@ -179,6 +179,38 @@ def run_cmd(cmd: list[str], *, env: dict | None = None, timeout: float = 300.0,
     return proc.returncode, proc.stdout, proc.stderr
 
 
+_MISSING_COMMAND = (
+    re.compile(r"([^\s:]+): command not found"),
+    re.compile(r"([^\s:]+): No such file or directory"),
+    re.compile(r"executable not found: (\S+)"),
+)
+
+
+def missing_command(command: str, text: str) -> str | None:
+    """Name the executable a probe could not find, if it could not find one."""
+    for pattern in _MISSING_COMMAND:
+        found = pattern.search(text)
+        if found:
+            return found.group(1)
+    first = command.strip().split()
+    return first[0] if first else None
+
+
+def tool_absent(rc: int, text: str) -> bool:
+    """True when a probe's exit 127 came from a missing executable.
+
+    A shell returns 127 and names the command when the executable is not
+    installed.  That is an environment gap and must be recorded NOT_RUN; it is
+    neither a pass nor a qualification failure.  A tool that is present but
+    exits nonzero is handled by the caller as a failure.
+    """
+    if rc != 127:
+        return False
+    return ("command not found" in text
+            or "No such file or directory" in text
+            or "executable not found" in text)
+
+
 def case(name: str, result: tuple[int, str, str], expected: tuple[int, ...],
          refusal: str | None) -> Case:
     rc, out, err = result
@@ -917,22 +949,33 @@ def validate_instrument(index: int, entry: dict, root: Path) -> None:
 
     rc, out, err = run_cmd(["bash", "-c", version["command"]], timeout=60)
     text = out + err
-    if rc != 0 and version["observed"] not in text:
-        raise Refusal(
-            "IQ_VERSION_COMMAND",
-            f"{where} ({ident}): version command failed: rc={rc} {text.strip()[:200]}",
-        )
-    require(version["observed"] in text, "IQ_VERSION_MISMATCH",
-            f"{where} ({ident}): recorded version {version['observed']!r} not produced "
-            f"by {version['command']!r}; observed: {text.strip()[:200]!r}")
-    if rc != 0 and not accept_nonzero:
-        raise Refusal(
-            "IQ_VERSION_NONZERO",
-            f"{where} ({ident}): version command exited {rc} while printing the "
-            f"recorded string; this instrument does not declare "
-            f"accept_nonzero_exit, so a nonzero probe is refused "
-            f"({version['command']!r})",
-        )
+    not_run: str | None = None
+    if tool_absent(rc, text):
+        # The executable this probe names is not installed here.  Record the
+        # instrument NOT_RUN and keep validating the rest of the register:
+        # aborting on the first absent tool turns an environment gap into a
+        # qualification failure and hides every later control behind it.  This
+        # is NOT a pass: the version identity is simply unverified.
+        absent = missing_command(version["command"], text)
+        not_run = (f"version probe cannot run: {absent!r} absent "
+                   f"({text.strip()[:160]})")
+    else:
+        if rc != 0 and version["observed"] not in text:
+            raise Refusal(
+                "IQ_VERSION_COMMAND",
+                f"{where} ({ident}): version command failed: rc={rc} {text.strip()[:200]}",
+            )
+        require(version["observed"] in text, "IQ_VERSION_MISMATCH",
+                f"{where} ({ident}): recorded version {version['observed']!r} not produced "
+                f"by {version['command']!r}; observed: {text.strip()[:200]!r}")
+        if rc != 0 and not accept_nonzero:
+            raise Refusal(
+                "IQ_VERSION_NONZERO",
+                f"{where} ({ident}): version command exited {rc} while printing the "
+                f"recorded string; this instrument does not declare "
+                f"accept_nonzero_exit, so a nonzero probe is refused "
+                f"({version['command']!r})",
+            )
 
     modes = entry["failure_modes"]
     require(isinstance(modes, dict), "IQ_FAILURE_MODES",
@@ -1023,9 +1066,11 @@ def validate_instrument(index: int, entry: dict, root: Path) -> None:
             and isinstance(fail_closed.get("refusal_text"), str)
             and fail_closed["refusal_text"], "IQ_FAIL_CLOSED",
             f"{where} ({ident}): fail_closed.exit_statuses and .refusal_text required")
+    return not_run
 
 
-def validate_registry(document, root: Path) -> list[dict]:
+def validate_registry(document, root: Path,
+                      not_run: dict[str, str] | None = None) -> list[dict]:
     require(isinstance(document, dict), "IQ_REGISTRY_TYPE", "registry is not an object")
     for key in ("schema", "generated", "disclaimer", "venue", "instruments"):
         require(key in document, "IQ_REGISTRY_FIELD", f"registry missing {key}")
@@ -1046,8 +1091,10 @@ def validate_registry(document, root: Path) -> list[dict]:
             "instruments must be a non-empty list")
     seen = set()
     for index, entry in enumerate(instruments):
-        validate_instrument(index, entry, root)
+        note = validate_instrument(index, entry, root)
         ident = entry["id"]
+        if note is not None and not_run is not None:
+            not_run[ident] = note
         require(ident not in seen, "IQ_INSTRUMENT_ID", f"duplicate instrument id {ident!r}")
         seen.add(ident)
     return instruments
@@ -1108,7 +1155,15 @@ def main(argv: list[str]) -> int:
     root = Path(args.repo_root).resolve()
     try:
         document = load_registry(Path(args.registry).resolve())
-        instruments = validate_registry(document, root)
+        not_run: dict[str, str] = {}
+        try:
+            instruments = validate_registry(document, root, not_run)
+        finally:
+            # An absent tool is reported even when a later instrument refuses:
+            # the NOT_RUN fact is independent of the other failure and must not
+            # be hidden behind it.
+            for ident, reason in not_run.items():
+                print(f"NOT_RUN  {ident}: {reason}")
         print(f"REGISTER ok: {len(instruments)} instruments, schema {document['schema']}")
         for entry in instruments:
             print(f"  - {entry['id']}: version {entry['version_validation']['observed']!r}")

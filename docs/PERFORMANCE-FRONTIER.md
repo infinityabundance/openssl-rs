@@ -196,11 +196,11 @@ Three candidate kernels, compared rather than assumed:
 | `P256-ARCH` | `mulx`/`adcx`/`adox` (x86) and `mul`/`umulh` (AArch64) | frontier candidate |
 
 > **Correction (2026-11-27).** The `P256-ARCH` row records the *design target*,
-> not the implementation that was measured. `wide_mul_x86`
-> (`src/ec/p256.rs`) uses `_mulx_u64` plus `_addcarry_u64`, which compiles to
-> `mulx` + `adc` (zero `adcx`/`adox`), with no hand scheduling or assembly. The
-> like-for-like comparison is `Arch` vs portable `Solinas` (61.793 vs
-> 82.885 ns, so `mulx` won ~25 %); the ~3× is `Arch` vs `Mont`, i.e. the
+> not the implementation that was measured. The architecture-gated multiply
+> kernel in the P-256 field module uses `_mulx_u64` plus `_addcarry_u64`, which
+> compiles to `mulx` + `adc` (zero `adcx`/`adox`), with no hand scheduling or
+> assembly. The like-for-like comparison is `Arch` vs portable `P256-SOLINAS`
+> (61.793 vs 82.885 ns, so `mulx` won ~25 %); the ~3× is `Arch` vs `Mont`, i.e. the
 > Solinas reduction. Hand-written ADX with paired carry chains is `NOT_RUN`.
 > See `docs/KERNEL-VERIFICATION.md` §5.3.1.
 

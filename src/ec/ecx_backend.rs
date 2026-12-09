@@ -40,6 +40,7 @@ use crate::asn1::p8_pkey::{PKCS8_pkey_get0, Pkcs8PrivKeyInfo};
 use crate::asn1::string::{ASN1_STRING_clear_free, ASN1_STRING_get0_data, ASN1_STRING_length};
 use crate::asn1::typ::d2i_ASN1_OCTET_STRING;
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_get0};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ec::curve25519::{ossl_ed25519_public_from_private, ossl_x25519_public_from_private};
 use crate::ec::curve448::{ossl_ed448_public_from_private, ossl_x448_public_from_private};
 use crate::ec::ecx_key::{
@@ -52,7 +53,6 @@ use crate::params::{OSSL_PARAM_get_octet_string, OsslParam};
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::runtime::obj::OBJ_obj2nid;
 use crate::runtime::secure::CRYPTO_secure_clear_free;
 

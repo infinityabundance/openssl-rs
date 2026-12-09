@@ -1,0 +1,16 @@
+
+[KAT] VERIFIED: replayed 2 ACVP vector(s).
+test_poly_mul_matches_schoolbook (forensics.reference.test_mlkem_kem_ref.TestArithmetic.test_poly_mul_matches_schoolbook) ... ok
+test_determinism (forensics.reference.test_mlkem_kem_ref.TestDeterminism.test_determinism) ... ok
+test_implicit_rejection (forensics.reference.test_mlkem_kem_ref.TestImplicitRejection.test_implicit_rejection) ... ok
+test_mutation_control (forensics.reference.test_mlkem_kem_ref.TestImplicitRejection.test_mutation_control)
+Disabling the c' == c comparison must break the property above. ... ok
+test_decaps_no_error_on_invalid (forensics.reference.test_mlkem_kem_ref.TestInvalidCiphertext.test_decaps_no_error_on_invalid) ... ok
+test_kat_optional (forensics.reference.test_mlkem_kem_ref.TestKAT.test_kat_optional) ... ok
+test_sizes (forensics.reference.test_mlkem_kem_ref.TestParameters.test_sizes) ... ok
+test_roundtrip (forensics.reference.test_mlkem_kem_ref.TestRoundTrip.test_roundtrip) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.014s
+
+OK

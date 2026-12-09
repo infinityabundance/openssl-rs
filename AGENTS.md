@@ -244,6 +244,41 @@ Rules, all mandatory:
    applies to it. A profile that has never been attempted in this repository stays
    at 24 GiB.
 
+   **Measured Python profiles that exceed the 4 GiB court cap (2026-12-08).** Two
+   Python workloads were measured during the A11 re-emission at `S = e37a68db3`,
+   recorded in `evidence/incidents/2026-12-08-1/RECEIPT.md` through
+   `evidence/incidents/2026-12-08-4/RECEIPT.md` and
+   `forensics/PHASE2-REEMISSION-E37A68DB3.md` §F. Each exceeds the 4 GiB cap and
+   so takes a larger, measured cap rather than 4 GiB:
+
+   - `test_sigstore_bundle` (all 61 tests; it hashes a 2,275,645,166-byte
+     ≈ 2.28 GB population) peaked at **6.50 GiB** (6,984,380,416 B) at an 8 GiB
+     cap; its in-process determinism test
+     (`test_the_producer_is_deterministic_in_process`) peaked at **4.30 GiB**
+     (4,621,193,216 B) at a 12 GiB cap.
+   - `evidence_currency.py --freshness` peaked at **9.83 GiB**
+     (10,553,618,432 B) at a 24 GiB cap. A later run at HEAD `d61f3b959`
+     observed a cgroup `memory.peak` of **14.08 GiB** (14.06 GiB RSS) at a
+     24 GiB cap, exit 0, no OOM (`forensics/A11-HARDEN-CANDIDATE-INVARIANT.md`);
+     the 9.83 GiB figure is a lower bound and the cap must be derived from
+     the larger measurement. After the streaming migration (2026-12-08) the
+     same scan was re-measured at **~353–362 MiB** cgroup at 4–20 GiB caps
+     (`forensics/CURRENCY-STREAMING-MIGRATION-2026-12-08.md`,
+     `forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md`); the 4 GiB cap is
+     therefore valid again for this profile, and the 14.08 GiB figure is
+     historical. The sigstore profile was likewise re-measured at **~354 MiB**
+     (`forensics/A16-REEMISSION-MEMORY-2026-12-08.md`).
+
+   For these named profiles the cap is derived from the measurement — at or
+   above the observed peak, using the §24.4 host-reserve arithmetic
+   (`available - 8g`, floor `2g`) and the `available >= cap + headroom` admission
+   rule — and the recorded runs used 8 GiB for the module (12 GiB for the
+   in-process test) and 24 GiB for the freshness scan (re-run OK at 12 GiB, above
+   the measured peak). A 4 GiB cap is known-insufficient for these two profiles
+   and must not be used for them. This is the "miscalibration is corrected by
+   measuring" amendment above, scoped to these measured profiles; it does not
+   relax the cap, floor, admission or one-at-a-time rules for any other profile.
+
    Report four distinct quantities, never one: **observed peak RSS** (what the
    process used), **cgroup memory.peak** (aggregate court consumption), the
    **cgroup cap** (the enforced ceiling), and **host reserve** (what was left
@@ -947,3 +982,36 @@ A batch that was dispatched from a thread that had already hit the limit is
 a retry against a known-failing limit is a violation, not diligence.
 
 This section adds no permission and withdraws none.
+
+---
+
+## 26. Host-enforced memory guard (binding, 2026-12-07)
+
+Memory protection that exists only as prose has been ignored; this section
+records the **kernel-enforced** mechanism and its exact interface. It is
+operational infrastructure, not crate behaviour, and adds no permission.
+
+- `~/.cargo/bin/{cargo,rustc,rustup,python3,python,python3.*}` are wrappers
+  (`forensics/tools/memguard/`). Every non-nested invocation re-executes in a
+  transient systemd user scope with `MemoryMax=<CAP>G` and `MemorySwapMax=0`,
+  a sibling of the editor's `app-dev.zed.Zed@*.service`. Rust caps at 8 GiB,
+  Python at 6 GiB; heavy project work holds an exclusive `flock`. The real
+  proxy is `~/.cargo/bin/rustup.real`; Python is `/usr/bin/python3`.
+- **Pass-through is not env-trust:** `OPENSSL_RS_MEMGUARDED=1` is honoured only
+  together with a `/app.slice/run-` cgroup marker. The marker alone is refused.
+- **Fail-closed:** if `systemd-run` is absent, the real tool is missing,
+  `free -g` is unreadable, `available < 12 GiB`, or no >=2 GiB cap can be
+  established, the wrapper exits **97** and runs nothing.
+- The editor's persistent drop-in
+  `~/.config/systemd/user/app-dev.zed.Zed@.service.d/limits.conf` sets
+  `MemoryMax=20G`, `MemorySwapMax=4G`, `MemoryHigh=14G`,
+  `OOMScoreAdjust=-500` and `ManagedOOMPreference=avoid`, so a child that
+  escapes a scope is killed before the editor.
+- Install/reinstall: `bash forensics/tools/memguard/install.sh` (re-run after
+  `rustup self update`). Verify refusal:
+  `MEMGUARD_FLOOR=999999 cargo --version; echo $?` must print 97.
+- The court container is unaffected: its `PATH` is `/usr/local/cargo/bin` and
+  the launcher caps its cgroup. Absolute-path invocation of a toolchain binary
+  is the audited maintenance escape hatch, not a campaign path.
+- This section does not change any artifact or evidence record; see
+  `docs/MEMORY-PROTECTION.md`.

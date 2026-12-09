@@ -751,6 +751,148 @@ def tools_register() -> dict[str, Any]:
             "independent re-checking of a proof trace against a small kernel",
             "REFUSED", "docs/ETP-TODO.md", not_tested, unverified(settle),
         ),
+        tool(
+            "Crucible",
+            "machine-code proof (LLVM symbolic execution; SAW's verification engine)",
+            "symbolic execution of LLVM bitcode to establish equivalence or refinement; a "
+            "result is about the lifted model, not the deployed bytes",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v crucible` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version, record its digest and TCB, and run a "
+                "positive control (a true refinement it proves) and a negative control (a "
+                "false near-miss it refuses) against the exact artefact in the court.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "HOL4",
+            "machine-code proof",
+            "higher-order logic with a small LCF kernel; a proof is about the formalised "
+            "model, not the hardware",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v hol4` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version, record its digest and TCB, and run a "
+                "positive control (a true instruction-sequence theorem it proves) and a "
+                "negative control (a false near-miss it refuses) against the exact artefact "
+                "in the court.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "Hax",
+            "Rust source verification (extraction to F*/Coq/Lean)",
+            "translation of Rust source into a proof assistant's model; a proof is about "
+            "the extracted model, not the deployed bytes",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v hax` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version, record its digest and TCB, read its "
+                "supported rustc range, and run a positive control (a true theorem it "
+                "proves) and a negative control (a false near-miss it refuses) against the "
+                "pinned 1.98.1 in the court.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "F*",
+            "cryptographic specification and symbolic equivalence",
+            "dependent type theory with SMT automation; a proof is about the F* model, not "
+            "the deployed bytes",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v fstar` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version, record its digest and TCB, and run a "
+                "positive control (a true theorem it proves) and a negative control (a false "
+                "near-miss it refuses) in the court.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "RefinedC",
+            "C source verification (refinement typing; not a Rust instrument)",
+            "refinement typing of C source against annotated specifications; it has no "
+            "Rust front-end, so it establishes nothing about the crate",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v refinedc` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version, record its digest and TCB, and run a "
+                "positive and a negative control against a C boundary, not against Rust; it "
+                "is not a candidate for Rust admission.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "BAP",
+            "machine-code analysis",
+            "binary lifting and analysis; it establishes structure and disassembly, not "
+            "source-to-binary refinement",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v bap` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version, record its digest and TCB, and run a "
+                "positive and a negative control; it is an analysis aid, not a refinement "
+                "prover, so it cannot discharge FRC-4 by itself.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "radare2",
+            "machine-code disassembly",
+            "disassembly and binary analysis; it establishes object-code identity and "
+            "extent, never refinement",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v radare2` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version and record its digest; it is a "
+                "disassembler, not a proof tool, so it cannot discharge FRC-4 by itself.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "Ghidra",
+            "machine-code decompilation",
+            "decompilation and binary analysis; it establishes structure, never "
+            "source-to-binary refinement",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "not installed on this venue (`command -v ghidra` exit 1, 2026-11-28) and no "
+            "admission test was run, so nothing about it was measured; denial by default",
+            unverified(
+                "Install the tool at a pinned version and record its digest; it is a "
+                "decompiler, not a proof tool, so it cannot discharge FRC-4 by itself.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "objdump",
+            "machine-code disassembly",
+            "disassembler; it decodes instruction bytes but proves no property about them",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "present on this venue (`/usr/bin/objdump`, `command -v objdump` exit 0, "
+            "2026-11-28) but it is a disassembler, not a machine-code proof instrument; it "
+            "establishes object-code identity and extent, never refinement, so it is "
+            "admitted for nothing as a prover",
+            unverified(
+                "Use it to establish symbol and extent identity of the exact artefact, then "
+                "discharge FRC-4 with a machine-code proof tool (HOL Light/Isabelle/HOL) or "
+                "translation validation; objdump alone settles nothing.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
+        tool(
+            "llvm-mca",
+            "machine-code performance analysis",
+            "static scheduling and throughput analysis; it estimates timing, never "
+            "source-to-binary refinement",
+            "REFUSED", "docs/FORMAL-REFINEMENT-CERTIFICATION.md",
+            "present on this venue (`/usr/bin/llvm-mca`, `command -v llvm-mca` exit 0, "
+            "2026-11-28) but it is a performance/timing analyzer, not a machine-code proof "
+            "instrument; it is admitted for nothing as a refinement prover",
+            unverified(
+                "Use it for scheduling/timing estimates at the exact artefact; it cannot "
+                "discharge FRC-4. A machine-code proof tool or translation validation is "
+                "required.",
+                "docs/FORMAL-REFINEMENT-CERTIFICATION.md"),
+        ),
     ]
     return {
         "schema": frc_registers.SCHEMA_TOOLS,

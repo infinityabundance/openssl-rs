@@ -29,6 +29,7 @@ use crate::runtime::owned_buf::OwnedBuf;
 use core::ffi::{c_int, c_uchar, c_void, CStr};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup};
 use crate::ct::ct_log::{CTLOG_STORE_get0_log_by_id, CTLOG_get0_public_key, Ctlog};
 use crate::ct::ct_policy::CtPolicyEvalCtx;
 use crate::ct::ct_sct_ctx::{
@@ -44,7 +45,6 @@ use crate::runtime::err::err_reasons::{
 };
 use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::raise_site;
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_memdup};
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::obj::{NID_ecdsa_with_SHA256, NID_sha256WithRSAEncryption, NID_undef};
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_pop_free, OPENSSL_sk_value, OpenSslStack};

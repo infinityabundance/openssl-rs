@@ -23,8 +23,10 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -483,6 +485,173 @@ class PolicyRow(unittest.TestCase):
                 release_gate.ROOT, policy=Path(temporary) / "absent.json"
             )
         self.assertEqual([item.rule for item in results.refusals], ["RG_POLICY_MISSING"])
+
+
+class DocsAdmissionMode(unittest.TestCase):
+    """Item 6: the portable default tolerates UNAVAILABLE; admission refuses it.
+
+    ``check_docs`` is driven through its own ``_run`` seam so no real
+    ``docs_consistency.py`` invocation, authority tree or artifact is read.
+    """
+
+    def _check(self, returncode: int, stdout: str = "", stderr: str = "", **kwargs):
+        seen: dict[str, list[str]] = {}
+
+        def fake_run(command, cwd, timeout):
+            seen["command"] = list(command)
+            return types.SimpleNamespace(
+                returncode=returncode, stdout=stdout, stderr=stderr
+            )
+
+        with mock.patch.object(release_gate, "_run", side_effect=fake_run):
+            result = release_gate.check_docs(release_gate.ROOT, **kwargs)
+        return result, seen["command"]
+
+    def test_default_mode_tolerates_unavailable_input(self) -> None:
+        result, command = self._check(
+            0,
+            stdout="[docs-consistency] UNAVAILABLE: authority source absent\n"
+                   "[docs-consistency] ok: 30 claim(s) agree (1 input UNAVAILABLE)\n",
+        )
+        self.assertNotIn("--require-inputs", command)
+        self.assertEqual(result.refusals, [])
+        self.assertTrue(any("UNAVAILABLE" in line for line in result.recorded),
+                        result.recorded)
+
+    def test_admission_mode_threads_require_inputs(self) -> None:
+        _, command = self._check(0, stdout="ok\n", require_inputs=True)
+        self.assertIn("--require-inputs", command)
+
+    def test_admission_mode_refuses_unavailable_required_input(self) -> None:
+        result, _ = self._check(
+            1,
+            stdout="[docs-consistency] UNAVAILABLE: forensics/authorities/src/... absent\n"
+                   "[docs-consistency] FAIL: --require-inputs is set and a required "
+                   "build input is absent\n",
+            require_inputs=True,
+        )
+        self.assertTrue(result.refused())
+        self.assertEqual({item.rule for item in result.refusals}, {"RG_DOCS"})
+        self.assertTrue(any("UNAVAILABLE" in item.detail for item in result.refusals),
+                        [item.detail for item in result.refusals])
+
+    def test_admission_mode_passes_when_inputs_are_present(self) -> None:
+        result, command = self._check(
+            0, stdout="[docs-consistency] ok: 30 claim(s) agree\n", require_inputs=True
+        )
+        self.assertIn("--require-inputs", command)
+        self.assertEqual(result.refusals, [])
+
+
+class DocsAdmissionFlag(unittest.TestCase):
+    """The CLI flag is the switch the release event calls."""
+
+    def test_cli_flag_reaches_evaluate(self) -> None:
+        for argv, expected in (([], False), (["--require-docs-inputs"], True)):
+            captured: dict[str, bool] = {}
+
+            def fake_evaluate(args):
+                captured["flag"] = args.require_docs_inputs
+                return release_gate.Results([], [])
+
+            with mock.patch.object(release_gate, "evaluate", side_effect=fake_evaluate):
+                code = release_gate.main(argv)
+            self.assertEqual(code, release_gate.EXIT_PASS)
+            self.assertEqual(captured["flag"], expected)
+
+
+class FreezeTimeAdmission(unittest.TestCase):
+    """Item 6b: a declared freeze-time record must be CURRENT at admission.
+
+    ``check_freeze_time`` is driven with an injected report so no real corpus or
+    git history is read.  The positive control and each refusal are separate
+    tests, and a failed verification (INCONSISTENT) is refused exactly like a
+    moved candidate (FREEZE_TIME): the policy excuses staleness, never a wrong
+    digest.
+    """
+
+    PREFIXES = ("evidence/a16",)
+
+    @staticmethod
+    def _result(path: str, classification: str):
+        return types.SimpleNamespace(
+            path=path,
+            classification=classification,
+            reasons=[],
+            changed_inputs=["src/lib.rs"] if classification == "FREEZE_TIME" else [],
+            differing_inputs=[],
+        )
+
+    def test_current_freeze_time_passes(self) -> None:
+        report = ([self._result("evidence/a16/INVENTORY.json", "CURRENT")], {})
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual(result.refusals, [])
+        self.assertTrue(any("1 CURRENT" in line for line in result.recorded))
+
+    def test_freeze_time_state_is_refused(self) -> None:
+        report = ([self._result("evidence/a16/INVENTORY.json", "FREEZE_TIME")], {})
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual({r.rule for r in result.refusals}, {release_gate.FREEZE_TIME_RULE})
+        self.assertEqual([r.artefact for r in result.refusals], ["evidence/a16/INVENTORY.json"])
+        self.assertIn("FREEZE_TIME", result.refusals[0].detail)
+
+    def test_inconsistent_freeze_time_is_refused(self) -> None:
+        report = ([self._result("evidence/a16/INVENTORY.json", "INCONSISTENT")], {})
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual({r.rule for r in result.refusals}, {release_gate.FREEZE_TIME_RULE})
+        self.assertIn("INCONSISTENT", result.refusals[0].detail)
+
+    def test_non_freeze_record_drift_does_not_refuse(self) -> None:
+        report = (
+            [
+                self._result("evidence/a16/INVENTORY.json", "CURRENT"),
+                self._result("evidence/demo/notes.json", "DRIFTED"),
+            ],
+            {},
+        )
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=report, prefixes=self.PREFIXES
+        )
+        self.assertEqual(result.refusals, [])
+
+    def test_declared_record_absent_is_refused(self) -> None:
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT, report=([], {}), prefixes=self.PREFIXES
+        )
+        self.assertEqual({r.rule for r in result.refusals}, {release_gate.FREEZE_TIME_RULE})
+        self.assertIn("no record", result.refusals[0].detail)
+
+    def test_no_declaration_is_not_enforced(self) -> None:
+        result = release_gate.check_freeze_time(
+            release_gate.ROOT,
+            report=([self._result("evidence/demo/notes.json", "DRIFTED")], {}),
+            prefixes=(),
+        )
+        self.assertEqual(result.refusals, [])
+        self.assertTrue(any("none declared" in line for line in result.recorded))
+
+
+class FreezeTimeFlag(unittest.TestCase):
+    """The admission switch reaches evaluate, exactly like --require-docs-inputs."""
+
+    def test_freeze_time_flag_reaches_evaluate(self) -> None:
+        for argv, expected in (([], False), (["--require-freeze-time"], True)):
+            captured: dict[str, bool] = {}
+
+            def fake_evaluate(args):
+                captured["flag"] = args.require_freeze_time
+                return release_gate.Results([], [])
+
+            with mock.patch.object(release_gate, "evaluate", side_effect=fake_evaluate):
+                code = release_gate.main(argv)
+            self.assertEqual(code, release_gate.EXIT_PASS)
+            self.assertEqual(captured["flag"], expected)
 
 
 if __name__ == "__main__":

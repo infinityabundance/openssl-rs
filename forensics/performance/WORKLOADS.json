@@ -317,7 +317,7 @@
     {
       "id": "ecdsa256",
       "operation": "ECDSA_do_sign on P-256",
-      "timed_operations": ["ECDSA_do_sign"],
+      "timed_operations": ["ECDSA_do_sign", "ECDSA_SIG_free"],
       "sizes": {
         "curve": "NIST P-256 (prime256v1)",
         "digest_bytes": 32,

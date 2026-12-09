@@ -1,0 +1,397 @@
+==3703== Memcheck, a memory error detector
+==3703== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==3703== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==3703== Command: /work/court/tmpuser/measure-before/ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der
+==3703== Parent PID: 3688
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A656BF: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40483: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A656FE: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40483: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A65713: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40483: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A656BF: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40974: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A656FE: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40974: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A65713: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40974: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4C404CA: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A67F36: BN_from_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C407EE: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6F616: BN_to_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4080F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A67F36: BN_from_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40832: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6F616: BN_to_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C40850: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A825C5: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A16: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A82600: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A16: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A8287E: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A16: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A888EB: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82730: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A16: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A8891F: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82730: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A16: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A825C5: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A40: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A82600: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A40: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A8287E: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A40: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A888EB: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82730: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A40: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A8891F: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82730: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4A82A40: openssl_rs::bn::mont::bn_mod_exp_mont_consttime_x2_fixed (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4088E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BED: run_crt (ct_rsa.c:175)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4C405B5: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4C40656: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6ED97: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Use of uninitialised value of size 8
+==3703==    at 0x4A6ED99: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6ED9E: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6EDC3: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6EDD4: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Use of uninitialised value of size 8
+==3703==    at 0x4A6EDDA: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Use of uninitialised value of size 8
+==3703==    at 0x4A6EDDE: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4A6EDE2: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C4122D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44557: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4B778C9: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44689: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4B778F6: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44689: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== Conditional jump or move depends on uninitialised value(s)
+==3703==    at 0x4B77914: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x4C44689: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==3703==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703==  Uninitialised value was created by a client request
+==3703==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==3703==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==3703==    by 0x109E3A: main (ct_rsa.c:287)
+==3703== 
+==3703== 
+==3703== HEAP SUMMARY:
+==3703==     in use at exit: 4,861 bytes in 71 blocks
+==3703==   total heap usage: 224 allocs, 153 frees, 42,554 bytes allocated
+==3703== 
+==3703== For a detailed leak analysis, rerun with: --leak-check=full
+==3703== 
+==3703== For lists of detected and suppressed errors, rerun with: -s
+==3703== ERROR SUMMARY: 159 errors from 34 contexts (suppressed: 0 from 0)

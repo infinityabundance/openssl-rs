@@ -1,0 +1,482 @@
+==2314== Memcheck, a memory error detector
+==2314== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==2314== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==2314== Command: /work/court/tmp/ctrsa-tail/instrument/ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der
+==2314== Parent PID: 2265
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8A30F: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9935F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8A34E: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9935F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8A363: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9935F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8A30F: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99881: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8A34E: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99881: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8A363: BN_MONT_CTX_set (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99881: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B993A5: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8CBF6: BN_from_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B996DC: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A94876: BN_to_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B996FD: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8CBF6: BN_from_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9971F: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A94876: BN_to_montgomery (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9973D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8EC10: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99779: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8EC4B: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99779: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8EE5B: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99779: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4AAC7CB: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4A8ED44: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99779: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4AAC7FF: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4A8ED44: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B99779: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8EC10: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9979E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8EC4B: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9979E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A8EE5B: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9979E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4AAC7CB: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4A8ED44: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9979E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4AAC7FF: openssl_rs::bn::arith::mod_exp_core_consttime_from_parts_prepared (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4A8ED44: BN_mod_exp_mont_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9979E: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BED: run_crt (ct_rsa.c:175)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B9949C: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B99536: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4AA696D: openssl_rs::bn::mont::bn_mod_exp_mont_public_exponent (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A071: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4CD56C8: openssl_rs::bn::limbs::normalise_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4AA6995: openssl_rs::bn::mont::bn_mod_exp_mont_public_exponent (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A071: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4CD5783: openssl_rs::bn::limbs::normalise_consttime (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4AA6995: openssl_rs::bn::mont::bn_mod_exp_mont_public_exponent (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A071: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A93FF7: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Use of uninitialised value of size 8
+==2314==    at 0x4A93FF9: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A93FFE: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A94023: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A94034: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Use of uninitialised value of size 8
+==2314==    at 0x4A9403A: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Use of uninitialised value of size 8
+==2314==    at 0x4A9403E: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4A94042: BN_sub (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9A08D: openssl_rs::rsa::ossl::rsa_ossl_mod_exp (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D2D7: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B14F33: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Use of uninitialised value of size 8
+==2314==    at 0x4B14F40: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B14F49: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B14F4F: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Use of uninitialised value of size 8
+==2314==    at 0x4B14F5B: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B14F76: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B14F94: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B1500C: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== Conditional jump or move depends on uninitialised value(s)
+==2314==    at 0x4B1504A: BN_bn2binpad (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x4B9D409: openssl_rs::rsa::ossl::rsa_ossl_private_encrypt (in /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3)
+==2314==    by 0x109C1D: run_crt (ct_rsa.c:181)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314==  Uninitialised value was created by a client request
+==2314==    at 0x10931F: mark_secret (ct_rsa.c:61)
+==2314==    by 0x109BFA: run_crt (ct_rsa.c:176)
+==2314==    by 0x109E3A: main (ct_rsa.c:287)
+==2314== 
+==2314== 
+==2314== HEAP SUMMARY:
+==2314==     in use at exit: 4,861 bytes in 71 blocks
+==2314==   total heap usage: 224 allocs, 153 frees, 42,554 bytes allocated
+==2314== 
+==2314== For a detailed leak analysis, rerun with: --leak-check=full
+==2314== 
+==2314== For lists of detected and suppressed errors, rerun with: -s
+==2314== ERROR SUMMARY: 453 errors from 43 contexts (suppressed: 0 from 0)

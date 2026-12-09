@@ -6,7 +6,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 
 - **python 3.12.15**, `https://www.python.org/ftp/python/3.12.15/Python-3.12.15.tar.xz`
   sha256 `c2c4321961fab0fb999d66e0cecf521c2ab3994c7992873ea99e306c1094fd5a` (parsed from `build.sh`).
-- Candidate identity: `0.0.46` (the `RT-DOWNSTREAM-CORPUS` freshness key).
+- Candidate identity: `0.0.54` (the `RT-DOWNSTREAM-CORPUS` freshness key).
 - Authority: `openssl-rt-3.6.4-r2`.
 
 ## Measured result
@@ -14,7 +14,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 | field | result | detail |
 |---|---|---|
 | build | PASS | CPython 3.12.15, _ssl/hashlib built with OpenSSL 3.6.4 |
-| link | PASS | _ssl*.so libssl -> /work/artifacts/phase2/install/lib/libssl.so.3 |
+| link | PASS | _ssl*.so libssl -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3 |
 | start | PASS | the interpreter starts and its ssl/hashlib surface answers |
 | functional | PASS | live TLS 1.3 with an unrelated CA rejected, plus CPython's own bounded test_ssl: 172 passed, 0 failed, 0 errors |
 | concurrency | 16/16 | parallel operations completed |

@@ -6,13 +6,13 @@
     "recordedAt": "2026-11-24"
   },
   "closedAt": "2026-11-24T00:10:00Z",
-  "freezeDigest": "54aa6970d2cb9eb5c0f9e817e3120ef57c952ba63fd772b0e360c19eeeefd083",
+  "freezeDigest": "09cc501462ce68e29381c831d6f09bf45cbfeab73176f577432ce7087e298ada",
   "freezeState": "FROZEN",
   "item": "a15-closed-cycle",
   "kind": "reconciliation",
   "members": [
     {
-      "digest": "94c8497b2fc306a91b7e767479f6954fa3b5e24ad81a42f0dc653503ddfa4b12",
+      "digest": "69a162fca48c5091db0eee93661112066b000e3047a797663431497cbd74a1c7",
       "id": "a15-approvals",
       "path": "evidence/a15/APPROVALS.json",
       "phase": "A15",
@@ -22,7 +22,7 @@
       "state": "PRODUCED"
     },
     {
-      "digest": "e27dc30c26c64ffee16c894e038e1565ee48471fdd310de7bda3b095a25f2b2f",
+      "digest": "31bf693a2e8b14c924db44a36f70267eaf6903fa4736a9a78d860e060877a751",
       "id": "a15-domains",
       "path": "evidence/a15/DOMAINS.json",
       "phase": "A15",
@@ -32,7 +32,7 @@
       "state": "PRODUCED"
     },
     {
-      "digest": "05984f5a876061135bc180d927f564dbc6a09f733d601c8efb28616a7e53a07c",
+      "digest": "24e9ed02b08612f92f19f8b160ad1d6f0381375838e655247f0bfd3cb9e5ec51",
       "id": "a15-evaluation",
       "path": "evidence/a15/EVALUATION.json",
       "phase": "A15",
@@ -42,7 +42,7 @@
       "state": "PRODUCED"
     },
     {
-      "digest": "31a2cc2b7a2d9639c99a9adb09d722f9f9f6b29944ef792c98827ac316917f85",
+      "digest": "6a6c9e57dec1519ce64a35b73291dab346eb1b7a0b4974d124c18c49b2460240",
       "id": "a15-thresholds",
       "path": "evidence/a15/THRESHOLDS.json",
       "phase": "A15",
@@ -52,7 +52,7 @@
       "state": "PRODUCED"
     },
     {
-      "digest": "a6ff96114074ce25aedf2e8fa62cf0264289cc0ae8436f9ba4727dde975285f3",
+      "digest": "e64f98d025e5e46b3869d9d6b64b4ed74530b6390639e589ba80c7fc5260c1a6",
       "id": "a15-controls",
       "path": "evidence/a15/CONTROLS.json",
       "phase": "A15",

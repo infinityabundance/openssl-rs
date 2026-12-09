@@ -1,0 +1,12 @@
+[ms-miri] Miri over 8 harness(es): 
+  crate-unit-stacked   FAIL         STACKED_BORROWS  1/1 passed
+  crate-unit-tree      FAIL         TREE_BORROWS     1/1 passed
+  miri-tcb-stacked     PASS         STACKED_BORROWS  9/9 passed
+  miri-tcb-tree        PASS         TREE_BORROWS     9/9 passed
+  mem-unit-stacked     FAIL         STACKED_BORROWS  7/8 passed
+  ffi-adapter-stacked  UNSUPPORTED  STACKED_BORROWS  0/0 passed -- Miri refused the foreign function `openssl_rs_ucontext_size` on linux; the crate
+  aes-wrap-targeted-stacked PASS         STACKED_BORROWS  1/1 passed
+  aes-wrap-targeted-tree PASS         TREE_BORROWS     1/1 passed
+  sites: 199702 -- pass=2250 fail=8 unsupported=7045 not_reachable=190399
+  findings=4 dispositions=4 residuals=4; crate-level=MIRI_RAN
+  -> artifacts/phase25/miri.json all_pass=True

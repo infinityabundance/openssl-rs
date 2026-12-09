@@ -6,7 +6,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 
 - **haproxy 3.0.29**, `https://www.haproxy.org/download/3.0/src/haproxy-3.0.29.tar.gz`
   sha256 `225dbddbab9eb0abc0ff3db39ded1e07f20028105a36f4c36fc2f85bf86835d1` (parsed from `build.sh`).
-- Candidate identity: `0.0.46` (the `RT-DOWNSTREAM-CORPUS` freshness key).
+- Candidate identity: `0.0.54` (the `RT-DOWNSTREAM-CORPUS` freshness key).
 - Authority: `openssl-rt-3.6.4-r2`.
 
 ## Measured result
@@ -14,7 +14,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 | field | result | detail |
 |---|---|---|
 | build | PASS | HAProxy 3.0.29, built with the candidate OpenSSL 3.6.4 |
-| link | PASS | libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3 |
+| link | PASS | libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3 |
 | start | PASS | the frontend binds and reaches readiness |
 | functional | PASS | TLS 1.3 termination in front of a plain-HTTP backend for the authority s_client and the candidate curl; backend UP/L7OK; broken config rejected |
 | concurrency | 16/16 | parallel operations completed |

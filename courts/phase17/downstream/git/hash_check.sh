@@ -13,7 +13,7 @@
 set -eu
 
 SRC=${SRC:-/court/git/git-2.56.0}
-CANDIDATE=${CANDIDATE:-/work/artifacts/phase2/install}
+CANDIDATE=${CANDIDATE:-/work/artifacts/install-2ec587d7-adc238f3}
 GIT="$SRC/git"
 GIT_TEMPLATE_DIR="$SRC/templates/blt"
 export GIT_TEMPLATE_DIR

@@ -1,0 +1,30 @@
+ct-release-gate: subject libcrypto=67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57
+ct-release-gate: subject libssl=ba27da95ad80d0d2b9556644bbb94dcb978513d0583d2f9b9807ae2b97c7e3fd
+ct-release-gate: canary=9905dc99f9bb77720a09440463474fa2367ba98e46b94024f292451b202e8b86
+  ran ct_bn modexp -> exit 0 in 0.4s
+  ran ct_rsa crt /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_exp /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa crt_primes /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ct_rsa noncrt /work/courts/phase18/timing/fixtures/rsa2048.der -> exit 99 in 0.5s
+  ran ecdsa_ct ecdsa -> exit 99 in 0.8s
+  ran pfp31_mlkem --lib /work/court/tmp/ctrsa-tail/candidate/distribution/libcrypto.so.3 --mode taint --param 512 -> exit 99 in 0.7s
+  ran ct_bn cmpcmp -> exit 0 in 0.4s
+  ran ct_bn cmpnaive -> exit 99 in 0.4s
+  ran ct_bn modexp_len -> exit 99 in 0.4s
+  ran pfp31_mlkem --lib /work/court/ctgate-dc301132/canary-b/distribution/libcrypto.so.3 --mode taint --param 512 -> exit 99 in 0.7s
+
+entry point              kind     mode       tainted                                          errors   ctx carrier decap residue  verdict
+-----------------------------------------------------------------------------------------------------------------------------------------
+bn-modexp                entry    modexp     BN_mod_exp_mont_consttime, exponent contents          0     0       0     0       0  PASS
+rsa-crt                  entry    crt        RSA_private_encrypt CRT, p,q,d,dmp1,dmq1            136    11       0     0      11  PASS
+rsa-crt-exp              entry    crt_exp    RSA CRT, d,dmp1,dmq1                                136    11       0     0      11  PASS
+rsa-crt-primes           entry    crt_primes RSA CRT, p,q                                        136    11       0     0      11  PASS
+rsa-noncrt               entry    noncrt     RSA non-CRT, d                                      263     9       0     0       9  PASS
+ecdsa-sign               entry    ecdsa      ECDSA_do_sign, message digest                         9     6       0     0       6  PASS
+mlkem-decap              entry    taint      ML-KEM decapsulation, FIPS 203 seed                1271     3       0     0       3  PASS
+control-bn-cmpcmp        control  cmpcmp     negative control: CRYPTO_memcmp                       0     0       0     0       0  PASS
+control-bn-cmpnaive      control  cmpnaive   positive control: deliberately leaky comparator     4096     1       0     0       1  FIRED
+control-length-taint     control  modexp_len length-taint sensitivity: exponent length             5     5       0     0       5  PASS
+control-canary-B         control  taint      memory-borne canary (must fire)                    1273     5       2     2       3  FIRED
+
+ct-release-gate: PASS -- no carrier in the declared class at the named digests; the memory-borne canary fired; residue is reported above and is not certified clean

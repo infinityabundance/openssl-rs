@@ -5,8 +5,8 @@
   "authority": "openssl-3.6.4-production",
   "rule": "This register is the stratum's own answer to docs/NON_CLAIMS.md: it records, per surface, whether it is `claimed` (a passing court covers it) or `bounded` (explicitly outside this stratum -- including no FIPS validation, no universal parity from finite evidence, and memory safety measured rather than established). It is authored, not derived: the `CUSTODIAN-BOUNDARY-REGISTER` court in forensics/tools/phase20_courts.py re-reads the four passing custodian courts' own records (the claimed side) and the constitution/limitations artefacts docs/NON_CLAIMS.md, docs/FIPS_CLAIMS.md, docs/UNSAFE.md and the unsafe-footprint growth ceiling (the bounded side), and fails the stratum if any recorded boundary has drifted from the evidence that establishes it (docs/PHASE-20-SUBPHASES.md section 3.6). A surface no passing court reaches is `bounded`, never `claimed`, and the register may claim no more than the courts above measured.",
   "verdicts": {
-    "claimed": 4,
-    "bounded": 4,
+    "claimed": 2,
+    "bounded": 6,
     "total": 8
   },
   "surfaces": [
@@ -30,18 +30,14 @@
       "id": "custodian-receipt-closure",
       "group": "custodian-closure",
       "surface": "the join of every in-scope obligation to its FRF receipt, with the covering sensitivity-backed claim carrying zero blockers",
-      "verdict": "claimed",
-      "court": "RT-RECEIPT-CLOSURE",
+      "verdict": "bounded",
+      "court": null,
       "surface_keys": ["custodian.closure.join"],
       "evidence": {
-        "verdict": "pass",
-        "obligations": 6517,
-        "obligations_joined": 6517,
-        "gaps": 0,
-        "blockers": 0,
-        "findings_count": 0
+        "non_claims_present": true,
+        "non_claims_universal_section": true
       },
-      "note": "claimed as an instrument: the passing court executed the join over the finite receipts the store carries. It is not a universal-parity claim -- the join is over the receipts the FRF store records, and the three non-claims below still bound it (docs/CUSTODIAN_CONTRACT.md section 6)."
+      "note": "bounded because RT-RECEIPT-CLOSURE is fail: the FRF store's covering claim d12f64cf records version_or_commit '0.0.46' and identity_hash e4f60d8b, while Cargo.toml names 0.0.54, and its 143 receipts bind artifacts/phase2/libcrypto.so.3 at sha256 1c03ec0a, not the current artifacts/phase2 build 64e8a439. Joining the chain to 0.0.54 requires re-running the FRF store in the FRF tooling container, which is absent here. The surface is bounded until a re-freeze and FRF re-run; the failing court remains visible in RT-RECEIPT-CLOSURE and its CI quarantine entry is retained, not re-signed."
     },
     {
       "id": "custodian-residuals",
@@ -52,7 +48,7 @@
       "surface_keys": ["custodian.residuals.disposition"],
       "evidence": {
         "verdict": "pass",
-        "residuals": 63994,
+        "residuals": 63962,
         "un_dispositioned": 0,
         "unknown_intersecting": 0,
         "findings_count": 0
@@ -63,17 +59,14 @@
       "id": "custodian-witness",
       "group": "custodian-witness",
       "surface": "the ABI-substitution witness chain and the machine-owned downstream corpus witness chain, re-established current and functional",
-      "verdict": "claimed",
-      "court": "RT-SUBSTITUTION-WITNESS",
+      "verdict": "bounded",
+      "court": null,
       "surface_keys": ["custodian.witness.abi", "custodian.witness.downstream"],
       "evidence": {
-        "verdict": "pass",
-        "witnesses": 9,
-        "functional": 9,
-        "current": 9,
-        "findings_count": 0
+        "non_claims_present": true,
+        "non_claims_universal_section": true
       },
-      "note": "claimed, bounded to the witnesses read: the passing court re-derived the nine witnesses (three ABI-substitution, six downstream) as current and functional from the machine-owned records. It does not re-run the Phase-17 harnesses -- it proves currency by candidate identity -- so it witnesses those binaries over that corpus, not downstream completeness (docs/PHASE-20-SUBPHASES.md section 3.5)."
+      "note": "bounded because RT-SUBSTITUTION-WITNESS is fail: the ABI witnesses bind artifacts/phase2 (the Phase-2 shell, 64e8a439/99d2b637) while the downstream corpus binds artifacts/install-2ec587d7-adc238f3, a predecessor frozen pair built from d6b0c395 (crate 0.0.53) that predates both the 8f61f271 freeze (f9c722d39) and HEAD (9425a140f). The corpus's candidate label 0.0.54 is the Cargo version at measurement, not the linked pair's crate version. Rebinding requires a re-freeze at HEAD and re-running both chains; the failing court remains visible and its CI quarantine entry is retained, not re-signed."
     },
     {
       "id": "nc-no-fips-validation",
@@ -116,13 +109,13 @@
         "unsafe_measured_not_asserted": true,
         "unsafe_not_a_memory_safety_claim": true,
         "unsafe_footprint_present": true,
-        "unsafe_footprint_sites": 58845,
-        "unsafe_footprint_extern_c": 10869,
-        "unsafe_core_sites": 52943,
-        "unsafe_boundary_sites": 5902,
+        "unsafe_footprint_sites": 63382,
+        "unsafe_footprint_extern_c": 11147,
+        "unsafe_core_sites": 56675,
+        "unsafe_boundary_sites": 6707,
         "unsafe_bounds_present": true,
         "unsafe_bounds_schema": "openssl-rs/unsafe-bounds/v1",
-        "unsafe_bounds_core_modules": 69
+        "unsafe_bounds_core_modules": 70
       },
       "note": "bounded: docs/UNSAFE.md section 2 says unsafe is measured, not asserted, and that the measurement is not a memory-safety claim -- a footprint is not a proof, and the crate has had memory-safety defects of exactly the class Rust is meant to remove. forensics/atlas/unsafe-footprint.json records the measured footprint and artifacts/phase18/unsafe-bounds.json records the core-module growth ceiling the HOSTILE-BOUNDARY-REGISTER court enforces; a ceiling is a ratchet, not a proof that any unsafe block is correct (docs/NON_CLAIMS.md section 3)."
     },

@@ -1,0 +1,39 @@
+==74994== Memcheck, a memory error detector
+==74994== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==74994== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==74994== Command: /work/court/tmp/ct-sm2-product-b/gate-work/bin/pfp31_mlkem --lib /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3 --mode taint --param 768
+==74994== Parent PID: 74943
+==74994== 
+==74994== Conditional jump or move depends on uninitialised value(s)
+==74994==    at 0x5362A29: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x53DAD17: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x5295D8A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x526F96B: EVP_PKEY_fromdata (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==74994==    by 0x109E66: main (pfp31_mlkem.c:450)
+==74994== 
+==74994== Conditional jump or move depends on uninitialised value(s)
+==74994==    at 0x5362A54: openssl_rs::ml_kem::arith::matrix_expand (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x53DAD17: openssl_rs::ml_kem::key::ossl_ml_kem_genkey (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x5295D8A: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x526F96B: EVP_PKEY_fromdata (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==74994==    by 0x109E66: main (pfp31_mlkem.c:450)
+==74994== 
+==74994== Conditional jump or move depends on uninitialised value(s)
+==74994==    at 0x529712F: openssl_rs::provider::ml_kem_kmgmt::ml_kem_pairwise_test (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x5295DF2: openssl_rs::provider::ml_kem_kmgmt::ml_kem_import (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x526F96B: EVP_PKEY_fromdata (in /work/court/tmp/ct-sm2-product-b/after-release/distribution/libcrypto.so.3)
+==74994==    by 0x1095B4: key_from_seed (pfp31_mlkem.c:227)
+==74994==    by 0x109E66: main (pfp31_mlkem.c:450)
+==74994== 
+==74994== 
+==74994== HEAP SUMMARY:
+==74994==     in use at exit: 345,804 bytes in 3,714 blocks
+==74994==   total heap usage: 11,139 allocs, 7,425 frees, 581,457 bytes allocated
+==74994== 
+==74994== For a detailed leak analysis, rerun with: --leak-check=full
+==74994== 
+==74994== Use --track-origins=yes to see where uninitialised values come from
+==74994== For lists of detected and suppressed errors, rerun with: -s
+==74994== ERROR SUMMARY: 2895 errors from 3 contexts (suppressed: 0 from 0)

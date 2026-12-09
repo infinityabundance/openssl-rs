@@ -48,6 +48,7 @@ use core::ptr;
 use crate::asn1::a_i2d_fp::ASN1_item_i2d_mem_bio;
 use crate::asn1::d2i::ASN1_item_d2i;
 use crate::asn1::layout::{Asn1Item, V_ASN1_CONSTRUCTED, V_ASN1_SEQUENCE};
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::evp::encode::EVP_EncodeBlock;
 use crate::runtime::bio::addr_info::BIO_parse_hostserv;
 use crate::runtime::bio::bf_buff::BIO_f_buffer;
@@ -70,7 +71,6 @@ use crate::runtime::err::err_sites::ErrSite;
 use crate::runtime::err::{
     raise_site, raise_site_data, ERR_clear_last_mark, ERR_peek_error, ERR_pop_to_mark, ERR_set_mark,
 };
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::mem_coords::SeamFile;
 use crate::runtime::owned_buf::OwnedBuf;
 use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};

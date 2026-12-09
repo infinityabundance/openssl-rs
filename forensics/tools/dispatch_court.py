@@ -72,6 +72,16 @@ A Rust alias no link resolves must be exempted with a reason. There is no third 
 an unlinked alias silently having no counterpart is the one hole a naming convention leaves: a
 typo'd name would pass. `run_courts.py`'s `COURTLESS` is the same idiom.
 
+The exempt aliases that name no dispatch but *do* correspond to something are classified rather
+than left as an anonymous reason: `EXEMPT_CLASSIFICATION` gives each a category
+(`AUTHORITY_EXPORTED_PROTOTYPE` for the prototype of an exported authority function that has no
+callback typedef, `CRATE_LOCAL` for this project's own `openssl_rs_*` exports) and the export it
+restates, and the artefact reports the two classes as named lists. A classification is not a
+blanket allow: the resolver refuses to exempt a classified name that the convention still
+resolves to a real authority function-type typedef, so the category cannot hide a dispatch
+callback the court could have checked. Any alias that is neither linked, conventionally resolved
+nor explicitly classified remains `unlinked` and fails the generator.
+
     python3 forensics/tools/dispatch_court.py
     python3 forensics/tools/dispatch_court.py --report    # the unlinked sets
 
@@ -85,6 +95,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -119,6 +130,15 @@ FN_ALIAS_RE = re.compile(
     r"((?:Option<\s*)?(?:unsafe\s+)?extern\s+\"C\"\s+fn\s*\([^;]*?\)\s*(?:->\s*[^;]+?)?)\s*;"
 )
 DOC_FN_RE = re.compile(r"OSSL_FUNC_[A-Za-z0-9_]+_fn")
+
+# ---------------------------------------------------------------------------------------------
+# Exemption categories. `NOT_A_DISPATCH` says *why* an alias is not a dispatch; a category says
+# *what it is* for the aliases no name rule can classify, so the artefact can report them as
+# named classes (`exempt_authority_exported_prototype`, `exempt_crate_local`) instead of a flat
+# list a reader cannot audit. The mapping from alias to category lives in `EXEMPT_CLASSIFICATION`.
+# ---------------------------------------------------------------------------------------------
+CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE = "AUTHORITY_EXPORTED_PROTOTYPE"
+CATEGORY_CRATE_LOCAL = "CRATE_LOCAL"
 
 # ---------------------------------------------------------------------------------------------
 # The exemption reasons. One constant per authority declaration mechanism, so that a family is
@@ -375,6 +395,40 @@ CMP_LOCAL_TYPEDEF = ("not a provider dispatch: a callback typedef declared in "
                      "no typedef for it")
 
 
+# Test-only function-pointer shapes for calling an authority export through a pointer. The
+# authority declares these functions directly (`int BN_add_word(BIGNUM *, BN_ULONG)`,
+# `int BN_mod_add(...)`, `const ASN1_ITEM *ASN1_INTEGER_it(void)`) rather than through a
+# typedef, so the atlas records no function-pointer type for the convention rule to join on.
+# The aliases live in `#[cfg(test)]` code only (the whole of `src/bn/invariance.rs`, and one
+# test in `src/x509/v3_prn.rs`) and name no dispatch identity: they exist to call an export
+# through a pointer while comparing two implementations.
+TEST_ONLY_EXPORT_SHAPE = (
+    "not a provider dispatch: a test-only function-pointer shape for calling an authority "
+    "export through a pointer; the authority declares that function directly and has no "
+    "function-pointer typedef, and the alias lives in `#[cfg(test)]` code that names no "
+    "dispatch identity")
+# `src/runtime/dso_shared.rs` and `src/runtime/obj.rs` -- function-pointer prototypes that restate
+# an **exported authority function** (or an inline callback parameter of one) so the crate can
+# call the export through a pointer: the sibling-DSO bridges for `OBJ_*`, `OPENSSL_cleanup`, and
+# `CONF_parse_list`'s element callback. The authority declares the function (and any inline
+# parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the atlas records no
+# function-type typedef and the convention rule has no name to join on. The corresponding export
+# is named per alias by `EXEMPT_CLASSIFICATION`, which is what makes the exemption auditable.
+AUTHORITY_EXPORT_PROTOTYPE = (
+    "not a provider dispatch: restates the type of an exported authority function's prototype "
+    "(`OBJ_*`/`OPENSSL_cleanup`) or of an inline callback parameter of one (`CONF_parse_list`), "
+    "so the crate can call the export through a pointer; the authority declares the function "
+    "(and any inline parameter type) directly rather than through `OSSL_CORE_MAKE_FUNC`, so the "
+    "atlas records no function-type typedef for the convention rule to join on; the "
+    "`EXEMPT_CLASSIFICATION` entry names the export it corresponds to")
+# The two DSOs' own `openssl_rs_*` exports, which each resolves from the other by `dlsym` so the
+# pair shares one thread-local registry. These name this project's symbols, not the authority's.
+CRATE_LOCAL_EXPORT = (
+    "not a provider dispatch: the function-pointer prototype of this project's own "
+    "`openssl_rs_thread_*` export, resolved from the sibling DSO by `dlsym` to share "
+    "thread-local state; it names no authority symbol, so there is no typedef to link to")
+
+
 def _inline(fn: str, spelling: str) -> str:
     return (f"not a provider dispatch: the type of a parameter of `{fn}`, spelled `{spelling}` "
             f"inline in the header rather than as a typedef")
@@ -428,6 +482,22 @@ LINKS: dict[str, tuple[str, ...]] = {
     "EncoderCleanupFn": ("OSSL_ENCODER_CLEANUP",),
     "DecoderConstructFn": ("OSSL_DECODER_CONSTRUCT",),
     "DecoderCleanupFn": ("OSSL_DECODER_CLEANUP",),
+    # `crypto_abi.rs` restates the exported ABI's public `crypto.h` callbacks under short local
+    # names (`ExNewFn` for `CRYPTO_EX_new`, `MemMallocFn` for `CRYPTO_malloc_fn`, ...). The names
+    # carry no `CRYPTO_` prefix and do not end in a form the convention rule can match, so the
+    # authority typedef has to be recorded here. The allocator shapes are spelled in both the
+    # public `crypto.h` and the provider's `OSSL_FUNC_CRYPTO_*` dispatch header; the two agree on
+    # the signature and both are checked, exactly as a convention link to the shared squashed key
+    # would check them.
+    "ExNewFn": ("CRYPTO_EX_new",),
+    "ExDupFn": ("CRYPTO_EX_dup",),
+    "MemMallocFn": ("CRYPTO_malloc_fn", "OSSL_FUNC_CRYPTO_malloc_fn"),
+    "MemReallocFn": ("CRYPTO_realloc_fn", "OSSL_FUNC_CRYPTO_realloc_fn"),
+    "MemFreeFn": ("CRYPTO_free_fn", "OSSL_FUNC_CRYPTO_free_fn"),
+    # `store.h`'s libcrypto-side post-process callback. Its `OSSL_STORE_` prefix is not the
+    # `OSSL_FUNC_` prefix `authority_key` strips, so the convention rule cannot reach it even
+    # though the crate spells the typedef out in the alias's doc comment.
+    "StorePostProcessInfoFn": ("OSSL_STORE_post_process_info_fn",),
 }
 
 # Phase 13's legacy cipher statics and TXT_DB codec declare function-pointer typedefs local to
@@ -476,6 +546,10 @@ NOT_A_DISPATCH: dict[str, str] = {
     "GetFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
     "GetCmdFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
     "InitCryptoFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxGet0GlobalDefaultFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxGetDataFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxGetConfDiagnosticsFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
+    "LibCtxSetConfDiagnosticsFn@src/runtime/dso_shared.rs": DLSYM_PROTOTYPE,
     # --- Phase 14: the libssl application callbacks (`ssl.h`/`tls1.h`/`tls_depr.h`) ----------
     "SrpUsernameCb@src/ssl/ssl_lib.rs": SSL_CALLBACK,
     "SrpVerifyParamCb@src/ssl/ssl_lib.rs": SSL_CALLBACK,
@@ -702,6 +776,14 @@ NOT_A_DISPATCH: dict[str, str] = {
         "BN_BLINDING_create_param",
         "int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, "
         "BN_CTX *ctx, BN_MONT_CTX *m_ctx)"),
+    # The bare spelling of that same parameter (`pub(crate) type BnModExpFn`), which the
+    # default-hook test names so it can compare `BN_mod_exp_mont` through a pointer without
+    # repeating the function-pointer type at the call site. Test-only, so it is exempted on
+    # the same grounds as `BnModExp` above.
+    "BnModExpFn@src/bn/blinding.rs": _inline(
+        "BN_BLINDING_create_param",
+        "int (*bn_mod_exp)(BIGNUM *r, const BIGNUM *a, const BIGNUM *p, const BIGNUM *m, "
+        "BN_CTX *ctx, BN_MONT_CTX *m_ctx)"),
     "ObjNameHashFn": OBJ_INT,
     "ObjNameCmpFn": OBJ_INT,
     "ObjNameFreeFn": OBJ_INT,
@@ -833,6 +915,77 @@ NOT_A_DISPATCH: dict[str, str] = {
     "RecipientInfoPushFn@src/cms/cms_env.rs": SK_PUSH_PROTOTYPE,
     "CharIo": CRATE_LOCAL,
     "NistReduce": CRATE_LOCAL,
+    # The test-only BN/ASN.1 export shapes over on `TEST_ONLY_EXPORT_SHAPE`.
+    "WordOp": TEST_ONLY_EXPORT_SHAPE,
+    "ModBinOp": TEST_ONLY_EXPORT_SHAPE,
+    "NistFn": TEST_ONLY_EXPORT_SHAPE,
+    "It@src/x509/v3_prn.rs": TEST_ONLY_EXPORT_SHAPE,
+    # --- exported authority prototypes with no dispatch typedef ------------------------------
+    # `ConfListCb` is `CONF_parse_list`'s inline element callback; the eight `Obj*` aliases type
+    # the sibling-DSO bridges for the exported `OBJ_*` functions; `CleanupFn` types the
+    # `OPENSSL_cleanup` symbol the libssl DSO resolves from libcrypto. Each is named with its
+    # export in `EXEMPT_CLASSIFICATION` below.
+    "ConfListCb": AUTHORITY_EXPORT_PROTOTYPE,
+    "CleanupFn@src/runtime/dso_shared.rs": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjCreateFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjNid2ObjFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjNid2NameFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjName2NidFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjObj2NidFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjTxt2ObjFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjNewNidFn": AUTHORITY_EXPORT_PROTOTYPE,
+    "ObjAddObjectFn": AUTHORITY_EXPORT_PROTOTYPE,
+    # --- this project's own thread-local exports ----------------------------------------------
+    # The libcrypto/libssl pair resolves each other's `openssl_rs_thread_*` accessors by `dlsym`
+    # so both observe one thread-local registry; the aliases type those resolved addresses.
+    "ThreadGetLocalExFn": CRATE_LOCAL_EXPORT,
+    "ThreadSetLocalExFn": CRATE_LOCAL_EXPORT,
+    "ThreadEventAccessorFn": CRATE_LOCAL_EXPORT,
+}
+
+
+class Exemption(NamedTuple):
+    """What an exempt alias *is*: its category, and the symbols it corresponds to.
+
+    `authority` names the exported authority function(s) an `AUTHORITY_EXPORTED_PROTOTYPE`
+    restates; `crate` names this project's own export(s) a `CRATE_LOCAL` alias restates. The
+    category disambiguates the two, so a reader can always see which symbol an exemption stands
+    for rather than being asked to trust a bare reason string.
+    """
+
+    category: str
+    authority: tuple[str, ...] = ()
+    crate: tuple[str, ...] = ()
+
+
+# Every alias in `NOT_A_DISPATCH` that belongs to a named class is listed here. This is what
+# turns the exemption from a prose reason into a reportable class: the artefact emits
+# `exempt_authority_exported_prototype` and `exempt_crate_local` from these rows, and an alias
+# in `NOT_A_DISPATCH` without an entry here is a problem (see `compare`), so the two tables
+# cannot drift.
+EXEMPT_CLASSIFICATION: dict[str, Exemption] = {
+    "ConfListCb": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE,
+                           authority=("CONF_parse_list",)),
+    "CleanupFn@src/runtime/dso_shared.rs": Exemption(
+        CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, authority=("OPENSSL_cleanup",)),
+    "ObjCreateFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, authority=("OBJ_create",)),
+    "ObjNid2ObjFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, authority=("OBJ_nid2obj",)),
+    "ObjNid2NameFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE,
+                              authority=("OBJ_nid2sn", "OBJ_nid2ln")),
+    "ObjName2NidFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE,
+                              authority=("OBJ_sn2nid", "OBJ_ln2nid", "OBJ_txt2nid")),
+    "ObjObj2NidFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, authority=("OBJ_obj2nid",)),
+    "ObjTxt2ObjFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, authority=("OBJ_txt2obj",)),
+    "ObjNewNidFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE, authority=("OBJ_new_nid",)),
+    "ObjAddObjectFn": Exemption(CATEGORY_AUTHORITY_EXPORTED_PROTOTYPE,
+                                authority=("OBJ_add_object",)),
+    "ThreadGetLocalExFn": Exemption(CATEGORY_CRATE_LOCAL,
+                                    crate=("openssl_rs_thread_local_get_ex",)),
+    "ThreadSetLocalExFn": Exemption(CATEGORY_CRATE_LOCAL,
+                                    crate=("openssl_rs_thread_local_set_ex",)),
+    "ThreadEventAccessorFn": Exemption(CATEGORY_CRATE_LOCAL,
+                                       crate=("openssl_rs_thread_event_key",
+                                              "openssl_rs_thread_event_register")),
 }
 
 
@@ -962,12 +1115,27 @@ def read_crate():
     return identities, aliases, files
 
 
-def resolve(alias: dict, by_key: dict[str, list[str]]) -> tuple[list[str], str, str | None]:
-    """The targets, how the link was made, and the exemption reason if there is one."""
+def resolve(alias: dict, by_key: dict[str, list[str]], *,
+            classification: dict[str, Exemption] | None = None,
+            not_a_dispatch: dict[str, str] | None = None,
+            ) -> tuple[list[str], str, str | None]:
+    """The targets, how the link was made, and the exemption reason if there is one.
+
+    `how` is one of `exempt`, `refused`, `explicit`, `convention`, `documented` or `unlinked`.
+    `refused` is the negative control: an alias may be assigned a category only when the
+    convention does not already reach a real authority function-type typedef. Exempting a name
+    that does have one would silently convert a checkable dispatch callback into an unexamined
+    local shape, which is the hole the court exists to close.
+    """
+    classification = EXEMPT_CLASSIFICATION if classification is None else classification
+    not_a_dispatch = NOT_A_DISPATCH if not_a_dispatch is None else not_a_dispatch
     both = (f"{alias['name']}@{alias['file']}", alias["name"])
-    for key in both:
-        if key in NOT_A_DISPATCH:
-            return [], "exempt", NOT_A_DISPATCH[key]
+    exempt_key = next((k for k in both if k in not_a_dispatch), None)
+    if exempt_key is not None:
+        classified = any(k in classification for k in both)
+        if classified and by_key.get(rust_key(alias["name"])):
+            return [], "refused", None
+        return [], "exempt", not_a_dispatch[exempt_key]
     for key in both:
         if key in LINKS:
             return list(LINKS[key]), "explicit", None
@@ -980,11 +1148,17 @@ def resolve(alias: dict, by_key: dict[str, list[str]]) -> tuple[list[str], str, 
     return [], "unlinked", None
 
 
-def compare(identities_auth, fn_types, typedefs, identities_rs, aliases_rs) -> dict:
+def compare(identities_auth, fn_types, typedefs, identities_rs, aliases_rs, *,
+            classification: dict[str, Exemption] | None = None,
+            not_a_dispatch: dict[str, str] | None = None) -> dict:
+    classification = EXEMPT_CLASSIFICATION if classification is None else classification
+    not_a_dispatch = NOT_A_DISPATCH if not_a_dispatch is None else not_a_dispatch
     out: dict = {
         "identities": {"checked": [], "mismatches": [], "authority_only": []},
         "signatures": {"checked": [], "mismatches": [], "unmapped": [], "unlinked": [],
-                       "not_a_dispatch": [], "authority_only": []},
+                       "not_a_dispatch": [], "refused_exemptions": [],
+                       "exempt_authority_exported_prototype": [],
+                       "exempt_crate_local": [], "authority_only": []},
         "links": {"explicit": 0, "documented": 0, "convention": 0},
         "problems": [],
     }
@@ -1013,10 +1187,31 @@ def compare(identities_auth, fn_types, typedefs, identities_rs, aliases_rs) -> d
     claimed: set[str] = set()
     for alias in aliases_rs:
         name, file = alias["name"], alias["file"]
-        targets, how, reason = resolve(alias, by_key)
+        targets, how, reason = resolve(alias, by_key, classification=classification,
+                                       not_a_dispatch=not_a_dispatch)
         if how == "exempt":
-            out["signatures"]["not_a_dispatch"].append(
-                {"alias": name, "at": file, "why": reason})
+            row = {"alias": name, "at": file, "why": reason}
+            cls = next((classification[k] for k in (f"{name}@{file}", name)
+                        if k in classification), None)
+            if cls is not None:
+                row["category"] = cls.category
+                row["authority"] = list(cls.authority)
+                row["crate"] = list(cls.crate)
+                if cls.category == CATEGORY_CRATE_LOCAL:
+                    out["signatures"]["exempt_crate_local"].append(row)
+                else:
+                    out["signatures"]["exempt_authority_exported_prototype"].append(row)
+            out["signatures"]["not_a_dispatch"].append(row)
+            continue
+        if how == "refused":
+            hidden = by_key.get(rust_key(name), [])
+            out["signatures"]["refused_exemptions"].append(
+                {"alias": name, "at": file, "hidden": hidden})
+            out["problems"].append({
+                "problem": "an exemption names an alias the convention resolves to an authority "
+                           "function-type typedef, so the exemption is refused",
+                "alias": name, "at": file, "hidden": hidden,
+            })
             continue
         if how == "unlinked":
             out["signatures"]["unlinked"].append({"alias": name, "at": file})
@@ -1055,10 +1250,21 @@ def compare(identities_auth, fn_types, typedefs, identities_rs, aliases_rs) -> d
                 out["signatures"]["checked"].append(row)
 
     declared = {f"{a['name']}@{a['file']}" for a in aliases_rs} | {a["name"] for a in aliases_rs}
-    for key in list(LINKS) + list(NOT_A_DISPATCH):
+    for key in list(LINKS) + list(not_a_dispatch):
         if key not in declared:
             out["problems"].append({
                 "problem": "a link or exemption names an alias the crate does not declare",
+                "key": key,
+            })
+    for key in classification:
+        if key not in not_a_dispatch:
+            out["problems"].append({
+                "problem": "a classification names an alias that is not in `NOT_A_DISPATCH`",
+                "key": key,
+            })
+        if key not in declared:
+            out["problems"].append({
+                "problem": "a classification names an alias the crate does not declare",
                 "key": key,
             })
 
@@ -1167,6 +1373,15 @@ def main(argv: list[str]) -> int:
         print(f"authority function-type typedefs   : {len(fn_types)}")
         print(f"crate function-type aliases        : {len(aliases_rs)}")
         print(f"links by source                    : {result['links']}")
+        print(f"exempt classes                     : exported-prototype="
+              f"{len(result['signatures']['exempt_authority_exported_prototype'])} "
+              f"crate-local={len(result['signatures']['exempt_crate_local'])}")
+        print("\n--- exempt: authority exported prototypes ---")
+        for row in result["signatures"]["exempt_authority_exported_prototype"]:
+            print(f"  {row['alias']:<28} {row['at']:<28} {'/'.join(row['authority'])}")
+        print("\n--- exempt: crate-local exports ---")
+        for row in result["signatures"]["exempt_crate_local"]:
+            print(f"  {row['alias']:<28} {row['at']:<28} {'/'.join(row['crate'])}")
         print("\n--- unlinked and unexempted Rust aliases ---")
         for row in result["signatures"]["unlinked"]:
             print(f"  {row['alias']:<28} {row['at']}")
@@ -1193,7 +1408,14 @@ def main(argv: list[str]) -> int:
         "signatures_unmapped": len(result["signatures"]["unmapped"]),
         "signatures_unlinked": len(result["signatures"]["unlinked"]),
         "signatures_not_a_dispatch": len(result["signatures"]["not_a_dispatch"]),
+        "signatures_exempt_authority_exported_prototype": len(
+            result["signatures"]["exempt_authority_exported_prototype"]),
+        "signatures_exempt_crate_local": len(
+            result["signatures"]["exempt_crate_local"]),
+        "signatures_refused_exemptions": len(result["signatures"]["refused_exemptions"]),
         "signatures_authority_only": len(result["signatures"]["authority_only"]),
+        "linked": (result["links"]["explicit"] + result["links"]["documented"]
+                   + result["links"]["convention"]),
         "links_explicit": result["links"]["explicit"],
         "links_documented": result["links"]["documented"],
         "links_convention": result["links"]["convention"],
@@ -1229,7 +1451,11 @@ def main(argv: list[str]) -> int:
             "`Fn` suffix removed, then the `OSSL_FUNC_*_fn` names in its doc comment. An alias "
             "that none of them resolves must be exempted with a reason, so a typo cannot "
             "silently acquire no counterpart; the tables accept `Name@src/path.rs` for a name "
-            "the crate declares twice with different types"
+            "the crate declares twice with different types. An exemption that belongs to a named "
+            "class also carries a category and the export it restates, reported as "
+            "`exempt_authority_exported_prototype` or `exempt_crate_local`; a classified alias "
+            "the convention still resolves to a real typedef is refused, so the category cannot "
+            "hide a checkable dispatch callback"
         ),
         "counts": counts,
         "authority_census": {
@@ -1268,15 +1494,20 @@ def main(argv: list[str]) -> int:
           f"mismatches={counts['signatures_mismatches']} "
           f"unmapped={counts['signatures_unmapped']} unlinked={counts['signatures_unlinked']} "
           f"exempted={counts['signatures_not_a_dispatch']} "
+          f"(exported-prototype={counts['signatures_exempt_authority_exported_prototype']} "
+          f"crate-local={counts['signatures_exempt_crate_local']}) "
+          f"refused={counts['signatures_refused_exemptions']} "
           f"authority-only={counts['signatures_authority_only']}")
-    print(f"  links: explicit={counts['links_explicit']} "
-          f"documented={counts['links_documented']} convention={counts['links_convention']}")
+    print(f"  linked={counts['linked']} "
+          f"(explicit={counts['links_explicit']} documented={counts['links_documented']} "
+          f"convention={counts['links_convention']})")
     print(f"  problems={counts['problems']} "
           f"sensitivity_ok={sensitivity['all_detected']}")
     print(f"  -> {rel(OUT)}")
 
     return 1 if (counts["identities_mismatches"] or counts["signatures_mismatches"]
                  or counts["signatures_unmapped"] or counts["signatures_unlinked"]
+                 or counts["signatures_refused_exemptions"]
                  or counts["problems"] or not sensitivity["all_detected"]) else 0
 
 

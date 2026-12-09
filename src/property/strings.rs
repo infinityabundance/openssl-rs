@@ -67,13 +67,13 @@ use core::ffi::{c_char, c_int, c_ulong, c_void};
 use core::ptr;
 
 use crate::context::{lib_ctx_get_data, OSSL_LIB_CTX_PROPERTY_STRING_INDEX};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 use crate::runtime::lhash::{
     OPENSSL_LH_doall, OPENSSL_LH_error, OPENSSL_LH_free, OPENSSL_LH_insert, OPENSSL_LH_new,
     OPENSSL_LH_retrieve, OPENSSL_LH_strhash, OpenSslLhash,
 };
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_pop, OPENSSL_sk_push, OPENSSL_sk_value,
     OpenSslStack,

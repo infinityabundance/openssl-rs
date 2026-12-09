@@ -79,6 +79,7 @@
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr;
 
+use crate::crypto_abi::{CRYPTO_clear_free, CRYPTO_malloc, OPENSSL_cleanse};
 use crate::evp::asymcipher::{
     EVP_PKEY_decrypt, EVP_PKEY_decrypt_init, EVP_PKEY_encrypt, EVP_PKEY_encrypt_init,
 };
@@ -105,7 +106,6 @@ use crate::evp::signature::{
 use crate::provider::ossl_provider_libctx;
 use crate::rand::rand_lib::RAND_priv_bytes_ex;
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::{CRYPTO_clear_free, CRYPTO_malloc, OPENSSL_cleanse};
 use crate::ui::ui_lib::{UI_add_input_string, UI_add_verify_string, UI_free, UI_new, UI_process};
 
 /// `BUFSIZ` — `<stdio.h>` on this platform; `EVP_read_pw_string_min`'s local buffer length.

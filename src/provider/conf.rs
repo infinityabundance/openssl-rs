@@ -71,6 +71,7 @@
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
+use crate::crypto_abi::CRYPTO_strdup;
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::conf::lib::{NCONF_get0_libctx, NCONF_get_section};
@@ -81,7 +82,6 @@ use crate::runtime::err::err_sites::{
     PROVIDER_CONF_328, PROVIDER_CONF_412,
 };
 use crate::runtime::err::{raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_strdup;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_pop, OPENSSL_sk_pop_free,
     OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack,

@@ -1,0 +1,61 @@
+{
+ "receipt": "publish-0.0.65",
+ "date": "2026-12-09",
+ "crate": "openssl-rs",
+ "version": "0.0.65",
+ "registry": "crates-io",
+ "status": "PUBLISHED",
+ "source_identity": {
+  "commit": "235afc6296203b7508b90e1b49622754dd2abc67",
+  "candidate_commit": "235afc6296203b7508b90e1b49622754dd2abc67",
+  "note": "Packaged from commit 235afc629, as recorded in the published .cargo_vcs_info.json. The only install-tree build receipt, atlas-refresh/build-0.0.65.json, measures an earlier source commit, b36977a6990a7115d0ca6382b23b2ab64104fbfe (2026-12-06). The published source is a later tree: `git diff --stat b36977a69 235afc629 -- src Cargo.toml Cargo.lock build.rs` reports 93 files changed (6,907 insertions, 4,737 deletions), so this receipt binds packaging identity only and does not claim that the build-0.0.65 install tree corresponds to the published source. No build was measured at 235afc629; docs/STATUS-2026-12-08.md §1 names the build-relevant candidate as b25eab9f1 and records that no measurement was re-run there. Reconciliation: build-0.0.65.json, docs/STATUS-2026-12-08.md and forensics/POST-RELEASE-0.0.65-2026-12-09.md."
+ },
+ "packaging": {
+  "status": "PUBLISHED",
+  "checksum": "a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31",
+  "crate_sha256": "a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31",
+  "files": 1375,
+  "compressed_bytes": 10332878,
+  "note": "MEASURED from the registry-served payload on 2026-12-09: the published .crate was downloaded from static.crates.io/crates/openssl-rs/openssl-rs-0.0.65.crate, its sha256 recomputed, and its size and file membership read from the downloaded bytes. The published crate is 10,332,878 B / 1,375 files. These are the published values, not the earlier dry-run values (10,327,905 B / 1,370 files, sha256 28ec5cf9…)."
+ },
+ "artefacts": {
+  "note": "Install-tree hashes are recorded in atlas-refresh/build-0.0.65.json, measured at b36977a69, not at the published source commit 235afc629. The crate ships source and documentation only, with no binary, so the published payload carries no install-tree artefact."
+ },
+ "evidence_position": {
+  "closure": "Not re-measured at 0.0.65. Measurements are recorded at their own source commits; this receipt binds packaging identity only.",
+  "safe_compatible": "0 of the 33 admitted cohort families carry a SAFE_COMPATIBLE graduation. `openssh` is the one risk-accepted family (ETP-T15, 2026-11-23); risk acceptance is not a graduation.",
+  "boundary_seal": "BOUNDARY and SEAL gates remain NOT_RUN for the S16-S61 cluster. Preparing or publishing a release discharges nothing."
+ },
+ "instruments_not_run_at_this_identity": [
+  "full library test suite at the published source commit 235afc629 (NOT_RUN; the last recorded full-library floor is 2,823 passed / 0 failed / 56 ignored in docs/TODO-LEDGER.json, and the 2,831 preparation-tree run is recorded at 3ac87e83e in evidence/release-0.0.65/PUBLICATION.md)",
+  "install-tree rebuild at the published source commit 235afc629 (NOT_RUN; build-0.0.65.json measures the earlier tree b36977a69)",
+  "both consumer closures (not re-measured at 0.0.65)",
+  "ASan, TSan, dudect, authority differential, full forensic regeneration",
+  "independent review of the release itself"
+ ],
+ "release_process": {
+  "merge": "Not performed: PR #104 is OPEN / MERGEABLE / BLOCKED at 235afc629; main has not advanced.",
+  "tag": "Annotated tag v0.0.65 (object 6548bc89…) dereferences to 235afc629 and supersedes the development tag at 3ac87e83e.",
+  "upload": "PERFORMED 2026-12-09T19:51:05.036523Z: the command `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 -- env CARGO_BUILD_JOBS=4 cargo publish` uploaded openssl-rs v0.0.65 to crates-io, and the registry serves the crate.",
+  "disclosure": "Written after the upload from observed registry facts; every field that describes a post-upload event says so."
+ },
+ "non_claims": [
+  "This is not a verification event, a graduation, or a compatibility claim.",
+  "The crate ships source and documentation only; no shared object is distributed.",
+  "Publishing discharges no obligation and does not advance any mechanism to SAFETY_DISCHARGED.",
+  "The checksum and file count describe what the registry served; they are not evidence that the crate contents were audited.",
+  "The 2,831-test preparation run and the published .crate are different identities: the test run was at 3ac87e83e, the published crate is from 235afc629."
+ ],
+ "registry_verification": {
+  "checksum": "a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31",
+  "checksum_prefix": "a5f71935",
+  "crate_size": 10332878,
+  "published_at": "2026-12-09T19:51:05.036523Z",
+  "download_sha256_recomputed": "a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31",
+  "download_verification": "RUN at 2026-12-09: downloaded https://static.crates.io/crates/openssl-rs/openssl-rs-0.0.65.crate, recomputed sha256 a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31 over 10,332,878 bytes; matches the registry API checksum and size and reports 1,375 files",
+  "verified_at": "2026-12-09",
+  "verified_by": "registry API read plus downloaded-.crate inspection (forensics/POST-RELEASE-0.0.65-2026-12-09.md)",
+  "status": "VERIFIED",
+  "note": "The payload was downloaded from static.crates.io/crates/openssl-rs/openssl-rs-0.0.65.crate and re-hashed; the recomputed sha256 matches the registry API checksum and crate_size, and the downloaded .crate contains 1,375 files. This removes the download-checksum verification from instruments_not_run_at_this_identity."
+ }
+}

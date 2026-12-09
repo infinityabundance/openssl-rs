@@ -1,0 +1,31 @@
+== mode: default ==
+libssl   base = 0x7fd57ee00000 (/work/artifacts/phase2/install/lib/libssl.so.3)
+libcrypto base = 0x7fd57f800000 (/work/artifacts/phase2/install/lib/libcrypto.so.3)
+local CRYPTO_malloc resolves to /work/artifacts/phase2/install/lib/libssl.so.3 at base 0x7fd57ee00000 (offset 0x485220)
+-- (a) entry-point pointer comparison --
+dlsym(libcrypto,"CRYPTO_malloc") = 0x7fd57fccc230
+dlsym(libssl,   "CRYPTO_malloc") = 0x7fd57fccc230
+libssl LOCAL    CRYPTO_malloc    = 0x7fd57f285220  (crypto==0x7fd57fccc230 local==0x7fd57fccc230)
+dlsym(libcrypto,"CRYPTO_free")   = 0x7fd57fccc150
+dlsym(libssl,   "CRYPTO_free")   = 0x7fd57fccc150
+libssl LOCAL    CRYPTO_free      = 0x7fd57f285140
+dlsym(libcrypto,"OPENSSL_cleanse")= 0x7fd57fcd0470
+dlsym(libssl,   "OPENSSL_cleanse")= 0x7fd57fcd0470
+libssl LOCAL    OPENSSL_cleanse  = 0x7fd57f289460
+-- CRYPTO_get_mem_functions --
+libcrypto reports malloc=0x7fd57fccc230 realloc=0x7fd57fccc400 free=0x7fd57fccc150
+libssl   reports malloc=0x7fd57f285220 realloc=0x7fd57f2853f0 free=0x7fd57f285140
+get_mem malloc equal=0  free equal=0
+-- hook slots (MALLOC_FN/REALLOC_FN/FREE_FN) before any install --
+libcrypto MALLOC_FN=(nil) REALLOC_FN=(nil) FREE_FN=(nil)
+libssl   MALLOC_FN=(nil) REALLOC_FN=(nil) FREE_FN=(nil)
+hook FREE_FN equal=1 (both null => both use libc default free)
+-- (c) cross-free under the shipped libc defaults --
+libcrypto CRYPTO_malloc(64) = 0x5591baa13350
+freed that block via libssl LOCAL CRYPTO_free: ok
+libssl LOCAL CRYPTO_malloc(64) = 0x5591baa13350
+freed that block via libcrypto CRYPTO_free: ok
+-- (b) is allocator().is_shared() true? (queue-witness inference) --
+raise via libssl LOCAL ERR_new, read via libcrypto ERR_peek_error = 0x400010e1 (expect 0x400010e1)
+cross-visible => libssl err_state_ptr took the shared branch => is_shared() true: 1
+== end mode default ==

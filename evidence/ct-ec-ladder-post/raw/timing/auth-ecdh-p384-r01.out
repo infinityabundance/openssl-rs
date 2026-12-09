@@ -1,0 +1,3 @@
+LIB /work/forensics/authorities/prefix/openssl-3.6.4-production/lib/libcrypto.so.3
+CHECK ecdh shared= bc1f2472d3fae60398d9a54840aa2ea7421e854110e7f1987c4c44e367b3e99a910549d6acb467a8fe22d8512f8e5561
+RESULT ecdh curve=p384 median_us=378.784 min_us=371.267 max_us=493.403 spread=0.3224 iters=20 runs=5

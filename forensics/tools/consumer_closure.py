@@ -82,6 +82,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+try:  # pragma: no cover - package member vs standalone script
+    from . import git_blob_stream as _git_blob_stream
+except (ImportError, ValueError):  # pragma: no cover
+    import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
+
 SCHEMA = "openssl-rs/campaign/safe-c33/consumer-closure/v2"
 TOOL = "forensics/tools/consumer_closure.py"
 OPENSYM = re.compile(r"^(?:libcrypto|libssl)\.so(?:\.\d+)*$")
@@ -101,8 +106,26 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+class ToolAbsent(RuntimeError):
+    """An external tool this analysis needs is not installed.
+
+    That is an environment gap, not a failed analysis: it is reported as
+    ``NOT_RUN`` (exit 2) and names the tool, instead of aborting as a
+    traceback. A tool that is present but exits nonzero is still a finding.
+    """
+
+    def __init__(self, tool: str) -> None:
+        super().__init__(f"{tool} absent")
+        self.tool = tool
+
+
 def run(argv, *, env=None, stdin=None, check=False):
-    res = subprocess.run(argv, capture_output=True, text=True, env=env, input=stdin)
+    try:
+        res = subprocess.run(argv, capture_output=True, text=True, env=env, input=stdin)
+    except FileNotFoundError as exc:
+        # ID-ABSENT-TOOL: nm/objdump/readelf/git is not installed here. Report
+        # NOT_RUN rather than turning an environment gap into a traceback.
+        raise ToolAbsent(argv[0]) from exc
     if check and res.returncode != 0:
         raise RuntimeError(f"{argv[0]} failed ({res.returncode}): {res.stderr.strip()}")
     return res
@@ -38996,33 +39019,29 @@ def adjudicate(obligation: dict, mechanisms: dict, boundaries: list[dict],
 # --------------------------------------------------------------------------- #
 
 def git_blob_hashes(repo: Path, commit: str, files: list[str]) -> tuple[dict, str | None]:
-    """Return {path: sha256} of the blobs at ``commit`` using cat-file --batch."""
-    proc = subprocess.Popen(["git", "-C", str(repo), "cat-file", "--batch"],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE)
-    out = {}
+    """Return {path: sha256} of the blobs at ``commit`` using cat-file --batch.
+
+    One persistent ``cat-file --batch`` conversation is consumed one object at a
+    time through :class:`git_blob_stream.GitBlobStream`, so peak memory tracks
+    the largest object rather than the whole population.  The return shape and
+    semantics are unchanged: a path that is missing, is not a blob, or cannot be
+    read maps to ``None``; a failed git child leaves every unread path ``None``
+    and the error slot is still ``None`` (the caller compares only digests
+    present on both sides).  The child is reaped by the context manager.
+    """
+    out: dict = {f: None for f in files}
     try:
-        for f in files:
-            proc.stdin.write(f"{commit}:{f}\n".encode())
-            proc.stdin.flush()
-            header = proc.stdout.readline().decode(errors="replace").strip()
-            if not header or header.endswith(" missing"):
-                out[f] = None
-                continue
-            parts = header.split()
-            if len(parts) < 3 or parts[1] != "blob":
-                out[f] = None
-                continue
-            size = int(parts[2])
-            data = proc.stdout.read(size)
-            proc.stdout.read(1)  # trailing newline
-            out[f] = hashlib.sha256(data).hexdigest()
-    finally:
-        try:
-            proc.stdin.close()
-        except Exception:
-            pass
-        proc.wait()
+        with _git_blob_stream.GitBlobStream(repo) as stream:
+            for f in files:
+                try:
+                    out[f] = stream.sha256(f"{commit}:{f}").digest
+                except _git_blob_stream.MissingBlob:
+                    out[f] = None
+                except _git_blob_stream.GitProtocolError:
+                    # The historical helper recorded ``None`` for a non-blob.
+                    out[f] = None
+    except _git_blob_stream.GitError:
+        pass
     return out, None
 
 
@@ -49874,7 +49893,12 @@ def main(argv=None) -> int:
     if not args.family or not args.artifact:
         ap.error("--family and --artifact are required unless --self-test is used")
 
-    receipt = build_receipt(args)
+    try:
+        receipt = build_receipt(args)
+    except ToolAbsent as absent:
+        print(f"NOT_RUN: external tool {absent.tool!r} is absent; the consumer "
+              "closure cannot be derived")
+        return 2
     if args.output:
         out = Path(args.output)
         if not out.is_absolute():

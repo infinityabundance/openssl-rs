@@ -1,0 +1,45 @@
+witness delta: 42 now, 42 in the baseline
+  unchanged: 1
+  added:     0
+  removed:   0
+  chains:    13 (caller chain changed -- review these)
+  moved:     13 (address ranges shifted -- expected on a new build)
+  CHAIN   ecdsa/known-and-attributed-residue bignum::from_bytes\b
+            was: \bBN_bin2bn\b <- \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+            now: \bBN_bin2bn\b <- \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+  CHAIN   ecdsa/known-and-attributed-residue ecdsa_sign_setup\b
+            was: \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+            now: \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+  CHAIN   ecdsa/known-and-attributed-residue fixed_base::typed_base_mul_x\b
+            was: \bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\b <- \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+            now: \bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\b <- \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+  CHAIN   ecdsa/known-and-attributed-residue ossl_bn_gen_dsa_nonce_fixed_top_be32\b
+            was: \bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\b <- \bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\b <- \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+            now: \bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\b <- \bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\b <- \bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\b <- \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+  CHAIN   ecdsa/known-and-attributed-residue sign_sig_impl\b
+            was: \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+            now: \bossl_ecdsa_simple_sign_sig\b <- \bdo_ecdsa\b <- \bmain\b
+  CHAIN   length/authorised-boundary mod_exp_core_consttime_from_parts_prepared\b
+            was: \bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\b <- \bBN_mod_exp_mont_consttime\b <- \bdo_modexp\b <- \bmain\b
+            now: \bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\b <- \bBN_mod_exp_mont_consttime\b <- \bdo_modexp\b <- \bmain\b
+  CHAIN   mlkem/known-and-attributed-residue matrix_expand\b
+            was: \bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\b <- \bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\b <- \bEVP_PKEY_fromdata\b <- \bkey_from_seed\b <- \bmain\b
+            now: \bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\b <- \bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\b <- \bEVP_PKEY_fromdata\b <- \bkey_from_seed\b <- \bmain\b
+  CHAIN   mlkem/inherent-fault-decision ml_kem_pairwise_test\b
+            was: \bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\b <- \bEVP_PKEY_fromdata\b <- \bkey_from_seed\b <- \bmain\b
+            now: \bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\b <- \bEVP_PKEY_fromdata\b <- \bkey_from_seed\b <- \bmain\b
+  CHAIN   rsa/authorised-boundary \bBN_bn2binpad\b
+            was: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_crt\b <- \bmain\b
+            now: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_crt\b <- \bmain\b
+  CHAIN   rsa/inherent-fault-decision rsa_ossl::rsa_ossl_mod_exp\b|rsa_ossl_mod_exp\b
+            was: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_crt\b <- \bmain\b
+            now: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_crt\b <- \bmain\b
+  CHAIN   rsa_blind/authorised-boundary \bBN_bn2binpad\b
+            was: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_noncrt\b <- \bmain\b
+            now: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_noncrt\b <- \bmain\b
+  CHAIN   rsa_blind/inherent-fault-decision rsa_ossl::rsa_ossl_mod_exp\b|rsa_ossl_mod_exp\b
+            was: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_crt\b <- \bmain\b
+            now: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_crt\b <- \bmain\b
+  CHAIN   rsa_noncrt/authorised-boundary \bBN_bn2binpad\b
+            was: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_noncrt\b <- \bmain\b
+            now: \bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\b <- \brun_noncrt\b <- \bmain\b

@@ -76,8 +76,9 @@
 
 use core::ffi::{c_char, c_int, c_void};
 use core::ptr;
-use core::sync::atomic::{AtomicI32, AtomicI64, AtomicPtr, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicPtr, Ordering};
 
+use crate::runtime::dso_shared;
 use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_zalloc};
 use crate::runtime::stack::{
     OPENSSL_sk_delete, OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push,
@@ -236,6 +237,7 @@ pub(crate) fn rearm_for_test() {
     INIT_THREAD_RUNONCE.store(0, Ordering::Release);
     DESTRUCTOR_SANE.store(-1, Ordering::Release);
     GLOB_TEVENT_REG.store(ptr::null_mut(), Ordering::Release);
+    GLOB_TEVENT_REG_SHARED.store(false, Ordering::Release);
     assert_eq!(
         ossl_init_thread(),
         1,
@@ -265,6 +267,10 @@ pub(crate) fn rearm_for_test() {
 /// A `static mut` in the authority, an atomic pointer here. `init_thread_deregister(NULL, 1)`
 /// writes NULL to it, which is the one place it is cleared without the register's own lock.
 static GLOB_TEVENT_REG: AtomicPtr<GlobalTeventRegister> = AtomicPtr::new(ptr::null_mut());
+
+/// True when `GLOB_TEVENT_REG` was taken from the sibling through the cross-DSO bridge, so this
+/// DSO does **not** own it and `ossl_cleanup_thread` must not free it. Reset by `rearm_for_test`.
+static GLOB_TEVENT_REG_SHARED: AtomicBool = AtomicBool::new(false);
 
 /// `static CRYPTO_ONCE tevent_register_runonce = CRYPTO_ONCE_STATIC_INIT`.
 ///
@@ -304,8 +310,78 @@ extern "C" fn create_global_tevent_register() {
     GLOB_TEVENT_REG.store(gtr, Ordering::Release);
 }
 
+/// The address of this DSO's [`openssl_rs_thread_event_key`] definition, for the same-object guard.
+fn thread_event_key_sym() -> *mut c_void {
+    openssl_rs_thread_event_key as *const () as *mut c_void
+}
+
+/// The address of this DSO's [`openssl_rs_thread_event_register`] definition.
+fn thread_event_register_sym() -> *mut c_void {
+    openssl_rs_thread_event_register as *const () as *mut c_void
+}
+
+/// `CRYPTO_THREAD_LOCAL *openssl_rs_thread_event_key(void)` — project-internal accessor.
+///
+/// Returns libcrypto's thread-event key after ensuring it exists. libssl resolves the libcrypto
+/// definition through `dso_shared`, so both DSOs keep one per-thread handler list; libcrypto's
+/// own resolve is its own definition and stays local (the same-object guard). Not an authority
+/// symbol: it is declared in `forensics/tools/internal_exports.py`.
+#[no_mangle]
+pub extern "C" fn openssl_rs_thread_event_key() -> *mut c_void {
+    if let Some(p) = dso_shared::shared_thread_event_key(thread_event_key_sym()) {
+        return p;
+    }
+    if ossl_init_thread() == 0 {
+        return ptr::null_mut();
+    }
+    destructor_key_ptr().cast::<c_void>()
+}
+
+/// `GLOBAL_TEVENT_REGISTER *openssl_rs_thread_event_register(void)` — project-internal accessor.
+///
+/// Returns libcrypto's guard register after ensuring it exists, so registration and deregistration
+/// through either DSO share one stack and one lock. Not an authority symbol; declared in
+/// `forensics/tools/internal_exports.py`.
+#[no_mangle]
+pub extern "C" fn openssl_rs_thread_event_register() -> *mut c_void {
+    if let Some(p) = dso_shared::shared_thread_event_register(thread_event_register_sym()) {
+        return p;
+    }
+    if ossl_init_thread() == 0 {
+        return ptr::null_mut();
+    }
+    get_global_tevent_register().cast::<c_void>()
+}
+
+/// The key to use for this thread's handler list: the sibling's when sharing is active, otherwise
+/// this DSO's own. `None` means the local key has not been created (or the bridge failed), and the
+/// callers answer the no-key result rather than touching an uninitialised pthread key.
+fn thread_event_key() -> Option<*mut CryptoThreadLocal> {
+    match dso_shared::shared_thread_event_key(thread_event_key_sym()) {
+        Some(p) if !p.is_null() => return Some(p.cast::<CryptoThreadLocal>()),
+        Some(_) => return None,
+        None => {}
+    }
+    if destructor_key_sane() {
+        Some(destructor_key_ptr())
+    } else {
+        None
+    }
+}
+
 /// `static GLOBAL_TEVENT_REGISTER *get_global_tevent_register(void)`.
 fn get_global_tevent_register() -> *mut GlobalTeventRegister {
+    // One register across the pair: libssl caches libcrypto's pointer, which is also what makes
+    // the two DSOs' `GLOB_TEVENT_REG` statics name one object at runtime.
+    if let Some(p) = dso_shared::shared_thread_event_register(thread_event_register_sym()) {
+        let p = p.cast::<GlobalTeventRegister>();
+        if p.is_null() {
+            return ptr::null_mut();
+        }
+        GLOB_TEVENT_REG_SHARED.store(true, Ordering::Release);
+        GLOB_TEVENT_REG.store(p, Ordering::Release);
+        return p;
+    }
     // SAFETY: `create_global_tevent_register` is a valid `extern "C"` initialiser with no
     // parameters, which is what the run-once requires; the `once` pointer is this module's own
     // storage.
@@ -330,21 +406,21 @@ fn get_global_tevent_register() -> *mut GlobalTeventRegister {
 /// `ctx` is accepted and unused in this build: the FIPS build keys the list on the context
 /// as well as the thread, and the non-FIPS build does not.
 fn get_thread_event_handler(_ctx: *mut c_void) -> *mut *mut ThreadEventHandler {
-    if !destructor_key_sane() {
+    let Some(key) = thread_event_key() else {
         return ptr::null_mut();
-    }
-    // SAFETY: the key is live per the guard above, which is the same contract the authority's
+    };
+    // SAFETY: `key` is live per the guard above, which is the same contract the authority's
     // `CRYPTO_THREAD_get_local` call has.
-    unsafe { CRYPTO_THREAD_get_local(destructor_key_ptr()).cast::<*mut ThreadEventHandler>() }
+    unsafe { CRYPTO_THREAD_get_local(key).cast::<*mut ThreadEventHandler>() }
 }
 
 /// `static int set_thread_event_handler(OSSL_LIB_CTX *ctx, THREAD_EVENT_HANDLER **hands)`.
 fn set_thread_event_handler(_ctx: *mut c_void, hands: *mut *mut ThreadEventHandler) -> c_int {
-    if !destructor_key_sane() {
+    let Some(key) = thread_event_key() else {
         return 0;
-    }
+    };
     // SAFETY: as `get_thread_event_handler`.
-    unsafe { CRYPTO_THREAD_set_local(destructor_key_ptr(), hands.cast::<c_void>()) }
+    unsafe { CRYPTO_THREAD_set_local(key, hands.cast::<c_void>()) }
 }
 
 /// `static THREAD_EVENT_HANDLER **manage_thread_local(OSSL_LIB_CTX *ctx, int alloc, int keep)`.
@@ -503,6 +579,14 @@ extern "C" fn ossl_init_thread_once() {
 /// failure here refuses the caller's key too — which is why the crate's `CRYPTO_THREAD_init_local`
 /// carries the marker for this call.
 pub(crate) fn ossl_init_thread() -> c_int {
+    // When libssl is sharing libcrypto's key, libcrypto owns the run-once; asking its accessor
+    // creates the key once and this DSO deliberately creates no second key. In libcrypto the
+    // resolve is its own definition, so this returns `None` and the local run-once below runs.
+    match dso_shared::shared_thread_event_key(thread_event_key_sym()) {
+        Some(p) if !p.is_null() => return 1,
+        Some(_) => return 0,
+        None => {}
+    }
     // SAFETY: `ossl_init_thread_once` is a valid `extern "C"` initialiser with no parameters,
     // which is what the run-once requires; the `once` pointer is this module's own storage.
     if unsafe { CRYPTO_THREAD_run_once(INIT_THREAD_RUNONCE.as_ptr(), Some(ossl_init_thread_once)) }
@@ -553,8 +637,10 @@ extern "C" fn init_thread_destructor(hands: *mut c_void) {
 /// guards observe.
 pub(crate) fn ossl_cleanup_thread() {
     let gtr = get_global_tevent_register();
-    if !gtr.is_null() {
-        // SAFETY: `gtr` is live. `all = 1` frees it, so nothing else may use it afterwards.
+    // A register taken from the sibling is libcrypto's to release; only a locally created one is
+    // freed here. The key is likewise local only when the shared bridge was not used.
+    if !gtr.is_null() && !GLOB_TEVENT_REG_SHARED.load(Ordering::Acquire) {
+        // SAFETY: `gtr` is live and locally owned. `all = 1` frees it, so nothing else may use it.
         unsafe { init_thread_deregister(ptr::null_mut(), true, gtr) };
     }
     // SAFETY: the key is live if the sentinel says so; the call is harmless otherwise because
@@ -564,6 +650,7 @@ pub(crate) fn ossl_cleanup_thread() {
         unsafe { crate::runtime::thread::thread_key_free(destructor_key_ptr()) };
     }
     DESTRUCTOR_SANE.store(-1, Ordering::Release);
+    GLOB_TEVENT_REG_SHARED.store(false, Ordering::Release);
 }
 
 // ---------------------------------------------------------------------------

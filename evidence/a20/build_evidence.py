@@ -7,11 +7,14 @@ against the recorded sources and writes the decision and the controls.  No
 timestamp is written anywhere, every array is sorted by the writer, and two runs
 over the same records reproduce the same bytes.
 
-    python3 evidence/a20/build_evidence.py [--out DIR]
+    python3 evidence/a20/build_evidence.py --source-commit COMMIT [--out DIR]
 
 The default output directory is this file's directory.  ``--out`` exists so the
 gate can compare two runs, and so a refusal can be inspected without touching the
-committed records.
+committed records.  ``--source-commit`` is the identity the records describe;
+when it is absent the identity the committed ``POLICY-PIN.json`` already
+declares is used, and a missing or invalid record is a refusal, never a fallback
+to a hardcoded base.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,11 +35,37 @@ sys.path.insert(0, str(TOOLS))
 import policy_engine as pe  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-BASE_COMMIT = "a1c3fa61b4c225ea002e321e0ab50937253101e0"
+#: An identity is a 7-40 character hex commit; a non-commit is refused before
+#: any record is written.
+_COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 POLICY_ID = "release-policy"
 POLICY_PATH = "evidence/a20/POLICY.json"
 UPSTREAM = "P-CAMPAIGN"
 MAINTAINER = "P-PRINCIPAL"
+
+
+def _declared_identity(record: Path) -> str:
+    """The commit the committed record declares; never a hardcoded base.
+
+    Used only when ``--source-commit`` is absent.  A missing explicit identity
+    is taken from the record under observation; a record that is absent,
+    unreadable or declares no valid commit is a refusal, not a fallback.
+    """
+    try:
+        document = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise SystemExit(
+            f"a20: no --source-commit was given and {record} declares no readable "
+            f"identity: {error}"
+        )
+    candidate = document.get("candidate") if isinstance(document, dict) else None
+    identity = candidate.get("commit") if isinstance(candidate, dict) else None
+    if not isinstance(identity, str) or not _COMMIT_RE.match(identity):
+        raise SystemExit(
+            f"a20: no --source-commit was given and {record} declares no valid "
+            "candidate.commit; refusing rather than defaulting to a hardcoded base"
+        )
+    return identity
 
 
 def source(tool: str, record: str, locator: str) -> dict[str, str]:
@@ -240,7 +270,7 @@ def build_policy() -> dict[str, Any]:
     return body
 
 
-def build_pin(policy: dict[str, Any]) -> dict[str, Any]:
+def build_pin(policy: dict[str, Any], source_commit: str) -> dict[str, Any]:
     return {
         "schema": pe.PIN_SCHEMA,
         "policyId": policy["policyId"],
@@ -248,7 +278,7 @@ def build_pin(policy: dict[str, Any]) -> dict[str, Any]:
         "policyPath": POLICY_PATH,
         "pinnedAt": "2026-11-24",
         "pinnedBy": {"role": "maintainer", "identity": MAINTAINER},
-        "candidate": {"commit": BASE_COMMIT, "producedBy": UPSTREAM},
+        "candidate": {"commit": source_commit, "producedBy": UPSTREAM},
         "note": (
             "the pin records the policy's digest and the party that pinned it; it is "
             "recorded separately from the policy so that amending the policy is "
@@ -258,8 +288,10 @@ def build_pin(policy: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_decision(policy: dict[str, Any], pin: dict[str, Any]) -> dict[str, Any]:
-    candidate, problems = pe.resolve_candidate(REPO, commit=BASE_COMMIT)
+def build_decision(
+    policy: dict[str, Any], pin: dict[str, Any], source_commit: str
+) -> dict[str, Any]:
+    candidate, problems = pe.resolve_candidate(REPO, commit=source_commit)
     if problems:
         raise SystemExit(f"a20: the candidate cannot be resolved: {problems}")
     return pe.evaluate(
@@ -313,13 +345,26 @@ def write(path: Path, value: Any) -> None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(HERE))
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help=(
+            "the commit the records describe; default: the candidate.commit "
+            "the committed evidence/a20/POLICY-PIN.json already declares"
+        ),
+    )
     args = parser.parse_args(argv)
+    source_commit = args.source_commit
+    if source_commit is None:
+        source_commit = _declared_identity(HERE / "POLICY-PIN.json")
+    elif not _COMMIT_RE.match(source_commit):
+        parser.error("--source-commit must be a 7-40 character hex commit")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
     policy = build_policy()
-    pin = build_pin(policy)
-    decision = build_decision(policy, pin)
+    pin = build_pin(policy, source_commit)
+    decision = build_decision(policy, pin, source_commit)
     controls = build_controls()
 
     write(out / "POLICY.json", policy)
@@ -332,7 +377,7 @@ def main(argv: list[str]) -> int:
         f"policy={policy['policyId']} digest={policy['digest'][:16]} "
         f"version={policy['version']} default={policy['default']} "
         f"scores={str(policy['scores']).lower()} obligations={len(policy['obligations'])} "
-        f"pin={pin['policyDigest'][:16]} candidate={BASE_COMMIT[:9]} "
+        f"pin={pin['policyDigest'][:16]} candidate={source_commit[:9]} "
         f"decision={decision['decision']} codes="
         f"{','.join(decision['codes']) if decision['codes'] else 'NONE'} "
         f"met={len(decision['met'])} unmet={len(decision['unmet'])} "
@@ -340,7 +385,7 @@ def main(argv: list[str]) -> int:
         f"notApplicable={len(decision['notApplicable'])} "
         f"controls={controls['totals']['controls']} "
         f"codesCovered={controls['totals']['coveredCodes']}/{controls['totals']['refusalCodes']} "
-        f"positives={controls['totals']['positives']} commit={BASE_COMMIT[:9]}"
+        f"positives={controls['totals']['positives']} commit={source_commit[:9]}"
     )
     print(f"a20: unmet = {','.join(decision['unmet']) if decision['unmet'] else 'NONE'}")
     return pe.EXIT_OK

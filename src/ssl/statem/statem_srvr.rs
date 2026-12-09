@@ -64,11 +64,11 @@ use core::ffi::{c_int, c_uint};
 use core::ptr;
 use core::sync::atomic::Ordering;
 
-use crate::packet::Wpacket;
-use crate::runtime::foreign::OwnedCtx;
-use crate::runtime::mem_coords::SeamFile;
-use crate::runtime::owned_buf::OwnedBuf;
-use crate::runtime::owned_str::OwnedCStr;
+use crate::foreign_leaf::OwnedCtx;
+use crate::mem_coords::SeamFile;
+use crate::owned_leaf::OwnedBuf;
+use crate::owned_leaf::OwnedCStr;
+use crate::packet_leaf::Wpacket;
 use crate::ssl::ssl_ciph_table as t;
 use crate::ssl::ssl_lib::Ssl;
 use crate::ssl::statem::statem::{ossl_statem_fatal, ossl_statem_in_error};
@@ -896,7 +896,7 @@ unsafe fn tls_handle_status_request(s: *mut Ssl) -> c_int {
                             ossl_statem_fatal(
                                 s,
                                 SSL_AD_INTERNAL_ERROR,
-                                crate::runtime::err::err_reasons::SSL_R_CLIENTHELLO_TLSEXT,
+                                crate::err_reasons::SSL_R_CLIENTHELLO_TLSEXT,
                             )
                         };
                         return 0;
@@ -940,7 +940,7 @@ unsafe fn tls_handle_alpn(s: *mut Ssl) -> c_int {
                     // SAFETY: `s` is live; `selected`/`selected_len` name a live buffer and the
                     // `s3_alpn_selected` member obeys the member-buffer invariant.
                     unsafe {
-                        use crate::runtime::mem::CRYPTO_memdup;
+                        use crate::ssl::crypto_abi::CRYPTO_memdup;
                         let mut slot = (*s).s3_alpn_selected_slot();
                         slot.clear(core::ptr::null(), 0);
                         let dup = CRYPTO_memdup(
@@ -1617,6 +1617,7 @@ fn extension_was_seen(seen: u64, etype: u16) -> bool {
 fn parse_client_hello_extensions<'a>(
     exts: &'a [u8],
     exts_at: usize,
+    preferred_groups: &[u16],
 ) -> Result<ParsedExtensions<'a>, HelloReject> {
     // Collection pass (`tls_collect_extensions`): every header must frame a body inside the block,
     // no recognised type may repeat, and `pre_shared_key` must be the last extension. This runs
@@ -1797,12 +1798,24 @@ fn parse_client_hello_extensions<'a>(
                     let key = shares
                         .take(klen)
                         .ok_or(HelloReject::DECODE_LENGTH_MISMATCH)?;
-                    if p.keyshare_group == 0
-                        && group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519
-                        && klen == 32
-                    {
-                        p.keyshare_group = group;
-                        p.client_share = key;
+                    if p.keyshare_group == 0 {
+                        if let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) {
+                            // A group has a server path when it is a hybrid KEM or a classical
+                            // ECDHE row `tls1_group_id2kex` can generate. The share must be for a
+                            // group the server also offers, and its length must match the group
+                            // table. Keeping the first *offered* share (rather than the first
+                            // usable one) preserves the authority's selection when a peer sends
+                            // several shares and the server does not enable the first.
+                            let usable = info.hybrid.is_some()
+                                || crate::ssl::t1_lib::tls1_group_id2kex(group).is_some();
+                            if usable
+                                && preferred_groups.contains(&group)
+                                && klen == info.client_share_len
+                            {
+                                p.keyshare_group = group;
+                                p.client_share = key;
+                            }
+                        }
                     }
                 }
             }
@@ -2125,7 +2138,11 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
 
     // Parse the complete block into plain values. Nothing is published until the whole block has
     // been accepted *and* the application's callback has succeeded (see `commit_client_hello`).
-    let parsed = match parse_client_hello_extensions(exts, exts_at) {
+    // The configured group list is passed so the `key_share` walk keeps a share the server can
+    // actually complete.
+    // SAFETY: `s` is live; the returned slice is used only for this handshake step.
+    let server_groups = unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) };
+    let parsed = match parse_client_hello_extensions(exts, exts_at, server_groups) {
         Ok(p) => p,
         Err(r) => return reject(r),
     };
@@ -2343,16 +2360,37 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
     // Phase 17 ecdh-curve fix: the TLS1.3 server honors its own configured group list. The
     // authority (`tls_parse_ctos_key_share`, `extensions_srvr.c:965-997`) fails with
     // `SSL_R_NO_SUITABLE_KEY_SHARE` when the client's `supported_groups` and the server's list do
-    // not intersect (a group overlap with no matching key share would send a HelloRetryRequest; the
-    // reduced server accepts the client's X25519 share instead, a named boundary).
-    if session_version == TLS1_3_VERSION
-        && parsed.group_cnt > 0
+    // not intersect, or when the offered key share is for a group the server did not select.
+    // A TLS1.3 exchange here can be completed for every classical ECDHE group `tls1_group_id2kex`
+    // supports (X25519, X448 and the NIST curves) and the RFC 10024 hybrids.
+    if session_version == TLS1_3_VERSION && parsed.group_cnt > 0 {
         // SAFETY: `s` is live; `parsed.groups[..parsed.group_cnt]` is readable.
-        && unsafe { tls12_choose_group(s, &parsed.groups[..parsed.group_cnt]) } == 0
-    {
-        // SAFETY: `s` is live.
-        unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
-        return 0;
+        let client_groups = &parsed.groups[..parsed.group_cnt];
+        // SAFETY: `s` is live; the returned slice is used only for this handshake step.
+        let server_groups = unsafe { crate::ssl::t1_lib::tls1_get_supported_groups(s) };
+        let overlap = client_groups.iter().any(|g| {
+            server_groups.contains(g)
+                && crate::ssl::t1_lib::tls13_group_info(*g).is_some_and(|info| {
+                    info.hybrid.is_some() || crate::ssl::t1_lib::tls1_group_id2kex(*g).is_some()
+                })
+        });
+        // A key share that was offered must name a group the server also offers. A ClientHello
+        // with no usable key share is accepted at parse time by the reduced server (the key-share
+        // construction later reports it), preserving the authority's parse/selection split.
+        if parsed.keyshare_group != 0 && !server_groups.contains(&parsed.keyshare_group) {
+            // SAFETY: `s` is live.
+            unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
+            return 0;
+        }
+        if !overlap {
+            // SAFETY: `s` is live.
+            unsafe { ossl_statem_fatal(s, SSL_AD_HANDSHAKE_FAILURE, SSL_R_NO_SUITABLE_KEY_SHARE) };
+            return 0;
+        }
+        // The groups overlap but the client predicted a share only for a group this server did
+        // not select. The authority answers that with a HelloRetryRequest; this reduction has no
+        // HRR, so the ServerHello construction fails closed for the missing share (recorded in
+        // `extensions_srvr.rs`). It never falls back to the overlapping classical group.
     }
 
     // `tls_early_post_process_client_hello`'s ClientHello callback (`statem_srvr.c:1881-1893`):
@@ -2507,12 +2545,11 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
         // `ssl3_choose_cipher` (`ssl3_lib.c`): the first TLSv1.3 cipher in the server's list that
         // the client also offered.
         // SAFETY: `ciphers` is a live stack of `const SSL_CIPHER *`.
-        let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(ciphers) };
+        let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(ciphers) };
         for i in 0..n {
             // SAFETY: `i` is in range.
-            let c = unsafe {
-                crate::runtime::stack::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher
-            };
+            let c =
+                unsafe { crate::crypto_abi::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
             if c.is_null() {
                 continue;
             }
@@ -2544,7 +2581,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
             ossl_statem_fatal(
                 s,
                 SSL_AD_HANDSHAKE_FAILURE,
-                crate::runtime::err::err_reasons::SSL_R_NO_SHARED_CIPHER,
+                crate::err_reasons::SSL_R_NO_SHARED_CIPHER,
             )
         };
         return 0;
@@ -2566,7 +2603,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
     // (`s->s3.tmp.peer_ciphers`) from the raw wire ciphers, so `SSL_get_client_ciphers` answers.
     // SAFETY: `clnt_ciphers` is a live byte slice; the stack owns table-row pointers only.
     unsafe {
-        use crate::runtime::stack::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
+        use crate::crypto_abi::{OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_push};
         let sk = OPENSSL_sk_new_null();
         if !sk.is_null() {
             // `as_chunks::<2>()` walks whole wire suites only (its remainder is ignored, as the
@@ -2621,16 +2658,35 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
             return 0;
         }
     }
-    if parsed.keyshare_group == crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519
-        && parsed.client_share.len() == 32
-    {
-        // SAFETY: `s` is live; `parsed.client_share` is 32 readable bytes.
-        let peer = unsafe {
-            crate::ssl::tls13_enc::tls13_pkey_from_share(
-                s,
-                parsed.client_share.as_ptr(),
-                parsed.client_share.len(),
-            )
+    if parsed.keyshare_group != 0 {
+        let group = parsed.keyshare_group;
+        let Some(info) = crate::ssl::t1_lib::tls13_group_info(group) else {
+            return 0;
+        };
+        if parsed.client_share.len() != info.client_share_len {
+            return 0;
+        }
+        // A NIST-curve share must be an uncompressed point; a malformed form is refused before
+        // the provider import.
+        if !crate::ssl::tls13_enc::tls13_ec_share_is_uncompressed(group, parsed.client_share) {
+            return 0;
+        }
+        let peer = if info.hybrid.is_some() {
+            // SAFETY: `s` is live; `parsed.client_share` is `info.client_share_len` readable bytes.
+            unsafe { crate::ssl::tls13_enc::tls13_hybrid_peer_key(s, group, parsed.client_share) }
+        } else {
+            // Classical ECDHE: X25519/X448 import as a raw key and the NIST curves as an encoded
+            // point. The provider import validates the point, so a malformed share is refused
+            // here before any derivation.
+            // SAFETY: `s` is live; `parsed.client_share` is `info.client_share_len` readable bytes.
+            unsafe {
+                crate::ssl::statem::statem_srvr::tls12_peer_key_from_point(
+                    s,
+                    group,
+                    parsed.client_share,
+                )
+                .cast()
+            }
         };
         if peer.is_null() {
             return 0;
@@ -2641,7 +2697,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
 
     // `ssl_fill_hello_random` (`statem_lib.c`): the fresh-connection arm is RAND.
     // SAFETY: `s` is live; `server_random` is a 32-byte array.
-    if unsafe { crate::rand::rand_lib::RAND_bytes((*s).server_random.as_mut_ptr(), 32) } <= 0 {
+    if unsafe { crate::crypto_abi::RAND_bytes((*s).server_random.as_mut_ptr(), 32) } <= 0 {
         return 0;
     }
     // SAFETY: `s` is live.
@@ -2656,7 +2712,7 @@ pub(crate) unsafe fn tls_process_client_hello(s: *mut Ssl, hs: &[u8]) -> c_int {
 /// `pkt` must be live.
 unsafe fn wpacket_put_slice(pkt: *mut Wpacket, bytes: &[u8]) -> c_int {
     // SAFETY: `pkt` is live per the contract; `bytes` is readable for `bytes.len()`.
-    unsafe { crate::packet::WPACKET_memcpy(pkt, bytes.as_ptr().cast(), bytes.len()) }
+    unsafe { crate::packet_leaf::WPACKET_memcpy(pkt, bytes.as_ptr().cast(), bytes.len()) }
 }
 
 /// Upper bound of the fixed ServerHello prelude: `legacy_version(2) || random(32) ||
@@ -2757,15 +2813,15 @@ pub(crate) unsafe fn write_server_hello(s: *mut Ssl) -> c_int {
     let mut msglen: usize = 0;
     // SAFETY: `pkt`/`buf` are live locals; the buffer outlives the packet.
     unsafe {
-        if crate::packet::WPACKET_init_static_len(&mut pkt, buf, 4096, 0) == 0 {
+        if crate::packet_leaf::WPACKET_init_static_len(&mut pkt, buf, 4096, 0) == 0 {
             return 0;
         }
         if ssl3_set_handshake_header(&mut pkt, SSL3_MT_SERVER_HELLO) == 0
             || tls_construct_server_hello(s, &mut pkt) == 0
             || tls_close_construct_packet(&mut pkt, &mut msglen) == 0
-            || crate::packet::WPACKET_finish(&mut pkt) == 0
+            || crate::packet_leaf::WPACKET_finish(&mut pkt) == 0
         {
-            crate::packet::WPACKET_cleanup(&mut pkt);
+            crate::packet_leaf::WPACKET_cleanup(&mut pkt);
             return 0;
         }
         let r =
@@ -3058,7 +3114,7 @@ pub(crate) unsafe fn invoke_cert_cb(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls13_construct_certificate(s: *mut Ssl, context: &[u8]) -> c_int {
-    use crate::x509::x_x509::i2d_X509;
+    use crate::crypto_abi::i2d_X509;
     if context.len() > 255 {
         return 0;
     }
@@ -3139,9 +3195,9 @@ pub(crate) unsafe fn tls13_construct_certificate(s: *mut Ssl, context: &[u8]) ->
 /// matches against `ssl_get_EC_curve_nid`. `None` for a curve with no TLS1.3 ECDSA scheme.
 pub(crate) fn ec_sigalg_for_curve(
     curve_nid: c_int,
-) -> Option<(u16, *const crate::evp::digest::EvpMd)> {
-    use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
-    use crate::runtime::obj as o;
+) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
+    use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
+    use crate::nid_leaf as o;
     match curve_nid {
         // `ecdsa_secp256r1_sha256`, `ecdsa_secp384r1_sha384`, `ecdsa_secp521r1_sha512`.
         o::NID_X9_62_prime256v1 => Some((0x0403, EVP_sha256())),
@@ -3162,14 +3218,14 @@ pub(crate) fn ec_sigalg_for_curve(
 ///
 /// # Safety
 /// `pkey` must be live.
-pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp::pkey::EvpPkey) -> c_int {
+pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp_leaf::EvpPkey) -> c_int {
     // `OSSL_MAX_NAME_SIZE` — `crypto/objects/obj_local.h`.
     const OSSL_MAX_NAME_SIZE: usize = 50;
     let mut gname = [0 as core::ffi::c_char; OSSL_MAX_NAME_SIZE];
-    crate::runtime::err::ERR_set_mark();
+    crate::crypto_abi::ERR_set_mark();
     // SAFETY: `pkey` is live per the contract; `gname` is writable for its whole extent.
     let named = unsafe {
-        crate::evp::pkey::EVP_PKEY_get_group_name(
+        crate::crypto_abi::EVP_PKEY_get_group_name(
             pkey,
             gname.as_mut_ptr(),
             gname.len(),
@@ -3177,28 +3233,27 @@ pub(crate) unsafe fn ssl_get_ec_curve_nid(pkey: *const crate::evp::pkey::EvpPkey
         )
     } > 0;
     // A mark was set above; this discards the refused read's error when one was raised.
-    crate::runtime::err::ERR_pop_to_mark();
+    crate::crypto_abi::ERR_pop_to_mark();
     if named {
         // SAFETY: a positive answer means `gname` holds NUL-terminated text.
-        return unsafe { crate::runtime::obj::OBJ_txt2nid(gname.as_ptr()) };
+        return unsafe { crate::crypto_abi::OBJ_txt2nid(gname.as_ptr()) };
     }
     // SAFETY: `pkey` is live.
-    if unsafe { crate::evp::pkey::EVP_PKEY_get_base_id(pkey) } != crate::evp::pkey_ctx::EVP_PKEY_EC
-    {
-        return crate::runtime::obj::NID_undef;
+    if unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) } != crate::evp_leaf::EVP_PKEY_EC {
+        return crate::nid_leaf::NID_undef;
     }
     // SAFETY: `pkey` is a live EC key; the accessor answers its low-level key or NULL.
-    let ec = unsafe { crate::evp::p_legacy_assign::EVP_PKEY_get0_EC_KEY(pkey) };
+    let ec = unsafe { crate::crypto_abi::EVP_PKEY_get0_EC_KEY(pkey) };
     if ec.is_null() {
-        return crate::runtime::obj::NID_undef;
+        return crate::nid_leaf::NID_undef;
     }
     // SAFETY: `ec` is the key `pkey` owns; its group (if any) is live with it.
-    let group = unsafe { crate::ec::key::EC_KEY_get0_group(ec) };
+    let group = unsafe { crate::crypto_abi::EC_KEY_get0_group(ec) };
     if group.is_null() {
-        return crate::runtime::obj::NID_undef;
+        return crate::nid_leaf::NID_undef;
     }
     // SAFETY: `group` is live.
-    unsafe { crate::ec::lib::EC_GROUP_get_curve_name(group) }
+    unsafe { crate::crypto_abi::EC_GROUP_get_curve_name(group) }
 }
 
 /// `find_sig_alg` (`t1_lib.c:4551-4592`) for this port's single configured certificate: the
@@ -3212,8 +3267,8 @@ fn choose_sigalg(
     base_id: c_int,
     curve_nid: c_int,
     offered: &[u16],
-) -> Option<(u16, *const crate::evp::digest::EvpMd)> {
-    if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
+) -> Option<(u16, *const crate::evp_leaf::EvpMd)> {
+    if base_id == crate::evp_leaf::EVP_PKEY_EC {
         let (scheme, md) = ec_sigalg_for_curve(curve_nid)?;
         offered.contains(&scheme).then_some((scheme, md))
     } else {
@@ -3221,7 +3276,7 @@ fn choose_sigalg(
         // `t1_lib.c:2700-2739`): `rsa_pss_rsae_sha256`.
         offered
             .contains(&0x0804)
-            .then(|| (0x0804, crate::evp::legacy_sha::EVP_sha256()))
+            .then(|| (0x0804, crate::crypto_abi::EVP_sha256()))
     }
 }
 
@@ -3235,13 +3290,14 @@ fn choose_sigalg(
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -> c_int {
-    use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
-    use crate::evp::pkey::EvpPkey;
-    use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
-    use crate::rsa::ctrl::{
+    use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
+    use crate::crypto_abi::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
+    use crate::evp_leaf::EvpPkey;
+    use crate::evp_leaf::EvpPkeyCtx;
     // `RSA_PKCS1_PSS_PADDING` — `include/openssl/rsa.h:321`.
     const RSA_PKCS1_PSS_PADDING: c_int = 6;
     // `RSA_PSS_SALTLEN_DIGEST` — `include/openssl/rsa.h`: salt length equals the digest length,
@@ -3264,7 +3320,7 @@ pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -
     // authority reports `SSL_R_NO_SUITABLE_SIGNATURE_ALGORITHM` (`tls_choose_sigalg`,
     // `t1_lib.c:4617-4626`) rather than signing with a scheme the peer cannot verify.
     // SAFETY: `pkey` is the live key.
-    let base_id = unsafe { crate::evp::pkey::EVP_PKEY_get_base_id(pkey) };
+    let base_id = unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) };
     // SAFETY: `pkey` is the live key; a non-EC key answers `NID_undef`.
     let curve_nid = unsafe { ssl_get_ec_curve_nid(pkey) };
     // SAFETY: `s` is live; its private peer list pair obeys the element-counted invariant, and the
@@ -3281,7 +3337,7 @@ pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -
         };
         return 0;
     };
-    let is_ec = base_id == crate::evp::pkey_ctx::EVP_PKEY_EC;
+    let is_ec = base_id == crate::evp_leaf::EVP_PKEY_EC;
     let ctx_str: &[u8] = if is_server {
         b"TLS 1.3, server CertificateVerify"
     } else {
@@ -3310,7 +3366,7 @@ pub(crate) unsafe fn tls13_construct_cert_verify(s: *mut Ssl, is_server: bool) -
     // block (or NULL, which yields `None`), live and owned solely by this handle, whose `Drop` runs
     // `EVP_MD_CTX_free` -- its single release.
     let Some(mctx_owner) =
-        (unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
+        (unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) })
     else {
         return 0;
     };
@@ -3405,22 +3461,53 @@ unsafe fn tls13_server_finish_flight(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 unsafe fn tls13_server_post_server_hello(s: *mut Ssl) -> c_int {
+    use crate::ssl::t1_lib::{tls13_group_info, TLS13_MAX_SHARED_SECRET};
     use crate::ssl::tls13_enc as k;
-    let mut pms = crate::runtime::secret::SecretArray::<64>::new();
-    let mut pmslen = 0usize;
-    // SAFETY: `s` is live; the server ephemeral (`pkey`) and client share (`peer_tmp`) are set.
-    if unsafe {
-        k::tls13_derive_shared(
-            s,
-            (*s).pkey,
-            (*s).peer_tmp,
-            pms.as_mut_ptr(),
-            64,
-            &mut pmslen,
-        )
-    } == 0
-    {
+    // SAFETY: `s` is live.
+    let group = unsafe { (*s).group_id };
+    let Some(info) = tls13_group_info(group) else {
         return 0;
+    };
+    let mut pms = crate::owned_leaf::SecretArray::<{ TLS13_MAX_SHARED_SECRET }>::new();
+    let mut pmslen = 0usize;
+    if info.hybrid.is_some() {
+        // The responder already encapsulated while building the ServerHello; the secret is the
+        // one whose ciphertext went on the wire, so it cannot be recomputed here.
+        // SAFETY: `s` is live.
+        let stored = unsafe { (*s).tls13_kex_secret_len };
+        if stored != info.shared_len {
+            // A mismatched length refuses the exchange; the secret must not stay available to a
+            // later attempt either.
+            // SAFETY: `s` is live.
+            unsafe { (*s).clear_tls13_kex_secret() };
+            return 0;
+        }
+        // SAFETY: `s` is live; the stored prefix is `stored` initialised bytes.
+        let src = unsafe { &(&(*s).tls13_kex_secret)[..stored] };
+        pms.as_mut_slice()[..stored].copy_from_slice(src);
+        pmslen = stored;
+        // Consumed; the block is wiped here, not at connection teardown, so the connection holds
+        // no copy of the shared secret once the schedule has derived from it.
+        // SAFETY: `s` is live.
+        unsafe { (*s).clear_tls13_kex_secret() };
+    } else {
+        // SAFETY: `s` is live; the server ephemeral (`pkey`) and client share (`peer_tmp`) are set.
+        if unsafe {
+            k::tls13_derive_shared(
+                s,
+                (*s).pkey,
+                (*s).peer_tmp,
+                pms.as_mut_ptr(),
+                TLS13_MAX_SHARED_SECRET,
+                &mut pmslen,
+            )
+        } == 0
+        {
+            return 0;
+        }
+        if pmslen != info.shared_len {
+            return 0;
+        }
     }
     // SAFETY: `s` is live; `pms` is `pmslen` initialised bytes.
     if unsafe { k::tls13_generate_handshake_secret(s, &pms.as_slice()[..pmslen]) } == 0 {
@@ -3498,7 +3585,7 @@ unsafe fn tls13_server_post_server_hello(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls13_server_send_pha_cert_request(s: *mut Ssl) -> c_int {
-    use crate::rand::rand_lib::RAND_bytes;
+    use crate::crypto_abi::RAND_bytes;
     let mut ctx = [0u8; 32];
     // SAFETY: `s` is live; `ctx` is writable.
     if unsafe { RAND_bytes(ctx.as_mut_ptr(), ctx.len() as c_int) } <= 0 {
@@ -3509,7 +3596,7 @@ pub(crate) unsafe fn tls13_server_send_pha_cert_request(s: *mut Ssl) -> c_int {
         // SAFETY: `s` is live; its `pha_context` member obeys the member-buffer invariant.
         let mut slot = (*s).pha_context_slot();
         slot.clear(core::ptr::null(), 0);
-        let dup = crate::runtime::mem::CRYPTO_memdup(
+        let dup = crate::ssl::crypto_abi::CRYPTO_memdup(
             ctx.as_ptr().cast(),
             ctx.len(),
             core::ptr::null(),
@@ -3638,16 +3725,15 @@ unsafe fn cert_slot_present(s: *mut Ssl, slot: usize) -> bool {
 /// `s`/`ciphers`/`clnt_ciphers` are live.
 unsafe fn tls12_choose_cipher(
     s: *mut Ssl,
-    ciphers: *mut crate::runtime::stack::OpenSslStack,
+    ciphers: *mut crate::evp_leaf::OpenSslStack,
     clnt_ciphers: &[u8],
 ) -> *const t::SslCipher {
     use crate::ssl::ssl_ciph_table as ct;
     // SAFETY: `ciphers` is a live stack.
-    let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(ciphers) };
+    let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(ciphers) };
     for i in 0..n {
         // SAFETY: `i` is in range.
-        let c =
-            unsafe { crate::runtime::stack::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
+        let c = unsafe { crate::crypto_abi::OPENSSL_sk_value(ciphers, i) as *const t::SslCipher };
         if c.is_null() {
             continue;
         }
@@ -3733,9 +3819,10 @@ unsafe fn tls12_choose_group(s: *const Ssl, clnt_groups: &[u16]) -> u16 {
 /// # Safety
 /// `s` is live; `sig` is writable.
 pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Option<(u16, usize)> {
-    use crate::evp::digest::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
-    use crate::evp::pkey::EvpPkey;
-    use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
+    use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
+    use crate::crypto_abi::{EVP_DigestSign, EVP_DigestSignInit, EVP_MD_CTX_new};
+    use crate::evp_leaf::EvpPkey;
+    use crate::evp_leaf::EvpPkeyCtx;
     // SAFETY: `s` is live.
     let cpk = unsafe { crate::ssl::ssl_lib::cert_active_key((*s).cert) };
     // SAFETY: `cpk` is non-NULL per the left operand.
@@ -3745,15 +3832,15 @@ pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Opt
     // SAFETY: `cpk.privatekey` is a live signing key.
     let pkey = unsafe { (*cpk).privatekey }.cast::<EvpPkey>();
     // SAFETY: `pkey` is live.
-    let base_id = unsafe { crate::evp::pkey::EVP_PKEY_get_base_id(pkey) };
+    let base_id = unsafe { crate::crypto_abi::EVP_PKEY_get_base_id(pkey) };
     // SAFETY: `pkey` is live; a non-EC key answers `NID_undef`.
     let curve_nid = unsafe { ssl_get_ec_curve_nid(pkey) };
     // The scheme follows the key (`find_sig_alg`, `t1_lib.c:4551-4592`); an EC key on a curve with
     // no table row cannot sign in either protocol version.
-    let (scheme, md) = if base_id == crate::evp::pkey_ctx::EVP_PKEY_EC {
+    let (scheme, md) = if base_id == crate::evp_leaf::EVP_PKEY_EC {
         ec_sigalg_for_curve(curve_nid)?
     } else {
-        (0x0401, crate::evp::legacy_sha::EVP_sha256())
+        (0x0401, crate::crypto_abi::EVP_sha256())
     };
     // The authority's TLS1.2 arm selects from `shared_sigalgs`; the peer's list is saved for every
     // version, and a TLS1.2 peer that sent none keeps the historical default.
@@ -3768,7 +3855,7 @@ pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Opt
     // SAFETY: `EVP_MD_CTX_new` is the matching constructor: it answered the whole, aligned
     // `EVP_MD_CTX` block (or NULL, which yields `None`), live and owned solely by this handle, whose
     // `Drop` runs `EVP_MD_CTX_free` -- its single release.
-    let mctx_owner = unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) }?;
+    let mctx_owner = unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) }?;
     // The owned `EVP_MD_CTX`'s stable address, for the raw calls below; its single release is the
     // handle's `Drop` at the end of the frame.
     let mctx = mctx_owner.as_ptr();
@@ -3817,18 +3904,19 @@ pub(crate) unsafe fn tls12_sign(s: *mut Ssl, data: &[u8], sig: &mut [u8]) -> Opt
 /// # Safety
 /// `pkey` is live; `data`/`sig` are readable.
 pub(crate) unsafe fn tls12_verify(
-    pkey: *mut crate::evp::pkey::EvpPkey,
+    pkey: *mut crate::evp_leaf::EvpPkey,
     data: &[u8],
     sigalg: u16,
     sig: &[u8],
 ) -> bool {
-    use crate::evp::digest::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
-    use crate::evp::legacy_sha::{EVP_sha256, EVP_sha384, EVP_sha512};
-    use crate::evp::pkey_ctx::{EVP_PKEY_CTX_set_signature_md, EvpPkeyCtx};
-    use crate::rsa::ctrl::{
+    use crate::crypto_abi::EVP_PKEY_CTX_set_signature_md;
+    use crate::crypto_abi::{EVP_DigestVerify, EVP_DigestVerifyInit, EVP_MD_CTX_new};
+    use crate::crypto_abi::{
         EVP_PKEY_CTX_set_rsa_mgf1_md, EVP_PKEY_CTX_set_rsa_padding,
         EVP_PKEY_CTX_set_rsa_pss_saltlen,
     };
+    use crate::crypto_abi::{EVP_sha256, EVP_sha384, EVP_sha512};
+    use crate::evp_leaf::EvpPkeyCtx;
     // `RSA_PKCS1_PSS_PADDING` — `include/openssl/rsa.h:321`; `RSA_PSS_SALTLEN_DIGEST` —
     // `include/openssl/rsa.h:138`.
     const RSA_PKCS1_PSS_PADDING: c_int = 6;
@@ -3870,7 +3958,7 @@ pub(crate) unsafe fn tls12_verify(
     // `EVP_MD_CTX` block (or NULL, which yields `None`), live and owned solely by this handle, whose
     // `Drop` runs `EVP_MD_CTX_free` -- its single release.
     let Some(mctx_owner) =
-        (unsafe { OwnedCtx::<crate::evp::digest::EvpMdCtx>::new(EVP_MD_CTX_new()) })
+        (unsafe { OwnedCtx::<crate::evp_leaf::EvpMdCtx>::new(EVP_MD_CTX_new()) })
     else {
         return false;
     };
@@ -4009,8 +4097,9 @@ unsafe fn tls12_construct_server_hello(s: *mut Ssl) -> c_int {
 /// # Safety
 /// `s` is live.
 pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
+    use crate::crypto_abi::i2d_X509;
     use crate::ssl::tls13_enc::write_handshake_message;
-    use crate::x509::x_x509::{i2d_X509, X509};
+    use crate::x509_leaf::X509;
     // SAFETY: `s` is live.
     let cpk = unsafe { crate::ssl::ssl_lib::cert_active_key((*s).cert) };
     let leaf = if cpk.is_null() {
@@ -4030,7 +4119,7 @@ pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
         0
     } else {
         // SAFETY: `chain` is a live stack.
-        unsafe { crate::runtime::stack::OPENSSL_sk_num(chain) }
+        unsafe { crate::crypto_abi::OPENSSL_sk_num(chain) }
     };
 
     // First pass: collect the live certificates and size every DER blob exactly (the
@@ -4046,7 +4135,7 @@ pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
     }
     for i in 0..n {
         // SAFETY: `i` is in range.
-        let x = unsafe { crate::runtime::stack::OPENSSL_sk_value(chain, i) as *mut X509 };
+        let x = unsafe { crate::crypto_abi::OPENSSL_sk_value(chain, i) as *mut X509 };
         if x.is_null() {
             continue;
         }
@@ -4132,15 +4221,17 @@ pub(crate) unsafe fn tls12_construct_certificate(s: *mut Ssl) -> c_int {
 pub(crate) unsafe fn tls12_generate_ecdh_key(
     s: *mut Ssl,
     group: u16,
-) -> Option<OwnedCtx<crate::evp::pkey::EvpPkey>> {
-    use crate::evp::pkey::evp_pkey_keygen;
-    use crate::params::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string};
+) -> Option<OwnedCtx<crate::evp_leaf::EvpPkey>> {
+    use crate::crypto_abi::evp_pkey_keygen;
+    use crate::crypto_abi::{OSSL_PARAM_construct_end, OSSL_PARAM_construct_utf8_string};
 
     // SAFETY: `s` is live per the contract.
     let (alg, group_name) = crate::ssl::t1_lib::tls1_group_id2kex(group)?;
     // SAFETY: `s` is live.
     let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
-    let mut params = [OSSL_PARAM_construct_end(); 2];
+    // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+    let end = unsafe { OSSL_PARAM_construct_end() };
+    let mut params = [end; 2];
     if alg == c"EC" {
         // SAFETY: `group_name` is a `'static` NUL-terminated string; `params` has room.
         params[0] = unsafe {
@@ -4176,16 +4267,17 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
     s: *mut Ssl,
     group: u16,
     point: &[u8],
-) -> *mut crate::evp::pkey::EvpPkey {
-    use crate::evp::pkey::{
-        EVP_PKEY_free, EVP_PKEY_new_raw_public_key_ex, OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS,
-        OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS, OSSL_KEYMGMT_SELECT_PUBLIC_KEY,
-    };
-    use crate::evp::pkey_ctx::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
-    use crate::evp::pmeth_gn::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
-    use crate::params::{
+) -> *mut crate::evp_leaf::EvpPkey {
+    use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_name};
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_new_raw_public_key_ex};
+    use crate::crypto_abi::{EVP_PKEY_fromdata, EVP_PKEY_fromdata_init};
+    use crate::crypto_abi::{
         OSSL_PARAM_construct_end, OSSL_PARAM_construct_octet_string,
         OSSL_PARAM_construct_utf8_string,
+    };
+    use crate::evp_leaf::{
+        OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS, OSSL_KEYMGMT_SELECT_OTHER_PARAMETERS,
+        OSSL_KEYMGMT_SELECT_PUBLIC_KEY,
     };
 
     // SAFETY: `s` is live per the contract.
@@ -4206,7 +4298,9 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
     if ctx.is_null() {
         return core::ptr::null_mut();
     }
-    let mut params = [OSSL_PARAM_construct_end(); 3];
+    // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+    let end = unsafe { OSSL_PARAM_construct_end() };
+    let mut params = [end; 3];
     // SAFETY: `group_name` is NUL-terminated and `point` is readable for its length; `params` has
     // room for both entries.
     unsafe {
@@ -4218,7 +4312,7 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
             point.len(),
         );
     }
-    let mut pkey: *mut crate::evp::pkey::EvpPkey = core::ptr::null_mut();
+    let mut pkey: *mut crate::evp_leaf::EvpPkey = core::ptr::null_mut();
     // SAFETY: `ctx` is live; `pkey` is this frame's writable slot; `params` is terminated.
     let ok = unsafe {
         EVP_PKEY_fromdata_init(ctx) > 0
@@ -4248,7 +4342,7 @@ pub(crate) unsafe fn tls12_peer_key_from_point(
 /// # Safety
 /// `s` is live.
 unsafe fn tls12_construct_server_key_exchange(s: *mut Ssl) -> c_int {
-    use crate::evp::pkey::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
+    use crate::crypto_abi::{EVP_PKEY_free, EVP_PKEY_get1_encoded_public_key};
     use crate::ssl::tls13_enc::write_handshake_message;
     // SAFETY: `s` is live.
     let group = unsafe { (*s).group_id };
@@ -4378,7 +4472,7 @@ const TLS12_TICKET_LEN: usize = 64;
 /// # Safety
 /// `s` must be a live connection with its handshake session set.
 unsafe fn tls12_construct_new_session_ticket(s: *mut Ssl) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::tls13_enc::write_handshake_message;
     // SAFETY: `s` is live.
     let sess = unsafe { (*s).session };
@@ -4387,8 +4481,7 @@ unsafe fn tls12_construct_new_session_ticket(s: *mut Ssl) -> c_int {
     }
     let mut ticket = [0u8; TLS12_TICKET_LEN];
     // SAFETY: `ticket` is writable.
-    if unsafe { crate::rand::rand_lib::RAND_bytes(ticket.as_mut_ptr(), TLS12_TICKET_LEN as c_int) }
-        <= 0
+    if unsafe { crate::crypto_abi::RAND_bytes(ticket.as_mut_ptr(), TLS12_TICKET_LEN as c_int) } <= 0
     {
         return 0;
     }
@@ -4424,7 +4517,22 @@ unsafe fn tls12_construct_new_session_ticket(s: *mut Ssl) -> c_int {
         (*sess).ext_tick_lifetime_hint = hint as core::ffi::c_ulong;
         (*sess).not_resumable.store(0, Ordering::Relaxed);
         let mut digest = [0u8; 32];
-        crate::digest::sha2::SHA256(ticket.as_ptr(), TLS12_TICKET_LEN, digest.as_mut_ptr());
+        let mut dlen: core::ffi::c_uint = 0;
+        // Route the ticket id through the exported one-shot digest in `libcrypto` (the
+        // authority's site), not a digest copy compiled into the SSL tree:
+        // `SHA256(ticket)` for the resume id (`statem_srvr.c`, `tls12_construct_new_session_ticket`).
+        if crate::crypto_abi::EVP_Digest(
+            ticket.as_ptr().cast(),
+            TLS12_TICKET_LEN,
+            digest.as_mut_ptr(),
+            &mut dlen,
+            crate::crypto_abi::EVP_sha256(),
+            core::ptr::null_mut(),
+        ) == 0
+            || dlen != 32
+        {
+            return 0;
+        }
         (*sess).session_id_length = 32;
         (*sess).session_id.copy_from_slice(&digest);
     }
@@ -4470,11 +4578,11 @@ const EVP_MAX_IV_LENGTH: usize = 16;
 /// # Safety
 /// `s` is live with a set handshake session.
 unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
-    use crate::evp::cipher_ctx::{
+    use crate::crypto_abi::{
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_EncryptFinal_ex, EVP_EncryptUpdate,
     };
-    use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::crypto_abi::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::ssl_asn1::i2d_SSL_SESSION;
     // SAFETY: `s` is live.
     unsafe {
@@ -4510,11 +4618,11 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
         // SAFETY: `EVP_CIPHER_CTX_new` is the matching constructor: it answered the whole, aligned
         // `EVP_CIPHER_CTX` block (or NULL, which yields `None`), live and owned solely by this
         // handle, whose `Drop` runs `EVP_CIPHER_CTX_free` -- its single release.
-        let ctx = OwnedCtx::<crate::evp::cipher_ctx::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())?;
+        let ctx = OwnedCtx::<crate::evp_leaf::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())?;
         // SAFETY: `HMAC_CTX_new` is the matching constructor: it answered the whole, aligned
         // `HMAC_CTX` block (or NULL, which yields `None`), live and owned solely by this handle,
         // whose `Drop` runs `HMAC_CTX_free` -- its single release.
-        let hctx = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new())?;
+        let hctx = OwnedCtx::<crate::mac_leaf::HmacCtx>::new(HMAC_CTX_new())?;
         let mut key_name = [0u8; TLSEXT_KEYNAME_LENGTH];
         let mut iv = [0u8; EVP_MAX_IV_LENGTH];
         let cb = match (*tctx).ticket_key_cb {
@@ -4602,11 +4710,11 @@ unsafe fn construct_stateless_ticket(s: *mut Ssl) -> Option<Vec<u8>> {
 /// # Safety
 /// `s` is live; `etick` readable for `eticklen`.
 unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ssl_lib::SslSession {
-    use crate::evp::cipher_ctx::{
+    use crate::crypto_abi::{
         EVP_CIPHER_CTX_get_iv_length, EVP_CIPHER_CTX_new, EVP_DecryptFinal_ex, EVP_DecryptUpdate,
     };
-    use crate::mac::hmac::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::crypto_abi::{HMAC_CTX_new, HMAC_Final, HMAC_Update};
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::ssl_asn1::d2i_SSL_SESSION;
     // SAFETY: `s` is live.
     unsafe {
@@ -4622,14 +4730,13 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
         // SAFETY: `EVP_CIPHER_CTX_new` is the matching constructor: it answered the whole, aligned
         // `EVP_CIPHER_CTX` block (or NULL, which yields `None`), live and owned solely by this
         // handle, whose `Drop` runs `EVP_CIPHER_CTX_free` -- its single release.
-        let Some(ctx) = OwnedCtx::<crate::evp::cipher_ctx::EvpCipherCtx>::new(EVP_CIPHER_CTX_new())
-        else {
+        let Some(ctx) = OwnedCtx::<crate::evp_leaf::EvpCipherCtx>::new(EVP_CIPHER_CTX_new()) else {
             return core::ptr::null_mut();
         };
         // SAFETY: `HMAC_CTX_new` is the matching constructor: it answered the whole, aligned
         // `HMAC_CTX` block (or NULL, which yields `None`), live and owned solely by this handle,
         // whose `Drop` runs `HMAC_CTX_free` -- its single release.
-        let Some(hctx) = OwnedCtx::<crate::mac::hmac::HmacCtx>::new(HMAC_CTX_new()) else {
+        let Some(hctx) = OwnedCtx::<crate::mac_leaf::HmacCtx>::new(HMAC_CTX_new()) else {
             return core::ptr::null_mut();
         };
         let cb = match (*tctx).ticket_key_cb {
@@ -4655,7 +4762,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
             return core::ptr::null_mut();
         }
         let ivlen = ivlen as usize;
-        let mlen = crate::mac::hmac::HMAC_size(hctx.as_ptr());
+        let mlen = crate::crypto_abi::HMAC_size(hctx.as_ptr());
         if mlen == 0
             || mlen > crate::ssl::ssl_lib::EVP_MAX_MD_SIZE
             || etick.len() <= TLSEXT_KEYNAME_LENGTH + ivlen + mlen
@@ -4721,7 +4828,7 @@ unsafe fn tls13_decrypt_ticket(s: *mut Ssl, etick: &[u8]) -> *mut crate::ssl::ss
 /// # Safety
 /// `s` must be a live server connection whose handshake session is set.
 unsafe fn tls13_construct_new_session_ticket(s: *mut Ssl) -> c_int {
-    use crate::runtime::mem::CRYPTO_malloc;
+    use crate::ssl::crypto_abi::CRYPTO_malloc;
     use crate::ssl::tls13_enc::write_handshake_message;
     // SAFETY: `s` is live.
     unsafe {
@@ -4741,7 +4848,7 @@ unsafe fn tls13_construct_new_session_ticket(s: *mut Ssl) -> c_int {
         }
         // `RAND_bytes_ex(... age_add_u.age_add_c ...)` (`statem_srvr.c:4427`).
         let mut age_add = [0u8; 4];
-        if crate::rand::rand_lib::RAND_bytes(age_add.as_mut_ptr(), 4) <= 0 {
+        if crate::crypto_abi::RAND_bytes(age_add.as_mut_ptr(), 4) <= 0 {
             return 0;
         }
         (*sess).ext_tick_age_add = u32::from_be_bytes(age_add);
@@ -5026,7 +5133,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
     let mkey = unsafe { (*(*s).pending_cipher).algorithm_mkey as u64 };
     // The premaster is a secret stack copy; the guard wipes it on every return path, not only on
     // success. 80 bytes covers an X25519/X448 secret and a P-521 x-coordinate (66).
-    let mut pms = crate::runtime::secret::SecretArray::<80>::new();
+    let mut pms = crate::owned_leaf::SecretArray::<80>::new();
     let pmslen = if (mkey & ct::SSL_kRSA) != 0 && (mkey & ct::SSL_kECDHE) == 0 {
         // `tls_process_cke_rsa` (`statem_srvr.c:3157-3250`). TLS1.2 prefixes the encrypted
         // pre-master with its two-byte length; the reduced state machine never negotiates SSLv3.
@@ -5044,11 +5151,11 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
             return 0;
         }
         // SAFETY: `cpk.privatekey` is a live RSA key for this static-RSA suite.
-        let rsa = unsafe { (*cpk).privatekey }.cast::<crate::evp::pkey::EvpPkey>();
+        let rsa = unsafe { (*cpk).privatekey }.cast::<crate::evp_leaf::EvpPkey>();
         // SAFETY: `s` is live.
         let (libctx, propq) = unsafe { ((*(*s).ctx).libctx, (*(*s).ctx).propq()) };
         // SAFETY: `libctx`/`propq` are the context's and `rsa` is live.
-        let ctx = unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_new_from_pkey(libctx, rsa, propq) };
+        let ctx = unsafe { crate::crypto_abi::EVP_PKEY_CTX_new_from_pkey(libctx, rsa, propq) };
         if ctx.is_null() {
             return 0;
         }
@@ -5057,28 +5164,30 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // must not be replaced with a plain PKCS#1 decrypt followed by a version compare.
         // SAFETY: `ctx` is live.
         let mut client_version = unsafe { (*s).client_version as core::ffi::c_uint };
-        let mut params = [crate::params::OSSL_PARAM_construct_end(); 2];
+        // SAFETY: `OSSL_PARAM_construct_end` only writes a terminator descriptor.
+        let end = unsafe { crate::crypto_abi::OSSL_PARAM_construct_end() };
+        let mut params = [end; 2];
         // SAFETY: the name is NUL-terminated; `client_version` is this frame's live slot.
         params[0] = unsafe {
-            crate::params::OSSL_PARAM_construct_uint(
+            crate::crypto_abi::OSSL_PARAM_construct_uint(
                 c"tls-client-version".as_ptr(),
                 &mut client_version,
             )
         };
         // SAFETY: `ctx` is live and `params` is terminated.
         let ok = unsafe {
-            crate::evp::asymcipher::EVP_PKEY_decrypt_init(ctx) > 0
-                && crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding(
+            crate::crypto_abi::EVP_PKEY_decrypt_init(ctx) > 0
+                && crate::crypto_abi::EVP_PKEY_CTX_set_rsa_padding(
                     ctx,
-                    crate::evp::pkey_ctx::RSA_PKCS1_WITH_TLS_PADDING,
+                    crate::evp_leaf::RSA_PKCS1_WITH_TLS_PADDING,
                 ) > 0
-                && crate::evp::pkey_ctx::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
+                && crate::crypto_abi::EVP_PKEY_CTX_set_params(ctx, params.as_ptr()) > 0
         };
         let mut outlen = crate::ssl::ssl_lib::SSL_MAX_MASTER_KEY_LENGTH;
         // SAFETY: `ctx` is live; `pms` is writable for `outlen` bytes; `body[2..]` is readable.
         let ok = ok
             && unsafe {
-                crate::evp::asymcipher::EVP_PKEY_decrypt(
+                crate::crypto_abi::EVP_PKEY_decrypt(
                     ctx,
                     pms.as_mut_ptr(),
                     &mut outlen,
@@ -5087,7 +5196,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
                 )
             } > 0;
         // SAFETY: `ctx` is this frame's own context.
-        unsafe { crate::evp::pkey_ctx::EVP_PKEY_CTX_free(ctx) };
+        unsafe { crate::crypto_abi::EVP_PKEY_CTX_free(ctx) };
         if !ok || outlen != crate::ssl::ssl_lib::SSL_MAX_MASTER_KEY_LENGTH {
             return 0;
         }
@@ -5107,7 +5216,7 @@ unsafe fn tls12_process_client_key_exchange(s: *mut Ssl, msg: &[u8]) -> c_int {
         // SAFETY: `s` is live; `peer` is this frame's fresh key and the slot's previous owner is
         // released first (the authority's `EVP_PKEY_free(s->s3.peer_tmp)` assignment).
         unsafe {
-            crate::evp::pkey::EVP_PKEY_free((*s).peer_tmp.cast());
+            crate::crypto_abi::EVP_PKEY_free((*s).peer_tmp.cast());
             (*s).peer_tmp = peer.cast();
         }
         let mut got = 0usize;
@@ -5466,7 +5575,9 @@ unsafe fn tls12_server_drive(s: *mut Ssl) -> c_int {
                         continue;
                     }
                     // `tls_finish_handshake` (`statem_lib.c:1483-1518`): cache the session and
-                    // count the good accept once the full handshake is complete.
+                    // count the good accept once the full handshake is complete. The negotiated
+                    // group is final here, so record it for a later resumption to report.
+                    crate::ssl::t1_lib::record_session_kex_group(s);
                     crate::ssl::ssl_sess::ssl_update_cache(
                         s,
                         crate::ssl::ssl_sess::SSL_SESS_CACHE_SERVER,
@@ -5558,6 +5669,11 @@ pub(crate) unsafe fn tls13_server_drive(s: *mut Ssl) -> c_int {
                 TLS_ST_SW_SRVR_HELLO => {
                     if write_server_hello(s) <= 0 || tls13_server_post_server_hello(s) == 0 {
                         ossl_statem_fatal(s, SSL_AD_INTERNAL_ERROR, ERR_R_INTERNAL_ERROR);
+                        // The ServerHello construction publishes the hybrid secret before the
+                        // record is written; if that write or the post-work fails, the secret is
+                        // live in a connection that will not consume it. Reclaim it here rather
+                        // than leave it readable until `SSL_free`.
+                        (*s).clear_tls13_kex_secret();
                         return -1;
                     }
                     // The read transition after the server Finished (`statem_srvr.c:100-142`): with
@@ -5683,6 +5799,9 @@ pub(crate) unsafe fn tls13_server_drive(s: *mut Ssl) -> c_int {
                             budget -= 1;
                         }
                     }
+                    // The handshake is complete and the group is final; record it for the
+                    // session (`SSL_get_negotiated_group` on a later resumption).
+                    crate::ssl::t1_lib::record_session_kex_group(s);
                     (*s).hand_state = TLS_ST_OK;
                     (*s).in_init = 0;
                     (*s).rwstate = 1; // SSL_NOTHING
@@ -5977,14 +6096,19 @@ mod server_hello_body_tests {
             (*s).tmp_session_id_len = crate::ssl::ssl_lib::SSL_MAX_SSL_SESSION_ID_LENGTH + 1;
 
             let mut buf = [0u8; 128];
-            let mut pkt: crate::packet::Wpacket = core::mem::zeroed();
+            let mut pkt: crate::packet_leaf::Wpacket = core::mem::zeroed();
             assert_eq!(
-                crate::packet::WPACKET_init_static_len(&mut pkt, buf.as_mut_ptr(), buf.len(), 0),
+                crate::packet_leaf::WPACKET_init_static_len(
+                    &mut pkt,
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                    0
+                ),
                 1
             );
             assert_eq!(tls_construct_server_hello(s, &mut pkt), 0);
-            crate::packet::WPACKET_cleanup(&mut pkt);
-            crate::runtime::mem::CRYPTO_free(s.cast(), core::ptr::null(), 0);
+            crate::packet_leaf::WPACKET_cleanup(&mut pkt);
+            crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
         }
     }
 }
@@ -6187,7 +6311,7 @@ mod tls13_ticket_finished_tests {
                 (*s).key_update = request;
                 assert_eq!(server13_write_transition(s), WRITE_TRAN_CONTINUE);
                 assert_eq!((*s).hand_state, TLS_ST_SW_KEY_UPDATE);
-                crate::runtime::mem::CRYPTO_free(s.cast(), core::ptr::null(), 0);
+                crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
             }
 
             let s = crate::ssl::adv_alloc::zeroed_ssl();
@@ -6196,7 +6320,7 @@ mod tls13_ticket_finished_tests {
             (*s).key_update = -1;
             assert_eq!(server13_write_transition(s), WRITE_TRAN_FINISHED);
             assert_eq!((*s).hand_state, TLS_ST_OK);
-            crate::runtime::mem::CRYPTO_free(s.cast(), core::ptr::null(), 0);
+            crate::ssl::crypto_abi::CRYPTO_free(s.cast(), core::ptr::null(), 0);
         }
     }
 }
@@ -6670,8 +6794,8 @@ mod tls12_flight_body_tests {
     /// it as one four-byte handshake message.
     #[test]
     fn server_hello_done_writes_an_empty_body() {
-        use crate::runtime::bio::bss_mem::BIO_s_mem;
-        use crate::runtime::bio::{BIO_ctrl_pending, BIO_new, BIO_read};
+        use crate::crypto_abi::BIO_new;
+        use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem};
         use crate::ssl::methods::TLS_method;
         use crate::ssl::ssl_lib::{SSL_CTX_free, SSL_CTX_new, SSL_free, SSL_new};
 
@@ -6723,8 +6847,8 @@ mod adv_probe {
     #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
-    use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::adv_alloc::{self, Ev};
+    use crate::ssl::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
     use crate::ssl::ssl_sess::{SSL_SESSION_free, SSL_SESSION_new};
 
     /// The refusal path of `tls12_construct_new_session_ticket`: the incumbent ticket is released,
@@ -6742,7 +6866,7 @@ mod adv_probe {
         // not mistaken for the writer's own replacement request.
         let mut warm = [0u8; 8];
         // SAFETY: `warm` is writable for 8 bytes.
-        unsafe { crate::rand::rand_lib::RAND_bytes(warm.as_mut_ptr(), 8) };
+        unsafe { crate::crypto_abi::RAND_bytes(warm.as_mut_ptr(), 8) };
 
         // SAFETY: the session and the `Ssl` block are this frame's own allocations.
         let (sess, s, incumbent) = unsafe {
@@ -6841,19 +6965,19 @@ mod adv_probe {
     /// `i2d_X509` writes the whole encoding into a non-NULL out-pointer without a
     /// capacity argument, so this is the input that made the pre-fix flight writers
     /// overflow their stack buffers.
-    unsafe fn oversized_certificate() -> *mut crate::x509::x_x509::X509 {
-        use crate::asn1::layout::MBSTRING_UTF8;
-        use crate::asn1::prim::ASN1_INTEGER_set;
-        use crate::evp::legacy_sha::EVP_sha256;
-        use crate::evp::pkey::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
-        use crate::x509::x509_set::{
+    unsafe fn oversized_certificate() -> *mut crate::x509_leaf::X509 {
+        use crate::asn1_leaf::MBSTRING_UTF8;
+        use crate::crypto_abi::ASN1_INTEGER_set;
+        use crate::crypto_abi::EVP_sha256;
+        use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+        use crate::crypto_abi::X509_gmtime_adj;
+        use crate::crypto_abi::X509_sign;
+        use crate::crypto_abi::{i2d_X509, X509_new};
+        use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free};
+        use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+        use crate::crypto_abi::{
             X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
         };
-        use crate::x509::x509_vfy::X509_gmtime_adj;
-        use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-        use crate::x509::x_all::X509_sign;
-        use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
-        use crate::x509::x_x509::{i2d_X509, X509_new};
         // SAFETY: every pointer below is this frame's own fresh object.
         unsafe {
             // A complete self-signed certificate is needed: the ASN.1 encoder refuses a
@@ -6944,7 +7068,7 @@ mod adv_probe {
                 "the connection must carry a certificate slot"
             );
             (*cpk).x509 = x;
-            let bio = crate::runtime::bio::BIO_new(crate::runtime::bio::bss_mem::BIO_s_mem());
+            let bio = crate::crypto_abi::BIO_new(crate::crypto_abi::BIO_s_mem());
             assert!(!bio.is_null(), "a memory BIO must be allocatable");
             (*s).wbio = bio; // ownership transferred; `SSL_free` releases it
             assert_eq!(
@@ -6953,7 +7077,7 @@ mod adv_probe {
                 "the oversized certificate must be framed, not refused or overflowed"
             );
             (*cpk).x509 = ptr::null_mut();
-            crate::x509::x_x509::X509_free(x);
+            crate::crypto_abi::X509_free(x);
             crate::ssl::ssl_lib::SSL_free(s);
             crate::ssl::ssl_lib::SSL_CTX_free(ctx);
         }
@@ -6980,42 +7104,40 @@ mod tls12_group_tests {
     use super::*;
     use core::ffi::{c_int, c_long, c_uint, c_void, CStr};
 
-    use crate::evp::asymcipher::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
-    use crate::evp::legacy_sha::EVP_sha256;
-    use crate::evp::pkey::{
-        openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_size, EvpPkey,
+    use crate::crypto_abi::EVP_PKEY_CTX_set_rsa_padding;
+    use crate::crypto_abi::EVP_sha256;
+    use crate::crypto_abi::X509_NAME_add_entry_by_txt;
+    use crate::crypto_abi::X509_gmtime_adj;
+    use crate::crypto_abi::X509_sign;
+    use crate::crypto_abi::{openssl_rs_evp_pkey_q_keygen, EVP_PKEY_free, EVP_PKEY_get_size};
+    use crate::crypto_abi::{BIO_ctrl_pending, BIO_new_bio_pair, BIO_read, BIO_s_mem, BIO_write};
+    use crate::crypto_abi::{BIO_free, BIO_new};
+    use crate::crypto_abi::{ERR_clear_error, ERR_get_error, ERR_peek_error};
+    use crate::crypto_abi::{EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey};
+    use crate::crypto_abi::{EVP_PKEY_encrypt, EVP_PKEY_encrypt_init};
+    use crate::crypto_abi::{X509_NAME_free, X509_NAME_new};
+    use crate::crypto_abi::{X509_free, X509_new};
+    use crate::crypto_abi::{
+        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
     };
-    use crate::evp::pkey_ctx::{
-        EVP_PKEY_CTX_free, EVP_PKEY_CTX_new_from_pkey, RSA_NO_PADDING, RSA_PKCS1_PADDING,
-    };
-    use crate::rsa::ctrl::EVP_PKEY_CTX_set_rsa_padding;
+    use crate::evp_leaf::EvpPkey;
+    use crate::evp_leaf::{RSA_NO_PADDING, RSA_PKCS1_PADDING};
     use crate::runtime::bio::Bio;
-    use crate::runtime::bio::{
-        bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_free, BIO_new, BIO_new_bio_pair, BIO_read,
-        BIO_write,
-    };
-    use crate::runtime::err::{ERR_clear_error, ERR_get_error, ERR_peek_error};
     use crate::runtime::obj as o;
     use crate::ssl::methods::TLS_method;
+    use crate::ssl::s3_lib::SSL_get0_group_name;
     use crate::ssl::ssl_ciph::{ssl3_get_cipher_by_id, SSL_CIPHER_get_name};
     use crate::ssl::ssl_lib::{
         SSL_CTX_callback_ctrl, SSL_CTX_ctrl, SSL_CTX_free, SSL_CTX_get_ciphers, SSL_CTX_new,
         SSL_CTX_set_cipher_list, SSL_CTX_set_verify, SSL_ctrl, SSL_do_handshake, SSL_free,
         SSL_get_ciphers, SSL_get_current_cipher, SSL_get_error, SSL_new, SSL_peek, SSL_pending,
         SSL_read, SSL_set_accept_state, SSL_set_bio, SSL_set_cipher_list, SSL_set_connect_state,
-        SSL_set_options, SSL_write, Ssl, SslCtx,
+        SSL_set_options, SSL_write, Ssl, SslCtx, SSL_CTRL_GET_NEGOTIATED_GROUP,
     };
     use crate::ssl::ssl_rsa::{SSL_CTX_use_PrivateKey, SSL_CTX_use_certificate};
     use crate::ssl::ssl_sess::{SSL_SESSION_get_compress_id, SSL_get_session};
     use crate::ssl::t1_enc::tls12_setup_cipher;
-    use crate::x509::x509_set::{
-        X509_set_issuer_name, X509_set_pubkey, X509_set_subject_name, X509_set_version,
-    };
-    use crate::x509::x509_vfy::X509_gmtime_adj;
-    use crate::x509::x509name::X509_NAME_add_entry_by_txt;
-    use crate::x509::x_all::X509_sign;
-    use crate::x509::x_name::{X509_NAME_free, X509_NAME_new};
-    use crate::x509::x_x509::{X509_free, X509_new, X509};
+    use crate::x509_leaf::X509;
 
     const SSL_CTRL_SET_GROUPS: c_int = 91;
     const SSL_CTRL_SET_MIN_PROTO_VERSION: c_int = 123;
@@ -7028,8 +7150,8 @@ mod tls12_group_tests {
     /// # Safety
     /// Every object is created and released by this function's caller.
     unsafe fn rsa_identity(bits: usize) -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
-        use crate::asn1::prim::ASN1_INTEGER_set;
+        use crate::asn1_leaf::MBSTRING_UTF8;
+        use crate::crypto_abi::ASN1_INTEGER_set;
         // SAFETY: constructors below answer fresh objects owned by this frame.
         unsafe {
             let pkey = openssl_rs_evp_pkey_q_keygen(
@@ -7079,9 +7201,9 @@ mod tls12_group_tests {
     /// # Safety
     /// Every object is created and released by this function's caller.
     unsafe fn ec_identity(nid: c_int) -> (*mut EvpPkey, *mut X509) {
-        use crate::asn1::layout::MBSTRING_UTF8;
-        use crate::asn1::prim::ASN1_INTEGER_set;
-        use crate::evp::legacy_sha::{EVP_sha384, EVP_sha512};
+        use crate::asn1_leaf::MBSTRING_UTF8;
+        use crate::crypto_abi::ASN1_INTEGER_set;
+        use crate::crypto_abi::{EVP_sha384, EVP_sha512};
         let group = match nid {
             o::NID_secp384r1 => c"P-384",
             o::NID_secp521r1 => c"P-521",
@@ -7582,7 +7704,7 @@ mod tls12_group_tests {
             let p = make_pair(c"AES128-GCM-SHA256", TLS1_2_VERSION, None, None);
             let cpk = crate::ssl::ssl_lib::cert_active_key((*p.s).cert);
             assert!(!cpk.is_null() && !(*cpk).x509.is_null());
-            let server_key = crate::x509::x509_cmp::X509_get0_pubkey((*cpk).x509);
+            let server_key = crate::crypto_abi::X509_get0_pubkey((*cpk).x509);
             assert!(!server_key.is_null());
             let mut ciphertext = if raw {
                 block.to_vec()
@@ -7688,6 +7810,539 @@ mod tls12_group_tests {
         assert_group_handshake(o::NID_X25519);
     }
 
+    /// The negotiated-group accessors (R1): `SSL_get_negotiated_group` and `SSL_get0_group_name`
+    /// must report the group a completed handshake negotiated, for classical and RFC 10024 hybrid
+    /// groups, and the documented sentinel / NULL before any group is negotiated.
+    #[cfg(test)]
+    mod negotiated_group_accessors {
+        use super::*;
+
+        const SSL_CTRL_SET_GROUPS_LIST: c_int = 92;
+
+        /// Pin both connections to one group, named as the authority's group list parser accepts.
+        ///
+        /// # Safety
+        /// `p` is a live pair; each connection is live for this call.
+        unsafe fn pin_both(p: &Pair, list: &CStr) {
+            for s in [p.c, p.s] {
+                // SAFETY: `s` is live; `list` is a NUL-terminated static string for this call.
+                let ok = unsafe {
+                    SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    )
+                };
+                assert_eq!(ok, 1, "group list {list:?}");
+            }
+        }
+
+        /// The value the `SSL_get_negotiated_group` macro reads.
+        ///
+        /// # Safety
+        /// `s` is live.
+        unsafe fn negotiated_nid(s: *mut Ssl) -> c_int {
+            // SAFETY: `s` is live; the command does not dereference `parg`.
+            unsafe { SSL_ctrl(s, SSL_CTRL_GET_NEGOTIATED_GROUP, 0, core::ptr::null_mut()) as c_int }
+        }
+
+        /// `SSL_get0_group_name` as an owned byte string, or `None` for NULL.
+        ///
+        /// # Safety
+        /// `s` is live.
+        unsafe fn group_name(s: *mut Ssl) -> Option<Vec<u8>> {
+            // SAFETY: `s` is live; a non-NULL answer is a `'static` literal.
+            let p = unsafe { SSL_get0_group_name(s) };
+            if p.is_null() {
+                None
+            } else {
+                // SAFETY: the accessor answers a NUL-terminated literal.
+                Some(unsafe { CStr::from_ptr(p) }.to_bytes().to_vec())
+            }
+        }
+
+        /// The `kex_group` the connection's session records, or `None` when there is no session.
+        ///
+        /// # Safety
+        /// `s` is live.
+        unsafe fn session_kex_group(s: *mut Ssl) -> Option<c_uint> {
+            // SAFETY: `s` is live.
+            let sess = unsafe { SSL_get_session(s) };
+            if sess.is_null() {
+                None
+            } else {
+                // SAFETY: `sess` is live per the non-NULL check.
+                Some(unsafe { (*sess).kex_group })
+            }
+        }
+
+        /// Both endpoints of a completed pair report `nid` and `name`.
+        ///
+        /// # Safety
+        /// `p` is a live, completed pair.
+        unsafe fn assert_reports(p: &Pair, nid: c_int, name: &CStr) {
+            for (side, s) in [("client", p.c), ("server", p.s)] {
+                // SAFETY: `s` is live for the duration of the pair.
+                unsafe {
+                    assert_eq!(negotiated_nid(s), nid, "{side} negotiated NID");
+                    assert_eq!(
+                        group_name(s).as_deref(),
+                        Some(name.to_bytes()),
+                        "{side} group name"
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_x25519() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"x25519");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 X25519 handshake failed");
+                assert_reports(&p, o::NID_X25519, c"x25519");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_x25519mlkem768() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"X25519MLKEM768");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    client_ok && server_ok,
+                    "TLS1.3 X25519MLKEM768 handshake failed"
+                );
+                assert_reports(
+                    &p,
+                    crate::ssl::t1_lib::TLSEXT_NID_UNKNOWN
+                        | c_int::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768),
+                    c"X25519MLKEM768",
+                );
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls12_completed_connection_reports_secp256r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(
+                    c"ECDHE-RSA-AES128-GCM-SHA256",
+                    TLS1_2_VERSION,
+                    Some(o::NID_X9_62_prime256v1),
+                    Some(o::NID_X9_62_prime256v1),
+                );
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.2 secp256r1 handshake failed");
+                assert_reports(&p, o::NID_X9_62_prime256v1, c"secp256r1");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_secp256r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"secp256r1");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 secp256r1 handshake failed");
+                assert_reports(&p, o::NID_X9_62_prime256v1, c"secp256r1");
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn tls13_completed_connection_reports_secp384r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"secp384r1");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 secp384r1 handshake failed");
+                assert_reports(&p, o::NID_secp384r1, c"secp384r1");
+                free_pair(p);
+            }
+        }
+
+        /// `x448` became reachable with the classical key-share completion; exercise the whole
+        /// handshake and both accessors, not just the key-exchange primitive.
+        #[test]
+        fn tls13_completed_connection_reports_x448() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"x448");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 x448 handshake failed");
+                assert_reports(&p, o::NID_X448, c"x448");
+                free_pair(p);
+            }
+        }
+
+        /// `secp521r1` likewise: the 133-byte uncompressed point must survive the full handshake
+        /// and be reported by both accessors.
+        #[test]
+        fn tls13_completed_connection_reports_secp521r1() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"secp521r1");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 secp521r1 handshake failed");
+                assert_reports(&p, o::NID_secp521r1, c"secp521r1");
+                free_pair(p);
+            }
+        }
+
+        /// Downgrade resistance: a client configured with **only** hybrid groups must not fall
+        /// back to a classical group when the server offers only classical groups. There is no
+        /// common group, so the server fails closed (no silent classical fallback).
+        #[test]
+        fn tls13_hybrid_only_client_never_falls_back_to_classical() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"X25519MLKEM768"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                let reasons = error_reasons();
+                assert!(
+                    !(client_ok && server_ok),
+                    "a hybrid-only client must not downgrade to the server's classical group"
+                );
+                assert!(
+                    reasons.contains(&101),
+                    "expected SSL_R_NO_SUITABLE_KEY_SHARE (101), got {reasons:?}"
+                );
+                free_pair(p);
+            }
+        }
+
+        /// Downgrade resistance is about the *offered* set, not a fallback: when the client
+        /// configures the classical group **first** it sends that share, so a classical-only
+        /// server completes. This is ordinary policy/negotiation and is recorded as such, not as
+        /// downgrade protection.
+        #[test]
+        fn tls13_classical_first_offer_negotiates_classical_as_policy() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"x25519:X25519MLKEM768"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "the classical offer must complete");
+                assert_reports(&p, o::NID_X25519, c"x25519");
+                free_pair(p);
+            }
+        }
+
+        /// The hybrid-first variant cannot switch its single share without HelloRetryRequest, so
+        /// it fails closed instead of silently renegotiating to the server's classical group.
+        #[test]
+        fn tls13_hybrid_first_offer_does_not_silently_renegotiate() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"X25519MLKEM768:x25519"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                let reasons = error_reasons();
+                assert!(
+                    !(client_ok && server_ok),
+                    "no HRR means the single hybrid share cannot become a classical one"
+                );
+                // The reduced server has no HelloRetryRequest, so a ClientHello whose only share
+                // is for a group this server will not select reaches the ServerHello construction
+                // with no share and fails there (an internal error), not with reason 101. That is
+                // the fail-closed path this test records; the error *reason* is not the contract.
+                assert!(
+                    !reasons.is_empty(),
+                    "the refusal must leave an error on the queue, not succeed silently"
+                );
+                free_pair(p);
+            }
+        }
+
+        /// A ClientHello whose only key share names a group the server does not offer is refused:
+        /// the server's `supported_groups` and the client's do not intersect.
+        #[test]
+        fn tls13_share_for_a_group_the_server_does_not_offer_is_refused() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                for (s, list) in [(p.c, c"secp256r1"), (p.s, c"x25519")] {
+                    let ok = SSL_ctrl(
+                        s,
+                        SSL_CTRL_SET_GROUPS_LIST,
+                        0,
+                        list.as_ptr().cast_mut().cast::<c_void>(),
+                    );
+                    assert_eq!(ok, 1, "group list {list:?}");
+                }
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    !(client_ok && server_ok),
+                    "a share for a group the server never offered must not complete"
+                );
+                // SAFETY: `p.s` is live.
+                assert_ne!(
+                    crate::ssl::statem::statem::ossl_statem_in_error(p.s),
+                    0,
+                    "the server must fail closed"
+                );
+                free_pair(p);
+            }
+        }
+
+        #[test]
+        fn no_handshake_returns_sentinel_and_null() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                // Fresh connections: no group is negotiated.
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!(negotiated_nid(s), 0, "fresh {side} must answer NID_undef");
+                    assert!(group_name(s).is_none(), "fresh {side} must answer NULL");
+                }
+
+                // The client builds its offered key share while writing the ClientHello, so
+                // `group_id` is already set before the ServerHello. That offered group is not a
+                // negotiated group; until the version/method is installed the accessors must
+                // still answer the sentinel rather than the offered value.
+                assert_eq!(SSL_do_handshake(p.c), -1);
+                assert_ne!(
+                    (*p.c).group_id,
+                    0,
+                    "the client should have offered a key share"
+                );
+                assert_eq!(
+                    negotiated_nid(p.c),
+                    0,
+                    "an unfinished handshake must answer NID_undef"
+                );
+                assert!(
+                    group_name(p.c).is_none(),
+                    "an unfinished handshake must answer NULL"
+                );
+
+                free_pair(p);
+            }
+        }
+
+        /// A completed TLS1.3 handshake records the negotiated group in the session's
+        /// `kex_group`, so a later resumption reports the initial-handshake group.
+        #[test]
+        fn tls13_completed_handshake_records_session_kex_group_x25519() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"x25519");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.3 X25519 handshake failed");
+                let want = u32::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!(
+                        crate::ssl::t1_lib::negotiated_group_id(s),
+                        Some(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519)
+                    );
+                    assert_eq!((*s).group_id, crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                    assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
+                }
+                free_pair(p);
+            }
+        }
+
+        /// A hybrid group is recorded the same way, so the session holds the RFC 10024 id.
+        #[test]
+        fn tls13_completed_handshake_records_session_kex_group_hybrid() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"X25519MLKEM768");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    client_ok && server_ok,
+                    "TLS1.3 X25519MLKEM768 handshake failed"
+                );
+                let want = u32::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768);
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!(
+                        (*s).group_id,
+                        crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_X25519MLKEM768
+                    );
+                    assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
+                }
+                free_pair(p);
+            }
+        }
+
+        /// The responder's hybrid secret is wiped at the point the key schedule consumes it: after
+        /// a completed hybrid handshake the live connection holds no copy of it at all, not merely
+        /// a zero length over a still-populated block.
+        #[test]
+        fn tls13_hybrid_kex_secret_is_wiped_once_consumed() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION, None, None);
+                pin_both(&p, c"X25519MLKEM768");
+                let (client_ok, server_ok) = drive(&p);
+                assert!(
+                    client_ok && server_ok,
+                    "TLS1.3 X25519MLKEM768 handshake failed"
+                );
+                assert_eq!((*p.s).tls13_kex_secret_len, 0, "consumed secret length");
+                // The array is the connection's whole storage and is fully initialised, so the
+                // read below does not touch uninitialised memory.
+                let held = core::slice::from_raw_parts(
+                    (*p.s).tls13_kex_secret.as_ptr(),
+                    crate::ssl::t1_lib::TLS13_MAX_SHARED_SECRET,
+                );
+                assert!(
+                    held.iter().all(|&b| b == 0),
+                    "the consumed hybrid secret is still readable in the connection"
+                );
+                free_pair(p);
+            }
+        }
+
+        /// TLS1.2 records the group at completion too; the resolver then reads the session value.
+        #[test]
+        fn tls12_completed_handshake_records_session_kex_group() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: the pair is created and released in this frame.
+            unsafe {
+                ERR_clear_error();
+                let p = make_pair(
+                    c"ECDHE-RSA-AES128-GCM-SHA256",
+                    TLS1_2_VERSION,
+                    Some(o::NID_X25519),
+                    Some(o::NID_X25519),
+                );
+                let (client_ok, server_ok) = drive(&p);
+                assert!(client_ok && server_ok, "TLS1.2 X25519 handshake failed");
+                let want = u32::from(crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                for (side, s) in [("client", p.c), ("server", p.s)] {
+                    assert_eq!((*s).group_id, crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_x25519);
+                    assert_eq!(session_kex_group(s), Some(want), "{side} session kex_group");
+                }
+                free_pair(p);
+            }
+        }
+
+        /// An unfinished handshake leaves the session's `kex_group` unset: the client has offered a
+        /// share (`group_id`), but no session exists yet for it to be recorded on.
+        #[test]
+        fn no_completed_handshake_leaves_session_kex_group_unset() {
+            let _g = crate::test_support::lock_global_state();
+            // SAFETY: each pair is created and released in this frame.
+            unsafe {
+                for (cipher, version) in [
+                    (c"ECDHE-RSA-AES128-GCM-SHA256", TLS1_2_VERSION),
+                    (c"TLS_AES_128_GCM_SHA256", TLS1_3_VERSION),
+                ] {
+                    ERR_clear_error();
+                    let p = make_pair(cipher, version, None, None);
+                    for (side, s) in [("client", p.c), ("server", p.s)] {
+                        assert_eq!(session_kex_group(s), None, "fresh {side} {version:#06x}");
+                    }
+                    assert_eq!(SSL_do_handshake(p.c), -1);
+                    // The TLS1.3 client offers a share while writing its ClientHello (TLS1.2
+                    // selects its group later, from the ServerKeyExchange). Either way the
+                    // offered group is not recorded: there is no session yet.
+                    if version == TLS1_3_VERSION {
+                        assert_ne!((*p.c).group_id, 0, "client should have offered a share");
+                    }
+                    assert_eq!(
+                        session_kex_group(p.c),
+                        None,
+                        "an unfinished handshake must leave kex_group unset"
+                    );
+                    free_pair(p);
+                }
+            }
+        }
+
+        /// The id/name mapping is shared by every group the TLS1.3 table can negotiate, and the
+        /// secp256r1 mapping the TLS1.2 test exercises is the same one the TLS1.3 path uses.
+        #[test]
+        fn group_table_ids_resolve_to_the_cached_names() {
+            for row in crate::ssl::t1_lib::TLS13_GROUPS {
+                let cached = crate::provider::capabilities::tls_group_tls_name(row.group_id)
+                    .unwrap_or_else(|| panic!("no cached name for {:#06x}", row.group_id));
+                // SAFETY: a group in the table resolves to a `'static` literal.
+                let direct =
+                    unsafe { CStr::from_ptr(crate::ssl::t1_lib::tls1_group_id2name(row.group_id)) };
+                assert_eq!(direct, cached, "name for {:#06x}", row.group_id);
+            }
+            assert_eq!(
+                crate::ssl::t1_lib::tls1_group_id2nid(
+                    crate::ssl::t1_lib::OSSL_TLS_GROUP_ID_secp256r1,
+                    true
+                ),
+                o::NID_X9_62_prime256v1
+            );
+        }
+    }
+
     /// charybdis sets `SSL_OP_NO_TLSv1` on a version-flexible `TLS_method()` context and leaves
     /// the min/max protocol bounds unset. With the security level's version floor missing, the
     /// server's walk treated SSLv3 as the maximum and answered the ClientHello with
@@ -7729,7 +8384,7 @@ mod tls12_group_tests {
     /// scheme; a peer that sent no `signature_algorithms` offered none.
     #[test]
     fn ecdsa_scheme_follows_the_key_curve_and_the_peer_offer() {
-        use crate::evp::pkey_ctx::{EVP_PKEY_EC, EVP_PKEY_RSA};
+        use crate::evp_leaf::{EVP_PKEY_EC, EVP_PKEY_RSA};
         for (nid, expected) in [
             (o::NID_X9_62_prime256v1, 0x0403u16),
             (o::NID_secp384r1, 0x0503),
@@ -8109,7 +8764,7 @@ mod tls12_group_tests {
     #[test]
     fn legacy_ec_key_reports_its_curve_and_scheme() {
         use crate::ec::key::EC_KEY_new_by_curve_name;
-        use crate::evp::pkey_ctx::EVP_PKEY_EC;
+        use crate::evp_leaf::EVP_PKEY_EC;
         let _g = crate::test_support::lock_global_state();
         // SAFETY: every object is created and released by this frame.
         unsafe {
@@ -8118,11 +8773,11 @@ mod tls12_group_tests {
                 (o::NID_secp384r1, 0x0503),
                 (o::NID_secp521r1, 0x0603),
             ] {
-                let pkey = crate::evp::pkey::EVP_PKEY_new();
+                let pkey = crate::crypto_abi::EVP_PKEY_new();
                 let ec = EC_KEY_new_by_curve_name(nid);
                 assert!(!pkey.is_null() && !ec.is_null(), "curve {nid}");
                 assert_eq!(
-                    crate::evp::pkey::EVP_PKEY_assign(pkey, EVP_PKEY_EC, ec.cast()),
+                    crate::crypto_abi::EVP_PKEY_assign(pkey, EVP_PKEY_EC, ec.cast()),
                     1
                 );
                 assert_eq!(ssl_get_ec_curve_nid(pkey), nid, "legacy curve {nid}");
@@ -8568,16 +9223,16 @@ mod tls12_group_tests {
     ///
     /// # Safety
     /// `sk` is NULL or a live cipher stack.
-    unsafe fn cipher_names(sk: *mut crate::runtime::stack::OpenSslStack) -> Vec<String> {
+    unsafe fn cipher_names(sk: *mut crate::evp_leaf::OpenSslStack) -> Vec<String> {
         if sk.is_null() {
             return Vec::new();
         }
         // SAFETY: `sk` is live per the caller's contract.
-        let n = unsafe { crate::runtime::stack::OPENSSL_sk_num(sk) };
+        let n = unsafe { crate::crypto_abi::OPENSSL_sk_num(sk) };
         let mut out = Vec::new();
         for i in 0..n {
             // SAFETY: `i` is in range for the stack.
-            let c = unsafe { crate::runtime::stack::OPENSSL_sk_value(sk, i) }
+            let c = unsafe { crate::crypto_abi::OPENSSL_sk_value(sk, i) }
                 as *const crate::ssl::ssl_ciph_table::SslCipher;
             if c.is_null() {
                 continue;
@@ -8690,18 +9345,37 @@ mod tls12_group_tests {
     #[test]
     fn cipher_list_selecting_no_tls12_suite_returns_zero() {
         let _g = crate::test_support::lock_global_state();
+        // `SSL_R_NO_CIPHER_MATCH` — `sslerr.h:197`.
+        const NO_CIPHER_MATCH: c_int = 185;
         // SAFETY: every object is created and released in this frame.
         unsafe {
             let ctx = SSL_CTX_new(TLS_method());
             assert!(!ctx.is_null());
             // `!aNULL` kills every anonymous suite and activates nothing; an unknown name matches
-            // nothing. The authority raises `SSL_R_NO_CIPHER_MATCH` and returns 0 in both cases.
-            assert_eq!(SSL_CTX_set_cipher_list(ctx, c"!aNULL".as_ptr()), 0);
-            assert_eq!(SSL_CTX_set_cipher_list(ctx, c"NOT-A-CIPHER".as_ptr()), 0);
+            // nothing. The authority raises `SSL_R_NO_CIPHER_MATCH` and returns 0 in both cases
+            // (`ssl/ssl_lib.c:3384`): an empty TLS1.2 list is not a `ssl_create_cipher_list`
+            // error, so the setter raises it *and* returns 0.
+            for list in [c"!aNULL", c"NOT-A-CIPHER"] {
+                ERR_clear_error();
+                assert_eq!(SSL_CTX_set_cipher_list(ctx, list.as_ptr()), 0);
+                assert_eq!(
+                    error_reasons(),
+                    vec![NO_CIPHER_MATCH],
+                    "SSL_CTX_set_cipher_list must raise NO_CIPHER_MATCH for {list:?}"
+                );
+            }
             let s = SSL_new(ctx);
             assert!(!s.is_null());
-            assert_eq!(SSL_set_cipher_list(s, c"!aNULL".as_ptr()), 0);
-            assert_eq!(SSL_set_cipher_list(s, c"NOT-A-CIPHER".as_ptr()), 0);
+            // The connection setter raises the same reason at `ssl/ssl_lib.c:3408`.
+            for list in [c"!aNULL", c"NOT-A-CIPHER"] {
+                ERR_clear_error();
+                assert_eq!(SSL_set_cipher_list(s, list.as_ptr()), 0);
+                assert_eq!(
+                    error_reasons(),
+                    vec![NO_CIPHER_MATCH],
+                    "SSL_set_cipher_list must raise NO_CIPHER_MATCH for {list:?}"
+                );
+            }
             SSL_free(s);
             SSL_CTX_free(ctx);
         }
@@ -9203,10 +9877,11 @@ mod client_hello_parse_tests {
     use super::*;
     use core::ffi::c_long;
 
-    use crate::runtime::bio::{bss_mem::BIO_s_mem, BIO_ctrl_pending, BIO_new, BIO_read};
-    use crate::runtime::err::ERR_clear_error;
-    use crate::runtime::err::ERR_get_error;
-    use crate::runtime::stack::{OPENSSL_sk_num, OPENSSL_sk_value};
+    use crate::crypto_abi::BIO_new;
+    use crate::crypto_abi::ERR_clear_error;
+    use crate::crypto_abi::ERR_get_error;
+    use crate::crypto_abi::{BIO_ctrl_pending, BIO_read, BIO_s_mem};
+    use crate::crypto_abi::{OPENSSL_sk_num, OPENSSL_sk_value};
     use crate::ssl::methods::TLS_method;
     use crate::ssl::ssl_ciph_table::SslCipher;
     use crate::ssl::ssl_lib::{
@@ -10243,5 +10918,70 @@ mod unsafe_contract_controls {
         ] {
             assert!(prod.contains(needle), "missing {needle}");
         }
+    }
+}
+
+/// Byte-identity evidence for the routed TLS1.2 server ticket id (`COMPUTE-ROUTING-PLAN.md` §4.1).
+///
+/// The server's resume id is `SHA256(ticket)` over the 64-byte ticket. The computation was moved
+/// from the SSL tree's own `digest::sha2::SHA256` copy to the exported `EVP_Digest` one-shot with
+/// the legacy `EVP_sha256()` method. These tests pin that the routed entry point produces the same
+/// bytes for the same input, and that a comparator which cannot observe a changed input is not
+/// evidence (§16 negative control).
+#[cfg(test)]
+mod ticket_id_routing_tests {
+    use core::ffi::c_uint;
+
+    use super::TLS12_TICKET_LEN;
+
+    /// The routed id: `EVP_Digest(data, len, ...)` under `EVP_sha256()`.
+    fn routed_sha256(data: &[u8]) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        let mut dlen: c_uint = 0;
+        // SAFETY: `data` is readable for `data.len()` bytes, `out` is 32 writable bytes, `dlen`
+        // is a live local, `EVP_sha256()` is the static legacy method, and the engine is NULL.
+        let ret = unsafe {
+            crate::crypto_abi::EVP_Digest(
+                data.as_ptr().cast(),
+                data.len(),
+                out.as_mut_ptr(),
+                &mut dlen,
+                crate::crypto_abi::EVP_sha256(),
+                core::ptr::null_mut(),
+            )
+        };
+        assert_eq!(ret, 1, "EVP_Digest must succeed for SHA-256");
+        assert_eq!(dlen, 32, "SHA-256 reports a 32-byte digest");
+        out
+    }
+
+    #[test]
+    fn routed_server_ticket_id_equals_the_in_ssl_sha256() {
+        let inputs: [&[u8]; 4] = [
+            b"",
+            b"ticket",
+            &[0xCD; TLS12_TICKET_LEN],
+            &[0x00, 0xFF, 0x7A, 0x10, 0x00],
+        ];
+        for ticket in inputs {
+            let mut want = [0u8; 32];
+            // SAFETY: `ticket` is readable for its length; `want` is 32 writable bytes.
+            unsafe {
+                crate::digest::sha2::SHA256(ticket.as_ptr(), ticket.len(), want.as_mut_ptr());
+            }
+            assert_eq!(
+                routed_sha256(ticket),
+                want,
+                "the routed id must be byte-identical to the in-ssl SHA256(ticket)"
+            );
+        }
+    }
+
+    /// §16 negative control: flipping one ticket byte must change the id.
+    #[test]
+    fn server_ticket_id_reacts_to_a_one_byte_change() {
+        let a = routed_sha256(b"ticket-and-some-bytes");
+        let b = routed_sha256(b"ticket-and-some-byter");
+        assert_ne!(a, b, "a one-byte change must change the id");
     }
 }

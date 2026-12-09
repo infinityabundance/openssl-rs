@@ -16,7 +16,7 @@
     },
     "claim": {
       "closed": false,
-      "open_residuals": 664,
+      "open_residuals": 625,
       "orphans": 0,
       "reason": "the closure is closed only when every record and obligation is joined with no orphan, every receipt the stratum owes is present, and no residual is open or undisposed. No Phase-25 court is declarable, so the FRF/Gemel chain entry is vacuous and the atlas carries open residuals: the closure records this rather than claiming it closed",
       "undisposed_residuals": 0
@@ -40,10 +40,10 @@
       "records_pending": 0,
       "residual_classes_outside_schema": 1,
       "residual_crosscheck": 11,
-      "residual_records": 698,
-      "residuals": 709,
-      "residuals_disposed": 698,
-      "residuals_open": 664,
+      "residual_records": 660,
+      "residuals": 671,
+      "residuals_disposed": 660,
+      "residuals_open": 625,
       "residuals_undisposed": 0
     },
     "gemel": {
@@ -78,7 +78,7 @@
       "checkpoints_naming_phase": [],
       "current": "checkpoint.4b913a19e54b61b2f21bf0ed78a152424a79e6dbd291684b2b5f4dc0d713d35d",
       "identity": {
-        "candidate_version": "0.0.46",
+        "candidate_version": "0.0.54",
         "checkpoint_state_hash": "a887e4176ee59aec0a6d958696c805efffe6df8a2620c4b9339b849138ac805d",
         "plan": {
           "path": "docs/PHASE-25-MEMORY-SAFETY-SUBPHASES.md",
@@ -367,9 +367,9 @@
     "property_findings": [
       "the record set is 22 Phase-25 contract unit(s): 22 joined to their committed evidence and generator, 0 pending with the subphase that lands them and 0 orphaned",
       "the FRF chain owes 0 receipt(s) and the stratum's 22 court obligation(s) join their committed evidence (22 joined, 0 owing a receipt, 0 orphaned), so no receipt/challenge/claim that names a Phase-25 court is orphaned",
-      "the residual census disposes 698 of 698 residual record(s) from the closed disposition vocabulary and records 11 light cross-check leftover(s); 664 residual(s) are open and 0 undisposed",
+      "the residual census disposes 660 of 660 residual record(s) from the closed disposition vocabulary and records 11 light cross-check leftover(s); 625 residual(s) are open and 0 undisposed",
       "1 residual(s) carry a class from a plane's own vocabulary rather than memory_safety_schemas.RESIDUAL_CLASSES (evidence_not_reproducible=1); each is recorded with its disposition rather than read as an undisposed leftover",
-      "the open residual(s) are named rather than smoothed to a zero (a bounded sample of 8 per plane; the full set is in the cited plane): clean-regeneration=1, cve-replay=4, exposure-classification=1, historical-cve-census=8, mechanism-reconciliation=4, phase18-fuzz-crosswalk=8, phase22-crosswalk=8, phase24-crosswalk=8, phase24-safety-coverage=8, red-team=1",
+      "the open residual(s) are named rather than smoothed to a zero (a bounded sample of 8 per plane; the full set is in the cited plane): clean-regeneration=1, cve-replay=4, exposure-classification=1, historical-cve-census=8, mechanism-reconciliation=3, phase18-fuzz-crosswalk=8, phase22-crosswalk=8, phase24-crosswalk=8, phase24-safety-coverage=8, red-team=2, tsan=1",
       "a passing MS-FRF-CLOSURE is an instrument, not a property: the stratum's chain entry is vacuous (no Phase-25 court is declarable) and the atlas carries open residuals, so the closure records property_status NOT_CLAIMED rather than a chain that ran"
     ],
     "property_status": "NOT_CLAIMED",
@@ -396,7 +396,7 @@
       {
         "artefact": "artifacts/phase25/asan-msan.json",
         "artefact_present": true,
-        "artefact_sha256": "37707ab4c4fc5f7eaa5c4de6e8c8319e33c1ecc0b136a0a774d701f81f5c1555",
+        "artefact_sha256": "42e153c021a5e3c9858609eec79df7a14a452119aa590ba9229b7bdf5fd753d0",
         "court": "MS-ASAN-MSMAN",
         "generator": "forensics/tools/ms_asan.py",
         "generator_present": true,
@@ -460,7 +460,7 @@
       {
         "artefact": "artifacts/phase25/exposure.json",
         "artefact_present": true,
-        "artefact_sha256": "bf5d49a181a635696f90ead5d884bb9fd2cfacefcd6583783f388d444a9c2478",
+        "artefact_sha256": "1cb748cb9c73fb6e4a2530795e34cfc0fe15fab77c7a494680a212ea175a76b2",
         "court": "MS-EXPOSURE-CLASSIFICATION",
         "generator": "forensics/tools/ms_exposure.py",
         "generator_present": true,
@@ -492,7 +492,7 @@
       {
         "artefact": "artifacts/phase25/historical-cves.json",
         "artefact_present": true,
-        "artefact_sha256": "1a21e7308b0efea9052fc82a6bdf92344bb84b0d0b3b78770650a9d9fd83de76",
+        "artefact_sha256": "689ffdfdba02d97263f801552847097f486a8eade703a0d0fe3a72a111a0193d",
         "court": "MS-HISTORICAL-CVE",
         "generator": "forensics/tools/ms_historical_cve.py",
         "generator_present": true,
@@ -524,7 +524,7 @@
       {
         "artefact": "artifacts/phase25/mechanisms.json",
         "artefact_present": true,
-        "artefact_sha256": "88ff114e81d7816ada796bf911ca7a7ea3aa63bfe5e683ebb1eedf0edde06925",
+        "artefact_sha256": "b43e1ccd9cc5b171dfeb7f1e53fb2364edefa6df1c6dd24b294e322079e87528",
         "court": "MS-MECHANISM-RECONCILIATION",
         "generator": "forensics/tools/ms_mechanism_reconciliation.py",
         "generator_present": true,
@@ -556,7 +556,7 @@
       {
         "artefact": "artifacts/phase25/miri.json",
         "artefact_present": true,
-        "artefact_sha256": "9e6507a1dd61d56a72ced792eeccbc483522567a842657ba7d2d7f8a86d7196c",
+        "artefact_sha256": "7e5776a2a4b1abbb2e2f80f4cfad6652f414744d0c82c6b1cf85479f56b76b79",
         "court": "MS-MIRI",
         "generator": "forensics/tools/ms_miri.py",
         "generator_present": true,
@@ -572,7 +572,7 @@
       {
         "artefact": "artifacts/phase25/non-rust-tcb.json",
         "artefact_present": true,
-        "artefact_sha256": "ea836262304289f5817d6e2af1d7f36f43c2b25b091410309b8b41d5a812e7e1",
+        "artefact_sha256": "c9df6288704c3359ec967cdb792779aa945e2e4588a8fc93ba6108a1ca717096",
         "court": "MS-NON-RUST-TCB",
         "generator": "forensics/tools/ms_non_rust_tcb.py",
         "generator_present": true,
@@ -589,7 +589,7 @@
       {
         "artefact": "artifacts/phase25/ownership-planes.json",
         "artefact_present": true,
-        "artefact_sha256": "19ff40b52e45c99a32db516c3437b6d8d5e8df1b5d574ee0e35f2d11441ebe91",
+        "artefact_sha256": "d9ca0c85319c464ca59ece94260d2a1dbe6361acdc5388e20e95ce7bc0bc12c9",
         "court": "MS-OWNERSHIP-PLANES",
         "generator": "forensics/tools/ms_ownership_planes.py",
         "generator_present": true,
@@ -610,7 +610,7 @@
       {
         "artefact": "artifacts/phase25/phase18-fuzz-crosswalk.json",
         "artefact_present": true,
-        "artefact_sha256": "25cb647ee5d0ec30600dcd60df5b3bff1f7ef14cba56dc3f04b8120884684208",
+        "artefact_sha256": "2d47916e6a1b88ccdef6d68dc70d6b5e6fba06b969ff3e92597feeed0a2ae5d8",
         "court": "MS-PHASE18-FUZZ-CROSSWALK",
         "generator": "forensics/tools/ms_phase18_fuzz_crosswalk.py",
         "generator_present": true,
@@ -626,7 +626,7 @@
       {
         "artefact": "artifacts/phase25/phase22-crosswalk.json",
         "artefact_present": true,
-        "artefact_sha256": "048555172ed37bdcd91b0b476dfdfbe771f6b071936c3e78836bce233051aee7",
+        "artefact_sha256": "bd4646f6bdc2c79a9b82246a9e115b55b32f035a0d13c74ef561eb5b8ecd63b0",
         "court": "MS-PHASE22-CROSSWALK",
         "generator": "forensics/tools/ms_phase22_crosswalk.py",
         "generator_present": true,
@@ -642,7 +642,7 @@
       {
         "artefact": "artifacts/phase25/phase24-crosswalk.json",
         "artefact_present": true,
-        "artefact_sha256": "061a584b0453298a3a721147e5dc3d6c4213f42693944a9c2efff9af83f36c04",
+        "artefact_sha256": "933fe9ab11e9bdeaf3be50c96412f1bad304a22e1c8ff19ed1765788d9f45ac5",
         "court": "MS-PHASE24-CROSSWALK",
         "generator": "forensics/tools/ms_phase24_crosswalk.py",
         "generator_present": true,
@@ -658,7 +658,7 @@
       {
         "artefact": "artifacts/phase25/phase24-safety-coverage.json",
         "artefact_present": true,
-        "artefact_sha256": "5cc5720f105919179fcd4295420b4b77b82d7616b25cb80610b4e1e8e90c94f2",
+        "artefact_sha256": "8687b671638c93d30f2dce99ca31cab44cf34e38df19bc830dfb2421e988d5d1",
         "court": "MS-PHASE24-SAFETY-COVERAGE",
         "generator": "forensics/tools/ms_phase24_safety_coverage.py",
         "generator_present": true,
@@ -674,7 +674,7 @@
       {
         "artefact": "artifacts/phase25/red-team.json",
         "artefact_present": true,
-        "artefact_sha256": "af32bf3f309c68f9dd27f10fa48a283fbec26dc877528259c40949978584fbc6",
+        "artefact_sha256": "f2584de8f76d11e63e46eb741947587bfaf0bdc4006ecee1cdfde390c3bda6c7",
         "court": "MS-RED-TEAM",
         "generator": "forensics/tools/ms_red_team.py",
         "generator_present": true,
@@ -690,7 +690,7 @@
       {
         "artefact": "artifacts/phase25/safety-obligations.json",
         "artefact_present": true,
-        "artefact_sha256": "e9dadffb02af72acbfd97306ef86c9c53f63b7ea1cfed4c39ad235b79a5757ae",
+        "artefact_sha256": "38a1ee12d8797682da8f790b9f5c2ed0551adc4c97c3f1e7ea8974fd7894d5e7",
         "court": "MS-SAFETY-OBLIGATIONS",
         "generator": "forensics/tools/ms_obligations.py",
         "generator_present": true,
@@ -706,7 +706,7 @@
       {
         "artefact": "artifacts/phase25/source-census.json",
         "artefact_present": true,
-        "artefact_sha256": "95dc1dbd0d6fd7ed861912c080eeff7065d8280a33cd719b55fb4faeb2c7455c",
+        "artefact_sha256": "7c685624146fab4877bcad2093e2882ad6458e31261f49ba9ca90ce2736dc529",
         "court": "MS-SOURCE-CENSUS",
         "generator": "forensics/tools/ms_census.py",
         "generator_present": true,
@@ -724,7 +724,7 @@
       {
         "artefact": "artifacts/phase25/tsan.json",
         "artefact_present": true,
-        "artefact_sha256": "8bbb1b84b0227a33ce3bf48778deb84a2ef09fba729b9b9d2d8f8b41fd4fa513",
+        "artefact_sha256": "9eea4da5ed711a5d54574e5a7a76f86954f5dde81429563c42bb2bf9835c0a9e",
         "court": "MS-TSAN",
         "generator": "forensics/tools/ms_tsan.py",
         "generator_present": true,
@@ -740,7 +740,7 @@
       {
         "artefact": "artifacts/phase25/unsafe-reduction.json",
         "artefact_present": true,
-        "artefact_sha256": "ea522c68e0a6fd6a7a3194a6d112a1ca1a54cbb72c01d48a7e07634eb89b73ea",
+        "artefact_sha256": "8533775cf2c514166528fd49aa184be053e28b492b7de0b998a6ac09f8cdba1f",
         "court": "MS-UNSAFE-REDUCTION",
         "generator": "forensics/tools/ms_reduction.py",
         "generator_present": true,
@@ -756,20 +756,20 @@
     ],
     "residual_census": {
       "by_class": {
-        "evidence_missing": 389,
+        "evidence_missing": 417,
         "evidence_not_reproducible": 1,
         "historical_cve_unreplayed": 4,
-        "join_evidence_missing": 280,
-        "mechanism_unreconciled": 4,
-        "out_of_scope": 20,
+        "join_evidence_missing": 213,
+        "mechanism_unreconciled": 3,
+        "out_of_scope": 21,
         "tool_not_reachable": 4,
         "tool_unsupported": 6,
-        "unexplained_reachable_unsafe": 1
+        "unexplained_reachable_unsafe": 2
       },
       "by_disposition": {
         "classified": 1,
-        "open": 664,
-        "preserved": 33
+        "open": 625,
+        "preserved": 34
       },
       "by_plane": {
         "asan-msan": {
@@ -852,15 +852,15 @@
         },
         "mechanism-reconciliation": {
           "by_class": {
-            "mechanism_unreconciled": 4
+            "mechanism_unreconciled": 3
           },
           "by_disposition": {
-            "open": 4
+            "open": 3
           },
           "crosscheck": 0,
-          "open": 4,
-          "records": 4,
-          "total": 4
+          "open": 3,
+          "records": 3,
+          "total": 3
         },
         "miri": {
           "by_class": {
@@ -914,28 +914,28 @@
         },
         "phase22-crosswalk": {
           "by_class": {
-            "evidence_missing": 118
+            "evidence_missing": 145
           },
           "by_disposition": {
-            "open": 118
+            "open": 145
           },
           "crosscheck": 0,
-          "open": 118,
-          "records": 118,
-          "total": 118
+          "open": 145,
+          "records": 145,
+          "total": 145
         },
         "phase24-crosswalk": {
           "by_class": {
             "evidence_missing": 1,
-            "join_evidence_missing": 219
+            "join_evidence_missing": 152
           },
           "by_disposition": {
-            "open": 220
+            "open": 153
           },
           "crosscheck": 0,
-          "open": 220,
-          "records": 220,
-          "total": 220
+          "open": 153,
+          "records": 153,
+          "total": 153
         },
         "phase24-safety-coverage": {
           "by_class": {
@@ -953,15 +953,16 @@
         },
         "red-team": {
           "by_class": {
-            "evidence_missing": 1
+            "evidence_missing": 1,
+            "unexplained_reachable_unsafe": 1
           },
           "by_disposition": {
-            "open": 1
+            "open": 2
           },
           "crosscheck": 0,
-          "open": 1,
-          "records": 1,
-          "total": 1
+          "open": 2,
+          "records": 2,
+          "total": 2
         },
         "source-census": {
           "by_class": {
@@ -976,37 +977,38 @@
         },
         "tsan": {
           "by_class": {
-            "evidence_missing": 5,
+            "evidence_missing": 6,
             "tool_not_reachable": 1,
             "tool_unsupported": 1
           },
           "by_disposition": {
+            "open": 1,
             "preserved": 7
           },
           "crosscheck": 0,
-          "open": 0,
-          "records": 7,
-          "total": 7
+          "open": 1,
+          "records": 8,
+          "total": 8
         },
         "unsafe-reduction": {
           "by_class": {
-            "out_of_scope": 10
+            "out_of_scope": 11
           },
           "by_disposition": {
-            "preserved": 10
+            "preserved": 11
           },
           "crosscheck": 0,
           "open": 0,
-          "records": 10,
-          "total": 10
+          "records": 11,
+          "total": 11
         }
       },
       "classes_outside_schema": {
         "evidence_not_reproducible": 1
       },
       "crosscheck": 11,
-      "disposed": 698,
-      "open": 664,
+      "disposed": 660,
+      "open": 625,
       "open_sample": {
         "clean-regeneration": [
           "res-regen-4-drift"
@@ -1033,8 +1035,7 @@
         "mechanism-reconciliation": [
           "res-mech-vm-heap-oob-read-ssl-dtls",
           "res-mech-vm-heap-oob-write-crypto-cms",
-          "res-mech-vm-stack-oob-write-crypto-cms",
-          "res-mech-vm-type-confusion-crypto-x509"
+          "res-mech-vm-stack-oob-write-crypto-cms"
         ],
         "phase18-fuzz-crosswalk": [
           "rx:5640cf41277dd97b",
@@ -1059,12 +1060,12 @@
         "phase24-crosswalk": [
           "rx:67146b255d4330fd",
           "rx:d1f041e2571a1994",
-          "rx:8d761d1983e303a6",
-          "rx:914b9a8113620def",
           "rx:107a98feb0939614",
-          "rx:d8bd66cb9a87efca",
-          "rx:197c4d3ce915e30e",
-          "rx:ba8ddc0811e8c949"
+          "rx:d6ef5946da14d6f0",
+          "rx:ad88c38925b6dc5e",
+          "rx:4a755261ae558a51",
+          "rx:e81ed31f0f0c781e",
+          "rx:d1e4931634908a07"
         ],
         "phase24-safety-coverage": [
           "rx:b93d7b6ce37d13e6",
@@ -1077,19 +1078,23 @@
           "rx:a8ae19c7095ac9c4"
         ],
         "red-team": [
+          "rt-res-rt-fuzz-unpreserved-failure",
           "rt-res-rt-phase22-unwitnessed-external"
+        ],
+        "tsan": [
+          "res-tsan-default-libctx-race"
         ]
       },
-      "records": 698,
+      "records": 660,
       "sample_bound": 8,
-      "total": 709,
+      "total": 671,
       "undisposed": 0,
       "undisposed_sets": {}
     },
     "sort_key": "records by unit; obligations by unit; receipts/challenges/claims by court id; residual_census planes/by_class/by_disposition by key with every list sorted; chain.declared_courts and chain.probe_pairs sorted; gemel so the current checkpoint and the naming sets are derived from the committed projection; every list sorted",
     "what_this_is": "Phase 25.20's FRF/Gemel closure: the record set (every Phase-25 contract unit joined to its committed evidence and its committed generator), the obligation and receipt joins (no unit and no receipt orphaned), the residual census (every residual classified and disposed, the open ones named), the FRF chain staging (why no Phase-25 court is declarable, and the harness challenge that stands in its place) and the Gemel checkpoint projection (the state of the committed forensics/GEMEL_TRAJECTORY.md, never the store). It is an instrument plus an observation record, not a claim that the stratum has a declarable court."
   },
-  "body_hash": "bbf5d24eb4ca4f93f947c81947d45f4eb9fd228b29a271be0ee9efda4756d5dc",
+  "body_hash": "c75f648cc808ac9aa60943d0dd26e5bca4152aa3530b47bbc594ecce5a3f78aa",
   "generator": "forensics/tools/ms_frf_closure.py",
   "inputs": [
     {
@@ -1130,57 +1135,57 @@
     {
       "name": "source-census",
       "path": "artifacts/phase25/source-census.json",
-      "sha256": "9634a5edc5f4d05d36c5debb6a2bdcb775cf80fab7f10e9c3b3bf31557b78ae0"
+      "sha256": "c0d0bbaa1cfea6c4793cd0b79d2c41ad33ac60653f3e73342b451100d45a5e43"
     },
     {
       "name": "non-rust-tcb",
       "path": "artifacts/phase25/non-rust-tcb.json",
-      "sha256": "9a7c7d34ece8b6ec8f24b966c1c74f8d319c26ddff56ec3e1586c73007234aed"
+      "sha256": "f9b78e2161dbaab9d72b07fc094b3fd32fa0744f5079a2ac420b85b3c4edfb14"
     },
     {
       "name": "safety-obligations",
       "path": "artifacts/phase25/safety-obligations.json",
-      "sha256": "0e7371cd8aeb991278d93946fc3489e8dc6ead500fd4210c6c5d07120333392b"
+      "sha256": "b100ed4287c5b35f5f74d234262e2ecad0a9473f2f1b62c8572ab76b98f67101"
     },
     {
       "name": "ownership-planes",
       "path": "artifacts/phase25/ownership-planes.json",
-      "sha256": "505809a265ffce3b0a4190092fe24733d215c29ee9c5628766c9c0969dd61871"
+      "sha256": "b25662a14373646b480b397d803ab382486859adc696b2ab805ce4a9951aeefb"
     },
     {
       "name": "phase22-crosswalk",
       "path": "artifacts/phase25/phase22-crosswalk.json",
-      "sha256": "7515c2e01723b208dc487c3315b32db767a47fc106074071dd26e71765a8d949"
+      "sha256": "b0aa92faced5f9fb43f7e58fcf73189f48dc07b0c122a19290d22e456247c497"
     },
     {
       "name": "phase24-crosswalk",
       "path": "artifacts/phase25/phase24-crosswalk.json",
-      "sha256": "c9c1cc4f937b02e7eedd99f51939651eac1cc047e05e57c3b901b502981d3439"
+      "sha256": "44382cb9d4776ae7c41c74cbfd0f53a47f63b812837de07b0012398e85d87676"
     },
     {
       "name": "exposure-classification",
       "path": "artifacts/phase25/exposure.json",
-      "sha256": "349b0a2e7b3c57ad50411754e36ac14e62abc6263dd638a2a075f1e9dfb4ebfa"
+      "sha256": "8c9208d1e3a5dc5e7a43839c908f758065ba7794abbd24f539655bfac8658986"
     },
     {
       "name": "unsafe-reduction",
       "path": "artifacts/phase25/unsafe-reduction.json",
-      "sha256": "4965b62e8ceed4ec154d40d45d41cc0dbf101cc7de2828a95d4330ea256ca52d"
+      "sha256": "727ff7b227a3e1fc78177ddb8b8779d6297ce060e91c1750fb0e61bdd67e9b21"
     },
     {
       "name": "miri",
       "path": "artifacts/phase25/miri.json",
-      "sha256": "af3124f40d473a1928c40622492550784735b40248f24a6ee89f4887ee40f263"
+      "sha256": "9b685767bc8c046dbc122f6769ba42ce0b880f65eb0c9271da14ac0228343c6b"
     },
     {
       "name": "asan-msan",
       "path": "artifacts/phase25/asan-msan.json",
-      "sha256": "ebc93666c5c9aaa5ce5287d73680a9ca251adca2269209ca5c6373011a563ce7"
+      "sha256": "2c5596a4a3aaa94b618c2c5bbf1b08cb42fdff05ced1fa04d67978e7d8c626cb"
     },
     {
       "name": "tsan",
       "path": "artifacts/phase25/tsan.json",
-      "sha256": "b379cf4718fda1fb21be51455b659cc45b7316fce27c5f74c3c90434a94748ff"
+      "sha256": "934e8b4863ae31906907a2afb36981093e9ae4ffffd265f82e8920da8796b580"
     },
     {
       "name": "kani",
@@ -1190,17 +1195,17 @@
     {
       "name": "phase18-fuzz-crosswalk",
       "path": "artifacts/phase25/phase18-fuzz-crosswalk.json",
-      "sha256": "841011ba1022f5f2eb7edf25e245fd15fd12c8cd45898c5d13c358aea30596c2"
+      "sha256": "4ddc481dff750220e3b9988a00785d7590b3177ee3fbf0f0c940567786bfaf59"
     },
     {
       "name": "phase24-safety-coverage",
       "path": "artifacts/phase25/phase24-safety-coverage.json",
-      "sha256": "9ac203ede992a6364d03dfab29e77ee2163db085d133f983807e850b10456f94"
+      "sha256": "90f63c71eeb6432e3fc1d5a01721ca6446013f0970bc70cc03beb3eb9be604a3"
     },
     {
       "name": "historical-cve-census",
       "path": "artifacts/phase25/historical-cves.json",
-      "sha256": "a5ced31d4a4fd64fff07217990c7f99b13c0e73053743fa0c8e318decdacf9c6"
+      "sha256": "8053753b5fe6e52f5137cb5ff1072b404c35b65ab7512e1e334a7e775a569f63"
     },
     {
       "name": "cve-replay",
@@ -1210,12 +1215,12 @@
     {
       "name": "mechanism-reconciliation",
       "path": "artifacts/phase25/mechanisms.json",
-      "sha256": "513b9e1b0d9832c728788fdab77e02f13646f150902ef255a6975dea6ac4de24"
+      "sha256": "605201ce967f3fc164e5eb6c25df75872eae306efade2f04fb9b1fb2027149a5"
     },
     {
       "name": "red-team",
       "path": "artifacts/phase25/red-team.json",
-      "sha256": "d628df2967b74707124041d3fad4d8de235bb59f65ee6648a6a717a0ad7f78e1"
+      "sha256": "29573ef42f37d03f2b39a2d56813855f692d6b90d18ca97b87938cec0791085b"
     },
     {
       "name": "clean-regeneration",
@@ -1265,7 +1270,7 @@
     {
       "name": "tool:memory-safety-seal",
       "path": "forensics/tools/ms_seal.py",
-      "sha256": "902125693de67d964e06356d060331b5b05c05a527686405706d5c616352fd67"
+      "sha256": "1766e7757e6b6d2b7e330bdfbff364096bacaec4f044f19e5c1e7e5e6f806642"
     },
     {
       "name": "tool:miri",
@@ -1300,7 +1305,7 @@
     {
       "name": "tool:phase24-safety-coverage",
       "path": "forensics/tools/ms_phase24_safety_coverage.py",
-      "sha256": "7c2f0a0bdad1a0c6c58f766983dd66cf92d8145bb9fd1beaa718efaac2bfee9b"
+      "sha256": "3b33b0776f7d13600b729e6870cd1ab7ed0b439a0525cfb297f47fccd736c31f"
     },
     {
       "name": "tool:red-team",
@@ -1325,7 +1330,7 @@
     {
       "name": "tool:unsafe-reduction",
       "path": "forensics/tools/ms_reduction.py",
-      "sha256": "69cfc8681e6ec146e5d3919f1792ae975a8be02e1093f6f9c9a4b811fc1d4dd9"
+      "sha256": "507f753d1c94a17dcc0692a7d8d0d9a58c2244c091f5642a7bb5ff320082bc67"
     }
   ],
   "kind": "phase25-frf-closure",

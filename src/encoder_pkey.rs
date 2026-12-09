@@ -33,6 +33,7 @@ use core::mem::size_of;
 use core::ptr;
 
 use crate::context::namemap::{ossl_namemap_name2num, ossl_namemap_stored};
+use crate::crypto_abi::CRYPTO_malloc_array;
 use crate::encoder_lib::{
     OSSL_ENCODER_CTX_add_extra, OSSL_ENCODER_CTX_get_num_encoders, OSSL_ENCODER_CTX_set_cleanup,
     OSSL_ENCODER_CTX_set_construct, OSSL_ENCODER_CTX_set_construct_data,
@@ -56,7 +57,6 @@ use crate::passphrase::{
 use crate::provider::{ossl_provider_libctx, OsslProvider};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedBlock, RawCtx};
 use crate::runtime::err::{err_sites, raise_site, raise_site_data};
-use crate::runtime::mem::CRYPTO_malloc_array;
 use crate::runtime::stack::{
     OPENSSL_sk_free, OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value,
     OpenSslStack,
@@ -76,7 +76,7 @@ const OSSL_ENCODER_PARAM_SAVE_PARAMETERS: *const c_char = c"save-parameters".as_
 /// `pk` must be live.
 unsafe fn pkey_is_assigned(pk: *const EvpPkey) -> bool {
     // SAFETY: `pk` is live per the contract; both reads are plain fields.
-    unsafe { !(*pk).keymgmt.is_null() || !(*pk).pkey.is_null() }
+    unsafe { !(*pk).keymgmt().is_null() || !(*pk).pkey.is_null() }
 }
 
 /// `int OSSL_ENCODER_CTX_set_cipher(OSSL_ENCODER_CTX *ctx, const char *cipher_name,
@@ -344,7 +344,7 @@ unsafe extern "C" fn encoder_construct_pkey(
         if (*data).obj.is_null() {
             let encoder = crate::encoder_lib::OSSL_ENCODER_INSTANCE_get_encoder(encoder_inst);
             let pk = (*data).pk;
-            let k_prov = EVP_KEYMGMT_get0_provider((*pk).keymgmt);
+            let k_prov = EVP_KEYMGMT_get0_provider((*pk).keymgmt());
             let e_prov = OSSL_ENCODER_get0_provider(encoder);
 
             if k_prov != e_prov {
@@ -356,7 +356,7 @@ unsafe extern "C" fn encoder_construct_pkey(
                 (*data).encoder_inst = encoder_inst;
 
                 if evp_keymgmt_export(
-                    (*pk).keymgmt,
+                    (*pk).keymgmt(),
                     (*pk).keydata,
                     selection,
                     Some(encoder_import_cb),
@@ -432,11 +432,11 @@ unsafe fn ossl_encoder_ctx_setup_for_pkey(
     // SAFETY: `pkey` is live.
     unsafe {
         if evp_pkey_is_provided(pkey) != 0 {
-            prov = EVP_KEYMGMT_get0_provider((*pkey).keymgmt);
+            prov = EVP_KEYMGMT_get0_provider((*pkey).keymgmt());
             libctx = ossl_provider_libctx(prov);
         }
 
-        if !(*pkey).keymgmt.is_null() {
+        if !(*pkey).keymgmt().is_null() {
             let mut encoder_data = CollectedEncoder {
                 names: ptr::null_mut(),
                 id_names: ptr::null_mut(),
@@ -464,7 +464,7 @@ unsafe fn ossl_encoder_ctx_setup_for_pkey(
             }
 
             EVP_KEYMGMT_names_do_all(
-                (*pkey).keymgmt,
+                (*pkey).keymgmt(),
                 Some(collect_name),
                 (&mut keymgmt_data as *mut CollectedNames).cast(),
             );
@@ -640,7 +640,7 @@ pub unsafe extern "C" fn OSSL_ENCODER_CTX_new_for_pkey(
     // SAFETY: `pkey` is live.
     unsafe {
         if evp_pkey_is_provided(pkey) != 0 {
-            let prov = EVP_KEYMGMT_get0_provider((*pkey).keymgmt);
+            let prov = EVP_KEYMGMT_get0_provider((*pkey).keymgmt());
             libctx = ossl_provider_libctx(prov);
         }
     }

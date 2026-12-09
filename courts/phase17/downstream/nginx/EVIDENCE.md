@@ -6,7 +6,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 
 - **nginx 1.26.3**, `https://nginx.org/download/nginx-1.26.3.tar.gz`
   sha256 `69ee2b237744036e61d24b836668aad3040dda461fe6f570f1787eab570c75aa` (parsed from `build.sh`).
-- Candidate identity: `0.0.46` (the `RT-DOWNSTREAM-CORPUS` freshness key).
+- Candidate identity: `0.0.54` (the `RT-DOWNSTREAM-CORPUS` freshness key).
 - Authority: `openssl-rt-3.6.4-r2`.
 
 ## Measured result
@@ -14,7 +14,7 @@ Status: **build/link/start/functional all PROVEN** (PASS). This file is generate
 | field | result | detail |
 |---|---|---|
 | build | PASS | nginx/1.26.3, built with OpenSSL 3.6.4 |
-| link | PASS | libssl.so.3 -> /work/artifacts/phase2/install/lib/libssl.so.3 |
+| link | PASS | libssl.so.3 -> /work/artifacts/install-2ec587d7-adc238f3/lib/libssl.so.3 |
 | start | PASS | the TLS listener starts and answers an authority s_client |
 | functional | PASS | TLS 1.3 termination for the authority s_client and the candidate curl, 16/16 concurrent verified fetches, reload 2->3 workers, post-handshake NewSessionTicket + TLS 1.3 resumption |
 | concurrency | 16/16 | parallel operations completed |

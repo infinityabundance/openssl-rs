@@ -1,0 +1,61 @@
+==11581== Memcheck, a memory error detector
+==11581== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==11581== Using Valgrind-3.19.0 and LibVEX; rerun with -h for copyright info
+==11581== Command: /work/court/tmp/ct-release-gate/work/bin/ecdsa_ct ecdsa
+==11581== Parent PID: 11530
+==11581== 
+==11581== Conditional jump or move depends on uninitialised value(s)
+==11581==    at 0x4A22076: openssl_rs::bn::bignum::from_bytes (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4A06C88: BN_bin2bn (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E07414: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E24C33: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==11581==    by 0x1095D8: main (ecdsa_ct.c:176)
+==11581== 
+==11581== Conditional jump or move depends on uninitialised value(s)
+==11581==    at 0x4AEABEB: openssl_rs::bn::rand::ossl_bn_gen_dsa_nonce_fixed_top_be32 (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4C97548: openssl_rs::ec::p256::fixed_base::draw_typed_nonce (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E07F48: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E0753F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E24C33: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==11581==    by 0x1095D8: main (ecdsa_ct.c:176)
+==11581== 
+==11581== Conditional jump or move depends on uninitialised value(s)
+==11581==    at 0x4E07F99: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E0753F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E24C33: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==11581==    by 0x1095D8: main (ecdsa_ct.c:176)
+==11581== 
+==11581== Conditional jump or move depends on uninitialised value(s)
+==11581==    at 0x4C9775A: openssl_rs::ec::p256::fixed_base::typed_base_mul_x (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E07FAF: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E0753F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E24C33: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==11581==    by 0x1095D8: main (ecdsa_ct.c:176)
+==11581== 
+==11581== Conditional jump or move depends on uninitialised value(s)
+==11581==    at 0x4E08000: openssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E0753F: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E24C33: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==11581==    by 0x1095D8: main (ecdsa_ct.c:176)
+==11581== 
+==11581== Conditional jump or move depends on uninitialised value(s)
+==11581==    at 0x4E0790E: openssl_rs::ec::ecdsa_ossl::sign_sig_impl (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x4E24C33: ossl_ecdsa_simple_sign_sig (in /work/artifacts/phase2/libcrypto.so.3)
+==11581==    by 0x1095D8: do_ecdsa (ecdsa_ct.c:97)
+==11581==    by 0x1095D8: main (ecdsa_ct.c:176)
+==11581== 
+==11581== 
+==11581== HEAP SUMMARY:
+==11581==     in use at exit: 258,986 bytes in 3,002 blocks
+==11581==   total heap usage: 30,427 allocs, 27,425 frees, 1,403,240 bytes allocated
+==11581== 
+==11581== For a detailed leak analysis, rerun with: --leak-check=full
+==11581== 
+==11581== Use --track-origins=yes to see where uninitialised values come from
+==11581== For lists of detected and suppressed errors, rerun with: -s
+==11581== ERROR SUMMARY: 9 errors from 6 contexts (suppressed: 0 from 0)

@@ -28,11 +28,11 @@ use core::ptr;
 use crate::asn1::layout::Asn1String;
 use crate::asn1::string::{ASN1_OCTET_STRING_free, ASN1_OCTET_STRING_new};
 use crate::asn1::x_algor::{X509Algor, X509_ALGOR_free, X509_ALGOR_new};
+use crate::crypto_abi::CRYPTO_free;
 use crate::evp::pem_bridge::EvpCipherInfo;
 use crate::evp::pkey::{EVP_PKEY_free, EvpPkey};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::err::{err_sites, raise_site};
-use crate::runtime::mem::CRYPTO_free;
 
 /// `OPENSSL_FILE` at `crypto/asn1/x_pkey.c`'s allocation and free sites.
 const FILE: *const c_char = c"crypto/asn1/x_pkey.c".as_ptr();
