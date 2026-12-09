@@ -9,8 +9,15 @@ The index answers two questions without re-reading a blob:
 
 Both mappings are immutable for a given repository object: a commit's tree
 cannot change, and an object id names exactly one content byte string.  The
-index therefore stores *facts only* -- six short columns per row.  It never
+The index therefore stores *facts only* -- six short columns per row.  It never
 stores blob bytes, a parsed document or a path list.
+
+It also caches one *derived* row per evidence record (``record_states``): the
+state key a consumer computed, the facts that key summarised, and the
+classification that resulted.  That table is a cache of a classification and
+never an authority: a consumer reuses a row only when its own freshly computed
+state key matches, and a ``RECORD_STATE_SCHEMA`` mismatch empties the table
+without touching the object facts.
 
 Correctness never depends on a stale row.  A read may pass the object id and
 size observed through ``git cat-file --batch-check`` (which reads no content);
@@ -53,6 +60,11 @@ except ImportError:  # pragma: no cover - exercised by top-level imports
     import merkle as _merkle  # type: ignore[no-redef]
 
 SCHEMA_VERSION = "evidence-index/1"
+#: Version of the *derived* record-state cache.  A mismatch empties
+#: ``record_states`` and keeps the object facts: a record state is a cache of a
+#: classification, never an authority, and its definition is independent of the
+#: immutable object facts it refers to.
+RECORD_STATE_SCHEMA = "record-state/1"
 DEFAULT_MEDIA_TYPE = "application/octet-stream"
 
 # The persisted tree summarises exactly the ``object_facts(oid, sha256)`` rows:
@@ -87,6 +99,16 @@ CREATE TABLE IF NOT EXISTS commit_paths (
     PRIMARY KEY (commit_id, path)
 );
 CREATE INDEX IF NOT EXISTS commit_paths_oid ON commit_paths (oid);
+CREATE TABLE IF NOT EXISTS record_states (
+    record_id       TEXT PRIMARY KEY,
+    state_key       TEXT NOT NULL,
+    record_digest   TEXT NOT NULL,
+    observed_commit TEXT,
+    candidate       TEXT,
+    inputs_digest   TEXT NOT NULL,
+    classification  TEXT NOT NULL,
+    result_json     TEXT NOT NULL
+);
 """
 
 
@@ -124,6 +146,19 @@ class ObjectProof(NamedTuple):
 
     def verify(self) -> bool:
         return self.proof.verify(self.leaf, self.root)
+
+
+class RecordState(NamedTuple):
+    """A cached classification of one record, keyed by its full input state."""
+
+    record_id: str
+    state_key: str
+    record_digest: str
+    observed_commit: str | None
+    candidate: str | None
+    inputs_digest: str
+    classification: str
+    result_json: str
 
 
 class RootCheck(NamedTuple):
@@ -179,6 +214,11 @@ class EvidenceIndex:
             "writes": 0,
             "conflicts": 0,
             "rebuilds": 0,
+            "state_hits": 0,
+            "state_misses": 0,
+            "state_invalid": 0,
+            "state_writes": 0,
+            "state_rebuilds": 0,
         }
         self._index_warned = False
         self._root_dirty = False
@@ -249,11 +289,31 @@ class EvidenceIndex:
                     (SCHEMA_VERSION,),
                 )
             self._counters["rebuilds"] += 1
+        self._ensure_record_state_schema()
+
+    def _ensure_record_state_schema(self) -> None:
+        """Rebuild the derived record-state cache when its definition changes.
+
+        The object facts stay: a record state names the facts it was computed
+        from, and its own definition moved.  Dropping the states costs one
+        recomputation and can never serve a stale classification, because a
+        state is only reused against an exactly matching state key.
+        """
+        row = self._conn.execute(
+            "SELECT value FROM meta WHERE key = 'record_state_schema'"
+        ).fetchone()
+        if row is not None and row[0] == RECORD_STATE_SCHEMA:
+            return
+        with self._transaction():
+            self._conn.execute("DELETE FROM record_states")
+            self._set_meta("record_state_schema", RECORD_STATE_SCHEMA)
+        self._counters["state_rebuilds"] += 1
 
     def _clear(self) -> None:
         with self._transaction():
             self._conn.execute("DELETE FROM commit_paths")
             self._conn.execute("DELETE FROM object_facts")
+            self._conn.execute("DELETE FROM record_states")
             self._delete_root_meta()
         self._root_dirty = True
 
@@ -386,6 +446,117 @@ class EvidenceIndex:
             )
         self._counters["rebuilds"] += 1
 
+    # -- record states -----------------------------------------------------
+
+    def record_state(self, record_id: str) -> RecordState | None:
+        """Return a cached classification of ``record_id``, or ``None``.
+
+        This method only checks that the row is well formed.  The caller must
+        compare ``state_key`` against the key it computed from the *current*
+        inputs; the index does not know what classification depends on.  A
+        malformed row is removed rather than returned (fail closed).
+        """
+        if not isinstance(record_id, str) or not record_id:
+            return None
+        try:
+            row = self._conn.execute(
+                "SELECT state_key, record_digest, observed_commit, candidate, "
+                "inputs_digest, classification, result_json "
+                "FROM record_states WHERE record_id = ?",
+                (record_id,),
+            ).fetchone()
+        except sqlite3.Error as exc:
+            raise EvidenceIndexError(f"cannot read record state: {exc}") from exc
+        if row is None:
+            self._counters["state_misses"] += 1
+            return None
+        if not _valid_record_state(row):
+            self._counters["state_invalid"] += 1
+            self._counters["state_misses"] += 1
+            self._discard_record_state(record_id)
+            return None
+        self._counters["state_hits"] += 1
+        (
+            state_key,
+            record_digest,
+            observed,
+            candidate,
+            inputs_digest,
+            classification,
+            result_json,
+        ) = row
+        return RecordState(
+            record_id,
+            state_key,
+            record_digest,
+            observed,
+            candidate,
+            inputs_digest,
+            classification,
+            result_json,
+        )
+
+    def _discard_record_state(self, record_id: str) -> None:
+        try:
+            with self._transaction():
+                self._conn.execute(
+                    "DELETE FROM record_states WHERE record_id = ?", (record_id,)
+                )
+        except sqlite3.Error as exc:
+            raise EvidenceIndexError(f"cannot discard record state: {exc}") from exc
+
+    def put_record_state(
+        self,
+        *,
+        record_id: str,
+        state_key: str,
+        record_digest: str,
+        observed_commit: str | None,
+        candidate: str | None,
+        inputs_digest: str,
+        classification: str,
+        result_json: str,
+    ) -> None:
+        """Record one classification in a single transaction (upsert)."""
+        _validate_state_arguments(
+            record_id,
+            state_key,
+            record_digest,
+            observed_commit,
+            candidate,
+            inputs_digest,
+            classification,
+            result_json,
+        )
+        try:
+            with self._transaction():
+                self._conn.execute(
+                    "INSERT INTO record_states (record_id, state_key, "
+                    "record_digest, observed_commit, candidate, inputs_digest, "
+                    "classification, result_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(record_id) DO UPDATE SET "
+                    "state_key = excluded.state_key, "
+                    "record_digest = excluded.record_digest, "
+                    "observed_commit = excluded.observed_commit, "
+                    "candidate = excluded.candidate, "
+                    "inputs_digest = excluded.inputs_digest, "
+                    "classification = excluded.classification, "
+                    "result_json = excluded.result_json",
+                    (
+                        record_id,
+                        state_key,
+                        record_digest,
+                        observed_commit,
+                        candidate,
+                        inputs_digest,
+                        classification,
+                        result_json,
+                    ),
+                )
+        except sqlite3.Error as exc:
+            raise EvidenceIndexError(f"cannot record state: {exc}") from exc
+        self._counters["state_writes"] += 1
+
     # -- statistics --------------------------------------------------------
 
     def stats(self) -> dict[str, int]:
@@ -397,9 +568,11 @@ class EvidenceIndex:
         """
         objects = self._conn.execute("SELECT COUNT(*) FROM object_facts").fetchone()[0]
         links = self._conn.execute("SELECT COUNT(*) FROM commit_paths").fetchone()[0]
+        states = self._conn.execute("SELECT COUNT(*) FROM record_states").fetchone()[0]
         return {
             "object_facts": int(objects),
             "commit_paths": int(links),
+            "record_states": int(states),
             **{key: int(value) for key, value in self._counters.items()},
         }
 
@@ -490,6 +663,69 @@ class EvidenceIndex:
         if proof is None:  # pragma: no cover - row and leaf set always agree
             return None
         return ObjectProof(oid, sha256, leaf, tree.root, proof)
+
+
+def _valid_record_state(row: tuple) -> bool:
+    (
+        state_key,
+        record_digest,
+        observed,
+        candidate,
+        inputs_digest,
+        classification,
+        result_json,
+    ) = row
+    if not isinstance(state_key, str) or not _SHA256_RE.match(state_key):
+        return False
+    if not isinstance(record_digest, str) or not _SHA256_RE.match(record_digest):
+        return False
+    if observed is not None and (
+        not isinstance(observed, str) or not _OID_RE.match(observed)
+    ):
+        return False
+    if candidate is not None and (
+        not isinstance(candidate, str) or not _OID_RE.match(candidate)
+    ):
+        return False
+    if not isinstance(inputs_digest, str) or not _SHA256_RE.match(inputs_digest):
+        return False
+    if not isinstance(classification, str) or not classification:
+        return False
+    if not isinstance(result_json, str) or not result_json:
+        return False
+    return True
+
+
+def _validate_state_arguments(
+    record_id: object,
+    state_key: object,
+    record_digest: object,
+    observed_commit: object,
+    candidate: object,
+    inputs_digest: object,
+    classification: object,
+    result_json: object,
+) -> None:
+    if not isinstance(record_id, str) or not record_id:
+        raise EvidenceIndexError("empty record id")
+    if not isinstance(state_key, str) or not _SHA256_RE.match(state_key):
+        raise EvidenceIndexError(f"not a state key digest: {state_key!r}")
+    if not isinstance(record_digest, str) or not _SHA256_RE.match(record_digest):
+        raise EvidenceIndexError(f"not a record digest: {record_digest!r}")
+    if observed_commit is not None and (
+        not isinstance(observed_commit, str) or not _OID_RE.match(observed_commit)
+    ):
+        raise EvidenceIndexError(f"not an observed commit: {observed_commit!r}")
+    if candidate is not None and (
+        not isinstance(candidate, str) or not _OID_RE.match(candidate)
+    ):
+        raise EvidenceIndexError(f"not a candidate commit: {candidate!r}")
+    if not isinstance(inputs_digest, str) or not _SHA256_RE.match(inputs_digest):
+        raise EvidenceIndexError(f"not an input digest: {inputs_digest!r}")
+    if not isinstance(classification, str) or not classification:
+        raise EvidenceIndexError("empty classification")
+    if not isinstance(result_json, str) or not result_json:
+        raise EvidenceIndexError("empty result payload")
 
 
 def _invalid_reason(

@@ -264,6 +264,130 @@ class Specs(unittest.TestCase):
             ei.parse_spec("abc1234:p")
 
 
+class RecordStates(unittest.TestCase):
+    """The derived record-state cache is versioned and rebuilt on doubt."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.path = str(Path(self._tmp.name) / "index.sqlite")
+        self.index = ei.EvidenceIndex(self.path)
+
+    def tearDown(self) -> None:
+        self.index.close()
+
+    def _state(self, key: str = SHA, digest: str = SHA2) -> None:
+        self.index.put_record_state(
+            record_id="evidence/demo/rec.json",
+            state_key=key,
+            record_digest=digest,
+            observed_commit=COMMIT,
+            candidate=OTHER,
+            inputs_digest=SHA,
+            classification="CURRENT",
+            result_json='{"path":"evidence/demo/rec.json"}',
+        )
+
+    def test_roundtrip_columns_and_counters(self) -> None:
+        self._state()
+        state = self.index.record_state("evidence/demo/rec.json")
+        assert state is not None
+        self.assertEqual(state.state_key, SHA)
+        self.assertEqual(state.record_digest, SHA2)
+        self.assertEqual(state.observed_commit, COMMIT)
+        self.assertEqual(state.candidate, OTHER)
+        self.assertEqual(state.classification, "CURRENT")
+        stats = self.index.stats()
+        self.assertEqual(stats["record_states"], 1)
+        self.assertEqual(stats["state_writes"], 1)
+        self.assertEqual(stats["state_hits"], 1)
+        columns = {
+            row[1]
+            for row in self.index._conn.execute("PRAGMA table_info(record_states)")
+        }
+        self.assertEqual(
+            columns,
+            {
+                "record_id",
+                "state_key",
+                "record_digest",
+                "observed_commit",
+                "candidate",
+                "inputs_digest",
+                "classification",
+                "result_json",
+            },
+        )
+
+    def test_malformed_row_is_discarded_not_served(self) -> None:
+        self._state()
+        self.index._conn.execute(
+            "UPDATE record_states SET state_key = 'nothex' WHERE record_id = ?",
+            ("evidence/demo/rec.json",),
+        )
+        self.assertIsNone(self.index.record_state("evidence/demo/rec.json"))
+        stats = self.index.stats()
+        self.assertEqual(stats["state_invalid"], 1)
+        self.assertEqual(stats["record_states"], 0)
+
+    def test_state_survives_reopen(self) -> None:
+        self._state()
+        self.index.close()
+        self.index = ei.EvidenceIndex(self.path)
+        self.assertIsNotNone(self.index.record_state("evidence/demo/rec.json"))
+
+    def test_record_state_schema_bump_rebuilds_states_only(self) -> None:
+        self.index.put(COMMIT, "data.txt", OID, SHA, 7)
+        self._state()
+        self.index._conn.execute(
+            "UPDATE meta SET value = 'record-state/0' "
+            "WHERE key = 'record_state_schema'"
+        )
+        self.index.close()
+        self.index = ei.EvidenceIndex(self.path)
+        self.assertIsNone(self.index.record_state("evidence/demo/rec.json"))
+        self.assertEqual(self.index.stats()["record_states"], 0)
+        # The immutable object facts are not derived from the state definition.
+        self.assertEqual(self.index.stats()["object_facts"], 1)
+        self.assertGreaterEqual(self.index.stats()["state_rebuilds"], 1)
+
+    def test_index_schema_bump_clears_record_states(self) -> None:
+        self.index.put(COMMIT, "data.txt", OID, SHA, 7)
+        self._state()
+        self.index._conn.execute(
+            "UPDATE meta SET value = 'evidence-index/0' WHERE key = 'schema_version'"
+        )
+        self.index.close()
+        self.index = ei.EvidenceIndex(self.path)
+        self.assertEqual(self.index.stats()["record_states"], 0)
+        self.assertEqual(self.index.stats()["object_facts"], 0)
+        self.assertGreaterEqual(self.index.stats()["rebuilds"], 1)
+
+    def test_rejects_malformed_state_arguments(self) -> None:
+        with self.assertRaises(ei.EvidenceIndexError):
+            self.index.put_record_state(
+                record_id="",
+                state_key=SHA,
+                record_digest=SHA2,
+                observed_commit=None,
+                candidate=None,
+                inputs_digest=SHA,
+                classification="CURRENT",
+                result_json="{}",
+            )
+        with self.assertRaises(ei.EvidenceIndexError):
+            self.index.put_record_state(
+                record_id="r",
+                state_key="short",
+                record_digest=SHA2,
+                observed_commit=None,
+                candidate=None,
+                inputs_digest=SHA,
+                classification="CURRENT",
+                result_json="{}",
+            )
+
+
 class GitChecks(unittest.TestCase):
     def test_batch_check_reports_oid_size_and_missing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

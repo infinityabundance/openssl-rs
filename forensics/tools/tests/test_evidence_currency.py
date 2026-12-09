@@ -19,6 +19,7 @@ import contextlib
 import hashlib
 import io
 import json
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -544,6 +545,201 @@ class IncrementalIndexWiring(unittest.TestCase):
                     ["--root", str(root), "--incremental-index", "x.sqlite"]
                 )
             self.assertEqual(code, 2)
+
+
+class RecordStateReuse(unittest.TestCase):
+    """A freshness classification is reused only when its whole state matches.
+
+    The state key covers the record bytes, the resolved observation, the
+    candidate at HEAD, the observation's ancestry and every declared input's
+    verified fact at both commits.  Each test below moves exactly one of those
+    inputs and pins that the cached row is then refused.
+    """
+
+    def _fixture(self, root: Path) -> str:
+        _repo(root)
+        (root / "src").mkdir()
+        (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+        s = _commit(root, "S: build input")
+        _record(root, "rec.json", s, GOOD)
+        _commit(root, "E: record only")
+        return s
+
+    def _run(self, root: Path, index: str | Path):
+        return ec.freshness_report(str(root), index_path=str(index))
+
+    def test_identical_state_reuses_without_hashing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index = root / "facts.sqlite"
+            cold, cold_meta = self._run(root, index)
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(
+                [r.to_json() for r in cold], [r.to_json() for r in warm]
+            )
+            self.assertEqual([r.classification for r in cold], ["CURRENT"])
+            self.assertEqual(
+                cold_meta["incremental_index"]["records_reused"], 0
+            )
+            self.assertEqual(
+                cold_meta["incremental_index"]["records_recomputed"], 1
+            )
+            self.assertEqual(
+                warm_meta["incremental_index"]["records_reused"], 1
+            )
+            self.assertEqual(
+                warm_meta["incremental_index"]["records_recomputed"], 0
+            )
+            self.assertEqual(warm_meta["incremental_index"]["blobs_hashed"], 0)
+
+    def test_evidence_only_head_move_keeps_reuse(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index = root / "facts.sqlite"
+            self._run(root, index)
+            # An evidence-only commit moves HEAD but not candidate(HEAD), the
+            # record bytes, the observation ancestry or any input fact.
+            (root / "evidence" / "demo" / "notes.txt").write_text(
+                "e2\n", encoding="utf-8"
+            )
+            _commit(root, "E2: evidence only")
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 1)
+            self.assertEqual(warm_meta["incremental_index"]["records_recomputed"], 0)
+            self.assertEqual([r.classification for r in warm], ["CURRENT"])
+
+    def test_changed_record_bytes_recompute(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index = root / "facts.sqlite"
+            self._run(root, index)
+            record = root / "evidence" / "demo" / "rec.json"
+            payload = json.loads(record.read_text(encoding="utf-8"))
+            payload["note"] = "changed bytes, same observation"
+            record.write_text(json.dumps(payload), encoding="utf-8")
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 0)
+            self.assertEqual(warm_meta["incremental_index"]["records_recomputed"], 1)
+            reference, _ = self._run(root, root / "reference.sqlite")
+            self.assertEqual([r.to_json() for r in warm], [r.to_json() for r in reference])
+
+    def test_changed_input_fact_recompute(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index = root / "facts.sqlite"
+            self._run(root, index)
+            # ``data.txt`` is not build-relevant, so candidate(HEAD) does not
+            # move; only the input fact at HEAD changes.
+            (root / "data.txt").write_bytes(b"changed\n")
+            _commit(root, "data change")
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 0)
+            self.assertEqual(warm_meta["incremental_index"]["records_recomputed"], 1)
+            self.assertEqual(warm[0].changed_inputs, ["data.txt"])
+            reference, _ = self._run(root, root / "reference.sqlite")
+            self.assertEqual([r.to_json() for r in warm], [r.to_json() for r in reference])
+
+    def test_changed_candidate_recompute(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            s = self._fixture(root)
+            index = root / "facts.sqlite"
+            self._run(root, index)
+            (root / "src" / "lib.rs").write_text(
+                "pub fn f() { 1 }\n", encoding="utf-8"
+            )
+            _commit(root, "build-relevant change")
+            warm, warm_meta = self._run(root, index)
+            self.assertNotEqual(warm_meta["candidate"], s)
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 0)
+            self.assertEqual(warm_meta["incremental_index"]["records_recomputed"], 1)
+            self.assertEqual([r.classification for r in warm], ["DRIFTED"])
+
+    def test_drifted_state_reuses_identically(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            (root / "src" / "lib.rs").write_text(
+                "pub fn f() { 1 }\n", encoding="utf-8"
+            )
+            _commit(root, "build-relevant change")
+            index = root / "facts.sqlite"
+            cold, cold_meta = self._run(root, index)
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual([r.classification for r in cold], ["DRIFTED"])
+            self.assertEqual(
+                [r.to_json() for r in cold], [r.to_json() for r in warm]
+            )
+            self.assertEqual(
+                cold_meta["incremental_index"]["records_recomputed"], 1
+            )
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 1)
+
+    def test_no_observation_state_reuses_identically(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            (root / "evidence" / "demo" / "noobs.json").write_text(
+                json.dumps({"generated_at": "2026-01-01T00:00:00Z"}),
+                encoding="utf-8",
+            )
+            _commit(root, "E2: record only")
+            index = root / "facts.sqlite"
+            cold, cold_meta = self._run(root, index)
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(
+                sorted(r.classification for r in cold),
+                ["CURRENT", "NO_OBSERVATION"],
+            )
+            self.assertEqual(
+                [r.to_json() for r in cold], [r.to_json() for r in warm]
+            )
+            self.assertEqual(
+                cold_meta["incremental_index"]["records_recomputed"], 2
+            )
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 2)
+            self.assertEqual(warm_meta["incremental_index"]["records_recomputed"], 0)
+
+    def test_unresolved_input_never_reuses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            record = root / "evidence" / "demo" / "rec.json"
+            payload = json.loads(record.read_text(encoding="utf-8"))
+            payload["files"] = [{"path": "missing.txt", "sha256": GOOD}]
+            record.write_text(json.dumps(payload), encoding="utf-8")
+            index = root / "facts.sqlite"
+            cold, _ = self._run(root, index)
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(
+                [r.to_json() for r in cold], [r.to_json() for r in warm]
+            )
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 0)
+            self.assertEqual(
+                warm_meta["incremental_index"]["records_unreusable"], 1
+            )
+
+    def test_record_state_schema_bump_forces_recompute(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index = root / "facts.sqlite"
+            self._run(root, index)
+            connection = sqlite3.connect(str(index))
+            connection.execute(
+                "UPDATE meta SET value = 'record-state/0' "
+                "WHERE key = 'record_state_schema'"
+            )
+            connection.commit()
+            connection.close()
+            warm, warm_meta = self._run(root, index)
+            self.assertEqual(warm_meta["incremental_index"]["records_reused"], 0)
+            self.assertEqual(warm_meta["incremental_index"]["records_recomputed"], 1)
+            self.assertEqual([r.classification for r in warm], ["CURRENT"])
 
 
 if __name__ == "__main__":

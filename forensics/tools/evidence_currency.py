@@ -173,6 +173,12 @@ FRESHNESS_CLASSES: tuple[str, ...] = (
     "INCONSISTENT",
 )
 
+#: Version tag inside every record-state key.  It binds a cached classification
+#: to the rule that produced it: any change to the freshness classification
+#: logic must bump this, which makes every stored key mismatch and forces a
+#: recomputation (the record-state schema version is a second, coarser guard).
+STATE_KEY_VERSION = "freshness-record-state/1"
+
 # Build-relevant inputs defining the frozen source candidate ``S``.
 #
 # AGENTS.md section 22 (candidate freeze) defines ``S`` as "the commit
@@ -352,6 +358,11 @@ class Repo:
         # whose change can make a record unreusable).
         self._spec_oids: dict[str, str] = {}
         self._new_object_ids: set[str] = set()
+        # Specs whose digest was established from content this run (an index hit
+        # checked against the object id and size, or a blob hashed here).  A
+        # record state is only reused when every input fact is in this map: an
+        # absent or uncheckable input is never "verified".
+        self._verified_specs: dict[str, str] = {}
         self._head = self.rev_parse("HEAD")
         if self._head is None:
             raise ToolError("HEAD does not resolve; this is not a usable git checkout")
@@ -543,6 +554,7 @@ class Repo:
                 fact = None
             if fact is not None:
                 self._hash_stats["index_hits"] += 1
+                self._verified_specs[spec] = fact.sha256
                 digests[spec] = _git_blob_stream.BlobDigest(fact.sha256, check.size)
                 continue
             self._hash_stats["index_misses"] += 1
@@ -564,6 +576,7 @@ class Repo:
                         self._hash_stats["blobs_hashed"] += 1
                         hashed_by_oid[oid] = blob
                     digests[spec] = blob
+                    self._verified_specs[spec] = blob.digest
                     if blob.size != size:
                         # git disagreed with itself; keep the correct digest but
                         # do not record a fact whose size is contradicted.
@@ -580,6 +593,7 @@ class Repo:
                     try:
                         digests[spec] = stream.sha256_object(spec)
                         self._hash_stats["blobs_hashed"] += 1
+                        self._verified_specs[spec] = digests[spec].digest
                     except _git_blob_stream.MissingBlob:
                         digests[spec] = None
         except _git_blob_stream.GitError as exc:
@@ -605,6 +619,20 @@ class Repo:
     def new_object_ids(self) -> frozenset[str]:
         """Object ids recorded into the index for the first time this run."""
         return frozenset(self._new_object_ids)
+
+    def verified_digest(self, spec: str) -> str | None:
+        """The content sha256 of ``spec`` when it was established this run.
+
+        ``None`` means the input is absent, unresolved or uncheckable -- it is
+        never a value a record state may be keyed on.
+        """
+        return self._verified_specs.get(spec)
+
+    def verified_oid(self, spec: str) -> str | None:
+        """The git object id ``spec`` resolved to (content-free check), if any."""
+        if spec not in self._verified_specs:
+            return None
+        return self._spec_oids.get(spec)
 
 
 def _sha256_file(path: str) -> str | None:
@@ -705,6 +733,150 @@ def _load_json(root: str, relpath: str) -> Any:
             return json.load(handle)
     except (OSError, ValueError):
         return None
+
+
+def _read_record(root: str, relpath: str) -> tuple[str | None, Any]:
+    """Read one record once: return ``(sha256 of its bytes, parsed JSON | None)``.
+
+    The byte digest is the record-content input of the reuse state key; parsing
+    the same bytes avoids reading the file twice.
+    """
+    try:
+        with open(os.path.join(root, relpath), "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None, None
+    digest = hashlib.sha256(data).hexdigest()
+    try:
+        return digest, json.loads(data)
+    except ValueError:
+        return digest, None
+
+
+def _canonical_json_bytes(value: Any) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def _inputs_fact_digest(inputs: list[list[Any]]) -> str:
+    """Digest of the declared input fact set (path/oid/sha256 at both commits)."""
+    return hashlib.sha256(_canonical_json_bytes(inputs)).hexdigest()
+
+
+def _record_state_key(
+    *,
+    path: str,
+    record_digest: str,
+    observed_commit: str | None,
+    pre_work_marker: bool,
+    candidate: str | None,
+    ancestor_of_head: bool,
+    inputs: list[list[Any]],
+) -> str:
+    """The identity a cached freshness classification is valid for.
+
+    Every input the classification reads is in this document: the record bytes
+    (its declared identity, input digests and time fields), the resolved
+    observation commit, the pre-work-marker override, ``candidate(HEAD)``, the
+    ancestry of the observation relative to HEAD, every declared input's
+    verified ``(oid, sha256)`` at the observation and at HEAD, plus the rule
+    version.  ``candidate(observed)`` is not included: it is a pure function of
+    the immutable resolved commit and cannot change while that commit is fixed.
+    """
+    payload = {
+        "schema": STATE_KEY_VERSION,
+        "path": path,
+        "record_sha256": record_digest,
+        "observed_commit": observed_commit,
+        "pre_work_marker": pre_work_marker,
+        "candidate": candidate,
+        "ancestor_of_head": ancestor_of_head,
+        "inputs": inputs,
+    }
+    return hashlib.sha256(_canonical_json_bytes(payload)).hexdigest()
+
+
+def _freshness_from_state(
+    state: "_evidence_index.RecordState", *, path: str
+) -> FreshnessResult | None:
+    """Rebuild a cached result, or ``None`` when the payload is not usable.
+
+    Any malformed field is a reason to recompute, never a reason to guess.
+    """
+    try:
+        payload = json.loads(state.result_json)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict) or payload.get("path") != path:
+        return None
+    if payload.get("classification") != state.classification:
+        return None
+    if state.classification not in FRESHNESS_CLASSES:
+        return None
+    observed_at = payload.get("observed_at")
+    observed_source_field = payload.get("observed_source_field")
+    observed_commit = payload.get("observed_commit")
+    candidate_commit = payload.get("candidate_commit")
+    generated_at = payload.get("generated_at")
+    legacy = payload.get("legacy")
+    inputs_recorded = payload.get("inputs_recorded")
+    inputs_checked = payload.get("inputs_checked")
+    inputs_unverifiable = payload.get("inputs_unverifiable")
+    changed_inputs = payload.get("changed_inputs")
+    differing_raw = payload.get("differing_inputs")
+    reasons = payload.get("reasons")
+    if not isinstance(legacy, bool):
+        return None
+    for value in (inputs_recorded, inputs_checked, inputs_unverifiable):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            return None
+    for value in (observed_at, observed_source_field, observed_commit, generated_at,
+                  candidate_commit):
+        if value is not None and not isinstance(value, str):
+            return None
+    if not _is_str_list(changed_inputs) or not _is_str_list(reasons):
+        return None
+    if not isinstance(differing_raw, list):
+        return None
+    differing: list[Disagreement] = []
+    for item in differing_raw:
+        if not isinstance(item, dict):
+            return None
+        reason = item.get("reason")
+        recorded = item.get("recorded")
+        observed = item.get("observed")
+        if not isinstance(item.get("path"), str) or not isinstance(reason, str):
+            return None
+        if recorded is not None and not isinstance(recorded, str):
+            return None
+        if observed is not None and not isinstance(observed, str):
+            return None
+        differing.append(
+            Disagreement(
+                path=item["path"], reason=reason, recorded=recorded, observed=observed
+            )
+        )
+    return FreshnessResult(
+        path=path,
+        classification=state.classification,
+        observed_at=observed_at,
+        observed_source_field=observed_source_field,
+        observed_commit=observed_commit,
+        generated_at=generated_at,
+        legacy=legacy,
+        inputs_recorded=inputs_recorded,
+        inputs_checked=inputs_checked,
+        inputs_unverifiable=inputs_unverifiable,
+        changed_inputs=changed_inputs,
+        differing_inputs=differing,
+        reasons=reasons,
+        candidate_commit=candidate_commit,
+    )
+
+
+def _is_str_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
 
 
 def _producer_constants(root: str) -> dict[str, int]:
@@ -1020,10 +1192,12 @@ def freshness_report(
         repo = Repo(root, index=index)
         results, metadata = _freshness_report(root, repo)
         if index is not None:
+            reuse = metadata.pop("incremental_reuse", {})
             metadata["incremental_index"] = {
                 "path": os.fspath(index_path),
                 **repo.hash_stats(),
                 **index.stats(),
+                **reuse,
             }
             # Persist the root deterministically for this run's fact set.  A
             # write failure leaves it absent (reported as null), never stale.
@@ -1110,17 +1284,18 @@ def _freshness_report(
         raise ToolError(f"pre-work-marker registry: {error}") from error
     pre_work_paths = set(markers["byRecord"])
 
-    facts: list[tuple[str, Any, list[str]]] = []
+    facts: list[tuple[str, Any, list[str], str, bool]] = []
     scanned = 0
     with_observation = 0
     pre_work_marked = 0
     for relpath in record_paths:
-        record = _load_json(root, relpath)
+        record_digest, record = _read_record(root, relpath)
         if not isinstance(record, dict):
             continue
         scanned += 1
         identity = _record_identity.read_identity(record)
-        if relpath in pre_work_paths:
+        marked = relpath in pre_work_paths
+        if marked:
             # Never stamp a pre-work base as observed_at; keep the declared
             # field visible and do not invent generated_at.
             identity = dataclasses.replace(
@@ -1134,12 +1309,12 @@ def _freshness_report(
             own_digest=_record_identity.canonical_record_digest(record),
             root=root,
         )
-        facts.append((relpath, identity, validation))
+        facts.append((relpath, identity, validation, record_digest or "", marked))
         record = None
 
     # Resolve every distinct observed_at once.
     commit_cache: dict[str, str | None] = {}
-    for _relpath, identity, _validation in facts:
+    for _relpath, identity, _validation, _digest, _marked in facts:
         if identity.observed_at is not None and identity.observed_at not in commit_cache:
             commit_cache[identity.observed_at] = repo.rev_parse(identity.observed_at)
 
@@ -1147,7 +1322,7 @@ def _freshness_report(
     specs: list[str] = []
     spec_seen: set[str] = set()
     normalised: list[list[tuple[str | None, str]]] = []
-    for _relpath, identity, _validation in facts:
+    for _relpath, identity, _validation, _digest, _marked in facts:
         entries: list[tuple[str | None, str]] = []
         resolved = commit_cache.get(identity.observed_at) if identity.observed_at else None
         for path, recorded in identity.input_digests.items():
@@ -1174,7 +1349,9 @@ def _freshness_report(
     if repo.index is not None:
         spec_oids = repo.spec_oids()
         edges: dict[str, list[str]] = {}
-        for (relpath, identity, _validation), entries in zip(facts, normalised):
+        for (relpath, identity, _validation, _digest, _marked), entries in zip(
+            facts, normalised
+        ):
             resolved = (
                 commit_cache.get(identity.observed_at)
                 if identity.observed_at is not None
@@ -1214,8 +1391,130 @@ def _freshness_report(
             ancestor_cache[key] = repo.is_ancestor(ancestor, descendant)
         return ancestor_cache[key]
 
+    # Record-state reuse (opt-in with the fact index).  The state key covers
+    # every input the classification reads: the record bytes, the resolved
+    # observation commit, the pre-work-marker override, candidate(HEAD), the
+    # observation's ancestry relative to HEAD and every declared input's
+    # verified (oid, sha256) at the observation and at HEAD.  A record whose key
+    # matches its stored row is reused; anything doubtful is refused and
+    # recomputed (fail closed).
+    reuse_enabled = repo.index is not None
+    state_plans: dict[str, tuple[str, bool, str]] = {}
+    reused_records = 0
+    recomputed_records = 0
+    unreusable_records = 0
+    if reuse_enabled:
+        for (relpath, identity, _validation, record_digest, marked), entries in zip(
+            facts, normalised
+        ):
+            resolved = (
+                commit_cache.get(identity.observed_at)
+                if identity.observed_at is not None
+                else None
+            )
+            ancestor = False
+            # A record whose validation consults a commit or content beyond the
+            # observation (``supersedes`` ancestry, or inputs hashed at a
+            # ``subject_source`` that is also its ``generated_at``) is never
+            # reused: those reads are not in the key.
+            eligible = not marked and getattr(identity, "raw_supersedes", None) is None
+            if (
+                identity.subject_source is not None
+                and identity.generated_at is not None
+                and identity.subject_source == identity.generated_at
+            ):
+                eligible = False
+            inputs: list[list[Any]] = []
+            if resolved is not None:
+                ancestor = is_ancestor(resolved, head)
+                for norm, recorded_digest in entries:
+                    if norm is None:
+                        eligible = False
+                        continue
+                    obs_spec = f"{resolved}:{norm}"
+                    head_spec = f"{head}:{norm}"
+                    obs_sha = repo.verified_digest(obs_spec)
+                    head_sha = repo.verified_digest(head_spec)
+                    if obs_sha is None or head_sha is None:
+                        # Absent, unresolved or uncheckable: never a fact a
+                        # cached state may be keyed on.
+                        eligible = False
+                        continue
+                    inputs.append(
+                        [
+                            norm,
+                            recorded_digest,
+                            repo.verified_oid(obs_spec),
+                            obs_sha,
+                            repo.verified_oid(head_spec),
+                            head_sha,
+                        ]
+                    )
+            inputs.sort()
+            key = _record_state_key(
+                path=relpath,
+                record_digest=record_digest,
+                observed_commit=resolved,
+                pre_work_marker=marked,
+                candidate=candidate,
+                ancestor_of_head=ancestor,
+                inputs=inputs,
+            )
+            state_plans[relpath] = (key, eligible, _inputs_fact_digest(inputs))
+
+    def store_state(relpath: str, record_digest: str, result: FreshnessResult) -> None:
+        nonlocal recomputed_records, unreusable_records
+        recomputed_records += 1
+        if not reuse_enabled:
+            return
+        key, eligible, inputs_digest = state_plans[relpath]
+        if not eligible:
+            unreusable_records += 1
+            return
+        assert repo.index is not None
+        observed = (
+            commit_cache.get(result.observed_at)
+            if result.observed_at is not None
+            else None
+        )
+        try:
+            repo.index.put_record_state(
+                record_id=relpath,
+                state_key=key,
+                record_digest=record_digest,
+                observed_commit=observed,
+                candidate=candidate,
+                inputs_digest=inputs_digest,
+                classification=result.classification,
+                result_json=json.dumps(
+                    result.to_json(), sort_keys=True, separators=(",", ":")
+                ),
+            )
+        except (_evidence_index.EvidenceIndexError, OSError) as exc:
+            repo._warn_index(exc)
+
     results: list[FreshnessResult] = []
-    for (relpath, identity, validation), entries in zip(facts, normalised):
+    for (relpath, identity, validation, record_digest, _marked), entries in zip(
+        facts, normalised
+    ):
+        if reuse_enabled:
+            key, eligible, _inputs_digest = state_plans[relpath]
+            if eligible and repo.index is not None:
+                stored = None
+                try:
+                    stored = repo.index.record_state(relpath)
+                except _evidence_index.EvidenceIndexError as exc:
+                    repo._warn_index(exc)
+                if (
+                    stored is not None
+                    and stored.state_key == key
+                    and stored.record_digest == record_digest
+                ):
+                    cached = _freshness_from_state(stored, path=relpath)
+                    if cached is not None:
+                        results.append(cached)
+                        reused_records += 1
+                        continue
         reasons: list[str] = list(validation)
         if relpath in pre_work_paths:
             reasons.append("pre-work-marker")
@@ -1226,46 +1525,46 @@ def _freshness_report(
         recorded = len(identity.input_digests)
 
         if identity.observed_at is None:
-            results.append(
-                FreshnessResult(
-                    path=relpath,
-                    classification="NO_OBSERVATION",
-                    observed_at=None,
-                    observed_source_field=identity.observed_source_field,
-                    observed_commit=None,
-                    generated_at=identity.generated_at,
-                    legacy=identity.legacy,
-                    inputs_recorded=recorded,
-                    inputs_checked=0,
-                    inputs_unverifiable=recorded,
-                    changed_inputs=[],
-                    differing_inputs=[],
-                    reasons=reasons,
-                )
+            result = FreshnessResult(
+                path=relpath,
+                classification="NO_OBSERVATION",
+                observed_at=None,
+                observed_source_field=identity.observed_source_field,
+                observed_commit=None,
+                generated_at=identity.generated_at,
+                legacy=identity.legacy,
+                inputs_recorded=recorded,
+                inputs_checked=0,
+                inputs_unverifiable=recorded,
+                changed_inputs=[],
+                differing_inputs=[],
+                reasons=reasons,
             )
+            results.append(result)
+            store_state(relpath, record_digest, result)
             continue
 
         resolved = commit_cache.get(identity.observed_at)
         if resolved is None:
             if "observed-at-unresolvable" not in reasons:
                 reasons.append("observed-at-unresolvable")
-            results.append(
-                FreshnessResult(
-                    path=relpath,
-                    classification="INCONSISTENT",
-                    observed_at=identity.observed_at,
-                    observed_source_field=identity.observed_source_field,
-                    observed_commit=None,
-                    generated_at=identity.generated_at,
-                    legacy=identity.legacy,
-                    inputs_recorded=recorded,
-                    inputs_checked=0,
-                    inputs_unverifiable=recorded,
-                    changed_inputs=[],
-                    differing_inputs=[],
-                    reasons=reasons,
-                )
+            result = FreshnessResult(
+                path=relpath,
+                classification="INCONSISTENT",
+                observed_at=identity.observed_at,
+                observed_source_field=identity.observed_source_field,
+                observed_commit=None,
+                generated_at=identity.generated_at,
+                legacy=identity.legacy,
+                inputs_recorded=recorded,
+                inputs_checked=0,
+                inputs_unverifiable=recorded,
+                changed_inputs=[],
+                differing_inputs=[],
+                reasons=reasons,
             )
+            results.append(result)
+            store_state(relpath, record_digest, result)
             continue
 
         # Ancestry and the observation's own candidate.  CURRENT requires the
@@ -1339,24 +1638,24 @@ def _freshness_report(
             classification = "INCONSISTENT"
             reasons.append("inputs-unverifiable-at-observed")
 
-        results.append(
-            FreshnessResult(
-                path=relpath,
-                classification=classification,
-                observed_at=identity.observed_at,
-                observed_source_field=identity.observed_source_field,
-                observed_commit=resolved,
-                generated_at=identity.generated_at,
-                legacy=identity.legacy,
-                inputs_recorded=recorded,
-                inputs_checked=checked,
-                inputs_unverifiable=unverifiable,
-                changed_inputs=sorted(changed),
-                differing_inputs=differing,
-                reasons=reasons,
-                candidate_commit=observed_candidate,
-            )
+        result = FreshnessResult(
+            path=relpath,
+            classification=classification,
+            observed_at=identity.observed_at,
+            observed_source_field=identity.observed_source_field,
+            observed_commit=resolved,
+            generated_at=identity.generated_at,
+            legacy=identity.legacy,
+            inputs_recorded=recorded,
+            inputs_checked=checked,
+            inputs_unverifiable=unverifiable,
+            changed_inputs=sorted(changed),
+            differing_inputs=differing,
+            reasons=reasons,
+            candidate_commit=observed_candidate,
         )
+        results.append(result)
+        store_state(relpath, record_digest, result)
 
     counts = _freshness_counts(results)
     vacuous_current = sum(
@@ -1364,11 +1663,13 @@ def _freshness_report(
         if r.classification == "CURRENT" and r.inputs_checked == 0
     )
     generated_at_only = sum(
-        1 for _relpath, identity, _validation in facts
+        1 for _relpath, identity, _validation, _digest, _marked in facts
         if identity.observed_at is None and identity.generated_at is not None
     )
     without_commit = sum(
-        1 for _relpath, identity, _validation in facts if identity.observed_at is None
+        1
+        for _relpath, identity, _validation, _digest, _marked in facts
+        if identity.observed_at is None
     )
     metadata: dict[str, Any] = {
         "head": head,
@@ -1387,6 +1688,12 @@ def _freshness_report(
     }
     if incremental_plan is not None:
         metadata["incremental_plan"] = incremental_plan
+    if reuse_enabled and repo.index is not None:
+        metadata["incremental_reuse"] = {
+            "records_reused": reused_records,
+            "records_recomputed": recomputed_records,
+            "records_unreusable": unreusable_records,
+        }
     return results, metadata
 
 
@@ -1427,6 +1734,14 @@ def _print_freshness(
             f"facts={index_stats['object_facts']} "
             f"errors={index_stats['index_errors']}"
         )
+        if "records_reused" in index_stats:
+            print(
+                "incremental reuse: "
+                f"records_reused={index_stats['records_reused']} "
+                f"records_recomputed={index_stats['records_recomputed']} "
+                f"records_unreusable={index_stats['records_unreusable']} "
+                f"states={index_stats['record_states']}"
+            )
         print(
             "incremental merkle: "
             f"root={index_stats.get('merkle_root')} "
