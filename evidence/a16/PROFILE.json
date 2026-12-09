@@ -167,8 +167,8 @@
   "schema": "openssl-rs/a16/bundle-profile/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "cc820083dcee9053b7964fa5a051e81ad4af4203",
-    "baseCommitShort": "cc820083d",
+    "baseCommit": "8a5d7064d3b18fc4db25830d9bde22519747c92e",
+    "baseCommitShort": "8a5d7064d",
     "delegatedTools": [
       {
         "path": "forensics/tools/harden.py",
