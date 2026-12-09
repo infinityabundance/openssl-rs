@@ -365,12 +365,12 @@ GENERATORS: tuple[Generator, ...] = (
         None,
         requires=("TRACE",),
         note="corrections; PROPAGATION consumes TRACEABILITY; no --check mode",
-        # Re-emitted deterministically at 93d42fc5e through the snapshot driver;
+        # Re-emitted deterministically at 942d80987 through the snapshot driver;
         # the declared identity is the full SHA the record itself carries
         # (candidate.baseCommit).  See
-        # forensics/PHASE2-REEMISSION-93D42FC5E.md.
-        observed_at="93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
-        declared_pin="93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
+        # forensics/CHAIN-FINAL-B8-A19-2026-12-08.md.
+        observed_at="942d809870b0c1e40262c80a438af68822fe8b74",
+        declared_pin="942d809870b0c1e40262c80a438af68822fe8b74",
     ),
     _g(
         "A20",
@@ -435,12 +435,12 @@ GENERATORS: tuple[Generator, ...] = (
         ("{python}", "evidence/b8/build_evidence.py", "--out", "evidence/b8",
          "--source-commit", "{commit}", "--check"),
         note="continuous enforcement",
-        # Re-emitted deterministically at 93d42fc5e through the snapshot driver;
+        # Re-emitted deterministically at 942d80987 through the snapshot driver;
         # the declared identity is the full SHA the record itself carries
         # (baseCommit), naming source commit S.  See
-        # forensics/PHASE2-REEMISSION-93D42FC5E.md.
-        observed_at="93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
-        declared_pin="93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
+        # forensics/CHAIN-FINAL-B8-A19-2026-12-08.md.
+        observed_at="942d809870b0c1e40262c80a438af68822fe8b74",
+        declared_pin="942d809870b0c1e40262c80a438af68822fe8b74",
     ),
     _g(
         "FRC",

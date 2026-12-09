@@ -49,7 +49,7 @@
    "target": "docs/RELEASE_GATES.md section 10"
   }
  ],
- "baseCommit": "93d42fc5e06c3612a7e37d0b9a05123d97c348fc",
+ "baseCommit": "942d809870b0c1e40262c80a438af68822fe8b74",
  "item": "B8",
  "schema": "openssl-rs/b8/pending/1"
 }
