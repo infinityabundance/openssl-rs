@@ -7,13 +7,13 @@ from `docs/TODO-LEDGER.json` / `docs/TODO-LEDGER.md`, `docs/TASKS-2026-12-08-MEM
 those rows. Where a cited text is stale, the contradiction is recorded in §C and
 the row keeps the ledger's status.
 
-- **Repository:** branch `staging`, HEAD `09366ef27` (`perf: declare
-  ECDSA_SIG_free in the timed workload`).
+- **Repository:** branch `staging`, HEAD `b3dd4fa93` (`docs: refresh the README
+  against recorded identities`; docs/evidence-only).
 - **Frozen candidate:** `6ec302378`; `src_fingerprint`
   `68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f`.
-- **Status-doc measurement identity:** `4cba1f2e4` (8 commits behind HEAD; the
-  intervening commits are docs/forensics/performance-evidence-only, and P8
-  invalidated the A16/A11 reference sets). See §C.3.
+- **Currency measurement identity:** the freeze-time run at `587d093c7`
+  (`CURRENT=15, DRIFTED=13, FREEZE_TIME=0`); later evidence-only commits do not
+  move the candidate. See §C.3.
 - **Method:** `wc -c` + targeted reads and `grep`; JSON parsed with `python3`;
   no build, no test, no court, no Docker, no `--freshness`. Nothing committed or
   pushed.
@@ -22,18 +22,18 @@ the row keeps the ledger's status.
 
 | status | JSON items | counted by `docs_consistency.py`? |
 |---|---:|---|
-| DONE | 107 → **106** after the §B/§F correction | yes |
+| DONE | 109 | yes |
 | OPEN | 34 | yes |
-| PARTIAL | 4 → **5** after the §B/§F correction | no (declared status) |
+| PARTIAL | 8 | no (declared status) |
 | BLOCKED | 9 | yes |
 | NOT_RUN | 3 | yes |
 | CLOSED | 4 | yes |
-| **total** | **161** | total compared |
+| **total** | **167** | total compared |
 
-Non-DONE/CLOSED inventory: **51 items** (34 OPEN + 5 PARTIAL + 9 BLOCKED +
-3 NOT_RUN). The short count "DONE 107 / OPEN 34 / PARTIAL 4 / BLOCKED 9" in some
-notes sums to 154 because it omits the 4 CLOSED and 3 NOT_RUN rows; it is not a
-different total.
+Non-DONE/CLOSED inventory: **54 items** (34 OPEN + 8 PARTIAL + 9 BLOCKED +
+3 NOT_RUN). These counts are the `docs/TODO-LEDGER.json` recount at the time of
+this audit; `docs_consistency.ledger_findings` compares the markdown projection
+in `TODO-LEDGER.md` against that same recount.
 
 ## Flag key
 
@@ -41,7 +41,7 @@ different total.
 |---|---|
 | `a` | no build: Python, docs, git, read-only analysis, or a Python court against artefacts already on disk |
 | `b` | a build venue (Rust build, link, `cargo test`, ctgrind, consumer build) |
-| `c` | a crates.io token |
+| `c` | the crates.io publish step (credentials are present; this is not an absent prerequisite) |
 | `d` | a Docker/court container |
 | `e` | an owner decision (including governance, external venue, spec or authority-binary acquisition) |
 
@@ -83,16 +83,16 @@ guessed.
 | `SPLIT-EVIDENCE-REBIND-OWNERSHIP` | executed LOCAL-offset ownership assertion on split libssl | all LOCAL-offset assertions were N/A by construction; classification "INHERENT" proposed, left OPEN for a reviewer | independent reviewer confirms INHERENT or names the missing assertion; optionally add the split-only `readelf` assertion | e | `forensics/rt-split/SPLIT-OWNERSHIP.md` |
 | `SPLIT-FUNCTIONAL-COHORT` | downstream cohort against the split pair | only curl 4/4; OpenSSH/nginx/HAProxy/Redis not run on the split pair | run OpenSSH then the remaining families against the split pair; record per-family L7 with split digests | b, d | downstream recipes, `evidence/release-split/*` |
 | `SPLIT-ABI-SURFACE-FINGERPRINT` | embed the ABI-surface fingerprint in the built artifacts | fingerprint computed and CURRENT but vacuous; not embedded; pair check does not read it | embed in the internal version node at the next canonical build; extend `pair_contract_check.py` to compare | a (checker), b (embed) | `forensics/tools/abi_surface_fingerprint.py`, `pair_contract_check.py`, `frc_canonical_build.sh` |
-| `EVIDENCE-CURRENCY-CLASSIFICATION` | classify frozen records by declared identity | classification tool/run done; 23 INCONSISTENT at `4cba1f2e4`; decision consolidated under `EVIDENCE-REBASE-DECISION` | owner decides A/B/C/D in `EVIDENCE-REBASE-DECISION`; then close this as the classification vehicle | e | `forensics/tools/evidence_currency.py`, `docs/RE-FREEZE-PLAN.md` |
-| `EVIDENCE-REBASE-DECISION` | one decision for the frozen-record backlog | A/B/C not viable; D proposed (`observed_at` + `generated_at`); owner decision pending | owner adopts D (or records another option), then one ordered whole-chain re-emission | e | `docs/RE-FREEZE-PLAN.md`, record producers |
-| `PERF-WORKLOAD-TIMED-OPS-DECLARATION` | settle the `ecdsa256` `timed_operations` declaration | `ecdsa256` omits the timed `ECDSA_SIG_free`; five reference pins are contingent on `WORKLOADS.json` | decide the declaration, edit `WORKLOADS.json`, regenerate the five pins from the final file; never replace `ARMS.json arms[6]` identity fields | e, a | `forensics/performance/WORKLOADS.json`, `evidence/performance-frontier/admission/ARMS.json`, `evidence/performance-frontier/claims/*.json` |
-| `EVIDENCE-CIRCULAR-DEPENDENCY-ETP` | break the ETP self-settling claim and the TRACEABILITY/HAZARDS cycle | genuine 8-node SCC; two completing digests stale | apply the two edits only inside one ordered chain (claims → TRACEABILITY → RECONCILIATION), after the identity decision | e, a | `evidence/etp/claims.json`, `evidence/etp-t15/RECONCILIATION.json`, TRACEABILITY/HAZARDS records |
+| `REL-08` | make A16/A11 freeze-time records so the re-emission cascade stops | mechanism implemented (policy `freeze-time/1`); release-candidate refresh remains | regenerate A16 then A11 once at the frozen candidate and run `release_gate.py --require-freeze-time` | a, b | `forensics/tools/pin_manifest.json`, `evidence_currency.py`, `release_gate.py`, `forensics/FREEZE-TIME-SCOPE-2026-12-09.md` |
+| `PROMO-08` | release 0.0.65 and publish with the now-present credentials | credentials present; no publish attempted since they were made available; crates.io serves 0.0.64 | run the release procedure, publish, verify crates.io serves 0.0.65 and the checksum matches | c | `Cargo.toml`, `evidence/release-0.0.65/PUBLICATION.md`, `forensics/tools/verify_release_payloads.py` |
+| `DOC-01` | two independent stale-documentation audits | audit 1 (README) and audit 2 (status/handoff/ledger) recorded; reviewer ≠ author | complete when both audits are committed and their drift is fixed | a | `README.md`, `docs/STATUS-2026-12-08.md`, `docs/CANDIDATE-2026-12-08.md`, `docs/HANDOFF-2026-12-08.md`, `docs/TODO-LEDGER.*` |
+| `PROMO-02` | publish 0.0.65 to crates.io | credentials now present (superseding the historical `error: no token found`); 0.0.65 not yet served | run the release procedure and `cargo publish`, then verify crates.io serves 0.0.65 | c | `Cargo.toml`, `evidence/release-0.0.65/PUBLICATION.md` |
 | `EVIDENCE-LATENT-CYCLE-B85C` | remove the latent b85c freeze/ledger two-way cycle | `FREEZE-b85c` pins ledgers by digest; ledgers pin FREEZE by stale `freeze_sha256` (`63169cd1` vs `b08131b1`) | change ledger producers to drop `freeze_sha256` and keep the path; apply with the ordered re-emission | e, a | `evidence/FREEZE-b85c.json`, ledger producers |
 | `PROMO-05` | close remaining evidence inconsistencies without weakening gates | `--check` reports `inconsistent-at-base=5`; 23 stale artefacts; `EVIDENCE-REBASE-DECISION` OPEN | resolve under `REL-05`/`REL-06` without `--update`; the A13 part needs the recorded DSO rebuilt | e, b | `forensics/tools/docs_consistency.py`, `evidence/a13`, `docs/RE-FREEZE-PLAN.md` |
 
 ---
 
-## B. PARTIAL (5)
+## B. PARTIAL (8)
 
 | ID | requirement (one line) | current evidence (ledger) | exact next action | needs | files |
 |---|---|---|---|---|---|
@@ -101,6 +101,9 @@ guessed.
 | `REL-04` | split ABI surface and single-ownership witnesses | PARTIAL: ABI fingerprint CURRENT but vacuous; split CT record `147b7b72` is record-level; witness audit NOT_RUN | build the split pair and execute the single-ownership/split-DSO witness audit at the ABI record identity | b | `forensics/rt-split/*`, `abi_surface_fingerprint.py` |
 | `CONS-02` | first fully earned `SAFE_COMPATIBLE` via the OpenSSH closure campaign | PARTIAL: 23 INCONSISTENT; 5 records durable only by fetch-by-SHA; FRC-6 absent; docs gate red for the A13→t12 edge | bind FRC-6 EXECUTED; make the 3 recovered identities durable; repair `etp-t9`; rebuild the DSO → A13→A16→A11→A19 | b, d, e | `evidence/frc*`, `evidence/a13`, `evidence/etp-t9`, `docs/CHECKPOINT.json` |
 | `ENV-01` | add the memguard installer wherever sessions run | docs/MEMORY-PROTECTION.md + docs/CI.md document it; fail-closed exit 97 verified via the repo wrapper; **installation not performed**; host still has plain symlinks and no `rustup.real` | run `forensics/tools/memguard/install.sh` in every image/profile and observe the exit-97 refusal; record the observed install | host environment action (no build; not Python/docs/git, so not in §E) | `forensics/tools/memguard/install.sh`, `docs/MEMORY-PROTECTION.md` |
+| `EVIDENCE-CIRCULAR-DEPENDENCY-ETP` | break the ETP self-settling claim and the TRACEABILITY/HAZARDS cycle | genuine 8-node SCC; the two record edits were not applied | apply both edits inside one ordered claims → TRACEABILITY → RECONCILIATION pass | e, a | `evidence/etp/claims.json`, `evidence/etp-t15/RECONCILIATION.json` |
+| `REL-09` | retain measured CT DSO bytes keyed by digest | release-assets workflow attaches digest-named DSOs + `SHA256SUMS`; not yet observed in a run | run on a `v*` tag, record the URL and reproduce each digest | a, b | `.github/workflows/release-assets.yml`, `evidence/release-0.0.65/CT-MATRIX.md` |
+| `PROMO-06` | add a GitHub Actions split-pair build job | workflow added (`ubuntu-latest`, capped court, digests, phase-2 ABI courts); not observed green; no L7 | run it on a 16 GB runner, record URL + digests, confirm failure on a court/check, extend to L4/L7 | a, b | `.github/workflows/split-build.yml`, `forensics/tools/split_build.sh`, `frc_canonical_build.sh` |
 
 `ENV-01` is **PARTIAL** after the §B/§F correction (was DONE). It is not a
 Python/docs/git-only item: the remaining step mutates `~/.cargo/bin`.
@@ -116,9 +119,9 @@ Python/docs/git-only item: the remaining step mutates `~/.cargo/bin`.
 | `DIV-HQC` | HQC admission/implementation | final spec not issued | pin the spec when issued, or record a deferral | e | docs only until the spec exists |
 | `REL-01` | bring the CT gate into the identity model | 0.0.65 is `NOT_RECONSTRUCTIBLE_AT_HEAD`; the split rebind is record-level only | run the CT gate at the candidate in a build/court venue | b, d | `forensics/ct-release-gate/*`, `evidence/release-0.0.65/CT-MATRIX.md` |
 | `PROMO-01` | make the split pair the default build | needs two crate builds, a link, and L4/L7 re-validation; change set in `DEFAULT-BUILD-RECEIPT.md` | build both crates, link, re-run L4/L7 in a build venue | b | `forensics/rt-split/DEFAULT-BUILD-RECEIPT.md`, `Cargo.toml`, build script |
-| `PROMO-02` | publish 0.0.65 to crates.io | `cargo publish` refused with `error: no token found`; crates.io serves 0.0.64 | export a crates.io token, then `cargo publish` | c | `Cargo.toml` |
 | `PROMO-03` | update `main` from `843c91c09` | PR #104 is open with red CI; `CI-PROMOTE` open | do not merge until `CI-PROMOTE` is green; then update through branch protection | e, b | `.github/workflows`, `main` |
 | `PROMO-04` | complete staging promotion / receipt-checker CI | Docker socket permission denied; courts steps 3–10,14 NOT_RUN; 27 pre-existing regressions; docs red only for A13 | provide Docker access for the courts job; rebuild the DSO for the A13 half | d, b | `.github/workflows`, `forensics/regression-baseline.json`, `evidence/a13` |
+| `PROMO-07` | merge `staging` into `main`, clean branches, stay honest about red checks | `origin/main` is `843c91c09`; PR #104 open with red required checks; no verified merge | resolve/declare every red check, merge through branch protection, then delete stale branches | e, b | `.github/workflows/`, `docs/RELEASE_GATES.md` |
 | `CONS-03` | competitive performance vs OpenSSL/rustls/AWS-LC/BoringSSL | blocked by build venue; `PERF-WORKLOAD-TIMED-OPS-DECLARATION` is a prerequisite | settle the declaration, then run the PFP harness in a build venue | b, e | performance harness, `evidence/performance-frontier` |
 
 ---
@@ -156,7 +159,7 @@ should run as single ordered chains, not incremental repairs.
 Venue-gated work that cannot run here: `b` (build: `REL-01`–`REL-04`,
 `CI-STRATUM-PHASE24`, `PROMO-01`, `PROMO-04`, `CONS-03`, the `RT-*`/`SPLIT-*`/
 `SSL-*`/`CT-*`/`TLS13-*`/`PKI-PQ`/`RT-SINGLE-OWNER`/`PQ-ACVP` rows), `c`
-(`PROMO-02`), `d` (`CI-PATH`, `CI-GUARD`, courts), `e` (specs, FRF venue,
+(`PROMO-02`/`PROMO-08` publish step; credentials are present), `d` (`CI-PATH`, `CI-GUARD`, courts), `e` (specs, FRF venue,
 governance).
 
 ## F. Contradictions found
@@ -180,8 +183,10 @@ already-recorded `ENV-01` DONE→PARTIAL correction.
 3. **Identity headers disagree.** At the time of this plan, `TASKS` named source
    identity `46597aa33`; the ledger `integration_head` and `STATUS` named
    `4cba1f2e4`; git HEAD was `090686c35`; `HANDOFF` named `e1c2c7228`. The P6
-   alignment binds all five to HEAD `09366ef27` and candidate `6ec302378`. No
-   status row is affected.
+   alignment binds all five to HEAD `09366ef27` and candidate `6ec302378`; the
+   second docs audit (2026-12-09) then binds them to HEAD `b3dd4fa93` with the
+   same candidate `6ec302378` (later docs/evidence-only commits do not move the
+   candidate). No status row is affected.
 4. **Count shorthand.** "DONE 107 / OPEN 34 / PARTIAL 4 / BLOCKED 9" sums to
    154; the 161 total also needs CLOSED 4 and NOT_RUN 3. The ledger's own summary
    line names all six, so this is a reporting shorthand, not a ledger defect.
@@ -193,7 +198,9 @@ already-recorded `ENV-01` DONE→PARTIAL correction.
    Corrected in the ledger by P6.
 6. **`REL-06`/`REL-07` evidence text is older than the document it points at.**
    Both rows cited evidence tip `6bdcc96f3` and counts `CURRENT=14 … INCONSISTENT=22`;
-   `STATUS-2026-12-08.md` measured at `4cba1f2e4` reads `CURRENT=15 … INCONSISTENT=23`.
+   `STATUS-2026-12-08.md` measured at `4cba1f2e4` reads `CURRENT=15 … INCONSISTENT=23`;
+   the later freeze-time run at `587d093c7` reads the same counts with
+   `FREEZE_TIME=0` (`forensics/FREEZE-TIME-SCOPE-2026-12-09.md`).
    The DONE scope (identity/document) still holds; the evidence text was refreshed
    by P6, with the post-P8 staleness recorded.
 7. **`PROMO-05` mixes two metrics.** "`inconsistent-at-base=5`; 23 stale

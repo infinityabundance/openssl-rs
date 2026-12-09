@@ -24,11 +24,13 @@ LibreSSL, or `ring`.
 > neither `PARITY_VERIFIED` nor a compatibility claim.
 
 > **Version and publication status.** `Cargo.toml` on `staging` declares
-> `0.0.65`. `0.0.65` is **prepared but not published**: `cargo publish` at tag
-> `v0.0.65` was refused with `error: no token found`
+> `0.0.65`. `0.0.65` is **not published**: the 2026-12-08 `cargo publish`
+> attempt is recorded `BLOCKED` with `error: no token found`
 > ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md),
-> recorded `BLOCKED`). The newest version served by crates.io, as recorded on
-> 2026-12-08, is `0.0.64` (published 2026-12-06)
+> a historical record). As of the 2026-12-09 audit the registry credentials are
+> **present**, so publication is **pending the release step** (`PROMO-02` /
+> `PROMO-08`), not blocked on a missing token. The newest version served by
+> crates.io, as recorded on 2026-12-08, is `0.0.64` (published 2026-12-06)
 > ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2); the registry was
 > not queried again for this 2026-12-09 audit. The `0.0.54` named in the generated
 > achievement block below is a measurement at that identity, not a publication
@@ -48,7 +50,8 @@ them is a claim of completeness.
 > individual rows keep the identity their own evidence records: the test row is
 > the `4d93c937` run, while the safety census is pinned to `0.0.27` / `c09eef8b`
 > with a nine-file delta at `98aa601cd`. The block is **not** a measurement at the
-> current `staging` HEAD (`db0e28143`) and does not describe the current `0.0.65`
+> current `staging` HEAD (`b3dd4fa93`; docs-only commits do not move the
+> build-relevant candidate) and does not describe the current `0.0.65`
 > tree. **Measurements are identity-scoped; not a release certification.** The
 > `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
 > renderer-relative and resolve under
@@ -56,7 +59,10 @@ them is a claim of completeness.
 > in [`docs/CANDIDATE-2026-12-08.md`](docs/CANDIDATE-2026-12-08.md) §2.3 and the
 > `NOT_RUN` list in §3; this page does not restate them. The recorded ledger and
 > release-candidate figures that supersede its test and L7 rows are stated
-> immediately after the block.
+> immediately after the block. The block is retained, not regenerated:
+> `forensics/tools/render_docs.py --check` resolves the crate version `0.0.65`
+> and exits 2 because `atlas-refresh/publish-0.0.65.json` does not exist, so it
+> cannot render or verify a current-version block at this tree.
 
 <!-- BEGIN GENERATED: readme-achievements -->
 Source identity: candidate commit `4d93c937d5f153a1560e9a7d2a3fec9215143508`; build source-tree digest `6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f`; crate version `0.0.54` (payload identity recorded in `atlas-refresh/publish-0.0.54.json`); `libcrypto.so.3` sha256 `6188dbdcdcb6d6883a258d53347a9615ca37954d15e808f00cdc5a11269dad52`; `libssl.so.3` sha256 `b98a8ef11b072f91d1de0c555fde6d407085569552ddcfbac64e9c13f23ecf1f`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
@@ -92,7 +98,7 @@ The generated block above is retained as a measurement at candidate
   [`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md)) and
   **2,833 passed / 0 failed / 56 ignored** in the CT-T8 receipt (`29c2b1fa3`)
   and the split milestone (`c9eac5264`). The highest recorded is **2,833**; the
-  ledger still says **2,823**. None of these is a fresh run at `db0e28143`; no
+  ledger still says **2,823**. None of these is a fresh run at `b3dd4fa93`; no
   test suite was run for this audit. The generated **2,610** row is the older
   `4d93c937` measurement.
 - **Downstream L7.** The ledger's `DS-COUNT-200` records the frozen P1000
@@ -107,10 +113,10 @@ The generated block above is retained as a measurement at candidate
 - **Safety and release.** Mechanism/boundary discharges, `SAFE_COMPATIBLE`
   0/33 with one risk-accepted family, and `BOUNDARY`/`SEAL` `NOT_RUN` are
   unchanged in the ledger. The generated Release row names `0.0.54`; the newest
-  published version is `0.0.64` and `0.0.65` is unpublished (`BLOCKED` on a
-  registry token).
+  published version is `0.0.64` and `0.0.65` is unpublished (publication is
+  pending; the registry credentials are present as of 2026-12-09).
 
-**Release position.** The newest published version is **`0.0.64`** (crates.io, 2026-12-06), as recorded in [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2. `0.0.65` is prepared and tagged but **not published**: the publish attempt is recorded `BLOCKED` on a missing registry token ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)). The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.64.json` receipt. The install-tree identity lives in the build receipt that row names. This paragraph deliberately names no commit, tag or checksum for the current release: those are facts about one specific release, and a hand-written copy of them is stale the moment the next one ships. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
+**Release position.** The newest published version is **`0.0.64`** (crates.io, 2026-12-06), as recorded in [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2. `0.0.65` is prepared and tagged but **not published**: the 2026-12-08 publish attempt is recorded `BLOCKED` with `error: no token found` ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md), historical). As of 2026-12-09 the registry credentials are **present**, so publication is **pending the release step** (`PROMO-02` / `PROMO-08`), not blocked on a token. The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.64.json` receipt. The install-tree identity lives in the build receipt that row names. This paragraph deliberately names no commit, tag or checksum for the current release: those are facts about one specific release, and a hand-written copy of them is stale the moment the next one ships. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
 
 ### The families at `L7-functional`
 
@@ -521,7 +527,7 @@ as `NOT_RUN` at the frozen candidate. Historical points at an earlier candidate
 P-256 ECDSA sign **34.71×** slower and RSA-2048 private **5.43×** slower; a
 later SHA-256 SHA-NI change measured **1.052×** (parity) at that point
 (`docs/PERFORMANCE-FRONTIER-TODO.md`, PFP-12). These are historical
-measurements, not a fresh benchmark at `db0e28143`, not a uniform multiplier,
+measurements, not a fresh benchmark at `b3dd4fa93`, not a uniform multiplier,
 and not a compatibility result; no symbol is `PARITY_VERIFIED`, and no
 performance figure promotes a symbol.
 
@@ -577,7 +583,7 @@ The ledger's `current_test_floor` remains **2,823** (`docs/TODO-LEDGER.json`),
 measured in the typed-restoration work at `9f661089d` with the recorded batches
 B/C commit-pending ([`forensics/rt-split/TYPED-RESTORATION.md`](forensics/rt-split/TYPED-RESTORATION.md));
 it was not updated after those runs. None of these figures was re-observed at
-`db0e28143` for this audit. The generated **2,610** row is an older `4d93c937`
+`b3dd4fa93` for this audit. The generated **2,610** row is an older `4d93c937`
 measurement (`atlas-refresh/test-baseline.json`, whose own record says it is
 **not** a clean-commit measurement); the 2,231/52 record at `cc7762e5d` and the
 campaign's earlier 1,962/42 floor are superseded. The rule is no unexplained

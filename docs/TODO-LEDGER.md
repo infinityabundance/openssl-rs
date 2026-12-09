@@ -4,9 +4,10 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-09. Integration head: `staging` @ `09366ef27`. Summary (counted from the JSON, not by hand): **DONE 109 / OPEN 33 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 / BLOCKED 10** (167 items)
-**2823 passed / 0 failed / 56 ignored**. The per-item counts
-below are the gate at each item's own commit, not the current floor.
+Last updated: 2026-12-09. Integration head: `staging` @ `b3dd4fa93`. Summary (counted from the JSON, not by hand): **DONE 109 / OPEN 34 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (167 items)
+**2823 passed / 0 failed / 56 ignored** is the `current_test_floor` — a floor,
+not the highest recorded run (2,833 is the highest recorded full-library run).
+The per-item counts below are the gate at each item's own commit.
 
 Remaining-work plan: `docs/REMAINING-TODOS-2026-12-08.md` (2026-12-09; every
 non-DONE/CLOSED row grouped by status, with the exact unblock step).
@@ -97,6 +98,14 @@ A16 → A11 → gate. Named tests: the **latest chain** set is **269 tests,
 §D); the **earlier** consolidated 37-module set is **795 tests, 0 failures** at
 `015e88e50` (`forensics/CONSOLIDATED-VERIFICATION-2026-12-08.md`). Neither is a
 Rust build or a court run. Receipt: `forensics/FINAL-BLOCKERS-2026-12-08.md`.
+
+**Subsequent refresh (2026-12-09).** The ordered refresh landed: A16/A11 were
+re-emitted and declared freeze-time (`587d093c7`, `84e4c4744`, `c9874d008`;
+`forensics/FREEZE-TIME-SCOPE-2026-12-09.md`), and the freeze-time run at
+`587d093c7` reads `CURRENT=15, DRIFTED=13, FREEZE_TIME=0,
+OBSERVED_ON_OTHER_LINEAGE=28, NO_OBSERVATION=1176, INCONSISTENT=23`; the 6
+A16/A11 records are `CURRENT`. The docs gate remains red only for the A13 build
+edge and is not claimed green.
 
 ## A. Integration / CI (blocking promotion and SAFE_COMPATIBLE)
 
@@ -353,7 +362,7 @@ targets, §6.3 invariants, §6.4 identity drift).
 | REL-06 | DONE | Coherent reproducible candidate at the current development version (identity/document scope; build reproducibility NOT_RUN) | none |
 | REL-07 | DONE | Regenerate authoritative public status documents from that candidate (`docs/STATUS-2026-12-08.md`) | none |
 | PROMO-01 | BLOCKED | Make the split pair the default build | build venue |
-| PROMO-02 | BLOCKED | Publish 0.0.65 | crates.io token |
+| PROMO-02 | OPEN | Publish 0.0.65 | crates.io publication (credentials present; see PROMO-08) |
 | PROMO-03 | BLOCKED | Update `main` from `843c91c09` | red CI; PR #104 open, do not merge |
 | PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket (docs red only for A13) |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |

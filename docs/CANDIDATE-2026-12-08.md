@@ -1,18 +1,20 @@
 # CANDIDATE — 2026-12-08 — memory/release re-observation
 
 Status document for the ordered evidence re-observation recorded on `staging` at
-evidence tip `09366ef27`. It states only what was measured in this session's
+evidence tip `b3dd4fa93`. It states only what was measured in this session's
 receipts; it is **not** a promotion, qualification or `SAFE_COMPATIBLE` claim.
+The docs/evidence-only commits that carry the documentation audits do not move
+the build-relevant candidate.
 
 ## 1. Identity
 
 | quantity | value |
 |---|---|
-| branch / evidence tip (HEAD) | `staging` @ `09366ef27` (`09366ef276b928484d0af261a2bf9bb347c0b852`, "perf: declare ECDSA_SIG_free in the timed workload") |
+| branch / evidence tip (HEAD) | `staging` @ `b3dd4fa93` (`b3dd4fa937e4e98ff9b86d6ce9d9b8d2659fa8fd`, "docs: refresh the README against recorded identities") |
 | build-relevant commit `S` | `6ec302378` (`6ec302378594cbe44c01c9986ca9df528a5a93b7`, "evidence: replace A16 unbounded blob cache with bounded facts") |
-| last freshness measurement | `4cba1f2e4`; P8 (`09366ef27`) invalidated 12 A11 `SCAN` and 6 A16 `INVENTORY` references, so §2.1 counts are **not current at HEAD** |
+| last freshness measurement | freeze-time run at `587d093c7` (`forensics/FREEZE-TIME-SCOPE-2026-12-09.md`): A16/A11 are `CURRENT` and declared freeze-time |
 | candidate rule | `candidate(X)` = newest build-relevant commit at or before `X`; later evidence-only commits do not move it (`93d42fc5e`) |
-| last `src/`-tree commit | `c9eac5264`; **0** commits touch `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD` (verified) |
+| last `src/`-tree commit | `c9eac5264`; **0** commits touch `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD` (re-read at `b3dd4fa93`) |
 | `src_fingerprint` | `68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f` (from `docs/HANDOFF-2026-12-08.md`; not recomputed here, unchanged by the commit range above) |
 
 The build-relevant move is `6ec302378`, which changed
@@ -26,17 +28,17 @@ All values are observed outputs cited in the receipts; no value is inferred.
 
 ### 2.1 Evidence currency (candidate `6ec302378`)
 
-Measured at HEAD `4cba1f2e4` in one `--freshness --list` run at a 4 GiB cap
-(`forensics/FINAL-BLOCKERS-2026-12-08.md` §A). These are the **last measured
-counts**, not a measurement at `09366ef27`: P8 (`09366ef27`) changed
-`forensics/performance/WORKLOADS.json`, `ARMS.json`, four PFP claim records and
-the M-A1 timing summary, invalidating 12 SHA-256 references in
-`evidence/a11/SCAN.json` and 6 in `evidence/a16/INVENTORY.json`
-(`forensics/PERF-WORKLOAD-DECLARATION-2026-12-08.md` §Residual), so the A16/A11
-populations are not current until refreshed. The counts are **identical** to
-the `52cba1ea5` run (`forensics/FINAL-GATES-2026-12-08.md` §B): the A16/A11
-data-only pin refreshes and the stable-tool manifest refreeze moved the evidence
-tip without changing any classification.
+Measured by `evidence_currency.py --freshness` in the freeze-time run at HEAD
+`587d093c7` (`forensics/FREEZE-TIME-SCOPE-2026-12-09.md`), 1255 records scanned,
+exit 0. The 6 A16/A11 records are refreshed, declared freeze-time and `CURRENT`;
+the P8 SHA invalidations were cleared by that refresh (`587d093c7`). A verified
+freeze-time record whose candidate moved is `FREEZE_TIME`, not `DRIFTED`; a
+digest mismatch or unresolved observation remains `INCONSISTENT` and is never
+excused. The counts are **identical** to the earlier `52cba1ea5`/`4cba1f2e4`
+runs (`forensics/FINAL-GATES-2026-12-08.md` §B,
+`forensics/FINAL-BLOCKERS-2026-12-08.md` §A): the A16/A11 refreshes and the
+stable-tool manifest refreeze moved the evidence tip without changing any
+classification.
 
 | quantity | value |
 |---|---|
@@ -44,6 +46,7 @@ tip without changing any classification.
 | with an observation / pre-work markers | 79 / 16 |
 | `CURRENT` | **15** |
 | `DRIFTED` | **13** (no chain record; changed inputs `0/13`) |
+| `FREEZE_TIME` | **0** (no declared freeze-time record is non-`CURRENT`) |
 | `OBSERVED_ON_OTHER_LINEAGE` | **28** |
 | `NO_OBSERVATION` | **1176** |
 | `INCONSISTENT` | **23** |
@@ -65,7 +68,9 @@ declares manifest `46073ce9…` while `recorded_at_commit=26c127262` holds
 
 ### 2.1a Docs-consistency gate (red)
 
-`docs_consistency.py` exits **1** at `4cba1f2e4` (the last measured run). One
+`docs_consistency.py` exits **1** at `84e4c4744` (the last measured run;
+`forensics/FINAL-CERTIFICATION-2026-12-08.md`; the post-`84e4c4744` commits were
+not re-gated). One
 failing class (`instrument-controls-baseline`), **2 NEW findings**, both the A13
 edge: `evidence/a13/ARTEFACT.json -> evidence/etp-t12/RUN.json`
 (consumer-cascade) and `evidence/a13/ARTEFACT.json :: evidence/etp-t12/RUN.json`
@@ -133,12 +138,14 @@ INCONSISTENT=22`; 1255 scanned) and on the Merkle root.
 
 ## 3. What was NOT re-measured
 
-These are `NOT_RUN` for this candidate/evidence tip (`09366ef27`) and must not be
-read as passing; the measurements cited above were taken at `4cba1f2e4`, before
-P8 invalidated the A16/A11 reference sets:
+These are `NOT_RUN` for this candidate/evidence tip (`b3dd4fa93`) and must not be
+read as passing; the concrete measurements cited above were taken at their named
+identities, not re-observed at HEAD:
 
-- **Rust library test suite** — no `cargo test --lib` ran; the last recorded floor
-  is 2823 passed / 0 failed / 56 ignored (`docs/TODO-LEDGER.md`), not re-observed.
+- **Rust library test suite** — no `cargo test --lib` ran. The ledger's
+  `current_test_floor` is 2823 passed / 0 failed / 56 ignored; the highest
+  recorded full-library runs are 2,831 (0.0.65 gate) and 2,833 (CT-T8 / split
+  milestone). None was re-observed at HEAD.
 - **Rust build / fmt / clippy** — no crate compiled or linted this session.
 - **Courts** — no CI court, downstream 1,000-family seal, curl or OpenSSH court ran.
 - **CT execution** — no CT gate was executed. The 0.0.65 CT claim remains

@@ -1,5 +1,11 @@
 # Handoff — next session
 
+> **Historical (superseded).** This handoff predates the 2026-12-08/09 candidate
+> set (`staging` HEAD `c51ea3d4`, published `0.0.53`). Its figures — including
+> `0.0.54`, `142 / 143` and the `4d93c937` install tree — are historical. The
+> current handoff is [`docs/HANDOFF-2026-12-08.md`](HANDOFF-2026-12-08.md); the
+> current status is [`docs/STATUS-2026-12-08.md`](STATUS-2026-12-08.md).
+
 Start here. The project rules (`AGENTS.md`) are loaded by the environment; do **not** edit that
 file. Read this file, then the queued rows in `docs/PERFORMANCE-FRONTIER-TODO.md`. Keep the orchestrator to `git commit` and
 `git push`; do the work in one subagent at a time, and give the subagent

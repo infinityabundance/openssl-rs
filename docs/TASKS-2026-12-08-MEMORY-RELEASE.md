@@ -7,17 +7,19 @@ to `docs/TODO-LEDGER.json` and `docs/TODO-LEDGER.md`. It adds no evidence and
 moves no status by itself: every status is read from a receipt, a committed
 result, or an observed defect.
 
-- **Source identity:** branch `staging`, HEAD `09366ef27` (the P8 performance
-  evidence commit; the P1–P8 docs batches follow the ordered re-observation tip
-  `eaf057dbe`). The last build-relevant commit is `6ec302378` (A16
+- **Source identity:** branch `staging`, HEAD `b3dd4fa93` (the 2026-12-09
+  README audit commit; the A16/A11 refresh, freeze-time records and CI workflows
+  precede it). The last build-relevant commit is `6ec302378` (A16
   `evidence/a16/build_evidence.py`; `BUILD_RELEVANT_PATHS` includes
   `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`; no commit in
-  `4cba1f2e4..09366ef27` touches a `BUILD_RELEVANT_PATHS` entry. The `src`
-  fingerprint is `68897a0d…` and is unchanged since `a86024f45` (0 commits touch
+  `6ec302378..b3dd4fa93` touches a `BUILD_RELEVANT_PATHS` entry. Later
+  docs/evidence-only commits do not move the candidate. The `src` fingerprint is
+  `68897a0d…` and is unchanged since `a86024f45` (0 commits touch
   `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD`). Earlier rows that
-  cite `b198cbdf3`/`c9eac5264`, `4cba1f2e4`, or `HEAD 2cd99cbca`, are historical
-  observation identities; §6.4 is the mid-chain `CURRENT` move and §6.5 records
-  the final re-observed set. See `docs/CANDIDATE-2026-12-08.md`.
+  cite `b198cbdf3`/`c9eac5264`, `4cba1f2e4`, `09366ef27` or `HEAD 2cd99cbca`,
+  are historical observation identities; A16/A11 are now declared freeze-time
+  (`forensics/FREEZE-TIME-SCOPE-2026-12-09.md`). See
+  `docs/CANDIDATE-2026-12-08.md`.
 - **Scope note:** no Rust build, court, Docker step or `--freshness` run was
   performed to produce this list. It is derived from source inspection and the
   committed receipts named below.
@@ -29,7 +31,7 @@ result, or an observed defect.
 | `DONE` | a committed receipt or branch result demonstrates the stated requirement in full. |
 | `PARTIAL` | a named sub-part has evidence, but the stated requirement is not met. The sub-part is cited. |
 | `OPEN` | no evidence of completion; a defect or gap is observed at the cited line. |
-| `BLOCKED` | a named external prerequisite (build venue, crates.io token, Docker socket, FRF venue) is absent. |
+| `BLOCKED` | a named external prerequisite (build venue, Docker socket, FRF venue) is absent. The crates.io credential is present, so publication is pending an action, not blocked. |
 
 The JSON ledger's `statuses` array was extended with `PARTIAL`; the
 `docs_consistency.py` ledger check accepts programmatically declared statuses
@@ -240,7 +242,7 @@ false positive was fixed and the five recovered-lineage records were classified
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
 | 36 | `PROMO-01` | Make the split pair the default build. | BLOCKED | `docs/HANDOFF-2026-12-08.md` §2: needs two crate builds, a link and L4/L7 re-validation. See `forensics/rt-split/DEFAULT-BUILD-RECEIPT.md`. | build venue |
-| 37 | `PROMO-02` | Publish 0.0.65. | BLOCKED | `evidence/release-0.0.65/PUBLICATION.md:11,16`: `error: no token found`; crates.io serves the previous version. | crates.io token |
+| 37 | `PROMO-02` / `PROMO-08` | Publish 0.0.65. | OPEN | `evidence/release-0.0.65/PUBLICATION.md:11,16`: historical `error: no token found`; the credentials are now present and 0.0.65 is not yet served. | crates.io publish step (credential present) |
 | 38 | `PROMO-03` | Update `main` from `843c91c09`. | BLOCKED | `origin/main` is `843c91c09`; `CI-PROMOTE` OPEN (required checks fail: evidence determinism + phase-24 seal). | FRF venue + seal |
 | 39 | `PROMO-04` | Complete the staging promotion / resolve the receipt-checker CI failure. | BLOCKED | `/var/run/docker.sock` permission denied; courts steps 3–10,14 `NOT_RUN`; 27 pre-existing regressions vs baseline `0a86e1252`; `--update` forbidden (`forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md`). | Docker socket |
 | 35 | `PROMO-05` | Close the remaining evidence inconsistencies without weakening gates. | OPEN | `--check` still `inconsistent-at-base=5`; 23 stale artefacts; `EVIDENCE-REBASE-DECISION` OPEN. | none |

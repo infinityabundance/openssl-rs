@@ -7,6 +7,13 @@ creates on top of that base; this preparing agent did not commit, push, tag or
 publish (`AGENTS.md` §22). The evidence commit `E` — this document — names that
 same `S` and the base tree it was cut from.
 
+> **Publication status (2026-12-09).** This document remains the historical
+> 0.0.65 preparation snapshot. `0.0.65` is **not published**. The registry
+> credentials are now **present**; publication is **pending the release step**
+> (`PROMO-02` / `PROMO-08`), not blocked on a missing token. The 2026-12-08
+> publish attempt is recorded `BLOCKED` with `error: no token found` in
+> `evidence/release-0.0.65/PUBLICATION.md` (a historical record).
+
 ## Identity
 
 | | |
@@ -135,6 +142,11 @@ removes those object files; this is tracked by
 
 Floor `2831 / 0 / 56` is met exactly (no newly ignored tests). The
 `split_owner_deps.py --check` census is now clean at this tree (see above).
+
+> Historical note (2026-12-09): the `docs_consistency.py` exit 0 above was
+> observed at the 0.0.65 preparation tree. At the current candidate the gate is
+> **red only for the A13 build edge** and is not claimed green
+> (`docs/STATUS-2026-12-08.md` §3.1).
 
 ## Evidence (release 0.0.65)
 

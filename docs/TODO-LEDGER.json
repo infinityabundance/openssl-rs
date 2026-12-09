@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-09",
-  "integration_head": "09366ef27",
+  "integration_head": "b3dd4fa93",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -15,9 +15,9 @@
     "total": 167,
     "DONE": 109,
     "IN_PROGRESS": 0,
-    "OPEN": 33,
+    "OPEN": 34,
     "PARTIAL": 8,
-    "BLOCKED": 10,
+    "BLOCKED": 9,
     "NOT_RUN": 3,
     "CLOSED": 4
   },
@@ -1278,9 +1278,9 @@
       "id": "PROMO-02",
       "area": "PROMOTION",
       "item": "Publish 0.0.65 to crates.io",
-      "status": "BLOCKED",
-      "evidence": "evidence/release-0.0.65/PUBLICATION.md:11,16: error no token found; crates.io serves the previous version.",
-      "next": "Export a crates.io token into the environment, then cargo publish. See PROMO-02."
+      "status": "OPEN",
+      "evidence": "evidence/release-0.0.65/PUBLICATION.md:11,16 records the historical `error: no token found`; as of 2026-12-09 the registry credentials are present and no publish has been attempted since, so 0.0.65 is not yet served. Same operation as PROMO-08.",
+      "next": "Run the release procedure and `cargo publish` with the present credential, then verify crates.io serves 0.0.65 and the packaged checksum matches. See PROMO-02 / PROMO-08."
     },
     {
       "id": "PROMO-03",
