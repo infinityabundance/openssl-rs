@@ -200,8 +200,8 @@
     },
     {
       "generator": "A11",
-      "declared": "d443fcb65436dd8013d46bc8abe4249257a34ee6",
-      "full": "d443fcb65436dd8013d46bc8abe4249257a34ee6",
+      "declared": "ebc30fd83432efdeee3c2f3b741f70e7fda34c62",
+      "full": "ebc30fd83432efdeee3c2f3b741f70e7fda34c62",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "producerPresent": true,
@@ -213,6 +213,10 @@
         {
           "declared": "35b57fc7bd5c91453c597ec593cca830eee74a1e",
           "full": "35b57fc7bd5c91453c597ec593cca830eee74a1e"
+        },
+        {
+          "declared": "d443fcb65436dd8013d46bc8abe4249257a34ee6",
+          "full": "d443fcb65436dd8013d46bc8abe4249257a34ee6"
         }
       ]
     }
