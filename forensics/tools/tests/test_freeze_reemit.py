@@ -288,6 +288,22 @@ class Reemit(unittest.TestCase):
         self.assertEqual((self.repo / "evidence/g/OUT.json").read_bytes(), before)
         self._assert_no_snapshot()
 
+    def test_rename_is_refused_at_both_endpoints(self) -> None:
+        _git(self.repo, "mv", "README", "README moved")
+        code, stdout, stderr = self._invoke(
+            (_generator("G", "evidence/g"),),
+            "--identity", self.c1, "--only", "G",
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("REFUSED", stderr)
+        dirty = {
+            line.strip()[len("dirty: "):]
+            for line in stderr.splitlines()
+            if line.strip().startswith("dirty: ")
+        }
+        self.assertEqual(dirty, {"README", "README moved"})
+        self._assert_no_snapshot()
+
     def test_dirt_under_the_declared_output_path_is_allowed(self) -> None:
         _write(self.repo / "evidence/g/OUT.json", "stale\n")
         code, stdout, stderr = self._invoke(

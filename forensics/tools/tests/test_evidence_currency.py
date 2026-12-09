@@ -30,6 +30,7 @@ from unittest import mock
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import evidence_currency as ec  # noqa: E402
+import git_status as gs  # noqa: E402
 
 GOOD = hashlib.sha256(b"original\n").hexdigest()
 WRONG = hashlib.sha256(b"not the base content").hexdigest()
@@ -82,6 +83,133 @@ def _commit(root: Path, message: str) -> str:
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", message)
     return _git(root, "rev-parse", "HEAD")
+
+
+class StatusZParser(unittest.TestCase):
+    """``git status --porcelain=v1 -z`` keeps every path byte-exact."""
+
+    def test_ordinary_entry(self) -> None:
+        self.assertEqual(
+            gs.parse_porcelain_v1_z(b"M  data.txt\0"), ["data.txt"]
+        )
+
+    def test_ignore_status_is_just_a_path(self) -> None:
+        self.assertEqual(gs.parse_porcelain_v1_z(b"!! build/\0"), ["build/"])
+
+    def test_rename_reports_both_endpoints(self) -> None:
+        self.assertEqual(
+            gs.parse_porcelain_v1_z(b"R  new name.txt\0old name.txt\0"),
+            ["new name.txt", "old name.txt"],
+        )
+
+    def test_copy_reports_both_endpoints(self) -> None:
+        self.assertEqual(
+            gs.parse_porcelain_v1_z(b"C  copy.txt\0src.txt\0"),
+            ["copy.txt", "src.txt"],
+        )
+
+    def test_newline_and_unicode_bytes_survive(self) -> None:
+        self.assertEqual(
+            gs.parse_porcelain_v1_z(b"?? line\nbreak\0M  caf\xc3\xa9.txt\0"),
+            ["line\nbreak", "caf\u00e9.txt"],
+        )
+
+    def test_old_text_slice_control_loses_a_rename_source(self) -> None:
+        # The defect control: slicing every NUL field at offset 3 truncates the
+        # second field of a rename, so the source endpoint disappears.
+        data = b"R  renamed.txt\0a.txt\0"
+        old = {
+            field.decode("utf-8", "surrogateescape")[3:]
+            for field in data.split(b"\0")
+            if len(field.decode("utf-8", "surrogateescape")) > 3
+        }
+        self.assertNotIn("a.txt", old)
+        self.assertIn("a.txt", gs.parse_porcelain_v1_z(data))
+
+    def test_malformed_stream_raises(self) -> None:
+        with self.assertRaises(gs.GitStatusError):
+            gs.parse_porcelain_v1_z(b"M data.txt\0")
+        with self.assertRaises(gs.GitStatusError):
+            gs.parse_porcelain_v1_z(b"R  only-one.txt\0")
+
+
+class DirtyPaths(unittest.TestCase):
+    """The repository's ``dirty_paths`` reports every affected path."""
+
+    def setUp(self) -> None:
+        self._temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self._temporary.name)
+        _repo(self.root)
+        _commit(self.root, "baseline")
+        self.repo = ec.Repo(str(self.root))
+
+    def tearDown(self) -> None:
+        self._temporary.cleanup()
+
+    def test_clean_tree_is_empty(self) -> None:
+        self.assertEqual(self.repo.dirty_paths(), set())
+
+    def test_modified_staged_and_deleted_are_named(self) -> None:
+        (self.root / "gone.txt").write_text("gone\n", encoding="utf-8")
+        _git(self.root, "add", "gone.txt")
+        _git(self.root, "commit", "-q", "-m", "add gone")
+        (self.root / "data.txt").write_text("modified\n", encoding="utf-8")
+        (self.root / "staged.txt").write_text("staged\n", encoding="utf-8")
+        _git(self.root, "add", "staged.txt")
+        (self.root / "gone.txt").unlink()
+        self.assertEqual(
+            self.repo.dirty_paths(), {"data.txt", "staged.txt", "gone.txt"}
+        )
+
+    def test_untracked_is_not_reported_as_configured(self) -> None:
+        (self.root / "untracked.txt").write_text("new\n", encoding="utf-8")
+        self.assertEqual(self.repo.dirty_paths(), set())
+
+    def test_rename_reports_source_and_destination(self) -> None:
+        _git(self.root, "mv", "data.txt", "renamed.txt")
+        paths = self.repo.dirty_paths()
+        self.assertIn("data.txt", paths)
+        self.assertIn("renamed.txt", paths)
+
+        # Control: the retired ``text[3:]`` parse loses the source endpoint.
+        raw = subprocess.run(
+            ["git", "status", "--porcelain", "-z"],
+            cwd=str(self.root), capture_output=True, check=True,
+        ).stdout
+        old = {
+            field.decode("utf-8", "surrogateescape")[3:]
+            for field in raw.split(b"\0")
+            if len(field.decode("utf-8", "surrogateescape")) > 3
+        }
+        self.assertNotIn("data.txt", old)
+
+    def test_spaces_newlines_and_unicode_are_exact(self) -> None:
+        _git(self.root, "mv", "data.txt", "a b.txt")
+        (self.root / "a b.txt").write_text("changed\n", encoding="utf-8")
+        (self.root / "line\nbreak.txt").write_text("new\n", encoding="utf-8")
+        (self.root / "caf\u00e9.txt").write_text("new\n", encoding="utf-8")
+        _git(self.root, "add", "line\nbreak.txt", "caf\u00e9.txt")
+        paths = self.repo.dirty_paths()
+        self.assertIn("a b.txt", paths)
+        self.assertIn("line\nbreak.txt", paths)
+        self.assertIn("caf\u00e9.txt", paths)
+
+    def test_copy_reports_both_endpoints_when_git_detects_it(self) -> None:
+        (self.root / "src.txt").write_text("source\n", encoding="utf-8")
+        _commit(self.root, "add source")
+        _git(self.root, "config", "status.renames", "copies")
+        (self.root / "copy.txt").write_text("source\n", encoding="utf-8")
+        (self.root / "src.txt").write_text("source changed\n", encoding="utf-8")
+        _git(self.root, "add", "copy.txt", "src.txt")
+        raw = subprocess.run(
+            ["git", "status", "--porcelain", "-z"],
+            cwd=str(self.root), capture_output=True, check=True,
+        ).stdout
+        if b"C " not in raw:
+            self.skipTest("this git does not report copies in status")
+        paths = self.repo.dirty_paths()
+        self.assertIn("copy.txt", paths)
+        self.assertIn("src.txt", paths)
 
 
 class EvidenceCurrency(unittest.TestCase):

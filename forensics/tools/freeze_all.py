@@ -167,6 +167,11 @@ try:  # pragma: no cover - the two arms are exercised by different runners
 except (ImportError, ValueError):  # pragma: no cover
     import pre_work_markers as _pre_work_markers  # type: ignore[no-redef]
 
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import git_status as _git_status
+except (ImportError, ValueError):  # pragma: no cover
+    import git_status as _git_status  # type: ignore[no-redef]
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 MECHANICAL = "MECHANICAL"
@@ -1338,19 +1343,9 @@ def _output_directory(generator: Generator, root: Path) -> Path:
     return record.parent
 
 
-def _status_paths(porcelain: str) -> list[str]:
-    """The paths ``git status --porcelain`` reports, rename-aware."""
-    paths: list[str] = []
-    for line in porcelain.splitlines():
-        if len(line) <= 3:
-            continue
-        path = line[3:]
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        path = path.strip().strip('"')
-        if path:
-            paths.append(path)
-    return paths
+def _status_paths(repo: Path) -> list[str]:
+    """The paths ``git status --porcelain=v1 -z`` reports, both rename ends."""
+    return _git_status.status_paths(repo)
 
 
 def _is_under(path: str, prefix: str) -> bool:
@@ -1765,17 +1760,17 @@ def _reemit_main(arguments: argparse.Namespace) -> int:
             for path in _declared_output_paths(by_id[generator_id])
         )
     )
-    status = _git_in(repo, "status", "--porcelain")
-    if status.returncode != 0:
+    try:
+        paths = _status_paths(repo)
+    except _git_status.GitStatusError as error:
         print(
-            "freeze_all: --reemit: git status failed: "
-            + (status.stderr or status.stdout).strip(),
+            f"freeze_all: --reemit: git status failed: {error}",
             file=sys.stderr,
         )
         return 2
     dirty = [
         path
-        for path in _status_paths(status.stdout)
+        for path in paths
         if not any(_is_under(path, prefix) for prefix in allowed)
     ]
     if dirty:
@@ -1989,11 +1984,12 @@ def main(argv: list[str] | None = None) -> int:
     if mismatched and not arguments.allow_rebase:
         return _identity_refusal(rows, commit)
 
-    status = _git("status", "--porcelain")
-    if status.returncode != 0:
-        print(f"freeze_all: git status failed: {status.stderr.strip()}", file=sys.stderr)
+    try:
+        dirty_status = _status_paths(REPO_ROOT)
+    except _git_status.GitStatusError as error:
+        print(f"freeze_all: git status failed: {error}", file=sys.stderr)
         return 2
-    if status.stdout.strip():
+    if dirty_status:
         print(
             "freeze_all: working tree is dirty; --freeze-population binds the "
             "commit's blobs while the producers read the working tree",

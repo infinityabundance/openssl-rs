@@ -147,6 +147,11 @@ try:  # pragma: no cover - the two arms are exercised by different runners
 except (ImportError, ValueError):  # pragma: no cover
     import evidence_index as _evidence_index  # type: ignore[no-redef]
 
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import git_status as _git_status
+except (ImportError, ValueError):  # pragma: no cover
+    import git_status as _git_status  # type: ignore[no-redef]
+
 SCHEMA = "evidence-currency/1"
 ITEM = "EVIDENCE-CURRENCY-CLASSIFICATION"
 SCOPE = "evidence/**/*.json"
@@ -427,33 +432,20 @@ class Repo:
     def is_clean(self) -> bool:
         # Untracked files (e.g. the tool itself) are not a working-tree change to
         # any recorded path; only tracked modifications affect currency.
-        proc = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=no"],
-            cwd=self.root,
-            capture_output=True,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise ToolError("git status failed")
-        return not proc.stdout.strip()
+        try:
+            return not _git_status.status_paths(
+                self.root, "--untracked-files=no"
+            )
+        except _git_status.GitStatusError as error:
+            raise ToolError(f"git status failed: {error}") from error
 
     def dirty_paths(self) -> set[str]:
-        proc = subprocess.run(
-            ["git", "status", "--porcelain", "-z", "--untracked-files=no"],
-            cwd=self.root,
-            capture_output=True,
-            check=False,
-        )
-        if proc.returncode != 0:
-            raise ToolError("git status --porcelain failed")
-        paths: set[str] = set()
-        for entry in proc.stdout.split(b"\0"):
-            if not entry:
-                continue
-            text = entry.decode("utf-8", "surrogateescape")
-            if len(text) > 3:
-                paths.add(text[3:])
-        return paths
+        try:
+            return set(
+                _git_status.status_paths(self.root, "--untracked-files=no")
+            )
+        except _git_status.GitStatusError as error:
+            raise ToolError(f"git status --porcelain failed: {error}") from error
 
     def tree_paths(self, rev: str) -> set[str]:
         if rev not in self._tree_paths:
