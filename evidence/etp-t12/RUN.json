@@ -152,7 +152,7 @@
         {
           "kind": "file",
           "path": "forensics/tools/etp6_package.py",
-          "sha256": "dd8ec33e9d50ba168bff0076b41c7c0361e74473b055998d473b1fdca8a68d05",
+          "sha256": "e07d12b0c0621cdeed6105347c693764893f02b4c3177c2968d2bfafd73e07e6",
           "state": "present"
         }
       ]
