@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-08. Integration head: `staging` @ `b198cbdf3`. Summary (counted from the JSON, not by hand): **DONE 77 / OPEN 33 / CLOSED 4 / NOT_RUN 3 / BLOCKED 3** (120 items)
+Last updated: 2026-12-08. Integration head: `staging` @ `b198cbdf3`. Summary (counted from the JSON, not by hand): **DONE 77 / OPEN 61 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -258,3 +258,55 @@ structural evidence (fixed-width pre-mask mask plus fixed-top store) and PFP-11
 byte identity, and the limitation is recorded as
 `CT-IMPLICIT-FLOW-INSTRUMENT`. A context count cannot resolve an implicit flow,
 and the Minerva-class leaks are implicit by nature.
+
+## K. Memory / release task list — 2026-12-08
+
+New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
+copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
+`statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
+status); counts are **DONE 77 / OPEN 61 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 /
+BLOCKED 8** (161 items).
+
+| ID | Status | Requirement | Venue |
+|---|---|---|---|
+| MEM-01 | OPEN | Remove unbounded raw-blob caching in `evidence/a16/build_evidence.py` | none |
+| MEM-02 | OPEN | Stream Git subprocess output in `evidence_currency.py::batch_sha256` | none |
+| MEM-03 | OPEN | Stream Git subprocess output in `record_identity.py::_blob_digests` | none |
+| MEM-04 | OPEN | Route `--freshness` through the existing streaming code path | none |
+| MEM-05 | OPEN | Fuse hashing with media-type detection | none |
+| MEM-06 | OPEN | Streaming canonical JSON hashing | none |
+| MEM-07 | PARTIAL | Release parsed objects immediately after extracting facts | none |
+| MEM-08 | OPEN | Deduplicate hashing by immutable Git object identity | none |
+| MEM-09 | OPEN | Bounded metadata caches | none |
+| MEM-10 | OPEN | Out-of-core evidence indexing (SQLite) if needed | none |
+| MEM-11 | OPEN | Merkle-based incremental verification | none |
+| MEM-12 | OPEN | Verified incremental dependency invalidation | none |
+| MEM-13 | OPEN | Shared `git_blob_stream`/`evidence_stream`/`bounded_cache` modules and tests | none |
+| MEM-14 | OPEN | Persistent `git cat-file --batch` reader (bounded, exact-length, checked) | none |
+| MEM-15 | OPEN | Preserve hardened JSON refusals; stream only after equivalence | none |
+| MEM-16 | OPEN | Memory-conversion invariants (coverage, digests, controls, determinism) | none |
+| MEM-17 | OPEN | Memory scalability court (RSS, cgroup, anon, cache, cold/warm) | none |
+| MEM-18 | OPEN | Adopt maturity levels M0-M7, target M3-M4 | none |
+| MEM-19 | PARTIAL | Ratify 1.00/1.00/0.50 GiB targets by controlled benchmarking | none |
+| REL-01 | OPEN | Bring the constant-time gate into the identity model | none (audit) |
+| REL-02 | PARTIAL | The 1000-family corpus | build venue |
+| REL-03 | PARTIAL | curl and OpenSSH courts | build venue |
+| REL-04 | PARTIAL | Split ABI surface and single-ownership witnesses | build venue |
+| REL-05 | PARTIAL | Resolve identity-pin and evidence-overlay semantics | none |
+| REL-06 | OPEN | Coherent reproducible candidate at the current development version | FRF venue |
+| REL-07 | OPEN | Regenerate authoritative public status documents from that candidate | FRF venue |
+| PROMO-01 | BLOCKED | Make the split pair the default build | build venue |
+| PROMO-02 | BLOCKED | Publish 0.0.65 | crates.io token |
+| PROMO-03 | BLOCKED | Update `main` from `843c91c09` | FRF venue + seal |
+| PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket |
+| PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
+| CONS-01 | OPEN | Verification scalability proportional to changed evidence | none |
+| CONS-02 | OPEN | First fully earned SAFE_COMPATIBLE via OpenSSH closure | FRC-6 venue |
+| CONS-03 | BLOCKED | Competitive performance vs OpenSSL/rustls/AWS-LC/BoringSSL | build venue |
+| EVMECH-01 | OPEN | Determinism across independent isolated environments | FRF venue |
+| EVMECH-02 | PARTIAL | OS-enforced read-only snapshot isolation and restricted inputs | build venue |
+| EVMECH-03 | OPEN | Transactional evidence install/rollback with generation pointer | none |
+| EVMECH-04 | OPEN | Digest-bound prerequisite closure | none |
+| EVMECH-05 | OPEN | NUL-delimited dirty-tree detection with both rename endpoints | none |
+| EVMECH-06 | PARTIAL | Explicit identity for commit-plus-overlay input state | none |
+| ENV-01 | OPEN | Add the memguard installer to environment setup | none |

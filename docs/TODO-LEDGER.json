@@ -6,16 +6,18 @@
     "DONE",
     "IN_PROGRESS",
     "OPEN",
+    "PARTIAL",
     "BLOCKED",
     "NOT_RUN",
     "CLOSED"
   ],
   "summary": {
-    "total": 120,
+    "total": 161,
     "DONE": 77,
     "IN_PROGRESS": 0,
-    "OPEN": 33,
-    "BLOCKED": 3,
+    "OPEN": 61,
+    "PARTIAL": 8,
+    "BLOCKED": 8,
     "NOT_RUN": 3,
     "CLOSED": 4
   },
@@ -1025,6 +1027,334 @@
       "status": "OPEN",
       "evidence": "Found 2026-12-06 by forensics/tools/evidence_graph.py at HEAD b8740c1ae. evidence/FREEZE-b85c.json pins both ledgers and both rebind receipts by current digest, while each ledger pins FREEZE by freeze_sha256, which is stale (63169cd1 vs current b08131b1); each rebind names the freeze by path only. Refreshing that digest would turn the binding into a true two-way content cycle, so this is a latent cycle rather than a data refresh. Smallest correct fix (not applied): keep freeze as an identity path and drop freeze_sha256 from both ledgers, so the freeze remains the sole parent; that is a producer fix, not a data refresh. The stale digest is already recorded in evidence/etp-t9/IDENTITY-TRIAGE.json. Not applied because it changes record bytes and re-enters the consumer cascade. Classifier correction (2026-12-06, HEAD 05d6adb3d): the gaps are now applied path-precisely, so the earlier would-remove wording is stale. identity/supersedes, binary_identity/verified_against and policy.rules classify as coverage; reconciliation.superseding_record stays derivation. Measured non-coverage set: 2 components / 13 nodes (ETP and this b85c component); b82, FRC-6 and B4 no longer form non-coverage cycles, though their reverse edges remain unclassified. This item stays OPEN because the b85c binding is a latent genuine cycle, not a classifier gap.",
       "next": "Change the ledger producers to drop freeze_sha256 and keep the freeze path; never refresh the stale digest. Apply with the ordered whole-chain re-emission under EVIDENCE-REBASE-DECISION. See forensics/EVIDENCE-MODEL.md (proposal, not adopted)."
+    },
+    {
+      "id": "MEM-01",
+      "area": "MEMORY",
+      "item": "Remove unbounded raw-blob caching in evidence/a16/build_evidence.py",
+      "status": "OPEN",
+      "evidence": "build_evidence.py:802 @lru_cache(maxsize=None) on _candidate_blob; :825 returns result.stdout, so every blob stays resident for the process lifetime.",
+      "next": "Replace with a bounded cache or none; add a memory test. See docs/TASKS-2026-12-08-MEMORY-RELEASE.md MEM-01."
+    },
+    {
+      "id": "MEM-02",
+      "area": "MEMORY",
+      "item": "Stream Git subprocess output in evidence_currency.py::batch_sha256",
+      "status": "OPEN",
+      "evidence": "evidence_currency.py:440-481; subprocess.run capture_output=True at :448-454; io.BytesIO(completed.stdout) at :455. The chunk loop :471-479 chunks memory, not the pipe.",
+      "next": "Use a persistent cat-file reader (MEM-14); preserve identical digests. See MEM-02."
+    },
+    {
+      "id": "MEM-03",
+      "area": "MEMORY",
+      "item": "Stream Git subprocess output in record_identity.py::_blob_digests",
+      "status": "OPEN",
+      "evidence": "record_identity.py:390-430; _git_bytes :366-379 with capture_output at :371-373; io.BytesIO(out) at :401.",
+      "next": "Route through MEM-14; missing or short reads still return None. See MEM-03."
+    },
+    {
+      "id": "MEM-04",
+      "area": "MEMORY",
+      "item": "Route evidence_currency.py --freshness through the existing streaming code path",
+      "status": "OPEN",
+      "evidence": "freshness_report :877 calls buffered repo.batch_sha256(specs) at :994; the afdf9a227 4.08 GB to 256 MiB streaming is the corpus parse in classify :611-645, not the blob path. --freshness measured 14.08 GiB (forensics/A11-HARDEN-CANDIDATE-INVARIANT.md).",
+      "next": "Share a streaming blob reader with classify; re-measure against the 1.00 GiB target (MEM-19). See MEM-04."
+    },
+    {
+      "id": "MEM-05",
+      "area": "MEMORY",
+      "item": "Fuse hashing with media-type detection",
+      "status": "OPEN",
+      "evidence": "Hash and media-type detection are separate passes; no fused reader exists.",
+      "next": "Add one streaming pass that hashes and sniffs media type; preserve harden.loads refusals. See MEM-05."
+    },
+    {
+      "id": "MEM-06",
+      "area": "MEMORY",
+      "item": "Streaming canonical JSON hashing",
+      "status": "OPEN",
+      "evidence": "record_identity.py:356-358 canonical_record_digest materialises the record via _canonical_bytes :338-341 (json.dumps).",
+      "next": "Hash canonical JSON incrementally; prove digests identical. See MEM-06."
+    },
+    {
+      "id": "MEM-07",
+      "area": "MEMORY",
+      "item": "Release parsed objects immediately after extracting required facts",
+      "status": "PARTIAL",
+      "evidence": "Done for evidence_graph (b73730aca) and evidence_currency.classify (afdf9a227); not audited across all producers, e.g. build_evidence.py.",
+      "next": "Audit remaining producers for retained parsed trees. See MEM-07."
+    },
+    {
+      "id": "MEM-08",
+      "area": "MEMORY",
+      "item": "Deduplicate hashing by immutable Git object identity",
+      "status": "OPEN",
+      "evidence": "batch_sha256 dedupes spec strings only (:442); identical blobs at different paths are re-hashed.",
+      "next": "Dedupe by blob oid, not path; prove identical digests. See MEM-08."
+    },
+    {
+      "id": "MEM-09",
+      "area": "MEMORY",
+      "item": "Bounded metadata caches",
+      "status": "OPEN",
+      "evidence": "Unbounded lru_cache at build_evidence.py:802 is the concrete case; Repo._tree_paths and _candidate_cache (evidence_currency.py:310-311) are unbounded per run.",
+      "next": "Introduce bounded_cache (MEM-13). See MEM-09."
+    },
+    {
+      "id": "MEM-10",
+      "area": "MEMORY",
+      "item": "Out-of-core evidence indexing (SQLite) if needed",
+      "status": "OPEN",
+      "evidence": "Conditional on MEM-17 measurements; no index exists.",
+      "next": "Adopt only if MEM-17 shows the in-memory index dominates. See MEM-10."
+    },
+    {
+      "id": "MEM-11",
+      "area": "MEMORY",
+      "item": "Merkle-based incremental verification",
+      "status": "OPEN",
+      "evidence": "No Merkle structure exists in the currency tools.",
+      "next": "Design after MEM-17. See MEM-11."
+    },
+    {
+      "id": "MEM-12",
+      "area": "MEMORY",
+      "item": "Verified incremental dependency invalidation",
+      "status": "OPEN",
+      "evidence": "EVIDENCE-REBASE-DECISION is OPEN; invalidation is whole-corpus today.",
+      "next": "Bind invalidation to changed input digests. See MEM-12."
+    },
+    {
+      "id": "MEM-13",
+      "area": "MEMORY",
+      "item": "New shared modules forensics/tools/{git_blob_stream,evidence_stream,bounded_cache}.py with tests",
+      "status": "OPEN",
+      "evidence": "None of the six files exist (observed absent): git_blob_stream.py, evidence_stream.py, bounded_cache.py, test_git_blob_stream.py, test_evidence_stream.py, test_memory_scaling.py.",
+      "next": "Create modules and tests. See MEM-13."
+    },
+    {
+      "id": "MEM-14",
+      "area": "MEMORY",
+      "item": "Persistent git cat-file --batch reader with bounded scheduling, exact-length reads, protocol validation, checked exit status, cleanup, no unbounded buffer, no pipe deadlock",
+      "status": "OPEN",
+      "evidence": "No persistent reader exists; callers buffer (evidence_currency.py:448-455, record_identity.py:398-401).",
+      "next": "Implement and test under MEM-13. See MEM-14."
+    },
+    {
+      "id": "MEM-15",
+      "area": "MEMORY",
+      "item": "Preserve hardened JSON parser and refusal semantics; stream only after equivalence",
+      "status": "OPEN",
+      "evidence": "forensics/tools/harden.py (54477 B) defines PH_REFUSED_* (:89-101) and loads (:576); a16 duplicate-key control build_evidence.py:456-465. The equivalence gate is not built.",
+      "next": "Prove equivalence for malformed input, duplicate keys, numeric forms and all negative controls before streaming. See MEM-15."
+    },
+    {
+      "id": "MEM-16",
+      "area": "MEMORY",
+      "item": "Memory-conversion invariants: coverage, digests, classifications, controls, determinism, identity enforcement, fail-closed, reference verification, reduced peak",
+      "status": "OPEN",
+      "evidence": "Acceptance set for MEM-01..MEM-15; baselines in docs/RE-FREEZE-PLAN.md streaming tables.",
+      "next": "Demonstrate each invariant on the converted tools. See MEM-16."
+    },
+    {
+      "id": "MEM-17",
+      "area": "MEMORY",
+      "item": "Memory scalability court over synthetic populations: peak RSS, cgroup peak, anonymous, file-cache, time, bytes, cache effectiveness, cold and warm",
+      "status": "OPEN",
+      "evidence": "No court exists; AGENTS.md 6.1 names the required quantities.",
+      "next": "Build the court in forensics/tools/tests/test_memory_scaling.py. See MEM-17."
+    },
+    {
+      "id": "MEM-18",
+      "area": "MEMORY",
+      "item": "Adopt maturity levels M0-M7 with immediate target M3-M4",
+      "status": "OPEN",
+      "evidence": "No M0-M7 definition found in the tracked docs.",
+      "next": "Write the level definitions and the current level. See MEM-18."
+    },
+    {
+      "id": "MEM-19",
+      "area": "MEMORY",
+      "item": "Ratify targets by controlled benchmarking: freshness 9.83 to 1.00 GiB, full sigstore 6.50 to 1.00 GiB, in-process 4.30 to 0.50 GiB",
+      "status": "PARTIAL",
+      "evidence": "Starting points in AGENTS.md 6.1 (freshness 9.83 GiB, later 14.08 GiB; sigstore 6.50 GiB; in-process 4.30 GiB). Targets not ratified.",
+      "next": "Measure the converted implementation per MEM-17. See MEM-19."
+    },
+    {
+      "id": "REL-01",
+      "area": "RELEASE",
+      "item": "Bring the constant-time gate into the identity model",
+      "status": "OPEN",
+      "evidence": "docs/HANDOFF-2026-12-08.md 3: the 0.0.65 CT claim is NOT_RECONSTRUCTIBLE_AT_HEAD; CT-MATRIX.md is prose with no observed_at.",
+      "next": "Give the CT gate an observed_at record or declare it a pre-work marker. See REL-01."
+    },
+    {
+      "id": "REL-02",
+      "area": "RELEASE",
+      "item": "The 1000-family corpus",
+      "status": "PARTIAL",
+      "evidence": "CI-STRATUM-PHASE24 OPEN: seal at 223/226; DOWNSTREAM-1000-SEAL fails.",
+      "next": "Link nmh/partclone and adjudicate xilinx-bootgen at the seal. See REL-02."
+    },
+    {
+      "id": "REL-03",
+      "area": "RELEASE",
+      "item": "curl and OpenSSH courts",
+      "status": "PARTIAL",
+      "evidence": "Courts/inventories exist (forensics/downstream/curl-hybrid, evidence/safe-compatible/openssh); exact HEAD claim status is docs/CHECKPOINT.json next_task CLAIM-APPLICABILITY-AUDIT-REMAINDER.",
+      "next": "Complete the claim-applicability audit. See REL-03."
+    },
+    {
+      "id": "REL-04",
+      "area": "RELEASE",
+      "item": "Split ABI surface and single-ownership witnesses",
+      "status": "PARTIAL",
+      "evidence": "Retained split CT record 147b7b72 (evidence/release-split/CT-MATRIX.md); the witness claim status is pending.",
+      "next": "Complete the single-ownership witness audit. See REL-04."
+    },
+    {
+      "id": "REL-05",
+      "area": "RELEASE",
+      "item": "Resolve outstanding identity-pin and evidence-overlay semantics",
+      "status": "PARTIAL",
+      "evidence": "Pins reconciled (d806e58ae, resolved=10 missing=0 drift=0); A20 to A21 overlay distinguished (f06188280, eae053dc0); EVIDENCE-REBASE-DECISION OPEN.",
+      "next": "Adopt Option D (observed_at plus generated_at) or the owner decision. See REL-05."
+    },
+    {
+      "id": "REL-06",
+      "area": "RELEASE",
+      "item": "Establish a coherent reproducible candidate at the current development version",
+      "status": "OPEN",
+      "evidence": "EVIDENCE-DETERMINISM is blocked by the absent external FRF venue; CI-PROMOTE OPEN.",
+      "next": "Restore the FRF venue and rebuild from one candidate. See REL-06."
+    },
+    {
+      "id": "REL-07",
+      "area": "RELEASE",
+      "item": "Regenerate authoritative public status documents from that candidate",
+      "status": "OPEN",
+      "evidence": "Depends on REL-06; status documents are stale relative to staging.",
+      "next": "Regenerate after REL-06. See REL-07."
+    },
+    {
+      "id": "PROMO-01",
+      "area": "PROMOTION",
+      "item": "Make the split pair the default build",
+      "status": "BLOCKED",
+      "evidence": "docs/HANDOFF-2026-12-08.md 2: needs two crate builds, a link and L4/L7 re-validation; forensics/rt-split/DEFAULT-BUILD-RECEIPT.md.",
+      "next": "Needs a build venue. See PROMO-01."
+    },
+    {
+      "id": "PROMO-02",
+      "area": "PROMOTION",
+      "item": "Publish 0.0.65 to crates.io",
+      "status": "BLOCKED",
+      "evidence": "evidence/release-0.0.65/PUBLICATION.md:11,16: error no token found; crates.io serves the previous version.",
+      "next": "Needs the crates.io token. See PROMO-02."
+    },
+    {
+      "id": "PROMO-03",
+      "area": "PROMOTION",
+      "item": "Update main from 843c91c09",
+      "status": "BLOCKED",
+      "evidence": "origin/main is 843c91c09; CI-PROMOTE OPEN (evidence determinism and phase-24 seal fail).",
+      "next": "Unblock CI-PROMOTE then merge. See PROMO-03."
+    },
+    {
+      "id": "PROMO-04",
+      "area": "PROMOTION",
+      "item": "Complete the staging promotion and resolve the receipt-checker CI failure",
+      "status": "BLOCKED",
+      "evidence": "Docker socket permission denied; courts steps 3-10,14 NOT_RUN; 27 pre-existing regressions vs baseline 0a86e1252; --update forbidden (forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md).",
+      "next": "Needs Docker access. See PROMO-04."
+    },
+    {
+      "id": "PROMO-05",
+      "area": "PROMOTION",
+      "item": "Close remaining evidence inconsistencies without weakening gates",
+      "status": "OPEN",
+      "evidence": "--check still reports inconsistent-at-base=5; 23 stale artefacts; EVIDENCE-REBASE-DECISION OPEN.",
+      "next": "Resolve under REL-05/REL-06 without --update. See PROMO-05."
+    },
+    {
+      "id": "CONS-01",
+      "area": "CONSOLIDATION",
+      "item": "Verification scalability: incremental cost proportional to changed evidence",
+      "status": "OPEN",
+      "evidence": "Depends on MEM-11/MEM-12; whole-corpus scans today.",
+      "next": "Design after MEM-17. See CONS-01."
+    },
+    {
+      "id": "CONS-02",
+      "area": "CONSOLIDATION",
+      "item": "First fully earned SAFE_COMPATIBLE closure via the OpenSSH dependency-closure campaign",
+      "status": "OPEN",
+      "evidence": "docs/CHECKPOINT.json deferred_next_task: five arithmetic groups BLOCKED_TECHNICAL on FRC-1/2/4 PARTIAL and FRC-6 ABSENT.",
+      "next": "Bind FRC-6 EXECUTED reachability. See CONS-02."
+    },
+    {
+      "id": "CONS-03",
+      "area": "CONSOLIDATION",
+      "item": "Competitive performance measurement vs OpenSSL, rustls, AWS-LC, BoringSSL",
+      "status": "BLOCKED",
+      "evidence": "Blocked by build venue; PERF-WORKLOAD-TIMED-OPS-DECLARATION is a prerequisite.",
+      "next": "Needs a build venue. See CONS-03."
+    },
+    {
+      "id": "EVMECH-01",
+      "area": "EVIDENCE",
+      "item": "Determinism across independent isolated environments",
+      "status": "OPEN",
+      "evidence": "EVIDENCE-DETERMINISM blocked by the absent external FRF venue (forensics/EVIDENCE-DETERMINISM-DIAGNOSIS-2026-12-08.md).",
+      "next": "Needs the FRF venue. See EVMECH-01."
+    },
+    {
+      "id": "EVMECH-02",
+      "area": "EVIDENCE",
+      "item": "OS-enforced read-only snapshot isolation and restricted external inputs",
+      "status": "PARTIAL",
+      "evidence": "Read-only per-identity worktrees and enforced snapshot execution exist (5b80d4a42, 918575ed1); OS read-only mount and restricted inputs not established; the court bind-mount defect stands (AGENTS.md 6).",
+      "next": "Enforce a read-only mount and an input allowlist. See EVMECH-02."
+    },
+    {
+      "id": "EVMECH-03",
+      "area": "EVIDENCE",
+      "item": "Transactional evidence install/rollback with a manifest/generation pointer",
+      "status": "OPEN",
+      "evidence": "No install/rollback mechanism exists.",
+      "next": "Implement a manifest plus generation pointer. See EVMECH-03."
+    },
+    {
+      "id": "EVMECH-04",
+      "area": "EVIDENCE",
+      "item": "Digest-bound prerequisite closure",
+      "status": "OPEN",
+      "evidence": "Identity-aware check A e225a46d5 (845 to 844); 844 genuine unwired_function_in_the_current_stratum findings remain; not digest-bound.",
+      "next": "Bind prerequisites to input digests. See EVMECH-04."
+    },
+    {
+      "id": "EVMECH-05",
+      "area": "EVIDENCE",
+      "item": "NUL-delimited dirty-tree detection checking both rename endpoints",
+      "status": "OPEN",
+      "evidence": "Defect: evidence_currency.py:412-428 applies text[3:] to every NUL field, corrupting the rename source path.",
+      "next": "Parse the XY status plus both rename endpoints; add a rename control. See EVMECH-05."
+    },
+    {
+      "id": "EVMECH-06",
+      "area": "EVIDENCE",
+      "item": "Explicit identity for commit-plus-overlay input state",
+      "status": "PARTIAL",
+      "evidence": "Overlay distinguished from clean readers (f06188280, eae053dc0); explicit identity field not adopted (EVIDENCE-REBASE-DECISION Option D pending).",
+      "next": "Adopt an explicit commit-plus-overlay identity field. See EVMECH-06."
+    },
+    {
+      "id": "ENV-01",
+      "area": "ENV",
+      "item": "Add the memguard installer to environment setup wherever sessions run",
+      "status": "OPEN",
+      "evidence": "On this host ~/.cargo/bin/cargo and rustc are symlinks to rustup and rustup.real is absent; forensics/tools/memguard/install.sh exists but was not applied; AGENTS.md 26 fails closed.",
+      "next": "Run install.sh in the image/profile; verify MEMGUARD_FLOOR=999999 exits 97. See ENV-01."
     }
   ]
 }
