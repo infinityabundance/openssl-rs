@@ -196,15 +196,21 @@
     },
     {
       "generator": "A11",
-      "declared": "35b57fc7bd5c91453c597ec593cca830eee74a1e",
-      "full": "35b57fc7bd5c91453c597ec593cca830eee74a1e",
+      "declared": "d443fcb65436dd8013d46bc8abe4249257a34ee6",
+      "full": "d443fcb65436dd8013d46bc8abe4249257a34ee6",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
       "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 35b57fc7b through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base, with 1288 members, every member digest read from S's committed blobs (1288/1288 match, 0 missing) and 1288/1288 against the installed working tree; the member set is unchanged from 9dae64d4a (0 added, 0 removed) and the 6 digest-changed members are exactly the records whose bytes moved since that pin (A16 x3, etp-t12 x1, etp-t9 x1, etp6 x1), so only the identity fields and those member digests move; no emitted record carries an absolute repository path",
-      "reproduction": "re-emitted deterministically at 35b57fc7b (driver runs [0, 0], byte-identical to the written records) in forensics/FINAL-A11-2026-12-08.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0"
+      "reproduction": "re-emitted deterministically at 35b57fc7b (driver runs [0, 0], byte-identical to the written records) in forensics/FINAL-A11-2026-12-08.md; harden.py scan --frozen reports PH_OK population=FROZEN files=1288 examined=1109 strictOk=1109 skippedSize=179 refused=0 newSinceRecord=0",
+      "superseded": [
+        {
+          "declared": "35b57fc7bd5c91453c597ec593cca830eee74a1e",
+          "full": "35b57fc7bd5c91453c597ec593cca830eee74a1e"
+        }
+      ]
     }
   ]
 }
