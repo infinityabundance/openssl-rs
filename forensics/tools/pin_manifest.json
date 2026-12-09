@@ -157,15 +157,21 @@
     },
     {
       "generator": "B8",
-      "declared": "942d809870b0c1e40262c80a438af68822fe8b74",
-      "full": "942d809870b0c1e40262c80a438af68822fe8b74",
+      "declared": "7a4d58b41d97adb13fda75316c4995f513f4f2eb",
+      "full": "7a4d58b41d97adb13fda75316c4995f513f4f2eb",
       "producer": "evidence/b8/build_evidence.py",
       "record": "evidence/b8",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
       "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 942d80987 through the enforcing snapshot driver (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 942d80987, which contains both the executed producer and the re-emitted records.",
-      "reproduction": "re-emitted deterministically at 942d80987 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-B8-A19-2026-12-08.md; the before counts remain observed at 2ed2cd79f and are not re-stamped; --check reports code=CE_OK files=4"
+      "reproduction": "re-emitted deterministically at 942d80987 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-B8-A19-2026-12-08.md; the before counts remain observed at 2ed2cd79f and are not re-stamped; --check reports code=CE_OK files=4",
+      "superseded": [
+        {
+          "declared": "942d809870b0c1e40262c80a438af68822fe8b74",
+          "full": "942d809870b0c1e40262c80a438af68822fe8b74"
+        }
+      ]
     },
     {
       "generator": "A13",
