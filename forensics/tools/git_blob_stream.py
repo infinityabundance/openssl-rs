@@ -414,6 +414,49 @@ class GitBlobStream:
             size += len(chunk)
         return BlobDigest(digest.hexdigest(), size)
 
+    def sha256_object(self, spec: str) -> BlobDigest:
+        """SHA-256 of any object's raw content bytes (blob, tree, commit, tag).
+
+        ``<rev>:<directory>`` resolves to a tree, and ``<rev>`` to a commit.
+        The historical ``cat-file --batch`` helpers hashed whatever object a
+        spec named, so digests that must stay comparable to records produced
+        before this module existed use this method; :meth:`sha256` remains
+        blob-only and still rejects other types.  Streaming is unchanged: only
+        a few chunks are resident at once.
+        """
+        digest = hashlib.sha256()
+        size = 0
+        for chunk in self._iter_object_chunks(spec):
+            digest.update(chunk)
+            size += len(chunk)
+        return BlobDigest(digest.hexdigest(), size)
+
+    def _iter_object_chunks(self, spec: str) -> Iterator[bytes]:
+        """Yield an object's content in bounded slices, without a type check."""
+        header = self._begin(spec)
+        if header is None:
+            raise MissingBlob(f"no object for spec {spec!r}")
+        self._busy = True
+        remaining = header.size
+        try:
+            while remaining > 0:
+                data = self._stdout().read(min(self._chunk_size, remaining))
+                if not data:
+                    self._fail_eof("object content")
+                remaining -= len(data)
+                yield data
+            self._expect_terminator("object")
+        except GeneratorExit:
+            if remaining > 0:
+                self._discard_quiet(remaining)
+            raise
+        except BaseException:
+            if remaining > 0:
+                self._discard_quiet(remaining)
+            raise
+        finally:
+            self._busy = False
+
     def sha256_many(self, specs: Iterable[str]) -> dict[str, BlobDigest | None]:
         """Digest several specs in order, one blob at a time.
 

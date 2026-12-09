@@ -113,6 +113,35 @@ class DigestAndSize(unittest.TestCase):
                     )
                     self.assertEqual(hashlib.sha256(served).hexdigest(), expected)
 
+    def test_object_digest_preserves_tree_and_commit_content(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dir").mkdir()
+            (root / "dir" / "leaf.txt").write_bytes(TEXT)
+            _make_repo(root, {})
+            with gbs.GitBlobStream(root) as stream:
+                for spec in ("HEAD", "HEAD:dir"):
+                    kind = _git(root, "cat-file", "-t", spec).decode().strip()
+                    raw = _git(root, "cat-file", kind, spec)
+                    expected = hashlib.sha256(raw).hexdigest()
+                    digest = stream.sha256_object(spec)
+                    self.assertEqual(digest.digest, expected, spec)
+                    self.assertEqual(digest.size, len(raw), spec)
+                    self.assertEqual(
+                        _git(root, "cat-file", "-s", spec).decode().strip(),
+                        str(len(raw)),
+                        spec,
+                    )
+                # The blob-only contract is unchanged: a non-blob still raises,
+                # and the stream stays synchronised for the next read.
+                for spec in ("HEAD", "HEAD:dir"):
+                    with self.assertRaises(gbs.GitProtocolError):
+                        stream.sha256(spec)
+                self.assertEqual(
+                    stream.sha256("HEAD:dir/leaf.txt").digest,
+                    hashlib.sha256(TEXT).hexdigest(),
+                )
+
     def test_eight_megabyte_blob_digest_and_sizes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

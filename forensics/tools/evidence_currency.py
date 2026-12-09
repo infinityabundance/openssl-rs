@@ -135,6 +135,11 @@ try:  # pragma: no cover - the two arms are exercised by different runners
 except (ImportError, ValueError):  # pragma: no cover
     import pre_work_markers as _pre_work_markers  # type: ignore[no-redef]
 
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import git_blob_stream as _git_blob_stream
+except (ImportError, ValueError):  # pragma: no cover
+    import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
+
 SCHEMA = "evidence-currency/1"
 ITEM = "EVIDENCE-CURRENCY-CLASSIFICATION"
 SCOPE = "evidence/**/*.json"
@@ -438,46 +443,31 @@ class Repo:
         return self._tree_paths[rev]
 
     def batch_sha256(self, specs: Iterable[str]) -> dict[str, str | None]:
-        """Return content sha256 for each ``<rev>:<path>`` spec via one git process."""
+        """Return content sha256 for each ``<rev>:<path>`` spec via one git process.
+
+        The single ``git cat-file --batch`` child is consumed through
+        :class:`git_blob_stream.GitBlobStream`, one object at a time, so peak
+        memory tracks the largest object rather than the whole population.  The
+        return shape (``{spec: hexdigest | None}``), duplicate handling and
+        missing-object semantics are unchanged.
+        """
         unique = list(dict.fromkeys(specs))
         if not unique:
             return {}
-        payload = b"".join(
-            spec.encode("utf-8", "surrogateescape") + b"\n" for spec in unique
-        )
-        completed = subprocess.run(
-            ["git", "cat-file", "--batch"],
-            cwd=self.root,
-            input=payload,
-            capture_output=True,
-            check=False,
-        )
-        stream = io.BytesIO(completed.stdout)
+        try:
+            with _git_blob_stream.GitBlobStream(self.root) as stream:
+                digests: dict[str, Any] = {}
+                for spec in unique:
+                    try:
+                        digests[spec] = stream.sha256_object(spec)
+                    except _git_blob_stream.MissingBlob:
+                        digests[spec] = None
+        except _git_blob_stream.GitError as exc:
+            raise ToolError(f"git cat-file --batch failed: {exc}".strip()) from exc
         result: dict[str, str | None] = {}
         for spec in unique:
-            header = stream.readline()
-            if not header:
-                raise ToolError("git cat-file --batch closed early")
-            parts = header.rstrip(b"\n").split(b" ")
-            if len(parts) >= 2 and parts[1] == b"missing":
-                result[spec] = None
-                continue
-            if len(parts) < 3:
-                raise ToolError(f"unexpected cat-file header for {spec!r}: {header!r}")
-            try:
-                size = int(parts[2])
-            except ValueError as exc:
-                raise ToolError(f"bad cat-file size for {spec!r}") from exc
-            digest = hashlib.sha256()
-            remaining = size
-            while remaining:
-                chunk = stream.read(min(1 << 20, remaining))
-                if not chunk:
-                    raise ToolError(f"short read for {spec!r}")
-                digest.update(chunk)
-                remaining -= len(chunk)
-            stream.read(1)  # trailing newline
-            result[spec] = digest.hexdigest()
+            blob = digests[spec]
+            result[spec] = None if blob is None else blob.digest
         return result
 
 
