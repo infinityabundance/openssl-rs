@@ -702,7 +702,7 @@
       "subject": "CT release-split rebind (libcrypto 147b7b72..., run 2029c25a6ad2fc85)",
       "consumer": "split and monolithic shared libcrypto",
       "applicable": true,
-      "note": "PASS 13/13, exit 0; retained report/logs tracked; gate b629054b.../witness e5d64709... match current tools; source fingerprint 68897a0d... equals HEAD. Verifiable from retained evidence without a build; not re-executable because the DSO bytes are absent. Different record from evidence/release-0.0.65/CT-MATRIX.md."
+      "note": "Status VERIFIED_AT_DECLARED_IDENTITY (record-level, 2026-12-08 audit): retained run dir forensics/ct-release-gate/runs/2029c25a6ad2fc85/ present (IDENTITY.txt, summary.txt, report.json, 36 logs); verdict PASS, exit 0, 13/13 required entries PASS; controls cmpnaive FIRED, recomb SILENT, canary-B FIRED. Live digests equal recorded: gate b629054b..., witness e5d64709..., src_fingerprint 68897a0d... (= HEAD); gate_identity recomputes to 2029c25a6ad2fc85 from IDENTITY.txt. Declared source a86024f45 is an ancestor of HEAD; 0 commits in a86024f45..HEAD touch src/Cargo.toml/Cargo.lock/build.rs (9 touch the §22 evidence-tooling paths). Residual NOT_RUN: libcrypto 147b7b72 DSO bytes absent (0 on-disk matches), so independent DSO hashing and gate re-execution were not performed. Different record from evidence/release-0.0.65/CT-MATRIX.md."
     },
     {
       "subject": "A19/A20/A21/A16/A11 re-emission chain",
