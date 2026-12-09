@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-08. Integration head: `staging` @ `46597aa33`. Summary (counted from the JSON, not by hand): **DONE 107 / OPEN 35 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
+Last updated: 2026-12-08. Integration head: `staging` @ `52cba1ea5`. Summary (counted from the JSON, not by hand): **DONE 107 / OPEN 35 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -53,7 +53,16 @@ Docker, or `evidence_currency.py --freshness`.
 and consolidation (CONS-01) mechanisms landed, then B8/A19 → A20/A21 → A16 → A11
 were re-emitted at candidate `6ec302378` and `--freshness` did run: **CURRENT=14,
 DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=30, NO_OBSERVATION=1176, INCONSISTENT=22**
-at evidence tip `6bdcc96f3`. See §K, `docs/CANDIDATE-2026-12-08.md`,
+at evidence tip `6bdcc96f3`. The final gate pass at HEAD `52cba1ea5` then read
+**CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28, NO_OBSERVATION=1176,
+INCONSISTENT=23**: `etp6/MANIFEST` moved `OBSERVED`→`CURRENT` and
+`etp-t9/DEPENDENCIES` moved `OBSERVED`→`INCONSISTENT` (the re-pin `8e4daa883`
+changed a declared digest while `recorded_at_commit=26c127262` was retained).
+`docs_consistency.py` exits 1 with 6 new instrument-control findings: the
+generated A13 edge (needs the recorded DSO rebuilt) and four
+`etp6/MANIFEST`→tool overshoots (need a manifest refreeze, which re-dirties
+A16/A11). See `forensics/FINAL-GATES-2026-12-08.md`, §K,
+`docs/CANDIDATE-2026-12-08.md`,
 `docs/STATUS-2026-12-08.md` and the chain receipts above; the earlier
 `--freshness` NOT_RUN applies to the earlier claim-applicability pass, not to
 the re-observation.
@@ -316,7 +325,7 @@ targets, §6.3 invariants, §6.4 identity drift).
 | PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
 | CONS-01 | DONE | Verification scalability proportional to changed evidence | none |
-| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (22 findings: 19 producer-pinned-base, 2 digest-uncommitted, 1 inputs-unverifiable; 5 records durable only by fetch-by-SHA; FRC-6 absent) | FRC-6 venue |
+| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (23 findings: the prior 22 = 19 producer-pinned-base, 2 digest-uncommitted, 1 inputs-unverifiable, plus etp-t9/DEPENDENCIES from the re-pin; 5 records durable only by fetch-by-SHA; FRC-6 absent; docs gate exits 1: generated A13 edge + 4 etp6/MANIFEST→tool overshoots; A13 needs the recorded DSO rebuilt) | FRC-6 venue; recorded DSO rebuild |
 | CONS-03 | BLOCKED | Competitive performance vs OpenSSL/rustls/AWS-LC/BoringSSL | build venue |
 | EVMECH-01 | DONE | Determinism across independent isolated environments | none |
 | EVMECH-02 | DONE | OS-enforced read-only snapshot isolation and restricted inputs | none |

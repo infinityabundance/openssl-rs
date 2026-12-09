@@ -1,14 +1,14 @@
 # CANDIDATE — 2026-12-08 — memory/release re-observation
 
 Status document for the ordered evidence re-observation recorded on `staging` at
-evidence tip `eaf057dbe`. It states only what was measured in this session's
+evidence tip `52cba1ea5`. It states only what was measured in this session's
 receipts; it is **not** a promotion, qualification or `SAFE_COMPATIBLE` claim.
 
 ## 1. Identity
 
 | quantity | value |
 |---|---|
-| branch / evidence tip (HEAD) | `staging` @ `eaf057dbe` (`eaf057dbec5232b70fc96b7454d31337f513aae3`, "evidence: final chain pass A11 and fresh CURRENT set") |
+| branch / evidence tip (HEAD) | `staging` @ `52cba1ea5` (`52cba1ea591062cef732207ed774c32125711cc0`, "evidence: refresh A11 for the refrozen manifest") |
 | build-relevant commit `S` | `6ec302378` (`6ec302378594cbe44c01c9986ca9df528a5a93b7`, "evidence: replace A16 unbounded blob cache with bounded facts") |
 | candidate rule | `candidate(X)` = newest build-relevant commit at or before `X`; later evidence-only commits do not move it (`93d42fc5e`) |
 | last `src/`-tree commit | `c9eac5264`; **0** commits touch `src/ Cargo.toml Cargo.lock build.rs` in `a86024f45..HEAD` (verified) |
@@ -25,23 +25,44 @@ All values are observed outputs cited in the receipts; no value is inferred.
 
 ### 2.1 Evidence currency (candidate `6ec302378`)
 
-Measured at `S = 1550dedf5` in the A11 pass, committed as `eaf057dbe`
-(`forensics/CHAIN-FINAL-A11-FRESHNESS-2026-12-08.md` §E):
+Measured at HEAD `52cba1ea5` in one `--freshness --list` run at a 4 GiB cap
+(`forensics/FINAL-GATES-2026-12-08.md` §B):
 
 | quantity | value |
 |---|---|
 | records scanned | 1255 |
 | with an observation / pre-work markers | 79 / 16 |
-| `CURRENT` | **12** (`a11`×3, `a16`×2, `a20`×2, `b8`×3, `a19`×1, `abi-surface`×1) |
-| `DRIFTED` | **13** (no chain record; changed inputs `0/13`; b3×1, frc×2, frc3×2, frc4×4, frc8×1, frc9×1, safe-compatible×2) |
-| `OBSERVED_ON_OTHER_LINEAGE` | 25 |
-| `NO_OBSERVATION` | 1176 |
-| `INCONSISTENT` | 29 (pre-existing; A21 records declare no observation commit) |
-| peak | cgroup `memory.peak` 380,096,512 B (362.5 MiB) at a 4 GiB cap; `oom 0`, `oom_kill 0`, exit 0 |
+| `CURRENT` | **15** |
+| `DRIFTED` | **13** (no chain record; changed inputs `0/13`) |
+| `OBSERVED_ON_OTHER_LINEAGE` | **28** |
+| `NO_OBSERVATION` | **1176** |
+| `INCONSISTENT` | **23** |
+| peak | peak RSS 401,492 KiB (392.1 MiB) at a 4 GiB cap; exit 0 |
 
-The later evidence-inconsistency closure (`0186be9a3`) moved this to
-`CURRENT=14`, `OBSERVED_ON_OTHER_LINEAGE=30`, `INCONSISTENT=22`; those are the
-counts in `docs/STATUS-2026-12-08.md` §3.
+The 15 `CURRENT` records are `evidence/a11/{CONTROLS,DIFFERENTIAL,SCAN}.json`,
+`evidence/a16/{CONTROLS,INVENTORY,PROFILE}.json`,
+`evidence/a19/{EVENTS,PROPAGATION}.json`, `evidence/a20/{DECISION,POLICY-PIN}.json`,
+`evidence/b8/{ENFORCEMENT,PENDING,SCHEMA}.json`,
+`evidence/abi-surface/fingerprint.json` and `evidence/etp6/MANIFEST.json`.
+
+The last known counts at `46597aa33` were `CURRENT=14, DRIFTED=13,
+OBSERVED_ON_OTHER_LINEAGE=30, NO_OBSERVATION=1176, INCONSISTENT=22`; the delta is
+`+1/−2/+1`, caused by `etp6/MANIFEST` moving `OBSERVED`→`CURRENT` (refreeze
+`6661f5b37` bound an ancestor `candidate.commit=43d15c9b7`) and by
+`etp-t9/DEPENDENCIES` moving `OBSERVED`→`INCONSISTENT` (the re-pin `8e4daa883`
+declares manifest `46073ce9…` while `recorded_at_commit=26c127262` holds
+`d41a740f…`). See `docs/STATUS-2026-12-08.md` §3.
+
+### 2.1a Docs-consistency gate (red)
+
+`docs_consistency.py` exits **1** at `52cba1ea5`. One failing class
+(`instrument-controls-baseline`), **6 NEW findings**: the A13→`etp-t12` edge
+(consumer-cascade + receipt-overshoot) and four `etp6/MANIFEST`→tool
+receipt-overshoots (`freeze_all.py`, `pin_manifest.json`, `test_harden.py`,
+`test_sigstore_bundle.py`). Gate A13 stays generated and needs the recorded DSO
+rebuilt; the four manifest overshoots need a refreeze, which re-dirties A16/A11.
+Nothing was baselined. Full table: `docs/STATUS-2026-12-08.md` §3.1 and
+`forensics/FINAL-GATES-2026-12-08.md` §A.
 
 ### 2.2 Population and re-emission results
 
@@ -60,6 +81,8 @@ counts in `docs/STATUS-2026-12-08.md` §3.
 |---|---|---|---|
 | `--freshness` cold | cgroup 387.6 MiB (range 372.0–387.6 MiB across the two runs), peak RSS 402.6 MiB; 3,542 blobs hashed | 4 GiB, `oom_kill 0` | `INCREMENTAL-REUSE` §C; `MEMORY-COURT-MERKLE` §C |
 | `--freshness` warm | cgroup 122.2 MiB (range 105.3–122.2 MiB across the two runs), peak RSS 126.2 MiB; **0** blobs hashed, **1212 / 1255** records reused (43 recomputed/unreusable) | 4 GiB, `oom_kill 0` | `INCREMENTAL-REUSE` §C; `MEMORY-COURT-MERKLE` §C |
+| `docs_consistency.py` (this run) | peak RSS 257,240 KiB (251.2 MiB) | 4 GiB, exit 1 | `FINAL-GATES-2026-12-08` §A |
+| `--freshness --list` (this run) | peak RSS 401,492 KiB (392.1 MiB) | 4 GiB, exit 0 | `FINAL-GATES-2026-12-08` §B |
 | A11 re-emission | cgroup 4,294,967,296 B (= cap; page cache) | 4 GiB, `oom 0` | `CHAIN-FINAL-A11-FRESHNESS` §A |
 | A16 re-emission | cgroup 4 G (= cap; checkout page cache) | 4 GiB, no OOM | `CHAIN-FINAL-A16` §A |
 | A16 population verification | 246,734,848 B | 2 GiB, `oom 0` | `CHAIN-FINAL-A16` §B |
@@ -108,6 +131,10 @@ passing:
   run; only the named modules above ran.
 - **Real production re-emission** — the EVMECH mechanisms were exercised on
   synthetic fixtures; no real production re-emission was run.
+- **A13 artefact re-emission** — not run; the recorded DSO must be rebuilt first
+  (`docs/STATUS-2026-12-08.md` §3.1).
+- **Docs-consistency gate green** — not achieved; it exits 1 with 6 new findings
+  (§2.1a).
 - **`src_fingerprint` recomputation** — quoted from the handoff, not recomputed.
 - **`--freshness` at `eaf057dbe` exactly** — measured at `S = 1550dedf5` and
   committed as `eaf057dbe`; the two are the same source state for this purpose.

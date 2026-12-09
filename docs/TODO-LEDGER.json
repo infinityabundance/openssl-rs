@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-08",
-  "integration_head": "46597aa33",
+  "integration_head": "52cba1ea5",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -993,7 +993,7 @@
       "area": "EVIDENCE",
       "item": "Classify frozen records by the identity they declare",
       "status": "OPEN",
-      "evidence": "forensics/tools/evidence_currency.py at f8653346f (Python only, no Rust build); 74 records declare a base/source commit: current-at-base 7, drifted-at-head 4 (expected drift), inconsistent-at-base 29 (the defect class), no-recorded-digests 32, unverifiable 2, unresolvable-base 0; --negative-control PASS; --check exit 1. Classifies only: no record repaired, no test changed. 2026-12-08: candidate-based freshness re-observed: 1255 records scanned, CURRENT=11, DRIFTED=14, OBSERVED_ON_OTHER_LINEAGE=25, NO_OBSERVATION=1176, INCONSISTENT=29, pre-work markers 16. CURRENT means candidate(S) == candidate(HEAD), not S == HEAD; identity-only DRIFTED at an evidence commit is expected. See forensics/A11-HARDEN-CANDIDATE-INVARIANT.md and forensics/memory-safety/campaign/safe-c33/RECEIPT-candidate-semantics-2026-12-08.md. Still OPEN.",
+      "evidence": "forensics/tools/evidence_currency.py at f8653346f (Python only, no Rust build); 74 records declare a base/source commit: current-at-base 7, drifted-at-head 4 (expected drift), inconsistent-at-base 29 (the defect class), no-recorded-digests 32, unverifiable 2, unresolvable-base 0; --negative-control PASS; --check exit 1. Classifies only: no record repaired, no test changed. 2026-12-08: candidate-based freshness re-observed: 1255 records scanned, CURRENT=11, DRIFTED=14, OBSERVED_ON_OTHER_LINEAGE=25, NO_OBSERVATION=1176, INCONSISTENT=29, pre-work markers 16. CURRENT means candidate(S) == candidate(HEAD), not S == HEAD; identity-only DRIFTED at an evidence commit is expected. See forensics/A11-HARDEN-CANDIDATE-INVARIANT.md and forensics/memory-safety/campaign/safe-c33/RECEIPT-candidate-semantics-2026-12-08.md. 2026-12-08 final pass at HEAD 52cba1ea5: 1255 scanned, CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28, NO_OBSERVATION=1176, INCONSISTENT=23; the +1 INCONSISTENT is etp-t9/DEPENDENCIES (re-pin digest mismatch at its retained observed_at). Still OPEN.",
       "next": "undecided: verify records at their declared base commit, or rebase onto one identity; the tool keeps both outcomes separately observable. Consolidated under EVIDENCE-REBASE-DECISION (2026-12-06)."
     },
     {
@@ -1289,8 +1289,8 @@
       "area": "CONSOLIDATION",
       "item": "First fully earned SAFE_COMPATIBLE closure via the OpenSSH dependency-closure campaign",
       "status": "PARTIAL",
-      "evidence": "Evidence inconsistencies reduced from 29 to 22 with no finding suppressed (forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md sections A/B/E): -2 nested-history false positives (a16/INVENTORY, a19/EVENTS now CURRENT) and -5 records moved to OBSERVED at recovered non-ancestor identities (b5 CONTROLS/WITNESSES, b6 DEMONSTRATION/FIXTURE-2, b7 ENUMERATION). The 22 = 19 producer-pinned-base (18 prior + b5/MONITOR) + 2 digest-uncommitted + 1 inputs-unverifiable (b6/ARCHIVE); groups a12x1, a14x3, a18x3, a22x3, a23x1, a24x3, b3x1, b5x1, b6x1, etp-t12x1, etp-t6x1, frc4x1, performance-frontierx2. Blockers per group: (a) 19 producer-pinned-base - the producer hashes the live tree/tool rather than base:path, so a faithful re-emission is refused (sections C/D); (b) 2 digest-uncommitted - a declared input digest has no committed object; (c) 1 inputs-unverifiable - b6/ARCHIVE's 9 members/... paths resolve at neither identity. Durability: the 5 OBSERVED records rest on 3 recovered historical objects whose only durability is git fetch --no-tags origin <full-SHA> - no local ref contains them and a ref/tag push was refused for token scope - so a fresh clone without those objects shows 27 INCONSISTENT. FRC-6 EXECUTED reachability remains absent (FRC-1/2/4 PARTIAL, FRC-6 ABSENT). Not SAFE_COMPATIBLE.",
-      "next": "Bind FRC-6 EXECUTED reachability, make the 3 recovered identities durable (or re-observe the 5 records at reachable commits), then re-author b6/a22/etp-t6 without fabricating a base. See CONS-02."
+      "evidence": "Evidence inconsistencies reduced from 29 to 22 with no finding suppressed (forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md sections A/B/E): -2 nested-history false positives (a16/INVENTORY, a19/EVENTS now CURRENT) and -5 records moved to OBSERVED at recovered non-ancestor identities (b5 CONTROLS/WITNESSES, b6 DEMONSTRATION/FIXTURE-2, b7 ENUMERATION). The 22 = 19 producer-pinned-base (18 prior + b5/MONITOR) + 2 digest-uncommitted + 1 inputs-unverifiable (b6/ARCHIVE); groups a12x1, a14x3, a18x3, a22x3, a23x1, a24x3, b3x1, b5x1, b6x1, etp-t12x1, etp-t6x1, frc4x1, performance-frontierx2. Blockers per group: (a) 19 producer-pinned-base - the producer hashes the live tree/tool rather than base:path, so a faithful re-emission is refused (sections C/D); (b) 2 digest-uncommitted - a declared input digest has no committed object; (c) 1 inputs-unverifiable - b6/ARCHIVE's 9 members/... paths resolve at neither identity. Durability: the 5 OBSERVED records rest on 3 recovered historical objects whose only durability is git fetch --no-tags origin <full-SHA> - no local ref contains them and a ref/tag push was refused for token scope - so a fresh clone without those objects shows 27 INCONSISTENT. FRC-6 EXECUTED reachability remains absent (FRC-1/2/4 PARTIAL, FRC-6 ABSENT). 2026-12-08 final gate pass at HEAD 52cba1ea5: --freshness --list reads CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28, NO_OBSERVATION=1176, INCONSISTENT=23 (the prior 22 plus etp-t9/DEPENDENCIES, which the re-pin 8e4daa883 made digest-mismatch-at-observed at recorded_at_commit=26c127262); docs_consistency.py exits 1 with 6 new instrument-control findings (the generated A13 edge plus four etp6/MANIFEST->tool overshoots). Not SAFE_COMPATIBLE.",
+      "next": "Bind FRC-6 EXECUTED reachability, make the 3 recovered identities durable (or re-observe the 5 records at reachable commits), then re-author b6/a22/etp-t6 without fabricating a base. The docs gate also needs the recorded DSO rebuilt for A13 and a manifest refreeze (which re-dirties A16/A11). See CONS-02."
     },
     {
       "id": "CONS-03",
@@ -1360,15 +1360,23 @@
   "memory_release_candidate": {
     "written": "2026-12-08",
     "candidate_doc": "docs/CANDIDATE-2026-12-08.md",
-    "source_head": "6bdcc96f3",
+    "source_head": "52cba1ea5",
     "build_relevant_commit": "6ec302378",
     "src_fingerprint": "68897a0ddbed557c967852ab04ef17464b3866447ddcfece42a74437b2f7336f",
     "status_doc": "docs/STATUS-2026-12-08.md",
-    "current": 14,
+    "current": 15,
     "drifted": 13,
-    "observed_on_other_lineage": 30,
+    "observed_on_other_lineage": 28,
     "no_observation": 1176,
-    "inconsistent": 22,
+    "inconsistent": 23,
+    "docs_gate": {
+      "exit": 1,
+      "failing_class": "instrument-controls-baseline",
+      "new_findings": 6,
+      "residual": "A13/ARTEFACT -> etp-t12/RUN (2 classes; generated; needs the recorded DSO rebuilt) plus etp6/MANIFEST -> {freeze_all.py, pin_manifest.json, tests/test_harden.py, tests/test_sigstore_bundle.py} (4 receipt-overshoots; need a manifest refreeze and an A16/A11 re-emission)",
+      "a13_step": "python3 evidence/a13/build_evidence.py --out evidence/a13 (via forensics/tools/freeze_all.py:459) after rebuilding the recorded DSO artifacts/phase2/install/lib/libcrypto.so.3 = fd25cc9e...",
+      "not_green": true
+    },
     "receipts": [
       "CHAIN-FINAL-B8-A19",
       "CHAIN-FINAL-A20-A21",
@@ -1379,7 +1387,8 @@
       "TRANSACTIONAL-EVIDENCE",
       "DIGEST-PREREQUISITE-CLOSURE",
       "INCREMENTAL-VERIFICATION",
-      "DIRTY-TREE-NUL-PARSING"
+      "DIRTY-TREE-NUL-PARSING",
+      "FINAL-GATES-2026-12-08"
     ],
     "not_run": [
       "Rust build/fmt/clippy/test",
@@ -1388,7 +1397,8 @@
       "performance",
       "split-pair build/link",
       "full unittest discovery",
-      "real production re-emission"
+      "real production re-emission",
+      "A13 artefact re-emission (needs the recorded DSO rebuilt)"
     ]
   }
 }
