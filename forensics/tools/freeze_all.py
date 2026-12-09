@@ -474,23 +474,25 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4", "A22",
                   "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
-        # Re-emitted deterministically at 6ec302378 (the bounded-fact producer)
-        # through the enforcing snapshot driver: runs [0, 0], byte-identical
-        # output.  Every member digest is read from that commit's blobs
-        # (1285/1285 population, 42/42 certificates) and agrees with the
-        # installed working tree; no emitted record carries an absolute
-        # repository path.  The producer takes the identity as
-        # --source-commit/--freeze-population and the record's
+        # Re-emitted deterministically at f77f1b08d (the bounded-fact producer)
+        # through the enforcing snapshot driver with a disk-backed /var/tmp
+        # snapshot base: runs [0, 0], byte-identical output.  Every member digest
+        # is read from that commit's blobs (1285/1285 population, 42/42
+        # certificates) and agrees with the installed working tree; no emitted
+        # record carries an absolute repository path.  The producer takes the
+        # identity as --source-commit/--freeze-population and the record's
         # sourceIdentity.baseCommit carries the full SHA.  A16 binds member
         # digests to the declared commit's blobs (never the working tree); the
         # earlier same-pass collapse is closed by
         # forensics/PHASE2-REEMISSION-F06188280.md and the location dependence by
         # forensics/PHASE2-REEMISSION-FFB7EC426.md.  This pass advances the pin
-        # from 950513ae2 with 0 added, 0 removed and 0 digest-changed members,
-        # so only the identity fields move (plus the appended superseded entry);
-        # see forensics/A16-REEMISSION-MEMORY-2026-12-08.md.
-        observed_at="6ec302378594cbe44c01c9986ca9df528a5a93b7",
-        declared_pin="6ec302378594cbe44c01c9986ca9df528a5a93b7",
+        # from 6ec302378 with 0 added and 0 removed members; the 13 members
+        # whose digests move are exactly the A-chain records re-emitted since
+        # that commit (A19, A20, A21, B8, abi-surface), so only the identity
+        # fields and those member digests change, plus the appended superseded
+        # entry; see forensics/CHAIN-FINAL-A16-2026-12-08.md.
+        observed_at="f77f1b08d23b43c41af7cbb37de2dd8fef8ba20b",
+        declared_pin="f77f1b08d23b43c41af7cbb37de2dd8fef8ba20b",
     ),
     _g(
         "A11",
