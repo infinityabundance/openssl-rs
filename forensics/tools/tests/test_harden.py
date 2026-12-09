@@ -34,7 +34,7 @@ PRODUCER = A11 / "build_evidence.py"
 TOOL = TOOLS / "harden.py"
 DOCUMENT = REPO_ROOT / "docs" / "PARSER-HARDENING.md"
 
-BASE_COMMIT = "579d1a91c9de8cbb5abbb35e865b475b7be1655a"
+BASE_COMMIT = "15d176173e85ac05b4fbf28a7814f24566e72931"
 
 
 def _load(path: Path) -> dict:

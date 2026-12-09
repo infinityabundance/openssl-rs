@@ -12,7 +12,7 @@
     ],
     "excludedReason": "the records this item emits are excluded so the scan cannot depend on its own bytes",
     "files": 1288,
-    "frozenAtCandidate": "579d1a91c9de8cbb5abbb35e865b475b7be1655a",
+    "frozenAtCandidate": "15d176173e85ac05b4fbf28a7814f24566e72931",
     "glob": "evidence/*.json",
     "globSemantics": "tracked files matched with fnmatch.fnmatchcase; '*' matches across '/'",
     "growthPolicy": "a later verification re-hashes every member and reports a glob match that is not a member as NEW_SINCE_RECORD, counted separately; growth never changes this count, and a removed or changed member is refused with PH_REFUSED_POPULATION_DRIFT",
@@ -150,17 +150,17 @@
       {
         "bytes": 152164,
         "path": "evidence/a16/CONTROLS.json",
-        "sha256": "9db98154b1b06301b7f3e3de7a419807a3dcee61be6141ab7b580361ac647a73"
+        "sha256": "1dd11fe4d97f01b4835890d432ec8390ea47b7069b79d840cc9e4cc44f8dfcfd"
       },
       {
-        "bytes": 290989,
+        "bytes": 291855,
         "path": "evidence/a16/INVENTORY.json",
-        "sha256": "746140c241c3020c291ad1f01e98e5532a43c29b1eb85e269a5b28175d4ee7cc"
+        "sha256": "a635f6f14d8b65b8856daf80722b28a337d6947aa41bef1ed32a0d045e9ef73e"
       },
       {
         "bytes": 7391,
         "path": "evidence/a16/PROFILE.json",
-        "sha256": "c7398b939b507cfcad86dde0306a282d3f4cd763b54a1d7a26cd71a3dbbd904d"
+        "sha256": "19692216cccba75218881739068378eb9f642ece5746dbdf77e8e553466b1865"
       },
       {
         "bytes": 7359,
@@ -6672,15 +6672,15 @@
       "code": "PH_OK",
       "path": "evidence/a16/CONTROLS.json",
       "result": "STRICT_OK",
-      "sha256": "9db98154b1b06301b7f3e3de7a419807a3dcee61be6141ab7b580361ac647a73",
+      "sha256": "1dd11fe4d97f01b4835890d432ec8390ea47b7069b79d840cc9e4cc44f8dfcfd",
       "type": "object"
     },
     {
-      "bytes": 290989,
+      "bytes": 291855,
       "code": "PH_OK",
       "path": "evidence/a16/INVENTORY.json",
       "result": "STRICT_OK",
-      "sha256": "746140c241c3020c291ad1f01e98e5532a43c29b1eb85e269a5b28175d4ee7cc",
+      "sha256": "a635f6f14d8b65b8856daf80722b28a337d6947aa41bef1ed32a0d045e9ef73e",
       "type": "object"
     },
     {
@@ -6688,7 +6688,7 @@
       "code": "PH_OK",
       "path": "evidence/a16/PROFILE.json",
       "result": "STRICT_OK",
-      "sha256": "c7398b939b507cfcad86dde0306a282d3f4cd763b54a1d7a26cd71a3dbbd904d",
+      "sha256": "19692216cccba75218881739068378eb9f642ece5746dbdf77e8e553466b1865",
       "type": "object"
     },
     {
@@ -16588,7 +16588,7 @@
   ],
   "schema": "openssl-rs/a11/scan/2",
   "sourceIdentity": {
-    "baseCommit": "579d1a91c9de8cbb5abbb35e865b475b7be1655a",
+    "baseCommit": "15d176173e85ac05b4fbf28a7814f24566e72931",
     "tool": {
       "bytes": 54477,
       "path": "forensics/tools/harden.py",
