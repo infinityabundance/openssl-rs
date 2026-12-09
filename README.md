@@ -54,8 +54,9 @@ them is a claim of completeness.
 > individual rows keep the identity their own evidence records: the test row is
 > the `4d93c937` run, while the safety census is pinned to `0.0.27` / `c09eef8b`
 > with a nine-file delta at `98aa601cd`. The block is **not** a measurement at the
-> current `staging` HEAD (`b3dd4fa93`; docs-only commits do not move the
-> build-relevant candidate) and does not describe the current `0.0.65`
+> current `staging` HEAD (`ba846746a`; the evidence tip this audit used was
+> `b3dd4fa93`, and docs-only commits do not move the build-relevant candidate)
+> and does not describe the current `0.0.65`
 > tree. **Measurements are identity-scoped; not a release certification.** The
 > `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
 > renderer-relative and resolve under
@@ -416,8 +417,12 @@ claims.
   restored for the 0.0.43 merge; that is recorded as debt, not as a success. At
   the 2026-12-08 status the prerequisite count is **844**, and the CI/merge
   blockers are the docs-consistency gate (2 new A13 findings), the Phase-24
-  downstream seal and Docker access; `main` cannot advance
-  ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §7). The 0.0.44 and
+  downstream seal and Docker access; `main` could not then advance
+  ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §7). **Superseded
+  2026-12-09:** PR #104 (`staging` → `main`) was merged at `53a0a81e5`; `main`
+  is at that merge commit, `staging` has since advanced to `ba846746a`, and
+  `release/0.0.55` was retained for unique unmerged evidence
+  ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2.2). The 0.0.44 and
   0.0.51 releases were **not** verification events.
 - The 13 `src/evp/legacy_sha.rs` update/final/ctrl callbacks still dereference
   `md_data` without a check (`atlas-refresh/openssh-v1j-sites.json`; BLOCKED).
