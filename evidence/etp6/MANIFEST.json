@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-08T23:33:27-05:00",
+  "generated_utc": "2026-12-09T00:02:14-05:00",
   "candidate": {
-    "commit": "25e3bfb95d6206de56d8cd0bcb08ff42e0ff637c",
+    "commit": "3adf95e6498870737f26604b71996f22d3b8005f",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "9ca994f8ba8f6e648b2c9bc4cc191a87cbdf8a43",
+    "tree": "56134a03c555ce83eb5b0b95441a01d8eae05b3c",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29127,
+    "tracked_file_count_at_commit": 29132,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 25e3bfb95d6206de56d8cd0bcb08ff42e0ff637c -- <paths> (never a copy of the working tree)",
+    "method": "git archive 3adf95e6498870737f26604b71996f22d3b8005f -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4431,8 +4431,8 @@
     {
       "path": "forensics/tools/freeze_all.py",
       "role": "tool",
-      "bytes": 125067,
-      "sha256": "5ab83661579327f0cec6920634da9014e4a641fa62e01fa64e2a91f85fb2ae2b"
+      "bytes": 129536,
+      "sha256": "4da33001d65a82fc9e7bdefc00a18ac538e5be1800c0489af111b0a6884253fd"
     },
     {
       "path": "forensics/tools/freshness.py",
@@ -5859,8 +5859,8 @@
     {
       "path": "forensics/tools/pin_resolvability.py",
       "role": "tool",
-      "bytes": 16231,
-      "sha256": "e507478da11e4e41d5251c7015718858b15a8e0c5e41b9718cb877466687e555"
+      "bytes": 20922,
+      "sha256": "9867ecd8abc3a3ea67ea4b0b85a3556635395cbc57d8abb9d84d7586ee79575b"
     },
     {
       "path": "forensics/tools/pipeline.sh",
@@ -6531,8 +6531,8 @@
     {
       "path": "forensics/tools/tests/test_freeze_observed_at.py",
       "role": "tool",
-      "bytes": 15048,
-      "sha256": "8704dcf82752b1683f462ad11fbb30c8f83a1d9e7df14df774099702f5d7694c"
+      "bytes": 15918,
+      "sha256": "e45d02a2d554641bc43a78f34896d44c76d0298fb9c629d701877b6f9e479dbb"
     },
     {
       "path": "forensics/tools/tests/test_freeze_order.py",
@@ -6735,8 +6735,8 @@
     {
       "path": "forensics/tools/tests/test_pin_resolvability.py",
       "role": "tool",
-      "bytes": 11600,
-      "sha256": "2082175967c3cdc8be8bb0b14480e34d1583222926d842dffbd71417200f9582"
+      "bytes": 18925,
+      "sha256": "7375017aa569c48162526988fa07e91c74c045b001516e1cc69af596efdc49ed"
     },
     {
       "path": "forensics/tools/tests/test_policy_engine.py",
