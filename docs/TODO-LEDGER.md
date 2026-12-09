@@ -4,9 +4,12 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-09. Integration head: `staging` @ `4cba1f2e4`. Summary (counted from the JSON, not by hand): **DONE 107 / OPEN 34 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (161 items)
+Last updated: 2026-12-09. Integration head: `staging` @ `4cba1f2e4`. Summary (counted from the JSON, not by hand): **DONE 106 / OPEN 34 / PARTIAL 5 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
+
+Remaining-work plan: `docs/REMAINING-TODOS-2026-12-08.md` (2026-12-09; every
+non-DONE/CLOSED row grouped by status, with the exact unblock step).
 
 ## Session note — 2026-12-08 (resume here)
 
@@ -308,7 +311,7 @@ and the Minerva-class leaks are implicit by nature.
 New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
 copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
 `statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
-status); counts are **DONE 107 / OPEN 34 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 /
+status); counts are **DONE 106 / OPEN 34 / PARTIAL 5 / CLOSED 4 / NOT_RUN 3 /
 BLOCKED 9** (161 items; `REL-01` moved OPEN→BLOCKED on the missing CT
 build/court venue). Evidence for each MEM status is in `TODO-LEDGER.json`
 and `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §1–§6 (with §6.1 maturity, §6.2
@@ -356,4 +359,4 @@ targets, §6.3 invariants, §6.4 identity drift).
 | EVMECH-04 | DONE | Digest-bound prerequisite closure | none |
 | EVMECH-05 | DONE | NUL-delimited dirty-tree detection with both rename endpoints | none |
 | EVMECH-06 | DONE | Explicit identity for commit-plus-overlay input state | none |
-| ENV-01 | DONE | Add the memguard installer to environment setup (requirement documented; installation not performed) | none |
+| ENV-01 | PARTIAL | Add the memguard installer to environment setup (documents + wrapper fail-closed verified; installation not performed) | none |
