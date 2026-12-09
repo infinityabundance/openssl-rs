@@ -474,7 +474,7 @@ GENERATORS: tuple[Generator, ...] = (
         requires=("A15", "A17", "A5", "A9", "B2", "A19", "A20", "A21", "B4", "A22",
                   "A26", "B8", "FRC", "A13", "UNSAFE", "TRACE"),
         note="freezes every evidence-JSON member except the A11 cut and its own",
-        # Re-emitted deterministically at 62fd2d5e4 (the bounded-fact producer)
+        # Re-emitted deterministically at 9e5b014ca (the bounded-fact producer)
         # through the enforcing snapshot driver with a disk-backed /var/tmp
         # snapshot base: runs [0, 0], byte-identical output.  Every member digest
         # is read from that commit's blobs (1285/1285 population, 42/42
@@ -486,13 +486,13 @@ GENERATORS: tuple[Generator, ...] = (
         # earlier same-pass collapse is closed by
         # forensics/PHASE2-REEMISSION-F06188280.md and the location dependence by
         # forensics/PHASE2-REEMISSION-FFB7EC426.md.  This pass advances the pin
-        # from f77f1b08d with 0 added and 0 removed members; the 3 members whose
+        # from 62fd2d5e4 with 0 added and 0 removed members; the 3 members whose
         # digests move are exactly the records re-pinned since that commit
         # (etp6/MANIFEST, etp-t9/DEPENDENCIES, etp-t12/RUN), so only the identity
         # fields and those member digests change, plus the appended superseded
-        # entry; see forensics/CHAIN-MANIFEST-A16-2026-12-08.md.
-        observed_at="62fd2d5e417b8aa900a8d464a758c95123cbfc9c",
-        declared_pin="62fd2d5e417b8aa900a8d464a758c95123cbfc9c",
+        # entry; see forensics/FINAL-A16-2026-12-08.md.
+        observed_at="9e5b014ca0ea7cfa282cfffa6ad63fdf680f4da4",
+        declared_pin="9e5b014ca0ea7cfa282cfffa6ad63fdf680f4da4",
     ),
     _g(
         "A11",
