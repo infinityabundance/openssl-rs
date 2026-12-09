@@ -36,8 +36,9 @@ LibreSSL, or `ring`.
 > ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)).
 > `PROMO-02` / `PROMO-08` are `DONE` for the publication step. Publication is a
 > packaging fact, **not** a verification, gate-green, CT or `SAFE_COMPATIBLE`
-> claim. The `0.0.54` named in the generated achievement block below is a
-> measurement at that identity, not a publication statement. Candidate identity,
+> claim. The generated achievement block below is now rendered at `0.0.65`; any
+> `0.0.54` row it retains is a measurement at that identity, not a publication
+> statement. Candidate identity,
 > scoped measurements and the `NOT_RUN` list:
 > [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) and
 > [`docs/CANDIDATE-2026-12-08.md`](docs/CANDIDATE-2026-12-08.md).
@@ -50,24 +51,26 @@ carried-forward rows keep the older identity their evidence records; none of
 them is a claim of completeness.
 
 > **Measurement identity (2026-12-09).** The generated block below is a rendered
-> measurement set. Its first line names candidate `4d93c937` / crate `0.0.54`, but
-> individual rows keep the identity their own evidence records: the test row is
-> the `4d93c937` run, while the safety census is pinned to `0.0.27` / `c09eef8b`
-> with a nine-file delta at `98aa601cd`. The block is **not** a measurement at the
-> current `staging` HEAD (`ba846746a`; the evidence tip this audit used was
-> `b3dd4fa93`, and docs-only commits do not move the build-relevant candidate)
-> and does not describe the current `0.0.65`
-> tree. **Measurements are identity-scoped; not a release certification.** The
-> `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
+> measurement set at candidate `235afc629` / crate `0.0.65`: its first line names
+> that candidate, the test row is the `235afc629` run, and the release and
+> build-artefact rows are bound to the same source. Individual carried-forward
+> rows may still keep an older identity their own evidence records, because a
+> reused row is not re-measured. The block now reflects the current `0.0.65`
+> tree and is produced by `forensics/tools/render_docs.py`, whose `--check`
+> resolves the crate version `0.0.65`, finds `atlas-refresh/publish-0.0.65.json`,
+> and exits 0. **Measurements are identity-scoped; not a release certification.**
+> The `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
 > renderer-relative and resolve under
 > `forensics/memory-safety/campaign/safe-c33/`. Scoped memory peaks are recorded
 > in [`docs/CANDIDATE-2026-12-08.md`](docs/CANDIDATE-2026-12-08.md) §2.3 and the
 > `NOT_RUN` list in §3; this page does not restate them. The recorded ledger and
-> release-candidate figures that supersede its test and L7 rows are stated
-> immediately after the block. The block is retained, not regenerated:
-> `forensics/tools/render_docs.py --check` resolves the crate version `0.0.65`
-> and exits 2 because `atlas-refresh/publish-0.0.65.json` does not exist, so it
-> cannot render or verify a current-version block at this tree.
+> release-candidate figures that corroborate its test and L7 rows are stated
+> immediately after the block.
+> *Superseded 2026-12-09: the block this paragraph previously described named
+> candidate `4d93c937` / crate `0.0.54`, did not describe the `0.0.65` tree, and
+> `render_docs --check` exited 2 because `atlas-refresh/publish-0.0.65.json` was
+> absent; those statements were true when written and are preserved here as the
+> record of what was believed.*
 
 <!-- BEGIN GENERATED: readme-achievements -->
 Source identity: candidate commit `235afc6296203b7508b90e1b49622754dd2abc67`; build source-tree digest `b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d`; crate version `0.0.65` (payload identity recorded in `atlas-refresh/publish-0.0.65.json`); `libcrypto.so.3` sha256 `147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4`; `libssl.so.3` sha256 `3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
@@ -91,38 +94,41 @@ Downstream evidence reuse: **283 of 307 recipe-backed families reuse committed r
 
 ### Current recorded figures versus the generated block (2026-12-09)
 
-The generated block above is retained as a measurement at candidate
-`4d93c937` / crate `0.0.54`. It is not the current record:
+The generated block above is now rendered at candidate `235afc629` / crate
+`0.0.65` and is the current record; the figures below state what it and the
+ledger now record:
 
-- **Library test floor.** The ledger's `current_test_floor` is **2,823 passed /
-  0 failed / 56 ignored** (`docs/TODO-LEDGER.json`), measured in the typed-
-  restoration work at `9f661089d` with the recorded batches B/C commit-pending
-  ([`forensics/rt-split/TYPED-RESTORATION.md`](forensics/rt-split/TYPED-RESTORATION.md)).
-  Later recorded full-library runs are **2,831 passed / 0 failed / 56 ignored**
-  at the 0.0.65 release-candidate gate (`d4adaa4e9` / `3ac87e83e`,
+- **Library test floor.** The ledger's `current_test_floor` is now **2,833
+  passed / 0 failed / 56 ignored** (`docs/TODO-LEDGER.json`), matching the
+  release-evidence GitHub Actions run `48419701472` at `235afc629`
+  (`atlas-refresh/test-baseline.json`), also recorded by the generated block.
+  Retrospective runs at earlier identities — **2,831** at the 0.0.65
+  release-candidate gate (`d4adaa4e9` / `3ac87e83e`,
   [`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md)) and
-  **2,833 passed / 0 failed / 56 ignored** in the CT-T8 receipt (`29c2b1fa3`)
-  and the split milestone (`c9eac5264`). The highest recorded is **2,833**; the
-  ledger still says **2,823**. None of these is a fresh run at `b3dd4fa93`; no
-  test suite was run for this audit. The generated **2,610** row is the older
-  `4d93c937` measurement.
+  **2,833** in the CT-T8 receipt (`29c2b1fa3`) and the split milestone
+  (`c9eac5264`) — are retained as the older records; the former
+  typed-restoration floor of **2,823** at `9f661089d` is superseded. The
+  pre-0.0.65 **2,610** row was the `4d93c937` measurement; the block now shows
+  2,833.
 - **Downstream L7.** The ledger's `DS-COUNT-200` records the frozen P1000
   **L7-functional 184 / 1,000** (authority **185**) at P1000 candidate
   `d72c60d9` ([`forensics/downstream/p1000-run.json`](forensics/downstream/p1000-run.json)).
   The generated block's **142 candidate / 143 authority** is the
   `runtime-functional-atlas.json` measurement at the identity named by its
-  `candidate_identity` DSO digests (`6188dbdc…` / `b98a8ef1…`, rendered above
-  as candidate `4d93c937`). These are different measurement identities, not a
-  regression or an improvement claim. The generated `184` in the Phase-24
+  `candidate_identity` DSO digests (`6188dbdc…` / `b98a8ef1…`), a different
+  measurement identity than the block's first-line candidate `235afc629`.
+  These are different measurement identities, not a regression or an
+  improvement claim. The generated `184` in the Phase-24
   blockers block below is the count at **L5 or above**, not the L7 figure.
 - **Safety and release.** Mechanism/boundary discharges, `SAFE_COMPATIBLE`
   0/33 with one risk-accepted family, and `BOUNDARY`/`SEAL` `NOT_RUN` are
-  unchanged in the ledger. The generated Release row names `0.0.54`, which was
-  published; the newest published version is now `0.0.65` (crates.io,
-  2026-12-09), while the `0.0.54` row remains a measurement at that identity
+  unchanged in the ledger. The generated Release row now names `0.0.65`, the
+  newest published version (crates.io, 2026-12-09), bound to the split pair in
+  `atlas-refresh/build-0.0.65.json` and the payload in
+  `atlas-refresh/publish-0.0.65.json`
   (see [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2).
 
-**Release position.** The newest published version is **`0.0.65`** (crates.io, 2026-12-09T19:51:05Z, sha256 `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, source commit `235afc629`, published `.crate` 10,332,878 B / 1,375 files), with tag `v0.0.65` and the GitHub release linked above. `PROMO-02` / `PROMO-08` are `DONE` for publication. The dry-run publish measured a cgroup peak of 3,354,984,448 B (~3.12 GiB) at an 8 GiB cap on the host because the court container was unavailable; the actual upload's peak was not separately captured. That host run is a recorded deviation from the court-only rule, and publication is not a verification result. The generated Release row above is a `0.0.54` measurement and is **not** the current publication statement; this tree contains no `atlas-refresh/publish-0.0.65.json` receipt. The install-tree identity lives in the build receipt that row names. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
+**Release position.** The newest published version is **`0.0.65`** (crates.io, 2026-12-09T19:51:05Z, sha256 `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, source commit `235afc629`, published `.crate` 10,332,878 B / 1,375 files), with tag `v0.0.65` and the GitHub release linked above. `PROMO-02` / `PROMO-08` are `DONE` for publication. The dry-run publish measured a cgroup peak of 3,354,984,448 B (~3.12 GiB) at an 8 GiB cap on the host because the court container was unavailable; the actual upload's peak was not separately captured. That host run is a recorded deviation from the court-only rule, and publication is not a verification result. The generated Release row above now names `0.0.65`; it is corroborated by `atlas-refresh/publish-0.0.65.json`, which records the published payload, and `atlas-refresh/build-0.0.65.json`, which records the install-tree split pair. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
 
 ### The families at `L7-functional`
 
@@ -589,14 +595,13 @@ milestone (`c9eac5264`, [SPLIT-MILESTONE.md](forensics/rt-split/SPLIT-MILESTONE.
 The 0.0.65 release-candidate gate records **2,831 passed / 0 failed / 56
 ignored** at `d4adaa4e9` / `3ac87e83e`
 ([`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md) §Gate).
-The ledger's `current_test_floor` remains **2,823** (`docs/TODO-LEDGER.json`),
-measured in the typed-restoration work at `9f661089d` with the recorded batches
-B/C commit-pending ([`forensics/rt-split/TYPED-RESTORATION.md`](forensics/rt-split/TYPED-RESTORATION.md));
-it was not updated after those runs. None of these figures was re-observed at
-`b3dd4fa93` for this audit. The generated **2,610** row is an older `4d93c937`
-measurement (`atlas-refresh/test-baseline.json`, whose own record says it is
-**not** a clean-commit measurement); the 2,231/52 record at `cc7762e5d` and the
-campaign's earlier 1,962/42 floor are superseded. The rule is no unexplained
+The ledger's `current_test_floor` is now **2,833** (`docs/TODO-LEDGER.json`),
+set by the release-evidence run `48419701472` at `235afc629`
+(`atlas-refresh/test-baseline.json`); the earlier typed-restoration floor of
+**2,823** at `9f661089d` is superseded. The generated block's test row now shows
+the same 2,833; its former **2,610** row was the older `4d93c937`
+measurement, and the 2,231/52 record at `cc7762e5d` and the campaign's earlier
+1,962/42 floor are superseded. The rule is no unexplained
 removals and no newly ignored tests, not a frozen literal. 0.0.51 is a
 packaging/documentation release, **not a verification event**. The `cargo test`
 line above is the library gate only: it is not the differential courts, which

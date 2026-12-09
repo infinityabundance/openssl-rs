@@ -5,8 +5,8 @@ closed item names its evidence; every open item names its blocker and next actio
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
 Last updated: 2026-12-09. Integration head: `staging` @ `53a0a81e5`. Summary (counted from the JSON, not by hand): **DONE 115 / OPEN 31 / PARTIAL 6 / CLOSED 5 / NOT_RUN 3 / BLOCKED 7** (167 items)
-**2823 passed / 0 failed / 56 ignored** is the `current_test_floor` — a floor,
-not the highest recorded run (2,833 is the highest recorded full-library run).
+**2833 passed / 0 failed / 56 ignored** is the `current_test_floor` — set by the
+release-evidence run at `235afc629`, the published source (`atlas-refresh/test-baseline.json`).
 The per-item counts below are the gate at each item's own commit.
 
 Remaining-work plan: `docs/REMAINING-TODOS-2026-12-08.md` (2026-12-09; every

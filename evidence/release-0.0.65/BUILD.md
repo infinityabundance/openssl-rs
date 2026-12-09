@@ -69,3 +69,25 @@ deferred the full value to the court logs.
 - The constant-time release gate, the downstream consumer courts and any
   release publication are **NOT_RUN** here. They are separate gates and this
   receipt does not stand in for any of them.
+
+---
+
+## Correction (2026-12-09): a build WAS measured at `235afc629`
+
+**Superseded 2026-12-09 — the `b36977a69` source identity and the `012ffd77…` /
+`4b0ce8f7…` pair stated above were true when written and are preserved as the
+record of what was believed.** They are not the current build receipt.
+
+The release-evidence GitHub Actions run `48419701472` built the canonical split
+pair at the published source commit `235afc629` and ran the full library suite
+there:
+
+- `libcrypto.so.3` `147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4` (17,358,200 B) — the published release asset
+- `libssl.so.3` `3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a` (6,999,760 B) — the published release asset
+- `cargo test --lib -- --test-threads=4` = 2,833 passed / 0 failed / 56 ignored / 2,889 total
+- source-tree digest `b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d` (960 files)
+
+`atlas-refresh/build-0.0.65.json` now binds to `235afc629` and records this split
+pair; `atlas-refresh/test-baseline.json` also binds to `235afc629` with the
+2,833-test result. The `012ffd77…` / `4b0ce8f7…` monolithic pair above remains a
+measurement at `b36977a69` and is not the published pair.

@@ -98,3 +98,25 @@ unexecuted check.
 Until both are done, no claim is made that 0.0.65 is released, and the
 `0.0.64` artifacts remain the newest published bytes.
 ````
+
+---
+
+## Correction (2026-12-09): the build and full library test now exist at `235afc629`
+
+**Superseded 2026-12-09 — the two "What this does not claim" bullets saying no
+`cargo test --lib` run is claimed at `235afc629` and that the build receipt
+measures an earlier tree (`b36977a69`) were true when written and are preserved
+above as the record of what was believed.**
+
+The release-evidence GitHub Actions run `48419701472` built the canonical split
+pair at the published source commit `235afc629` and ran the full library suite
+there:
+
+- `libcrypto.so.3` `147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4` (17,358,200 B) — the published release asset
+- `libssl.so.3` `3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a` (6,999,760 B) — the published release asset
+- `cargo test --lib -- --test-threads=4` = 2,833 passed / 0 failed / 56 ignored / 2,889 total
+
+`atlas-refresh/build-0.0.65.json` now binds to `235afc629` and records this split
+pair, and `atlas-refresh/test-baseline.json` binds to `235afc629` with the
+2,833-test result. This is still not a verification, gate, CT or
+`SAFE_COMPATIBLE` result; it corrects only the build and test identity.
