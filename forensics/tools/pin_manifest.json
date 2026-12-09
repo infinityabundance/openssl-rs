@@ -244,8 +244,8 @@
     },
     {
       "generator": "A11",
-      "declared": "64c4e56bd50c93ceb31c8182d6e2339e54f03ba8",
-      "full": "64c4e56bd50c93ceb31c8182d6e2339e54f03ba8",
+      "declared": "b74d29cb929d6e5bc5d7eec68d4b2c8a6133f09e",
+      "full": "b74d29cb929d6e5bc5d7eec68d4b2c8a6133f09e",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "freezeTime": true,
@@ -280,6 +280,10 @@
         {
           "declared": "24545019b5c58e5a0c5b177d16827a425e686fec",
           "full": "24545019b5c58e5a0c5b177d16827a425e686fec"
+        },
+        {
+          "declared": "64c4e56bd50c93ceb31c8182d6e2339e54f03ba8",
+          "full": "64c4e56bd50c93ceb31c8182d6e2339e54f03ba8"
         }
       ]
     }
