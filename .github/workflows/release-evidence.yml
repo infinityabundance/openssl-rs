@@ -122,6 +122,12 @@ jobs:
         run: bash docker/openssl-rs-court.sh build
 
       - name: Start the court container (memory-capped)
+        env:
+          # The test crate's rustc exceeds the 4 GiB per-process RLIMIT_DATA
+          # default; the runner has 16 GiB, so give the container 12 GiB and let
+          # the test step set OPENSSL_RS_COURT_DATA explicitly.
+          OPENSSL_RS_COURT_MEM: "12g"
+          OPENSSL_RS_COURT_MEMSWAP: "12g"
         run: bash docker/openssl-rs-court.sh up
 
       - name: Court preconditions
@@ -169,10 +175,14 @@ jobs:
       - name: Run the full library suite
         id: tests
         continue-on-error: true
+        env:
+          # 10 GiB budget for the test-crate rustc; the launcher applies this as
+          # RLIMIT_DATA to every exec'd process (KiB, per the court contract).
+          OPENSSL_RS_COURT_DATA: "10485760"
         run: |
           set -o pipefail
           bash docker/openssl-rs-court.sh exec \
-            env CARGO_BUILD_JOBS=4 \
+            env CARGO_BUILD_JOBS=2 \
             cargo test --lib -- --test-threads=4 2>&1 | tee "$RUNNER_TEMP/test.log"
 
       - name: Emit the release evidence
