@@ -7,6 +7,14 @@ from `docs/TODO-LEDGER.json` / `docs/TODO-LEDGER.md`, `docs/TASKS-2026-12-08-MEM
 those rows. Where a cited text is stale, the contradiction is recorded in §C and
 the row keeps the ledger's status.
 
+> **Superseded (2026-12-09, post-merge).** This is a read-only snapshot at
+> `b3dd4fa93`, taken before the `0.0.65` publication and the PR #104 merge. The
+> counts and rows below are therefore historical. `0.0.65` is now published
+> (crates.io, `2026-12-09T19:51:05Z`, sha256 `a5f71935…`) and PR #104 is merged
+> at `53a0a81e5`; `PROMO-02`/`PROMO-03`/`PROMO-06`/`PROMO-07`/`PROMO-08`/`REL-09`
+> are now DONE. `docs/TODO-LEDGER.json`/`.md` are authoritative; see
+> `forensics/POST-MERGE-2026-12-09.md`.
+
 - **Repository:** branch `staging`, HEAD `b3dd4fa93` (`docs: refresh the README
   against recorded identities`; docs/evidence-only).
 - **Frozen candidate:** `6ec302378`; `src_fingerprint`

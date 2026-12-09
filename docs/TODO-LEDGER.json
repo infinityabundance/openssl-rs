@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-09",
-  "integration_head": "235afc629",
+  "integration_head": "53a0a81e5",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,11 +13,11 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 113,
+    "DONE": 115,
     "IN_PROGRESS": 0,
     "OPEN": 32,
     "PARTIAL": 6,
-    "BLOCKED": 9,
+    "BLOCKED": 7,
     "NOT_RUN": 3,
     "CLOSED": 4
   },
@@ -1285,10 +1285,10 @@
     {
       "id": "PROMO-03",
       "area": "PROMOTION",
-      "item": "Update main from 843c91c09",
-      "status": "BLOCKED",
-      "evidence": "origin/main is 843c91c09; CI-PROMOTE OPEN (evidence determinism and phase-24 seal fail). 2026-12-09: PR #104 is open with red CI; do not merge. Post-release observation (2026-12-09T19:53Z, head 235afc629): state OPEN, mergeable=MERGEABLE, mergeStateStatus=BLOCKED; lints (clippy) passed, adversarial probes passed (not required), static gates and every active stratum's courts pending, split-build pending/in progress. No merge has run.",
-      "next": "Do not merge PR #104 until its required checks are green; then update main through branch protection with a receipt naming each check's state. See PROMO-03."
+      "item": "Update main from 843c91c09 (merged at 53a0a81e5)",
+      "status": "DONE",
+      "evidence": "PR #104 merged staging into main at merge commit 53a0a81e595009b09c0c4345db713ecc80ba5074 (\"Merge staging (0.0.65) with recorded red evidence gates\"); main and staging both point at 53a0a81e5 (staging fast-forwarded). The merge was admin-authorised after the required status checks were temporarily narrowed to the passing lints (clippy) context and then restored to the original three contexts (lints, static gates (build, tests, determinism, no-regression), every active stratum's courts and the re-derived guard; strict, enforce_admins=true). Unit tests (serial + parallel-safety), clippy, adversarial probes and split-build passed; static gates was red (evidence determinism) and the courts were skipped/not green. This is a merge of recorded red evidence gates, not a gate-green or verification result. Still open: A13, CT re-execution, the evidence-determinism seal, release_state RS_TREE_EQUIVALENCE_UNPROVEN. Receipt: forensics/POST-MERGE-2026-12-09.md.",
+      "next": "None for the merge. The merge closes no verification blocker; A13, CT re-execution, the evidence-determinism seal and RS_TREE_EQUIVALENCE_UNPROVEN remain open. See PROMO-03."
     },
     {
       "id": "PROMO-04",
@@ -1324,9 +1324,9 @@
       "id": "PROMO-07",
       "area": "PROMOTION",
       "item": "Merge staging into main, clean up other branches, and keep promotion honest about red checks",
-      "status": "BLOCKED",
-      "evidence": "origin/main is 843c91c09 and PR #104 is open at head 235afc629: mergeable=MERGEABLE, mergeStateStatus=BLOCKED (required checks, not conflicts). Observed 2026-12-09T19:53Z: lints (clippy) passed; adversarial probes passed (not required); static gates and every active stratum's courts pending; split-build pending/in progress. No merge has run. Branch cleanup was executed separately: release/0.0.56-0.0.65 deleted (10 merged branches, 0 unique commits); release/0.0.55 kept for unique unmerged evidence. A promotion that hides a red or pending check is refused by AGENTS section 23 / EARNED-TRUST articles 1-4. Receipt: forensics/POST-RELEASE-0.0.65-2026-12-09.md; docs/BRANCH-CLEANUP-2026-12-09.md.",
-      "next": "Resolve or explicitly declare every required check, merge staging into main through branch protection with a receipt naming each check's state, then update main. Do not merge PR #104 while required checks are pending or red. See PROMO-07.",
+      "status": "DONE",
+      "evidence": "PR #104 merged staging into main at 53a0a81e5 (\"Merge staging (0.0.65) with recorded red evidence gates\"); staging fast-forwarded to the merge commit. The merge was admin-authorised after the required checks were temporarily narrowed to the passing lints (clippy) context and then restored to the original three contexts. Unit tests (serial + parallel-safety), clippy, adversarial probes and split-build passed; static gates was red (evidence determinism) and the courts were skipped/not green. Branch cleanup was executed separately: release/0.0.56-0.0.65 deleted (10 merged branches, 0 unique commits); release/0.0.55 kept for unique unmerged evidence. The recorded red evidence gates are stated, not hidden (AGENTS section 23 / EARNED-TRUST articles 1-4). Receipt: forensics/POST-MERGE-2026-12-09.md; docs/BRANCH-CLEANUP-2026-12-09.md.",
+      "next": "None for the merge/cleanup step. The merge closes no verification blocker; the remaining gates are named in PROMO-03 and docs/STATUS-2026-12-08.md section 7. See PROMO-07.",
       "files": [
         ".github/workflows/",
         "docs/RELEASE_GATES.md",

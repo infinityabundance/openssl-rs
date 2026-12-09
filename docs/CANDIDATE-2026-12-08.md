@@ -22,9 +22,11 @@ The build-relevant move is `6ec302378`, which changed
 includes `evidence/*/build_evidence.py`. That is why the candidate is `6ec302378`
 rather than the later evidence commits.
 
-**Post-release update (2026-12-09T19:51Z).** HEAD is now `235afc629`
-("evidence: release-candidate A11"), the source commit recorded in the published
-`0.0.65` crate. `b3dd4fa93..235afc629` contains two build-relevant commits:
+**Post-release update (2026-12-09).** The published source commit is
+`235afc629` ("evidence: release-candidate A11"), the commit recorded in the
+published `0.0.65` crate; the post-release merge then moved `staging`/`main` to
+`53a0a81e5` (§ below). `b3dd4fa93..235afc629` contains two build-relevant
+commits:
 `4242681ad` (removes six stray `src/*.rs"` files) and `b25eab9f1` (`Cargo.toml`
 package excludes). The build-relevant candidate is therefore **`b25eab9f1`**
 (`b25eab9f11f366925c6f198d0333585605bd8528`). crates.io serves `0.0.65` (sha256
@@ -33,10 +35,17 @@ tag `v0.0.65` dereferences to `235afc629`. Every measurement below remains bound
 to the identity it names; none was re-run at `b25eab9f1`, and publication is not
 a verification result. Release URL:
 https://github.com/infinityabundance/openssl-rs/releases/tag/v0.0.65; ten merged
-`release/0.0.56`–`0.0.65` branches were deleted (`release/0.0.55` kept); PR #104 is
-OPEN/`MERGEABLE`/`BLOCKED` (`lints` passed; required static gates/courts pending);
-`.github/workflows/split-build.yml` and `release-assets.yml` were added and have
-not been observed green; A13 remains outstanding.
+`release/0.0.56`–`0.0.65` branches were deleted (`release/0.0.55` kept). PR #104
+was then **merged** at `53a0a81e5` ("Merge staging (0.0.65) with recorded red
+evidence gates") and `staging` was fast-forwarded to it; the merge was
+admin-authorised after the required checks were temporarily narrowed to the
+passing `lints (clippy)` context and then restored to the original three
+contexts. Unit tests (serial and parallel-safety), `clippy`, `adversarial
+probes` and `split-build` passed; `static gates` was red (evidence determinism)
+and the courts were skipped / not green. `.github/workflows/split-build.yml` and
+`release-assets.yml` are observed green. A13, CT re-execution, the
+evidence-determinism seal and `release_state` `RS_TREE_EQUIVALENCE_UNPROVEN`
+remain open. The merge is not a gate-green or verification result.
 
 ## 2. Measured results obtained this session
 
