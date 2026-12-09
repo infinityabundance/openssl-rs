@@ -38,13 +38,18 @@ BUILDER_PATH = EVIDENCE / "build_evidence.py"
 INVENTORY = EVIDENCE / "INVENTORY.json"
 TOOL = TOOLS / "sigstore_bundle.py"
 DOCUMENT = REPO / "docs/SIGSTORE-BUNDLES.md"
-# The records are frozen at the commit that carries the identity-exclusion
-# contract.  These two constants name that candidate as its full and
-# nine-character hashes: every record declares ``baseCommit ==
-# frozenAtCandidate == that commit`` and every member digest is read from its
-# tree.
-FULL_COMMIT = "62fd2d5e417b8aa900a8d464a758c95123cbfc9c"
-SHORT_COMMIT = "62fd2d5e4"
+# The identity the committed records declare.  It is evidence data, not a test
+# constant: a re-emission moves it, and a test that hardcoded it would have to be
+# edited by that re-emission -- the tool/evidence cycle this decouples.  It is
+# read from ``INVENTORY.json``'s ``sourceIdentity.baseCommit`` at import; the
+# checks below still require the producer's executed tools and every record
+# (and the frozen population) to agree with it, so a forged identity is refused
+# rather than followed.  The refusal itself is controlled in
+# ``test_a16_identity.IdentityHardening``.
+FULL_COMMIT = json.loads(INVENTORY.read_text(encoding="utf-8"))["sourceIdentity"][
+    "baseCommit"
+]
+SHORT_COMMIT = FULL_COMMIT[:9]
 POPULATION_SELF = "evidence/a16/INVENTORY.json"
 
 
@@ -636,6 +641,17 @@ class DeterminismAndRecords(unittest.TestCase):
                 name,
             )
 
+    def test_the_derived_identity_is_the_records_and_the_producers(self) -> None:
+        # The pin is read from the record rather than hardcoded, so it must be
+        # corroborated by the producer: its own reader returns the same field,
+        # and the tool that executes is the tool that commit carries.  A record
+        # whose identity the producer does not confirm is refused (negative
+        # control: test_a16_identity.IdentityHardening).
+        self.assertRegex(FULL_COMMIT, r"^[0-9a-f]{40}$")
+        builder = load_builder()
+        self.assertEqual(builder._declared_identity(INVENTORY), FULL_COMMIT)
+        builder._require_executed_tools(FULL_COMMIT)
+
     def test_the_source_identity_reads_the_candidate_tool(self) -> None:
         builder = load_builder()
         identity = builder.source_identity(FULL_COMMIT)
@@ -719,6 +735,12 @@ class FrozenPopulation(unittest.TestCase):
     def test_the_population_is_bound_to_a_declared_candidate(self) -> None:
         self.assertEqual(self.population["binding"], h.POPULATION_FROZEN)
         self.assertEqual(self.population["frozenAtCandidate"], FULL_COMMIT)
+        # The two fields are distinct in the record; the derived pin is the
+        # source identity, so the population must be frozen at the same commit.
+        self.assertEqual(
+            self.record["sourceIdentity"]["baseCommit"],
+            self.population["frozenAtCandidate"],
+        )
         self.assertEqual(self.population["files"], len(self.members))
         self.assertEqual(self.record["populationFiles"], len(self.members))
         self.assertEqual(

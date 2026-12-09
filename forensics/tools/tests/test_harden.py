@@ -34,7 +34,15 @@ PRODUCER = A11 / "build_evidence.py"
 TOOL = TOOLS / "harden.py"
 DOCUMENT = REPO_ROOT / "docs" / "PARSER-HARDENING.md"
 
-BASE_COMMIT = "9dae64d4adaee9786fd453e1031092a6e107e62a"
+# The identity the committed A11 records declare.  It is evidence data, not a
+# test constant: a re-emission moves it, and a test that hardcoded it would have
+# to be edited by that re-emission -- the tool/evidence cycle this decouples.  It
+# is read from ``SCAN.json``'s ``sourceIdentity.baseCommit``; the producer's
+# reader, the candidate invariant below and the per-record agreement check still
+# corroborate it, and ``test_a11_identity`` controls the refusals.
+BASE_COMMIT = json.loads(SCAN.read_text(encoding="utf-8"))["sourceIdentity"][
+    "baseCommit"
+]
 
 
 def _load(path: Path) -> dict:
@@ -705,6 +713,13 @@ class Evidence(unittest.TestCase):
                     committed = (A11 / name).read_bytes()
                     self.assertEqual((Path(first) / name).read_bytes(), committed)
                     self.assertEqual((Path(second) / name).read_bytes(), committed)
+
+    def test_the_producer_reads_the_identity_the_record_declares(self) -> None:
+        # The pin is read from the record rather than hardcoded, so the producer
+        # must read the same field; a differing checkout or tool is refused
+        # (negative controls: test_a11_identity.IdentityHardening).
+        self.assertRegex(BASE_COMMIT, r"^[0-9a-f]{40}$")
+        self.assertEqual(_load_builder()._declared_identity(SCAN), BASE_COMMIT)
 
     def test_the_source_identity_is_supplied_not_read_live(self) -> None:
         for document in (_load(SCAN), _load(DIFFERENTIAL), _load(CONTROLS)):
