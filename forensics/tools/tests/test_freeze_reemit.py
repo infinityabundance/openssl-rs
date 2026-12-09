@@ -22,7 +22,13 @@ Controls covered:
 * a generator and anything it transitively requires are refused together when
   the downstream generator is ``clean``, while an ``overlay`` generator may
   share a pass with its dependency (``A20,A21`` is allowed) and independent
-  generators and a single generator remain allowed.
+  generators and a single generator remain allowed;
+* the two determinism runs read two independently created snapshots (a sentinel
+  injected into the first tree is not visible to the second);
+* a producer cannot write into its snapshot, and inherited git/Python overrides
+  are absent from the stable minimal environment it receives;
+* the overlay identity is content-addressed (commit plus sorted path/digest
+  entries), is stable when the bytes are, and is reported for each generator.
 
 Run by name:
 
@@ -32,6 +38,7 @@ Run by name:
 from __future__ import annotations
 
 import contextlib
+import errno
 import io
 import json
 import os
@@ -52,7 +59,7 @@ STABLE = '{"stable": 1}\n'
 #: commits: a snapshot at the first must produce the first version even though
 #: the working tree carries the second.
 VERSION_PRODUCER = """\
-import argparse, json, os, pathlib, subprocess
+import argparse, json, pathlib, subprocess
 parser = argparse.ArgumentParser()
 parser.add_argument("--out")
 parser.add_argument("--source-commit")
@@ -68,8 +75,6 @@ payload = {
     "version": __VERSION__,
     "sourceCommit": arguments.source_commit,
     "head": head,
-    "cwd": os.getcwd(),
-    "producer": str(here),
 }
 (out / "OUT.json").write_text(
     json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
@@ -126,6 +131,80 @@ out.mkdir(parents=True, exist_ok=True)
 source = pathlib.Path("evidence/o/O.json").read_text(encoding="utf-8")
 (out / "N.json").write_text(source, encoding="utf-8")
 """
+
+#: A producer that reports whether a sentinel exists in its working tree.  A
+#: fresh snapshot does not carry one; only a reused tree would still see the
+#: sentinel a test injected into the first run's snapshot.
+SEEDED_PRODUCER = """\
+import argparse, json, pathlib
+parser = argparse.ArgumentParser()
+parser.add_argument("--out")
+parser.add_argument("--source-commit")
+arguments = parser.parse_args()
+out = pathlib.Path(arguments.out)
+out.mkdir(parents=True, exist_ok=True)
+seeded = (pathlib.Path.cwd() / "SENTINEL").exists()
+(out / "SEEDED.json").write_text(
+    json.dumps({"seeded": seeded}, sort_keys=True) + "\\n", encoding="utf-8"
+)
+"""
+
+#: A producer that tries to mutate its own snapshot.  The driver must have made
+#: the tree read-only; a successful write means the isolation claim is false.
+WRITE_PRODUCER = """\
+import argparse, json, pathlib
+parser = argparse.ArgumentParser()
+parser.add_argument("--out")
+parser.add_argument("--source-commit")
+arguments = parser.parse_args()
+out = pathlib.Path(arguments.out)
+out.mkdir(parents=True, exist_ok=True)
+try:
+    (pathlib.Path.cwd() / "MUTATION").write_text("mutated", encoding="utf-8")
+except OSError as error:
+    payload = {"denied": True, "errno": error.errno}
+else:
+    payload = {"denied": False, "errno": None}
+(out / "WRITE.json").write_text(
+    json.dumps(payload, sort_keys=True) + "\\n", encoding="utf-8"
+)
+"""
+
+#: A producer that asserts the environment has been sanitised: it reports the
+#: inherited overrides that survived, plus the stable values the driver sets.
+ENV_PRODUCER = """\
+import argparse, json, os, pathlib
+parser = argparse.ArgumentParser()
+parser.add_argument("--out")
+parser.add_argument("--source-commit")
+arguments = parser.parse_args()
+out = pathlib.Path(arguments.out)
+out.mkdir(parents=True, exist_ok=True)
+hostile = sorted(
+    name for name in (
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+        "GIT_COMMON_DIR", "GIT_NAMESPACE", "PYTHONPATH", "PYTHONHOME",
+        "PYTHONSTARTUP", "PYTHONUSERBASE", "VIRTUAL_ENV", "CONDA_PREFIX",
+    )
+    if name in os.environ
+)
+home = os.environ.get("HOME")
+payload = {
+    "hostile": hostile,
+    "path": os.environ.get("PATH"),
+    "homeSanitized": home not in (None, "", "/hostile-home"),
+    "tmpUnderHome": bool(home) and (os.environ.get("TMPDIR") or "").startswith(
+        home + "/"
+    ),
+    "gitConfigNoSystem": os.environ.get("GIT_CONFIG_NOSYSTEM") == "1",
+    "pythonHashSeed": os.environ.get("PYTHONHASHSEED") == "0",
+    "pythonNoUserSite": os.environ.get("PYTHONNOUSERSITE") == "1",
+}
+(out / "ENV.json").write_text(
+    json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+)
+"""
+
 
 #: Three files in one target directory: ``A`` and ``C`` are new, ``B`` exists
 #: and changes.  Sorted promotion order is A, B, C, so failing the third
@@ -235,6 +314,14 @@ def _make_repo(root: Path) -> tuple[Path, str, str, str]:
     # Transaction fixture: A and C are new targets, B exists and changes.
     _write(repo / "evidence/x/build_evidence.py", X_PRODUCER)
     _write(repo / "evidence/x/B.json", '{"b": 1}\n')
+    # Isolation fixtures: S reports a sentinel in its tree, W tries to mutate it,
+    # E reports the environment it was given.
+    _write(repo / "evidence/s/build_evidence.py", SEEDED_PRODUCER)
+    _write(repo / "evidence/s/SEEDED.json", '{"seeded": false}\n')
+    _write(repo / "evidence/w/build_evidence.py", WRITE_PRODUCER)
+    _write(repo / "evidence/w/WRITE.json", '{"denied": false, "errno": null}\n')
+    _write(repo / "evidence/e/build_evidence.py", ENV_PRODUCER)
+    _write(repo / "evidence/e/ENV.json", '{}\n')
     c1 = _commit(repo, "first")
 
     _write(repo / "evidence/g/build_evidence.py",
@@ -288,11 +375,13 @@ class Reemit(unittest.TestCase):
         self.assertEqual(payload["version"], "snapshot-v1")
         self.assertEqual(payload["head"], self.c1)
         self.assertEqual(payload["sourceCommit"], self.c1)
-        self.assertTrue(payload["cwd"].startswith(str(self.snaps)))
-        self.assertFalse(payload["cwd"].startswith(str(self.repo)))
-        self.assertNotEqual(
-            payload["producer"], str(self.repo / "evidence/g/build_evidence.py")
+        # The executed producer and cwd are the snapshot's, not the worktree's.
+        self.assertIn(str(self.snaps), stdout)
+        self.assertNotIn(
+            str(self.repo / "evidence/g/build_evidence.py"), stdout
         )
+        self.assertIn("run1", stdout)
+        self.assertIn("run2", stdout)
         self._assert_no_snapshot()
 
     def test_dirty_tracked_tree_is_refused_by_path(self) -> None:
@@ -377,6 +466,138 @@ class Reemit(unittest.TestCase):
         self.assertEqual(
             (self.repo / "evidence/f/NEW.json").read_text(), '{"new": 1}\n'
         )
+        self._assert_no_snapshot()
+
+    def test_each_determinism_run_uses_a_fresh_snapshot(self) -> None:
+        # Inject a sentinel into the *first* snapshot only.  An implementation
+        # that reused one tree would let the second run see it too, produce the
+        # same bytes twice and install them.  Fresh trees make run 1 report
+        # ``seeded`` and run 2 ``not seeded``: the difference is observed and
+        # nothing is installed.
+        real_apply = fa._apply_overlays
+        calls = {"count": 0}
+
+        def seed_first(snapshot, overlays):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                (Path(snapshot) / "SENTINEL").write_text(
+                    "seeded\n", encoding="utf-8"
+                )
+            real_apply(snapshot, overlays)
+
+        created = []
+        real_create = fa.snapshot_create
+
+        def counting_create(*arguments, **keywords):
+            path = real_create(*arguments, **keywords)
+            created.append(path)
+            return path
+
+        before = (self.repo / "evidence/s/SEEDED.json").read_bytes()
+        with mock.patch.object(fa, "_apply_overlays", side_effect=seed_first), \
+                mock.patch.object(fa, "snapshot_create", side_effect=counting_create):
+            code, stdout, stderr = self._invoke(
+                (_generator("S", "evidence/s"),),
+                "--identity", self.c2, "--only", "S",
+            )
+        self.assertEqual(calls["count"], 2)
+        self.assertEqual(len(created), 2)
+        self.assertEqual(code, 1, stderr + stdout)
+        self.assertIn("NONDETERMINISTIC", stdout)
+        self.assertEqual((self.repo / "evidence/s/SEEDED.json").read_bytes(), before)
+        self._assert_no_snapshot()
+
+    def test_producer_cannot_write_into_the_snapshot(self) -> None:
+        code, stdout, stderr = self._invoke(
+            (_generator("W", "evidence/w"),),
+            "--identity", self.c2, "--only", "W",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        payload = json.loads((self.repo / "evidence/w/WRITE.json").read_text())
+        self.assertTrue(payload["denied"], payload)
+        self.assertIn(payload["errno"], (errno.EACCES, errno.EROFS))
+        self.assertFalse((self.repo / "evidence/w/MUTATION").exists())
+        self._assert_no_snapshot()
+
+    def test_producer_environment_is_sanitized(self) -> None:
+        hostile = {
+            "PYTHONPATH": "/hostile/py",
+            "PYTHONHOME": "/hostile/pyhome",
+            "PYTHONSTARTUP": "/hostile/startup.py",
+            "PYTHONUSERBASE": "/hostile/userbase",
+            "VIRTUAL_ENV": "/hostile/venv",
+            "CONDA_PREFIX": "/hostile/conda",
+            "HOME": "/hostile-home",
+        }
+        with mock.patch.dict(os.environ, hostile, clear=False):
+            code, stdout, stderr = self._invoke(
+                (_generator("E", "evidence/e"),),
+                "--identity", self.c2, "--only", "E",
+            )
+        self.assertEqual(code, 0, stderr + stdout)
+        payload = json.loads((self.repo / "evidence/e/ENV.json").read_text())
+        self.assertEqual(payload["hostile"], [], payload)
+        self.assertEqual(payload["path"], fa.PRODUCER_PATH)
+        self.assertTrue(payload["homeSanitized"], payload)
+        self.assertTrue(payload["tmpUnderHome"], payload)
+        self.assertTrue(payload["gitConfigNoSystem"], payload)
+        self.assertTrue(payload["pythonHashSeed"], payload)
+        self.assertTrue(payload["pythonNoUserSite"], payload)
+        self._assert_no_snapshot()
+
+    def test_producer_environment_drops_every_git_override(self) -> None:
+        # A live git override in the parent would also break the driver's own
+        # pre-flight, so this exercises the constructor directly: the same
+        # hostile values cannot appear in the environment a producer receives.
+        with mock.patch.dict(
+            os.environ,
+            {"GIT_DIR": "/hostile/.git", "GIT_WORK_TREE": "/hostile"},
+            clear=False,
+        ):
+            environment = fa._producer_environment(self.root / "home")
+        for name in fa.INHERITED_OVERRIDES:
+            self.assertNotIn(name, environment)
+        self.assertEqual(environment["GIT_CONFIG_NOSYSTEM"], "1")
+        self.assertEqual(environment["GIT_CONFIG_GLOBAL"], os.devnull)
+        self.assertEqual(environment["PATH"], fa.PRODUCER_PATH)
+
+    def test_overlay_identity_is_content_addressed(self) -> None:
+        empty = fa._overlay_identity(self.c2, {})
+        one = fa._overlay_identity(self.c2, {"evidence/o/O.json": b'{"o": 1}\n'})
+        two = fa._overlay_identity(self.c2, {"evidence/o/O.json": b'{"o": 2}\n'})
+        other_path = fa._overlay_identity(
+            self.c2, {"evidence/o/P.json": b'{"o": 1}\n'}
+        )
+        other_commit = fa._overlay_identity(
+            self.c1, {"evidence/o/O.json": b'{"o": 1}\n'}
+        )
+        self.assertEqual(one, fa._overlay_identity(
+            self.c2, {"evidence/o/O.json": b'{"o": 1}\n'}
+        ))
+        self.assertEqual(len({empty, one, two, other_path, other_commit}), 5)
+
+    def test_overlay_identity_is_reported_for_the_effective_input(self) -> None:
+        code, stdout, stderr = self._invoke(
+            (_generator("O", "evidence/o"),
+             _generator("N", "evidence/n", requires=("O",),
+                       read_mode="overlay")),
+            "--identity", self.c2, "--only", "O,N",
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        input_identity = fa._overlay_identity(
+            self.c2, {"evidence/o/O.json": b'{"o": 2}\n'}
+        )
+        state_identity = fa._overlay_identity(
+            self.c2,
+            {
+                "evidence/o/O.json": b'{"o": 2}\n',
+                "evidence/n/N.json": b'{"o": 2}\n',
+            },
+        )
+        self.assertIn(f"overlay identity {state_identity}", stdout)
+        self.assertIn("entries=2", stdout)
+        # N's runs read O.json's overlaid bytes, so its row names that input.
+        self.assertIn(input_identity[:12], stdout)
         self._assert_no_snapshot()
 
     def test_out_of_order_and_same_pass_dependency_selections_are_refused(self) -> None:
@@ -570,6 +791,23 @@ class Reemit(unittest.TestCase):
         self.assertEqual(len(journals), 1)
         manifest = json.loads((journals[0] / "manifest.json").read_text())
         self.assertEqual(manifest["state"], "ROLLED_BACK")
+        # The manifest identifies the effective input state as well as the
+        # targets: every overlaid entry with its digest, and the derived id.
+        self.assertEqual(
+            sorted(entry["path"] for entry in manifest["overlay"]),
+            ["evidence/x/A.json", "evidence/x/B.json", "evidence/x/C.json"],
+        )
+        self.assertEqual(
+            manifest["overlayIdentity"],
+            fa._overlay_identity(
+                self.c2,
+                {
+                    "evidence/x/A.json": b'{"a": 2}\n',
+                    "evidence/x/B.json": b'{"b": 2}\n',
+                    "evidence/x/C.json": b'{"c": 1}\n',
+                },
+            ),
+        )
         self.assertFalse((journals[0] / "staged").exists())
         self.assertFalse((journals[0] / "backup").exists())
         self._assert_no_snapshot()

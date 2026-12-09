@@ -117,10 +117,20 @@ refused), but order is not sufficient: a ``clean`` generator may not share an
 invocation with anything it transitively ``requires`` (see below).  Each
 producer is executed from the snapshot's own file with the
 snapshot as its working directory, ``--source-commit <identity>`` and a
-writable ``--out`` outside the snapshot, twice into fresh directories.  The two
-runs are compared byte for byte: a difference reports ``NONDETERMINISTIC`` and
-nothing from the invocation is installed.  When every selected generator has
-produced deterministic output, the whole invocation is promoted at once, with a
+writable ``--out`` outside the snapshot.  The two determinism runs use two
+*independent* worktrees, each materialised from ``--identity`` and removed
+before the other is created, so state one run leaves cannot be read by the
+next.  The producer runs with a sanitised environment (no inherited
+``GIT_DIR``/``GIT_WORK_TREE``/``GIT_INDEX_FILE`` or Python path overrides; a
+fresh ``HOME``/``TMPDIR`` and a stable minimal ``PATH``), and each snapshot is
+made read-only *after* the overlay is written: when unprivileged user
+namespaces are available the snapshot is bind-mounted read-only in a private
+mount namespace, otherwise only its write mode bits deny writes.  A write probe
+refuses an invocation whose snapshot is still writable.  The two
+fresh snapshots are compared byte for byte: a difference reports
+``NONDETERMINISTIC`` and nothing from the invocation is installed.  When every
+selected generator has produced deterministic output, the whole invocation is
+promoted at once, with a
 per-file ``added``/``changed``/``unchanged`` report.  Promotion is transactional:
 every target is staged and digest-checked, existing targets are backed up, the
 staged files are moved in with ``os.replace``, and a manifest under
@@ -128,9 +138,13 @@ staged files are moved in with ``os.replace``, and a manifest under
 ``COMMITTED``.  A failure at any point restores every original, removes newly
 added targets and records ``ROLLED_BACK``.  On startup an interrupted
 ``PREPARED``/``PROMOTING`` transaction is rolled back before new work begins.
-Each prepared output is overlaid into the snapshot (``HEAD`` stays the identity)
-so the next selected producer reads the bytes it is meant to consume; the
-snapshot is always removed in a ``finally`` and the driver raises if it survives.
+Each prepared output is overlaid into *each* fresh snapshot before it is made
+read-only (``HEAD`` stays the identity) so the next selected producer reads the
+bytes it is meant to consume.  The overlay is content-addressed: its sorted
+``(path, sha256)`` entries plus the identity derive an ``overlayIdentity`` that
+is reported per generator (the input state its runs read) and recorded with the
+overlay entries in the transaction manifest.  Every snapshot is removed in a
+``finally`` and the driver raises if one survives.
 
 An invocation may select generators with a dependency only when the downstream
 generator's ``read_mode`` allows it.  A ``clean`` generator binds its inputs to
@@ -895,6 +909,213 @@ def _object_exists(identity: str, relative: str, repo: Path = REPO_ROOT) -> bool
     return _git_in(repo, "cat-file", "-e", f"{identity}:{relative}").returncode == 0
 
 
+#: A stable, minimal search path for a producer.  It is deliberately not the
+#: caller's ``PATH``: an inherited entry could place a different ``git`` or
+#: ``python`` ahead of the system one and change what the record measures.
+PRODUCER_PATH = "/usr/local/bin:/usr/bin:/bin"
+
+#: Environment variables that redirect git or Python away from the snapshot.
+#: A producer environment is built from scratch, so none of these can be
+#: inherited; the tuple documents the overrides the isolation is defending
+#: against and is asserted by the tests.  ``GIT_CONFIG_GLOBAL``,
+#: ``GIT_CONFIG_SYSTEM`` and ``GIT_CONFIG_NOSYSTEM`` are not path redirections;
+#: they are *replaced* with isolation values by ``_producer_environment``.
+INHERITED_OVERRIDES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+    "GIT_CEILING_DIRECTORIES",
+    "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "PYTHONSTARTUP",
+    "PYTHONUSERBASE",
+    "VIRTUAL_ENV",
+    "CONDA_PREFIX",
+)
+
+
+def _producer_environment(home: Path) -> dict[str, str]:
+    """The exact, minimal environment a producer runs with.
+
+    Built from scratch rather than by copying and deleting: a variable that is
+    not listed here is absent, so a hostile inherited ``GIT_DIR`` or
+    ``PYTHONPATH`` cannot redirect the producer.  ``HOME``, its XDG directories
+    and ``TMPDIR`` are fresh per run, so state written there by one determinism
+    run is not visible to the other.  Git's system and global configuration are
+    disabled for the same reason.
+    """
+    home = home.resolve()
+    config = home / ".config"
+    cache = home / ".cache"
+    temporary = home / "tmp"
+    for directory in (home, config, cache, temporary):
+        directory.mkdir(parents=True, exist_ok=True)
+    return {
+        "PATH": PRODUCER_PATH,
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(config),
+        "XDG_CACHE_HOME": str(cache),
+        "TMPDIR": str(temporary),
+        "LC_ALL": "C.UTF-8",
+        "LANG": "C.UTF-8",
+        "TZ": "UTC",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_TERMINAL_PROMPT": "0",
+    }
+
+
+#: Absolute tools for the optional mount-namespace isolation.  Resolved from a
+#: fixed list, never from the caller's ``PATH``, so a poisoned search path
+#: cannot substitute the program that establishes the read-only view.
+_ISOLATION_TOOLS = {
+    "unshare": ("/usr/bin/unshare", "/bin/unshare"),
+    "mount": ("/usr/bin/mount", "/bin/mount"),
+    "sh": ("/bin/sh", "/usr/bin/sh"),
+    "rm": ("/usr/bin/rm", "/bin/rm"),
+    "touch": ("/usr/bin/touch", "/bin/touch"),
+}
+
+
+#: Printed once per process so a run states which isolation it actually got.
+_isolation_notice_printed = False
+
+
+def _tool(name: str) -> str | None:
+    for candidate in _ISOLATION_TOOLS[name]:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def _mount_scripts() -> tuple[list[str], list[str]] | None:
+    """Return ``(probe_prefix, run_prefix)`` for read-only bind mounts, or None.
+
+    ``unshare --user --map-root-user --mount`` needs no host privilege: the user
+    namespace grants the mapped uid ``CAP_SYS_ADMIN`` for mounts that exist only
+    in the private namespace.  The probe mounts the snapshot read-only and
+    writes to a probe name; if the write succeeds the setup is unsupported and
+    the caller falls back to mode bits.  The run prefix does the same mount and
+    ``exec``s the producer inside it.
+    """
+    unshare = _tool("unshare")
+    mount = _tool("mount")
+    shell = _tool("sh")
+    remove = _tool("rm")
+    touch = _tool("touch")
+    if not (unshare and mount and shell and remove and touch):
+        return None
+    probe_script = (
+        f'set -e; "{mount}" --bind "$1" "$1"; '
+        f'"{mount}" -o remount,bind,ro "$1"; '
+        f'if "{touch}" "$1/.reemit-mount-probe" 2>/dev/null; then '
+        f'"{remove}" -f "$1/.reemit-mount-probe"; exit 3; fi; exit 0'
+    )
+    run_script = (
+        f'set -e; "{mount}" --bind "$1" "$1"; '
+        f'"{mount}" -o remount,bind,ro "$1"; cd "$1"; shift; exec "$@"'
+    )
+    namespace = [unshare, "--user", "--map-root-user", "--mount", shell]
+    probe = [*namespace, "-c", probe_script, "sh"]
+    run = [*namespace, "-c", run_script, "sh"]
+    return probe, run
+
+
+def read_only_prefix(
+    snapshot: Path, environment: dict[str, str], timeout: int
+) -> list[str]:
+    """A command prefix that bind-mounts ``snapshot`` read-only, or ``[]``.
+
+    The probe is per snapshot: a filesystem that refuses a user-namespace bind
+    mount falls back to mode bits for *that* tree, and the run never proceeds
+    under a wrapper whose mount step could fail after the probe.
+    """
+    global _isolation_notice_printed
+    scripts = _mount_scripts()
+    prefix: list[str] = []
+    if scripts is not None:
+        probe, run = scripts
+        try:
+            result = subprocess.run(
+                [*probe, str(snapshot)],
+                cwd=str(snapshot),
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            result = None
+        if result is not None and result.returncode == 0:
+            prefix = [*run, str(snapshot)]
+        residue = snapshot / ".reemit-mount-probe"
+        if residue.exists():
+            try:
+                residue.unlink()
+            except OSError:
+                pass
+    if not _isolation_notice_printed:
+        _isolation_notice_printed = True
+        if prefix:
+            print(
+                "freeze_all: reemit read-only isolation: unshare --user --mount "
+                "bind-mounted read-only (OS-enforced in a private mount namespace)"
+            )
+        else:
+            print(
+                "freeze_all: reemit read-only isolation: write mode bits only "
+                "(no unprivileged user namespace; DAC denies writes for this uid)"
+            )
+    return prefix
+
+
+def _verify_write_denied(root: Path) -> None:
+    """Refuse a tree that is still writable after the read-only preparation.
+
+    A probe file catches creation; a write-open of an existing input catches
+    in-place mutation.  Both use the real (unprivileged) uid, so a mount
+    namespace that is applied only to the producer is not what this checks:
+    the file modes themselves must deny the write.
+    """
+    probe = root / ".reemit-write-probe"
+    try:
+        with open(probe, "xb"):
+            pass
+    except OSError:
+        pass
+    else:
+        try:
+            probe.unlink()
+        except OSError:
+            pass
+        raise SystemExit(
+            f"freeze_all: reemit: snapshot {root} is writable; refusing to run a "
+            f"producer against a tree that is not read-only"
+        )
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        try:
+            descriptor = os.open(path, os.O_WRONLY)
+        except OSError:
+            return
+        else:
+            os.close(descriptor)
+            raise SystemExit(
+                f"freeze_all: reemit: snapshot {root} is writable ({path}); "
+                f"refusing to run a producer against a tree that is not read-only"
+            )
+
+
 def _make_read_only(root: Path) -> None:
     """Remove every write bit below ``root``, children first.
 
@@ -925,12 +1146,23 @@ def _make_writable(root: Path) -> None:
         path.chmod(mode | stat.S_IWUSR)
 
 
-def snapshot_create(identity: str, base: Path, name: str, repo: Path = REPO_ROOT) -> Path:
-    """Materialise ``identity`` as an isolated read-only worktree under ``base``.
+def snapshot_create(
+    identity: str,
+    base: Path,
+    name: str,
+    repo: Path = REPO_ROOT,
+    *,
+    read_only: bool = True,
+) -> Path:
+    """Materialise ``identity`` as an isolated worktree under ``base``.
 
     Raises ``SystemExit`` (never returns a partial tree) when the identity does
-    not resolve or ``git worktree add`` fails.  The checkout is made read-only
-    before it is returned; ``base`` must not be the working tree.
+    not resolve or ``git worktree add`` fails.  When ``read_only`` is true (the
+    default) the checkout is made read-only before it is returned.  A caller
+    that must write an overlay passes ``read_only=False`` and makes the tree
+    read-only itself (``_make_read_only``) before any producer runs, so the
+    overlay is part of the immutable input view.  ``base`` must not be the
+    working tree.
     """
     commit, reason = _resolve_identity(identity, repo)
     if commit is None:
@@ -952,7 +1184,8 @@ def snapshot_create(identity: str, base: Path, name: str, repo: Path = REPO_ROOT
             + (result.stderr or result.stdout).strip()
         )
     try:
-        _make_read_only(directory)
+        if read_only:
+            _make_read_only(directory)
     except OSError as error:
         try:
             snapshot_remove(directory, repo)
@@ -1128,14 +1361,27 @@ class ReproRow:
 
 
 def _run_in_snapshot(
-    argv: list[str], snapshot: Path, timeout: int
+    argv: list[str],
+    snapshot: Path,
+    timeout: int,
+    *,
+    environment: dict[str, str] | None = None,
+    prefix: list[str] | None = None,
 ) -> tuple[int, str]:
-    """Run one producer with the snapshot as its working directory."""
-    environment = dict(os.environ)
-    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    """Run one producer with the snapshot as its working directory.
+
+    ``environment`` and ``prefix`` are supplied by ``--reemit``: the restricted
+    producer environment and, when available, the read-only mount wrapper.
+    ``--reproduce`` passes neither and keeps its historical inherited
+    environment.
+    """
+    if environment is None:
+        environment = dict(os.environ)
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    command = [*prefix, *argv] if prefix else argv
     try:
         result = subprocess.run(
-            argv,
+            command,
             cwd=str(snapshot),
             env=environment,
             capture_output=True,
@@ -1529,42 +1775,45 @@ def _reemit_argv(
     return argv
 
 
-def _overlay_outputs(
-    snapshot: Path, generator: Generator, produced: dict[str, bytes]
-) -> None:
-    """Install one generator's deterministic bytes into the snapshot tree.
+def _apply_overlays(snapshot: Path, overlays: dict[str, bytes]) -> None:
+    """Write this invocation's prepared bytes into a *writable* snapshot.
 
-    The snapshot stays at ``identity`` (its ``HEAD`` is unchanged); its tree is
-    identity plus the declared output of the generators already re-emitted in
-    this invocation.  That is the only difference from the identity the
-    producer checks -- the declared output set -- so a later producer reads the
-    bytes it is supposed to consume.  The written files are read-only again
-    before the next producer runs.
+    The snapshot is then made read-only before a producer runs, so the overlay
+    becomes part of the immutable input view: ``HEAD`` is still the identity and
+    the only difference from it is the declared output of the generators
+    already re-emitted in this invocation.  Each determinism run gets a fresh
+    snapshot and therefore its own copy of the same overlay bytes.
     """
-    target = _output_directory(generator, snapshot)
-    target.mkdir(parents=True, exist_ok=True)
-    chain: list[Path] = []
-    current = target
-    while True:
-        chain.append(current)
-        if current == snapshot or current.parent == current:
-            break
-        current = current.parent
-    for path in chain:
-        path.chmod(path.stat().st_mode | stat.S_IWUSR)
-    for name, data in sorted(produced.items()):
-        destination = target / name
+    root = snapshot.resolve()
+    for relative, data in sorted(overlays.items()):
+        destination = snapshot / relative
+        try:
+            destination.resolve().relative_to(root)
+        except ValueError as error:
+            raise SystemExit(
+                f"freeze_all: reemit: overlay {relative} escapes the snapshot"
+            ) from error
         destination.parent.mkdir(parents=True, exist_ok=True)
-        if destination.exists():
-            destination.chmod(destination.stat().st_mode | stat.S_IWUSR)
         destination.write_bytes(data)
-    remove_write = ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)
-    for path in sorted(target.rglob("*"), key=lambda item: len(item.parts),
-                       reverse=True):
-        if not path.is_symlink():
-            path.chmod(path.stat().st_mode & remove_write)
-    for path in chain:
-        path.chmod(path.stat().st_mode & remove_write)
+
+
+def _overlay_identity(commit: str, overlays: dict[str, bytes]) -> str:
+    """Derive the explicit identity of an effective input state.
+
+    The identity is a digest over the source commit and every overlaid
+    ``(path, sha256)`` entry in sorted order.  Two invocations that read the
+    same commit *and* the same overlay bytes therefore name the same input
+    state; a change to the commit, a path or any overlay byte changes it.  The
+    empty overlay still has a defined identity, so a generator that consumes no
+    upstream output states that too.
+    """
+    digest = hashlib.sha256()
+    digest.update(b"openssl-rs/reemit-overlay/v1\0")
+    digest.update(commit.encode("ascii") + b"\0")
+    for relative in sorted(overlays):
+        digest.update(relative.encode("utf-8") + b"\0")
+        digest.update(_sha256(overlays[relative]).encode("ascii") + b"\0")
+    return digest.hexdigest()
 
 
 def _plan_outputs(
@@ -1726,7 +1975,12 @@ def _rollback_transaction(
 
 
 def _stage_and_promote(
-    outputs: list[_PreparedOutput], *, repo: Path, identity: str
+    outputs: list[_PreparedOutput],
+    *,
+    repo: Path,
+    identity: str,
+    overlay: dict[str, bytes] | None = None,
+    overlay_identity: str | None = None,
 ) -> None:
     """Stage every output, then publish all of them or none.
 
@@ -1806,6 +2060,11 @@ def _stage_and_promote(
             "run_id": run_id,
             "kind": "reemit",
             "identity": identity,
+            "overlayIdentity": overlay_identity,
+            "overlay": [
+                {"path": relative, "sha256": _sha256((overlay or {})[relative])}
+                for relative in sorted(overlay or {})
+            ],
             "state": "PREPARED",
             "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "created_directories": created,
@@ -1922,7 +2181,14 @@ def _recover_incomplete_transactions(repo: Path) -> list[Path]:
     return recovered
 
 
-def _promote_prepared(rows: list["ReemitRow"], *, repo: Path, identity: str) -> None:
+def _promote_prepared(
+    rows: list["ReemitRow"],
+    *,
+    repo: Path,
+    identity: str,
+    overlay: dict[str, bytes] | None = None,
+    overlay_identity: str | None = None,
+) -> None:
     """Turn prepared rows into one validated, all-or-nothing publication."""
     by_id = {generator.id: generator for generator in GENERATORS}
     outputs: list[_PreparedOutput] = []
@@ -1946,7 +2212,13 @@ def _promote_prepared(rows: list["ReemitRow"], *, repo: Path, identity: str) -> 
             outputs.append(_PreparedOutput(row.generator, relative, data))
     if not outputs:
         raise _TransactionError("no staged output to promote")
-    _stage_and_promote(outputs, repo=repo, identity=identity)
+    _stage_and_promote(
+        outputs,
+        repo=repo,
+        identity=identity,
+        overlay=overlay,
+        overlay_identity=overlay_identity,
+    )
 
 
 @dataclass
@@ -1956,6 +2228,8 @@ class ReemitRow:
     ``status`` is ``PREPARED``, ``INSTALLED``, ``NONDETERMINISTIC``, ``FAILED``
     or ``REFUSED``.  ``PREPARED`` holds deterministic bytes with nothing written;
     ``INSTALLED`` is set only after the whole invocation's promotion commits.
+    ``overlay_identity`` names the exact effective input state (source commit
+    plus the sorted overlay entries) this generator's two runs read.
     """
 
     generator: str
@@ -1966,6 +2240,7 @@ class ReemitRow:
     differences: list[str] = field(default_factory=list)
     files: dict[str, str] = field(default_factory=dict)
     blocker: str = ""
+    overlay_identity: str = ""
     produced: dict[str, bytes] = field(default_factory=dict, repr=False)
 
 
@@ -1973,17 +2248,23 @@ def reemit_generator(
     generator: Generator,
     commit: str,
     *,
-    snapshot: Path,
+    snapshot_base: Path,
     staging_base: Path,
     repo: Path,
     timeout: int,
+    overlays: dict[str, bytes],
 ) -> ReemitRow:
-    """Run one producer twice inside ``snapshot``; prepare only if stable.
+    """Run one producer in two independent snapshots; prepare only if stable.
 
-    No working-tree write happens here: the deterministic bytes are classified
-    against the tree and kept on the row for the invocation's single promotion.
+    Each run materialises its own worktree from ``commit``, receives the same
+    overlay bytes while the tree is writable, is made read-only, and is removed
+    before the other run's worktree is created.  Nothing one run leaves in its
+    snapshot or environment can be read by the next.  No working-tree write
+    happens here: the deterministic bytes are classified against the tree and
+    kept on the row for the invocation's single promotion.
     """
     row = ReemitRow(generator.id, commit)
+    row.overlay_identity = _overlay_identity(commit, overlays)
     script = _producer_script(generator.write)
     if script is None or not _object_exists(commit, script, repo):
         row.blocker = f"producer {script} is absent at {commit[:9]}"
@@ -1992,12 +2273,41 @@ def reemit_generator(
     trees: list[dict[str, bytes]] = []
     for index, out_dir in enumerate(run_dirs):
         out_dir.mkdir(parents=True, exist_ok=True)
-        argv = _reemit_argv(generator, commit, snapshot, out_dir, repo)
-        print(
-            f"freeze_all: reemit {generator.id} run{index + 1}: " + " ".join(argv),
-            flush=True,
+        name = f"reemit-{commit[:9]}-{generator.id}-run{index + 1}"
+        environment_root = Path(
+            tempfile.mkdtemp(prefix=f"openssl-rs-reemit-{generator.id}-env-")
         )
-        code, output = _run_in_snapshot(argv, snapshot, timeout)
+        snapshot: Path | None = None
+        try:
+            snapshot = snapshot_create(
+                commit, snapshot_base, name, repo, read_only=False
+            )
+            print(
+                f"freeze_all: reemit snapshot {snapshot} at {commit} "
+                f"(run{index + 1}, inputs {row.overlay_identity[:12]})"
+            )
+            _apply_overlays(snapshot, overlays)
+            _make_read_only(snapshot)
+            _verify_write_denied(snapshot)
+            environment = _producer_environment(environment_root / "home")
+            prefix = read_only_prefix(snapshot, environment, timeout)
+            argv = _reemit_argv(generator, commit, snapshot, out_dir, repo)
+            print(
+                f"freeze_all: reemit {generator.id} run{index + 1}: "
+                + " ".join(argv),
+                flush=True,
+            )
+            code, output = _run_in_snapshot(
+                argv, snapshot, timeout, environment=environment, prefix=prefix
+            )
+        finally:
+            shutil.rmtree(environment_root, ignore_errors=True)
+            if snapshot is not None:
+                snapshot_remove(snapshot, repo)
+                if snapshot.exists():
+                    raise SystemExit(
+                        f"freeze_all: reemit: snapshot {snapshot} survived removal"
+                    )
         row.runs.append(code)
         if code != 0:
             row.status = "FAILED"
@@ -2026,6 +2336,8 @@ def _print_reemit(row: ReemitRow) -> None:
         + (f" runs={row.runs}" if row.runs else "")
         + (f" deterministic={row.deterministic}"
            if row.deterministic is not None else "")
+        + (f" inputs={row.overlay_identity[:12]}"
+           if row.overlay_identity else "")
     )
     for name, status in sorted(row.files.items()):
         print(f"      {status:<9} {name}")
@@ -2048,28 +2360,31 @@ def _reemit(
     """Prepare every selected generator, then publish all of them or none."""
     by_id = {generator.id: generator for generator in GENERATORS}
     staging = Path(tempfile.mkdtemp(prefix="openssl-rs-reemit-"))
-    snapshot: Path | None = None
     rows: list[ReemitRow] = []
+    overlays: dict[str, bytes] = {}
     transaction_failed = False
     try:
-        snapshot = snapshot_create(commit, snapshot_base, f"reemit-{commit[:9]}", repo)
-        print(f"freeze_all: reemit snapshot {snapshot} at {commit}")
         for generator_id in selected:
             generator = by_id[generator_id]
             row = reemit_generator(
                 generator,
                 commit,
-                snapshot=snapshot,
+                snapshot_base=snapshot_base,
                 staging_base=staging,
                 repo=repo,
                 timeout=timeout,
+                overlays=dict(overlays),
             )
             rows.append(row)
             if row.status != "PREPARED":
                 break
-            # Overlay the staged bytes (not the working tree) so a downstream
-            # overlay reader consumes what this invocation prepared.
-            _overlay_outputs(snapshot, generator, row.produced)
+            # The next generator's snapshots receive these bytes (not the
+            # working tree), and every consumer in this invocation sees the
+            # same overlay identity for them.
+            target = _output_directory(generator, repo)
+            for name, data in sorted(row.produced.items()):
+                relative = (target / name).relative_to(repo).as_posix()
+                overlays[relative] = data
         completed = {row.generator for row in rows if row.status == "PREPARED"}
         for generator_id in selected:
             if generator_id not in completed and all(
@@ -2082,15 +2397,27 @@ def _reemit(
                         "REFUSED",
                         blocker="not run: an earlier generator in this invocation "
                         "did not prepare",
+                        overlay_identity=_overlay_identity(commit, overlays),
                     )
                 )
+        overlay_identity = _overlay_identity(commit, overlays)
+        print(
+            f"freeze_all: reemit overlay identity {overlay_identity} "
+            f"entries={len(overlays)}"
+        )
         if len(rows) == len(selected) and all(
             row.status == "PREPARED" for row in rows
         ):
             # Nothing has been written to the working tree yet; the whole
             # invocation succeeds or is rolled back together.
             try:
-                _promote_prepared(rows, repo=repo, identity=commit)
+                _promote_prepared(
+                    rows,
+                    repo=repo,
+                    identity=commit,
+                    overlay=overlays,
+                    overlay_identity=overlay_identity,
+                )
             except _TransactionError as error:
                 transaction_failed = True
                 print(f"freeze_all: reemit: {error}", file=sys.stderr)
@@ -2099,14 +2426,21 @@ def _reemit(
                     row.status = "INSTALLED"
     finally:
         shutil.rmtree(staging, ignore_errors=True)
-        if snapshot is not None:
-            snapshot_remove(snapshot, repo)
-            if snapshot.exists():
+        if snapshot_base.is_dir():
+            leftovers = sorted(
+                path
+                for path in snapshot_base.iterdir()
+                if path.is_dir() and path.name.startswith("reemit-")
+            )
+            for leftover in leftovers:
+                snapshot_remove(leftover, repo)
+            if leftovers:
                 raise SystemExit(
-                    f"freeze_all: reemit: snapshot {snapshot} survived removal"
+                    "freeze_all: reemit: snapshot(s) survived removal: "
+                    + ", ".join(str(path) for path in leftovers)
                 )
 
-    print("freeze_all: re-emission matrix (snapshots are read-only worktrees):")
+    print("freeze_all: re-emission matrix (independent read-only snapshots):")
     for row in rows:
         _print_reemit(row)
 
