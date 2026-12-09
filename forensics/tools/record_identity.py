@@ -55,13 +55,17 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator, Mapping, Sequence
+
+try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import git_blob_stream as _git_blob_stream
+except (ImportError, ValueError):  # pragma: no cover
+    import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
 
 SCHEMA = "record-identity/1"
 
@@ -388,45 +392,31 @@ def _rev_parse(root: Path | str, rev: str) -> str | None:
 
 
 def _blob_digests(root: Path | str, commit: str, paths: Sequence[str]) -> dict[str, str | None]:
-    """sha256 of ``commit:path`` for each path, via one ``git cat-file`` process."""
+    """sha256 of ``commit:path`` for each path, via one ``git cat-file --batch``.
+
+    The conversation is consumed one object at a time through
+    :class:`git_blob_stream.GitBlobStream`, so peak memory tracks the largest
+    object rather than the whole output.  The return shape and the failure
+    semantics of the buffered helper this replaces are unchanged: duplicates are
+    hashed once in first-seen order; a missing object maps to ``None``; any
+    object type is hashed (``<rev>:<dir>`` resolves to a tree); and a failed or
+    desynchronised git child maps every path to ``None``.  The caller treats
+    ``None`` as *unprovable*, never as matching, so every failure arm stays
+    fail-closed.  The child is reaped by the context manager.
+    """
     unique = list(dict.fromkeys(paths))
     if not unique:
         return {}
-    payload = b"".join(
-        f"{commit}:{p}".encode("utf-8", "surrogateescape") + b"\n" for p in unique
-    )
-    out = _git_bytes(root, "cat-file", "--batch", data=payload)
-    if out is None:
-        return {p: None for p in unique}
-    stream = io.BytesIO(out)
-    result: dict[str, str | None] = {}
-    for path in unique:
-        header = stream.readline()
-        if not header:
-            result[path] = None
-            continue
-        parts = header.rstrip(b"\n").split(b" ")
-        if len(parts) >= 2 and parts[1] == b"missing":
-            result[path] = None
-            continue
-        if len(parts) < 3:
-            result[path] = None
-            continue
-        try:
-            size = int(parts[2])
-        except ValueError:
-            result[path] = None
-            continue
-        digest = hashlib.sha256()
-        remaining = size
-        while remaining:
-            chunk = stream.read(min(1 << 20, remaining))
-            if not chunk:
-                break
-            digest.update(chunk)
-            remaining -= len(chunk)
-        stream.read(1)
-        result[path] = digest.hexdigest() if remaining == 0 else None
+    result: dict[str, str | None] = {path: None for path in unique}
+    try:
+        with _git_blob_stream.GitBlobStream(root) as stream:
+            for path in unique:
+                try:
+                    result[path] = stream.sha256_object(f"{commit}:{path}").digest
+                except _git_blob_stream.MissingBlob:
+                    result[path] = None
+    except _git_blob_stream.GitError:
+        return {path: None for path in unique}
     return result
 
 

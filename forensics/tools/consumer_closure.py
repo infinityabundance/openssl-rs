@@ -72,7 +72,6 @@ import ast
 import collections
 import datetime as _dt
 import hashlib
-import io
 import json
 import os
 import re
@@ -82,6 +81,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+try:  # pragma: no cover - package member vs standalone script
+    from . import git_blob_stream as _git_blob_stream
+except (ImportError, ValueError):  # pragma: no cover
+    import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
 
 SCHEMA = "openssl-rs/campaign/safe-c33/consumer-closure/v2"
 TOOL = "forensics/tools/consumer_closure.py"
@@ -39015,25 +39019,29 @@ def adjudicate(obligation: dict, mechanisms: dict, boundaries: list[dict],
 # --------------------------------------------------------------------------- #
 
 def git_blob_hashes(repo: Path, commit: str, files: list[str]) -> tuple[dict, str | None]:
-    """Return {path: sha256} of the blobs at ``commit`` using cat-file --batch."""
-    payload = b"".join(f"{commit}:{f}\n".encode() for f in files)
-    completed = subprocess.run(["git", "-C", str(repo), "cat-file", "--batch"],
-                               input=payload, capture_output=True, check=False)
-    stream = io.BytesIO(completed.stdout)
-    out = {}
-    for f in files:
-        header = stream.readline().decode(errors="replace").strip()
-        if not header or header.endswith(" missing"):
-            out[f] = None
-            continue
-        parts = header.split()
-        if len(parts) < 3 or parts[1] != "blob":
-            out[f] = None
-            continue
-        size = int(parts[2])
-        data = stream.read(size)
-        stream.read(1)  # trailing newline
-        out[f] = hashlib.sha256(data).hexdigest()
+    """Return {path: sha256} of the blobs at ``commit`` using cat-file --batch.
+
+    One persistent ``cat-file --batch`` conversation is consumed one object at a
+    time through :class:`git_blob_stream.GitBlobStream`, so peak memory tracks
+    the largest object rather than the whole population.  The return shape and
+    semantics are unchanged: a path that is missing, is not a blob, or cannot be
+    read maps to ``None``; a failed git child leaves every unread path ``None``
+    and the error slot is still ``None`` (the caller compares only digests
+    present on both sides).  The child is reaped by the context manager.
+    """
+    out: dict = {f: None for f in files}
+    try:
+        with _git_blob_stream.GitBlobStream(repo) as stream:
+            for f in files:
+                try:
+                    out[f] = stream.sha256(f"{commit}:{f}").digest
+                except _git_blob_stream.MissingBlob:
+                    out[f] = None
+                except _git_blob_stream.GitProtocolError:
+                    # The historical helper recorded ``None`` for a non-blob.
+                    out[f] = None
+    except _git_blob_stream.GitError:
+        pass
     return out, None
 
 

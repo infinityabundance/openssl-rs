@@ -69,6 +69,20 @@ def _commit(root: Path, message: str) -> str:
     return _git(root, "rev-parse", "HEAD")
 
 
+def _write_build_input(root: Path) -> None:
+    """Give the fixture a build-relevant input (AGENTS.md section 22).
+
+    ``freshness_report`` classifies ``CURRENT`` only when
+    ``candidate(observed_at) == candidate(HEAD)`` and the candidate is not
+    ``None``.  A fixture that commits only ``data.txt`` never touches
+    ``BUILD_RELEVANT_PATHS``, so ``candidate`` is ``None`` and ``CURRENT`` is
+    unreachable by design.  Tests that assert the positive classification must
+    commit a build input first, as ``test_evidence_currency`` does.
+    """
+    (root / "src").mkdir(exist_ok=True)
+    (root / "src" / "lib.rs").write_text("pub fn f() {}\n", encoding="utf-8")
+
+
 def _registry(root: Path, records: list[str], *, declared: str) -> None:
     """Write a minimal explicit pre-work-marker registry under ``root``."""
     (root / "forensics").mkdir(parents=True, exist_ok=True)
@@ -286,6 +300,7 @@ class RecordIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _repo(root)
+            _write_build_input(root)
             head = _commit(root, "measured content")
             _write(root, "current.json", {
                 "observed_at": head,
