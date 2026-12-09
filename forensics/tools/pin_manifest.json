@@ -178,15 +178,15 @@
     },
     {
       "generator": "A16",
-      "declared": "f77f1b08d23b43c41af7cbb37de2dd8fef8ba20b",
-      "full": "f77f1b08d23b43c41af7cbb37de2dd8fef8ba20b",
+      "declared": "62fd2d5e417b8aa900a8d464a758c95123cbfc9c",
+      "full": "62fd2d5e417b8aa900a8d464a758c95123cbfc9c",
       "producer": "evidence/a16/build_evidence.py",
       "record": "evidence/a16",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
-      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = f77f1b08d through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base, with 1285 members, every member digest read from S's committed blobs (1285/1285 match, 0 missing) and 1285/1285 against the installed working tree, and 42/42 certificate members likewise; the member set is unchanged from 6ec302378 (0 added, 0 removed) and the 13 members whose digests move are exactly the A-chain records re-emitted since that commit (A19, A20, A21, B8, abi-surface), so only the identity fields and those member digests change, plus the appended superseded entry recording the prior freeze; no emitted record carries an absolute repository path",
-      "reproduction": "re-emitted deterministically at f77f1b08d (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-A16-2026-12-08.md; the pin moves from 6ec302378 so the records name the commit whose bounded-fact producer re-emitted them; the measured in-process determinism peak is reported in that receipt"
+      "provenance": "resolved in the clone; producer and record present at the pin; re-frozen at S = 62fd2d5e4 through the enforcing snapshot driver with a disk-backed /var/tmp snapshot base, with 1285 members, every member digest read from S's committed blobs (1285/1285 match, 0 missing) and 1285/1285 against the installed working tree, and 42/42 certificate members likewise; the member set is unchanged from f77f1b08d (0 added, 0 removed) and the 3 members whose digests move are exactly the records re-pinned since that commit (etp6/MANIFEST, etp-t9/DEPENDENCIES, etp-t12/RUN), so only the identity fields and those member digests change, plus the appended superseded entry recording the prior freeze; no emitted record carries an absolute repository path",
+      "reproduction": "re-emitted deterministically at 62fd2d5e4 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-MANIFEST-A16-2026-12-08.md; the pin moves from f77f1b08d so the records name the commit whose bounded-fact producer re-emitted them; the measured in-process determinism peak is reported in that receipt"
     },
     {
       "generator": "A11",
