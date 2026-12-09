@@ -178,6 +178,20 @@ exclude = [
     ".ob4work/**",
     ".gemel/**",
     ".github/**",
+    # 0.0.65: the built archive reached 10,866,999 B, over crates.io's 10 MiB
+    # (10,485,760 B) upload ceiling by 381,239 B. These are campaign and
+    # independent-reference evidence, not product: reproducible from their
+    # generators and read by neither `build.rs` (which needs only the
+    # REQUIRED_CONSTITUTION docs and the shipped AUTHORITIES.json / multitrack
+    # inputs), nor `src/**` (at test time it reads only the whitelisted
+    # `forensics/etp5_crypto/vectors/rsa_key.json`), nor `tests/**` (no file
+    # reads at all). Dropping them trims the archive without changing what a
+    # consumer builds or what the packaged test suite can execute.
+    "forensics/reference/**",
+    "forensics/mlkem-ct/**",
+    "forensics/GEMEL_TRAJECTORY.md",
+    "docs/CAMPAIGN-B/**",
+    "docs/TODO-LEDGER.json",
 ]
 
 # `crate-type` is what this section sets. The distribution artifacts themselves --
