@@ -1,10 +1,10 @@
 {
   "schema": "openssl-rs/checkpoint/v4",
-  "written": "2026-12-03T00:00:00Z",
-  "written_because": "Documentation-consistency session: applied the committed source batch (PQ-MLKEM-LEAKAGE CLOSED; TLS-HYBRID-IMPL, RT-SPLIT-0, TLS13-ECDHE-SECP and QUARANTINE-MLDSA-SIG DONE; R1 fixed) to the tracked docs. Regenerated 6 of 7 stale Phase-24 seal markers from committed JSON and withheld the false all-226 marker as NOT_RUN; refreshed the Campaign-B refinement chain and the hybrid-status docs; corrected the ledger summary and CI PATH note. No src/ change. Library floor 2725/0/56.",
-  "source_commit": "27aaabe1d",
-  "source_commit_note": "staging HEAD 27aaabe1d at the start of the documentation-consistency session. The handoff docs/HANDOFF-2026-12-03-SESSION-2.md and the doc fixes beside it are the evidence set about this source; the orchestrator commits them. candidate-freeze still names the published 0.0.54 candidate (source_commit d72c60d9c), a different identity.",
-  "source_identity_note": "source_commit is the last commit that touched src/ (git log -1 --format=%H -- src) and is the frozen source candidate S. Every later commit up to HEAD abe2078d8 is a documentation/forensics evidence commit (E) that adds no build-relevant input and does not move S (AGENTS.md §22). The source_commit_note above is preserved as the historical record of an earlier checkpoint write (staging HEAD 28170f76d); it is not the current identity.",
+  "written": "2026-12-08T00:00:00Z",
+  "written_because": "Claim-applicability audit at HEAD e1c2c7228: the 0.0.65 CT claim was checked against retained runs and current tools and is NOT_RECONSTRUCTIBLE_AT_HEAD; the later 147b7b72 rebind is retained and current. Records the 2026-12-08 closed/open set, the handoff, and the next read-only claim audit. No source or evidence record changed.",
+  "source_commit": "e1c2c7228b2370eae4741c77d4951c70a3382283",
+  "source_commit_note": "staging HEAD e1c2c7228 at the 2026-12-08 claim-applicability audit. HEAD is documentation/forensics-only relative to the build-relevant candidate: the last commit touching src/, Cargo.toml, Cargo.lock or build.rs is c9eac5264, and src_fingerprint is 68897a0d... (unchanged since a86024f45). Evidence committed after S remains applicable under candidate(S) == candidate(HEAD) (93d42fc5e); this audit changed no source.",
+  "source_identity_note": "source_commit is staging HEAD e1c2c7228 (docs/forensics-only). The frozen build-relevant source candidate S is c9eac5264, the last commit touching src/ Cargo.toml Cargo.lock build.rs, with src_fingerprint 68897a0d.... The 0.0.65 release source b36977a69 is an ancestor separated by 166 commits (108 touching the AGENTS.md §22 build-relevant set; 7 touching src/Cargo.toml/Cargo.lock/build.rs).",
   "ci_quarantine": {
     "manifest": "docs/CI-QUARANTINE.json",
     "entries": 10,
@@ -22,14 +22,14 @@
     ],
     "note": "Verification batch regenerated phases 18 and 20. phase 20 RT-CUSTODIAN-MATURITY now passes (L8, the L9 gap as a finding, honest control); phase 18 HOSTILE-BOUNDARY-REGISTER now passes after the ec unsafe-footprint reduction (shipped 1674/545, exactly the recorded bound), and its stale CT bn-modexp register row was corrected against 1f1655ef1 (measured independent, ratio 1.000). Two stale entries were removed because their signatures no longer describe the current record (phase 20 RT-CUSTODIAN-RESIDUALS, CUSTODIAN-BOUNDARY-REGISTER). RT-CUSTODIAN-RESIDUALS now passes (0 unsafe-growth residual); CUSTODIAN-BOUNDARY-REGISTER still blocks on RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS, which are FRF-chain / candidate-identity drift and not the ec unsafe footprint. Phase 25 was not re-derived (bounded 900s timeout) so its committed failures are NOT_RUN fresh."
   },
-  "campaign": "A \u2014 current-candidate recovery",
+  "campaign": "A — current-candidate recovery",
   "campaign_a_progress": {
     "unit_1_frozen_candidate": "DONE",
     "unit_2a_ctgrind": "DONE",
     "unit_2b_keyclass": "DONE",
     "unit_2c_allocation_serialization": "DONE",
     "unit_2d_relational_address": "DONE",
-    "unit_3_promotion_adjudication": "NOT_STARTED \u2014 blocked by context limit, not by any technical reason"
+    "unit_3_promotion_adjudication": "NOT_STARTED — blocked by context limit, not by any technical reason"
   },
   "parallel_campaigns": {
     "campaign_b_common_mode": {
@@ -158,7 +158,11 @@
         "consumers": 5,
         "sources": 14
       },
-      "new_assumptions": ["LWE", "RING_LWE", "CODE_DECODING"],
+      "new_assumptions": [
+        "LWE",
+        "RING_LWE",
+        "CODE_DECODING"
+      ],
       "edges_added": 0,
       "state": "three candidate-only base assumption nodes added (all health_state UNKNOWN) so the graph can name the absent diversification assumptions; no edge asserted between LWE/RING_LWE/CODE_DECODING and MODULE_LWE/MODULE_SIS because no defensible reduction exists; validate.py exits 0 with 0 violations; every obligation remains OPEN or UNVERIFIED and no mechanism graduated",
       "impact": "impact.py --assumption CODE_DECODING and --assumption LWE each report affected_mechanisms=0, affected_obligations=0, affected_consumers=0 and the full unaffected set (29 mechanisms / 13 obligations / 5 consumers / 21 assumptions); the tool already handles an assumption with no dependents, so no fix was needed",
@@ -219,7 +223,11 @@
       "needs_build_window": true,
       "finding": "for a Module-LWE event the signature migration path is SLH-DSA (hash-based, diverse), but no mathematically diverse KEM is implemented: FrodoKEM/HQC are P1 and NOT admitted; hybrid KEMs survive by their recorded OR combiner only if the classical half survives",
       "hybrid_surviving_component": {
-        "events": ["SYN-2026-010", "SYN-2026-011", "SYN-2026-012"],
+        "events": [
+          "SYN-2026-010",
+          "SYN-2026-011",
+          "SYN-2026-012"
+        ],
         "combiner_field": "mechanism-level `combiner` on X25519MLKEM768, X448MLKEM1024, SecP256r1MLKEM768, SecP384r1MLKEM1024",
         "path": "docs/CAMPAIGN-E/hybrid-surviving.log",
         "negative_control": "docs/CAMPAIGN-E/hybrid-inverted.log",
@@ -478,7 +486,7 @@
     "campaign-b-source-binding: additive source_refs (path::symbol) on all 29 Campaign-B mechanisms, grounded in the Campaign B/C inventories, plus absence_notes on the 4 hybrid KEMs. graph_source_bind.py exits 0 at bound=29 unbound=0 failed=0 absence_notes=4; the /tmp negative control (one symbol rewritten) exits 1 and names the binding; validate.py shape-checks the fields additively; docs_consistency.py wires campaign-b-source-bind after campaign-b-cbom, fail-closed. The 4 hybrid KEMs bind to provider paths with an explicit ABSENT TLS-handshake note (Campaign C H-04/H-13, H-10, H-05/H-06, H-07/H-08). Grep-level witness only; no obligation changed state and no mechanism graduated. Evidence: docs/CAMPAIGN-B/SOURCE-BINDING.md, source-bind.log, source-bind-negative.log.",
     "campaign-b-compact-verify: forensics/campaign-verify.py, a single deterministic entry point with 6 RUN stages PASS (research-source-identity, assumption-dependency-validation, assumption-graph-source-binding, cbom-export-check, incident-rehearsal with canary SYN-2026-009 AFFECTED=0 and EVIDENCE_CROSSCHECK MATCH, docs-consistency) and 3 NOT_RUN (candidate-build-identity, standard-test-vectors, downstream-execution; AGENTS.md 24.4 memory floor). --json exits 0 with result PASS; --inject-failure exits 1 with result FAIL; NOT_RUN is never PASS. No build/run evidence is claimed: the NOT_RUN stages stay deferred. Evidence: docs/CAMPAIGN-B/COMPACT-VERIFY.md, campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log.",
     "campaign-f-acceptance-matrix: documentary acceptance adjudication at abe2078d8. s51 minimum (10): 3 DEMONSTRATED (inventory, FrodoKEM/HQC admission path, simulated incident response), 3 PARTIAL (research assessment, exact mapping, reproducible entry point), 4 NOT_RUN (PQ implementation evidence, hybrid interoperability, policy/downgrade, candidate-bound PQ in consumers), 0 NOT_DEMONSTRATED. s52 frontier (6): 0 DEMONSTRATED, 2 PARTIAL at mechanism level (scoped claim impact, exact surviving guarantees), 1 NOT_RUN (vertical chain), 3 NOT_DEMONSTRATED (consumer migration preservation, shock benchmark, DSFB/FRF). All 13 in-tree never-claim statements NOT_VIOLATED. NOT_RUN is never PASS; acceptance is NOT met. Single hard blocker: AGENTS.md 24.4 (available 6 GiB). Findings F-1..F-4 recorded, none repaired. Evidence: docs/CAMPAIGN-F/ACCEPTANCE-MATRIX.json, ACCEPTANCE-MATRIX.md, NON-CLAIMS-AUDIT.md, RECEIPT.md.",
-        "campaign-b-mlkem-reference-model: forensics/reference/{mlkem_ref.py,test_mlkem_ref.py} — an independent, stdlib-only FIPS 203 ML-KEM core-arithmetic reference (q=3329, n=256, zeta=17 proven exact order 256; forward/inverse/mod-root zeta tables derived from pow(17,+/-bitrev7(i),q) plus the documented inverse-NTT use-order permutation; incomplete 7-layer NTT/invNTT with 128^-1=3303 scaling; Barrett and Montgomery pure-integer reductions; Compress_d/Decompress_d for d in {1,4,5,10,11}). unittest runs 13 tests, OK (exit 0), and asserts all three Rust zeta tables in src/ml_kem/tables.rs equal the independent generation (384/384 MATCH) with an in-memory mutation control that fires. Spec-model and constant-identity evidence ONLY: it does not prove the Rust arithmetic correct, does not prove constant time, and does not establish Rust<->model correspondence (deferred, build-time differential NOT_RUN). Evidence: forensics/reference/mlkem-ref.log, docs/CAMPAIGN-B/REFERENCE-MODEL-MLKEM.md.",
+    "campaign-b-mlkem-reference-model: forensics/reference/{mlkem_ref.py,test_mlkem_ref.py} — an independent, stdlib-only FIPS 203 ML-KEM core-arithmetic reference (q=3329, n=256, zeta=17 proven exact order 256; forward/inverse/mod-root zeta tables derived from pow(17,+/-bitrev7(i),q) plus the documented inverse-NTT use-order permutation; incomplete 7-layer NTT/invNTT with 128^-1=3303 scaling; Barrett and Montgomery pure-integer reductions; Compress_d/Decompress_d for d in {1,4,5,10,11}). unittest runs 13 tests, OK (exit 0), and asserts all three Rust zeta tables in src/ml_kem/tables.rs equal the independent generation (384/384 MATCH) with an in-memory mutation control that fires. Spec-model and constant-identity evidence ONLY: it does not prove the Rust arithmetic correct, does not prove constant time, and does not establish Rust<->model correspondence (deferred, build-time differential NOT_RUN). Evidence: forensics/reference/mlkem-ref.log, docs/CAMPAIGN-B/REFERENCE-MODEL-MLKEM.md.",
     "campaign-b-mldsa-reference-model: forensics/reference/{mldsa_ref.py,test_mldsa_ref.py} — an independent, stdlib-only FIPS 204 ML-DSA core-arithmetic reference (q=8380417=2^23-2^13+1, n=256, zeta=1753 proven exact order 512 with zeta^256=-1 and zeta^512=1; forward/inverse NTT with R=2^32 mod q=4193792 round-trip scaling and f=R^2/n mod q=41978; Montgomery reduce with independently derived QINV=58728449 and Q_NEG_INV=4236238847; power2round D_BITS=13; decompose/highbits/lowbits for gamma2=(q-1)/32=261888 and (q-1)/88=95232; make/use hint with omega 80/55/75 for ML-DSA-44/65/87). unittest runs 11 tests, OK (exit 0), and asserts the Rust Montgomery zeta table in src/ml_dsa/tables.rs equals the independent generation (256/256 MATCH) with an in-memory mutation control that fires. Spec-model and constant-identity evidence ONLY: it does not prove the Rust arithmetic correct, does not prove constant time, and the Rust<->model behavioural differential is NOT_RUN (build-gated, AGENTS.md 24.4). Evidence: forensics/reference/mldsa-ref.log, docs/CAMPAIGN-B/REFERENCE-MODEL-MLDSA.md.",
     "campaign-b-slhdsa-reference-model: forensics/reference/{slhdsa_ref.py,test_slhdsa_ref.py} — an independent, stdlib-only FIPS 205 SLH-DSA structural-geometry and ADRS reference. ADRS 32-byte layout (layer@0/4, tree@4/12, type@16/4, keypair@20/4, chain|tree_height@24/4, hash|tree_index@28/4) and the 7 type constants parsed from src/slh_dsa/adrs.rs MATCH the model, including the set_tree_height==set_chain_address (24) and set_tree_index==set_hash_address (28) aliases in both method tables; set_type_and_clear zeroes bytes 20..32 (SIZE_TYPECLEAR=12), so domain isolation holds structurally, and the model detects non-clearing contamination and dirty tree high-half bytes. Geometry (len1/len2/len, FORS 2^a leaves and k*a<=8m bits, hypertree hm=h/d with h%d==0) matches all 12 parameter sets; sizes pk=2n, sk=4n, sig=n+k*(a+1)*n+d*len*n+h*n reproduce every declared pk_len/sig_len (0/12 mismatches). CORRECTION: the brief's sig formula (h/d)*len*n+d*n is wrong (128s gives 8080 vs 7856); the derived FIPS formula is used and an 8080 counterexample test pins it. unittest 12 tests OK (exit 0) with w/FORS/hypertree/n mutation controls firing. Spec-model/geometry-identity ONLY: no Rust correctness, no constant-time, no hash verification; Rust<->model differential NOT_RUN (build-gated, AGENTS.md 24.4). Evidence: forensics/reference/slhdsa-ref.log, docs/CAMPAIGN-B/REFERENCE-MODEL-SLHDSA.md.",
     "campaign-b-reference-stages-wired: forensics/campaign-verify.py extended with three RUN stages (reference-mlkem, reference-mldsa, reference-slhdsa) that invoke the independent, stdlib-only FIPS 203/204/205 unittest suites as subprocesses (sys.executable, cwd = repo root; PASS iff exit 0) after docs-consistency. Final table is 9 RUN + 3 NOT_RUN, the build-gated stages (candidate-build-identity, standard-test-vectors, downstream-execution) unchanged as NOT_RUN on the AGENTS.md 24.4 memory floor. --json exits 0 with result PASS ('9 RUN passed, 3 NOT_RUN'); --inject-failure still exits 1 with result FAIL. The reference stages establish spec-model + constant/geometry identity (mutation-sensitive) only; they do NOT validate Rust behaviour, constant-time execution, or a Rust<->model differential (build-gated, NOT_RUN). No src/ change, no build, no commit. Evidence: docs/CAMPAIGN-B/COMPACT-VERIFY.md, campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log.",
@@ -486,58 +494,68 @@
     "campaign-b-build-window-precondition: forensics/campaign-verify.py extended with two stages (2026-12-01, Python/docs only; src/ untouched, no build, no commit). build-window-precondition reads live /proc/meminfo and computes available_gib = MemAvailable/1048576, cap_gib = min(4, available_gib-8), admissible = ((available_gib-8) >= 2) AND (SwapFree > 0) per AGENTS.md 24.4; it reports PASS when admissible and a NEW BLOCKED status otherwise, printing the exact numbers and citing 24.4. At time of writing it reported BLOCKED (json log: available=5.17 GiB, cap=-2.83 GiB, SwapFree=1776 kB; human log: 5.18/-2.82 on the same live state), so no heavy command is admissible. BLOCKED is never counted or reported as PASS and does not make the exit nonzero; the final-adjudication summary counts PASS/FAIL/NOT_RUN/BLOCKED separately. pending-build-tasks (informational, PASS) enumerates 24 build-gated tasks: 3 Campaign-B build_window_obligation obligations (MLKEM_IMPLICIT_REJECTION_CT, MLDSA_REJECTION_SAMPLING, SLHDSA_ADDRESS_DOMAIN) + 21 Campaign-C design tasks, each id + one-line + blocked_by. Final table 10 RUN PASS, 3 NOT_RUN, 1 BLOCKED; --json exits 0 result PASS; --inject-failure exits 1 result FAIL with the BLOCKED stage still displayed. Evidence: docs/CAMPAIGN-B/COMPACT-VERIFY.md, campaign-verify.log, campaign-verify-human.log, campaign-verify-negative.log.",
     "campaign-b-ec-constant-provenance: forensics/reference/{ec_constants_ref.py,test_ec_constants.py} — an independent, stdlib-only P-256/P-384 domain-parameter (FIPS 186-4 / SEC 2) and X25519 (RFC 7748) reference. P-256 p,n equal the p256.rs [Limb;4] forms and p,a,b,Gx,Gy,n equal _EC_X9_62_PRIME_256V1_DATA; P-384 p,a,b,Gx,Gy,n equal _EC_NIST_PRIME_384_DATA and C_LIMBS equals 2^384-p; X25519 p equals the P_LO limb form, a24=121665 corresponds to the crate's 121666 multiplier (AA=BB+E), and base u=9 is caller-supplied (N/A). Both generators are on the curve and [n]G=O. The independent RFC 7748 ladder reproduces the §5.2 and §6.1 vectors (independently fetched 2026-12-01), the scalar-1 identity and DH commutativity. Three independent comparisons caught two reference transcription errors (P-384 n, A=4*a24+2) and a decimal-limb parser bug; each was corrected to the published value and the crate was correct throughout. unittest: 11 tests, OK, exit 0; 3/3 mutation controls fired. Wired into forensics/campaign-verify.py as RUN stages reference-primitive-constants and reference-ec-constants (final table 12 RUN PASS, 3 NOT_RUN, 1 BLOCKED; --inject-failure exits 1). Spec-model, constant-identity and RFC 7748 functional evidence ONLY: no Rust ladder/point-arithmetic validation, no constant-time claim, no full curve validation; Rust<->model differential NOT_RUN. Evidence: docs/CAMPAIGN-B/CURVE-CONSTANT-PROVENANCE.md, forensics/reference/ec-constants.log.",
     "campaign-b-keccak-shake-model: forensics/reference/{keccak_ref.py,test_keccak_ref.py} — an independent, stdlib-only FIPS 202 Keccak-f[1600] / SHA-3 / SHAKE reference. The 24 round constants are derived from the spec LFSR and the rho offsets from the Keccak lane tour (both imported from the audited primitive_constants_ref, not typed as literals); the permutation is theta/rho/pi/chi/iota over 64-bit lanes and the sponge uses pad10*1 with the 0x06/0x1f domain suffixes and rates 136/104/72/168/136. Standard KATs pass: SHA3-256(empty/abc), SHA3-384(abc), SHA3-512(empty), SHAKE128(empty,32), SHAKE256(empty,32); a best-effort Keccak ShortMsgKAT_SHA3-256 Len=0 vector was retrieved and verified (offline runs mark it UNVERIFIED, not fabricated). The SHAKE prefix and variable-length property passes across the rate boundary; flipping one derived round constant breaks the KATs and restoring it passes (mutation control fires). It also cross-checks that the Rust rate is the computed (1600-bitlen*2)/8 expression (not a literal) and that SHA3_PAD/SHAKE_PAD are 0x06/0x1f. unittest 15 tests, OK (exit 0). Wired into forensics/campaign-verify.py as RUN stage reference-keccak-shake (final 13 RUN PASS, 3 NOT_RUN, 1 BLOCKED; --inject-failure still exits 1). Spec-model and sponge-output identity ONLY: not a proof of the Rust SHA-3/SHAKE, not constant-time, not full conformance; the Rust<->model differential is NOT_RUN (build-gated, AGENTS.md 24.4). Evidence: forensics/reference/keccak-ref.log, docs/CAMPAIGN-B/KECCAK-SHAKE-MODEL.md.",
-    "campaign-b-mlkem-kem-reference: forensics/reference/{mlkem_kem_ref.py,test_mlkem_kem_ref.py} — an independent, stdlib-only end-to-end FIPS 203 ML-KEM KEM reference on the audited NTT (mlkem_ref) and SHA3/SHAKE (keccak_ref) sub-references. Implements K-PKE.KeyGen/Encrypt/Decrypt and ML-KEM.KeyGen/Encaps/Decaps for all three sets, including implicit rejection K=J(z||c) (SHAKE256, 32 bytes) on a c'!=c mismatch. Sizes ek=384k+32, dk=768k+96, ct=32(du*k+dv) match the formula, the src/ml_kem/mod.rs constants (k/du/dv and eta wiring: cbd_3 for 512, cbd_2 otherwise) and produced lengths (800/1632/768, 1184/2400/1088, 1568/3168/1568). unittest 8 tests OK (exit 0, ~1.0 s): keygen->encaps->decaps roundtrip (4/2/2 iterations for 512/768/1024), determinism under fixed coins, implicit rejection (no raise, 32 bytes, deterministic, equals J(z||c), distinct for distinct tampered c), wrong-but-well-formed ciphertext does not raise, and NTT base-case multiply equals an independent negacyclic schoolbook convolution. Mutation control: an always-accept decapsulation (skips c'==c) makes the implicit-rejection test fail, proving the test is sensitive. Best-effort NIST ACVP internalProjection replay verified 2 keygen/encaps vectors; offline runs mark KAT UNVERIFIED and never fabricate. Wired into forensics/campaign-verify.py as RUN stage reference-mlkem-kem; final table 14 RUN PASS, 3 NOT_RUN, 1 BLOCKED; --inject-failure still exits 1. Spec-model/end-to-end behaviour ONLY: does NOT validate the Rust KEM, does NOT establish constant-time or any side-channel property, and the Rust<->model differential is NOT_RUN (build-gated, AGENTS.md 24.4). Evidence: forensics/reference/mlkem-kem-ref.log, docs/CAMPAIGN-B/REFERENCE-MODEL-MLKEM-KEM.md."
+    "campaign-b-mlkem-kem-reference: forensics/reference/{mlkem_kem_ref.py,test_mlkem_kem_ref.py} — an independent, stdlib-only end-to-end FIPS 203 ML-KEM KEM reference on the audited NTT (mlkem_ref) and SHA3/SHAKE (keccak_ref) sub-references. Implements K-PKE.KeyGen/Encrypt/Decrypt and ML-KEM.KeyGen/Encaps/Decaps for all three sets, including implicit rejection K=J(z||c) (SHAKE256, 32 bytes) on a c'!=c mismatch. Sizes ek=384k+32, dk=768k+96, ct=32(du*k+dv) match the formula, the src/ml_kem/mod.rs constants (k/du/dv and eta wiring: cbd_3 for 512, cbd_2 otherwise) and produced lengths (800/1632/768, 1184/2400/1088, 1568/3168/1568). unittest 8 tests OK (exit 0, ~1.0 s): keygen->encaps->decaps roundtrip (4/2/2 iterations for 512/768/1024), determinism under fixed coins, implicit rejection (no raise, 32 bytes, deterministic, equals J(z||c), distinct for distinct tampered c), wrong-but-well-formed ciphertext does not raise, and NTT base-case multiply equals an independent negacyclic schoolbook convolution. Mutation control: an always-accept decapsulation (skips c'==c) makes the implicit-rejection test fail, proving the test is sensitive. Best-effort NIST ACVP internalProjection replay verified 2 keygen/encaps vectors; offline runs mark KAT UNVERIFIED and never fabricate. Wired into forensics/campaign-verify.py as RUN stage reference-mlkem-kem; final table 14 RUN PASS, 3 NOT_RUN, 1 BLOCKED; --inject-failure still exits 1. Spec-model/end-to-end behaviour ONLY: does NOT validate the Rust KEM, does NOT establish constant-time or any side-channel property, and the Rust<->model differential is NOT_RUN (build-gated, AGENTS.md 24.4). Evidence: forensics/reference/mlkem-kem-ref.log, docs/CAMPAIGN-B/REFERENCE-MODEL-MLKEM-KEM.md.",
+    "Evidence identity: per-generator observed_at rendering and withholding of unpinned identities (2cd613fa6, 45ec273ef), plus the candidate(S)==candidate(HEAD) CURRENT rule (93d42fc5e). Evidence-only commits after S no longer invalidate; this is the rule used by the 2026-12-08 chain. Not reopened by re-stamping identity to HEAD.",
+    "Snapshot reproduction: re-emission from read-only per-identity worktrees (5b80d4a42), snapshot execution enforced (918575ed1), same-pass dependent re-emission refused (f06188280), and overlay readers distinguished from clean downstreams (eae053dc0). Receipt forensics/EVIDENCE-SNAPSHOT-RECEIPT.md.",
+    "Pin recovery and guard: five pins recovered by SHA and identity resolvability guarded (d806e58ae); pins reconciled against record-declared identities (c5185b085). pin_resolvability --strict observed resolved=10 missing=0 drift=0 manifest_problems=0. Receipt forensics/PIN-RECONCILIATION-RECEIPT.md.",
+    "Pre-work markers: recorded and distinguished from source drift (ca0dae55e); tools/pre_work_markers.py; forensics/PRE-WORK-MARKERS.md, PRE-WORK-MARKERS.json and PRE-WORK-MARKER-RECEIPT.md. A marker is not a CURRENT observation; do not re-stamp it.",
+    "Ordered re-emission chain: A19/A20 and B8 (4a68692b7, 5d7be7a6e); A20/A21 overlay (e614bef6d, 950513ae2); A16 at 950513ae2 (579d1a91c); A11 at 579d1a91c (d61f3b959); earlier A11 chain completion (6daa6fc12). Pins advanced per pass. Receipts forensics/BOUNDED-REEMISSION-RECEIPT.md, A16-A11-A21-IDENTITY-RECEIPT.md, PHASE2-REEMISSION-E37A68DB3.md.",
+    "A11 candidate-equality invariant: tests require candidate(HEAD)==candidate(BASE_COMMIT), not HEAD==BASE_COMMIT, with a src-change negative control (0e22bd432; 352 named tests). This closes the test-side false failure created by identity-only evidence commits.",
+    "Docs baseline: instrument-controls baseline advanced for re-emitted records (a89622aa6); absent CI inputs are UNAVAILABLE/NOT_RUN, never PASS (0d4347638). Baseline movement is recorded, not silently absorbed.",
+    "Prerequisite-gate false positive: the lexical has binding is no longer counted as an unwired prerequisite; identity-aware check A models let shadowing (e225a46d5). Observed 845 -> 844 findings; the remaining 844 are genuine unwired_function_in_the_current_stratum findings. Receipt forensics/PREREQUISITE-GATE-IDENTITY-REPAIR-2026-12-08.md.",
+    "Release strict admission: check_docs gains opt-in --require-docs-inputs; default and self-test unchanged; operator release commands pass it (3f1fa387c; 54 targeted tests and the 42-case self-test). Receipt forensics/DOCS-ADMISSION-STRICT-MODE-2026-12-08.md. No automatic workflow wiring exists yet -- stated, not implied.",
+    "Evidence convergence to a fixed point: one comparison policy for staleness and fixed-point checks (1f25c8497; 20 -> 5 moves, all declared feedback edges), and bounded multi-pass converge with a same-input determinism probe and immediate refusal of genuine nondeterminism (e1c2c7228; pass 1=0, pass 2=5, pass 3=0; 18 tests; 3.7 GiB peak at 12 GiB). Receipts forensics/EVIDENCE-DETERMINISM-DIAGNOSIS-2026-12-08.md and forensics/CONVERGENCE-MODE-2026-12-08.md."
   ],
   "active_obligation": {
-    "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
-    "written": "2026-12-01",
-    "statement": "Advance OpenSSH 10.5p1 and curl 8.22.0 to candidate-bound, adjudicable SAFE_COMPATIBLE gap statements against libcrypto 2ec587d7 / libssl adc238f3. Both remain NOT MET. The FRC-5 inventory is now candidate-bound to 2ec587d7; the OpenSSH-reachable groups are adjudicated but not discharged.",
+    "id": "CLAIM-APPLICABILITY-RELEASE-0.0.65",
+    "written": "2026-12-08",
+    "statement": "Establish, from retained artifacts and without a build, the exact applicability at HEAD of each release-0.0.65 claim. The CT claim as written is NOT_RECONSTRUCTIBLE_AT_HEAD; the later libcrypto 147b7b72 rebind is retained and current. Release 0.0.65 remains a development snapshot: unpublished (no registry token), not qualified (CI courts red on 27 pre-existing regressions), and the 0.0.65 CT record is not current as written.",
     "verdicts": {
-      "openssh": "NOT_MET",
-      "curl": "NOT_MET"
+      "ct_0_0_65_claim": "NOT_RECONSTRUCTIBLE_AT_HEAD",
+      "ct_split_147b7b72_rebind": "RECONSTRUCTIBLE_FROM_RETAINED_RUN_2029c25a6ad2fc85",
+      "release_0_0_65_publication": "BLOCKED_NO_REGISTRY_TOKEN",
+      "release_0_0_65_qualification": "NOT_QUALIFIED",
+      "ci_courts": "RED_27_PRE_EXISTING_REGRESSIONS"
     },
-    "witness_root": "evidence/safe-compatible/",
-    "frc5": {
-      "inventory": "evidence/frc5/CALL-SITES-2ec587d7.json",
-      "adjudication": "evidence/frc5/candidate-2ec587d7.json",
-      "prose": "evidence/frc5/CANDIDATE-2ec587d7-INVENTORY.md",
-      "counts": "0 DISCHARGED / 36 EXCLUDED / 63 BLOCKED of 99",
-      "openssh_reachable_groups": "5 BLOCKED_TECHNICAL on per-kernel FRC-1 items, 2 EXCLUDED (empty set), 2 source sites BLOCKED_NO_FRC_COVERAGE (mont_mul_cios_into), 0 DISCHARGED",
-      "frc6": "evidence/frc6/WITNESSES-2ec587d7.json (187 NO_PATH retained; EXECUTED PRESENT: evidence/frc6/executed-2ec587d7.json)",
-      "adjudication_per_site": "evidence/frc5/candidate-2ec587d7.per-site.json",
-      "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
-      "frc2_kernel_path": "ESTABLISHED_SCOPED (2.4-2.6); no longer a site blocker",
-      "frc1_cios4": "item 1.17 BLOCKED_INFEASIBLE (harness executed; reduce_512 unwinding assertion; no mathematical verdict)"
+    "ct_claim": {
+      "record": "evidence/release-0.0.65/CT-MATRIX.md",
+      "declared_source": "b36977a69",
+      "declared_libcrypto": "012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250",
+      "declared_libssl": "4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af",
+      "declared_run": "ea4b20ad4ed1b2a0",
+      "declared_gate_sha256": "588529e04b4528d33bd1e7a255120b1b10fe35c0ad4f128c9ef8f4e1a2b6cf21",
+      "declared_witness_table_sha256": "adbac702d1b504b2b0e60988f96e1b0e33142b5432b5b8813baca7b10afcb391",
+      "observed_run_resolves": false,
+      "observed_gate_sha256": "b629054bb64e55fc95b17257096893f8dcb57a6148f83f9d7ba769db8050d5d0",
+      "observed_witness_table_sha256": "e5d64709bf16ffe493285485512c575470602b50dd37ae2c567aca6df5084ad6",
+      "status": "NOT_RECONSTRUCTIBLE_AT_HEAD",
+      "reason": "The named run directory is absent (git ls-files count 0); the current gate and witness-table digests differ from the record, and the run identity hashes both; no 012ffd77 DSO is retained in the tree; BUILD.md itself records the CT gate NOT_RUN at 012ffd77. Re-running requires the exact pair, canary, valgrind/ctgrind and a build venue.",
+      "retained_related_run": "a35dec2a7bb3d5c0: gate/witness match the record, libcrypto 147b7b72..., verdict UNCLASSIFIED exit 3 -- not the claimed run",
+      "retained_current_run": "2029c25a6ad2fc85: PASS 13/13 exit 0 at libcrypto 147b7b72..., current gate/witness, source fingerprint 68897a0d...; recorded in evidence/release-split/CT-MATRIX.md, not the 0.0.65 record"
     },
-    "frc5_libssl": {
-      "inventory": "evidence/frc5/CALL-SITES-libssl-adc238f3.json",
-      "adjudication": "evidence/frc5/candidate-libssl-adc238f3.json",
-      "prose": "evidence/frc5/CANDIDATE-libssl-adc238f3.md",
-      "counts": "0 DISCHARGED / 36 EXCLUDED / 63 BLOCKED of 99",
-      "curl_reachable_groups": "5 kernel groups BLOCKED_TECHNICAL; 4 non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE (TLS-HANDSHAKE, TLS-RECORD, CERT-CHAIN-VERIFY, X509-PARSE); 2 source sites BLOCKED_NO_FRC_COVERAGE (mont_mul_cios_into); 0 DISCHARGED",
-      "frc6": "evidence/frc6/WITNESSES-libssl-adc238f3.json (33 NO_PATH retained; EXECUTED PRESENT for the named kernels: evidence/frc6/executed-2ec587d7.json)",
-      "reconciliation": "26/26 object sites are the same code as libcrypto 2ec587d7 (same crate disambiguator Cs1uDuBDmqPpp, same size, identical normalised instruction stream); 0 sites only-in-either; addresses shifted by layout",
-      "adjudication_per_site": "evidence/frc5/candidate-libssl-adc238f3.per-site.json",
-      "per_site_status_record": "evidence/frc/FRC-ITEM-STATUS.json",
-      "non_kernel_inventory": "evidence/frc5/NON-KERNEL-INVENTORY-libssl-adc238f3.json (11,956 sites; 4 groups BLOCKED_TECHNICAL, narrowed from BLOCKED_NO_FRC_COVERAGE; 0 DISCHARGED)",
-      "asn1_item_dispatch": "11 sites reclassified from ASN1_ITEM.funcs to ASN1_TEMPLATE.item (ASN1_ITEM_EXP); 11/11 EXTERNAL_ABI_CONTRACT_SATISFIED, no defect, no source change; court evidence/frc5/tools/asn1_item_court.c; see NON-KERNEL-INVENTORY 7.2",
-      "non_kernel_base_type_correction": "the non-kernel interface names were caller-prefix guesses; re-issued from base-type witnesses: allocator seam 1,176 (named global FREE_FN/MALLOC_FN), the other 129 field dispatches UNIDENTIFIED (no symbol-backed base). See evidence/frc5/INTERFACE-BASE-TYPE-CORRECTION.md and NON-KERNEL-CALL-SITES-libssl-adc238f3.basetype.json",
-      "non_kernel_partition": "exclusive per-site partition, both axes total 11,956: original 5-class = loader 8,811 + compiler 685 + application 1,200 + interface-dispatch 105 + unresolved 1,155; basetype 4-class folds interface into application (1,200+105=1,305) = 8,811+685+1,305+1,155. The reviewed 9,811 is a transposition of the measured 8,811; there is no overlap and no missing site. Checker evidence/frc5/check_partition_libssl_adc238f3.py; see NON-KERNEL-INVENTORY-libssl-adc238f3.md section 3.1"
+    "chain_records": {
+      "status": "RE_EMITTED_AND_APPLICABLE_AT_HEAD_SUBJECT_TO_CANDIDATE_RULE",
+      "commits": [
+        "4a68692b7",
+        "5d7be7a6e",
+        "e614bef6d",
+        "950513ae2",
+        "579d1a91c",
+        "d61f3b959",
+        "6daa6fc12"
+      ],
+      "rule": "candidate(S) == candidate(HEAD) (93d42fc5e); evidence-only commits after S do not invalidate",
+      "freshness_scan": "NOT_RUN in this audit (evidence_currency --freshness measured 14.08 GiB peak)"
     },
-    "candidate_bound": true,
-    "hidden_obligations": 0,
-    "new_evidence_identity_obligation": "curl (narrowed 2026-12-01): libssl adc238f3 now has its own FRC-5 (99 sites, 0 discharged) and FRC-6 (33 imports, NO_PATH); the five kernels it embeds are instruction-identical to the 2ec587d7 kernels. The residual identity gap is the NON-kernel crypto the GET executes (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse): no FRC-5 inventory, no safety evidence bound to adc238f3",
-    "build_window_obligation": {
-      "id": "CAMPAIGN-B-PQ-ASSURANCE-BUILD-WINDOW",
+    "hidden_obligations": "NOT_ASSESSED_BY_THIS_AUDIT",
+    "prior": {
+      "id": "CONSUMER-SAFE-COMPATIBLE-OPENSSH-CURL",
       "written": "2026-12-01",
-      "statement": "Highest-value obligation that requires a build: close three Campaign-B assurances with independent tests \u2014 MLKEM_IMPLICIT_REJECTION_CT (state OPEN), MLDSA_REJECTION_SAMPLING (state OPEN), SLHDSA_ADDRESS_DOMAIN (state UNVERIFIED). These are the reachability-backed PQ obligations whose spec properties cannot be established without executing code.",
-      "obligations": {
-        "MLKEM_IMPLICIT_REJECTION_CT": "OPEN",
-        "MLDSA_REJECTION_SAMPLING": "OPEN",
-        "SLHDSA_ADDRESS_DOMAIN": "UNVERIFIED"
+      "verdicts": {
+        "openssh": "NOT_MET",
+        "curl": "NOT_MET"
       },
-      "graph": "docs/CAMPAIGN-B/assumptions.json",
-      "blocked_by": "A build and test run is required and is NOT admissible now: host available ~9 GiB, swap free 0; AGENTS.md \u00a724.4 cap = min(4g, available-8g) with floor 2g is not met (available-8g = 1g < 2g); measured debug-test peak is 4.0 GiB at a 4 GiB cap (\u00a76.1). Recorded NOT_RUN, never PASS."
+      "note": "still open; not changed or closed by this record. Full prior detail remains in git history and in the top-level candidate and frc5_per_site fields."
     }
   },
   "frc_decomposition": {
@@ -673,6 +691,30 @@
       "consumer": "openssh+curl",
       "applicable": true,
       "note": "executed kernel frames observed in libcrypto.so.3 (OpenSSH) and libssl.so.3's embedded copy (curl); loaded-DSO and consumer-binary digests recorded; per-site NO_PATH retained"
+    },
+    {
+      "subject": "CT release-0.0.65 claim (libcrypto 012ffd77..., run ea4b20ad4ed1b2a0)",
+      "consumer": "release-0.0.65",
+      "applicable": false,
+      "note": "NOT_RECONSTRUCTIBLE_AT_HEAD: named run absent (git ls-files count 0); current gate b629054b.../witness e5d64709... vs recorded 588529e0.../adbac702...; no 012ffd77 DSO retained; BUILD.md records CT NOT_RUN at 012ffd77. The evidence is historically bound to 012ffd77 and does not transfer to HEAD."
+    },
+    {
+      "subject": "CT release-split rebind (libcrypto 147b7b72..., run 2029c25a6ad2fc85)",
+      "consumer": "split and monolithic shared libcrypto",
+      "applicable": true,
+      "note": "PASS 13/13, exit 0; retained report/logs tracked; gate b629054b.../witness e5d64709... match current tools; source fingerprint 68897a0d... equals HEAD. Verifiable from retained evidence without a build; not re-executable because the DSO bytes are absent. Different record from evidence/release-0.0.65/CT-MATRIX.md."
+    },
+    {
+      "subject": "A19/A20/A21/A16/A11 re-emission chain",
+      "consumer": "release evidence identity",
+      "applicable": true,
+      "note": "Re-emitted in ordered passes through 950513ae2/579d1a91c/d61f3b959; pins advanced; candidate(S)==candidate(HEAD) rule (93d42fc5e) means later evidence-only commits do not invalidate. Exact freshness classification at HEAD is NOT_RUN in this audit (scan measured 14.08 GiB); last retained receipts report 339-433 named tests green."
+    },
+    {
+      "subject": "forensics/regression-baseline.json",
+      "consumer": "CI courts/static",
+      "applicable": false,
+      "note": "27 pre-existing regressions; the baseline was last regenerated at 0a86e1252 and does not describe HEAD. --update is forbidden as a repair; re-derive in the court venue and refresh once, bound to that candidate."
     }
   ],
   "candidate_digest": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
@@ -960,8 +1002,8 @@
     "unit": "openssh-authority-differential-and-cross-implementation-crypto",
     "axes": {
       "compatibility": "RUN",
-      "cryptography": "PARTIAL \u2014 cross-implementation agreement measured; Wycheproof/ACVP and constant-time NOT_RUN",
-      "safety": "NOT_RUN \u2014 not attempted by this unit"
+      "cryptography": "PARTIAL — cross-implementation agreement measured; Wycheproof/ACVP and constant-time NOT_RUN",
+      "safety": "NOT_RUN — not attempted by this unit"
     },
     "source_tarball_sha256": "d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11",
     "candidate": {
@@ -990,7 +1032,7 @@
       "candidate_pass_fail": "31/0",
       "authority_pass_fail": "31/0",
       "normalized_diff_hunks": 1,
-      "normalized_diff_classification": "environmental \u2014 the libcrypto path in the ldd lines (the experiment's independent variable)"
+      "normalized_diff_classification": "environmental — the libcrypto path in the ldd lines (the experiment's independent variable)"
     },
     "crypto_witness": {
       "transcript": "evidence/safe-compatible/openssh/differential/cross-verify.txt",
@@ -1033,17 +1075,24 @@
     }
   },
   "blocked_claims": [
-    "promotion adjudication: NOT_STARTED. Five decisions must be separated \u2014 FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
+    "promotion adjudication: NOT_STARTED. Five decisions must be separated — FRC evidence artifact, tracked installation libraries, protected-branch integration, release publication, SAFE_COMPATIBLE graduation.",
     "nonce-inverse residual: PROHIBITED_OPEN, cannot be moved by experiment; needs Design A, a fixed-width API, or a refused caller obligation.",
     "L2d/L3 at production width; L6c Fermat needs a primality proof.",
     "FRC-5: candidate-bound at 2ec587d7 and libssl adc238f3 (99 sites each) but 0 of 99 discharged; 5 kernel groups BLOCKED_TECHNICAL on per-kernel FRC-1 items; 2 mont_mul_cios_into source sites BLOCKED_NO_FRC_COVERAGE; 4 curl non-kernel mechanisms BLOCKED_NO_FRC_COVERAGE; FRC-6 EXECUTED is now PRESENT for the named kernels (ran under real workloads); per-site static NO_PATH is retained and is not converted by a higher-level execution witness; 37 source-side production sites remain BLOCKED, 2 of them with no FRC-1 item at all.",
     "FRC-10 semantic links L2/L5/L6/L11.",
     "silicon cache behaviour; native placement; load attribution G5.",
     "non-P-256 variable-length BIGNUM arithmetic; external-host reproduction; consumer graduation.",
-    "SAFE_COMPATIBLE OpenSSH: NOT MET \u2014 FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential, the cross-implementation ECDSA/ECDH/DH witnesses, the regress-unit suite and Wycheproof ECDSA/ECDH vectors are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md, REGRESS-UNITTESTS.md, WYCHEPROOF.md): no candidate defect; the 16 Wycheproof fail-against-expected vectors are shared with the authority and the compressed-point arm divergence is outside OpenSSH's reachable path. ACVP, finite-field-DH vectors and constant-time instrumentation remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
-    "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) \u2014 libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
-    "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY \u2014 the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) \u2014 benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
-    "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict."
+    "SAFE_COMPATIBLE OpenSSH: NOT MET — FRC-5 0/99 applicable sites, FRC-6 closure NOT_RUN at 2ec587d7. The authority-linked differential, the cross-implementation ECDSA/ECDH/DH witnesses, the regress-unit suite and Wycheproof ECDSA/ECDH vectors are now RUN (2026-12-01; evidence/safe-compatible/openssh/DIFFERENTIAL.md, REGRESS-UNITTESTS.md, WYCHEPROOF.md): no candidate defect; the 16 Wycheproof fail-against-expected vectors are shared with the authority and the compressed-point arm divergence is outside OpenSSH's reachable path. ACVP, finite-field-DH vectors and constant-time instrumentation remain NOT_RUN; see evidence/safe-compatible/GAP-openssh.md.",
+    "SAFE_COMPATIBLE curl: NOT MET (narrowed 2026-12-01) — libssl adc238f3 is now an evidence subject: FRC-5 bound to it (99 sites, 0 discharged; all 26 object sites instruction-identical to the 2ec587d7 kernels) and FRC-6 with curl's 33 libssl imports (all NO_PATH, EXECUTED ABSENT). The five kernels are the same code in both DSOs, but the non-kernel crypto the GET runs (AES-256-GCM/GHASH, HKDF-SHA384, ECDHE, RSA-2048 verify, ASN.1/X.509 parse) has no FRC-5 inventory and no safety evidence bound to adc238f3, and FRC-1/2/4 remain PARTIAL. See evidence/frc5/CANDIDATE-libssl-adc238f3.md and evidence/safe-compatible/GAP-curl.md.",
+    "STOP (memory-safety / instrument): LIBSSL-EMBEDDED-COPY — the distribution shell whole-archives the crate into both DSOs, so libssl carries a private crypto copy. Measured consumer-visible through the public C API: a CRYPTO_set_mem_functions hook does not see libssl's allocations (ctx_new 48 vs authority 332, ssl_new 0 vs 16) and an X509 parsed inside libssl is freed through libcrypto's hooked table (36/36 foreign frees vs 0) — benign with a malloc-wrapping hook, UB with jemalloc/pool/CRYPTO_dbg, and blind to the project's allocation-failure shim; also OPENSSL_init_ssl returns 1 and SSL_CTX_new succeeds after OPENSSL_cleanup, where the authority returns 0/NULL. Stock curl does not call the setter or re-init, so curl's functional path is unchanged and error text is identical; the defect is latent for curl, consumer-visible for the public API. Evidence: evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md, tools/libssl-copy-probe-output.txt.",
+    "incidental (separate from the embedded copy, measured): SSL_CTX_set_cipher_list returns 0 without raising on a non-matching list (ssl_lib.rs:11287), where the authority raises 0xa0000b9 'no cipher match'; consumer-visible via curl --ciphers. Track and fix separately; do not fold into the libssl-copy verdict.",
+    "CT release-0.0.65 claim (libcrypto 012ffd77..., libssl 4b0ce8f7..., run ea4b20ad4ed1b2a0, gate 588529e0..., witness adbac702...): NOT_RECONSTRUCTIBLE_AT_HEAD. The run directory is absent (git ls-files count 0); current gate/witness are b629054b.../e5d64709...; no 012ffd77 DSO is retained; evidence/release-0.0.65/BUILD.md itself records the CT gate NOT_RUN at 012ffd77. The retained run a35dec2a... has the recorded gate/witness but libcrypto 147b7b72 and exit 3 UNCLASSIFIED. Re-run requires the exact pair, canary, valgrind/ctgrind and a build venue.",
+    "CT release-split rebind at libcrypto 147b7b72: PASS 13/13, retained run 2029c25a6ad2fc85, current gate b629054b.../witness e5d64709..., source fingerprint 68897a0d.... Verifiable from the retained report/logs at HEAD but not re-executable without the 147b7b72 bytes (absent; /work does not exist). This is a different record from the 0.0.65 CT-MATRIX.",
+    "Docker/court: /var/run/docker.sock is root:docker 0660 and docker ps returns permission denied; CI courts job steps 3-10 and 14 are NOT_RUN; no host build is permitted. The regression-guard step is the only answerable step.",
+    "0.0.65 publication: BLOCKED on CARGO_REGISTRY_TOKEN; cargo publish returned error: no token found; nothing uploaded; crates.io still serves the previous version. evidence/release-0.0.65/PUBLICATION.md.",
+    "Split default build: no default may be flipped without a build venue; changing it requires two crate builds plus a link plus L4/L7 re-validation. Scoped in forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (e409453ce); no default changed.",
+    "CI courts red: 27 pre-existing regressions at HEAD including DOWNSTREAM-1000-SEAL, RT-RECEIPT-CLOSURE and RT-SUBSTITUTION-WITNESS pass->fail, 19 phase states complete->in-progress, open_obligations[phase20]/[phase24], blocking_dependencies, and the prerequisite-findings line (846 at the receipt; 844 after e225a46d5). Baseline last regenerated at 0a86e1252; --update is forbidden as a repair. Receipt forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md (447fd2eed).",
+    "Seal residuals: 23 stale artefacts remain (regeneration is seal-level); phase24_frf 24.11 has candidate-freeze e7ca50c4... vs derived 456a570e...; and 844 genuine prerequisite findings must be adjudicated at seal without adding a divergence row. forensics/CONVERGENCE-MODE-2026-12-08.md and PREREQUISITE-GATE-IDENTITY-REPAIR-2026-12-08.md."
   ],
   "reproducibility_finding": "A fresh clone is NOT a complete source tree: twelve gitignored forensics/authorities files are declared inputs and do not come with a clone, so the manifest is complete but a clone alone reproduces artifacts with a different input root (911 vs 923). Materialising the declared inputs gives an identical run. Recorded in REPRODUCTION-2ec587d7-NOTE.md.",
   "evidence_subject_promoted": {
@@ -1086,9 +1135,9 @@
     "written": "2026-12-01",
     "unit": "openssh-regress-unittests-and-wycheproof-vectors",
     "axes": {
-      "compatibility": "RUN \u2014 OpenSSH unit suite, both arms",
-      "cryptography": "PARTIAL \u2014 Wycheproof ECDSA/ECDH RUN; ACVP, finite-field-DH vectors and constant-time NOT_RUN",
-      "safety": "NOT_RUN \u2014 not attempted by this unit"
+      "compatibility": "RUN — OpenSSH unit suite, both arms",
+      "cryptography": "PARTIAL — Wycheproof ECDSA/ECDH RUN; ACVP, finite-field-DH vectors and constant-time NOT_RUN",
+      "safety": "NOT_RUN — not attempted by this unit"
     },
     "candidate": {
       "libcrypto_sha256": "2ec587d7bfe3441322e9bb29604b802c562d640ebb741619e4cf272d38a933bb",
@@ -1110,7 +1159,7 @@
       "tests_ok_each_arm": 868,
       "differing_outcomes": 0,
       "excluded": [],
-      "shared_failure": "utf8 aborts at test #1 utf8_setlocale on both arms; image has only C/C.utf8/POSIX and no en_US locale source \u2014 environmental"
+      "shared_failure": "utf8 aborts at test #1 utf8_setlocale on both arms; image has only C/C.utf8/POSIX and no en_US locale source — environmental"
     },
     "wycheproof": {
       "receipt": "evidence/safe-compatible/openssh/WYCHEPROOF.md",
@@ -1128,8 +1177,8 @@
       "failures_all_shared_with_authority": true,
       "cross_arm_differences": 6,
       "cross_arm_difference_class": "compressed-point vectors (result acceptable): authority accepts, candidate rejects; unreachable via OpenSSH get_ec, which handles uncompressed points only",
-      "acvp": "NOT_RUN \u2014 no local ECDSA-sig-ver/KAS vector set",
-      "finite_field_dh": "NOT_RUN \u2014 Wycheproof has no modular-exponentiation DH corpus"
+      "acvp": "NOT_RUN — no local ECDSA-sig-ver/KAS vector set",
+      "finite_field_dh": "NOT_RUN — Wycheproof has no modular-exponentiation DH corpus"
     },
     "memory_gate": {
       "available_gib": 13,
@@ -1143,7 +1192,7 @@
       }
     },
     "obligations": {
-      "discharged": "none \u2014 evidence only",
+      "discharged": "none — evidence only",
       "retained": [
         "ACVP ECDSA/KAS vectors",
         "finite-field-DH standards corpus",
@@ -1241,34 +1290,34 @@
       },
       "pre_fix_defect_reproduced": true,
       "pre_fix_repro": "free-only LD_PRELOAD interposer; pre-fix DSOs b240aa41/b3968391: free(): invalid pointer, exit 134; fixed DSOs 222712652e/95c11de6: exit 0 (arena allocs 2333->48, all-or-nothing). Negative control (arena block freed by libc) aborts 134 in both.",
-      "poison_shape_repro": "NOT_RUN \u2014 the layout witness uses the sibling's own accessor and a same-source sibling verifies TRUSTED; poison needs a mismatched-layout sibling, not constructible here. Coupling removed and structurally tested.",
+      "poison_shape_repro": "NOT_RUN — the layout witness uses the sibling's own accessor and a same-source sibling verifies TRUSTED; poison needs a mismatched-layout sibling, not constructible here. Coupling removed and structurally tested.",
       "invariant": "allocator triple resolves all-or-nothing, once, monotone, independent of BRIDGE_LAYOUT; err ring shared only when the triple is SHARED",
-      "memory_gate": "available_gib=10; court cap 4g (reused, \u00a724.4); oom=0 oom_kill=0; release build peak at cap=4g; one heavy command at a time",
+      "memory_gate": "available_gib=10; court cap 4g (reused, §24.4); oom=0 oom_kill=0; release build peak at cap=4g; one heavy command at a time",
       "gate": "cargo fmt --check PASS; cargo clippy --all-targets -D warnings PASS; cargo test --lib 2682 passed/0 failed/56 ignored (floor 2678/0/56)"
     }
   },
   "next_task": {
-    "title": "TLS-HYBRID-INTEROP — downgrade and resumption tests for the RFC 10024 hybrid groups",
-    "note": "The interop and negotiated-group-accessor work is done (6/6, 7/7 after R1, 5/5 secp; forensics/tls-hybrid/INTEROP.md). The item stays OPEN only for downgrade and resumption: a single-group configuration removes the negotiation choice, so downgrade resistance is untested, and the reduced TLS 1.3 handshake does not populate session->kex_group on resumption. Do not change DEFAULT_GROUPS.",
+    "title": "CLAIM-APPLICABILITY-AUDIT-REMAINDER -- the four claim families not yet given an exact HEAD status",
+    "note": "The CT family now has an observed status (NOT_RECONSTRUCTIBLE_AT_HEAD for the 0.0.65 record; the 147b7b72 rebind is retained). Apply the same method to the 1,000-family corpus, the curl/OpenSSH courts, the split ABI/ownership witnesses, and build reproducibility. Read-only: no evidence record is edited, no Rust build, no court.",
+    "supersedes": "TLS-HYBRID-INTEROP (downgrade and resumption tests) remains open but is queued behind the build venue; its full brief is in git history at the prior checkpoint value.",
     "inputs": [
-      "src/ssl/tls13_enc.rs",
-      "src/ssl/t1_lib.rs",
-      "src/ssl/statem/statem_clnt.rs",
-      "src/ssl/statem/statem_srvr.rs",
-      "forensics/tls-hybrid/INTEROP.md",
-      "forensics/tls-hybrid/ORDER-RFC10024.md"
+      "forensics/CLAIM-MIGRATION-INVENTORY-2026-12-08.md",
+      "docs/CHECKPOINT.json",
+      "docs/HANDOFF-2026-12-08.md",
+      "forensics/CT-APPLICABILITY-AND-CHECKPOINT-2026-12-08.md",
+      "the record and producer paths named in inventory sections 2.2-2.5"
     ],
     "acceptance_criteria": [
-      "a TLS 1.3 test attempts an active downgrade across a mixed classical+hybrid group list and requires it to be refused",
-      "a hybrid session resumes, session->kex_group is populated by the reduced handshake, and the resumed connection reports the negotiated group",
-      "DEFAULT_GROUPS unchanged; hybrids remain selectable only when configured",
-      "fmt, clippy -D warnings, and library tests pass with no removed or newly ignored test",
-      "exact commands, memory cap, observed peak and cgroup peak recorded; one heavy command at a time; no constant-time or SAFE_COMPATIBLE claim"
+      "each of the four claims has an exact status: RECONSTRUCTIBLE_AT_HEAD, RECONSTRUCTIBLE_FROM_RETAINED_RUN, NOT_RECONSTRUCTIBLE_AT_HEAD, or BLOCKED",
+      "each status names the observed command and the observed value; no soft statement",
+      "run/record resolution, gate/tool digest comparison, source ancestry and build-relevant separation, and reconstructibility are reported per claim",
+      "no evidence record or source is changed; diff is bounded to the receipt and (if requested) docs/CHECKPOINT.json",
+      "the receipt is under forensics/ and lists files changed, commands, observations and NOT_RUN"
     ],
-    "read_only": false,
-    "context_budget": "one dispatch; read the two TLS enc/group files and the resumption path; do not dump the full atlases",
-    "memory_cap": "cap = min(4g, available-8g), floor 2g; debug test build in docker/openssl-rs-court.sh with CARGO_BUILD_JOBS=4 and --test-threads=4; abort if available-8g < 2g",
-    "blocked_by": "none for a debug test build at the §24.4 4 GiB cap; a full P1000 re-run would need 8 GiB and is not admissible under that cap"
+    "read_only": true,
+    "context_budget": "one dispatch; read the inventory and the named record sets only; do not dump evidence/** JSON blobs; expect <8k tokens of output",
+    "memory_cap": "Python/git/docs only. Any Python scan under systemd-run cap = min(4g, available-8g), floor 2g; do not run evidence_currency.py --freshness (measured 14.08 GiB) or a full unittest discover (requires available >= 24 GiB).",
+    "blocked_by": "none for a read-only audit; re-running any claim requires the court/build venue and is NOT_RUN"
   },
   "then": [
     "Split Increment 1: compile src/ssl/ssl_err_legacy.rs under the cfg partition — crosses exactly one boundary item (runtime::dso_shared::openssl_init_crypto) and emits only ERR_load_SSL_strings; Increment 0 is DONE (forensics/rt-split/INCREMENT-0.md).",
@@ -1455,7 +1504,7 @@
   },
   "libssl_errq_classification_fix": {
     "written": "2026-12-01T19:50:00Z",
-    "subject": "two measured libssl divergences from evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md \u00a79 and tools/libssl-errq-probe-output.txt",
+    "subject": "two measured libssl divergences from evidence/safe-compatible/LIBSSL-EMBEDDED-COPY.md §9 and tools/libssl-errq-probe-output.txt",
     "source_commit": "6bb345baf",
     "source_commit_note": "staging HEAD 6bb345baf; uncommitted working tree (four src files). No exported signature, #[repr(C)] layout or SONAME change.",
     "divergences": [
@@ -1464,7 +1513,7 @@
         "authority": "ssl/ssl_lib.c:3384 (SSL_CTX) and :3408 (SSL): ERR_raise(ERR_LIB_SSL, SSL_R_NO_CIPHER_MATCH) then return 0; sk==NULL returns 0 without raising",
         "before": "returned 0 with an empty error queue (src/ssl/ssl_lib.rs:11287-11289 marker only)",
         "after": "raise_ssl(SSL_R_NO_CIPHER_MATCH, 3384/3408) then 0; reason 185 already in src/runtime/err_strings.rs:828",
-        "test": "ssl::statem::statem_srvr::tls12_group_tests::cipher_list_selecting_no_tls12_suite_returns_zero (extended) \u2014 failed pre-fix with queue [] vs [185]",
+        "test": "ssl::statem::statem_srvr::tls12_group_tests::cipher_list_selecting_no_tls12_suite_returns_zero (extended) — failed pre-fix with queue [] vs [185]",
         "status": "fixed"
       },
       {
@@ -1472,7 +1521,7 @@
         "authority": "ssl/statem/statem_clnt.c:238-241: TLS1.3 read-transition failure goes to err -> SSLfatal(s, SSL3_AD_UNEXPECTED_MESSAGE=10, SSL_R_UNEXPECTED_MESSAGE=244); the type is checked at READ_STATE_HEADER before the body",
         "before": "tls13_client_drive returned client_wait for a Certificate whose body had not arrived; SSL_connect=-1 with SSL_ERROR_WANT_READ and an empty queue",
         "after": "the ClientHello->ServerHello read arm consults the new rec_layer_s3::tls13_buffered_handshake_type for a complete header and raises ossl_statem_fatal(SSL_AD_UNEXPECTED_MESSAGE, SSL_R_UNEXPECTED_MESSAGE) for any non-ServerHello first message, complete or partial; alert 10",
-        "test": "ssl::statem::statem_clnt::dhe_tests::early_certificate_is_an_unexpected_message (new) \u2014 failed pre-fix with SSL_get_error 2 vs 1",
+        "test": "ssl::statem::statem_clnt::dhe_tests::early_certificate_is_an_unexpected_message (new) — failed pre-fix with SSL_get_error 2 vs 1",
         "status": "fixed",
         "scope_note": "bounded to the first read transition; the reduced driver still dispatches later read states per arm. No general state-table rewrite was required."
       }
@@ -1514,7 +1563,7 @@
     }
   },
   "superseded_next_task_2026-12-01": {
-    "title": "FRC-1 SOS (item 1.16) \u2014 decompose the SOS multiply proof, or decompose the cios4 oracle so 1.17 can be re-run",
+    "title": "FRC-1 SOS (item 1.16) — decompose the SOS multiply proof, or decompose the cios4 oracle so 1.17 can be re-run",
     "note": "The per-site adjudication is in place and cios4_equiv_full_width was executed: it failed on the oracle's reduce_512 unwinding assertion (BLOCKED_INFEASIBLE), produced no mathematical verdict, and would flip 0 deployed sites even on a pass. Do not run more single-query bit-blasting at 4 GiB. The largest remaining kernel-specific blocker is the P-256 REDC remainder (1.11-1.15, 13 sites), recorded infeasible at production width; the only FRC-1 item covering a kernel with no width-specific theorem is SOS (1.16, 5 object + 3 source sites). Apply the decomposition to SOS, or decompose the cios4 oracle into lemmas, within the same memory gate.",
     "inputs": [
       "evidence/frc/FRC-1-2-4-DECOMPOSITION-PER-SITE.md",
