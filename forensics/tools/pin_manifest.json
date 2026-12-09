@@ -220,8 +220,8 @@
     },
     {
       "generator": "A11",
-      "declared": "9d1ee042b1c35104f737032b54cbee44365bce9b",
-      "full": "9d1ee042b1c35104f737032b54cbee44365bce9b",
+      "declared": "2bb2727cad48e76f84ed724500430dd030e01eed",
+      "full": "2bb2727cad48e76f84ed724500430dd030e01eed",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "freezeTime": true,
@@ -244,6 +244,10 @@
         {
           "declared": "ebc30fd83432efdeee3c2f3b741f70e7fda34c62",
           "full": "ebc30fd83432efdeee3c2f3b741f70e7fda34c62"
+        },
+        {
+          "declared": "9d1ee042b1c35104f737032b54cbee44365bce9b",
+          "full": "9d1ee042b1c35104f737032b54cbee44365bce9b"
         }
       ]
     }
