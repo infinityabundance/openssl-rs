@@ -39,6 +39,10 @@ Measured at `S = 1550dedf5` in the A11 pass, committed as `eaf057dbe`
 | `INCONSISTENT` | 29 (pre-existing; A21 records declare no observation commit) |
 | peak | cgroup `memory.peak` 380,096,512 B (362.5 MiB) at a 4 GiB cap; `oom 0`, `oom_kill 0`, exit 0 |
 
+The later evidence-inconsistency closure (`0186be9a3`) moved this to
+`CURRENT=14`, `OBSERVED_ON_OTHER_LINEAGE=30`, `INCONSISTENT=22`; those are the
+counts in `docs/STATUS-2026-12-08.md` §3.
+
 ### 2.2 Population and re-emission results
 
 | family | measured | source |
@@ -54,8 +58,8 @@ Measured at `S = 1550dedf5` in the A11 pass, committed as `eaf057dbe`
 
 | profile | peak | cap / result | source |
 |---|---|---|---|
-| `--freshness` cold | cgroup 347,529,216 B (331 MiB), child 382 MiB | 4 GiB, no OOM | `INCREMENTAL-VERIFICATION` §E |
-| `--freshness` warm | cgroup 108,302,336 B (103 MiB), child 109 MiB | 4 GiB, no OOM | `INCREMENTAL-VERIFICATION` §E |
+| `--freshness` cold | cgroup 387.6 MiB (range 372.0–387.6 MiB across the two runs), peak RSS 402.6 MiB; 3,542 blobs hashed | 4 GiB, `oom_kill 0` | `INCREMENTAL-REUSE` §C; `MEMORY-COURT-MERKLE` §C |
+| `--freshness` warm | cgroup 122.2 MiB (range 105.3–122.2 MiB across the two runs), peak RSS 126.2 MiB; **0** blobs hashed, **1212 / 1255** records reused (43 recomputed/unreusable) | 4 GiB, `oom_kill 0` | `INCREMENTAL-REUSE` §C; `MEMORY-COURT-MERKLE` §C |
 | A11 re-emission | cgroup 4,294,967,296 B (= cap; page cache) | 4 GiB, `oom 0` | `CHAIN-FINAL-A11-FRESHNESS` §A |
 | A16 re-emission | cgroup 4 G (= cap; checkout page cache) | 4 GiB, no OOM | `CHAIN-FINAL-A16` §A |
 | A16 population verification | 246,734,848 B | 2 GiB, `oom 0` | `CHAIN-FINAL-A16` §B |
@@ -63,6 +67,16 @@ Measured at `S = 1550dedf5` in the A11 pass, committed as `eaf057dbe`
 | A16 producer, 1285 members (~2.28 GB ×2) | `VmHWM` 90,824 KiB (88.7 MiB) | in-process | `A16-BOUNDED-CACHE` §D/E |
 | ABI fingerprint run | maxrss 107,252 KiB; cgroup 369,672,192 B (352 MiB) | 16 GiB, no OOM | `ABI-FINGERPRINT-REEMIT` §B |
 | incremental index footprint | 3,026,944 B | — | `INCREMENTAL-VERIFICATION` §E |
+
+The two `--freshness` rows are **tool-scoped**: measured with the
+incremental-reuse tool state committed at HEAD `46597aa33` (`2bf893e33` memory
+court, `38b0acb45` record reuse, `46597aa33` sound classifications;
+`forensics/INCREMENTAL-REUSE-2026-12-08.md`, `forensics/MEMORY-COURT-MERKLE-2026-12-08.md`).
+The build-relevant candidate `S=6ec302378` and `src/` are unchanged by those
+tool commits; the values describe the tool at that HEAD, not a new candidate.
+The cold and warm runs agree on classifications
+(`CURRENT=14, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=30, NO_OBSERVATION=1176,
+INCONSISTENT=22`; 1255 scanned) and on the Merkle root.
 
 ### 2.4 Tests actually executed (named modules; no discovery)
 

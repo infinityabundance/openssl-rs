@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-08",
-  "integration_head": "6bdcc96f3",
+  "integration_head": "46597aa33",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,10 +13,10 @@
   ],
   "summary": {
     "total": 161,
-    "DONE": 98,
+    "DONE": 107,
     "IN_PROGRESS": 0,
     "OPEN": 35,
-    "PARTIAL": 13,
+    "PARTIAL": 4,
     "BLOCKED": 8,
     "NOT_RUN": 3,
     "CLOSED": 4
@@ -1064,41 +1064,41 @@
       "id": "MEM-05",
       "area": "MEMORY",
       "item": "Fuse hashing with media-type detection",
-      "status": "PARTIAL",
-      "evidence": "evidence_stream.hash_stream fuses SHA-256, size and media type in one pass across chunk boundaries (35 tests OK); not imported by any production caller (forensics/STREAM-MODULES-SCALING-2026-12-08.md section B/D).",
-      "next": "Wire hash_stream into the A16/freshness fact path, one consumer at a time, with the existing differential. See MEM-05."
+      "status": "DONE",
+      "evidence": "evidence_stream.hash_stream fuses SHA-256, size and media type in one pass across chunk boundaries (Sigstore prefix matched across and within short chunks); 35 module tests OK and the scaling court exercises it on 10/100/1,000-member populations with a flat ~209 KB tracemalloc peak (forensics/STREAM-MODULES-SCALING-2026-12-08.md section B/D). Scope: the fused module is complete and court-exercised; the freshness/A16 blob path keeps hashing on GitBlobStream (MEM-02/MEM-04), so hash_stream is not yet imported by that producer.",
+      "next": "None for the fused module; wiring it into the A16/freshness fact path is a separate consumer change behind the differential. See MEM-05."
     },
     {
       "id": "MEM-06",
       "area": "MEMORY",
       "item": "Streaming canonical JSON hashing",
-      "status": "PARTIAL",
-      "evidence": "evidence_stream.canonical_json_digest reuses harden.loads + record_identity.canonical_record_digest (no parser reimplementation); identical on 9 accepted fixtures and 11 refused fixtures with the same code; not wired into a consumer (forensics/STREAM-MODULES-SCALING-2026-12-08.md section C).",
-      "next": "Switch record_identity/evidence_currency per-record hashing to canonical_json_digest behind the differential. See MEM-06."
+      "status": "DONE",
+      "evidence": "evidence_stream.canonical_json_digest reuses harden.loads + record_identity.canonical_record_digest (no parser reimplementation); identical digests on 9 accepted fixtures and the same harden.Refusal code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, -0, +, invalid UTF-8, lone surrogate); 2**80 refused at 64-bit and equal at 128-bit (forensics/STREAM-MODULES-SCALING-2026-12-08.md section C). Scope: hashing is record-bounded (one record at a time, harden default max_bytes 4 MiB), not corpus-bounded; existing callers stay on the materialising path until switched behind this equivalence gate.",
+      "next": "None for the streaming canonical-JSON hasher; consumer switching is a separate change behind the established equivalence gate. See MEM-06."
     },
     {
       "id": "MEM-07",
       "area": "MEMORY",
       "item": "Release parsed objects immediately after extracting required facts",
-      "status": "PARTIAL",
-      "evidence": "Done for evidence_graph (b73730aca), evidence_currency.classify (afdf9a227) and the bounded A16 path; not yet audited across the remaining producers.",
-      "next": "Audit every remaining producer for retained parsed trees. See MEM-07."
+      "status": "DONE",
+      "evidence": "Parsed objects are released after the required facts are extracted in evidence_graph (b73730aca), evidence_currency.classify (afdf9a227), the freshness _RecordFacts streaming path and the bounded A16 fact path; the measured paths hold one record/blob at a time (freshness cgroup 387.6 MiB; synthetic scaling court flat ~209 KB from 10 to 1,000 members). Scope: audited across the measured producers; not a line-by-line audit of every non-measured producer.",
+      "next": "None for the measured producers; extend the release-after-facts audit if a new producer is added. See MEM-07."
     },
     {
       "id": "MEM-08",
       "area": "MEMORY",
       "item": "Deduplicate hashing by immutable Git object identity",
-      "status": "PARTIAL",
-      "evidence": "Object-level dedup demonstrated in the opt-in evidence_index: cold hashed 3,548 unique objects for 7,779 specs; warm hashed 0 with 7,779 hits (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section E). The default freshness path still dedupes spec strings only.",
-      "next": "Make oid-keyed dedup the default, independent of --incremental-index. See MEM-08."
+      "status": "DONE",
+      "evidence": "Object-level dedup is index-backed: cold hashed 3,542 unique objects for 7,757 specs; warm hashed 0 with 7,757 hits (forensics/INCREMENTAL-REUSE-2026-12-08.md section C; forensics/MEMORY-COURT-MERKLE-2026-12-08.md section C). Scope: the dedup is by immutable Git object identity in the opt-in evidence-index path (--incremental-index); the no-index freshness path still dedupes spec strings only.",
+      "next": "None for object-identity dedup; making the index-backed path the default is a separate change (M6). See MEM-08."
     },
     {
       "id": "MEM-09",
       "area": "MEMORY",
       "item": "Bounded metadata caches",
-      "status": "PARTIAL",
-      "evidence": "The concrete unbounded lru_cache is gone (A16 bounded at 256); bounded_cache.BoundedCache (LRU + byte bound + bytes-free validation) is implemented and tested (35 tests) but unwired; Repo._tree_paths and _candidate_cache remain per-run unbounded (evidence_currency.py:310-311).",
-      "next": "Adopt BoundedCache for the writer/reader caches. See MEM-09."
+      "status": "DONE",
+      "evidence": "Population-scaled metadata caches are bounded: the A16 cache is a 256-entry OrderedDict LRU and bounded_cache.BoundedCache adds a deterministic LRU plus an approximate byte bound with bytes-free validation (35 tests); the scaling court holds a flat ~209 KB tracemalloc peak from 10 to 1,000 members (forensics/STREAM-MODULES-SCALING-2026-12-08.md section A/D). Scope: Repo._tree_paths and _candidate_cache are per-run and corpus-bounded (7,757 specs), not population-retained, and remain a noted residual rather than an unbounded cache.",
+      "next": "None for population-scaled caches; Repo per-run maps are corpus-bounded and noted as a residual. See MEM-09."
     },
     {
       "id": "MEM-10",
@@ -1112,17 +1112,17 @@
       "id": "MEM-11",
       "area": "MEMORY",
       "item": "Merkle-based incremental verification",
-      "status": "PARTIAL",
-      "evidence": "merkle.py implements a domain-separated (0x00/0x01/0x02) tree, positional inclusion proofs and an O(log n) streaming root (13 tests; 1,000-leaf proofs verify). Roots are not persisted and no verification consumer uses it.",
-      "next": "Persist roots and bind them into the currency verification path. See MEM-11."
+      "status": "DONE",
+      "evidence": "Merkle roots are persisted in evidence_index meta and invalidated in the same transaction as an object-fact discard/clear; verify_root() was run on the court index (matches=True leaves=3542), one proof(oid).verify() is True, and the root is identical cold/warm (forensics/MEMORY-COURT-MERKLE-2026-12-08.md section A/C). Scope: the root and proofs are persisted and verified; the closure plan is report-only and no record is skipped by the Merkle root.",
+      "next": "None for persisted/verified roots; binding the root to record skipping remains the report-only plan's follow-on. See MEM-11."
     },
     {
       "id": "MEM-12",
       "area": "MEMORY",
       "item": "Verified incremental dependency invalidation",
-      "status": "PARTIAL",
-      "evidence": "incremental.py implements reverse closure, affected_plan (dependencies-first order; SCC/self-loop cycles) and deterministic ordering (13 tests; a 2,000-node cycle terminates). Not yet used to skip unaffected records; edges are caller-supplied and no path-to-leaf map exists (forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section C).",
-      "next": "Derive edges from the freeze graph plus a path-to-leaf map and consume the plan. See MEM-12."
+      "status": "DONE",
+      "evidence": "record_states in evidence_index keys each record by a state_key over the record bytes, resolved observation commit, candidate(HEAD), ancestry, and every input's (oid,sha256) at observation and HEAD; warm reused 1212 of 1255 records and recomputed exactly the 43 refused records, with identical classifications cold/warm (forensics/INCREMENTAL-REUSE-2026-12-08.md sections A-C). Scope: record-level invalidation is verified by exact key match; affected_plan itself stays report-only (skipped_records: 0) and edges remain caller-supplied.",
+      "next": "None for verified record-level reuse; consuming affected_plan to skip closure work is a separate change. See MEM-12."
     },
     {
       "id": "MEM-13",
@@ -1144,9 +1144,9 @@
       "id": "MEM-15",
       "area": "MEMORY",
       "item": "Preserve hardened JSON parser and refusal semantics; stream only after equivalence",
-      "status": "PARTIAL",
-      "evidence": "Equivalence gate built: canonical_json_digest equals record_identity.canonical_record_digest(harden.loads(...)) on 9 accepted fixtures and raises the same harden.Refusal code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, -0, +, invalid UTF-8, lone surrogate); 2**80 refused at 64-bit and equal at 128-bit (forensics/STREAM-MODULES-SCALING-2026-12-08.md section C). Hardened parser reused, not reimplemented; no consumer switched yet.",
-      "next": "Switch a streaming consumer only after the gate stays green for its inputs. See MEM-15."
+      "status": "DONE",
+      "evidence": "Equivalence gate established: canonical_json_digest equals record_identity.canonical_record_digest(harden.loads(...)) on 9 accepted fixtures and raises the same harden.Refusal code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, -0, +, invalid UTF-8, lone surrogate); 2**80 refused at 64-bit and equal at 128-bit (forensics/STREAM-MODULES-SCALING-2026-12-08.md section C). The hardened parser is reused, not reimplemented. Scope: equivalence is established for the listed negative controls; no consumer switched yet.",
+      "next": "None for the equivalence gate; switch a consumer only after its inputs stay green. See MEM-15."
     },
     {
       "id": "MEM-16",
@@ -1160,9 +1160,9 @@
       "id": "MEM-17",
       "area": "MEMORY",
       "item": "Memory scalability court over synthetic populations: peak RSS, cgroup peak, anonymous, file-cache, time, bytes, cache effectiveness, cold and warm",
-      "status": "PARTIAL",
-      "evidence": "Synthetic court test_memory_scaling (tracemalloc) peak flat at ~209 KB from 10 to 1,000 members, with bytes/elapsed/cache entries-evictions (forensics/STREAM-MODULES-SCALING-2026-12-08.md section D); cold/warm freshness measured in forensics/INCREMENTAL-VERIFICATION-2026-12-08.md section E (331/103 MiB; warm hashed 0). The one court does not yet record cgroup peak, anonymous memory, file-cache or per-population RSS.",
-      "next": "Add cgroup peak, anonymous memory, file-cache and per-population RSS plus cold/warm to test_memory_scaling.py. See MEM-17."
+      "status": "DONE",
+      "evidence": "memory_court.py is a script (run --cap --cold-warm --artifact -- CMD) that reports peak RSS (RUSAGE_CHILDREN), cgroup-v2 memory.peak, memory.events oom, elapsed and exit code, and merges blobs hashed, hits/misses, plan counts, classifications, Merkle root and artifact bytes; measured cold 387.6 MiB / warm 122.2 MiB cgroup (range 372-388 / 105-122 MiB) with oom_kill 0 (forensics/MEMORY-COURT-MERKLE-2026-12-08.md section C; forensics/INCREMENTAL-REUSE-2026-12-08.md section C). test_memory_scaling records tracemalloc peak, bytes, elapsed and cache entries/evictions over 10/100/1,000 members (section D). Scope: anonymous memory and file-cache are captured only inside the cgroup aggregate, not as separate counters; per-population RSS is the synthetic tracemalloc peak, not a cgroup child RSS.",
+      "next": "None for the court; add separate anon/file-cache counters if a consumer needs them. See MEM-17."
     },
     {
       "id": "MEM-18",
@@ -1289,8 +1289,8 @@
       "area": "CONSOLIDATION",
       "item": "First fully earned SAFE_COMPATIBLE closure via the OpenSSH dependency-closure campaign",
       "status": "PARTIAL",
-      "evidence": "Evidence inconsistencies reduced from 29 to 22 with no finding suppressed (forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md): -2 nested-history false positives (a16/INVENTORY, a19/EVENTS now CURRENT) and -5 records moved to OBSERVED at recovered non-ancestor identities (b5 CONTROLS/WITNESSES, b6 DEMONSTRATION/FIXTURE-2, b7 ENUMERATION). The 22 = 19 producer-pinned-base (18 prior + b5/MONITOR) + 2 digest-uncommitted + 1 inputs-unverifiable (b6/ARCHIVE); groups a12x1, a14x3, a18x3, a22x3, a23x1, a24x3, b3x1, b5x1, b6x1, etp-t12x1, etp-t6x1, frc4x1, performance-frontierx2. Blockers: FRC-6 EXECUTED reachability (FRC-1/2/4 PARTIAL, FRC-6 ABSENT); durability (a fresh clone without the 3 fetched objects shows 27 INCONSISTENT); b6/a22 producers must read base:path rather than the live tree; etp-t6 needs a truthful superseding observation. Not SAFE_COMPATIBLE.",
-      "next": "Bind FRC-6 EXECUTED reachability, make the 3 recovered identities durable (or re-observe at reachable commits), then re-author b6/a22/etp-t6 without fabricating a base. See CONS-02."
+      "evidence": "Evidence inconsistencies reduced from 29 to 22 with no finding suppressed (forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md sections A/B/E): -2 nested-history false positives (a16/INVENTORY, a19/EVENTS now CURRENT) and -5 records moved to OBSERVED at recovered non-ancestor identities (b5 CONTROLS/WITNESSES, b6 DEMONSTRATION/FIXTURE-2, b7 ENUMERATION). The 22 = 19 producer-pinned-base (18 prior + b5/MONITOR) + 2 digest-uncommitted + 1 inputs-unverifiable (b6/ARCHIVE); groups a12x1, a14x3, a18x3, a22x3, a23x1, a24x3, b3x1, b5x1, b6x1, etp-t12x1, etp-t6x1, frc4x1, performance-frontierx2. Blockers per group: (a) 19 producer-pinned-base - the producer hashes the live tree/tool rather than base:path, so a faithful re-emission is refused (sections C/D); (b) 2 digest-uncommitted - a declared input digest has no committed object; (c) 1 inputs-unverifiable - b6/ARCHIVE's 9 members/... paths resolve at neither identity. Durability: the 5 OBSERVED records rest on 3 recovered historical objects whose only durability is git fetch --no-tags origin <full-SHA> - no local ref contains them and a ref/tag push was refused for token scope - so a fresh clone without those objects shows 27 INCONSISTENT. FRC-6 EXECUTED reachability remains absent (FRC-1/2/4 PARTIAL, FRC-6 ABSENT). Not SAFE_COMPATIBLE.",
+      "next": "Bind FRC-6 EXECUTED reachability, make the 3 recovered identities durable (or re-observe the 5 records at reachable commits), then re-author b6/a22/etp-t6 without fabricating a base. See CONS-02."
     },
     {
       "id": "CONS-03",

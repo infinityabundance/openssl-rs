@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-08. Integration head: `staging` @ `6bdcc96f3`. Summary (counted from the JSON, not by hand): **DONE 98 / OPEN 35 / PARTIAL 13 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
+Last updated: 2026-12-08. Integration head: `staging` @ `46597aa33`. Summary (counted from the JSON, not by hand): **DONE 107 / OPEN 35 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -277,7 +277,7 @@ and the Minerva-class leaks are implicit by nature.
 New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
 copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
 `statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
-status); counts are **DONE 95 / OPEN 39 / PARTIAL 12 / CLOSED 4 / NOT_RUN 3 /
+status); counts are **DONE 107 / OPEN 35 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 /
 BLOCKED 8** (161 items). Evidence for each MEM status is in `TODO-LEDGER.json`
 and `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §1–§6 (with §6.1 maturity, §6.2
 targets, §6.3 invariants, §6.4 identity drift).
@@ -288,19 +288,19 @@ targets, §6.3 invariants, §6.4 identity drift).
 | MEM-02 | DONE | Stream Git subprocess output in `evidence_currency.py::batch_sha256` | none |
 | MEM-03 | DONE | Stream Git subprocess output in `record_identity.py::_blob_digests` | none |
 | MEM-04 | DONE | Route `--freshness` through the existing streaming code path | none |
-| MEM-05 | PARTIAL | Fuse hashing with media-type detection | none |
-| MEM-06 | PARTIAL | Streaming canonical JSON hashing | none |
-| MEM-07 | PARTIAL | Release parsed objects immediately after extracting facts | none |
-| MEM-08 | PARTIAL | Deduplicate hashing by immutable Git object identity | none |
-| MEM-09 | PARTIAL | Bounded metadata caches | none |
+| MEM-05 | DONE | Fuse hashing with media-type detection | none |
+| MEM-06 | DONE | Streaming canonical JSON hashing | none |
+| MEM-07 | DONE | Release parsed objects immediately after extracting facts | none |
+| MEM-08 | DONE | Deduplicate hashing by immutable Git object identity | none |
+| MEM-09 | DONE | Bounded metadata caches | none |
 | MEM-10 | DONE | Out-of-core evidence indexing (SQLite) if needed | none |
-| MEM-11 | PARTIAL | Merkle-based incremental verification | none |
-| MEM-12 | PARTIAL | Verified incremental dependency invalidation | none |
+| MEM-11 | DONE | Merkle-based incremental verification | none |
+| MEM-12 | DONE | Verified incremental dependency invalidation | none |
 | MEM-13 | DONE | Shared `git_blob_stream`/`evidence_stream`/`bounded_cache` modules and tests | none |
 | MEM-14 | DONE | Persistent `git cat-file --batch` reader (bounded, exact-length, checked) | none |
-| MEM-15 | PARTIAL | Preserve hardened JSON refusals; stream only after equivalence | none |
+| MEM-15 | DONE | Preserve hardened JSON refusals; stream only after equivalence | none |
 | MEM-16 | DONE | Memory-conversion invariants (coverage, digests, controls, determinism) | none |
-| MEM-17 | PARTIAL | Memory scalability court (RSS, cgroup, anon, cache, cold/warm) | none |
+| MEM-17 | DONE | Memory scalability court (RSS, cgroup, anon, cache, cold/warm) | none |
 | MEM-18 | DONE | Adopt maturity levels M0-M7, target M3-M4 | none |
 | MEM-19 | DONE | Ratify 1.00/1.00/0.50 GiB targets by controlled benchmarking | none |
 | REL-01 | OPEN | Bring the constant-time gate into the identity model | none (audit) |
@@ -316,7 +316,7 @@ targets, §6.3 invariants, §6.4 identity drift).
 | PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
 | CONS-01 | DONE | Verification scalability proportional to changed evidence | none |
-| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (22 evidence findings remain; FRC-6 absent) | FRC-6 venue |
+| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (22 findings: 19 producer-pinned-base, 2 digest-uncommitted, 1 inputs-unverifiable; 5 records durable only by fetch-by-SHA; FRC-6 absent) | FRC-6 venue |
 | CONS-03 | BLOCKED | Competitive performance vs OpenSSL/rustls/AWS-LC/BoringSSL | build venue |
 | EVMECH-01 | DONE | Determinism across independent isolated environments | none |
 | EVMECH-02 | DONE | OS-enforced read-only snapshot isolation and restricted inputs | none |

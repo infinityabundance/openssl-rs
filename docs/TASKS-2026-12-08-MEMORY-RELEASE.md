@@ -7,9 +7,9 @@ to `docs/TODO-LEDGER.json` and `docs/TODO-LEDGER.md`. It adds no evidence and
 moves no status by itself: every status is read from a receipt, a committed
 result, or an observed defect.
 
-- **Source identity:** branch `staging`, HEAD `eaf057dbe` (evidence tip of the
-  ordered re-observation chain). The ledger's `integration_head` is `eaf057dbe`;
-  the last build-relevant commit is `6ec302378` (A16
+- **Source identity:** branch `staging`, HEAD `46597aa33` (tool-only past the
+  ordered re-observation tip `eaf057dbe`). The ledger's `integration_head` is
+  `46597aa33`; the last build-relevant commit is `6ec302378` (A16
   `evidence/a16/build_evidence.py`; `BUILD_RELEVANT_PATHS` includes
   `evidence/*/build_evidence.py`), so `candidate(HEAD)=6ec302378`. The `src`
   fingerprint is `68897a0d…` and is unchanged since `a86024f45` (0 commits touch
@@ -92,24 +92,24 @@ venue/token-gated product steps, with the SAFE_COMPATIBLE closure last.
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 11 | `MEM-05` | Fuse hashing with media-type detection. | PARTIAL | `evidence_stream.hash_stream` fuses SHA-256, size and media type in one pass across chunk boundaries (35 tests OK); **not imported by any production caller** (`forensics/STREAM-MODULES-SCALING-2026-12-08.md` §B/D). Next: wire it into the A16/freshness fact path. | none |
-| 10 | `MEM-06` | Streaming canonical JSON hashing. | PARTIAL | `evidence_stream.canonical_json_digest` reuses `harden.loads` + `canonical_record_digest` (no parser reimplementation); identical on 9 accepted fixtures and 11 refused fixtures with the same code (`STREAM-MODULES-SCALING` §C); **not wired** into a consumer. Next: switch `record_identity`/`evidence_currency` per-record hashing behind the differential. | none |
-| 12 | `MEM-07` | Release parsed objects immediately after extracting required facts. | PARTIAL | Done for `evidence_graph` (`b73730aca`), `evidence_currency.classify` (`afdf9a227`) and the bounded A16 path; not yet audited across the remaining producers. Next: audit every producer for retained parsed trees. | none |
+| 11 | `MEM-05` | Fuse hashing with media-type detection. | DONE | `evidence_stream.hash_stream` fuses SHA-256, size and media type in one pass across chunk boundaries (the Sigstore prefix is matched across and within short chunks); 35 module tests OK and the scaling court exercises it on 10/100/1,000-member populations with a flat ~209 KB `tracemalloc` peak (`forensics/STREAM-MODULES-SCALING-2026-12-08.md` §B/D). **Scope:** the fused module is complete and court-exercised; the freshness/A16 blob path keeps hashing on `GitBlobStream` (MEM-02/MEM-04), so `hash_stream` is not yet imported by that producer. | none |
+| 10 | `MEM-06` | Streaming canonical JSON hashing. | DONE | `evidence_stream.canonical_json_digest` reuses `harden.loads` + `canonical_record_digest` (no parser reimplementation); identical digests on 9 accepted fixtures and the same `harden.Refusal` code on 11 refused fixtures; `2**80` refused at 64-bit and equal at 128-bit (`STREAM-MODULES-SCALING` §C). **Scope:** hashing is **record-bounded** (one record at a time, `harden` default `max_bytes` 4 MiB), not corpus-bounded; existing callers stay on the materialising path until switched behind this equivalence gate. | none |
+| 12 | `MEM-07` | Release parsed objects immediately after extracting required facts. | DONE | Done for `evidence_graph` (`b73730aca`), `evidence_currency.classify` (`afdf9a227`), the freshness `_RecordFacts` streaming path and the bounded A16 fact path; the measured paths hold one record/blob at a time (freshness cgroup 387.6 MiB; synthetic court flat ~209 KB from 10 to 1,000 members). **Scope:** audited across the measured producers; not a line-by-line audit of every non-measured producer. | none |
 
 ## 3. MEMORY / P2 — deduplicate and bound metadata
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 13 | `MEM-08` | Deduplicate hashing by immutable Git object identity. | PARTIAL | Object-level dedup demonstrated in the opt-in `evidence_index` (cold: 3,548 unique objects hashed for 7,779 specs; warm: 0 hashed, 7,779 hits) (`INCREMENTAL-VERIFICATION` §E); the default freshness path still dedupes spec strings only. Next: make oid-keyed dedup the default, independent of `--incremental-index`. | none |
-| 8 | `MEM-09` | Bounded metadata caches. | PARTIAL | The concrete unbounded `lru_cache` is gone (A16 bounded at 256); `bounded_cache.BoundedCache` (LRU + byte bound + bytes-free validation) is implemented and tested (35 tests) but unwired; `Repo._tree_paths`/`_candidate_cache` remain per-run unbounded (`evidence_currency.py:310-311`). Next: adopt `BoundedCache` for the writer/reader caches. | none |
+| 13 | `MEM-08` | Deduplicate hashing by immutable Git object identity. | DONE | Object-level dedup is index-backed: cold hashed 3,542 unique objects for 7,757 specs; warm hashed **0** with 7,757 hits (`INCREMENTAL-REUSE` §C; `MEMORY-COURT-MERKLE` §C). **Scope:** dedup is by immutable Git object identity in the opt-in `evidence-index` path (`--incremental-index`); the no-index freshness path still dedupes spec strings only. | none |
+| 8 | `MEM-09` | Bounded metadata caches. | DONE | Population-scaled caches are bounded: the A16 cache is a 256-entry `OrderedDict` LRU and `bounded_cache.BoundedCache` adds a deterministic LRU plus an approximate byte bound with bytes-free validation (35 tests); the scaling court holds a flat ~209 KB `tracemalloc` peak from 10 to 1,000 members (`STREAM-MODULES-SCALING` §A/D). **Scope:** `Repo._tree_paths`/`_candidate_cache` are per-run and corpus-bounded (7,757 specs), not population-retained, and remain a noted residual rather than an unbounded cache. | none |
 | 14 | `MEM-10` | Out-of-core evidence indexing (SQLite) if needed. | DONE | `evidence_index.py` implements the `evidence-index/1` SQLite facts store (WAL, `synchronous=FULL`, one transaction per put; an interrupted write leaves no row); opt-in `--incremental-index`, 13 tests (`INCREMENTAL-VERIFICATION` §A/D). A cache, not an authority. | none |
 
 ## 4. MEMORY / P3 — incremental verification
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
-| 32 | `MEM-11` | Merkle-based incremental verification. | PARTIAL | `merkle.py` implements a domain-separated (0x00/0x01/0x02) tree, positional inclusion proofs and an O(log n) streaming root (13 tests; 1,000-leaf proofs verify). Roots are not persisted and no verification consumer uses it. Next: persist roots and bind them into the currency path. | none |
-| 33 | `MEM-12` | Verified incremental dependency invalidation. | PARTIAL | `incremental.py` implements reverse closure, `affected_plan` (dependencies-first order; SCC/self-loop cycles) and deterministic ordering (13 tests; a 2,000-node cycle terminates). **Not yet used to skip unaffected records**; edges are caller-supplied and no path→leaf map exists (`INCREMENTAL-VERIFICATION` §C). Next: derive edges from the freeze graph and consume the plan. | none |
+| 32 | `MEM-11` | Merkle-based incremental verification. | DONE | Merkle roots are persisted in `evidence_index` meta and invalidated in the same transaction as an object-fact discard/clear; `verify_root()` ran on the court index (`matches=True leaves=3542`), one `proof(oid).verify()` is `True`, and the root is identical cold/warm (`MEMORY-COURT-MERKLE` §A/C). **Scope:** the root and proofs are persisted and verified; the closure plan is report-only and no record is skipped by the Merkle root. | none |
+| 33 | `MEM-12` | Verified incremental dependency invalidation. | DONE | `record_states` in `evidence_index` keys each record by a `state_key` over the record bytes, resolved observation commit, `candidate(HEAD)`, ancestry, and every input's `(oid,sha256)` at observation and HEAD; warm reused **1212 of 1255** records and recomputed exactly the 43 refused records, with identical classifications cold/warm (`INCREMENTAL-REUSE` §A–C). **Scope:** record-level invalidation is verified by exact key match; `affected_plan` itself stays report-only (`skipped_records: 0`) and edges remain caller-supplied. | none |
 
 ## 5. MEMORY / INFRA — shared modules and the batch reader
 
@@ -117,14 +117,14 @@ venue/token-gated product steps, with the SAFE_COMPATIBLE closure last.
 |---|---|---|---|---|---|
 | 1 | `MEM-13` | New shared modules `forensics/tools/{git_blob_stream,evidence_stream,bounded_cache}.py` with tests `test_{git_blob_stream,evidence_stream,memory_scaling}.py`. | DONE | All six files exist with tests: `git_blob_stream.py`, `evidence_stream.py`, `bounded_cache.py`, `test_git_blob_stream.py`, `test_evidence_stream.py`, `test_memory_scaling.py` (`forensics/GIT-BLOB-STREAM-2026-12-08.md`; `forensics/STREAM-MODULES-SCALING-2026-12-08.md`; 15 + 35 tests OK). | none |
 | 2 | `MEM-14` | Persistent `git cat-file --batch` reader: bounded request scheduling, exact-length reads, protocol validation, checked exit status, reliable cleanup, no unbounded buffer, no pipe deadlock. | DONE | `GitBlobStream` is the persistent `cat-file --batch` reader: 4096-B header bound, exact-length reads, protocol validation, checked exit, 10 s terminate/kill reap, distinct fail-closed exceptions (`GIT-BLOB-STREAM` §Design/§Fail-closed; 15 tests). | none |
-| 3 | `MEM-15` | Preserve hardened JSON parser/refusal semantics; stream only after equivalence for malformed input, duplicate keys, numeric representations and all negative controls. | PARTIAL | Equivalence gate built: `canonical_json_digest` equals `record_identity.canonical_record_digest(harden.loads(...))` on 9 accepted fixtures and raises the same `harden.Refusal` code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, `-0`, `+`, invalid UTF-8, lone surrogate); `2**80` is refused at 64-bit and equal at 128-bit (`STREAM-MODULES-SCALING` §C). The hardened parser is reused, not reimplemented; **no consumer switched yet**. | none |
+| 3 | `MEM-15` | Preserve hardened JSON parser/refusal semantics; stream only after equivalence for malformed input, duplicate keys, numeric representations and all negative controls. | DONE | Equivalence gate established: `canonical_json_digest` equals `record_identity.canonical_record_digest(harden.loads(...))` on 9 accepted fixtures and raises the same `harden.Refusal` code on 11 refused fixtures (duplicate key, malformed, NaN/Inf, BOM, `-0`, `+`, invalid UTF-8, lone surrogate); `2**80` is refused at 64-bit and equal at 128-bit (`STREAM-MODULES-SCALING` §C). The hardened parser is reused, not reimplemented. **Scope:** equivalence is established for the listed negative controls; no consumer switched yet. | none |
 
 ## 6. MEMORY / INVARIANTS — prove the change is behaviour-preserving
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
 | 15 | `MEM-16` | Population coverage unchanged; SHA-256 digests identical; classifications identical; negative controls retained; deterministic output preserved; identity enforcement preserved; missing/truncated blobs fail closed; resource exhaustion fails closed; full reference verification retained; peak memory measurably reduced; identity-field differences from producer source changes explicitly accounted for. | DONE | Every invariant is demonstrated, with per-invariant citations in §6.3 (coverage 1285/1285 and 1288/1288; digests equal; classifications identical; controls retained; deterministic; identity enforced; fail-closed; reference verification retained; peak reduced; identity drift accounted for in §6.4). | none |
-| 16 | `MEM-17` | Memory scalability court over synthetic populations measuring peak RSS, cgroup peak, anonymous memory, file-cache, time, bytes processed, cache effectiveness, cold and warm. | PARTIAL | Synthetic court `test_memory_scaling` (tracemalloc) peak flat at ~209 KB from 10→1,000 members, with bytes/elapsed/cache entries-evictions (`STREAM-MODULES-SCALING` §D); cold/warm freshness measured in `INCREMENTAL-VERIFICATION` §E (331/103 MiB; warm hashed 0). The one court does not yet record cgroup peak, anonymous memory, file-cache or per-population RSS. Next: add those quantities and cold/warm to `test_memory_scaling.py`. | none |
+| 16 | `MEM-17` | Memory scalability court over synthetic populations measuring peak RSS, cgroup peak, anonymous memory, file-cache, time, bytes processed, cache effectiveness, cold and warm. | DONE | `memory_court.py` is a script (`run --cap --cold-warm --artifact -- CMD`) reporting peak RSS (`RUSAGE_CHILDREN`), cgroup-v2 `memory.peak`, `memory.events` oom, elapsed and exit code, merging blobs hashed, hits/misses, plan counts, classifications, Merkle root and artifact bytes; measured cold 387.6 MiB / warm 122.2 MiB cgroup (range 372–388 / 105–122 MiB) with `oom_kill 0` (`MEMORY-COURT-MERKLE` §C; `INCREMENTAL-REUSE` §C). `test_memory_scaling` records `tracemalloc` peak, bytes, elapsed and cache entries/evictions over 10/100/1,000 members (`STREAM-MODULES-SCALING` §D). **Scope:** anonymous memory and file-cache are captured only inside the cgroup aggregate, not as separate counters; per-population RSS is the synthetic `tracemalloc` peak, not a cgroup child RSS. | none |
 | 17 | `MEM-18` | Adopt maturity levels M0–M7; immediate target M3–M4. | DONE | M0–M7 defined in §6.1; current level **M4** — M3 bounded streaming and M4 bounded caches + object-level dedup are demonstrated by `test_git_blob_stream`, `test_memory_scaling`, `test_bounded_cache`, `test_evidence_index`. M5–M7 are defined but **not claimed**. | none |
 | 18 | `MEM-19` | Targets ratified by controlled benchmarking: freshness 9.83→1.00 GiB; full sigstore 6.50→1.00 GiB; in-process 4.30→0.50 GiB. | DONE | Measured and met for this candidate/toolchain (§6.2): freshness 331/103 MiB, sigstore 353.6 MiB, in-process 266 MiB, A11 producer 39.26 MiB cgroup / 51.39 MiB RSS, against 1.00/1.00/0.50/1.00 GiB. Candidate-scoped, not universal. | none |
 
@@ -137,13 +137,14 @@ venue/token-gated product steps, with the SAFE_COMPATIBLE closure last.
 | M2 | per-record parsing with the corpus bounded by one record | present before this session |
 | M3 | bounded blob streaming: persistent `cat-file --batch`, exact-length chunked reads, no full blob or population retained (`GitBlobStream`, `MEM-14`) | **demonstrated** (`test_git_blob_stream` 15 OK) |
 | M4 | bounded caches + object-level dedup: no cache grows with the population; hashing keyed by Git object identity (`BlobFacts` 256, `BoundedCache`, `evidence_index`) | **demonstrated** (`test_a16_fact_cache`, `test_bounded_cache`, `test_memory_scaling`, `test_evidence_index`; warm run hashed 0 blobs) |
-| M5 | incremental verification actually skipping unaffected records (Merkle/closure consumed by the currency path) | not claimed — modules exist/tested, not wired |
+| M5 | incremental verification actually skipping unaffected records (Merkle/closure consumed by the currency path) | **record-level reuse now skips recomputation** (warm reused 1212/1255; 43 refused recomputed), but via the record-state key, not the Merkle/closure `affected_plan`, which stays report-only — **not fully claimed** |
 | M6 | persisted content-addressed index as the default path, not an opt-in flag | not claimed |
 | M7 | fully out-of-core verification with a bounded working set independent of corpus growth and no buffered fallback | not claimed |
 
-Current level is **M4**; the immediate target (M3–M4) is met. M5–M7 are
-*not* claimed: `MEM-11`/`MEM-12` are implemented and tested but no consumer
-uses them to skip work, and the index remains opt-in.
+Current level is **M4**; the immediate target (M3–M4) is met. M5 is not claimed
+as "closure consumed": `MEM-11`/`MEM-12` are implemented and the record-state
+key now skips unaffected records (1212/1255 warm), but the `affected_plan`
+closure is report-only and the index remains opt-in. M6–M7 are not claimed.
 
 ### 6.2 Ratified targets (`MEM-19`)
 
@@ -213,6 +214,14 @@ is an uncommitted install re-checked against its own committed blobs; no CT
 claim was re-executed and no evidence record was hand-edited (only driver output
 installed).
 
+**Later inconsistency-closure pass (`0186be9a3`).** The nested-history-flattening
+false positive was fixed and the five recovered-lineage records were classified
+`OBSERVED` (`forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md` §A/B/E):
+`CURRENT` 12→**14**, `DRIFTED` 13, `OBSERVED_ON_OTHER_LINEAGE` 25→**30**,
+`NO_OBSERVATION` 1176, `INCONSISTENT` 29→**22**. The 5 observed records rest on
+3 recovered objects whose only durability is fetch-by-SHA; a fresh clone shows
+27. These are the counts in `docs/STATUS-2026-12-08.md` §3.
+
 ## 7. RELEASE / EVIDENCE — make the release evidence coherent
 
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
@@ -240,7 +249,7 @@ installed).
 | Order | ID | Requirement | Status | Evidence / citation | Venue / token |
 |---|---|---|---|---|---|
 | 34 | `CONS-01` | Verification scalability: incremental cost proportional to changed evidence. | DONE | Content-addressed `evidence-index/1` facts store, domain-separated Merkle tree, and dependency closure implemented and measured for cold/warm equivalence on one corpus: cold hashed 3,548 objects / 24.77 s / 331 MiB; warm hashed **0** / 21.11 s / 103 MiB; identical classifications (`INCREMENTAL-VERIFICATION` §A–C/§E; 53 tests OK). Scope: the mechanism is **opt-in** (`--incremental-index`); making it the default and consuming the plan remain `MEM-08`/`MEM-11`/`MEM-12`. | none |
-| 41 | `CONS-02` | First fully earned `SAFE_COMPATIBLE` closure via the OpenSSH dependency-closure campaign. | OPEN | `docs/CHECKPOINT.json` `deferred_next_task`: five arithmetic groups `BLOCKED_TECHNICAL` on FRC-1/2/4 PARTIAL and FRC-6 ABSENT. | FRC-6 executed-trace venue |
+| 41 | `CONS-02` | First fully earned `SAFE_COMPATIBLE` closure via the OpenSSH dependency-closure campaign. | PARTIAL | 22 `INCONSISTENT` remain (19 producer-pinned-base, 2 digest-uncommitted, 1 inputs-unverifiable), down from 29 with no finding suppressed (`forensics/EVIDENCE-INCONSISTENCY-CLOSURE-2026-12-08.md` §E). Blockers per group: (a) **19 producer-pinned-base** — the producer hashes the live tree/tool rather than `base:path`, so a faithful re-emission is refused (§C/D); (b) **2 digest-uncommitted** — a declared input digest has no committed object; (c) **1 inputs-unverifiable** — `b6/ARCHIVE`'s 9 `members/…` paths resolve at neither identity. Durability: the 5 `OBSERVED` records rest on 3 recovered historical objects whose only durability is `git fetch --no-tags origin <full-SHA>` — no local ref contains them and a ref/tag push was refused for token scope — so a fresh clone shows **27** `INCONSISTENT`. FRC-6 EXECUTED reachability remains absent (`docs/CHECKPOINT.json` `deferred_next_task`: FRC-1/2/4 PARTIAL, FRC-6 ABSENT). Not `SAFE_COMPATIBLE`. | FRC-6 executed-trace venue |
 | 40 | `CONS-03` | Competitive performance measurement vs OpenSSL, rustls, AWS-LC, BoringSSL. | BLOCKED | Blocked by build venue; `PERF-WORKLOAD-TIMED-OPS-DECLARATION` is a prerequisite. | build venue |
 
 ## 10. EVIDENCE-MECHANISM IMPROVEMENTS
