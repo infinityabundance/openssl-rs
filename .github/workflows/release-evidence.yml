@@ -23,9 +23,12 @@
 # run with `--allow-dirty` and why the emitted records, not the working tree,
 # are uploaded.
 #
-# Triggers: `workflow_dispatch` with `ref` + `version`, or a
-# `release-evidence-<version>` tag push (for venues where API dispatch is
-# unavailable). The tag path derives `<version>` from the tag name.
+# Triggers: `workflow_dispatch` with `ref` + `version`, or a tag push (for
+# venues where API dispatch is unavailable because the workflow is not yet on
+# the default branch). The tag form is `release-evidence-<version>--<ref>` and
+# the tag path derives both `<version>` and the target `<ref>` from the name.
+# The tag is pushed at a commit that contains this file; the job then checks out
+# `<ref>` (e.g. the published source) to build and measure.
 
 name: release-evidence
 
@@ -56,10 +59,17 @@ jobs:
       - name: Resolve the ref to check out
         id: target
         env:
-          REQUESTED_REF: ${{ inputs.ref || github.sha }}
+          REQUESTED_REF: ${{ inputs.ref }}
+          TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          ref="${REQUESTED_REF:-$GITHUB_SHA}"
+          ref="${REQUESTED_REF:-}"
+          if [ -z "$ref" ]; then
+            case "$TAG_NAME" in
+              release-evidence-*--*) ref="${TAG_NAME##*--}" ;;
+            esac
+          fi
+          ref="${ref:-$GITHUB_SHA}"
           if [ -z "$ref" ]; then
             echo "::error::no ref to check out"
             exit 1
@@ -75,7 +85,10 @@ jobs:
           set -euo pipefail
           version="${INPUT_VERSION:-}"
           case "$TAG_NAME" in
-            release-evidence-*) [ -n "$version" ] || version="${TAG_NAME#release-evidence-}" ;;
+            release-evidence-*)
+              [ -n "$version" ] || version="${TAG_NAME#release-evidence-}"
+              version="${version%%--*}"
+              ;;
           esac
           if [ -z "$version" ]; then
             echo "::error::a version is required (dispatch input or release-evidence-<version> tag)"
