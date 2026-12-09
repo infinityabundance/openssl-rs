@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-09. Integration head: `staging` @ `09366ef27`. Summary (counted from the JSON, not by hand): **DONE 109 / OPEN 35 / PARTIAL 6 / CLOSED 4 / NOT_RUN 3 / BLOCKED 10** (167 items)
+Last updated: 2026-12-09. Integration head: `staging` @ `09366ef27`. Summary (counted from the JSON, not by hand): **DONE 109 / OPEN 33 / PARTIAL 8 / CLOSED 4 / NOT_RUN 3 / BLOCKED 10** (167 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -317,7 +317,7 @@ and the Minerva-class leaks are implicit by nature.
 New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
 copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
 `statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
-status); counts now read **DONE 109 / OPEN 35 / PARTIAL 6 / CLOSED 4 /
+status); counts now read **DONE 109 / OPEN 33 / PARTIAL 8 / CLOSED 4 /
 NOT_RUN 3 / BLOCKED 10** (167 items; `REL-01` moved OPEN→BLOCKED on the missing CT
 build/court venue, and the 2026-12-09 additions are `REL-08`, `REL-09`,
 `PROMO-06`, `PROMO-07`, `PROMO-08` and `DOC-01`). Evidence for each MEM status is in `TODO-LEDGER.json`
@@ -358,8 +358,8 @@ targets, §6.3 invariants, §6.4 identity drift).
 | PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket (docs red only for A13) |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
 | REL-08 | OPEN | Make A16/A11 freeze-time so the re-emission cascade stops (mechanism done 2026-12-09; refresh at the next release candidate) | none |
-| REL-09 | OPEN | Retain measured evidence binaries (CT DSO bytes) keyed by digest via a release asset (PFP-95) | GitHub release asset store |
-| PROMO-06 | OPEN | GitHub Actions split-pair build job (canonical scripts, digests, L4/L7) to provide the build venue | GitHub Actions 16 GB runner |
+| REL-09 | PARTIAL | Retain measured evidence binaries (CT DSO bytes) keyed by digest via a release asset (PFP-95); `release-assets.yml` attaches digest-named libs, not yet observed green | GitHub release asset store (workflow added) |
+| PROMO-06 | PARTIAL | GitHub Actions split-pair build job (canonical scripts, digests, L4/L7) to provide the build venue; `split-build.yml` added, not yet observed green | GitHub Actions 16 GB runner (workflow added) |
 | PROMO-07 | BLOCKED | Merge staging into main, clean up branches, keep promotion honest about red checks | red required checks (PROMO-03) |
 | PROMO-08 | OPEN | Release 0.0.65 and publish to crates.io (credentials now present) | credentials present; publish run |
 | DOC-01 | OPEN | Two independent stale-documentation audits (README, then status/handoff/ledger) | none |

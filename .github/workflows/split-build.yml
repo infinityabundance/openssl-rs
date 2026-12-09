@@ -1,0 +1,276 @@
+# openssl-rs — canonical split-pair build venue
+#
+# Why this exists
+# ---------------
+# `PROMO-01` / `REL-04` / `PROMO-06` need a build venue that produces the *split
+# pair* (`libcrypto.so.3` plus a `libssl.so.3` compiled with
+# `--cfg ossl_rs_artifact_ssl`) and records both digests. No local venue was
+# authorised, and the tracked split bytes are pinned by
+# `artifacts/split/IDENTITY.json` but were never rebuilt by CI. This job is that
+# venue on a hosted 16 GB runner.
+#
+# Two crate configurations plus one link, using the canonical scripts:
+#   * `forensics/tools/build_phase2.sh` — the distribution shell and the
+#     `libcrypto.so.3` it is linked against (and the version scripts / shell
+#     sources `split_build.sh` consumes);
+#   * `forensics/tools/split_build.sh` — the ssl-gated crate build and the split
+#     `libssl.so.3` link.
+#
+# Why the court container (and not the runner's toolchain)
+# --------------------------------------------------------
+# `build_phase2.sh` sources `forensics/tools/require_court.sh`, which refuses to
+# run outside a container (exit 97). The pinned Rust 1.98.1 toolchain and the
+# `binutils`/`cc`/`python3` instruments the scripts need are installed by
+# `docker/openssl-rs-court.Dockerfile`, which is also what caps the build
+# (AGENTS.md §6.1: no command runs without a memory cap). Running the scripts on
+# the bare runner would either refuse or silently use an unpinned toolchain, so
+# the job builds and enters the court exactly as the existing
+# `qualification: courts` job does.
+#
+# What this job does and does not claim
+# -------------------------------------
+# It runs the split/pair/ABI checks and the phase-2 ABI courts, and fails if any
+# of them fails (the phase-2 court runner exits 0 even when a court fails, so its
+# verdict is gated explicitly below). A green run is an L4-style build/link
+# result at the recorded commit; it is not an L7 functional result and is not a
+# `SAFE_COMPATIBLE` claim. No result is asserted by this file.
+#
+# The canonical scripts regenerate tracked build evidence (`forensics/atlas/
+# implemented-surface.json`, `artifacts/phase2/{COURTS.json,SHELL_MANIFEST.json}`,
+# the tracked `artifacts/phase2/install/lib/*` binaries). That is inherent to
+# running them and is what the existing courts job already does. This job runs no
+# `git add`/`commit`/`push`: the regenerated outputs are uploaded as workflow
+# artifacts, never committed.
+
+name: split-build
+
+on:
+  push:
+    branches: ["staging", "main"]
+  pull_request:
+  workflow_dispatch:
+  # Called by `.github/workflows/release-assets.yml` so the assets attached to a
+  # release are the bytes this job built and checked in that same run.
+  workflow_call:
+
+# Keyed to the ref. `cancel-in-progress: false`: this is a build-and-check venue,
+# and a superseded run's digests are evidence, so a newer push queues rather than
+# silently discarding an in-flight build.
+concurrency:
+  group: split-build-${{ github.ref }}
+  cancel-in-progress: false
+
+# Least privilege: read the checkout and upload artifacts. No contents: write, no
+# packages, no secrets.
+permissions:
+  contents: read
+
+jobs:
+  split-pair:
+    name: "split-build: canonical pair + split/pair/ABI checks"
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Shallow: the build reads the working tree, not history, and the
+          # repository's full history is ~2.8 GB (PFP-95).
+          fetch-depth: 1
+
+      - name: Record the exact candidate identity
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          echo "source commit: $commit"
+          echo "source commit: \`$commit\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::the checkout is not clean before the build"
+            git status --porcelain
+            exit 1
+          fi
+
+      - name: Prepare the shared scratch directory
+        run: mkdir -p court
+
+      - name: Build the court image (installs the pinned Rust 1.98.1 toolchain)
+        run: bash docker/openssl-rs-court.sh build
+
+      - name: Start the court container (memory-capped)
+        run: bash docker/openssl-rs-court.sh up
+
+      - name: Court preconditions
+        run: bash docker/openssl-rs-court.sh verify
+
+      - name: Assert the pinned Rust toolchain is present
+        # The toolchain is installed by the court image, not by a runner action;
+        # this fails loudly if the image does not carry it, rather than letting a
+        # later `cargo` fail with a confusing "not applicable" error.
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec cargo --version | tee court/toolchain.txt
+          bash docker/openssl-rs-court.sh exec rustc --version | tee -a court/toolchain.txt
+
+      - name: Acquire the authority
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_acquire.py --all
+
+      - name: Build the authority
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
+
+      - name: Build the canonical distribution shell + libcrypto (crate config 1)
+        # `GITHUB_ACTIONS=true` satisfies build_phase2.sh's agent interlock;
+        # `docker exec` does not inherit it, so it is set explicitly (as in
+        # qualification.yml). This step also runs the phase-2 ABI courts once.
+        run: >
+          bash docker/openssl-rs-court.sh exec
+          env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4
+          bash forensics/tools/build_phase2.sh
+
+      - name: Build the split libssl (crate config 2) and link the pair
+        # `split_build.sh` requires, and itself fails loudly if absent:
+        #   artifacts/phase2/libcrypto.so.3, artifacts/phase2/libssl.ld,
+        #   artifacts/phase2/shell/libssl.shell.rs  (all from the step above).
+        # It refuses to write into a non-empty directory, so `court/split` must be
+        # fresh; a rebuild intentionally yields a new digest, so no `--identity`
+        # is asserted here (the identity manifest is recorded below).
+        run: >
+          bash docker/openssl-rs-court.sh exec
+          env CARGO_BUILD_JOBS=4
+          sh forensics/tools/split_build.sh court/split
+
+      - name: Split artifact check (five link properties, --scope split)
+        run: >
+          bash docker/openssl-rs-court.sh exec
+          python3 forensics/tools/split_artifact_check.py
+          --libssl court/split/libssl.so.3
+          --libcrypto artifacts/phase2/libcrypto.so.3
+          --scope split
+
+      - name: Pair contract check (libssl imports from libcrypto)
+        run: >
+          bash docker/openssl-rs-court.sh exec
+          python3 forensics/tools/pair_contract_check.py
+          --libssl court/split/libssl.so.3
+          --libcrypto artifacts/phase2/libcrypto.so.3
+
+      - name: ABI surface fingerprint check
+        run: >
+          bash docker/openssl-rs-court.sh exec
+          python3 forensics/tools/abi_surface_fingerprint.py
+          --check evidence/abi-surface/fingerprint.json
+
+      - name: ABI signature manifest check (declaration vs definition)
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/abi_signature_manifest.py --check
+
+      - name: Phase-2 ABI courts (re-run against the canonical pair)
+        # `phase2_courts.py` returns 0 even when a court fails, so the verdict is
+        # gated explicitly in the next step. This re-run is against the
+        # `artifacts/phase2` pair the canonical build produced; the split libssl is
+        # validated by the split/pair checks above.
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/phase2_courts.py
+
+      - name: Gate on the phase-2 ABI court verdicts
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sys
+          doc = json.load(open("artifacts/phase2/COURTS.json", encoding="utf-8"))
+          body = doc.get("body", doc)
+          if not body.get("all_pass"):
+              print("::error::phase-2 ABI courts did not all pass")
+              for court in body.get("courts", []):
+                  print(f"  {court.get('court')}: {court.get('verdict')}")
+              sys.exit(1)
+          print(f"phase-2 ABI courts: all_pass ({len(body.get('courts', []))} courts)")
+          PY
+
+      - name: Assemble the artifact directory and record both digests
+        # The identity manifest is written here, after every check has passed, so
+        # it describes bytes that reached this step in this run. It records the
+        # run URL rather than asserting an out-of-band CI result.
+        run: |
+          set -euo pipefail
+          mkdir -p court/artifact
+          cp court/split/libssl.so.3 court/artifact/libssl.so.3
+          cp artifacts/phase2/libcrypto.so.3 court/artifact/libcrypto.so.3
+          python3 - <<'PY'
+          import hashlib, json, os, platform
+
+          commit = os.popen("git rev-parse HEAD").read().strip()
+          run_url = (
+              f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+              f"/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          )
+
+          def describe(name):
+              path = os.path.join("court/artifact", name)
+              h = hashlib.sha256()
+              with open(path, "rb") as fh:
+                  for chunk in iter(lambda: fh.read(1 << 20), b""):
+                      h.update(chunk)
+              return {"file": name, "sha256": h.hexdigest(), "bytes": os.path.getsize(path)}
+
+          crypto = describe("libcrypto.so.3")
+          ssl = describe("libssl.so.3")
+
+          with open("court/toolchain.txt", encoding="utf-8") as fh:
+              toolchain = [line.strip() for line in fh if line.strip()]
+
+          doc = {
+              "schema": "openssl-rs/split-pair-identity/v1",
+              "source_commit": commit,
+              "produced_by": ".github/workflows/split-build.yml",
+              "run_url": run_url,
+              "runner": "ubuntu-latest",
+              "runner_platform": platform.platform(),
+              "toolchain": toolchain,
+              "libcrypto": crypto,
+              "libssl": ssl,
+              "checks_executed": [
+                  "build_phase2.sh",
+                  "split_build.sh",
+                  "split_artifact_check.py --scope split",
+                  "pair_contract_check.py",
+                  "abi_surface_fingerprint.py --check",
+                  "abi_signature_manifest.py --check",
+                  "phase2_courts.py",
+              ],
+              "note": (
+                  "This manifest binds the two DSOs to this commit and digest. It "
+                  "is not a compatibility, safety or cryptographic result; the "
+                  "workflow run named by run_url is the authority for what passed."
+              ),
+          }
+          with open("court/artifact/IDENTITY.json", "w", encoding="utf-8") as fh:
+              json.dump(doc, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          with open("court/artifact/SHA256SUMS", "w", encoding="utf-8") as fh:
+              for entry in (crypto, ssl):
+                  fh.write(f"{entry['sha256']}  {entry['file']}\n")
+          print(json.dumps(doc, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload the split pair and identity manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: split-pair
+          path: court/artifact/
+          if-no-files-found: error
+
+      - name: Confirm no tracked source was edited (build outputs are evidence)
+        # The canonical scripts regenerate tracked build evidence; that is
+        # expected and identical to the `qualification: courts` job. What must
+        # never happen is an edit to the crate source or the CI definitions. This
+        # step fails on that and records the regenerated set for the run log.
+        run: |
+          set -euo pipefail
+          git status --porcelain >> "$GITHUB_STEP_SUMMARY" || true
+          if ! git diff --quiet -- src Cargo.toml build.rs rust-toolchain.toml .github; then
+            echo "::error::a tracked source file changed during the build"
+            git diff --stat -- src Cargo.toml build.rs rust-toolchain.toml .github
+            exit 1
+          fi
+          echo "no tracked source file changed; regenerated build evidence is listed above"
+
+      - name: Stop the court container
+        if: always()
+        run: bash docker/openssl-rs-court.sh down

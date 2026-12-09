@@ -1,0 +1,112 @@
+# openssl-rs — digest-addressed release assets (REL-09 / PFP-95)
+#
+# Why this exists
+# ---------------
+# `PFP-95` records 493 committed builds of `libcrypto.so.3` (git ~2.8 GB) and
+# `REL-09` needs the *measured* constant-time DSO bytes retained so a CT witness
+# can be repeated, not merely recomputed from a digest. No release asset or
+# equivalent store held those bytes, so a witness was repeatable only while the
+# build happened to exist on disk.
+#
+# This workflow attaches the split pair to the GitHub release for a `v*` tag,
+# named by its sha256, so a future CT claim can name a *retrievable* digest:
+#
+#     libcrypto-<sha256>.so.3
+#     libssl-<sha256>.so.3
+#     split-pair-identity-<libssl-sha256>.json
+#     SHA256SUMS
+#
+# The bytes are built and checked by `.github/workflows/split-build.yml` in the
+# same run (the reusable workflow is called below), so an attached asset is the
+# pair that passed the split/pair/ABI checks at that tag's commit.
+#
+# What this cannot do
+# -------------------
+# It cannot upload bytes that were never retained. The 493 historical builds and
+# the five PFP-54 subject binaries that were deleted are gone; this workflow makes
+# *future* attestations repeatable and does not retroactively create evidence.
+# It also does not publish to crates.io: that stays a manual, credentialed step
+# (`PROMO-02`/`PROMO-08`), deliberately outside this workflow.
+#
+# Credentials: only the per-run `github.token`, scoped to `contents: write`, is
+# used. No stored secret is read and none is needed.
+
+name: release-assets
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # Reuse the exact build-and-check lane so the attached bytes are the bytes
+    # that passed in this run. The called workflow keeps `contents: read`.
+    uses: ./.github/workflows/split-build.yml
+    permissions:
+      contents: read
+
+  attach:
+    name: "release-assets: attach digest-named split pair"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Assert the release tooling is present
+        # `gh` ships on the GitHub-hosted runner; refuse loudly if it is absent
+        # rather than skipping the upload and leaving a misleadingly green run.
+        run: |
+          set -euo pipefail
+          command -v gh >/dev/null 2>&1 || {
+            echo "::error::the gh CLI is required to attach release assets"; exit 1; }
+
+      - name: Download the split-pair artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: split-pair
+          path: dist
+
+      - name: Name each library by its digest
+        run: |
+          set -euo pipefail
+          crypto_sha="$(sha256sum dist/libcrypto.so.3 | cut -d' ' -f1)"
+          ssl_sha="$(sha256sum dist/libssl.so.3 | cut -d' ' -f1)"
+          mkdir -p release
+          cp dist/libcrypto.so.3 "release/libcrypto-${crypto_sha}.so.3"
+          cp dist/libssl.so.3 "release/libssl-${ssl_sha}.so.3"
+          cp dist/IDENTITY.json "release/split-pair-identity-${ssl_sha}.json"
+          ( cd release && sha256sum \
+              libcrypto-*.so.3 libssl-*.so.3 split-pair-identity-*.json > SHA256SUMS )
+          echo "attaching:"
+          ls -l release
+
+      - name: Attach the assets to the tag's release
+        env:
+          # The automatic per-run token, not a stored secret. `GH_REPO` is set
+          # because this job has no checkout, so `gh` cannot infer the repository
+          # from a git remote.
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" \
+              --notes "Split pair built from ${GITHUB_SHA} by split-build.yml and attached by release-assets.yml. These are digest-addressed GitHub release assets, not a crates.io publish."
+          fi
+          gh release upload "$TAG" release/* --clobber
+
+      - name: Record what was attached
+        run: |
+          set -euo pipefail
+          {
+            echo "### release assets for ${{ github.ref_name }}"
+            echo '```'
+            cat release/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
