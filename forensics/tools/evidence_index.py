@@ -40,14 +40,29 @@ Run by name (tests): ``python3 -m unittest forensics.tools.tests.test_evidence_i
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import os
 import re
 import sqlite3
 import subprocess
 from typing import Iterable, Iterator, NamedTuple
 
+try:  # run as a package module or as a top-level module (tests, scripts)
+    from . import merkle as _merkle
+except ImportError:  # pragma: no cover - exercised by top-level imports
+    import merkle as _merkle  # type: ignore[no-redef]
+
 SCHEMA_VERSION = "evidence-index/1"
 DEFAULT_MEDIA_TYPE = "application/octet-stream"
+
+# The persisted tree summarises exactly the ``object_facts(oid, sha256)`` rows:
+# one leaf per object, ``SHA-256(tag || oid || 0x00 || sha256)``.  The tag and
+# the domain string bind the leaves to this schema, so an index leaf can never
+# collide with another user of ``merkle``.  The Merkle layer then sorts the
+# leaves and applies its own 0x00/0x01/0x02 domain separation.
+MERKLE_DOMAIN = "evidence-index/1:object_facts(oid,sha256)"
+_LEAF_TAG = b"evidence-index/1/leaf\x00"
+_MERKLE_META_KEYS = ("merkle_root", "merkle_leaves", "merkle_domain")
 
 # Git object ids are SHA-1 (40 hex) or SHA-256 (64 hex).
 _OID_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
@@ -98,6 +113,36 @@ class ObjectCheck(NamedTuple):
     size: int
 
 
+class ObjectProof(NamedTuple):
+    """A positional inclusion proof for one object-facts leaf."""
+
+    oid: str
+    sha256: str
+    leaf: bytes
+    root: bytes
+    proof: _merkle.InclusionProof
+
+    def verify(self) -> bool:
+        return self.proof.verify(self.leaf, self.root)
+
+
+class RootCheck(NamedTuple):
+    """The outcome of comparing the stored root with the current rows."""
+
+    root: bytes
+    stored: str | None
+    matches: bool
+    leaves: int
+    stored_leaves: int | None
+
+
+def _leaf_digest(oid: str, sha256: str) -> bytes:
+    """The deterministic index leaf for one ``(oid, sha256)`` fact."""
+    return hashlib.sha256(
+        _LEAF_TAG + oid.encode("ascii") + b"\x00" + sha256.encode("ascii")
+    ).digest()
+
+
 def parse_spec(spec: str | tuple[str, str]) -> tuple[str, str]:
     """Split ``"<commit>:<path>"`` (first colon) or accept a pair."""
     if isinstance(spec, tuple):
@@ -135,12 +180,20 @@ class EvidenceIndex:
             "conflicts": 0,
             "rebuilds": 0,
         }
+        self._index_warned = False
+        self._root_dirty = False
         try:
             self._conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=FULL")
             self._conn.execute("PRAGMA foreign_keys=ON")
             self._ensure_schema()
+            # A cleanly initialised index always has a root to compare against;
+            # a definition change (or absent root) makes the next close write it.
+            self._root_dirty = (
+                self._meta_value("merkle_root") is None
+                or self._meta_value("merkle_domain") != MERKLE_DOMAIN
+            )
         except sqlite3.DatabaseError as exc:
             raise EvidenceIndexError(f"cannot open index {self.path!r}: {exc}") from exc
 
@@ -153,7 +206,16 @@ class EvidenceIndex:
         self.close()
 
     def close(self) -> None:
-        self._conn.close()
+        try:
+            # Persist the root lazily: writes invalidate it in O(1), so one
+            # O(n) pass at close keeps the write path cheap.  A failure leaves
+            # the root absent (never a stale root that looks valid).
+            if self._root_dirty:
+                self.persist_root()
+        except (sqlite3.Error, EvidenceIndexError):
+            pass
+        finally:
+            self._conn.close()
 
     @contextlib.contextmanager
     def _transaction(self) -> Iterator[None]:
@@ -192,6 +254,8 @@ class EvidenceIndex:
         with self._transaction():
             self._conn.execute("DELETE FROM commit_paths")
             self._conn.execute("DELETE FROM object_facts")
+            self._delete_root_meta()
+        self._root_dirty = True
 
     # -- reads -------------------------------------------------------------
 
@@ -253,8 +317,11 @@ class EvidenceIndex:
                 )
                 if drop_object:
                     self._conn.execute("DELETE FROM object_facts WHERE oid = ?", (oid,))
+                    self._delete_root_meta()
         except sqlite3.Error as exc:
             raise EvidenceIndexError(f"cannot discard invalid fact: {exc}") from exc
+        if drop_object:
+            self._root_dirty = True
 
     # -- writes ------------------------------------------------------------
 
@@ -295,8 +362,13 @@ class EvidenceIndex:
                     "ON CONFLICT(commit_id, path) DO UPDATE SET oid = excluded.oid",
                     (commit, path, oid),
                 )
+                # The object-fact multiset changed, so any persisted root no
+                # longer describes it.  Dropping it in the same transaction
+                # keeps the root and the rows atomically consistent.
+                self._delete_root_meta()
         except sqlite3.Error as exc:
             raise EvidenceIndexError(f"cannot record fact: {exc}") from exc
+        self._root_dirty = True
         self._counters["writes"] += 1
 
     def invalidate(self) -> None:
@@ -330,6 +402,94 @@ class EvidenceIndex:
             "commit_paths": int(links),
             **{key: int(value) for key, value in self._counters.items()},
         }
+
+    # -- Merkle root -------------------------------------------------------
+
+    def _meta_value(self, key: str) -> str | None:
+        row = self._conn.execute(
+            "SELECT value FROM meta WHERE key = ?", (key,)
+        ).fetchone()
+        return None if row is None else str(row[0])
+
+    def _set_meta(self, key: str, value: str) -> None:
+        self._conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+    def _delete_root_meta(self) -> None:
+        placeholders = ", ".join("?" for _ in _MERKLE_META_KEYS)
+        self._conn.execute(
+            f"DELETE FROM meta WHERE key IN ({placeholders})", _MERKLE_META_KEYS
+        )
+
+    def _current_leaves(self) -> list[bytes]:
+        rows = self._conn.execute(
+            "SELECT oid, sha256 FROM object_facts ORDER BY oid"
+        ).fetchall()
+        return [_leaf_digest(oid, sha256) for oid, sha256 in rows]
+
+    def current_root(self) -> bytes:
+        """Root over the current object facts (recomputed, never stored)."""
+        return _merkle.compute_root(self._current_leaves())
+
+    def persist_root(self) -> bytes:
+        """Compute the root over the current rows and store it in ``meta``."""
+        try:
+            leaves = self._current_leaves()
+            root = _merkle.compute_root(leaves)
+            with self._transaction():
+                self._set_meta("merkle_root", root.hex())
+                self._set_meta("merkle_leaves", str(len(leaves)))
+                self._set_meta("merkle_domain", MERKLE_DOMAIN)
+        except sqlite3.Error as exc:
+            raise EvidenceIndexError(f"cannot persist merkle root: {exc}") from exc
+        self._root_dirty = False
+        return root
+
+    def verify_root(self) -> RootCheck:
+        """Compare the stored root with the current rows.
+
+        Raises :class:`EvidenceIndexError` on a mismatch: the index is then not
+        usable as evidence.  A missing root, or one written under a different
+        leaf definition, is reported as ``matches=False`` -- there is nothing
+        to compare, which is not the same as a pass.
+        """
+        stored = self._meta_value("merkle_root")
+        domain = self._meta_value("merkle_domain")
+        stored_leaves_raw = self._meta_value("merkle_leaves")
+        leaves = self._current_leaves()
+        root = _merkle.compute_root(leaves)
+        if stored is None or domain != MERKLE_DOMAIN:
+            return RootCheck(root, stored, False, len(leaves), None)
+        if stored != root.hex():
+            raise EvidenceIndexError(
+                f"merkle root mismatch: stored {stored[:16]}..., "
+                f"current {root.hex()[:16]}..."
+            )
+        stored_leaves = int(stored_leaves_raw) if stored_leaves_raw else None
+        if stored_leaves is not None and stored_leaves != len(leaves):
+            raise EvidenceIndexError(
+                f"merkle leaf-count mismatch: stored {stored_leaves}, "
+                f"current {len(leaves)}"
+            )
+        return RootCheck(root, stored, True, len(leaves), stored_leaves)
+
+    def proof(self, oid: str) -> ObjectProof | None:
+        """An inclusion proof for ``oid`` against the current leaf set."""
+        row = self._conn.execute(
+            "SELECT sha256 FROM object_facts WHERE oid = ?", (oid,)
+        ).fetchone()
+        if row is None:
+            return None
+        sha256 = str(row[0])
+        tree = _merkle.MerkleTree(self._current_leaves())
+        leaf = _leaf_digest(oid, sha256)
+        proof = tree.inclusion_proof_for(leaf)
+        if proof is None:  # pragma: no cover - row and leaf set always agree
+            return None
+        return ObjectProof(oid, sha256, leaf, tree.root, proof)
 
 
 def _invalid_reason(

@@ -148,6 +148,11 @@ except (ImportError, ValueError):  # pragma: no cover
     import evidence_index as _evidence_index  # type: ignore[no-redef]
 
 try:  # pragma: no cover - the two arms are exercised by different runners
+    from . import incremental as _incremental
+except (ImportError, ValueError):  # pragma: no cover
+    import incremental as _incremental  # type: ignore[no-redef]
+
+try:  # pragma: no cover - the two arms are exercised by different runners
     from . import git_status as _git_status
 except (ImportError, ValueError):  # pragma: no cover
     import git_status as _git_status  # type: ignore[no-redef]
@@ -342,6 +347,11 @@ class Repo:
             "index_errors": 0,
         }
         self._index_warned = False
+        # Incremental bookkeeping: which spec resolved to which object, and
+        # which object ids were newly recorded during this run (the leaves
+        # whose change can make a record unreusable).
+        self._spec_oids: dict[str, str] = {}
+        self._new_object_ids: set[str] = set()
         self._head = self.rev_parse("HEAD")
         if self._head is None:
             raise ToolError("HEAD does not resolve; this is not a usable git checkout")
@@ -522,6 +532,7 @@ class Repo:
             if check is None:
                 digests[spec] = None
                 continue
+            self._spec_oids[spec] = check.oid
             try:
                 fact = self.index.facts_for(
                     spec, expected_oid=check.oid, expected_size=check.size
@@ -560,6 +571,7 @@ class Repo:
                         continue
                     try:
                         self.index.put(commit, path, oid, blob.digest, size)
+                        self._new_object_ids.add(oid)
                     except (_evidence_index.EvidenceIndexError, OSError) as exc:
                         self._hash_stats["index_errors"] += 1
                         self._warn_index(exc)
@@ -585,6 +597,14 @@ class Repo:
     def hash_stats(self) -> dict[str, int]:
         """Counters for the last/accumulated ``batch_sha256`` calls."""
         return dict(self._hash_stats)
+
+    def spec_oids(self) -> dict[str, str]:
+        """Spec -> object id observed through ``--batch-check`` this run."""
+        return dict(self._spec_oids)
+
+    def new_object_ids(self) -> frozenset[str]:
+        """Object ids recorded into the index for the first time this run."""
+        return frozenset(self._new_object_ids)
 
 
 def _sha256_file(path: str) -> str | None:
@@ -1005,6 +1025,19 @@ def freshness_report(
                 **repo.hash_stats(),
                 **index.stats(),
             }
+            # Persist the root deterministically for this run's fact set.  A
+            # write failure leaves it absent (reported as null), never stale.
+            try:
+                merkle_root = index.persist_root()
+            except (_evidence_index.EvidenceIndexError, OSError) as exc:
+                repo._warn_index(exc)
+                merkle_root = None
+            metadata["incremental_index"]["merkle_root"] = (
+                None if merkle_root is None else merkle_root.hex()
+            )
+            metadata["incremental_index"]["merkle_domain"] = (
+                _evidence_index.MERKLE_DOMAIN
+            )
         return results, metadata
     finally:
         if index is not None:
@@ -1130,6 +1163,48 @@ def _freshness_report(
         normalised.append(entries)
 
     digests = repo.batch_sha256(specs)
+
+    # Incremental plan (report-only): the records that depend on the object ids
+    # recorded for the first time this run.  Every record is still classified
+    # below.  Currency also depends on ``observed_at``/candidate and on the
+    # record's own bytes, not only on its input object facts, so a fact-closure
+    # skip would not be sound; the plan is reported as reuse evidence and
+    # ``skipped_records`` stays 0.
+    incremental_plan: dict[str, Any] | None = None
+    if repo.index is not None:
+        spec_oids = repo.spec_oids()
+        edges: dict[str, list[str]] = {}
+        for (relpath, identity, _validation), entries in zip(facts, normalised):
+            resolved = (
+                commit_cache.get(identity.observed_at)
+                if identity.observed_at is not None
+                else None
+            )
+            if resolved is None:
+                continue
+            deps: set[str] = set()
+            for norm, _recorded in entries:
+                if norm is None:
+                    continue
+                for spec in (f"{resolved}:{norm}", f"{head}:{norm}"):
+                    oid = spec_oids.get(spec)
+                    if oid is not None:
+                        deps.add(oid)
+            edges[relpath] = sorted(deps)
+        changed = repo.new_object_ids()
+        plan = _incremental.affected_plan(edges, changed)
+        affected_records = [node for node in plan.affected if node in edges]
+        incremental_plan = {
+            "changed_objects": len(changed),
+            "records_with_inputs": len(edges),
+            "records_without_inputs": len(facts) - len(edges),
+            "affected_records": len(affected_records),
+            "unaffected_records": len(edges) - len(affected_records),
+            "must_reverify_records": len(plan.must_reverify),
+            "cycles": len(plan.cycles),
+            "skipped_records": 0,
+            "mode": "report-only",
+        }
 
     ancestor_cache: dict[tuple[str, str], bool] = {}
 
@@ -1310,6 +1385,8 @@ def _freshness_report(
         "changed_inputs_total": sum(len(r.changed_inputs) for r in results),
         "query": "freshness",
     }
+    if incremental_plan is not None:
+        metadata["incremental_plan"] = incremental_plan
     return results, metadata
 
 
@@ -1349,6 +1426,21 @@ def _print_freshness(
             f"misses={index_stats['index_misses']} "
             f"facts={index_stats['object_facts']} "
             f"errors={index_stats['index_errors']}"
+        )
+        print(
+            "incremental merkle: "
+            f"root={index_stats.get('merkle_root')} "
+            f"leaves={index_stats['object_facts']} "
+            f"domain={index_stats.get('merkle_domain')}"
+        )
+    plan = metadata.get("incremental_plan")
+    if plan:
+        print(
+            "incremental plan: "
+            f"changed_objects={plan['changed_objects']} "
+            f"affected_records={plan['affected_records']} "
+            f"unaffected_records={plan['unaffected_records']} "
+            f"skipped={plan['skipped_records']} ({plan['mode']})"
         )
     if metadata["vacuous_current"]:
         print(

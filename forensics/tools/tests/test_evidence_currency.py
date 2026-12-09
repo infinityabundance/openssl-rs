@@ -490,6 +490,36 @@ class IncrementalIndexWiring(unittest.TestCase):
                 cold_meta["classifications"], warm_meta["classifications"]
             )
 
+    def test_plan_reports_reuse_and_skips_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture(root)
+            index_path = str(Path(tmp) / "facts.sqlite")
+            cold, cold_meta = ec.freshness_report(str(root), index_path=index_path)
+            warm, warm_meta = ec.freshness_report(str(root), index_path=index_path)
+            self.assertEqual(
+                [r.classification for r in cold],
+                [r.classification for r in warm],
+            )
+            cold_plan = cold_meta["incremental_plan"]
+            warm_plan = warm_meta["incremental_plan"]
+            self.assertEqual(cold_plan["skipped_records"], 0)
+            self.assertEqual(cold_plan["mode"], "report-only")
+            self.assertGreater(cold_plan["changed_objects"], 0)
+            self.assertEqual(cold_plan["unaffected_records"], 0)
+            self.assertEqual(warm_plan["changed_objects"], 0)
+            self.assertEqual(warm_plan["affected_records"], 0)
+            self.assertEqual(
+                warm_plan["unaffected_records"], warm_plan["records_with_inputs"]
+            )
+            # The root is persisted for the run's fact set and is identical
+            # once warm (the facts did not change).
+            self.assertTrue(cold_meta["incremental_index"]["merkle_root"])
+            self.assertEqual(
+                cold_meta["incremental_index"]["merkle_root"],
+                warm_meta["incremental_index"]["merkle_root"],
+            )
+
     def test_absent_index_metadata_is_unchanged(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

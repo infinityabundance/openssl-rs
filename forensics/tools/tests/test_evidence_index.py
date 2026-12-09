@@ -177,6 +177,81 @@ class IndexFacts(unittest.TestCase):
             self.index.put(COMMIT, "p", OID, SHA, -1)
 
 
+class MerkleRoot(unittest.TestCase):
+    """The persisted root binds the object-facts multiset to the leaf definition."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.path = str(Path(self._tmp.name) / "index.sqlite")
+        self.index = ei.EvidenceIndex(self.path)
+
+    def tearDown(self) -> None:
+        self.index.close()
+
+    def test_empty_index_root_is_defined(self) -> None:
+        root = self.index.persist_root()
+        self.assertEqual(root, ei._merkle.EMPTY_ROOT)
+        check = self.index.verify_root()
+        self.assertTrue(check.matches)
+        self.assertEqual(check.leaves, 0)
+
+    def test_root_stable_across_reopen_and_insertion_order(self) -> None:
+        self.index.put(COMMIT, "a.txt", OID, SHA, 1)
+        self.index.put(OTHER, "b.txt", OID2, SHA2, 2)
+        first = self.index.current_root()
+        self.index.close()  # close persists the root
+        self.index = ei.EvidenceIndex(self.path)
+        check = self.index.verify_root()
+        self.assertTrue(check.matches)
+        self.assertEqual(check.leaves, 2)
+        self.assertEqual(check.root, first)
+
+        other_path = str(Path(self._tmp.name) / "other.sqlite")
+        with ei.EvidenceIndex(other_path) as other:
+            other.put(OTHER, "b.txt", OID2, SHA2, 2)  # reverse order
+            other.put(COMMIT, "a.txt", OID, SHA, 1)
+            self.assertEqual(other.current_root(), first)
+
+    def test_proof_verifies_for_every_object(self) -> None:
+        self.index.put(COMMIT, "a.txt", OID, SHA, 1)
+        self.index.put(COMMIT, "b.txt", OID2, SHA2, 2)
+        root = self.index.persist_root()
+        for oid in (OID, OID2):
+            proof = self.index.proof(oid)
+            self.assertIsNotNone(proof)
+            assert proof is not None
+            self.assertEqual(proof.root, root)
+            self.assertTrue(proof.verify())
+        self.assertIsNone(self.index.proof("3" * 40))
+
+    def test_tampering_a_row_is_detected(self) -> None:
+        self.index.put(COMMIT, "a.txt", OID, SHA, 1)
+        self.index.put(COMMIT, "b.txt", OID2, SHA2, 2)
+        self.index.persist_root()
+        self.index._conn.execute(
+            "UPDATE object_facts SET sha256 = ? WHERE oid = ?", (SHA, OID2)
+        )
+        with self.assertRaises(ei.EvidenceIndexError):
+            self.index.verify_root()
+
+    def test_new_fact_invalidates_the_stored_root(self) -> None:
+        self.index.put(COMMIT, "a.txt", OID, SHA, 1)
+        self.index.persist_root()
+        self.index.put(COMMIT, "b.txt", OID2, SHA2, 2)
+        check = self.index.verify_root()
+        self.assertFalse(check.matches)
+        self.assertIsNone(check.stored)
+        self.assertEqual(check.leaves, 2)
+
+    def test_leaf_is_a_domain_separated_digest(self) -> None:
+        # The leaf set is exactly one tag-bound digest per (oid, sha256) row.
+        leaf = ei._leaf_digest(OID, SHA)
+        self.assertEqual(len(leaf), 32)
+        self.index.put(COMMIT, "a.txt", OID, SHA, 1)
+        self.assertEqual(self.index.current_root(), ei._merkle.compute_root([leaf]))
+
+
 class Specs(unittest.TestCase):
     def test_parse_and_indexability(self) -> None:
         self.assertEqual(ei.parse_spec(f"{COMMIT}:a/b.txt"), (COMMIT, "a/b.txt"))
