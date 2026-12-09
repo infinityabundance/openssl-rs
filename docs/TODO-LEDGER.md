@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-08. Integration head: `staging` @ `52cba1ea5`. Summary (counted from the JSON, not by hand): **DONE 107 / OPEN 35 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 / BLOCKED 8** (161 items)
+Last updated: 2026-12-09. Integration head: `staging` @ `4cba1f2e4`. Summary (counted from the JSON, not by hand): **DONE 107 / OPEN 34 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 / BLOCKED 9** (161 items)
 **2823 passed / 0 failed / 56 ignored**. The per-item counts
 below are the gate at each item's own commit, not the current floor.
 
@@ -66,6 +66,28 @@ A16/A11). See `forensics/FINAL-GATES-2026-12-08.md`, §K,
 `docs/STATUS-2026-12-08.md` and the chain receipts above; the earlier
 `--freshness` NOT_RUN applies to the earlier claim-applicability pass, not to
 the re-observation.
+
+**Final pass at `4cba1f2e4` (2026-12-09).** The stable-tool manifest refreeze and
+the data-only A16/A11 pin refreshes moved the evidence tip to `4cba1f2e4`
+(candidate still `6ec302378`; 0 commits touch the crate inputs). One
+`--freshness --list` run at a 4 GiB cap (peak RSS 405,762,048 B = 387.0 MiB;
+cgroup 396,058,624 B; `oom_kill 0`; exit 0) reads the same counts as
+`52cba1ea5`: **CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28,
+NO_OBSERVATION=1176, INCONSISTENT=23**. `docs_consistency.py` now exits 1 with
+**exactly 2 new findings**, both the same generated edge
+`evidence/a13/ARTEFACT.json -> evidence/etp-t12/RUN.json` (consumer-cascade and
+receipt-overshoot/digest; declared `e199607d…`, actual `5a0312c8…`). The four
+`etp6/MANIFEST`→tool overshoots are resolved by the refreeze (`ce49eab34`).
+A13 still needs the recorded DSO rebuilt: rebuild
+`artifacts/phase2/install/lib/libcrypto.so.3` to `fd25cc9e…` (16,863,992 B; on
+disk `0ba5490f…`, 17,352,848 B), run
+`python3 evidence/a13/build_evidence.py --out evidence/a13`, then re-emit
+**A13 → A16 → A11 → A19**; the five docs pins re-dirtied by this documentation
+update are refrozen last. Named tests: the **latest chain** set is **269 tests,
+0 failures/errors/skips** at `d443fcb65` (`forensics/DATA-PIN-A11-2026-12-08.md`
+§D); the **earlier** consolidated 37-module set is **795 tests, 0 failures** at
+`015e88e50` (`forensics/CONSOLIDATED-VERIFICATION-2026-12-08.md`). Neither is a
+Rust build or a court run. Receipt: `forensics/FINAL-BLOCKERS-2026-12-08.md`.
 
 ## A. Integration / CI (blocking promotion and SAFE_COMPATIBLE)
 
@@ -286,8 +308,9 @@ and the Minerva-class leaks are implicit by nature.
 New work tracked in `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` (stable IDs; statuses
 copied from `TODO-LEDGER.json`). Additive: no earlier row changed. The JSON
 `statuses` array gained `PARTIAL` (accepted by `docs_consistency.py` as a declared
-status); counts are **DONE 107 / OPEN 35 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 /
-BLOCKED 8** (161 items). Evidence for each MEM status is in `TODO-LEDGER.json`
+status); counts are **DONE 107 / OPEN 34 / PARTIAL 4 / CLOSED 4 / NOT_RUN 3 /
+BLOCKED 9** (161 items; `REL-01` moved OPEN→BLOCKED on the missing CT
+build/court venue). Evidence for each MEM status is in `TODO-LEDGER.json`
 and `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §1–§6 (with §6.1 maturity, §6.2
 targets, §6.3 invariants, §6.4 identity drift).
 
@@ -312,20 +335,20 @@ targets, §6.3 invariants, §6.4 identity drift).
 | MEM-17 | DONE | Memory scalability court (RSS, cgroup, anon, cache, cold/warm) | none |
 | MEM-18 | DONE | Adopt maturity levels M0-M7, target M3-M4 | none |
 | MEM-19 | DONE | Ratify 1.00/1.00/0.50 GiB targets by controlled benchmarking | none |
-| REL-01 | OPEN | Bring the constant-time gate into the identity model | none (audit) |
+| REL-01 | BLOCKED | Bring the constant-time gate into the identity model | build/court (CT execution); the split claim is record-level only |
 | REL-02 | PARTIAL | The 1000-family corpus | build venue |
-| REL-03 | PARTIAL | curl and OpenSSH courts | build venue |
-| REL-04 | PARTIAL | Split ABI surface and single-ownership witnesses | build venue |
+| REL-03 | PARTIAL | curl and OpenSSH courts | build venue + network + authority binaries |
+| REL-04 | PARTIAL | Split ABI surface and single-ownership witnesses | build venue (source fingerprint DONE) |
 | REL-05 | DONE | Resolve identity-pin and evidence-overlay semantics | none |
 | REL-06 | DONE | Coherent reproducible candidate at the current development version (identity/document scope; build reproducibility NOT_RUN) | none |
 | REL-07 | DONE | Regenerate authoritative public status documents from that candidate (`docs/STATUS-2026-12-08.md`) | none |
 | PROMO-01 | BLOCKED | Make the split pair the default build | build venue |
 | PROMO-02 | BLOCKED | Publish 0.0.65 | crates.io token |
-| PROMO-03 | BLOCKED | Update `main` from `843c91c09` | FRF venue + seal |
-| PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket |
+| PROMO-03 | BLOCKED | Update `main` from `843c91c09` | red CI; PR #104 open, do not merge |
+| PROMO-04 | BLOCKED | Complete staging promotion / receipt-checker CI failure | Docker socket (docs red only for A13) |
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates | none |
 | CONS-01 | DONE | Verification scalability proportional to changed evidence | none |
-| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (23 findings: the prior 22 = 19 producer-pinned-base, 2 digest-uncommitted, 1 inputs-unverifiable, plus etp-t9/DEPENDENCIES from the re-pin; 5 records durable only by fetch-by-SHA; FRC-6 absent; docs gate exits 1: generated A13 edge + 4 etp6/MANIFEST→tool overshoots; A13 needs the recorded DSO rebuilt) | FRC-6 venue; recorded DSO rebuild |
+| CONS-02 | PARTIAL | First fully earned SAFE_COMPATIBLE via OpenSSH closure (23 findings: the prior 22 = 19 producer-pinned-base, 2 digest-uncommitted, 1 inputs-unverifiable, plus etp-t9/DEPENDENCIES from the re-pin; 5 records durable only by fetch-by-SHA; FRC-6 absent; docs gate exits 1 for exactly the A13→t12 edge; A13 needs the recorded DSO rebuilt) | FRC-6 venue; recorded DSO rebuild |
 | CONS-03 | BLOCKED | Competitive performance vs OpenSSL/rustls/AWS-LC/BoringSSL | build venue |
 | EVMECH-01 | DONE | Determinism across independent isolated environments | none |
 | EVMECH-02 | DONE | OS-enforced read-only snapshot isolation and restricted inputs | none |
