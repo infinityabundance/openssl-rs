@@ -23,6 +23,7 @@ Run by name:
 from __future__ import annotations
 
 import json
+import itertools
 import sys
 import unittest
 from pathlib import Path
@@ -134,6 +135,97 @@ class MovedBetweenPassesTest(unittest.TestCase):
                                                  set()), [])
         self.assertEqual(ed.moved_between_passes(
             {ARTEFACT: text(before)}, {ARTEFACT: text(after)}), ([], [ARTEFACT]))
+
+
+class ConvergeTest(unittest.TestCase):
+    """Bounded convergence: settle or refuse, never iterate forever."""
+
+    def test_converges_in_two_passes(self) -> None:
+        # One transition from the initial state reaches a fixed point, so the
+        # search stops at pass 2. The determinism probe is two extra executions
+        # from the same input; it costs calls, not passes.
+        calls = {"n": 0}
+
+        def generate(state: dict[str, str]) -> dict[str, str]:
+            calls["n"] += 1
+            return {ARTEFACT: '{"value": 1}'}
+
+        outcome = ed.converge({ARTEFACT: '{"value": 0}'}, generate, max_passes=3)
+        self.assertTrue(outcome.converged)
+        self.assertFalse(outcome.bound_exceeded)
+        self.assertEqual(outcome.passes_used, 2)
+        self.assertEqual(outcome.nondeterministic, [])
+        self.assertEqual([p for p, _m, _k in outcome.moves], [2])
+        self.assertEqual(outcome.moves[0][1], [])  # zero evidence moves
+        # probe (2 calls) + pass 2 (1 call); no third pass was needed.
+        self.assertEqual(calls["n"], 3)
+
+    def test_converges_in_three_passes(self) -> None:
+        # A declared feedback edge: the value advances once and then settles, so
+        # pass 2 moves and pass 3 is the fixed point.
+        def generate(state: dict[str, str]) -> dict[str, str]:
+            value = json.loads(state[ARTEFACT])["value"]
+            return {ARTEFACT: json.dumps({"value": min(value + 1, 2)})}
+
+        outcome = ed.converge({ARTEFACT: '{"value": 0}'}, generate, max_passes=3)
+        self.assertTrue(outcome.converged)
+        self.assertEqual(outcome.passes_used, 3)
+        self.assertEqual({p: len(m) for p, m, _k in outcome.moves}, {2: 1, 3: 0})
+
+    def test_no_fixed_point_within_bound_is_refused(self) -> None:
+        def generate(state: dict[str, str]) -> dict[str, str]:
+            value = json.loads(state[ARTEFACT])["value"]
+            return {ARTEFACT: json.dumps({"value": value + 1})}
+
+        outcome = ed.converge({ARTEFACT: '{"value": 0}'}, generate, max_passes=3)
+        self.assertFalse(outcome.converged)
+        self.assertTrue(outcome.bound_exceeded)
+        self.assertEqual(outcome.nondeterministic, [])
+        self.assertEqual(outcome.passes_used, 3)
+        self.assertEqual([p for p, _m, _k in outcome.moves], [2, 3])
+        self.assertEqual([len(m) for _p, m, _k in outcome.moves], [1, 1])
+
+    def test_different_bytes_from_identical_inputs_is_nondeterministic(self) -> None:
+        # The generator ignores its input and returns a fresh value each call: the
+        # probe sees two different outputs from the same input and must refuse
+        # before any iteration, not burn the pass budget on it.
+        counter = itertools.count()
+
+        def generate(state: dict[str, str]) -> dict[str, str]:
+            return {ARTEFACT: json.dumps({"value": next(counter)})}
+
+        outcome = ed.converge({ARTEFACT: '{"value": 0}'}, generate, max_passes=3)
+        self.assertFalse(outcome.converged)
+        self.assertFalse(outcome.bound_exceeded)  # refused at the probe, not the bound
+        self.assertEqual(outcome.passes_used, 1)
+        self.assertEqual(outcome.nondeterministic, [ARTEFACT])
+        self.assertEqual(outcome.moves, [])
+
+    def test_masked_field_only_moves_do_not_prevent_convergence(self) -> None:
+        # Every pass rewrites a recorded hash of a *compared* artefact; the
+        # bytes move but the normalised comparison does not. This must converge,
+        # and must not be mistaken for nondeterminism at the probe.
+        counter = itertools.count()
+
+        def generate(state: dict[str, str]) -> dict[str, str]:
+            return {ARTEFACT: json.dumps({
+                "inputs": [{"name": "phase5-ledger", "path": INPUT,
+                            "sha256": f"{next(counter):064d}"}],
+                "body": {"rows": 3},
+            })}
+
+        outcome = ed.converge({ARTEFACT: text(doc())}, generate, max_passes=3)
+        self.assertTrue(outcome.converged)
+        self.assertEqual(outcome.passes_used, 2)
+        self.assertEqual(outcome.probe_moved, [])
+        self.assertEqual(outcome.probe_masked, [ARTEFACT])
+        for _pass_no, moved, masked_only in outcome.moves:
+            self.assertEqual(moved, [])
+            self.assertEqual(masked_only, [ARTEFACT])
+
+    def test_max_passes_below_two_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            ed.converge({}, lambda state: state, max_passes=1)
 
 
 if __name__ == "__main__":
