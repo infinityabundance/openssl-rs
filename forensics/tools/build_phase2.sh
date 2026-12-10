@@ -146,6 +146,13 @@ for lib in libcrypto libssl; do
     # drops the dependency -- and the authority declares it
     # (docs/CUSTODIAN_CONTRACT.md §2).
     depflags="-Wl,--no-as-needed -L$PWD -lcrypto -Wl,--as-needed"
+    # The split pair is a relocatable distribution: libssl's DT_NEEDED
+    # libcrypto.so.3 must resolve to the sibling that ships beside it, not to
+    # whatever the system loader happens to find. `$ORIGIN` is the DSO's own
+    # directory in both this build tree and install/lib; DT_RUNPATH
+    # (`--enable-new-dtags`) keeps LD_LIBRARY_PATH able to override it, which
+    # the ABI-SUBSTITUTION court relies on.
+    rpathflags="-Wl,--enable-new-dtags -Wl,-rpath,\$ORIGIN"
   else
     rustc --edition 2021 --emit=obj --crate-type lib -O \
       --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
@@ -156,12 +163,14 @@ for lib in libcrypto libssl; do
     inputs="-Wl,--whole-archive $CRATE -Wl,--no-whole-archive $OBJ/$lib.shell.o"
     ldflags=""
     depflags="-Wl,--as-needed"
+    rpathflags=""
   fi
 
   cc -shared -o "$lib.so.3" $inputs \
     -Wl,--version-script="$PWD/$lib.ld" \
     -Wl,-soname,"$lib.so.3" \
     $ldflags \
+    $rpathflags \
     $depflags \
     -lpthread -ldl -lm -lrt -lutil
   echo "  built $(stat -c %s "$lib.so.3") bytes, NEEDED: $(readelf -d "$lib.so.3" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"

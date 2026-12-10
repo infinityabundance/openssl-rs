@@ -312,6 +312,7 @@ if [ "$ARTIFACT_CONFIG" = split ]; then
     -Wl,--version-script="$SHELLDIR/libssl.ld" \
     -Wl,-soname,libssl.so.3 \
     -Wl,--allow-multiple-definition \
+    -Wl,--enable-new-dtags -Wl,-rpath,'$ORIGIN' \
     -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
     -lpthread -ldl -lm -lrt -lutil
 else
