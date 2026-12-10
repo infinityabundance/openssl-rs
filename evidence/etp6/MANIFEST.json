@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T16:03:26-05:00",
+  "generated_utc": "2026-12-10T17:10:57-05:00",
   "candidate": {
-    "commit": "2a508e0aad6402533b2edbbfcb952f61c4f5988e",
+    "commit": "9b19462c51c0031916a8a8410772d2d344e85fe9",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "3768474152e3a4f75f053970203b3a6016a1d77d",
+    "tree": "cc77bb70f1cdb2384cea1040cf725b57083a2f40",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29203,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 2a508e0aad6402533b2edbbfcb952f61c4f5988e -- <paths> (never a copy of the working tree)",
+    "method": "git archive 9b19462c51c0031916a8a8410772d2d344e85fe9 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3261,8 +3261,8 @@
     {
       "path": "docs/STATUS-2026-12-08.md",
       "role": "doc",
-      "bytes": 31408,
-      "sha256": "591a3ca616401b41fa9e25e51ae0d95eb69103876738d9deeba276d6349fab78"
+      "bytes": 31875,
+      "sha256": "f2bf6bfcde9f963feb3d5344478d06432a45c9f8bc73cd8b855a875eaeaa4406"
     },
     {
       "path": "docs/SUPPRESSION-GOVERNANCE.md",
@@ -3279,14 +3279,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 282477,
-      "sha256": "2ecc53521c902064b56d87b8a6f477ad7a75594b522306fdf47744de2e4e1839"
+      "bytes": 283053,
+      "sha256": "98286bab8516fbc8de1bc89d433403ae5d7765431c33b806824ed1117165c88f"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 199568,
-      "sha256": "31c0a8333ac9af930f6572a92d7048868d4a98004a6020d44f7620addedd6994"
+      "bytes": 199647,
+      "sha256": "ff38775fd9ad6459808103903f5f139c347177ecdecae196d891906a4852ebb0"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -3327,8 +3327,8 @@
     {
       "path": "docs/UNSAFE.md",
       "role": "doc",
-      "bytes": 11642,
-      "sha256": "2522caa8039a6e46c59b6ed25f3e077fc17145c073e88b2979370fda22d1dcaf"
+      "bytes": 11894,
+      "sha256": "c47a238305ca34aa2ada276bb213ba8e132660cec815ce044f081e1f60f9a56d"
     },
     {
       "path": "docs/VERIFICATION-ECONOMICS.md",
