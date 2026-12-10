@@ -64,6 +64,19 @@ already cost time.
   gone, and no census binds the 0.0.66 pair. Next: rebuild the OpenSSH artifact
   against the 0.0.66 split pair at a build venue, re-freeze a census at that
   pair, execute the FRC-6 witnesses, re-run without `--skip-graph-on-refusal`.
+  **Consumer-closure CI lane now exists:** `.github/workflows/split-build.yml`
+  gained a dispatch-only `closure` input that builds the pair + ABI courts,
+  re-freezes the census, builds OpenSSH 9.9p1, and runs
+  `consumer_closure.py --family openssh` at an ~8 GiB cap with the inventory,
+  receipt and built `ssh` uploaded (refusal recorded, not failed).
+  `consumer_closure.py build_summary` also had a memory-lifetime bug (each
+  export received the whole consumer-obtainable set in all six slots, so
+  `MemoryError` after the ~27-minute pass at any cap); fixed by unioning a
+  shared `frozenset` base transiently at read (`summary_vals`, memory
+  O(obtainable), semantics unchanged). Run **48618651422** proved the lane
+  through pair build + 11/11 ABI courts + census + OpenSSH build, then hit the
+  bug; run **48630069171** (with the fix) has all of those green and the
+  closure step still running (>75 min, 4-CPU runner).
 - **curl SAFE_COMPATIBLE** (`DS-SAFECOMPAT-CURL`): no curl 8.22.0 artifact; the
   install pair matches no census. Next: install a real curl 8.22.0, bind a
   census at the 0.0.66 pair, re-run `--family curl` without `--skip-graph-on-refusal`.
