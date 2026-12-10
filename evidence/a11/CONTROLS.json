@@ -394,7 +394,7 @@
   ],
   "schema": "openssl-rs/a11/controls/1",
   "sourceIdentity": {
-    "baseCommit": "f147642065f41883b669d2466ae0d47d21484f5b",
+    "baseCommit": "337e1ced954edec8287c8489154a0b69d44b695b",
     "tool": {
       "bytes": 54477,
       "path": "forensics/tools/harden.py",
