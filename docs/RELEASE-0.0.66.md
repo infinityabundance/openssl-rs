@@ -44,7 +44,13 @@ contract, ABI surface/signature and all **11/11 phase-2 ABI courts passed
 (including `ABI-LOAD`)**. The post-link check proves that the
 `--allow-multiple-definition` linker flag masks no `libcrypto` duplication; it
 does not remove that flag, which remains tracked as
-`SPLIT-LINK-NO-MULTIPLE-DEFINITION`.
+`SPLIT-LINK-NO-MULTIPLE-DEFINITION`. What the flag does mask is the libssl
+`no_std` shell's `rust_begin_unwind`: the shell is built with
+`-C panic=abort`, whose `#[panic_handler]` emits that symbol, and the `std`
+runtime in the crate archive defines it too. The post-link check does not cover
+this shell-vs-archive collision (the symbol is localised), so the flag must not
+be removed naively: removal requires building the libssl shell in std mode
+first, as libcrypto's already is.
 
 ABI parity, build, link and the phase-2 courts at the `0.0.66` pair
 (`c98ebb0a…` / `ac675ab3…`) are **green** via split-build push run

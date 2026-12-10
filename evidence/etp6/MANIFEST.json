@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T07:59:42-05:00",
+  "generated_utc": "2026-12-10T08:11:16-05:00",
   "candidate": {
-    "commit": "01a8f413f0d86687914de2978110e09df6e7201a",
+    "commit": "0297709e26d9cabf741c5ac2b79d15b016b7dd93",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "451d4ffcc16d7f812b29351aeab49a66e27e2c38",
+    "tree": "702985f40492b7e69510cc3492742b68c87afb19",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29201,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 01a8f413f0d86687914de2978110e09df6e7201a -- <paths> (never a copy of the working tree)",
+    "method": "git archive 0297709e26d9cabf741c5ac2b79d15b016b7dd93 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3147,8 +3147,8 @@
     {
       "path": "docs/RELEASE-0.0.66.md",
       "role": "doc",
-      "bytes": 8182,
-      "sha256": "0b1f507710e4d0e4483894745d42227093d452c7e6834e710079fc51c0542143"
+      "bytes": 8627,
+      "sha256": "2e1c817246c81be51093c614007d939d5a5254acf356eb0468021e5fefe8b000"
     },
     {
       "path": "docs/RELEASE-GATE-EXIT-CONDITIONS.md",
@@ -3273,14 +3273,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 269890,
-      "sha256": "b255dd824200f607813da97f53f5660023f8aa803559499aef50d77f07ebf6d1"
+      "bytes": 270631,
+      "sha256": "bc144543610a7c51e31c6f6e6a9910e3921dca58af51729a71b216e50dac9ebf"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 187488,
-      "sha256": "7e78d751aac97dfbbf3a8863ebeba13e52cc6e76b33980ede93b2aea1ad0c62a"
+      "bytes": 188277,
+      "sha256": "54d8ef8319176f62ee9e050b1b0a0265dee592ac88a1729d57551c6873bb46ff"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
