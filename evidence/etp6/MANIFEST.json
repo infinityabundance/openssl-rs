@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T04:50:25-05:00",
+  "generated_utc": "2026-12-10T05:03:27-05:00",
   "candidate": {
-    "commit": "1a5a08f7f3017ae79c031a4cc6fe9112725e457e",
+    "commit": "e1460389af97eb5863e69cde73bc473f4d7b836b",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "095c43813f03cca10e52a1fbc843d350afebe051",
+    "tree": "49a649cbf43ad1a5832e1f7ef1a070e0e177edc1",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29198,
+    "tracked_file_count_at_commit": 29200,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 1a5a08f7f3017ae79c031a4cc6fe9112725e457e -- <paths> (never a copy of the working tree)",
+    "method": "git archive e1460389af97eb5863e69cde73bc473f4d7b836b -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2163,
+  "input_count": 2164,
   "inputs": [
     {
       "path": ".git",
@@ -2653,6 +2653,12 @@
       "sha256": "8864849d32d182cc4c7f7390c9abc64594b45d26d0a5b72c013ad683b23bdec5"
     },
     {
+      "path": "docs/PERFORMANCE-FRONTIER-CI.md",
+      "role": "doc",
+      "bytes": 2330,
+      "sha256": "47e531b2927dc803ab1ebcb737b79435bd769f387fe820ef3c20a367d1556434"
+    },
+    {
       "path": "docs/PERFORMANCE-FRONTIER-TODO.md",
       "role": "doc",
       "bytes": 228912,
@@ -3135,8 +3141,8 @@
     {
       "path": "docs/RELEASE-0.0.66.md",
       "role": "doc",
-      "bytes": 7110,
-      "sha256": "f22bfd923c77b35bcbe215a6e5a035de8d531a8a3fef218572529cbd2daae88b"
+      "bytes": 8182,
+      "sha256": "0b1f507710e4d0e4483894745d42227093d452c7e6834e710079fc51c0542143"
     },
     {
       "path": "docs/RELEASE-GATE-EXIT-CONDITIONS.md",
@@ -3213,8 +3219,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-10-EVENING.md",
       "role": "doc",
-      "bytes": 3983,
-      "sha256": "b0dd4a406e565c02283581d5e61bd7a8c260b0ca9e5615fb4425cc2b788ddce9"
+      "bytes": 6045,
+      "sha256": "a09d0afa673cc9c420a535b070c53c351a6e696e65841b561edac7018aab78c9"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
