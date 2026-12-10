@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T09:41:39-05:00",
+  "generated_utc": "2026-12-10T11:20:08-05:00",
   "candidate": {
-    "commit": "b3fdcf808ac3de1fefadc5388138dd0f5a9349dd",
+    "commit": "6726ac77fe71dc913809b154f7aa4456e9e077b6",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "1e35af0278d77c8b8638779f5f6f8922f1c956fc",
+    "tree": "9660151138531826c9fb1562fa5a12d4537d4dea",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29201,
+    "tracked_file_count_at_commit": 29202,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive b3fdcf808ac3de1fefadc5388138dd0f5a9349dd -- <paths> (never a copy of the working tree)",
+    "method": "git archive 6726ac77fe71dc913809b154f7aa4456e9e077b6 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3273,14 +3273,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 273227,
-      "sha256": "09ba3212715596c06eb2140c818eea4d0732124d30cc0e803243d7c5430b6ca6"
+      "bytes": 274234,
+      "sha256": "0c780a03b89b7bd5f505e823349c95fa9dfdb3489d753406e6a2e7777a83d0d5"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 190167,
-      "sha256": "18b3c14db8735b68819ac1f835fb6915f48935cda978533e2794a3f4f1422ef1"
+      "bytes": 191218,
+      "sha256": "851ea78ff502195b5e34b3a77473a810ad7249f5e96dd6a9cc6abc42110f57f7"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
