@@ -429,9 +429,9 @@ claims.
   blockers are the docs-consistency gate (2 new A13 findings), the Phase-24
   downstream seal and Docker access; `main` could not then advance
   ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §7). **Superseded
-  2026-12-10:** `main` = `staging` = `f44daeba6` (PR #110 merged on 2026-12-10),
-  and `release/0.0.55` was retired with its publication record preserved at
-  [`docs/RELEASE-0.0.55-PUBLISHED.md`](docs/RELEASE-0.0.55-PUBLISHED.md). The
+  2026-12-10:** the promotion chain continued through PRs #110 and #111 onto
+  `main`, and `release/0.0.55` was retired with its publication record preserved
+  at [`docs/RELEASE-0.0.55-PUBLISHED.md`](docs/RELEASE-0.0.55-PUBLISHED.md). The
   0.0.44 and 0.0.51 releases were **not** verification events.
 - The 13 `src/evp/legacy_sha.rs` update/final/ctrl callbacks still dereference
   `md_data` without a check (`atlas-refresh/openssh-v1j-sites.json`; BLOCKED).
@@ -539,16 +539,20 @@ under "Implementation state"; this page types none of those counts. No symbol is
 > Generated evidence is authoritative over descriptive prose. Where a document
 > and a generated artifact disagree, the artifact is right.
 
-**Performance position (not measured at the current candidate).**
-[`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §6 records performance
-as `NOT_RUN` at the frozen candidate. Historical points at an earlier candidate
-([`docs/PERFORMANCE-FRONTIER.md`](docs/PERFORMANCE-FRONTIER.md) §1) measured
-P-256 ECDSA sign **34.71×** slower and RSA-2048 private **5.43×** slower; a
-later SHA-256 SHA-NI change measured **1.052×** (parity) at that point
+**Performance position (`PARTIAL`: a provisional parity run, not the full frontier).**
+`PERF-SPLIT` is `PARTIAL`: a provisional, single-machine, same-harness comparison
+of the current `libcrypto` (`0ba5490f…`) against a 3.6.4 authority build
+(`67371d71…`) measured parity within ~1% on SHA-256, AES-256-GCM, ECDSA-P256 and
+RSA-2048 ([`docs/PERFORMANCE-PROVISIONAL-2026-12-10.md`](docs/PERFORMANCE-PROVISIONAL-2026-12-10.md)).
+That is a timing-only parity observation, not the AWS-LC/BoringSSL/rustls
+frontier, which remains unmeasured (`CONS-03`, `BLOCKED`). Historical points at
+an earlier candidate ([`docs/PERFORMANCE-FRONTIER.md`](docs/PERFORMANCE-FRONTIER.md) §1)
+measured P-256 ECDSA sign **34.71×** slower and RSA-2048 private **5.43×**
+slower; a later SHA-256 SHA-NI change measured **1.052×** (parity) at that point
 (`docs/PERFORMANCE-FRONTIER-TODO.md`, PFP-12). These are historical
-measurements, not a fresh benchmark at `b3dd4fa93`, not a uniform multiplier,
-and not a compatibility result; no symbol is `PARITY_VERIFIED`, and no
-performance figure promotes a symbol.
+measurements, not a fresh full benchmark, not a uniform multiplier, and not a
+compatibility result; no symbol is `PARITY_VERIFIED`, and no performance figure
+promotes a symbol.
 
 Evidence and method:
 [`PARITY_MODEL.md`](https://github.com/infinityabundance/openssl-rs/blob/main/docs/PARITY_MODEL.md) ·

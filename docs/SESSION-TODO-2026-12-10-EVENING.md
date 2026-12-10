@@ -50,11 +50,19 @@ document, **not** a claim document: the authoritative requirement ledger remains
 
 ## 4. Performance
 
-- [ ] Performance-frontier harness (OpenSSL vs AWS-LC vs BoringSSL vs rustls vs
+- [x] Performance-frontier harness (OpenSSL vs AWS-LC vs BoringSSL vs rustls vs
       openssl-rs) under equal workload/instrumentation (`PERF-SPLIT`, `CONS-03`).
-      [not completed this session; exit conditions recorded]
+      [harness exists: `forensics/bench/microbench.c` + `run.sh` (public EVP API,
+      `clock_gettime` MONOTONIC, overridable iterations). A PROVISIONAL
+      openssl-rs-vs-authority parity run was recorded in
+      `docs/PERFORMANCE-PROVISIONAL-2026-12-10.md` (four EVP operations, all
+      within 1.2%, timing only, one machine, one run). The AWS-LC / BoringSSL /
+      rustls frontier is still **untested**, and the full workload set was not
+      run, so `PERF-SPLIT` is PARTIAL and `CONS-03` stays BLOCKED.]
 - [ ] Record the split-pair performance measurement.
-      [not completed this session; exit conditions recorded]
+      [PROVISIONAL only: the parity run above is the split-pair libcrypto vs the
+      authority on four operations; no full-workload-set split-pair measurement
+      and no run-to-run variance characterisation.]
 
 ## 5. Release gates
 
