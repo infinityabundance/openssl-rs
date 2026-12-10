@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T12:59:52-05:00",
+  "generated_utc": "2026-12-10T13:23:31-05:00",
   "candidate": {
-    "commit": "e2e0be18b48954ec3eea442f20ccb2e95255f250",
+    "commit": "6b1fc745a4dae5b6839ac2204ed73ad9911093f2",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "72246c8b5110d5d3043396de719c58088c596d8f",
+    "tree": "24d6b5c6de02af22b01c9b100c2f956b0a0aa3b0",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29203,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive e2e0be18b48954ec3eea442f20ccb2e95255f250 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 6b1fc745a4dae5b6839ac2204ed73ad9911093f2 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2517,8 +2517,8 @@
     {
       "path": "docs/HANDOFF-2026-12-10-EVENING.md",
       "role": "doc",
-      "bytes": 6120,
-      "sha256": "fd08c88ed151905765549769f864ddec51254f39be8e62f422bf00df1c61f02a"
+      "bytes": 8055,
+      "sha256": "0eb24da518440f8e4fced22b6ae5d89b62796ccb7fd79f037d24f5a6abf8e604"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
