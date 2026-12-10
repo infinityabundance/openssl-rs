@@ -1,10 +1,10 @@
 {
   "schema": "openssl-rs/safe-c33/post-census-delta/v1",
   "kind": "census-classification-delta",
-  "generated_date": "2026-10-20",
-  "branch": "integrate/safe-c33",
-  "source_head": "98aa601cd594ca70f7be669d656b6a179be6a9f3",
-  "source_head_note": "Rebound at the B31 bookkeeping batch; git diff 1ae550590..98aa601cd shows no src/ change. The pinned census itself remains c09eef8b.",
+  "generated_date": "2026-12-10",
+  "branch": "staging",
+  "source_head": "921d1f38422c2fb51b556bf6a41f7bc1cbee1e88",
+  "source_head_note": "Delta regenerated from the working tree at 921d1f384; the pinned census remains c09eef8b9.",
   "pinned_census": {
     "candidate_head": "c09eef8b94ce068c92557d9940decf50e8413c8c",
     "src_content_sha256": "dadc34c4f1da59e05b25b0076123b0d7715784a92c41903d15a6730ba7154a6a",
@@ -19,33 +19,540 @@
       "atlas-refresh/attribution.json",
       "ATTRIBUTION.md"
     ],
-    "binding_note": "The pinned census and the 761 per-file audit records remain bound to this candidate. This delta classifies the nine files added after it; it does not re-pin or invalidate the audit records."
+    "binding_note": "The pinned census and its per-file audit records remain bound to c09eef8b9. This delta classifies the 93 added, changed-class and removed files against the current tree; it does not re-pin or invalidate the pinned audit records."
   },
   "current_tree": {
-    "src_rs_files": 877
+    "src_rs_files": 941
   },
   "delta": {
-    "count": 9,
+    "count": 93,
     "files": [
       {
-        "path": "src/runtime/bio/owned_ctx_model.rs",
-        "status": "TEST_ONLY",
-        "cfg_test_gated": true,
+        "path": "src/aes/portable.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
         "production_sites": 0,
-        "test_only_sites": 7,
+        "test_only_sites": 0,
         "allocator_seam_sites": 0,
         "production_by_kind": {},
         "counts_by_boundary": {},
         "unattributed": [],
-        "class": "test-only model",
-        "gated_by": "src/runtime/bio/owned.rs `#[cfg(test)] #[path = \"owned_ctx_model.rs\"] mod release_model_tests;`",
-        "receipts": [
-          "PROGRESS.md subphase 87 (OB-3 model)",
-          "OB3-CHECKS.md"
-        ]
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
       },
       {
-        "path": "src/runtime/bio/zero_state.rs",
+        "path": "src/aes/reference.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/aes/research.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/asn1/owned.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 4,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 3,
+          "UNSAFE_FN_DEF": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 1,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 64,
+            "kind": "UNSAFE_BLOCK",
+            "function": "malloc"
+          },
+          {
+            "line": 85,
+            "kind": "UNSAFE_BLOCK",
+            "function": "zalloc"
+          },
+          {
+            "line": 152,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/asn1_flags.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/asn1_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 2,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_IMPL": 2
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 76,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          },
+          {
+            "line": 121,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/async_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 6,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 3,
+          "UNSAFE_FN_DEF": 3
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 25,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASYNC_WAIT_CTX_get_all_fds"
+          },
+          {
+            "line": 31,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ASYNC_WAIT_CTX_get_all_fds"
+          },
+          {
+            "line": 47,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASYNC_WAIT_CTX_get_changed_fds"
+          },
+          {
+            "line": 55,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ASYNC_WAIT_CTX_get_changed_fds"
+          },
+          {
+            "line": 71,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASYNC_WAIT_CTX_get_status"
+          },
+          {
+            "line": 73,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ASYNC_WAIT_CTX_get_status"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/async_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bio_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bio_owned_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 19,
+        "test_only_sites": 23,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "HIGH_RISK_CALL": 2,
+          "UNSAFE_BLOCK": 11,
+          "UNSAFE_FN_DEF": 5,
+          "UNSAFE_TRAIT": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 1,
+          "B-OWNER-ADOPT": 4,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 101,
+            "kind": "UNSAFE_TRAIT",
+            "function": "<top-level>"
+          },
+          {
+            "line": 144,
+            "kind": "HIGH_RISK_CALL",
+            "function": "zalloc"
+          },
+          {
+            "line": 144,
+            "kind": "UNSAFE_BLOCK",
+            "function": "zalloc"
+          },
+          {
+            "line": 158,
+            "kind": "UNSAFE_BLOCK",
+            "function": "zalloc_at"
+          },
+          {
+            "line": 160,
+            "kind": "HIGH_RISK_CALL",
+            "function": "zalloc_at"
+          },
+          {
+            "line": 193,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "from_raw_at"
+          },
+          {
+            "line": 227,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 239,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 273,
+            "kind": "UNSAFE_BLOCK",
+            "function": "malloc"
+          },
+          {
+            "line": 294,
+            "kind": "UNSAFE_BLOCK",
+            "function": "malloc_at"
+          },
+          {
+            "line": 313,
+            "kind": "UNSAFE_BLOCK",
+            "function": "zalloc"
+          },
+          {
+            "line": 332,
+            "kind": "UNSAFE_BLOCK",
+            "function": "zalloc_at"
+          },
+          {
+            "line": 393,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 440,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bio_sys_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 20,
+        "test_only_sites": 3,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 12,
+          "UNSAFE_FN_DEF": 8
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 195,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "errno"
+          },
+          {
+            "line": 197,
+            "kind": "UNSAFE_BLOCK",
+            "function": "errno"
+          },
+          {
+            "line": 209,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "set_errno"
+          },
+          {
+            "line": 211,
+            "kind": "UNSAFE_BLOCK",
+            "function": "set_errno"
+          },
+          {
+            "line": 504,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cmsg_firsthdr"
+          },
+          {
+            "line": 507,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_firsthdr"
+          },
+          {
+            "line": 529,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cmsg_nxthdr"
+          },
+          {
+            "line": 532,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_nxthdr"
+          },
+          {
+            "line": 534,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_nxthdr"
+          },
+          {
+            "line": 540,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_nxthdr"
+          },
+          {
+            "line": 563,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_nxthdr"
+          },
+          {
+            "line": 565,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_nxthdr"
+          },
+          {
+            "line": 576,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cmsg_hdr"
+          },
+          {
+            "line": 578,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_hdr"
+          },
+          {
+            "line": 586,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cmsg_set_hdr"
+          },
+          {
+            "line": 588,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_set_hdr"
+          },
+          {
+            "line": 595,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cmsg_data"
+          },
+          {
+            "line": 598,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cmsg_data"
+          },
+          {
+            "line": 603,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "control_of"
+          },
+          {
+            "line": 605,
+            "kind": "UNSAFE_BLOCK",
+            "function": "control_of"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/alloc.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/barrett.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/carry_save.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/dh.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 27,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/divstep.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/divstep/tests.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 16,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/implicit_flow.rs",
         "status": "TEST_ONLY",
         "cfg_test_gated": true,
         "production_sites": 0,
@@ -54,27 +561,2555 @@
         "production_by_kind": {},
         "counts_by_boundary": {},
         "unattributed": [],
-        "class": "test-only sweep",
-        "gated_by": "src/runtime/bio/mod.rs `#[cfg(test)] pub(crate) mod zero_state;`",
-        "receipts": [
-          "PROGRESS.md subphase 87 (130/130 CtxDestroy zero-state sweep)"
-        ]
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
       },
       {
-        "path": "src/runtime/foreign.rs",
+        "path": "src/bn/invariance.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 34,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/limbs.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 5,
+        "test_only_sites": 1,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "HIGH_RISK_CALL": 2,
+          "UNSAFE_BLOCK": 3
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 90,
+            "kind": "HIGH_RISK_CALL",
+            "function": "normalise_branchless"
+          },
+          {
+            "line": 90,
+            "kind": "UNSAFE_BLOCK",
+            "function": "normalise_branchless"
+          },
+          {
+            "line": 112,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cleanse_storage"
+          },
+          {
+            "line": 289,
+            "kind": "HIGH_RISK_CALL",
+            "function": "normalise_consttime"
+          },
+          {
+            "line": 289,
+            "kind": "UNSAFE_BLOCK",
+            "function": "normalise_consttime"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/mersenne.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/secret.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/bn/solinas.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/context/dispatch.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/crypto_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 350,
+        "test_only_sites": 3,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "NONALLOC_FFI_CALL": 1,
+          "UNSAFE_BLOCK": 1,
+          "UNSAFE_EXTERN_BLOCK": 43,
+          "UNSAFE_FN_DEF": 305
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 1,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 1
+        },
+        "unattributed": [
+          {
+            "line": 232,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 252,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ERR_set_debug"
+          },
+          {
+            "line": 407,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 497,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 515,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 522,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASN1_item_d2i"
+          },
+          {
+            "line": 534,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASN1_item_i2d"
+          },
+          {
+            "line": 544,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASN1_item_free"
+          },
+          {
+            "line": 550,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASN1_STRING_free"
+          },
+          {
+            "line": 556,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASN1_INTEGER_set"
+          },
+          {
+            "line": 566,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_PrivateKey_ex"
+          },
+          {
+            "line": 580,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_NAME_print_ex"
+          },
+          {
+            "line": 594,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_NAME_free"
+          },
+          {
+            "line": 600,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_NAME_dup"
+          },
+          {
+            "line": 609,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_X509_NAME"
+          },
+          {
+            "line": 619,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_NAME_cmp"
+          },
+          {
+            "line": 630,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_NAME_add_entry_by_txt"
+          },
+          {
+            "line": 658,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STACK_OF_X509_free"
+          },
+          {
+            "line": 664,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_print_ex"
+          },
+          {
+            "line": 675,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "a2i_IPADDRESS"
+          },
+          {
+            "line": 681,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_get_subject_name"
+          },
+          {
+            "line": 689,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_get0_pubkey"
+          },
+          {
+            "line": 697,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_get_pubkey"
+          },
+          {
+            "line": 705,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_check_private_key"
+          },
+          {
+            "line": 714,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_chain_up_ref"
+          },
+          {
+            "line": 722,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_up_ref"
+          },
+          {
+            "line": 731,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_gmtime_adj"
+          },
+          {
+            "line": 740,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_sign"
+          },
+          {
+            "line": 750,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_X509_bio"
+          },
+          {
+            "line": 759,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_RSAPrivateKey_bio"
+          },
+          {
+            "line": 770,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_PrivateKey_ex_bio"
+          },
+          {
+            "line": 783,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_PUBKEY_ex"
+          },
+          {
+            "line": 795,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_PUBKEY"
+          },
+          {
+            "line": 805,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "i2d_PUBKEY"
+          },
+          {
+            "line": 817,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_new_ex"
+          },
+          {
+            "line": 826,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_free"
+          },
+          {
+            "line": 832,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_X509"
+          },
+          {
+            "line": 842,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "i2d_X509"
+          },
+          {
+            "line": 854,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_set_version"
+          },
+          {
+            "line": 861,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_set_issuer_name"
+          },
+          {
+            "line": 870,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_set_subject_name"
+          },
+          {
+            "line": 879,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_set_pubkey"
+          },
+          {
+            "line": 890,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_new"
+          },
+          {
+            "line": 892,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_free"
+          },
+          {
+            "line": 894,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_up_ref"
+          },
+          {
+            "line": 896,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_add_lookup"
+          },
+          {
+            "line": 901,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_add_cert"
+          },
+          {
+            "line": 907,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_load_file_ex"
+          },
+          {
+            "line": 914,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_load_path"
+          },
+          {
+            "line": 920,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_load_store_ex"
+          },
+          {
+            "line": 928,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_set_default_paths_ex"
+          },
+          {
+            "line": 935,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_new_ex"
+          },
+          {
+            "line": 940,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_free"
+          },
+          {
+            "line": 943,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_init"
+          },
+          {
+            "line": 950,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_set_default"
+          },
+          {
+            "line": 955,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_set_ex_data"
+          },
+          {
+            "line": 961,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_get_error"
+          },
+          {
+            "line": 965,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_set_error"
+          },
+          {
+            "line": 970,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_get0_chain"
+          },
+          {
+            "line": 974,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_get1_chain"
+          },
+          {
+            "line": 978,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_set_verify_cb"
+          },
+          {
+            "line": 983,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_STORE_CTX_get0_param"
+          },
+          {
+            "line": 987,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_verify_cert"
+          },
+          {
+            "line": 992,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_free"
+          },
+          {
+            "line": 994,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_inherit"
+          },
+          {
+            "line": 999,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set1"
+          },
+          {
+            "line": 1004,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set_purpose"
+          },
+          {
+            "line": 1009,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set_trust"
+          },
+          {
+            "line": 1014,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set_depth"
+          },
+          {
+            "line": 1019,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set_auth_level"
+          },
+          {
+            "line": 1024,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_get0_host"
+          },
+          {
+            "line": 1030,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set1_host"
+          },
+          {
+            "line": 1037,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_add1_host"
+          },
+          {
+            "line": 1043,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set_hostflags"
+          },
+          {
+            "line": 1048,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_get0_peername"
+          },
+          {
+            "line": 1052,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_move_peername"
+          },
+          {
+            "line": 1057,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_get1_ip_asc"
+          },
+          {
+            "line": 1062,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set1_ip"
+          },
+          {
+            "line": 1068,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_set1_ip_asc"
+          },
+          {
+            "line": 1073,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_VERIFY_PARAM_get_depth"
+          },
+          {
+            "line": 1079,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_LOOKUP_ctrl"
+          },
+          {
+            "line": 1088,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_LOOKUP_ctrl_ex"
+          },
+          {
+            "line": 1098,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_LOOKUP_hash_dir"
+          },
+          {
+            "line": 1100,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_LOOKUP_file"
+          },
+          {
+            "line": 1102,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "X509_LOOKUP_store"
+          },
+          {
+            "line": 1808,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 1816,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OBJ_txt2nid"
+          },
+          {
+            "line": 1831,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 1836,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_new"
+          },
+          {
+            "line": 1844,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_free"
+          },
+          {
+            "line": 1862,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 1879,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_num"
+          },
+          {
+            "line": 1885,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_push"
+          },
+          {
+            "line": 1894,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_value"
+          },
+          {
+            "line": 1903,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_free"
+          },
+          {
+            "line": 1909,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_pop_free"
+          },
+          {
+            "line": 1918,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_dup"
+          },
+          {
+            "line": 1926,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_find"
+          },
+          {
+            "line": 1935,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_insert"
+          },
+          {
+            "line": 1945,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_delete"
+          },
+          {
+            "line": 1955,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_set_cmp_func"
+          },
+          {
+            "line": 1964,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_sort"
+          },
+          {
+            "line": 1970,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_sk_unshift"
+          },
+          {
+            "line": 2075,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 2081,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_free"
+          },
+          {
+            "line": 2088,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_clear_free"
+          },
+          {
+            "line": 2094,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_dup"
+          },
+          {
+            "line": 2100,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_copy"
+          },
+          {
+            "line": 2106,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_num_bits"
+          },
+          {
+            "line": 2113,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_bin2bn"
+          },
+          {
+            "line": 2121,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BN_bn2bin"
+          },
+          {
+            "line": 2131,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "SRP_Calc_A"
+          },
+          {
+            "line": 2143,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "SRP_Calc_B_ex"
+          },
+          {
+            "line": 2156,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "SRP_get_default_gN"
+          },
+          {
+            "line": 2163,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_BLD_push_BN"
+          },
+          {
+            "line": 2208,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 2213,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "RSA_free"
+          },
+          {
+            "line": 2219,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "RSA_up_ref"
+          },
+          {
+            "line": 2230,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_set_rsa_padding"
+          },
+          {
+            "line": 2241,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_set_rsa_mgf1_md"
+          },
+          {
+            "line": 2252,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_set_rsa_pss_saltlen"
+          },
+          {
+            "line": 2263,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_RSAPrivateKey"
+          },
+          {
+            "line": 2321,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 2327,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_read_bio_X509"
+          },
+          {
+            "line": 2338,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_write_bio_X509"
+          },
+          {
+            "line": 2347,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_read_bio_X509_AUX"
+          },
+          {
+            "line": 2360,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_read_bio_PrivateKey_ex"
+          },
+          {
+            "line": 2373,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_read_bio_RSAPrivateKey"
+          },
+          {
+            "line": 2386,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_ASN1_read_bio"
+          },
+          {
+            "line": 2404,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_ASN1_write_bio"
+          },
+          {
+            "line": 2421,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_ASN1_read"
+          },
+          {
+            "line": 2437,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_ASN1_write"
+          },
+          {
+            "line": 2597,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 2602,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_read"
+          },
+          {
+            "line": 2612,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_write"
+          },
+          {
+            "line": 2622,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_puts"
+          },
+          {
+            "line": 2628,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_indent"
+          },
+          {
+            "line": 2638,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_ctrl"
+          },
+          {
+            "line": 2649,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_int_ctrl"
+          },
+          {
+            "line": 2660,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_callback_ctrl"
+          },
+          {
+            "line": 2670,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_ctrl_pending"
+          },
+          {
+            "line": 2676,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_up_ref"
+          },
+          {
+            "line": 2682,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_free_all"
+          },
+          {
+            "line": 2688,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_set_data"
+          },
+          {
+            "line": 2694,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_get_data"
+          },
+          {
+            "line": 2700,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_set_init"
+          },
+          {
+            "line": 2706,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_get_init"
+          },
+          {
+            "line": 2712,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_set_shutdown"
+          },
+          {
+            "line": 2718,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_get_shutdown"
+          },
+          {
+            "line": 2724,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_set_flags"
+          },
+          {
+            "line": 2730,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_test_flags"
+          },
+          {
+            "line": 2736,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_clear_flags"
+          },
+          {
+            "line": 2742,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_get_retry_reason"
+          },
+          {
+            "line": 2748,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_set_retry_reason"
+          },
+          {
+            "line": 2754,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_copy_next_retry"
+          },
+          {
+            "line": 2760,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_push"
+          },
+          {
+            "line": 2769,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_pop"
+          },
+          {
+            "line": 2775,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_next"
+          },
+          {
+            "line": 2781,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_set_next"
+          },
+          {
+            "line": 2790,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_find_type"
+          },
+          {
+            "line": 2799,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_method_type"
+          },
+          {
+            "line": 2805,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_dump_indent"
+          },
+          {
+            "line": 2840,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_meth_new"
+          },
+          {
+            "line": 2849,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_meth_free"
+          },
+          {
+            "line": 2855,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_meth_set_write"
+          },
+          {
+            "line": 2865,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_new_bio_pair"
+          },
+          {
+            "line": 3080,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3096,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CRYPTO_new_ex_data"
+          },
+          {
+            "line": 3106,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CRYPTO_free_ex_data"
+          },
+          {
+            "line": 3117,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CRYPTO_dup_ex_data"
+          },
+          {
+            "line": 3169,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3176,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CONF_parse_list"
+          },
+          {
+            "line": 3209,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3217,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CRYPTO_set_mem_functions"
+          },
+          {
+            "line": 3240,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3245,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_err_set_error"
+          },
+          {
+            "line": 3261,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3274,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3279,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_init_crypto"
+          },
+          {
+            "line": 3297,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3305,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_CTX_free"
+          },
+          {
+            "line": 3311,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_Update"
+          },
+          {
+            "line": 3321,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_Final"
+          },
+          {
+            "line": 3331,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_size"
+          },
+          {
+            "line": 3375,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3381,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_DIR_read"
+          },
+          {
+            "line": 3390,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_DIR_end"
+          },
+          {
+            "line": 3412,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3420,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_BLD_free"
+          },
+          {
+            "line": 3426,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_BLD_to_param"
+          },
+          {
+            "line": 3503,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3517,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3534,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3540,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_init_crypto"
+          },
+          {
+            "line": 3552,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_conf_ssl_name_find"
+          },
+          {
+            "line": 3562,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_conf_ssl_get"
+          },
+          {
+            "line": 3573,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_conf_ssl_get_cmd"
+          },
+          {
+            "line": 3623,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3630,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASYNC_WAIT_CTX_get_all_fds"
+          },
+          {
+            "line": 3642,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASYNC_WAIT_CTX_get_changed_fds"
+          },
+          {
+            "line": 3654,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ASYNC_WAIT_CTX_get_status"
+          },
+          {
+            "line": 3696,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3702,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_new_ex"
+          },
+          {
+            "line": 3711,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_free"
+          },
+          {
+            "line": 3717,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_load_file"
+          },
+          {
+            "line": 3726,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_load_default_file"
+          },
+          {
+            "line": 3756,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3764,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_open"
+          },
+          {
+            "line": 3776,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_load"
+          },
+          {
+            "line": 3784,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_eof"
+          },
+          {
+            "line": 3790,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_error"
+          },
+          {
+            "line": 3796,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_close"
+          },
+          {
+            "line": 3802,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_free"
+          },
+          {
+            "line": 3808,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_get0_CERT"
+          },
+          {
+            "line": 3816,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_get0_NAME"
+          },
+          {
+            "line": 3824,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_get_type"
+          },
+          {
+            "line": 3890,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3896,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_fetch"
+          },
+          {
+            "line": 3906,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_free"
+          },
+          {
+            "line": 3912,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_get_key_length"
+          },
+          {
+            "line": 3920,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_get_iv_length"
+          },
+          {
+            "line": 3925,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_CTX_new"
+          },
+          {
+            "line": 3931,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_CTX_free"
+          },
+          {
+            "line": 3937,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_CTX_ctrl"
+          },
+          {
+            "line": 3948,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_CIPHER_CTX_get_iv_length"
+          },
+          {
+            "line": 3957,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_EncryptInit_ex"
+          },
+          {
+            "line": 3970,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DecryptInit_ex"
+          },
+          {
+            "line": 3983,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_EncryptUpdate"
+          },
+          {
+            "line": 3995,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_EncryptFinal_ex"
+          },
+          {
+            "line": 4006,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DecryptUpdate"
+          },
+          {
+            "line": 4018,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DecryptFinal_ex"
+          },
+          {
+            "line": 4194,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 4201,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestSignInit"
+          },
+          {
+            "line": 4213,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestVerifyInit"
+          },
+          {
+            "line": 4225,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_fetch"
+          },
+          {
+            "line": 4235,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_free"
+          },
+          {
+            "line": 4241,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_get_size"
+          },
+          {
+            "line": 4244,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_CTX_new"
+          },
+          {
+            "line": 4250,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_CTX_free"
+          },
+          {
+            "line": 4256,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_CTX_reset"
+          },
+          {
+            "line": 4262,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MD_CTX_copy_ex"
+          },
+          {
+            "line": 4271,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestInit_ex"
+          },
+          {
+            "line": 4281,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestUpdate"
+          },
+          {
+            "line": 4291,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestFinal_ex"
+          },
+          {
+            "line": 4302,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestSign"
+          },
+          {
+            "line": 4315,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_DigestVerify"
+          },
+          {
+            "line": 4447,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 4451,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_set_params"
+          },
+          {
+            "line": 4465,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get_bn_param"
+          },
+          {
+            "line": 4474,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_free"
+          },
+          {
+            "line": 4478,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_up_ref"
+          },
+          {
+            "line": 4480,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_new"
+          },
+          {
+            "line": 4485,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_set1_DH"
+          },
+          {
+            "line": 4493,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_print_public"
+          },
+          {
+            "line": 4502,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get_id"
+          },
+          {
+            "line": 4506,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get_base_id"
+          },
+          {
+            "line": 4510,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_is_a"
+          },
+          {
+            "line": 4517,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get_security_bits"
+          },
+          {
+            "line": 4522,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get_size"
+          },
+          {
+            "line": 4526,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get1_encoded_public_key"
+          },
+          {
+            "line": 4534,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get_group_name"
+          },
+          {
+            "line": 4543,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_assign"
+          },
+          {
+            "line": 4551,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_set_type"
+          },
+          {
+            "line": 4559,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_new_raw_public_key_ex"
+          },
+          {
+            "line": 4570,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_evp_pkey_q_keygen"
+          },
+          {
+            "line": 4581,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_eq"
+          },
+          {
+            "line": 4588,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_copy_parameters"
+          },
+          {
+            "line": 4595,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_missing_parameters"
+          },
+          {
+            "line": 4601,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_can_sign"
+          },
+          {
+            "line": 4605,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_new_from_name"
+          },
+          {
+            "line": 4613,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_new_from_pkey"
+          },
+          {
+            "line": 4621,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_free"
+          },
+          {
+            "line": 4625,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_set_signature_md"
+          },
+          {
+            "line": 4632,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_CTX_set_group_name"
+          },
+          {
+            "line": 4812,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cleanse"
+          },
+          {
+            "line": 4817,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cleanse"
+          },
+          {
+            "line": 4825,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 4837,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_get_digestbyname"
+          },
+          {
+            "line": 4868,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 4873,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KEYEXCH_fetch"
+          },
+          {
+            "line": 4883,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KEYEXCH_free"
+          },
+          {
+            "line": 4889,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_SIGNATURE_fetch"
+          },
+          {
+            "line": 4899,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_SIGNATURE_free"
+          },
+          {
+            "line": 4908,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get0_EC_KEY"
+          },
+          {
+            "line": 4959,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 4964,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_derive_init"
+          },
+          {
+            "line": 4970,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_derive_set_peer"
+          },
+          {
+            "line": 4979,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_derive"
+          },
+          {
+            "line": 4989,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_encrypt_init"
+          },
+          {
+            "line": 4996,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_encrypt"
+          },
+          {
+            "line": 5008,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_decrypt_init"
+          },
+          {
+            "line": 5015,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_decrypt"
+          },
+          {
+            "line": 5027,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_public_check"
+          },
+          {
+            "line": 5033,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_param_check_quick"
+          },
+          {
+            "line": 5040,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_keygen_init"
+          },
+          {
+            "line": 5047,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_generate"
+          },
+          {
+            "line": 5056,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_keygen"
+          },
+          {
+            "line": 5065,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_fromdata_init"
+          },
+          {
+            "line": 5072,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_fromdata"
+          },
+          {
+            "line": 5083,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_encapsulate_init"
+          },
+          {
+            "line": 5093,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_encapsulate"
+          },
+          {
+            "line": 5105,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_decapsulate_init"
+          },
+          {
+            "line": 5115,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_decapsulate"
+          },
+          {
+            "line": 5279,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5287,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_Digest"
+          },
+          {
+            "line": 5323,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5329,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KDF_fetch"
+          },
+          {
+            "line": 5340,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KDF_derive"
+          },
+          {
+            "line": 5351,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KDF_free"
+          },
+          {
+            "line": 5357,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KDF_CTX_new"
+          },
+          {
+            "line": 5365,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_KDF_CTX_free"
+          },
+          {
+            "line": 5372,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_fetch"
+          },
+          {
+            "line": 5383,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_init"
+          },
+          {
+            "line": 5394,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_update"
+          },
+          {
+            "line": 5404,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_final"
+          },
+          {
+            "line": 5415,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_free"
+          },
+          {
+            "line": 5421,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_CTX_new"
+          },
+          {
+            "line": 5429,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_MAC_CTX_free"
+          },
+          {
+            "line": 5432,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_construct_end"
+          },
+          {
+            "line": 5438,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_construct_utf8_string"
+          },
+          {
+            "line": 5448,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_construct_octet_string"
+          },
+          {
+            "line": 5458,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_construct_size_t"
+          },
+          {
+            "line": 5467,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_construct_uint"
+          },
+          {
+            "line": 5477,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_free"
+          },
+          {
+            "line": 5606,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5616,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "SRP_create_verifier_BN_ex"
+          },
+          {
+            "line": 5661,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5666,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "RAND_bytes"
+          },
+          {
+            "line": 5673,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "RAND_priv_bytes_ex"
+          },
+          {
+            "line": 5700,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5705,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_LIB_CTX_get_data"
+          },
+          {
+            "line": 5711,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_LIB_CTX_set0_default"
+          },
+          {
+            "line": 5717,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_LIB_CTX_get_conf_diagnostics"
+          },
+          {
+            "line": 5748,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5754,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EC_KEY_get0_group"
+          },
+          {
+            "line": 5762,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EC_GROUP_get_curve_name"
+          },
+          {
+            "line": 5787,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5792,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ENGINE_init"
+          },
+          {
+            "line": 5798,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ENGINE_finish"
+          },
+          {
+            "line": 5804,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ENGINE_get_ssl_client_cert_function"
+          },
+          {
+            "line": 5834,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5840,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_printf"
+          },
+          {
+            "line": 5857,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5863,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_get_rpoll_descriptor"
+          },
+          {
+            "line": 5873,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "BIO_get_wpoll_descriptor"
+          },
+          {
+            "line": 5903,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 5908,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "COMP_get_type"
+          },
+          {
+            "line": 5915,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "COMP_get_name"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ct_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 8,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 4,
+          "UNSAFE_FN_DEF": 4
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 24,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_new_ex"
+          },
+          {
+            "line": 29,
+            "kind": "UNSAFE_BLOCK",
+            "function": "CTLOG_STORE_new_ex"
+          },
+          {
+            "line": 38,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_free"
+          },
+          {
+            "line": 41,
+            "kind": "UNSAFE_BLOCK",
+            "function": "CTLOG_STORE_free"
+          },
+          {
+            "line": 49,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_load_file"
+          },
+          {
+            "line": 54,
+            "kind": "UNSAFE_BLOCK",
+            "function": "CTLOG_STORE_load_file"
+          },
+          {
+            "line": 62,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CTLOG_STORE_load_default_file"
+          },
+          {
+            "line": 66,
+            "kind": "UNSAFE_BLOCK",
+            "function": "CTLOG_STORE_load_default_file"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ct_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/dh_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/dir_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/dispatch_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 13,
+        "test_only_sites": 7,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "HIGH_RISK_CALL": 1,
+          "UNSAFE_BLOCK": 7,
+          "UNSAFE_FN_DEF": 4,
+          "UNSAFE_IMPL": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 98,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          },
+          {
+            "line": 182,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "entry_function"
+          },
+          {
+            "line": 190,
+            "kind": "UNSAFE_BLOCK",
+            "function": "entry_function"
+          },
+          {
+            "line": 202,
+            "kind": "HIGH_RISK_CALL",
+            "function": "entry_function"
+          },
+          {
+            "line": 202,
+            "kind": "UNSAFE_BLOCK",
+            "function": "entry_function"
+          },
+          {
+            "line": 218,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "function_for"
+          },
+          {
+            "line": 226,
+            "kind": "UNSAFE_BLOCK",
+            "function": "function_for"
+          },
+          {
+            "line": 230,
+            "kind": "UNSAFE_BLOCK",
+            "function": "function_for"
+          },
+          {
+            "line": 244,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "function_ptr_for"
+          },
+          {
+            "line": 249,
+            "kind": "UNSAFE_BLOCK",
+            "function": "function_ptr_for"
+          },
+          {
+            "line": 254,
+            "kind": "UNSAFE_BLOCK",
+            "function": "function_ptr_for"
+          },
+          {
+            "line": 268,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "lookup"
+          },
+          {
+            "line": 274,
+            "kind": "UNSAFE_BLOCK",
+            "function": "lookup"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/dso_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/field.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 3,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/p256.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 7,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 6,
+          "UNSAFE_FN_DEF": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 246,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 283,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 300,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 337,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 357,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 981,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wide_mul_into"
+          },
+          {
+            "line": 1057,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "wide_mul_x86"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/p256/fixed_base.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 8,
+        "test_only_sites": 19,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "NONALLOC_FFI_CALL": 2,
+          "UNSAFE_BLOCK": 4,
+          "UNSAFE_FN_DEF": 2
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 2
+        },
+        "unattributed": [
+          {
+            "line": 515,
+            "kind": "UNSAFE_BLOCK",
+            "function": "admits_group"
+          },
+          {
+            "line": 577,
+            "kind": "UNSAFE_BLOCK",
+            "function": "method_takes_precedence"
+          },
+          {
+            "line": 759,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "try_fixed_base_mul"
+          },
+          {
+            "line": 814,
+            "kind": "UNSAFE_BLOCK",
+            "function": "try_fixed_base_mul"
+          },
+          {
+            "line": 1394,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "draw_typed_nonce"
+          },
+          {
+            "line": 1415,
+            "kind": "UNSAFE_BLOCK",
+            "function": "draw_typed_nonce"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/p256/tests.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 3,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/p384.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 1,
+        "test_only_sites": 19,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 162,
+            "kind": "UNSAFE_BLOCK",
+            "function": "admits"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/p521.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 1,
+        "test_only_sites": 20,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 124,
+            "kind": "UNSAFE_BLOCK",
+            "function": "admits"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec/sm2.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 1,
+        "test_only_sites": 1,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 61,
+            "kind": "UNSAFE_BLOCK",
+            "function": "admits"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ec_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 6,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 3,
+          "UNSAFE_FN_DEF": 3
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 30,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EVP_PKEY_get0_EC_KEY"
+          },
+          {
+            "line": 33,
+            "kind": "UNSAFE_BLOCK",
+            "function": "EVP_PKEY_get0_EC_KEY"
+          },
+          {
+            "line": 44,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EC_KEY_get0_group"
+          },
+          {
+            "line": 47,
+            "kind": "UNSAFE_BLOCK",
+            "function": "EC_KEY_get0_group"
+          },
+          {
+            "line": 59,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "EC_GROUP_get_curve_name"
+          },
+          {
+            "line": 62,
+            "kind": "UNSAFE_BLOCK",
+            "function": "EC_GROUP_get_curve_name"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/err_shim.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 3,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 2,
+          "UNSAFE_FN_DEF": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 87,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "raise_with"
+          },
+          {
+            "line": 93,
+            "kind": "UNSAFE_BLOCK",
+            "function": "raise_with"
+          },
+          {
+            "line": 95,
+            "kind": "UNSAFE_BLOCK",
+            "function": "raise_with"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/evp/legacy_digest_callback_surface.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 58,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/evp_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 2,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_IMPL": 2
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 1052,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          },
+          {
+            "line": 1715,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ffi/mod.rs",
         "status": "BOUNDARY_COVERED",
+        "cfg_test_gated": false,
+        "production_sites": 1,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "EXTERN_C_FN_DEF": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 1
+        },
+        "unattributed": [],
+        "class": "all production sites covered by the shared-boundary registry",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ffi_guard.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/foreign_leaf.rs",
+        "status": "PARTIAL",
         "cfg_test_gated": false,
         "production_sites": 19,
         "test_only_sites": 0,
         "allocator_seam_sites": 0,
         "production_by_kind": {
-          "UNSAFE_TRAIT": 1,
-          "UNSAFE_FN_DEF": 7,
           "UNSAFE_BLOCK": 6,
-          "UNSAFE_IMPL": 5
+          "UNSAFE_FN_DEF": 7,
+          "UNSAFE_IMPL": 5,
+          "UNSAFE_TRAIT": 1
         },
         "counts_by_boundary": {
-          "B-DESTRUCTOR": 5
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 5,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
         },
         "unattributed": [
           {
@@ -128,79 +3163,129 @@
             "function": "free_on_drop"
           },
           {
-            "line": 138,
+            "line": 142,
             "kind": "UNSAFE_FN_DEF",
             "function": "free_on_drop"
           },
           {
-            "line": 140,
+            "line": 144,
             "kind": "UNSAFE_BLOCK",
             "function": "free_on_drop"
           },
           {
-            "line": 151,
+            "line": 156,
             "kind": "UNSAFE_FN_DEF",
             "function": "free_on_drop"
           },
           {
-            "line": 153,
+            "line": 158,
             "kind": "UNSAFE_BLOCK",
             "function": "free_on_drop"
           }
         ],
-        "class": "production shared-owner helper",
-        "mechanisms": [
-          "OwnedCtx<T>",
-          "unsafe trait FreeOnDrop"
-        ],
-        "boundaries": [
-          "B-DESTRUCTOR",
-          "B-OWNER-ADOPT"
-        ],
-        "receipts": [
-          "DESTRUCTOR-CONTRACTS.md (FreeOnDrop)",
-          "OWNER-DUPLICATES.md \u00a75 (shared OwnedCtx)",
-          "PROGRESS.md subphase 89 (six statem copies moved to runtime::foreign)",
-          "atlas-refresh/mechanism-sweep-M89.json"
-        ],
-        "source_commit": "107d0d503",
-        "boundary_coverage": {
-          "state": "BOUNDARY_COVERED",
-          "sites_total": 19,
-          "sites_covered": 19,
-          "groups": [
-            {
-              "sites": "line 32 (unsafe trait FreeOnDrop), line 37 (free_on_drop declaration)",
-              "boundary": "B-DESTRUCTOR (FreeOnDrop owner family)",
-              "receipt": "DESTRUCTOR-CONTRACTS.md section 1 (FreeOnDrop trait contract: complete *_free, no zero-validity claim)"
-            },
-            {
-              "sites": "lines 96, 109, 122, 135, 148 (unsafe impl FreeOnDrop)",
-              "boundary": "B-DESTRUCTOR (mechanical census attribution)",
-              "receipt": "DESTRUCTOR-CONTRACTS.md section 4 (FreeOnDrop impls, EST 7; 5 unique after subphase 89)"
-            },
-            {
-              "sites": "lines 99/101, 112/114, 125/127, 138/140, 151/153 (impl free_on_drop fn + block)",
-              "boundary": "B-DESTRUCTOR",
-              "receipt": "DESTRUCTOR-CONTRACTS.md section 4; each impl runs the complete matching *_free exactly once"
-            },
-            {
-              "sites": "line 88 (OwnedCtx::drop calls T::free_on_drop)",
-              "boundary": "B-DESTRUCTOR",
-              "receipt": "DESTRUCTOR-CONTRACTS.md section 5 (impl<T: FreeOnDrop> Drop for OwnedCtx; single release, no block/destructor split)"
-            },
-            {
-              "sites": "line 66 (unsafe fn OwnedCtx::new)",
-              "boundary": "B-OWNER-ADOPT (shared adoption constructor)",
-              "receipt": "PROGRESS.md subphase 47 (STOP-2: safe new made unsafe fn with provenance/extent/alignment/init/exclusivity contract); OWNER-DUPLICATES.md section 9.1; subphase 89 relocation"
-            }
-          ]
-        },
-        "census_note": "All 19 production sites are covered by the shared FreeOnDrop/OwnedCtx boundary receipts. Five are mechanically B-DESTRUCTOR in the pinned census; the other 14 are the same shared boundary but the census registry has no predicate for an unsafe trait declaration, its method declaration, an unsafe adoption constructor, or the generic Drop body. The delta classifies them BOUNDARY_COVERED by receipt, not by a new census predicate; a full regeneration must encode this boundary explicitly."
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
       },
       {
-        "path": "src/runtime/mem_coords.rs",
+        "path": "src/init_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/keygen_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 6,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 5,
+          "UNSAFE_FN_DEF": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 33,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "evp_pkey_keygen"
+          },
+          {
+            "line": 42,
+            "kind": "UNSAFE_BLOCK",
+            "function": "evp_pkey_keygen"
+          },
+          {
+            "line": 45,
+            "kind": "UNSAFE_BLOCK",
+            "function": "evp_pkey_keygen"
+          },
+          {
+            "line": 47,
+            "kind": "UNSAFE_BLOCK",
+            "function": "evp_pkey_keygen"
+          },
+          {
+            "line": 50,
+            "kind": "UNSAFE_BLOCK",
+            "function": "evp_pkey_keygen"
+          },
+          {
+            "line": 54,
+            "kind": "UNSAFE_BLOCK",
+            "function": "evp_pkey_keygen"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/mac_leaf.rs",
         "status": "BOUNDARY_COVERED",
+        "cfg_test_gated": false,
+        "production_sites": 4,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 2,
+          "UNSAFE_FN_DEF": 1,
+          "UNSAFE_IMPL": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 4,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [],
+        "class": "all production sites covered by the shared-boundary registry",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/mem_coords.rs",
+        "status": "PARTIAL",
         "cfg_test_gated": false,
         "production_sites": 1,
         "test_only_sites": 1,
@@ -208,53 +3293,46 @@
         "production_by_kind": {
           "UNSAFE_FN_DEF": 1
         },
-        "counts_by_boundary": {},
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
         "unattributed": [
           {
-            "line": 43,
+            "line": 61,
             "kind": "UNSAFE_FN_DEF",
             "function": "from_static_ptr"
           }
         ],
-        "class": "production shared-owner helper",
-        "mechanisms": [
-          "SeamFile static allocator coordinate"
-        ],
-        "boundaries": [
-          "B-ALLOC-SEAM"
-        ],
-        "receipts": [
-          "PROGRESS.md subphase 70 (static lifetime for allocator file coordinates)",
-          "OWNER-DUPLICATES.md (OwnedBuf/OwnedStr coordinate)",
-          "atlas-refresh/mechanism-sweep-M89.json"
-        ],
-        "source_commit": "4307d47fc",
-        "boundary_coverage": {
-          "state": "BOUNDARY_COVERED",
-          "sites_total": 1,
-          "sites_covered": 1,
-          "groups": [
-            {
-              "sites": "line 43 (unsafe const fn SeamFile::from_static_ptr)",
-              "boundary": "B-ALLOC-SEAM (SeamFile static allocator coordinate)",
-              "receipt": "PROGRESS.md subphase 70 (safe new(&'static CStr) is the only safe route; from_static_ptr states the static-storage obligation; adversarial review PASS, one contract paragraph corrected)"
-            }
-          ]
-        },
-        "census_note": "The single production site is the contracted `unsafe fn from_static_ptr`; the pinned B-ALLOC-SEAM worklist is line-exact and predates this file. The delta classifies it BOUNDARY_COVERED under the SeamFile/B-ALLOC-SEAM receipt; a full regeneration must add this file to the seam worklist."
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
       },
       {
-        "path": "src/runtime/member_slot.rs",
-        "status": "BOUNDARY_COVERED",
+        "path": "src/member_slot.rs",
+        "status": "PARTIAL",
         "cfg_test_gated": false,
         "production_sites": 4,
         "test_only_sites": 22,
         "allocator_seam_sites": 0,
         "production_by_kind": {
-          "UNSAFE_FN_DEF": 3,
-          "UNSAFE_BLOCK": 1
+          "UNSAFE_BLOCK": 1,
+          "UNSAFE_FN_DEF": 3
         },
-        "counts_by_boundary": {},
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
         "unattributed": [
           {
             "line": 73,
@@ -277,48 +3355,1402 @@
             "function": "store_raw"
           }
         ],
-        "class": "production shared-owner helper",
-        "mechanisms": [
-          "OB-4 CStrSlot/EmptyCStrSlot member-buffer token"
-        ],
-        "boundaries": [
-          "OB-4 member-buffer boundary (not one of the seven B-* predicates)"
-        ],
-        "receipts": [
-          "MEMBER-BUFFER-MODEL.md section 7 (CStrSlot)",
-          "PROGRESS.md subphase 89 (OB-4b member-slot unification + OwnedCStr)",
-          "atlas-refresh/mechanism-sweep-M89.json"
-        ],
-        "source_commit": "107d0d503",
-        "boundary_coverage": {
-          "state": "BOUNDARY_COVERED",
-          "sites_total": 4,
-          "sites_covered": 4,
-          "groups": [
-            {
-              "sites": "line 73 (unsafe fn CStrSlot::of)",
-              "boundary": "OB-4 member-buffer boundary",
-              "receipt": "MEMBER-BUFFER-MODEL.md section 7; contract requires a live object's member field obeying the NULL-or-owned-NUL-terminated-block invariant for 'a"
-            },
-            {
-              "sites": "line 89 (unsafe block in CStrSlot::clear)",
-              "boundary": "OB-4 member-buffer boundary",
-              "receipt": "MEMBER-BUFFER-MODEL.md section 7; clear is safe because the borrow plus the invariant establish the single release of the incumbent"
-            },
-            {
-              "sites": "line 108 (unsafe fn CStrSlot::assume_empty)",
-              "boundary": "OB-4 member-buffer boundary",
-              "receipt": "MEMBER-BUFFER-MODEL.md section 7 (fresh-zeroed-object arm; caller asserts the field is NULL with exclusive access)"
-            },
-            {
-              "sites": "line 164 (unsafe fn EmptyCStrSlot::store_raw)",
-              "boundary": "OB-4 member-buffer boundary",
-              "receipt": "MEMBER-BUFFER-MODEL.md section 7 (audited foreign-transfer route; full AGENTS.md section 1 provenance/extent/alignment/init/exclusivity contract)"
-            }
-          ],
-          "miri": "PROGRESS.md subphase 89: member_slot 7/7 under both Stacked and Tree Borrows"
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ml_dsa/tests.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 79,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ml_dsa/tests_acvp.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 34,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ml_kem/tests.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 72,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ml_kem_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/nid_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/owned_ctx_model.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 7,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/owned_leaf/mod.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/owned_leaf/owned_buf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 25,
+        "test_only_sites": 16,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 14,
+          "UNSAFE_FN_DEF": 11
         },
-        "census_note": "All 4 production sites are the proof boundaries of the slot (`of`, `clear`, `assume_empty`, `store_raw`) and are covered by the OB-4 member-buffer receipt. The pinned census registry has no OB-4 predicate; the delta classifies them BOUNDARY_COVERED by receipt, and a full regeneration must encode this boundary explicitly."
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 4,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 151,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_zeroed_released"
+          },
+          {
+            "line": 181,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "new_array"
+          },
+          {
+            "line": 190,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_array"
+          },
+          {
+            "line": 210,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "new_memdup"
+          },
+          {
+            "line": 218,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_memdup"
+          },
+          {
+            "line": 282,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_zeroed_cleansed_at"
+          },
+          {
+            "line": 311,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_secure_cleansed"
+          },
+          {
+            "line": 336,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_secure_zalloc_cleansed"
+          },
+          {
+            "line": 359,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "new_cleansed_num"
+          },
+          {
+            "line": 378,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "new_strdup"
+          },
+          {
+            "line": 384,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_strdup"
+          },
+          {
+            "line": 401,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "new_strndup"
+          },
+          {
+            "line": 409,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_strndup"
+          },
+          {
+            "line": 537,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "adopt_plain_nullable"
+          },
+          {
+            "line": 560,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "adopt_cleansed_nullable"
+          },
+          {
+            "line": 677,
+            "kind": "UNSAFE_BLOCK",
+            "function": "alloc_plain"
+          },
+          {
+            "line": 702,
+            "kind": "UNSAFE_BLOCK",
+            "function": "alloc_cleansed"
+          },
+          {
+            "line": 730,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 740,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 764,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 782,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/owned_leaf/owned_str.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 19,
+        "test_only_sites": 13,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 12,
+          "UNSAFE_FN_DEF": 7
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 5,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 90,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new"
+          },
+          {
+            "line": 121,
+            "kind": "UNSAFE_BLOCK",
+            "function": "new_zeroed"
+          },
+          {
+            "line": 188,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "dup"
+          },
+          {
+            "line": 191,
+            "kind": "UNSAFE_BLOCK",
+            "function": "dup"
+          },
+          {
+            "line": 194,
+            "kind": "UNSAFE_BLOCK",
+            "function": "dup"
+          },
+          {
+            "line": 204,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "strndup"
+          },
+          {
+            "line": 212,
+            "kind": "UNSAFE_BLOCK",
+            "function": "strndup"
+          },
+          {
+            "line": 215,
+            "kind": "UNSAFE_BLOCK",
+            "function": "strndup"
+          },
+          {
+            "line": 271,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "dup"
+          },
+          {
+            "line": 274,
+            "kind": "UNSAFE_BLOCK",
+            "function": "dup"
+          },
+          {
+            "line": 289,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "strndup"
+          },
+          {
+            "line": 297,
+            "kind": "UNSAFE_BLOCK",
+            "function": "strndup"
+          },
+          {
+            "line": 354,
+            "kind": "UNSAFE_BLOCK",
+            "function": "as_c_str"
+          },
+          {
+            "line": 381,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/owned_leaf/secret.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 7,
+        "test_only_sites": 2,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 3,
+          "UNSAFE_FN_DEF": 1,
+          "UNSAFE_IMPL": 2,
+          "UNSAFE_TRAIT": 1
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 21,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "cleanse"
+          },
+          {
+            "line": 25,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cleanse"
+          },
+          {
+            "line": 124,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 151,
+            "kind": "UNSAFE_TRAIT",
+            "function": "<top-level>"
+          },
+          {
+            "line": 158,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          },
+          {
+            "line": 165,
+            "kind": "UNSAFE_IMPL",
+            "function": "<top-level>"
+          },
+          {
+            "line": 396,
+            "kind": "UNSAFE_BLOCK",
+            "function": "cleanse_allocation"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/packet.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/packet_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 110,
+        "test_only_sites": 7,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "NONALLOC_FFI_CALL": 5,
+          "UNSAFE_BLOCK": 67,
+          "UNSAFE_FN_DEF": 38
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 5
+        },
+        "unattributed": [
+          {
+            "line": 158,
+            "kind": "UNSAFE_BLOCK",
+            "function": "zalloc"
+          },
+          {
+            "line": 174,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "adopt"
+          },
+          {
+            "line": 196,
+            "kind": "UNSAFE_BLOCK",
+            "function": "drop"
+          },
+          {
+            "line": 206,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "getbuf"
+          },
+          {
+            "line": 208,
+            "kind": "UNSAFE_BLOCK",
+            "function": "getbuf"
+          },
+          {
+            "line": 214,
+            "kind": "UNSAFE_BLOCK",
+            "function": "getbuf"
+          },
+          {
+            "line": 226,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_allocate_bytes"
+          },
+          {
+            "line": 232,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_allocate_bytes"
+          },
+          {
+            "line": 236,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_allocate_bytes"
+          },
+          {
+            "line": 251,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_sub_allocate_bytes__"
+          },
+          {
+            "line": 258,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_sub_allocate_bytes__"
+          },
+          {
+            "line": 276,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_reserve_bytes"
+          },
+          {
+            "line": 283,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_reserve_bytes"
+          },
+          {
+            "line": 288,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_reserve_bytes"
+          },
+          {
+            "line": 337,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_sub_reserve_bytes__"
+          },
+          {
+            "line": 344,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_sub_reserve_bytes__"
+          },
+          {
+            "line": 384,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "wpacket_intern_init_len"
+          },
+          {
+            "line": 386,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_init_len"
+          },
+          {
+            "line": 429,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_init_static_len"
+          },
+          {
+            "line": 442,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_static_len"
+          },
+          {
+            "line": 447,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_static_len"
+          },
+          {
+            "line": 467,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_init_der"
+          },
+          {
+            "line": 476,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_der"
+          },
+          {
+            "line": 481,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_der"
+          },
+          {
+            "line": 500,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_init_len"
+          },
+          {
+            "line": 509,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_len"
+          },
+          {
+            "line": 514,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_len"
+          },
+          {
+            "line": 531,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_init"
+          },
+          {
+            "line": 533,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init"
+          },
+          {
+            "line": 546,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_init_null"
+          },
+          {
+            "line": 548,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_null"
+          },
+          {
+            "line": 566,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_init_null_der"
+          },
+          {
+            "line": 568,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_init_null_der"
+          },
+          {
+            "line": 585,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_set_flags"
+          },
+          {
+            "line": 588,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_set_flags"
+          },
+          {
+            "line": 593,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_set_flags"
+          },
+          {
+            "line": 617,
+            "kind": "UNSAFE_BLOCK",
+            "function": "put_value"
+          },
+          {
+            "line": 622,
+            "kind": "UNSAFE_BLOCK",
+            "function": "put_value"
+          },
+          {
+            "line": 632,
+            "kind": "UNSAFE_BLOCK",
+            "function": "put_value"
+          },
+          {
+            "line": 658,
+            "kind": "UNSAFE_BLOCK",
+            "function": "put_quic_value"
+          },
+          {
+            "line": 668,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 670,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 673,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 678,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 685,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 699,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 701,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 705,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 719,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 734,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 740,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 749,
+            "kind": "UNSAFE_BLOCK",
+            "function": "wpacket_intern_close"
+          },
+          {
+            "line": 765,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_fill_lengths"
+          },
+          {
+            "line": 768,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_fill_lengths"
+          },
+          {
+            "line": 773,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_fill_lengths"
+          },
+          {
+            "line": 792,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_close"
+          },
+          {
+            "line": 795,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_close"
+          },
+          {
+            "line": 810,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_finish"
+          },
+          {
+            "line": 813,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_finish"
+          },
+          {
+            "line": 836,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_start_sub_packet_len__"
+          },
+          {
+            "line": 842,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_sub_packet_len__"
+          },
+          {
+            "line": 848,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_sub_packet_len__"
+          },
+          {
+            "line": 859,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_sub_packet_len__"
+          },
+          {
+            "line": 868,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_sub_packet_len__"
+          },
+          {
+            "line": 875,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_sub_packet_len__"
+          },
+          {
+            "line": 893,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_start_sub_packet"
+          },
+          {
+            "line": 895,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_sub_packet"
+          },
+          {
+            "line": 905,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_put_bytes__"
+          },
+          {
+            "line": 915,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_put_bytes__"
+          },
+          {
+            "line": 930,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_put_bytes_u8"
+          },
+          {
+            "line": 932,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_put_bytes_u8"
+          },
+          {
+            "line": 941,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_put_bytes_u16"
+          },
+          {
+            "line": 943,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_put_bytes_u16"
+          },
+          {
+            "line": 953,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_set_max_size"
+          },
+          {
+            "line": 956,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_set_max_size"
+          },
+          {
+            "line": 989,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_memset"
+          },
+          {
+            "line": 997,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_memset"
+          },
+          {
+            "line": 1003,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_memset"
+          },
+          {
+            "line": 1017,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_memcpy"
+          },
+          {
+            "line": 1029,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_memcpy"
+          },
+          {
+            "line": 1036,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_memcpy"
+          },
+          {
+            "line": 1050,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_sub_memcpy__"
+          },
+          {
+            "line": 1057,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_sub_memcpy__"
+          },
+          {
+            "line": 1076,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_get_total_written"
+          },
+          {
+            "line": 1086,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_get_total_written"
+          },
+          {
+            "line": 1099,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_get_length"
+          },
+          {
+            "line": 1102,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_get_length"
+          },
+          {
+            "line": 1119,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_get_curr"
+          },
+          {
+            "line": 1121,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_get_curr"
+          },
+          {
+            "line": 1128,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_get_curr"
+          },
+          {
+            "line": 1143,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_is_null_buf"
+          },
+          {
+            "line": 1145,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_is_null_buf"
+          },
+          {
+            "line": 1157,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_cleanup"
+          },
+          {
+            "line": 1159,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_cleanup"
+          },
+          {
+            "line": 1178,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_start_quic_sub_packet_bound"
+          },
+          {
+            "line": 1189,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_quic_sub_packet_bound"
+          },
+          {
+            "line": 1206,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_start_quic_sub_packet"
+          },
+          {
+            "line": 1209,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_start_quic_sub_packet"
+          },
+          {
+            "line": 1220,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_quic_sub_allocate_bytes"
+          },
+          {
+            "line": 1226,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_quic_sub_allocate_bytes"
+          },
+          {
+            "line": 1245,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "WPACKET_quic_write_vlint"
+          },
+          {
+            "line": 1254,
+            "kind": "UNSAFE_BLOCK",
+            "function": "WPACKET_quic_write_vlint"
+          },
+          {
+            "line": 1292,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "buf_init"
+          },
+          {
+            "line": 1307,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "get_bytes"
+          },
+          {
+            "line": 1313,
+            "kind": "UNSAFE_BLOCK",
+            "function": "get_bytes"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/params_bld_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 7,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "EXTERN_C_FN_DEF": 1,
+          "UNSAFE_BLOCK": 3,
+          "UNSAFE_FN_DEF": 3
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 1
+        },
+        "unattributed": [
+          {
+            "line": 37,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_BLD_free"
+          },
+          {
+            "line": 40,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_PARAM_BLD_free"
+          },
+          {
+            "line": 49,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_BLD_push_BN"
+          },
+          {
+            "line": 55,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_PARAM_BLD_push_BN"
+          },
+          {
+            "line": 64,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_PARAM_BLD_to_param"
+          },
+          {
+            "line": 68,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_PARAM_BLD_to_param"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/params_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/quic_vlint.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/quic_vlint_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 26,
+        "test_only_sites": 15,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "NONALLOC_FFI_CALL": 5,
+          "UNSAFE_BLOCK": 17,
+          "UNSAFE_FN_DEF": 4
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 5
+        },
+        "unattributed": [
+          {
+            "line": 75,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ossl_quic_vlint_encode_n"
+          },
+          {
+            "line": 77,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_encode_n"
+          },
+          {
+            "line": 111,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ossl_quic_vlint_encode"
+          },
+          {
+            "line": 113,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_encode"
+          },
+          {
+            "line": 127,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 129,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 137,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 142,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 143,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 144,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 148,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 149,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 150,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 151,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 152,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 153,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 154,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode_unchecked"
+          },
+          {
+            "line": 169,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "ossl_quic_vlint_decode"
+          },
+          {
+            "line": 178,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode"
+          },
+          {
+            "line": 184,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode"
+          },
+          {
+            "line": 188,
+            "kind": "UNSAFE_BLOCK",
+            "function": "ossl_quic_vlint_decode"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/refcount.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 2,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_FN_DEF": 2
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 117,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "down_ref"
+          },
+          {
+            "line": 163,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "up_ref"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/rsa/ext_kdk_model.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/rsa_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 10,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "UNSAFE_BLOCK": 5,
+          "UNSAFE_FN_DEF": 5
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 0
+        },
+        "unattributed": [
+          {
+            "line": 33,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_RSAPrivateKey_bio"
+          },
+          {
+            "line": 39,
+            "kind": "UNSAFE_BLOCK",
+            "function": "d2i_RSAPrivateKey_bio"
+          },
+          {
+            "line": 50,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "RSA_free"
+          },
+          {
+            "line": 53,
+            "kind": "UNSAFE_BLOCK",
+            "function": "RSA_free"
+          },
+          {
+            "line": 62,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "RSA_up_ref"
+          },
+          {
+            "line": 65,
+            "kind": "UNSAFE_BLOCK",
+            "function": "RSA_up_ref"
+          },
+          {
+            "line": 76,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "d2i_RSAPrivateKey"
+          },
+          {
+            "line": 83,
+            "kind": "UNSAFE_BLOCK",
+            "function": "d2i_RSAPrivateKey"
+          },
+          {
+            "line": 95,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "PEM_read_bio_RSAPrivateKey"
+          },
+          {
+            "line": 103,
+            "kind": "UNSAFE_BLOCK",
+            "function": "PEM_read_bio_RSAPrivateKey"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/alloc.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 4,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "EXTERN_C_FN_DEF": 1,
+          "UNSAFE_BLOCK": 3
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 1
+        },
+        "unattributed": [
+          {
+            "line": 92,
+            "kind": "UNSAFE_BLOCK",
+            "function": "report_refused"
+          },
+          {
+            "line": 205,
+            "kind": "UNSAFE_BLOCK",
+            "function": "try_boxed"
+          },
+          {
+            "line": 212,
+            "kind": "UNSAFE_BLOCK",
+            "function": "try_boxed"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/bio/owned.rs",
+        "status": "REMOVED",
+        "cfg_test_gated": false,
+        "production_sites": 14,
+        "test_only_sites": 5,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "removed since the pinned baseline",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/bio/sys.rs",
+        "status": "REMOVED",
+        "cfg_test_gated": false,
+        "production_sites": 21,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "removed since the pinned baseline",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/bio/zero_state.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 3,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/cpu.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 15,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
       },
       {
         "path": "src/runtime/member_slot_model.rs",
@@ -330,46 +4762,79 @@
         "production_by_kind": {},
         "counts_by_boundary": {},
         "unattributed": [],
-        "class": "test-only model",
-        "gated_by": "src/runtime/mod.rs `#[cfg(test)] pub(crate) mod member_slot_model;`",
-        "receipts": [
-          "PROGRESS.md subphase 89 (OB-4b)",
-          "MEMBER-BUFFER-MODEL.md"
-        ]
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
       },
       {
-        "path": "src/runtime/owned_buf_model.rs",
+        "path": "src/runtime/miri_tcb.rs",
         "status": "TEST_ONLY",
         "cfg_test_gated": true,
         "production_sites": 0,
-        "test_only_sites": 12,
+        "test_only_sites": 81,
         "allocator_seam_sites": 0,
         "production_by_kind": {},
         "counts_by_boundary": {},
         "unattributed": [],
-        "class": "test-only model",
-        "gated_by": "src/runtime/owned_buf.rs `#[cfg(test)] #[path = \"owned_buf_model.rs\"]`",
-        "receipts": [
-          "PROGRESS.md subphase 85 (OB-1 model)",
-          "OWNER-CHECKS.md"
-        ]
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/owned_buf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/owned_buf_model.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 19,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/owned_str.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
       },
       {
         "path": "src/runtime/owned_str_model.rs",
         "status": "TEST_ONLY",
-        "cfg_test_gated": true,
+        "cfg_test_gated": false,
         "production_sites": 0,
         "test_only_sites": 7,
         "allocator_seam_sites": 0,
         "production_by_kind": {},
         "counts_by_boundary": {},
         "unattributed": [],
-        "class": "test-only model",
-        "gated_by": "src/runtime/owned_str.rs `#[cfg(test)] #[path = \"owned_str_model.rs\"]`",
-        "receipts": [
-          "PROGRESS.md subphase 86 (OB-2 model)",
-          "OB2-CHECKS.md"
-        ]
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
       },
       {
         "path": "src/runtime/release_probe.rs",
@@ -381,38 +4846,382 @@
         "production_by_kind": {},
         "counts_by_boundary": {},
         "unattributed": [],
-        "class": "test-only probe",
-        "gated_by": "src/runtime/mod.rs `#[cfg(test)] pub(crate) mod release_probe;`",
-        "receipts": [
-          "PROGRESS.md subphases 85/87 (release-arm probes)"
-        ]
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/secret.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 2,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/runtime/sparse_array_probe.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 31,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/slh_dsa/tests.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 56,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/sm4/portable.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/srp_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/ssl/adv_alloc.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 24,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/store_abi.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 29,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "HIGH_RISK_CALL": 1,
+          "NONALLOC_FFI_CALL": 9,
+          "UNSAFE_BLOCK": 10,
+          "UNSAFE_FN_DEF": 9
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 9
+        },
+        "unattributed": [
+          {
+            "line": 24,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_open"
+          },
+          {
+            "line": 34,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_open"
+          },
+          {
+            "line": 35,
+            "kind": "HIGH_RISK_CALL",
+            "function": "OSSL_STORE_open"
+          },
+          {
+            "line": 41,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_open"
+          },
+          {
+            "line": 58,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_load"
+          },
+          {
+            "line": 60,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_load"
+          },
+          {
+            "line": 68,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_eof"
+          },
+          {
+            "line": 70,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_eof"
+          },
+          {
+            "line": 78,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_error"
+          },
+          {
+            "line": 80,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_error"
+          },
+          {
+            "line": 88,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_close"
+          },
+          {
+            "line": 90,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_close"
+          },
+          {
+            "line": 98,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_free"
+          },
+          {
+            "line": 100,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_INFO_free"
+          },
+          {
+            "line": 108,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_get0_CERT"
+          },
+          {
+            "line": 112,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_INFO_get0_CERT"
+          },
+          {
+            "line": 120,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_get0_NAME"
+          },
+          {
+            "line": 124,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_INFO_get0_NAME"
+          },
+          {
+            "line": 132,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OSSL_STORE_INFO_get_type"
+          },
+          {
+            "line": 134,
+            "kind": "UNSAFE_BLOCK",
+            "function": "OSSL_STORE_INFO_get_type"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/store_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/test_support.rs",
+        "status": "TEST_ONLY",
+        "cfg_test_gated": true,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "test-only file (not production audit surface)",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/thread_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/time_leaf.rs",
+        "status": "ZERO_UNSAFE",
+        "cfg_test_gated": false,
+        "production_sites": 0,
+        "test_only_sites": 0,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {},
+        "counts_by_boundary": {},
+        "unattributed": [],
+        "class": "no production unsafe operation",
+        "gated_by": null,
+        "receipts": []
+      },
+      {
+        "path": "src/x509_leaf.rs",
+        "status": "PARTIAL",
+        "cfg_test_gated": false,
+        "production_sites": 7,
+        "test_only_sites": 8,
+        "allocator_seam_sites": 0,
+        "production_by_kind": {
+          "NONALLOC_FFI_CALL": 1,
+          "UNSAFE_BLOCK": 4,
+          "UNSAFE_FN_DEF": 2
+        },
+        "counts_by_boundary": {
+          "B-ALLOC-SEAM": 0,
+          "B-REFCOUNT": 0,
+          "B-LOCK": 0,
+          "B-DESTRUCTOR": 0,
+          "B-OWNER-ADOPT": 0,
+          "B-OPAQUE": 0,
+          "B-FFI-ABI": 1
+        },
+        "unattributed": [
+          {
+            "line": 316,
+            "kind": "UNSAFE_BLOCK",
+            "function": "of"
+          },
+          {
+            "line": 787,
+            "kind": "UNSAFE_BLOCK",
+            "function": "of"
+          },
+          {
+            "line": 799,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "assume_empty"
+          },
+          {
+            "line": 801,
+            "kind": "UNSAFE_BLOCK",
+            "function": "assume_empty"
+          },
+          {
+            "line": 975,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "danetls_enabled"
+          },
+          {
+            "line": 978,
+            "kind": "UNSAFE_BLOCK",
+            "function": "danetls_enabled"
+          }
+        ],
+        "class": "at least one production site has no registered per-site boundary",
+        "gated_by": null,
+        "receipts": []
       }
     ]
   },
   "delta_partition": {
-    "TEST_ONLY": 6,
-    "BOUNDARY_COVERED": 3
+    "ZERO_UNSAFE": 26,
+    "PARTIAL": 25,
+    "TEST_ONLY": 22
   },
   "combined_partition": {
-    "ZERO_UNSAFE": 92,
-    "BOUNDARY_COVERED": 18,
-    "PARTIAL": 761,
-    "TEST_ONLY": 6,
-    "total": 877
+    "ZERO_UNSAFE": 118,
+    "BOUNDARY_COVERED": 15,
+    "PARTIAL": 786,
+    "TEST_ONLY": 22,
+    "total": 941
   },
   "unaccounted_files": 0,
   "classification_rules": {
     "TEST_ONLY": "file is pulled in by a cfg(test) module or a cfg(test)-gated #[path] module; not production audit surface",
     "ZERO_UNSAFE": "no production unsafe operation",
-    "BOUNDARY_COVERED": "every production site is covered by a declared shared-boundary receipt; for the delta this includes boundaries the pinned census's seven-predicate registry does not encode (OB-4 member-buffer, FreeOnDrop/unsafe-trait)",
+    "BOUNDARY_COVERED": "every production site is attributed by unsafe_attribution.boundary_for (the pinned seven-predicate shared-boundary registry)",
     "PARTIAL": "at least one production site has no registered per-site boundary",
-    "scanner": "unsafe_census.py and unsafe_attribution.py (imported, not modified)"
+    "scanner": "unsafe_census.py --write-delta (unsafe_attribution.py imported, not modified)"
   },
   "non_claims": [
     "This delta is classification and bookkeeping, not SAFETY_DISCHARGED.",
     "No consumer family is SAFE_COMPATIBLE.",
-    "The three production helpers are BOUNDARY_COVERED by the cited shared-boundary receipts; the six models/probes are test-only and are not production audit surface.",
-    "The pinned census boundary registry has no OB-4 predicate and no predicate for an unsafe-trait declaration or OwnedCtx::new; the delta classifies those sites by receipt, and a full census regeneration must encode these boundaries explicitly at the SEAL gate.",
-    "This reclassification is bookkeeping, not a new per-site proof and not SAFETY_DISCHARGED. The receipts it cites are the existing audited contracts; no Rust was changed."
+    "File classes are recomputed deterministically from the current tree with the pinned seven-predicate registry; this is not a new per-site proof and not SAFETY_DISCHARGED.",
+    "The pinned census boundary registry has no OB-4 predicate and no predicate for an unsafe-trait declaration or OwnedCtx::new; a full census regeneration must encode those boundaries explicitly at the SEAL gate.",
+    "No Rust was changed by this regeneration."
+  ],
+  "reclassified": [
+    {
+      "path": "src/foreign_leaf.rs",
+      "from": "BOUNDARY_COVERED",
+      "to": "PARTIAL",
+      "reason": "receipt-specific boundary (OB-4/FreeOnDrop/unsafe-trait) not encoded by boundary_for; receipt retained"
+    },
+    {
+      "path": "src/mem_coords.rs",
+      "from": "BOUNDARY_COVERED",
+      "to": "PARTIAL",
+      "reason": "receipt-specific boundary (OB-4/FreeOnDrop/unsafe-trait) not encoded by boundary_for; receipt retained"
+    },
+    {
+      "path": "src/member_slot.rs",
+      "from": "BOUNDARY_COVERED",
+      "to": "PARTIAL",
+      "reason": "receipt-specific boundary (OB-4/FreeOnDrop/unsafe-trait) not encoded by boundary_for; receipt retained"
+    }
   ]
 }

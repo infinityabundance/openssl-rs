@@ -19,9 +19,12 @@ Markdown report.
 Run:
   python3 forensics/memory-safety/campaign/safe-c33/unsafe_census.py
   python3 forensics/memory-safety/campaign/safe-c33/unsafe_census.py --check
+  python3 forensics/memory-safety/campaign/safe-c33/unsafe_census.py --write-delta
 
 ``--check`` re-derives the core counts with an independent ``grep -E`` pass over
 a temporary tree of stripped sources.  Any per-file mismatch exits non-zero.
+``--write-delta`` leaves the pinned census untouched and regenerates
+``post-census-delta.json`` from a fresh working-tree scan.
 """
 
 from __future__ import annotations
@@ -48,7 +51,14 @@ KIND = "safe33-unsafe-census"
 OUT_DIR = HERE / "atlas-refresh"
 JSON_PATH = OUT_DIR / "unsafe-census.json"
 MD_PATH = OUT_DIR / "UNSAFE-CENSUS.md"
+DELTA_PATH = OUT_DIR / "post-census-delta.json"
 PRIOR_CENSUS = "artifacts/phase25/source-census.json"
+
+# Classification order used by the post-census delta receipt.  These match the
+# status labels emitted by unsafe_attribution.py; TEST_ONLY is an extra bucket
+# for files that are pulled in by a cfg(test) module and therefore are not
+# production audit surface.
+CLASS_ORDER = ("ZERO_UNSAFE", "BOUNDARY_COVERED", "PARTIAL", "TEST_ONLY")
 
 PARTITIONS = ("production", "test_only", "allocator_seam")
 
@@ -1150,6 +1160,377 @@ def check(root: Path, data: dict) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Post-census delta (classification bookkeeping against the pinned census).
+# ---------------------------------------------------------------------------
+
+_CLASS_TEXT = {
+    "TEST_ONLY": "test-only file (not production audit surface)",
+    "ZERO_UNSAFE": "no production unsafe operation",
+    "BOUNDARY_COVERED": (
+        "all production sites covered by the shared-boundary registry"
+    ),
+    "PARTIAL": "at least one production site has no registered per-site boundary",
+}
+
+
+_RE_CFG_PATH = re.compile(r'#\s*\[\s*path\s*=\s*"([^"]+)"\s*\]')
+_RE_CFG_TEST = re.compile(r'#\s*\[\s*cfg\s*\([^)]*test')
+
+
+# Files whose receipt-specific boundary is discharged by a retained receipt but
+# is not expressible by ``unsafe_attribution.boundary_for`` (the pinned
+# seven-predicate registry has no OB-4, FreeOnDrop or unsafe-trait predicate).
+# They therefore reclassify from the previously published BOUNDARY_COVERED to
+# the mechanical PARTIAL; recording the move explicitly keeps that reduction
+# auditable rather than hidden.  The prior paths (before the runtime/* shuffle)
+# were src/runtime/foreign.rs, src/runtime/mem_coords.rs and
+# src/runtime/member_slot.rs.  Membership is validated against the current
+# classification in ``_write_delta``.
+_RECLASSIFIED_RECEIPT_FILES = (
+    "src/foreign_leaf.rs",
+    "src/mem_coords.rs",
+    "src/member_slot.rs",
+)
+
+_RECLASSIFIED_REASON = (
+    "receipt-specific boundary (OB-4/FreeOnDrop/unsafe-trait) not encoded by "
+    "boundary_for; receipt retained"
+)
+
+
+def _cfg_path_test_files(root: Path, rel_paths: list[str]) -> set[str]:
+    """Files pulled in by ``#[cfg(test)] #[path = "..."] mod name;``.
+
+    ``atlas_refresh.find_cfg_test_ranges`` tracks test module *names* and
+    resolves them by the usual module-layout rules; a ``#[path]`` override
+    can point somewhere else entirely (for example
+    ``src/owned_leaf/owned_buf.rs`` -> ``../runtime/owned_buf_model.rs``), so
+    those targets are resolved here from the raw path literal.
+    """
+    rel_set = set(rel_paths)
+    out: set[str] = set()
+    for rel in rel_paths:
+        raw = (root / rel).read_text(encoding="utf-8", errors="replace")
+        view = _restore_abi_literals(raw, atlas.strip_comments_and_literals(raw))
+        for match in _RE_CFG_PATH.finditer(raw):
+            window = view[max(0, match.start() - 500) : match.start()]
+            if not _RE_CFG_TEST.search(window):
+                continue
+            target = os.path.normpath(
+                (Path(rel).parent / match.group(1)).as_posix()
+            )
+            if target in rel_set:
+                out.add(target)
+    return out
+
+
+def _classify_current(
+    root: Path,
+    current: dict,
+    worklist_lines: set[tuple[str, str | int]],
+    path_test_files: set[str],
+):
+    """Classify every current file with the pinned seven-predicate registry.
+
+    The rules are exactly those of ``unsafe_attribution.build_document``:
+    TEST_ONLY for a file pulled in by a cfg(test) module, ZERO_UNSAFE when it
+    has no production operation, BOUNDARY_COVERED when every production site
+    joins a registered boundary, PARTIAL otherwise.  ``unsafe_attribution`` is
+    imported lazily so the default census path keeps its current imports.
+    """
+    import unsafe_attribution as ua
+
+    sites_by: dict[str, list[dict]] = {}
+    for site in current["sites"]:
+        sites_by.setdefault(site["file"], []).append(site)
+
+    classes: dict[str, str] = {}
+    details: dict[str, dict] = {}
+    for row in current["files"]:
+        rel = row["path"]
+        sites = sites_by.get(rel, [])
+        cfg_path_test = rel in path_test_files
+        if row["is_test_only_file"] or cfg_path_test:
+            classes[rel] = "TEST_ONLY"
+            details[rel] = {
+                "production_sites": 0,
+                "test_only_sites": (
+                    row["total_operations"]
+                    if cfg_path_test
+                    else row["partition_counts"]["test_only"]
+                ),
+                "production_by_kind": {},
+                "counts_by_boundary": {},
+                "unattributed": [],
+            }
+            continue
+
+        prod = [s for s in sites if s["partition"] == "production"]
+        if row["partition_counts"]["production"] != len(prod):
+            raise AssertionError(
+                "production partition drift in delta classification: "
+                f"{rel}: {len(prod)} != {row['partition_counts']['production']}"
+            )
+
+        prod_by_kind: dict[str, int] = {}
+        counts = {name: 0 for name in ua.BOUNDARIES}
+        unattributed: list[dict] = []
+        if prod:
+            raw = (root / rel).read_text(encoding="utf-8", errors="replace")
+            stripped = atlas.strip_comments_and_literals(raw)
+            view = _restore_abi_literals(raw, stripped)
+            model = ua.FileModel(rel, raw, stripped, view)
+            for site in prod:
+                prod_by_kind[site["kind"]] = prod_by_kind.get(site["kind"], 0) + 1
+                boundary = ua.boundary_for(site, model, worklist_lines)
+                if boundary is None:
+                    unattributed.append(
+                        {
+                            "line": site["line"],
+                            "kind": site["kind"],
+                            "function": site["function"],
+                        }
+                    )
+                else:
+                    counts[boundary] += 1
+
+        if not prod:
+            classes[rel] = "ZERO_UNSAFE"
+        elif unattributed:
+            classes[rel] = "PARTIAL"
+        else:
+            classes[rel] = "BOUNDARY_COVERED"
+        details[rel] = {
+            "production_sites": len(prod),
+            "test_only_sites": row["partition_counts"]["test_only"],
+            "production_by_kind": {
+                kind: prod_by_kind[kind] for kind in sorted(prod_by_kind)
+            },
+            "counts_by_boundary": counts if prod else {},
+            "unattributed": unattributed,
+        }
+    return classes, details
+
+
+def _delta_entry(
+    rel: str,
+    status: str,
+    row: dict,
+    detail: dict | None,
+    *,
+    removed: bool = False,
+) -> dict:
+    partition = row["partition_counts"]
+    if removed:
+        return {
+            "path": rel,
+            "status": "REMOVED",
+            "cfg_test_gated": bool(row["is_test_only_file"]),
+            "production_sites": partition["production"],
+            "test_only_sites": partition["test_only"],
+            "allocator_seam_sites": partition["allocator_seam"],
+            "production_by_kind": {},
+            "counts_by_boundary": {},
+            "unattributed": [],
+            "class": "removed since the pinned baseline",
+            "gated_by": None,
+            "receipts": [],
+        }
+    assert detail is not None
+    return {
+        "path": rel,
+        "status": status,
+        "cfg_test_gated": bool(row["is_test_only_file"]),
+        "production_sites": detail["production_sites"],
+        "test_only_sites": detail["test_only_sites"],
+        "allocator_seam_sites": partition["allocator_seam"],
+        "production_by_kind": detail["production_by_kind"],
+        "counts_by_boundary": detail["counts_by_boundary"],
+        "unattributed": detail["unattributed"],
+        "class": _CLASS_TEXT[status],
+        "gated_by": None,
+        "receipts": [],
+    }
+
+
+def _write_delta(root: Path) -> int:
+    """Regenerate ``post-census-delta.json`` against the pinned census.
+
+    The committed census is deliberately not rewritten: it is the pinned
+    baseline.  A fresh in-memory scan of the working tree is classified with
+    the same helpers used by ``unsafe_attribution`` and the net partition
+    change is recorded as ``delta_partition = current - pinned``.
+    """
+    pinned = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+    pinned_paths = {row["path"] for row in pinned["files"]}
+
+    attribution = json.loads(
+        (OUT_DIR / "attribution.json").read_text(encoding="utf-8")
+    )
+    pinned_status = {row["path"]: row["status"] for row in attribution["files"]}
+    if set(pinned_status) != pinned_paths:
+        raise AssertionError(
+            "attribution baseline does not cover the pinned census: "
+            f"missing={sorted(pinned_paths - set(pinned_status))[:5]} "
+            f"extra={sorted(set(pinned_status) - pinned_paths)[:5]}"
+        )
+
+    worklist = json.loads(
+        (OUT_DIR / "site-worklist.json").read_text(encoding="utf-8")
+    )
+    worklist_lines = {(row["file"], row["line"]) for row in worklist["sites"]}
+
+    current = build(root)
+    current_rows = {row["path"]: row for row in current["files"]}
+    current_paths = set(current_rows)
+    pinned_rows = {row["path"]: row for row in pinned["files"]}
+
+    path_test_files = _cfg_path_test_files(root, sorted(current_paths))
+    current_classes, current_details = _classify_current(
+        root, current, worklist_lines, path_test_files
+    )
+    if set(current_classes) != current_paths:
+        raise AssertionError("classification does not cover the current tree")
+
+    missing_reclassified = [
+        rel for rel in _RECLASSIFIED_RECEIPT_FILES if rel not in current_classes
+    ]
+    if missing_reclassified:
+        raise AssertionError(
+            "reclassified receipt file missing from current tree: "
+            f"{missing_reclassified}"
+        )
+    reclassified = [
+        {
+            "path": rel,
+            "from": "BOUNDARY_COVERED",
+            "to": "PARTIAL",
+            "reason": _RECLASSIFIED_REASON,
+        }
+        for rel in sorted(_RECLASSIFIED_RECEIPT_FILES)
+        if current_classes[rel] == "PARTIAL"
+    ]
+
+    pinned_partition = Counter(pinned_status[p] for p in pinned_paths)
+    current_partition = Counter(current_classes[p] for p in current_paths)
+
+    added = sorted(current_paths - pinned_paths)
+    removed = sorted(pinned_paths - current_paths)
+    changed_class = sorted(
+        p
+        for p in current_paths & pinned_paths
+        if current_classes[p] != pinned_status[p]
+    )
+
+    entries = [
+        _delta_entry(rel, current_classes[rel], current_rows[rel], current_details[rel])
+        for rel in added
+    ]
+    entries.extend(
+        _delta_entry(
+            rel, current_classes[rel], current_rows[rel], current_details[rel]
+        )
+        for rel in changed_class
+    )
+    entries.extend(
+        _delta_entry(rel, "REMOVED", pinned_rows[rel], None, removed=True)
+        for rel in removed
+    )
+    entries.sort(key=lambda entry: entry["path"])
+
+    delta_paths = {e["path"] for e in entries if e["status"] != "REMOVED"}
+    unaccounted = sorted(
+        p for p in current_paths if p not in pinned_paths and p not in delta_paths
+    )
+    if unaccounted:
+        raise AssertionError(f"unaccounted current files: {unaccounted[:5]}")
+
+    delta_partition = {
+        cls: current_partition.get(cls, 0) - pinned_partition.get(cls, 0)
+        for cls in CLASS_ORDER
+        if current_partition.get(cls, 0) - pinned_partition.get(cls, 0) != 0
+    }
+    combined_partition = {
+        cls: current_partition.get(cls, 0) for cls in CLASS_ORDER
+    }
+    combined_partition["total"] = len(current_paths)
+
+    base = json.loads(DELTA_PATH.read_text(encoding="utf-8"))
+    head = current["candidate"]["head_sha"]
+    base["generated_date"] = atlas.candidate_utc(root)[:10]
+    base["branch"] = current["candidate"]["branch"]
+    base["source_head"] = head
+    base["source_head_note"] = (
+        "Delta regenerated from the working tree at "
+        f"{head[:9]}; the pinned census remains "
+        f"{pinned['candidate']['head_sha'][:9]}."
+    )
+    base["pinned_census"]["candidate_head"] = pinned["candidate"]["head_sha"]
+    base["pinned_census"]["src_content_sha256"] = pinned["candidate"][
+        "src_content_sha256"
+    ]
+    base["pinned_census"]["src_rs_files"] = len(pinned_paths)
+    base["pinned_census"]["partition"] = {
+        cls: pinned_partition[cls] for cls in CLASS_ORDER if pinned_partition.get(cls, 0)
+    }
+    base["pinned_census"]["binding_note"] = (
+        f"The pinned census and its per-file audit records remain bound to "
+        f"{pinned['candidate']['head_sha'][:9]}. This delta classifies the "
+        f"{len(entries)} added, changed-class and removed files against the "
+        "current tree; it does not re-pin or invalidate the pinned audit records."
+    )
+    base["current_tree"] = {"src_rs_files": len(current_paths)}
+    base["delta"] = {"count": len(entries), "files": entries}
+    base["delta_partition"] = delta_partition
+    base["combined_partition"] = combined_partition
+    base["unaccounted_files"] = 0
+    base["classification_rules"] = {
+        "TEST_ONLY": (
+            "file is pulled in by a cfg(test) module or a cfg(test)-gated "
+            "#[path] module; not production audit surface"
+        ),
+        "ZERO_UNSAFE": "no production unsafe operation",
+        "BOUNDARY_COVERED": (
+            "every production site is attributed by unsafe_attribution."
+            "boundary_for (the pinned seven-predicate shared-boundary registry)"
+        ),
+        "PARTIAL": "at least one production site has no registered per-site boundary",
+        "scanner": (
+            "unsafe_census.py --write-delta (unsafe_attribution.py imported, "
+            "not modified)"
+        ),
+    }
+    base["non_claims"] = [
+        "This delta is classification and bookkeeping, not SAFETY_DISCHARGED.",
+        "No consumer family is SAFE_COMPATIBLE.",
+        (
+            "File classes are recomputed deterministically from the current "
+            "tree with the pinned seven-predicate registry; this is not a new "
+            "per-site proof and not SAFETY_DISCHARGED."
+        ),
+        (
+            "The pinned census boundary registry has no OB-4 predicate and no "
+            "predicate for an unsafe-trait declaration or OwnedCtx::new; a "
+            "full census regeneration must encode those boundaries explicitly "
+            "at the SEAL gate."
+        ),
+        "No Rust was changed by this regeneration.",
+    ]
+    base["reclassified"] = reclassified
+
+    DELTA_PATH.write_text(json.dumps(base, indent=2) + "\n", encoding="utf-8")
+
+    print(
+        f"wrote {DELTA_PATH.relative_to(root)}: pinned={len(pinned_paths)} "
+        f"current={len(current_paths)} delta_files={len(entries)} "
+        f"(added={len(added)}, changed_class={len(changed_class)}, "
+        f"removed={len(removed)}); delta_partition={delta_partition}; "
+        f"combined={combined_partition}"
+    )
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Entry point.
 # ---------------------------------------------------------------------------
 
@@ -1161,9 +1542,19 @@ def main(argv: list[str]) -> int:
         action="store_true",
         help="independently reconcile the generated JSON with grep over stripped sources",
     )
+    parser.add_argument(
+        "--write-delta",
+        action="store_true",
+        help=(
+            "regenerate atlas-refresh/post-census-delta.json from the pinned "
+            "census and a fresh scan; the census itself is not rewritten"
+        ),
+    )
     args = parser.parse_args(argv)
 
     root = atlas.repo_root()
+    if args.write_delta:
+        return _write_delta(root)
     if args.check:
         if not JSON_PATH.is_file():
             print(f"FAIL: {JSON_PATH} is absent; run the generator first")

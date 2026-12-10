@@ -56,13 +56,13 @@ carried-forward rows keep the older identity their evidence records; none of
 them is a claim of completeness.
 
 > **Measurement identity (2026-12-09).** The generated block below is a rendered
-> measurement set at candidate `235afc629` / crate `0.0.65`: its first line names
+> measurement set at candidate `8433fd45d` / crate `0.0.66`: its first line names
 > that candidate, the test row is the `235afc629` run, and the release and
 > build-artefact rows are bound to the same source. Individual carried-forward
 > rows may still keep an older identity their own evidence records, because a
-> reused row is not re-measured. The block now reflects the current `0.0.65`
+> reused row is not re-measured. The block now reflects the current `0.0.66`
 > tree and is produced by `forensics/tools/render_docs.py`, whose `--check`
-> resolves the crate version `0.0.65`, finds `atlas-refresh/publish-0.0.65.json`,
+> resolves the crate version `0.0.66`, finds `atlas-refresh/publish-0.0.66.json`,
 > and exits 0. **Measurements are identity-scoped; not a release certification.**
 > The `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
 > renderer-relative and resolve under
@@ -71,11 +71,10 @@ them is a claim of completeness.
 > `NOT_RUN` list in §3; this page does not restate them. The recorded ledger and
 > release-candidate figures that corroborate its test and L7 rows are stated
 > immediately after the block.
-> *Superseded 2026-12-09: the block this paragraph previously described named
-> candidate `4d93c937` / crate `0.0.54`, did not describe the `0.0.65` tree, and
-> `render_docs --check` exited 2 because `atlas-refresh/publish-0.0.65.json` was
-> absent; those statements were true when written and are preserved here as the
-> record of what was believed.*
+> *Superseded: the block this paragraph previously described named candidate
+> `235afc629` / crate `0.0.65`; it is now current at the `0.0.66` candidate
+> above, and the prior `0.0.65` measurement is preserved here as the record of
+> what was believed.*
 
 <!-- BEGIN GENERATED: readme-achievements -->
 Source identity: candidate commit `8433fd45de287485bfcd5967ad6401601e19822b`; build source-tree digest `c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d`; crate version `0.0.66` (payload identity recorded in `atlas-refresh/publish-0.0.66.json`); `libcrypto.so.3` sha256 `c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b`; `libssl.so.3` sha256 `ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
@@ -87,7 +86,7 @@ Source identity: candidate commit `8433fd45de287485bfcd5967ad6401601e19822b`; bu
 | **Library test suite** | **2,833 passing, 0 failing, 56 ignored** | `atlas-refresh/test-baseline.json` (`full-library-run`) |
 | **Memory safety: mechanisms** | **6 mechanisms discharged at mechanism scope** — RC-1 refcounting, OB-1 OwnedBuf release state, OB-2 OwnedStr string ownership, OB-3 OwnedCtx/RawCtx context ownership, ERR-1 ERR error-queue ownership and allocator file-coordinate seam, GEN-1 GENERAL_NAME selected-arm representation | `CAMPAIGN-STATUS.json` (`mechanism_discharges`) |
 | **Memory safety: boundaries** | 19 scoped boundary discharges (B23, B25, B27, B29, B45, B48, B49, B50, B51, B52, B53, B54, B55, B56, B57, B60, B67, B69, B70); 4 proposals not applied (B28, B46, B47, B71); **B39–B40 independently checked**; B41–B43 batch-checked; B44 author-evidenced | `atlas-refresh/boundary-sweep-*.json` |
-| **Memory safety: files converted / partial** | **877 files**: 92 `ZERO_UNSAFE`, 18 `BOUNDARY_COVERED`, 761 `PARTIAL` (audited 761/761), 6 `TEST_ONLY`, **0 unaccounted** | `atlas-refresh/unsafe-census.json`, `atlas-refresh/post-census-delta.json` |
+| **Memory safety: files converted / partial** | **941 files**: 118 `ZERO_UNSAFE`, 15 `BOUNDARY_COVERED`, 786 `PARTIAL` (audited 761/761), 22 `TEST_ONLY`, **0 unaccounted** | `atlas-refresh/unsafe-census.json`, `atlas-refresh/post-census-delta.json` |
 | **`SAFE_COMPATIBLE` consumers** | **0 / 33** — no family has a proven dependency closure; 1 risk-accepted family (`openssh`) is not a graduation | `CAMPAIGN-STATUS.json` (`consumers`) |
 | **BOUNDARY / SEAL gates** | **`NOT_RUN` / `NOT_RUN`** — no independent caller/dependency-closure audit, Miri/ASan/Loom/mutation control, authority differential, full forensic regeneration or held-out compatibility for the S16–S61 cluster | `CAMPAIGN-STATUS.json` (`gates.boundary_gate`, `gates.seal_gate`) |
 | **Allocator / ABI invariants** | **preserved** — recorded invariant planes: `abi_courts`, `allocator_seam`, `exported_symbols`, `repr_c_layouts`, `unsafe_lints` | `CAMPAIGN-STATUS.json` (`structural_invariants`) |
@@ -99,13 +98,13 @@ Downstream evidence reuse: **283 of 307 recipe-backed families reuse committed r
 
 ### Current recorded figures versus the generated block (2026-12-09)
 
-The generated block above is now rendered at candidate `235afc629` / crate
-`0.0.65` and is the current record; the figures below state what it and the
+The generated block above is now rendered at candidate `8433fd45d` / crate
+`0.0.66` and is the current record; the figures below state what it and the
 ledger now record:
 
 - **Library test floor.** The ledger's `current_test_floor` is now **2,833
   passed / 0 failed / 56 ignored** (`docs/TODO-LEDGER.json`), matching the
-  release-evidence GitHub Actions run `48419701472` at `235afc629`
+  release-evidence GitHub Actions run `48474979752` at `8433fd45d`
   (`atlas-refresh/test-baseline.json`), also recorded by the generated block.
   Retrospective runs at earlier identities — **2,831** at the 0.0.65
   release-candidate gate (`d4adaa4e9` / `3ac87e83e`,
@@ -121,7 +120,7 @@ ledger now record:
   The generated block's **142 candidate / 143 authority** is the
   `runtime-functional-atlas.json` measurement at the identity named by its
   `candidate_identity` DSO digests (`6188dbdc…` / `b98a8ef1…`), a different
-  measurement identity than the block's first-line candidate `235afc629`.
+  measurement identity than the block's first-line candidate `8433fd45d`.
   These are different measurement identities, not a regression or an
   improvement claim. The generated `184` in the Phase-24
   blockers block below is the count at **L5 or above**, not the L7 figure.
@@ -206,7 +205,7 @@ derived from the receipts:
 | **Independently checked (not discharged)** | B39–B40 boundary-checked (memory-BIO constructor/destructor, connect-BIO descriptor); B41–B43 batch-checked; B44 **author-evidenced only**. |
 | **Uninitialised-storage class** | **5 UNSOUND fixed** (4 owner-shaped + 1 frame-local), from 32 owner-shaped entries examined; 16 safe-by-construction and 12 misuse-resistant. CLOSED for the typed-accessor-over-uninitialised-storage class: both ml_dsa allocation surfaces and the scratch partition initialise before publication; the pkcs12 and bn owning-buffer accessors and the ssl t1_lib peer-sigalgs write no longer form a typed view over uninitialised storage. Retained: ml_dsa Vector::init / matrix_init remain safe constructors over caller raw pointers; they do not dereference, so no UB is reachable alone. Making them unsafe fn is the AGENTS.md section 1 end state, deferred because it touches about 20 call sites; x509::pcy_lib::tree_levels aliasing obligation (owner-derived borrow) remains retained; provider::cipher_gcm out-buffer slice formation was retained here in S22 and is now reconstructed: S40 eliminated getivgen's and gcm_tls_cipher's whole-extent typed slices over caller-writable output (OWNERSHIP_RECONSTRUCTED, not SAFETY_DISCHARGED) |
 | **STOP-class defects** | **0 open** — `B27-X2` (`STOP-CLASS`, B27) **closed by B28**; `NEO-ERR-1` (`STOP_LEVEL`, B33) **fixed in B33**. |
-| **Audited but not converted** | **761 `PARTIAL` files**; 761/761 audited, 0 remaining. Audit completion is not discharge. |
+| **Audited but not converted** | **786 `PARTIAL` files**; 761/761 audited, 0 remaining. Audit completion is not discharge. |
 | **Not discharged** | Receipt-backed mechanisms still open: `BIO`, `RUNTIME_ALLOC_OWNERSHIP`; `SAFE_COMPATIBLE` remains 0/33. |
 | **BOUNDARY / SEAL gates** | **`NOT_RUN` / `NOT_RUN`** — the S16–S61 cluster has no independent caller/dependency-closure audit, Miri/ASan/Loom/mutation control, authority differential, full forensic regeneration or held-out compatibility. |
 | **Known gaps** | `CLOSURE-NON-MONOTONE` REPAIRED; `S21-O1` CLOSED; `S22-RETAINED` RETAINED; `DOWNSTREAM-IMPLEMENTATION` 0 OPEN AT THE MEASURED IDENTITY; `DOWNSTREAM-h2o` CLOSED; `DOWNSTREAM-charybdis` CLOSED IN S61 (carried forward); `DOWNSTREAM-fastd` ENVIRONMENT; `DOWNSTREAM-HARNESS-FIXTURE` 76 CARRIED S59-S60 BLOCKERS + 25 NEW VENUE/BUILD BLOCKERS; `DOWNSTREAM-BELOW-L7` 100 FAMILIES; `DOWNSTREAM-S42-SYMMETRIC-LOSSES` CLOSED IN S44; `DOWNSTREAM-partclone` CLOSED; `DOWNSTREAM-perl-net-ssleay` CLOSED; `DOWNSTREAM-NO-RECIPE` 693 UNMEASURED; `DOWNSTREAM-MEDUSA` HARNESS; `DOWNSTREAM-S53-YIELD` 2 NEW L7 / 35 ADMITTED; `DOWNSTREAM-S60-YIELD` 7 NEW L7 / 30 ADMITTED; `S56-RESIDUALS` RETAINED; `S57-RACE` DATA-RACE FREEDOM NOT ESTABLISHED; `S58-SECURITY-CALLBACK` PERMISSIVE ARMS RETAINED; `S61-RESIDUALS` OTHER CALLBACK ARMS REMAIN PERMISSIVE; `ELEMENT-7-PRECISION` OPEN — FAIL; `CONTRACTED-OBLIGATIONS-BLOCKED` 215 BLOCKED at the applied v1u closure (222 at the historical v1r closure); `RELEASE-EVIDENCE-DEBT` OPEN; `SSL-CONF-WITNESS` OPEN — blocks 18 SSL_SESSION sites |
@@ -430,11 +429,10 @@ claims.
   blockers are the docs-consistency gate (2 new A13 findings), the Phase-24
   downstream seal and Docker access; `main` could not then advance
   ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §7). **Superseded
-  2026-12-09:** PR #104 (`staging` → `main`) was merged at `53a0a81e5`; `main`
-  is at that merge commit, `staging` has since advanced to `ba846746a`, and
-  `release/0.0.55` was retained for unique unmerged evidence
-  ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2.2). The 0.0.44 and
-  0.0.51 releases were **not** verification events.
+  2026-12-10:** `main` = `staging` = `f44daeba6` (PR #110 merged on 2026-12-10),
+  and `release/0.0.55` was retired with its publication record preserved at
+  [`docs/RELEASE-0.0.55-PUBLISHED.md`](docs/RELEASE-0.0.55-PUBLISHED.md). The
+  0.0.44 and 0.0.51 releases were **not** verification events.
 - The 13 `src/evp/legacy_sha.rs` update/final/ctrl callbacks still dereference
   `md_data` without a check (`atlas-refresh/openssh-v1j-sites.json`; BLOCKED).
 - S56/S57 races are not established; no faithful Loom model exists
@@ -601,7 +599,7 @@ The 0.0.65 release-candidate gate records **2,831 passed / 0 failed / 56
 ignored** at `d4adaa4e9` / `3ac87e83e`
 ([`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md) §Gate).
 The ledger's `current_test_floor` is now **2,833** (`docs/TODO-LEDGER.json`),
-set by the release-evidence run `48419701472` at `235afc629`
+set by the release-evidence run `48474979752` at `8433fd45d`
 (`atlas-refresh/test-baseline.json`); the earlier typed-restoration floor of
 **2,823** at `9f661089d` is superseded. The generated block's test row now shows
 the same 2,833; its former **2,610** row was the older `4d93c937`

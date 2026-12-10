@@ -41224,14 +41224,23 @@ def _e7abi_self_test():
 
     def site(addr):
         real = derived[addr]
-        return next(s for s in g.sites.values() if s.get("addr") == real)
+        return next(
+            (s for s in g.sites.values() if s.get("addr") == real), None)
 
     def wit(addr):
         s = site(addr)
+        if s is None:
+            return None
         return external_abi_contract_witness(g, s,
                                              g.funcs.get(s["func"], ""))
 
     for addr, cls in sorted(expected.items()):
+        if site(addr) is None:
+            failures.append(
+                f"e7abi {addr:#x}: fixture site absent in "
+                f"{_pin_leaf(site_pins[addr][0])} (derived "
+                f"{derived[addr]:#x}); missing candidate site or pin")
+            continue
         res = wit(addr)
         if res is None:
             failures.append(f"e7abi {addr:#x}: no witness")
@@ -42134,10 +42143,19 @@ def _e7repin_search_self_test():
         mstart = _pin_start(g, STORE_LOADER_LEGACY_SITE_PINS[0x1F89E8])
         minss = g.precision.insns_by_func[mstart]
         open_addr = _pin_effective("STORE_LOADER_LEGACY_SITES", 0x1F8AA1, g)[0]
-        oi = next(k for k, (a, _t) in enumerate(minss) if a == open_addr)
-        site_o = _pin_site_record(g, mstart, open_addr, minss[oi][1])
-        load_o, _why = _external_operand_load(g, site_o, "%rax")
-        chk("e7repin-search uniqueness fixture applied", load_o is not None, True)
+        oi = next((k for k, (a, _t) in enumerate(minss)
+                   if a == open_addr), None)
+        if oi is None:
+            failures.append(
+                f"e7repin-search uniqueness control: the resolved open site "
+                f"{open_addr:#x} is absent from the function body; control "
+                "NOT_RUN")
+            load_o = None
+        else:
+            site_o = _pin_site_record(g, mstart, open_addr, minss[oi][1])
+            load_o, _why = _external_operand_load(g, site_o, "%rax")
+            chk("e7repin-search uniqueness fixture applied",
+                load_o is not None, True)
         if load_o is not None:
             twin = mutate(mstart, minss[load_o["def"]][0],
                           minss[load_o["def"]][1].replace(
@@ -42174,7 +42192,13 @@ def _e7repin_search_self_test():
             twin = {cstart: list(g.precision.insns_by_func[cstart])}
             for sel in sels:
                 a = int(sel["branch"], 16)
-                text = next(t for aa, t in twin[cstart] if aa == a)
+                text = next((t for aa, t in twin[cstart] if aa == a), None)
+                if text is None:
+                    failures.append(
+                        f"e7repin-search guard control: selector branch "
+                        f"{sel['branch']} names no instruction in the body; "
+                        "control NOT_RUN")
+                    continue
                 flip = "jne" if text.strip().startswith("je") else "je"
                 new = text.replace(text.strip().split()[0], flip, 1)
                 twin[cstart] = [(aa, new if aa == a else tt)
@@ -42193,8 +42217,14 @@ def _e7repin_search_self_test():
         pstart = _pin_start(g, PBE_EX_SITE_PINS[0x17CEE8])
         paddr = _pin_effective("PBE_EX_SITES", 0x17CEE8, g)[0]
         pinsns = g.precision.insns_by_func[pstart]
-        pi = next(k for k, (a, _t) in enumerate(pinsns) if a == paddr)
-        reloads, _why = _pbe_frame_reloads(g, pstart, pi, "%rax")
+        pi = next((k for k, (a, _t) in enumerate(pinsns) if a == paddr), None)
+        if pi is None:
+            failures.append(
+                f"e7repin-search pbe slot control: the resolved PBE site "
+                f"{paddr:#x} is absent from the function body; control NOT_RUN")
+            reloads = []
+        else:
+            reloads, _why = _pbe_frame_reloads(g, pstart, pi, "%rax")
         chk("e7repin-search pbe slot fixture present", bool(reloads), True)
         if reloads:
             r_addr = pinsns[reloads[0]["def"]][0]
@@ -42335,8 +42365,13 @@ def _conf_default_method_self_test():
         return px
 
     def site_for(graph, fstart, addr):
-        text = next(t for a, t in graph.precision.insns_by_func[fstart]
-                    if a == addr)
+        text = next((t for a, t in
+                     (graph.precision.insns_by_func.get(fstart) or ())
+                     if a == addr), None)
+        if text is None:
+            raise AssertionError(
+                f"conf-method fixture site {addr:#x} absent from "
+                f"{graph.funcs.get(fstart, hex(fstart))}")
         return {"kind": "call", "func": fstart, "addr": addr, "text": text,
                 "unresolved": True, "reason": "reg-value-partial[int]"}
 
@@ -42349,6 +42384,12 @@ def _conf_default_method_self_test():
         if addr is None or start is None:
             failures.append(f"conf-method row {old:#x}: the enumerated site does "
                             "not re-derive in this image")
+            continue
+        if not any(a == addr for a, _t in
+                   (g.precision.insns_by_func.get(start) or ())):
+            failures.append(
+                f"conf-method row {old:#x}: the enumerated site {addr:#x} is "
+                f"absent from {g.funcs.get(start, hex(start))}")
             continue
         rows.append((old, addr, start, CONF_METHOD_SITES[old]))
     if not rows:
@@ -42626,23 +42667,35 @@ def _e7core_self_test():
 
     # control core-offset: the load names an undeclared field offset
     guard = w_free["conditions"]["null_guard"]
-    off_insn = next(a for a, t in g.precision.insns_by_func[a_free["func"]]
-                    if t.strip() == "mov    0x50(%rax),%rax")
-    px = _Proxy(g, insns=mutate_insns(a_free, off_insn,
-                                      "mov    0x58(%rax),%rax"))
-    got, why = core_run(px, a_free)
-    chk("e7core offset mutation refusal", (got, why),
-        (None, "offset-is-not-a-field-of-the-documented-table"))
-    chk("e7core offset restored", core_run(g, a_free)[0] is not None, True)
+    off_insn = next((a for a, t in g.precision.insns_by_func[a_free["func"]]
+                     if t.strip() == "mov    0x50(%rax),%rax"), None)
+    if off_insn is None:
+        failures.append(
+            "e7core offset control: the fixture instruction "
+            "'mov 0x50(%rax),%rax' is absent from the core accessor; "
+            "control NOT_RUN")
+    else:
+        px = _Proxy(g, insns=mutate_insns(a_free, off_insn,
+                                          "mov    0x58(%rax),%rax"))
+        got, why = core_run(px, a_free)
+        chk("e7core offset mutation refusal", (got, why),
+            (None, "offset-is-not-a-field-of-the-documented-table"))
+        chk("e7core offset restored", core_run(g, a_free)[0] is not None, True)
 
     # control core-index: the accessor is asked for a different libctx slot
-    a32 = next(a for a, t in g.precision.insns_by_func[a_free["func"]]
-               if t.strip() == "mov    $0x12,%esi")
-    px = _Proxy(g, insns=mutate_insns(a_free, a32, "mov    $0x13,%esi"))
-    got, why = core_run(px, a_free)
-    chk("e7core index mutation refusal", (got, why),
-        (None, "libctx-data-index-is-not-a-documented-core-table"))
-    chk("e7core index restored", core_run(g, a_free)[0] is not None, True)
+    a32 = next((a for a, t in g.precision.insns_by_func[a_free["func"]]
+                if t.strip() == "mov    $0x12,%esi"), None)
+    if a32 is None:
+        failures.append(
+            "e7core index control: the fixture instruction "
+            "'mov $0x12,%esi' is absent from the core accessor; "
+            "control NOT_RUN")
+    else:
+        px = _Proxy(g, insns=mutate_insns(a_free, a32, "mov    $0x13,%esi"))
+        got, why = core_run(px, a_free)
+        chk("e7core index mutation refusal", (got, why),
+            (None, "libctx-data-index-is-not-a-documented-core-table"))
+        chk("e7core index restored", core_run(g, a_free)[0] is not None, True)
 
     # control core-guard: the NULL test is replaced by a nop, so a zero slot
     # could reach the call
@@ -42735,21 +42788,27 @@ def _e7core_self_test():
         chk("e7core default-context subject carries the inlined arm",
             len([r for r in ((_w_dc or {}).get("base_origin") or {}).get(
                 "accessor_calls") or [] if r.get("default_context")]), 1)
-        _dc_text = next(t for a, t in _dc_base if a == dc_off)
-        _dc_new = re.sub(
-            r"^(\s*mov\s+)(-?0x[0-9a-f]+)(\()",
-            lambda m: f"{m.group(1)}{hex(int(m.group(2), 16) + 8)}"
-                      f"{m.group(3)}", _dc_text, count=1)
-        chk("e7core default-context control fixture applied",
-            _dc_new != _dc_text, True)
-        px = _Proxy(g, insns={**g.precision.insns_by_func,
-                              a_core["func"]: [
-                                  (a, _dc_new if a == dc_off else t)
-                                  for a, t in _dc_base]})
-        got, _why = core_run(px, a_core)
-        chk("e7core default-context offset mutation refusal", got, None)
-        chk("e7core default-context offset restored",
-            core_run(g, a_core)[0] is not None, True)
+        _dc_text = next((t for a, t in _dc_base if a == dc_off), None)
+        if _dc_text is None:
+            failures.append(
+                "e7core default-context control: the call instruction at "
+                f"{_dc['call_site']} is absent from the accessor body; "
+                "control NOT_RUN")
+        else:
+            _dc_new = re.sub(
+                r"^(\s*mov\s+)(-?0x[0-9a-f]+)(\()",
+                lambda m: f"{m.group(1)}{hex(int(m.group(2), 16) + 8)}"
+                          f"{m.group(3)}", _dc_text, count=1)
+            chk("e7core default-context control fixture applied",
+                _dc_new != _dc_text, True)
+            px = _Proxy(g, insns={**g.precision.insns_by_func,
+                                  a_core["func"]: [
+                                      (a, _dc_new if a == dc_off else t)
+                                      for a, t in _dc_base]})
+            got, _why = core_run(px, a_core)
+            chk("e7core default-context offset mutation refusal", got, None)
+            chk("e7core default-context offset restored",
+                core_run(g, a_core)[0] is not None, True)
     else:
         _PREMISE_UNAVAILABLE.append(
             "e7core default-context control: no admitted site carries an "
@@ -42835,19 +42894,26 @@ def _e7core_self_test():
         s_init, w_init = init_sites[0]
         chk("e7init class", w_init.get("class"), ABI_CONTRACT_PROVIDER)
         store_addr = next(
-            a for a, t in g.precision.insns_by_func[s_init["func"]]
-            if t.strip() == "mov    %rax,0x40(%rbx)")
-        px = _Proxy(g, insns=mutate_insns(
-            s_init, store_addr, "mov    %rax,0x48(%rbx)"))
-        s_copy = dict(s_init)
-        got = provider_init_slot_witness(px, s_copy, px.funcs[s_init["func"]])
-        chk("e7init store-offset mutation refusal", (got,
-            (s_copy.get("provider_init_slot_refusal") or {}).get("reason")),
-            (None, "module-bind-result-is-not-stored-into-the-field"))
-        chk("e7init store-offset restored",
-            provider_init_slot_witness(g, dict(s_init),
-                                       g.funcs[s_init["func"]]) is not None,
-            True)
+            (a for a, t in g.precision.insns_by_func[s_init["func"]]
+             if t.strip() == "mov    %rax,0x40(%rbx)"), None)
+        if store_addr is None:
+            failures.append(
+                "e7init store-offset control: the fixture instruction "
+                "'mov %rax,0x40(%rbx)' is absent from the provider-init slot "
+                "function; control NOT_RUN")
+        else:
+            px = _Proxy(g, insns=mutate_insns(
+                s_init, store_addr, "mov    %rax,0x48(%rbx)"))
+            s_copy = dict(s_init)
+            got = provider_init_slot_witness(px, s_copy,
+                                             px.funcs[s_init["func"]])
+            chk("e7init store-offset mutation refusal", (got,
+                (s_copy.get("provider_init_slot_refusal") or {}).get("reason")),
+                (None, "module-bind-result-is-not-stored-into-the-field"))
+            chk("e7init store-offset restored",
+                provider_init_slot_witness(g, dict(s_init),
+                                           g.funcs[s_init["func"]]) is not None,
+                True)
         td = Path(tempfile.mkdtemp(prefix="e7init-source-",
                                    dir=root / "court/tmp"))
         try:
@@ -42943,7 +43009,13 @@ def _e7core_self_test():
             body = list(insns[s_st["func"]])
             for sel in sels:
                 a = int(sel["branch"], 16)
-                text = next(t for aa, t in body if aa == a)
+                text = next((t for aa, t in body if aa == a), None)
+                if text is None:
+                    failures.append(
+                        f"e7store guard control: selector branch "
+                        f"{sel['branch']} names no instruction in the body; "
+                        "control NOT_RUN")
+                    continue
                 flip = "jne" if text.strip().startswith("je") else "je"
                 new = text.replace(text.strip().split()[0], flip, 1)
                 body = [(aa, new if aa == a else tt) for aa, tt in body]
@@ -42995,19 +43067,25 @@ def _e7core_self_test():
             (pem_password_default_witness(g, dict(s_pem),
                                           g.funcs[s_pem["func"]]) or
              (None, None, {}))[1] is not None, True)
-        copy_addr = next(a for a, t in g.precision.insns_by_func[s_pem["func"]]
-                         if t.strip() == "mov    %rcx,%rbx")
-        px = _Proxy(g, insns=mutate_insns(s_pem, copy_addr,
-                                          "mov    %rdx,%rbx"))
-        got = pem_password_default_witness(px, dict(s_pem),
-                                           px.funcs[s_pem["func"]])
-        chk("e7pemreg copy-source mutation refusal",
-            ((got or (None, None, {}))[2] or {}).get("reason"),
-            "callback-source-definition-set-is-not-enumerated")
-        chk("e7pemreg copy-source restored",
-            (pem_password_default_witness(g, dict(s_pem),
-                                          g.funcs[s_pem["func"]]) or
-             (None, None, {}))[1] is not None, True)
+        copy_addr = next((a for a, t in g.precision.insns_by_func[s_pem["func"]]
+                          if t.strip() == "mov    %rcx,%rbx"), None)
+        if copy_addr is None:
+            failures.append(
+                "e7pemreg copy-source control: the fixture instruction "
+                "'mov %rcx,%rbx' is absent from the PEM default callback; "
+                "control NOT_RUN")
+        else:
+            px = _Proxy(g, insns=mutate_insns(s_pem, copy_addr,
+                                              "mov    %rdx,%rbx"))
+            got = pem_password_default_witness(px, dict(s_pem),
+                                               px.funcs[s_pem["func"]])
+            chk("e7pemreg copy-source mutation refusal",
+                ((got or (None, None, {}))[2] or {}).get("reason"),
+                "callback-source-definition-set-is-not-enumerated")
+            chk("e7pemreg copy-source restored",
+                (pem_password_default_witness(g, dict(s_pem),
+                                              g.funcs[s_pem["func"]]) or
+                 (None, None, {}))[1] is not None, True)
         # control: the operand is not a register at all
         px = _Proxy(g, insns=mutate_insns(s_pem, s_pem["addr"],
                                           "call   *0x10(%rsp)"))
@@ -43185,11 +43263,19 @@ def _e7mt_self_test():
             bool((got or {}).get("resolved")), False)
 
     g = graphs["libssl.so.3"]
-    base = next(a for a, names in g.names_at.items()
-                if any(_external_function_leaf(n) == X509_EXT_TABLE_LEAF
-                       for n in names))
-    raw = next(n for n in g.names_at[base]
-               if _external_function_leaf(n) == X509_EXT_TABLE_LEAF)
+    base = next((a for a, names in g.names_at.items()
+                 if any(_external_function_leaf(n) == X509_EXT_TABLE_LEAF
+                        for n in names)), None)
+    raw = (next((n for n in g.names_at[base]
+                 if _external_function_leaf(n) == X509_EXT_TABLE_LEAF), None)
+           if base is not None else None)
+    if base is None or raw is None:
+        failures.append(
+            f"e7mt X509 extension table: symbol {X509_EXT_TABLE_LEAF!r} is "
+            "absent from libssl; the method-table controls are NOT_RUN")
+        return failures, (
+            "e7mt controls: the X509 extension method table is absent at "
+            "this candidate; controls NOT_RUN, never a pass")
     spec = _e7mt_family("ext")
     table, why = _e7mt_row_table(g, spec)
     chk("e7mt row table present", why, None)
@@ -43268,16 +43354,25 @@ def _e7mt_self_test():
     site = _site_for(g, "X509V3_EXT_print", 0xA1)
     chk("e7mt positive site present", site is not None, True)
     if site is not None:
-        it_off = next(o for o, n in offs.items() if n == "it")
+        it_off = next((o for o, n in offs.items() if n == "it"), None)
+        if it_off is None:
+            failures.append(
+                "e7mt member controls: the 'it' layout member offset is "
+                "absent; the non-function and empty-target controls are "
+                "NOT_RUN")
         px = _Proxy(g, static_slot=lambda a: (
-            frozenset({0xDEAD}) if (a - it_off) in table["rows"] else None))
+            frozenset({0xDEAD}) if (it_off is not None
+                                    and (a - it_off) in table["rows"])
+            else None))
         got = closed_method_table_witness(px, site,
                                           g.funcs[site["func"]], imports)
         chk("e7mt nonfunction-member refusal",
             (got or {}).get("refusal"),
             "row-member-not-an-in-image-function")
         px = _Proxy(g, static_slot=lambda a: (
-            frozenset({0}) if (a - it_off) in table["rows"] else None))
+            frozenset({0}) if (it_off is not None
+                               and (a - it_off) in table["rows"])
+            else None))
         got = closed_method_table_witness(px, site,
                                           g.funcs[site["func"]], imports)
         chk("e7mt empty-target-set refusal",
@@ -43803,8 +43898,13 @@ def _e7batch_self_test():
             def __iter__(self):
                 return iter(list(self._real) + self._extra)
 
-        sym = next(n for n in gs.names_at[err_cell]
-                   if "dso_shared13ERR_GET_STATE" in n)
+        sym = next((n for n in gs.names_at.get(err_cell, ())
+                    if "dso_shared13ERR_GET_STATE" in n), None)
+        if sym is None:
+            failures.append(
+                "e7batch foreign-writer fixture: the "
+                "dso_shared13ERR_GET_STATE symbol is absent from the names "
+                f"at {err_cell:#x}; fixture label marked missing")
         foreign = (0xDEAD0000, [
             (0xDEAD0000, f"mov %rdx,0x10(%rip)        # {err_cell:x} <{sym}>")])
         phantom = (0xDEAD1000, [
@@ -44173,6 +44273,21 @@ def self_test() -> int:
     def check(name, got, want):
         if got != want:
             failures.append(f"{name}: got {got!r}, want {want!r}")
+
+    def _safe_subtest(name, fn):
+        """Run one controls sub-test without letting a missing fixture abort
+        the whole report.  A StopIteration (or any exception) is returned as
+        an explicit failure naming the sub-test, so the remaining controls
+        still run and the report is complete."""
+        try:
+            return fn()
+        except StopIteration:
+            msg = (f"{name}: aborted on a missing fixture (StopIteration); "
+                   "the control did not complete")
+        except Exception as exc:  # noqa: BLE001 -- report, never traceback
+            msg = (f"{name}: raised {type(exc).__name__}: {exc}; "
+                   "the control did not complete")
+        return [msg], msg
 
     check("opensym libcrypto", bool(OPENSYM.match("libcrypto.so.3")), True)
     check("opensym libssl3", bool(OPENSYM.match("libssl.so.3")), True)
@@ -46478,7 +46593,12 @@ def self_test() -> int:
         else:
             insns[S1_SITE] = [(0x1000, "call   *0x8(%rdi)"),
                               (0x1004, "ret")]
-        site_addr = next(a for a, t in insns[S1_SITE] if "call" in t)
+        _call_addrs = [a for a, t in insns[S1_SITE] if "call" in t]
+        if not _call_addrs:
+            failures.append(
+                "S1 fixture: the synthetic site body carries no call "
+                "instruction; the S1 witness controls are NOT_RUN")
+        site_addr = _call_addrs[0] if _call_addrs else insns[S1_SITE][0][0]
 
         def newctx(addr, table_addr, extra=None):
             if indirect_alloc:
@@ -46580,8 +46700,8 @@ def self_test() -> int:
                  sections, direct=direct, source_root=repo,
                  slot_funcs=slot_funcs)
         site = {"kind": "call", "func": S1_SITE, "addr": site_addr,
-                "text": next(t for a, t in insns[S1_SITE]
-                             if a == site_addr), "arg_deps": set()}
+                "text": next((t for a, t in insns[S1_SITE]
+                              if a == site_addr), ""), "arg_deps": set()}
         return g, site, funcs
 
     def _s1_witness(**kw):
@@ -47988,15 +48108,21 @@ def self_test() -> int:
     # caller.  The auxiliary list is untouched, so only the candidate-source
     # walk can catch it.  The record is built against the oracle so the
     # pre-closure-basis defect cannot mask the control.
-    h6 = _clone(next(r for r in records_live
-                    if r["semantic_identity"]["call_site_role"]
-                    == "method-store-slot"))
-    h6["candidate_source"]["rows"].append({
-        "caller": g5.funcs[0x300], "call_site": "0x999",
-        "included": False, "reason": "caller-not-in-reachable-set",
-        "targets": []})
-    check("H6 semantic included:false caller row is audited",
-          bool(validate_edge_records([h6], oracle_live)), True)
+    _h6_record = next((r for r in records_live
+                       if r["semantic_identity"]["call_site_role"]
+                       == "method-store-slot"), None)
+    if _h6_record is None:
+        failures.append(
+            "H6a control: no live record carries the method-store-slot "
+            "call-site role; the candidate-source-walk control is NOT_RUN")
+    else:
+        h6 = _clone(_h6_record)
+        h6["candidate_source"]["rows"].append({
+            "caller": g5.funcs[0x300], "call_site": "0x999",
+            "included": False, "reason": "caller-not-in-reachable-set",
+            "targets": []})
+        check("H6 semantic included:false caller row is audited",
+              bool(validate_edge_records([h6], oracle_live)), True)
 
     # H6b: the claim omits the reachable caller's contribution.  The
     # recomputable candidate_source still says the reachable caller contributes
@@ -49667,27 +49793,35 @@ def self_test() -> int:
         f"{'fails as required' if r['case_fails'] else 'STILL PASSES'}"
         for r in e7pmeth_mutation_matrix))
 
-    _e7abi_failures, _e7abi_line = _e7abi_self_test()
+    _e7abi_failures, _e7abi_line = _safe_subtest("e7abi", _e7abi_self_test)
     failures.extend(_e7abi_failures)
     print(f"[consumer-closure] {_e7abi_line}")
 
-    _e7cls_failures, _e7cls_line = _e7cls_self_test()
+    _e7cls_failures, _e7cls_line = _safe_subtest("e7cls", _e7cls_self_test)
     failures.extend(_e7cls_failures)
     print(f"[consumer-closure] {_e7cls_line}")
 
-    _cm_failures, _cm_line = _conf_default_method_self_test()
+    _cm_failures, _cm_line = _safe_subtest(
+        "conf-method", _conf_default_method_self_test)
     failures.extend(_cm_failures)
     print(f"[consumer-closure] {_cm_line}")
 
-    _e7repin_failures, _e7repin_line = _e7repin_self_test()
+    _e7repin_failures, _e7repin_line = _safe_subtest(
+        "e7repin", _e7repin_self_test)
     failures.extend(_e7repin_failures)
     print(f"[consumer-closure] {_e7repin_line}")
 
     _e7repin_search_failures, _e7repin_search_line = \
-        _e7repin_search_self_test()
+        _safe_subtest("e7repin-search", _e7repin_search_self_test)
     failures.extend(_e7repin_search_failures)
     print(f"[consumer-closure] {_e7repin_search_line}")
-    _pin_rep = pin_resolution_report()
+    try:
+        _pin_rep = pin_resolution_report()
+    except StopIteration:
+        _pin_rep = {"moved": [], "refused": []}
+        failures.append(
+            "pin resolution report: aborted on a missing fixture "
+            "(StopIteration); moved/refused rows omitted")
     for row in _pin_rep["moved"]:
         print(f"[consumer-closure] pin MISMATCH (moved, re-resolved): "
               f"{row['symbol']}+{row['pin_offset']} -> +{row['resolved_offset']} "
@@ -49699,26 +49833,28 @@ def self_test() -> int:
               f"{row.get('table') or row.get('scalar')} {row.get('literal')} "
               f"refusal={row.get('refusal')}")
 
-    _e7pbe_failures, _e7pbe_line = _pbe_outparam_self_test()
+    _e7pbe_failures, _e7pbe_line = _safe_subtest(
+        "e7pbe", _pbe_outparam_self_test)
     failures.extend(_e7pbe_failures)
     print(f"[consumer-closure] {_e7pbe_line}")
 
-    _e7core_failures, _e7core_line = _e7core_self_test()
+    _e7core_failures, _e7core_line = _safe_subtest(
+        "e7core", _e7core_self_test)
     failures.extend(_e7core_failures)
     print(f"[consumer-closure] {_e7core_line}")
 
-    _e7mt_failures, _e7mt_line = _e7mt_self_test()
+    _e7mt_failures, _e7mt_line = _safe_subtest("e7mt", _e7mt_self_test)
     failures.extend(_e7mt_failures)
     print(f"[consumer-closure] {_e7mt_line}")
 
-    _e7pe_failures, _e7pe_line = _e7pe_self_test()
+    _e7pe_failures, _e7pe_line = _safe_subtest("e7pe", _e7pe_self_test)
     failures.extend(_e7pe_failures)
     print(f"[consumer-closure] {_e7pe_line}")
 
-    _e7b_failures, _e7b_line = _e7batch_self_test()
+    _e7b_failures, _e7b_line = _safe_subtest("e7batch", _e7batch_self_test)
     failures.extend(_e7b_failures)
     print(f"[consumer-closure] {_e7b_line}")
-    _e7p_failures, _e7p_line = _e7prov_self_test()
+    _e7p_failures, _e7p_line = _safe_subtest("e7prov", _e7prov_self_test)
     failures.extend(_e7p_failures)
     print(f"[consumer-closure] {_e7p_line}")
 
