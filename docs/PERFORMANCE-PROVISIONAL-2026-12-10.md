@@ -112,3 +112,34 @@ before the result rows, so the recorded run names the objects it used.
 - `CONS-03` (competitive performance vs OpenSSL, rustls, AWS-LC, BoringSSL)
   remains **BLOCKED**: it requires the frontier implementations and the full
   workload set, neither of which this run covers.
+
+## Comparison to optimized OpenSSL 4.1.1 (context only)
+
+This is a single-machine, same-session data point that contrasts the current
+openssl-rs install against the host's **optimized system OpenSSL**, which ships
+assembly fast paths for SHA, AES-GCM and the P-256/RSA bignum operations. It is
+recorded to locate the performance frontier gap, not as a competitive result.
+
+- openssl-rs: `artifacts/phase2/install/lib/libcrypto.so.3`,
+  sha256 `0ba5490f8e1a2d7b070714efd614b21fb7682a67f6e3a792091a3f37c2d7f3a9`,
+  self-reports **OpenSSL 3.6.4**.
+- system: `/usr/lib/libcrypto.so.4`,
+  sha256 `0948ce82b3096e9eaa070d02db18a306844c520e96f90d6d269bc9cf1d5c12df`,
+  self-reports **OpenSSL 4.1.1**; headers `/usr/include` (4.1.1).
+
+| operation | iters | openssl-rs (ops/s) | system 4.1.1 (ops/s) | rs / system |
+|---|---:|---:|---:|---:|
+| `sha256_8k` | 20000 | 286,962 | 317,737 | 0.9031 |
+| `aes256gcm_8k` | 20000 | 278,964 | 470,873 | 0.5924 |
+| `ecdsa_p256_sv` | 2000 | 1,488 | 17,506 | 0.0850 |
+| `rsa2048_sv` | 500 | 1,487 | 17,495 | 0.0850 |
+
+**Scope and non-claims.** openssl-rs is a **no-assembly build**; the system
+library is not. A gap here therefore reflects missing assembly/bignum fast
+paths (and, unavoidably, a 3.6.4-vs-4.1.1 version difference), and is exactly
+the frontier the project must address. It is **not** a Rust-overhead
+measurement and **not** a competitive claim: the two objects are different
+versions and different optimizations, so the ratio cannot be attributed to
+language choice. The symmetric measure of Rust overhead is the same-version
+openssl-rs-vs-authority parity table above; this table only bounds the
+distance to the optimized native implementation.
