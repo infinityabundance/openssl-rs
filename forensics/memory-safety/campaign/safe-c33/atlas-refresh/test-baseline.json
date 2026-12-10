@@ -3,17 +3,17 @@
   "failed": 0,
   "ignored": 56,
   "kind": "full-library-run",
-  "measured_utc": "2026-12-09T22:41:00Z",
-  "note": "Regenerated at 235afc6296203b7508b90e1b49622754dd2abc67 with `cargo test --lib -- --test-threads=4` in the release-evidence workflow: 2833 passed / 0 failed / 56 ignored / 2889 total. The build-relevant tree was unchanged at the measured commit (digest b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d, 960 files). The previous record named 4d93c937d5f153a1560e9a7d2a3fec9215143508 is retained under `superseded`.",
+  "measured_utc": "2026-12-10T05:11:19Z",
+  "note": "Regenerated at 8433fd45de287485bfcd5967ad6401601e19822b with `cargo test --lib -- --test-threads=4` in the release-evidence workflow: 2833 passed / 0 failed / 56 ignored / 2889 total. The build-relevant tree was unchanged at the measured commit (digest c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d, 960 files). The previous record named 235afc6296203b7508b90e1b49622754dd2abc67 is retained under `superseded`.",
   "passed": 2833,
-  "source_commit": "235afc6296203b7508b90e1b49622754dd2abc67",
-  "source_commit_note": "Measured at HEAD 235afc629 in the release-evidence workflow, over a checkout whose build-relevant tree was unmodified (digest b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d, 960 files).",
+  "source_commit": "8433fd45de287485bfcd5967ad6401601e19822b",
+  "source_commit_note": "Measured at HEAD 8433fd45d in the release-evidence workflow, over a checkout whose build-relevant tree was unmodified (digest c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d, 960 files).",
   "source_tree_unchanged": true,
-  "source_tree_unchanged_note": "True: src/, Cargo.toml, Cargo.lock and build.rs were unmodified at 235afc629 when the digest b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d was computed over 960 files. Other paths reported as modified were outside the build-relevant tree and are recorded in emit-manifest.json.",
+  "source_tree_unchanged_note": "True: src/, Cargo.toml, Cargo.lock and build.rs were unmodified at 8433fd45d when the digest c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d was computed over 960 files. Other paths reported as modified were outside the build-relevant tree and are recorded in emit-manifest.json.",
   "superseded": {
-    "measured_utc": "2026-11-28T16:38:44Z",
-    "note": "Current record: 2,610 passed / 0 failed / 56 ignored / 2,666 total (0 measured, 0 filtered out) from `cargo test --lib -- --test-threads=4` in the court container, finished in 125.58s. The run was at HEAD 4d93c937 with the uncommitted 0.0.52 rebuild artifacts present and no src/ change. measured_utc is the log file's mtime, since /tmp/pfp78-tests.log carries no timestamp. The previous record named ab883d14 is retained under the `superseded` key with its old source_commit, measured_utc and note, because the record of what was once believed is part of the evidence.",
-    "source_commit": "4d93c937d5f153a1560e9a7d2a3fec9215143508"
+    "measured_utc": "2026-12-09T22:41:00Z",
+    "note": "Regenerated at 235afc6296203b7508b90e1b49622754dd2abc67 with `cargo test --lib -- --test-threads=4` in the release-evidence workflow: 2833 passed / 0 failed / 56 ignored / 2889 total. The build-relevant tree was unchanged at the measured commit (digest b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d, 960 files). The previous record named 4d93c937d5f153a1560e9a7d2a3fec9215143508 is retained under `superseded`.",
+    "source_commit": "235afc6296203b7508b90e1b49622754dd2abc67"
   },
   "thread_count": 4,
   "total": 2889

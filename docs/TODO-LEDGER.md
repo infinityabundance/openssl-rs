@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-10. Integration head: `staging` @ `819256257`. Summary (counted from the JSON, not by hand): **DONE 120 / OPEN 29 / PARTIAL 7 / CLOSED 5 / NOT_RUN 4 / BLOCKED 5** (170 items)
+Last updated: 2026-12-10. Integration head: `staging` @ `819256257`. Summary (counted from the JSON, not by hand): **DONE 121 / OPEN 28 / PARTIAL 7 / CLOSED 5 / NOT_RUN 4 / BLOCKED 5** (170 items)
 **2833 passed / 0 failed / 56 ignored** is the `current_test_floor` — set by the
 release-evidence run at `235afc629`, the published source (`atlas-refresh/test-baseline.json`).
 The per-item counts below are the gate at each item's own commit.
@@ -377,7 +377,7 @@ targets, §6.3 invariants, §6.4 identity drift).
 | PROMO-05 | OPEN | Close remaining evidence inconsistencies without weakening gates (old `inconsistent-at-base=5`/23-stale figures superseded; `EVIDENCE-REBASE-DECISION` DONE; 23 stale artefacts remain a seal residual, and currency reads `INCONSISTENT=23` under CONS-02; no `--check` at HEAD this update) | none |
 | REL-08 | DONE | Make A16/A11 freeze-time so the re-emission cascade stops (mechanism 2026-12-09; A16/A11 refreshed at `b74d29cb9`/`da59cfb94`; gate line `6 declared, 6 CURRENT`, no freeze-time refusal) | none |
 | REL-09 | DONE | Retain measured evidence binaries (CT DSO bytes) keyed by digest via a release asset (PFP-95); tag run 48390805173 attached digest-named `libcrypto`/`libssl`, `SHA256SUMS` and identity, and retrieval reproduced every digest (split identity only; 0.0.65 CT claim unchanged) | GitHub release asset store (observed 2026-12-09) |
-| REL-SPLIT-0.0.66 | OPEN | Release 0.0.66 as the first split-pair build; evidence from CI at the published source; notes state libssl imports from libcrypto | release-evidence CI run for 0.0.66 (produces `build-0.0.66.json` / `publish-0.0.66.json`) and the publish step; do not copy the 0.0.65 test count |
+| REL-SPLIT-0.0.66 | DONE | Release 0.0.66 as the first split-pair build, published 2026-12-10 to crates.io (sha256 `82bffd93…`, 10,369,355 B / 1,391 files); release-evidence run 48474979752 at `8433fd45de287485bfcd5967ad6401601e19822b` built the split pair (`c98ebb0a…` / `ac675ab3…`) and passed 2,833 / 0 / 56; the 0.0.66 CT gate (run 48478126955) failed closed at the witness table and is NOT a CT pass | none — recording CT witnesses for the new `c98ebb0a…` / canary `d86a70b8…` digests is a separate follow-up |
 | PROMO-06 | DONE | GitHub Actions split-pair build job (canonical scripts, digests) providing the build venue; run 48390698009 green at `235afc629` (artifact `split-pair`, 7,388,069 B); L4/L7 witnesses remain REL-04 | GitHub Actions 16 GB runner (observed 2026-12-09) |
 | PROMO-07 | DONE | Merge staging into main, clean up branches, keep promotion honest about red checks (0.0.56–0.0.65 branches deleted; `release/0.0.55` kept) | `staging` merged into `main` at `53a0a81e5`; red evidence gates recorded, not hidden (`static gates` red; courts skipped/not green); ten merged branches deleted, `release/0.0.55` kept |
 | PROMO-08 | DONE | Release 0.0.65 and publish to crates.io (published 2026-12-09T19:51:05Z, sha256 `a5f71935…`, 10,332,878 B / 1,375 files, from `235afc629`) | none |
