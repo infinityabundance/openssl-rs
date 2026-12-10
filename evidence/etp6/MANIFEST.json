@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T20:13:29-05:00",
+  "generated_utc": "2026-12-09T20:41:21-05:00",
   "candidate": {
-    "commit": "2886906fde50a46f0c5154791a22d45174b42885",
+    "commit": "9505cae1604f675b8fe6dcd7347d6ad6413f60a2",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "049febe297d75c976a2d032963d5487e4d716849",
+    "tree": "f0233f913bd559682792ae614ba46aa3930687b8",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29186,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 2886906fde50a46f0c5154791a22d45174b42885 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 9505cae1604f675b8fe6dcd7347d6ad6413f60a2 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4473,8 +4473,8 @@
     {
       "path": "forensics/tools/freeze_all.py",
       "role": "tool",
-      "bytes": 129536,
-      "sha256": "4da33001d65a82fc9e7bdefc00a18ac538e5be1800c0489af111b0a6884253fd"
+      "bytes": 133625,
+      "sha256": "eb32b294766494ded67981d95fb74f5cfb1d48cd427cb6e61b8b809671144908"
     },
     {
       "path": "forensics/tools/freshness.py",
@@ -4755,8 +4755,8 @@
     {
       "path": "forensics/tools/instrument_controls.py",
       "role": "tool",
-      "bytes": 38064,
-      "sha256": "6f356ffcac7748fc9375d40511cb14efaacf0f34eccce0047ac9858623b599ce"
+      "bytes": 44717,
+      "sha256": "9e842622f4e1dbbf3d5c0c454f3309acc9be3899a719ea705752b41299ac3bc7"
     },
     {
       "path": "forensics/tools/instrument_qualify.py",
@@ -6591,8 +6591,8 @@
     {
       "path": "forensics/tools/tests/test_freeze_reemit.py",
       "role": "tool",
-      "bytes": 45813,
-      "sha256": "471a17f76ae847574efc749bb0ccc3a29851b7abc4affa1f7b95c43865ae19d2"
+      "bytes": 48901,
+      "sha256": "c10ade8b08d28f47530380415bc6ca0033faff3ff9ce58736af462ec96b02f11"
     },
     {
       "path": "forensics/tools/tests/test_freeze_snapshot.py",
@@ -6657,8 +6657,8 @@
     {
       "path": "forensics/tools/tests/test_instrument_controls.py",
       "role": "tool",
-      "bytes": 24558,
-      "sha256": "0314477bbf0e08d4b1d45ecd2b6ef457a408eea5353b3c8e92e022a02368f87b"
+      "bytes": 30157,
+      "sha256": "3ef3014077d6ee3c297eb1d1a052b317d79d66f2cb793003961af409a0e66210"
     },
     {
       "path": "forensics/tools/tests/test_instrument_qualify.py",
