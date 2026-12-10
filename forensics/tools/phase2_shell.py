@@ -44,12 +44,14 @@ use `std` and resolve against the single Rust runtime already present. It is
 built as an object rather than a second archive precisely because a second Rust
 `staticlib` would drag a second copy of `std`/`core` into the same link.
 
-`libssl.so.3` is linked from its scaffolds plus `libcrypto.so.3` **only**. It must
-not carry a private copy of `libcrypto`'s implementation, because that would give
-`libssl` its own copies of observable `libcrypto` state (the error queue is
-thread-local, for instance) and applications would then observe two divergent
-OpenSSLs in one process. Its scaffolds are therefore `no_std` and reference only
-`write(2)` and `abort(3)`.
+`libssl.so.3` must not carry a private copy of `libcrypto`'s implementation,
+because that would give `libssl` its own copies of observable `libcrypto` state
+(the error queue is thread-local, for instance) and applications would then
+observe two divergent OpenSSLs in one process. The canonical split link therefore
+uses the ssl-gated crate archive plus `libcrypto.so.3`, and its scaffold is
+`std`-mode (`--libssl-std`), since the archive runtime is already in the link.
+The monolithic fallback links libssl from the same archive as libcrypto and uses
+the `no_std` scaffold that references only `write(2)` and `abort(3)`.
 
 The header shell
 ----------------
@@ -97,6 +99,12 @@ LIBRARIES = {"libcrypto": "libcrypto.so.3", "libssl": "libssl.so.3"}
 # Which libraries are linked standalone (their scaffolds must be `no_std` and
 # reference only libc) versus linked together with the crate archive (their
 # scaffolds may use `std`, which the crate runtime already provides).
+#
+# `libssl` defaults to the standalone no_std scaffold, the monolithic link's
+# shape. The canonical split link passes `--libssl-std`: libssl is linked with
+# the ssl-gated crate archive that is already in the link, so its scaffold uses
+# the crate's `std`, defines no `#[panic_handler]`, and the link needs no
+# `--allow-multiple-definition` to resolve a duplicate `rust_begin_unwind`.
 STANDALONE = {"libcrypto": False, "libssl": True}
 
 IMPLEMENTED_SURFACE = REPO_ROOT / "forensics" / "atlas" / "implemented-surface.json"
@@ -614,7 +622,16 @@ def main(argv: list[str]) -> int:
         help="write the generated libcrypto.ld/libssl.ld export maps into DIR and "
              "exit; used by the canonical FRC build to link the DSO pair",
     )
+    ap.add_argument(
+        "--libssl-std",
+        action="store_true",
+        help="generate the libssl scaffold in std mode, for a link that already "
+             "carries the ssl-gated crate archive; the canonical split link uses "
+             "this and omits the permissive multiple-definition linker flag",
+    )
     args = ap.parse_args(argv)
+    if args.libssl_std:
+        STANDALONE["libssl"] = False
     if args.emit_shell is not None:
         emit_shell_only(Path(args.emit_shell), args.authority)
     if args.emit_version_scripts is not None:

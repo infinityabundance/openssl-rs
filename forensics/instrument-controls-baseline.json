@@ -135,10 +135,10 @@
   ],
   "generated_by": "python3 forensics/tools/instrument_controls.py --write-baseline PATH",
   "link_permissive": [
-    "forensics/tools/build_phase2.sh:91",
+    "forensics/tools/build_phase2.sh:145",
     "forensics/tools/build_phase2_asan.sh:87",
     "forensics/tools/downstream_build_link.py:4857",
-    "forensics/tools/frc_canonical_build.sh:237",
+    "forensics/tools/frc_canonical_build.sh:323",
     "forensics/tools/split_build.sh:156"
   ],
   "note": "Record of known instrument-control findings, not a certificate. A finding listed here is accepted-known, never a pass; one that no longer occurs is reported as stale-baseline. ``receipt_overshoot`` is the cheap default scope (record/text inputs); ``receipt_overshoot_deep`` additionally records binary-artefact digests, which only --deep verifies.",

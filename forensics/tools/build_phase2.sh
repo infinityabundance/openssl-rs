@@ -42,6 +42,28 @@ OBJ=/work/court/phase2
 CRATE=/work/target/release/libopenssl_rs.a
 mkdir -p "$OBJ"
 
+# Artifact configuration. The canonical build emits the split pair: libcrypto is
+# linked from the full crate archive, libssl from a second, ssl-gated crate build
+# that imports the variadic ABI from libcrypto. A single `cargo build` compiles
+# exactly one of `ossl_rs_artifact_{crypto,ssl}` (src/lib.rs), so the two
+# archives are two invocations into separate target directories.
+#
+# `OPENSSL_RS_MONOLITHIC=1` restores the previous one-archive build exactly:
+# both DSOs from the full archive, the no_std libssl shell, `-C panic=abort` and
+# `--allow-multiple-definition`. It is the comparison/rollback escape hatch, not
+# a supported product configuration.
+MONOLITHIC=${OPENSSL_RS_MONOLITHIC:-0}
+case "$MONOLITHIC" in
+  1) ARTIFACT_CONFIG=monolithic ;;
+  0) ARTIFACT_CONFIG=split ;;
+  *) echo "build_phase2: OPENSSL_RS_MONOLITHIC must be 0 or 1 (got '$MONOLITHIC')" >&2
+     exit 2 ;;
+esac
+# A target directory inside `court/` scratch, not the default `target/`: the
+# crypto archive in `target/release` stays the one the shell was derived from.
+SSL_TARGET=$OBJ/ssl-target
+SSL_CRATE=$SSL_TARGET/release/libopenssl_rs.a
+
 # GNU ar in this image loads the LLVM gold plugin and emits one harmless
 # "failed to create LTO module" diagnostic per Rust object it scans. Those lines
 # are noise, but they arrive on stderr -- exactly where a genuine archive failure
@@ -59,12 +81,33 @@ ar_quiet() {
 echo "=== [1/4] build the implementation crate (rlib + staticlib) ==="
 cargo build --release
 
+if [ "$ARTIFACT_CONFIG" = split ]; then
+  echo
+  echo "=== [1b/4] build the ssl-gated crate (crate config 2) ==="
+  # The proven split recipe (forensics/tools/split_build.sh): a second cargo
+  # invocation with the artifact cfg and its own target directory. The crypto
+  # archive is already built and is what the shell is derived from below.
+  RUSTFLAGS="--cfg ossl_rs_artifact_ssl" CARGO_TARGET_DIR="$SSL_TARGET" \
+    cargo build --release
+  if [ ! -f "$SSL_CRATE" ]; then
+    echo "build_phase2: ssl-gated build produced no '$SSL_CRATE'" >&2
+    exit 1
+  fi
+fi
+
 echo
 echo "=== [2/4] derive the implemented surface, then generate the shell ==="
 # The order is the point: the scaffold set is computed from what the crate
 # actually defines, so no generator keeps a second opinion about what is done.
 python3 forensics/tools/implemented_surface.py
-python3 forensics/tools/phase2_shell.py
+# The split link puts the ssl-gated crate archive in libssl, so its scaffold is
+# std-mode and carries no `#[panic_handler]`; the monolithic link keeps the
+# standalone no_std scaffold and its `-C panic=abort`.
+if [ "$ARTIFACT_CONFIG" = split ]; then
+  python3 forensics/tools/phase2_shell.py --libssl-std
+else
+  python3 forensics/tools/phase2_shell.py
+fi
 
 echo
 echo "=== [3/4] build the distribution artifacts ==="
@@ -74,24 +117,37 @@ for lib in libcrypto libssl; do
 
   # Compile the scaffold set to a single relocatable object.
   #
-  # Both libraries now link the crate archive. `libssl` gained a second reason in
-  # Phase 14.1: the object model's `#[no_mangle]` entry points live in the same
-  # archive as `libcrypto`'s, so the archive is the only source for them. Its
-  # scaffolds stay `no_std` (they reference only `write(2)`/`abort(3)`), so their
-  # `#[panic_handler]` collides with the `std` copy the archive carries; that one
-  # collision is resolved by `--allow-multiple-definition`, and the scaffold's
-  # panic path is never taken (it calls `abort` directly). The version script's
-  # `local: *;` keeps the crate's `libcrypto` definitions from being exported by
-  # `libssl.so.3`, though they are still linked into it -- a divergence recorded
-  # in `docs/PHASE-14-SUBPHASES.md` rather than hidden.
+  # libcrypto links the full crate archive. libssl's source depends on the
+  # artifact configuration:
+  #
+  #   * split (default) -- the ssl-gated archive, which compiles the SSL
+  #     implementation but no crypto bodies, so libssl imports them from
+  #     libcrypto. Its scaffold is std-mode, so there is no duplicate
+  #     `#[panic_handler]` and the link needs no `--allow-multiple-definition`.
+  #   * monolithic -- the same full archive as libcrypto, its no_std scaffold
+  #     built with `-C panic=abort`; the scaffold's `#[panic_handler]` collides
+  #     with the archive's `std` copy, and that one collision is resolved by
+  #     `--allow-multiple-definition` (the recorded divergence in
+  #     `docs/PHASE-14-SUBPHASES.md`).
+  #
+  # The version script's `local: *;` keeps the crate's non-ABI definitions from
+  # being exported by either DSO.
   if [ "$lib" = "libssl" ]; then
-    rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
-      --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
-    inputs="-Wl,--whole-archive $CRATE -Wl,--no-whole-archive $OBJ/$lib.shell.o"
-    ldflags="-Wl,--allow-multiple-definition"
-    # --no-as-needed is what actually creates DT_NEEDED libcrypto.so.3: a
-    # scaffold *references* libcrypto only when it aborts, so without this the
-    # linker drops the dependency -- and the authority declares it
+    if [ "$ARTIFACT_CONFIG" = split ]; then
+      rustc --edition 2021 --emit=obj --crate-type lib -O \
+        --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
+      inputs="-Wl,--whole-archive $SSL_CRATE -Wl,--no-whole-archive $OBJ/$lib.shell.o"
+      ldflags=""
+    else
+      rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+        --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
+      inputs="-Wl,--whole-archive $CRATE -Wl,--no-whole-archive $OBJ/$lib.shell.o"
+      ldflags="-Wl,--allow-multiple-definition"
+    fi
+    # --no-as-needed is what actually creates DT_NEEDED libcrypto.so.3: in the
+    # split the ssl archive references libcrypto's variadic ABI, and a scaffold
+    # *references* libcrypto only when it aborts, so without this the linker
+    # drops the dependency -- and the authority declares it
     # (docs/CUSTODIAN_CONTRACT.md §2).
     depflags="-Wl,--no-as-needed -L$PWD -lcrypto -Wl,--as-needed"
   else
@@ -115,30 +171,34 @@ for lib in libcrypto libssl; do
   echo "  built $(stat -c %s "$lib.so.3") bytes, NEEDED: $(readelf -d "$lib.so.3" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
 done
 
-# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). Both DSOs were
-# just linked from the same whole archive, so libssl legitimately defines every
-# libcrypto body it carries; the flag would hide any *additional* collision. The
-# helper reports the monolithic count and fails only if it grows beyond the
-# recorded baseline; inability to run prints NOT_RUN and aborts (fail-closed)
-# under `set -e`.
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). In the split
+# configuration libssl must define none of libcrypto's bodies, so a duplicate is
+# a failure (`split`, no baseline). In the monolithic configuration libssl was
+# linked from the same whole archive and legitimately defines every body it
+# carries, so the helper reports the count and fails only if it grows beyond the
+# recorded baseline (`monolithic`). Inability to run prints NOT_RUN and aborts
+# (fail-closed) under `set -e`.
 . /work/forensics/tools/post_link_duplicate_check.sh
-post_link_duplicate_check "$PWD/libssl.so.3" "$PWD/libcrypto.so.3" monolithic \
+post_link_duplicate_check "$PWD/libssl.so.3" "$PWD/libcrypto.so.3" "$ARTIFACT_CONFIG" \
   /work/forensics/tools/split_artifact_check.py
 
 # --- static archives ----------------------------------------------------------
-# The authority ships libcrypto.a / libssl.a. Ours are the same object graph in
-# archive form: the crate archive plus that library's scaffolds. libcrypto.a
-# therefore carries the Rust runtime (as any Rust staticlib does) and libssl.a
-# does not, matching how the shared objects are split.
+# The authority ships libcrypto.a / libssl.a. Each is the crate archive for that
+# artifact configuration plus that library's scaffolds. Both are Rust
+# staticlibs, so each carries the Rust runtime it was built with; in the split
+# configuration they carry different object graphs, as the shared pair does.
 echo "--- static archives ---"
 cp "$CRATE" "$OBJ/libcrypto.a"
 ar_quiet rcs "$OBJ/libcrypto.a" "$OBJ/libcrypto.shell.o"
-# `libssl.a` carries the crate archive too, for the same reason the DSO does: the
-# implementation symbols live in it and a static consumer must find them. The
-# authority splits its archives so `libcrypto.a` has no `libssl` object; this
-# crate is monolithic, so both archives carry the same object graph. That is a
-# recorded divergence, not an oversight.
-cp "$CRATE" "$OBJ/libssl.a"
+# In the split configuration `libssl.a` carries the ssl-gated archive (SSL
+# implementation, no crypto bodies); a static consumer must also link
+# libcrypto.a, exactly as with the shared pair. In the monolithic configuration
+# both archives carry the same object graph -- the recorded divergence.
+if [ "$ARTIFACT_CONFIG" = split ]; then
+  cp "$SSL_CRATE" "$OBJ/libssl.a"
+else
+  cp "$CRATE" "$OBJ/libssl.a"
+fi
 ar_quiet rcs "$OBJ/libssl.a" "$OBJ/libssl.shell.o"
 
 # --- provider module (legacy.so) ---------------------------------------------
@@ -259,4 +319,4 @@ echo "=== [4/4] run the Phase 2 courts ==="
 python3 forensics/tools/phase2_courts.py
 
 echo
-echo "phase 2 shell built."
+echo "phase 2 shell built ($ARTIFACT_CONFIG)."
