@@ -25,6 +25,7 @@ Run inside the court:
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import sys
@@ -410,6 +411,73 @@ class DeterminismControls(unittest.TestCase):
 
     def test_self_test_passes(self) -> None:
         self.assertEqual(cd.self_test(), 0)
+
+
+class MemoryBoundControls(unittest.TestCase):
+    """The closure producer's retained state is bounded by construction.
+
+    The ssh run grew by every call instruction in libcrypto because the
+    resolver kept its per-call log after the final pass.  These controls pin
+    the two mechanisms that bound it: the log is released, and section
+    hashing streams through a cache that stores only compact facts.
+    """
+
+    def test_multi_pass_resolver_releases_the_call_log(self) -> None:
+        import consumer_closure as cc
+
+        class _Graph:
+            functions = []
+            dynamic_defs = {}
+
+        resolver = cc.PrecisionResolver(_Graph())
+        resolver.calls = [(0x10, 0x20, [], 0x11)]
+        resolver.call_stack_args = {(0x10, 0x11): (0x20,)}
+        resolver.run(passes=3)
+        self.assertEqual(resolver.calls, [])
+        self.assertEqual(resolver.call_stack_args, {})
+
+        # ``release_call_log`` bounds the log regardless of how it was filled.
+        resolver.calls = [(0x10, 0x20, [], 0x11)]
+        resolver.call_stack_args = {(0x10, 0x11): (0x20,)}
+        resolver.release_call_log()
+        self.assertEqual(resolver.calls, [])
+        self.assertEqual(resolver.call_stack_args, {})
+
+    def test_section_digest_streams_and_caches_only_compact_facts(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "subject.so"
+            # Larger than one read chunk, so the streaming path is exercised.
+            data = b"asdf" * ((cc.SECTION_READ_CHUNK * 2) // 4 + 3)
+            path.write_bytes(data)
+
+            graph = cc.DsoGraph.__new__(cc.DsoGraph)
+            graph.path = path
+            graph.sections = {".text": (0, 0, len(data))}
+            graph._section_digest_cache = cc._bounded_cache.BoundedCache(
+                max_entries=2, max_value_bytes=4096)
+
+            digest, size = graph._section_digest(".text")
+            self.assertEqual(digest, hashlib.sha256(data).hexdigest())
+            self.assertEqual(size, len(data))
+
+            # A repeated request is served from the compact-fact cache.
+            self.assertEqual(graph._section_digest(".text"), (digest, size))
+            self.assertEqual(graph._section_digest_cache.stats().entries, 1)
+
+            # The cache is bounded: a third distinct key evicts the oldest.
+            graph._section_digest_cache.put("a", ("0", 1))
+            graph._section_digest_cache.put("b", ("1", 1))
+            graph._section_digest_cache.put("c", ("2", 1))
+            self.assertEqual(graph._section_digest_cache.stats().entries, 2)
+            self.assertNotIn(".text", graph._section_digest_cache)
+
+            # Raw content is refused, even nested in a compact-looking value.
+            with self.assertRaises(TypeError):
+                graph._section_digest_cache.put("raw", b"section bytes")
+            with self.assertRaises(TypeError):
+                graph._section_digest_cache.put("nested", {"blob": data})
 
 
 if __name__ == "__main__":
