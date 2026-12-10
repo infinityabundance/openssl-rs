@@ -363,6 +363,17 @@ class Reemit(unittest.TestCase):
                 )
         return code, stdout.getvalue(), stderr.getvalue()
 
+    def _invoke_real(self, *arguments: str) -> tuple[int, str, str]:
+        """Invoke the CLI against the *real* registry (``GENERATORS`` unpatched)."""
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = fa.main(
+                ["--reemit", "--repo", str(self.repo),
+                 "--snapshot-base", str(self.snaps), *arguments]
+            )
+        return code, stdout.getvalue(), stderr.getvalue()
+
     def _assert_no_snapshot(self) -> None:
         if self.snaps.exists():
             self.assertEqual(sorted(self.snaps.iterdir()), [])
@@ -695,6 +706,52 @@ class Reemit(unittest.TestCase):
             self.assertIn(f"{dependent} depends on {dependency}", message)
             self.assertIn(f"Commit the {dependency} re-emission first", message)
             self.assertIn(f"--only {dependent}", message)
+
+    def test_freeze_time_records_are_skipped_without_release_candidate(self) -> None:
+        # The development pass drops the freeze-time records (A16/A11) *before*
+        # the same-pass dependency check, so a mixed request selects the rest.
+        self.assertEqual(fa._reemit_selection("A16", release_candidate=False), [])
+        self.assertEqual(fa._reemit_selection("A16,A11", release_candidate=False), [])
+        self.assertEqual(
+            fa._reemit_selection("B8,A16", release_candidate=False), ["B8"]
+        )
+        # The Python default stays release-candidate, so an existing caller that
+        # asks for A16 still gets it (and "A16,A11" still trips the pair check).
+        self.assertEqual(fa._reemit_selection("A16"), ["A16"])
+        self.assertEqual(fa.freeze_time_generators(), ("A16", "A11"))
+        # Release admission keeps them.  Alone, A16 is selected; paired with
+        # B8 it is no longer filtered, so the same-pass dependency check now
+        # refuses the pair (B8 is one of A16's declared inputs).
+        self.assertEqual(
+            fa._reemit_selection("A16", release_candidate=True), ["A16"]
+        )
+        with self.assertRaises(SystemExit) as raised:
+            fa._reemit_selection("B8,A16", release_candidate=True)
+        self.assertIn("refusing a same-pass re-emission", str(raised.exception))
+        with self.assertRaises(SystemExit) as raised:
+            fa._reemit_selection("A16,A11", release_candidate=True)
+        self.assertIn("refusing a same-pass re-emission", str(raised.exception))
+
+    def test_freeze_time_only_selection_exits_zero_with_a_note(self) -> None:
+        code, stdout, stderr = self._invoke_real(
+            "--identity", self.c2, "--only", "A16"
+        )
+        self.assertEqual(code, 0, stderr + stdout)
+        self.assertIn("freeze-time records skipped", stdout)
+        self.assertIn("--release-candidate", stdout)
+        self.assertIn("A16/A11", stdout)
+        self._assert_no_snapshot()
+
+    def test_release_candidate_does_not_skip_a_freeze_time_record(self) -> None:
+        code, stdout, stderr = self._invoke_real(
+            "--identity", self.c2, "--only", "A16", "--release-candidate"
+        )
+        # The selection is no longer empty, so the driver proceeds to its
+        # preconditions and refuses: the fixture carries no A16 producer.
+        self.assertNotIn("freeze-time records skipped", stdout)
+        self.assertEqual(code, 2, stderr + stdout)
+        self.assertIn("producer absent at the identity", stderr)
+        self._assert_no_snapshot()
 
     def test_real_registry_allows_overlay_dependency_pair(self) -> None:
         # A21 reads the overlaid A20 DECISION and corroborates --source-commit,

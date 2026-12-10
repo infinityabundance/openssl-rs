@@ -118,3 +118,17 @@ Conditions before closure:
 No witness was re-executed (the artifacts are absent); no safety or cryptographic
 property is established; the canonical split build is not validated. It confirms the
 arithmetic and premise and names the conditions that stop INHERENT inflating status.
+
+---
+
+**Superseded 2026-12-10: split is now the default.** One premise of §B is now
+historical: the row "Built pair = candidate?" said **No** because
+`CANONICAL-SPLIT-LINK` was OPEN, so the reviewed pair was described as the
+phase-2 hand-linked pair. `CANONICAL-SPLIT-LINK` is now **DONE**: the canonical
+build (`forensics/tools/build_phase2.sh`, `forensics/tools/frc_canonical_build.sh`)
+emits the split pair by default (split-build push run `48460778102`; dispatch
+`48461605160`). The rest of the row is **not** withdrawn: the specific witness
+artifacts it names (`147b7b72…`, `0b1f22b8…`) are still absent and no witness was
+re-executed, so the behavioural verdicts remain non-re-executable and this review
+still establishes no safety or cryptographic property. See
+`forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md`.

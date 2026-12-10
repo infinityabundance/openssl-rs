@@ -24,8 +24,9 @@
 #   --reproduce-out DIR    where REPRODUCTION-<id>.json is written (default: the
 #                          recorded receipt's directory)
 #
-# One heavy command (the cargo build) per invocation; nothing here runs
-# concurrently.  OOM protection is the court's, not this script's: run it as
+# Heavy commands run one at a time: the split build is two *sequential* cargo
+# invocations (crypto archive, then the ssl-gated archive), never concurrent.
+# OOM protection is the court's, not this script's: run it as
 #
 #     bash docker/openssl-rs-court.sh exec bash forensics/tools/frc_canonical_build.sh ...
 #
@@ -60,6 +61,32 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$RECEIPT_DIR" ] || RECEIPT_DIR=$OUT
 
+# Artifact configuration. The canonical build emits the split pair: libcrypto is
+# linked from the full crate archive, libssl from a second, ssl-gated crate build
+# (separate target directory) that imports the variadic ABI from libcrypto. A
+# single `cargo build` compiles exactly one of `ossl_rs_artifact_{crypto,ssl}`
+# (src/lib.rs), so this is two invocations and two archives.
+#
+# Both configurations use the proven split-build shell/link recipe: the default
+# (`no_std`) libssl scaffold built with `-C panic=abort`, and
+# `--allow-multiple-definition` on the link (the scaffold's `#[panic_handler]`
+# collides with the archive's `std` copy). The duplicate-definition check below
+# proves that this masks no libcrypto duplication in the split artifact.
+#
+# `OPENSSL_RS_MONOLITHIC=1` restores the previous one-archive build exactly: both
+# DSOs from the full archive. It is the comparison/rollback escape hatch.
+MONOLITHIC=${OPENSSL_RS_MONOLITHIC:-0}
+case "$MONOLITHIC" in
+  1) ARTIFACT_CONFIG=monolithic ;;
+  0) ARTIFACT_CONFIG=split ;;
+  *) echo "frc_canonical_build.sh: OPENSSL_RS_MONOLITHIC must be 0 or 1 (got '$MONOLITHIC')" >&2
+     exit 2 ;;
+esac
+# Kept outside `$TARGET` so the crypto target prefix is not a string prefix of
+# the ssl target in the remap (`$OUT/target` vs `$OUT/ssl-target`).
+SSL_TARGET=${OPENSSL_RS_SSL_TARGET:-$OUT/ssl-target}
+SSL_ARCHIVE=$SSL_TARGET/release/libopenssl_rs.a
+
 SHELLDIR=$OUT/shell
 DEST=$OUT/candidate
 LOGS=$OUT/logs
@@ -71,9 +98,13 @@ export PATH
 CARGO_HOME_DIR=${CARGO_HOME:-/usr/local/cargo}
 
 # Refuse to reuse a directory: a receipt from a previous run must never point at
-# bytes that a later run overwrote (the mech01fix-target precedent).
-if [ -e "$OUT/.frc-build-complete" ] || [ -e "$DEST/libcrypto.so.3" ]; then
-  echo "frc_canonical_build.sh: '$OUT' already holds a build; use a fresh OUT_DIR" >&2
+# bytes that a later run overwrote (the mech01fix-target precedent). The split
+# build's second target directory is checked too, so a stale ssl archive (or an
+# explicitly reused OPENSSL_RS_SSL_TARGET) is refused rather than silently
+# feeding the link.
+if [ -e "$OUT/.frc-build-complete" ] || [ -e "$DEST/libcrypto.so.3" ] \
+   || { [ "$ARTIFACT_CONFIG" = split ] && [ -e "$SSL_ARCHIVE" ]; }; then
+  echo "frc_canonical_build.sh: '$OUT' (or its ssl target '$SSL_TARGET') already holds a build; use a fresh OUT_DIR" >&2
   exit 2
 fi
 
@@ -151,6 +182,33 @@ set +e
     cargo build --release --lib --offline
 ) >"$LOGS/$TAG.build.log" 2>&1
 rc=$?
+
+# The second crate configuration (split only), inside the same sampled window so
+# the recorded peak covers both sequential builds. The receipt schema has one
+# "archive" field -- the crypto archive, which is the candidate's identity -- so
+# both archive digests are recorded in the build log rather than by inventing a
+# receipt field.
+rc_ssl=0
+if [ "$rc" -eq 0 ] && [ "$ARTIFACT_CONFIG" = split ]; then
+  echo "== build (crate config 2: ssl-gated archive)"
+  (
+    cd "$ROOT"
+    env -i \
+      PATH="$PATH" \
+      HOME="$OUT/home" \
+      CARGO_HOME="$CARGO_HOME_DIR" \
+      RUSTUP_HOME=/usr/local/rustup \
+      CARGO_TARGET_DIR="$SSL_TARGET" \
+      CARGO_BUILD_JOBS="$JOBS" \
+      CARGO_PROFILE_RELEASE_DEBUG=2 \
+      RUSTFLAGS="--cfg ossl_rs_artifact_ssl --remap-path-prefix=$ROOT=/build/src --remap-path-prefix=$SSL_TARGET=/build/target-ssl" \
+      CC="$OUT/cc.sh" AR="$OUT/ar.sh" \
+      LC_ALL=C.UTF-8 LANG=C.UTF-8 TMPDIR="$OUT/tmp" HOSTNAME="frc4-$TAG" \
+      SOURCE_DATE_EPOCH="$SDE" \
+      cargo build --release --lib --offline
+  ) >"$LOGS/$TAG.build-ssl.log" 2>&1
+  rc_ssl=$?
+fi
 set -e
 kill $sampler 2>/dev/null || true
 trap - EXIT
@@ -176,18 +234,31 @@ fi
   echo "sampled_max=${sampled_max:-none}"
   echo "sampling_interval_s=$SAMPLING_INTERVAL_S"
 } | tee "$LOGS/$TAG.peak"
-echo "build_rc=$rc peak_before=$peak_before peak_reset=$peak_reset peak_after=$peak_after peak_attributable=$peak_attributable peak_bytes=$peak_bytes sampled_max=${sampled_max:-none}"
+echo "build_rc=$rc ssl_build_rc=$rc_ssl peak_before=$peak_before peak_reset=$peak_reset peak_after=$peak_after peak_attributable=$peak_attributable peak_bytes=$peak_bytes sampled_max=${sampled_max:-none}"
 echo "memory.events:"; cat /sys/fs/cgroup/memory.events
 tail -5 "$LOGS/$TAG.build.log"
 if [ "$rc" -ne 0 ]; then
   echo "FRC_BUILD_FAILED rc=$rc"
   exit "$rc"
 fi
+if [ "$rc_ssl" -ne 0 ]; then
+  tail -5 "$LOGS/$TAG.build-ssl.log"
+  echo "FRC_BUILD_FAILED stage=ssl rc=$rc_ssl"
+  exit "$rc_ssl"
+fi
+if [ "$ARTIFACT_CONFIG" = split ]; then
+  tail -5 "$LOGS/$TAG.build-ssl.log"
+fi
 
 ARCHIVE=$TARGET/release/libopenssl_rs.a
+if [ "$ARTIFACT_CONFIG" = split ]; then
+  ARCHIVES=("$ARCHIVE" "$SSL_ARCHIVE")
+else
+  ARCHIVES=("$ARCHIVE")
+fi
 {
-  ls -l "$ARCHIVE" "$TARGET/release/libopenssl_rs.rlib"
-  sha256sum "$ARCHIVE" "$TARGET/release/libopenssl_rs.rlib"
+  ls -l "${ARCHIVES[@]}" "$TARGET/release/libopenssl_rs.rlib"
+  sha256sum "${ARCHIVES[@]}" "$TARGET/release/libopenssl_rs.rlib"
 } | tee "$LOGS/$TAG.archive"
 
 # Capture the three input families now: before the packaging step regenerates the
@@ -201,13 +272,15 @@ echo "== shell (derived from the new archive)"
 python3 "$ROOT/forensics/tools/implemented_surface.py" --archive "$ARCHIVE" \
   >"$LOGS/$TAG.surface.log" 2>&1
 cp "$ROOT/forensics/atlas/implemented-surface.json" "$LOGS/$TAG.implemented-surface.json"
+# Both configurations use the default `no_std` libssl scaffold, exactly as the
+# proven split recipe (forensics/tools/split_build.sh) builds it.
 python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-shell "$SHELLDIR" \
   >"$LOGS/$TAG.shell.log" 2>&1
 python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-version-scripts "$SHELLDIR" \
   >>"$LOGS/$TAG.shell.log" 2>&1
 cp "$ROOT/artifacts/phase2/libcrypto.ld" "$SHELLDIR/"
 
-echo "== shell objects + link (libcrypto and libssl from one archive)"
+echo "== shell objects + link (libcrypto and libssl: $ARTIFACT_CONFIG)"
 cd "$SHELLDIR"
 rustc --edition 2021 --emit=obj --crate-type lib -O \
   --remap-path-prefix="$SHELLDIR"=/build/src \
@@ -220,32 +293,52 @@ cc -shared -o "$DEST/libcrypto.so.3" \
   -Wl,--as-needed \
   -lpthread -ldl -lm -lrt -lutil
 
-# The distribution is a pair. `libssl.so.3` is linked from the same archive and
-# source tree as `libcrypto.so.3`, with the same shell/version-map procedure; its
-# `DT_NEEDED` names `libcrypto.so.3` but the TLS handshake primitives remain in
-# libssl's own whole-archive copy (the recorded divergence). Freezing both makes
-# the copy an identified artefact instead of an anonymous one.
+# The distribution is a pair. In the split configuration `libssl.so.3` is
+# linked from the ssl-gated archive, which compiles the SSL implementation but no
+# crypto bodies, so its `DT_NEEDED` import of `libcrypto.so.3` is the source of
+# every crypto primitive. Both configurations use the proven split-build shell
+# and link flags: the default `no_std` scaffold built with `-C panic=abort`, and
+# `--allow-multiple-definition` to resolve its `#[panic_handler]` against the
+# archive's `std` copy. The post-link duplicate check proves the flag masks no
+# libcrypto duplication in the split artifact.
 ln -sf libcrypto.so.3 "$DEST/libcrypto.so"
-rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
-  --remap-path-prefix="$SHELLDIR"=/build/src \
-  --crate-name libssl_shell -o libssl.shell.o libssl.shell.rs \
-  >>"$LOGS/$TAG.shell-rustc.log" 2>&1
-cc -shared -o "$DEST/libssl.so.3" \
-  -Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive "$SHELLDIR/libssl.shell.o" \
-  -Wl,--version-script="$SHELLDIR/libssl.ld" \
-  -Wl,-soname,libssl.so.3 \
-  -Wl,--allow-multiple-definition \
-  -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
-  -lpthread -ldl -lm -lrt -lutil
+if [ "$ARTIFACT_CONFIG" = split ]; then
+  rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+    --remap-path-prefix="$SHELLDIR"=/build/src \
+    --crate-name libssl_shell -o libssl.shell.o libssl.shell.rs \
+    >>"$LOGS/$TAG.shell-rustc.log" 2>&1
+  cc -shared -o "$DEST/libssl.so.3" \
+    -Wl,--whole-archive "$SSL_ARCHIVE" -Wl,--no-whole-archive "$SHELLDIR/libssl.shell.o" \
+    -Wl,--version-script="$SHELLDIR/libssl.ld" \
+    -Wl,-soname,libssl.so.3 \
+    -Wl,--allow-multiple-definition \
+    -Wl,--enable-new-dtags -Wl,-rpath,'$ORIGIN' \
+    -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
+    -lpthread -ldl -lm -lrt -lutil
+else
+  rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+    --remap-path-prefix="$SHELLDIR"=/build/src \
+    --crate-name libssl_shell -o libssl.shell.o libssl.shell.rs \
+    >>"$LOGS/$TAG.shell-rustc.log" 2>&1
+  cc -shared -o "$DEST/libssl.so.3" \
+    -Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive "$SHELLDIR/libssl.shell.o" \
+    -Wl,--version-script="$SHELLDIR/libssl.ld" \
+    -Wl,-soname,libssl.so.3 \
+    -Wl,--allow-multiple-definition \
+    -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
+    -lpthread -ldl -lm -lrt -lutil
+fi
 
-# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). The link flag
-# still masks a duplicate, so the count is checked on the artifact just linked,
-# before any receipt or downstream measurement binds to it. This is a monolithic
-# build: duplicates are expected, so the helper reports the count and fails only
-# if it grows beyond the recorded baseline. Inability to run prints NOT_RUN and
-# aborts (fail-closed) under `set -e`.
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). Both links
+# carry `--allow-multiple-definition` (the shell/archive panic-handler collision),
+# so the count is checked on the artifact just linked, before any receipt or
+# downstream measurement binds to it. In the split configuration a libcrypto-body
+# duplicate is a failure -- this is what proves the permissive flag masks none;
+# in the monolithic configuration duplicates are expected, so the helper reports
+# the count and fails only if it grows beyond the recorded baseline. Inability to
+# run prints NOT_RUN and aborts (fail-closed) under `set -e`.
 . "$ROOT/forensics/tools/post_link_duplicate_check.sh"
-post_link_duplicate_check "$DEST/libssl.so.3" "$DEST/libcrypto.so.3" monolithic \
+post_link_duplicate_check "$DEST/libssl.so.3" "$DEST/libcrypto.so.3" "$ARTIFACT_CONFIG" \
   "$ROOT/forensics/tools/split_artifact_check.py"
 
 # Restore the tracked seed the packaging step regenerated; it is not a product of
@@ -274,25 +367,31 @@ readelf -n "$OUT/lib/libssl.so.3" | sed -n 's/.*Build ID: //p' | tee -a "$LOGS/$
 echo "== build configuration (recorded from the values this build used)"
 python3 - "$LOGS/$TAG.build-config.json" "$OUT/cc.sh" "$OUT/ar.sh" \
   "$SHELLDIR/libcrypto.ld" "$SHELLDIR/libssl.ld" "$LOGS/$TAG.implemented-surface.json" \
-  "$ROOT" "$TARGET" "$SHELLDIR" "$SDE" "$JOBS" "$OUT/tmp" "frc4-$TAG" <<'PY'
+  "$ROOT" "$TARGET" "$SHELLDIR" "$SDE" "$JOBS" "$OUT/tmp" "frc4-$TAG" \
+  "$ARTIFACT_CONFIG" "$SSL_TARGET" <<'PY'
 import json
 import sys
 
 (out, cc, ar, version_script, libssl_version_script, surface, root, target, shell,
- sde, jobs, tmpdir, hostname) = sys.argv[1:14]
+ sde, jobs, tmpdir, hostname, artifact_config,
+ ssl_target) = sys.argv[1:16]
+remap = [
+    f"{root}=/build/src",
+    f"{target}=/build/target",
+    f"{shell}=/build/src",
+]
+if artifact_config == "split":
+    remap.insert(1, f"{ssl_target}=/build/target-ssl")
 document = {
     "profile": "release",
     "debug": "2",
     "incremental": "false (cargo release default; CARGO_INCREMENTAL unset)",
     "overflow_checks": True,
     "panic": "unwind (crate default)",
+    "artifact_config": artifact_config,
     "features": [],
     "dependencies": [],
-    "remap": [
-        f"{root}=/build/src",
-        f"{target}=/build/target",
-        f"{shell}=/build/src",
-    ],
+    "remap": remap,
     "offline": True,
     "source_date_epoch": sde,
     "cargo_build_jobs": jobs,

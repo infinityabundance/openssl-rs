@@ -9,12 +9,14 @@
 # `artifacts/split/IDENTITY.json` but were never rebuilt by CI. This job is that
 # venue on a hosted 16 GB runner.
 #
-# Two crate configurations plus one link, using the canonical scripts:
-#   * `forensics/tools/build_phase2.sh` — the distribution shell and the
-#     `libcrypto.so.3` it is linked against (and the version scripts / shell
-#     sources `split_build.sh` consumes);
-#   * `forensics/tools/split_build.sh` — the ssl-gated crate build and the split
-#     `libssl.so.3` link.
+# Two crate configurations plus their links, now emitted by one canonical
+# script:
+#   * `forensics/tools/build_phase2.sh` — the distribution shell, the full-crate
+#     `libcrypto.so.3`, the ssl-gated `libssl.so.3` that imports from it, and the
+#     install tree. `OPENSSL_RS_MONOLITHIC=1` restores the old one-archive link.
+# The separate `split_build.sh` recipe is no longer a step here: the canonical
+# output *is* the split pair. It remains in the tree as the independent link
+# transcription used by the release-evidence workflow.
 #
 # Why the court container (and not the runner's toolchain)
 # --------------------------------------------------------
@@ -136,32 +138,24 @@ jobs:
       - name: Build the authority
         run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
 
-      - name: Build the canonical distribution shell + libcrypto (crate config 1)
-        # `GITHUB_ACTIONS=true` satisfies build_phase2.sh's agent interlock;
-        # `docker exec` does not inherit it, so it is set explicitly (as in
-        # qualification.yml). This step also runs the phase-2 ABI courts once.
+      - name: Build the canonical split pair (crate configs 1 and 2)
+        # `build_phase2.sh` is now the canonical split build: the full crate
+        # archive into `libcrypto.so.3`, the ssl-gated archive into a
+        # `libssl.so.3` that imports from it, and the install tree.
+        # `GITHUB_ACTIONS=true` satisfies its agent interlock; `docker exec` does
+        # not inherit it, so it is set explicitly (as in qualification.yml). This
+        # step also runs the phase-2 ABI courts once. `OPENSSL_RS_MONOLITHIC=1`
+        # would restore the old one-archive link for comparison.
         run: >
           bash docker/openssl-rs-court.sh exec
           env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4
           bash forensics/tools/build_phase2.sh
 
-      - name: Build the split libssl (crate config 2) and link the pair
-        # `split_build.sh` requires, and itself fails loudly if absent:
-        #   artifacts/phase2/libcrypto.so.3, artifacts/phase2/libssl.ld,
-        #   artifacts/phase2/shell/libssl.shell.rs  (all from the step above).
-        # It refuses to write into a non-empty directory, so `court/split` must be
-        # fresh; a rebuild intentionally yields a new digest, so no `--identity`
-        # is asserted here (the identity manifest is recorded below).
-        run: >
-          bash docker/openssl-rs-court.sh exec
-          env CARGO_BUILD_JOBS=4
-          sh forensics/tools/split_build.sh court/split
-
       - name: Split artifact check (five link properties, --scope split)
         run: >
           bash docker/openssl-rs-court.sh exec
           python3 forensics/tools/split_artifact_check.py
-          --libssl court/split/libssl.so.3
+          --libssl artifacts/phase2/libssl.so.3
           --libcrypto artifacts/phase2/libcrypto.so.3
           --scope split
 
@@ -169,7 +163,7 @@ jobs:
         run: >
           bash docker/openssl-rs-court.sh exec
           python3 forensics/tools/pair_contract_check.py
-          --libssl court/split/libssl.so.3
+          --libssl artifacts/phase2/libssl.so.3
           --libcrypto artifacts/phase2/libcrypto.so.3
 
       - name: ABI surface fingerprint check
@@ -209,12 +203,9 @@ jobs:
 
       - name: Split-pair runtime witnesses
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false'
-        # `build_phase2.sh` installs the *monolithic* (config-1) `libssl.so.3`; the
-        # witnesses (and the L4/L7 courts below) must observe the split pair this
-        # job just linked, so the split libssl replaces it in the drop-in install
-        # and the unversioned `libssl.so` link name is re-pointed at it. The copy
-        # and symlink run inside the court: `artifacts/phase2/install` is written
-        # by the container as root, so a host-side write into it is denied.
+        # `build_phase2.sh` now installs the split pair itself, so the drop-in
+        # install the witnesses (and the L4/L7 courts below) observe is the pair
+        # this job built; no replacement copy is needed.
         #
         # `run-witnesses.sh` records each case's 0/1/77 status in a TSV and exits
         # 0 whatever the verdicts are (only a failed witness *build* is non-zero),
@@ -225,14 +216,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p court/rt-split-witnesses
-          bash docker/openssl-rs-court.sh exec sh -c '
-            set -e
-            cp court/split/libssl.so.3 artifacts/phase2/install/lib/libssl.so.3
-            ln -sf libssl.so.3 artifacts/phase2/install/lib/libssl.so
-            exec env OPENSSL_MODULES=/work/artifacts/phase2/install/lib/ossl-modules \
-              sh forensics/rt-split/run-witnesses.sh \
-                artifacts/phase2/install/lib split court/rt-split-witnesses
-          ' | tee court/rt-split-witnesses/witnesses.tsv
+          bash docker/openssl-rs-court.sh exec \
+            env OPENSSL_MODULES=/work/artifacts/phase2/install/lib/ossl-modules \
+            sh forensics/rt-split/run-witnesses.sh \
+              artifacts/phase2/install/lib split court/rt-split-witnesses \
+            | tee court/rt-split-witnesses/witnesses.tsv
           python3 - <<'PY'
           import sys
 
@@ -313,7 +301,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p court/artifact
-          cp court/split/libssl.so.3 court/artifact/libssl.so.3
+          cp artifacts/phase2/libssl.so.3 court/artifact/libssl.so.3
           cp artifacts/phase2/libcrypto.so.3 court/artifact/libcrypto.so.3
           python3 - <<'PY'
           import hashlib, json, os, platform, shutil
@@ -362,8 +350,7 @@ jobs:
               toolchain = [line.strip() for line in fh if line.strip()]
 
           checks = [
-              "build_phase2.sh",
-              "split_build.sh",
+              "build_phase2.sh (split pair)",
               "split_artifact_check.py --scope split",
               "pair_contract_check.py",
               "abi_surface_fingerprint.py --check",

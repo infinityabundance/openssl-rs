@@ -37,12 +37,21 @@ findings, and ``--check-baseline`` fails only on a finding absent from it — a
 record of known defects, never a certificate — mirroring the evidence-graph
 baseline.  ``--write-baseline`` regenerates that record from the current tree.
 
+Freeze-time records (the generators flagged ``"freezeTime": true`` in
+``pin_manifest.json``, currently A16/A11) are emitted per release candidate and
+may stay ``FREEZE_TIME`` between releases.  A finding whose consumer/source
+record is one of them is therefore a ``FREEZE_TIME`` note on the development
+chain, not a finding; ``--release-candidate`` restores it as a finding for
+release admission.  The subject side is untouched: an ordinary record asserting
+a stale digest *of* a freeze-time upstream is still a finding.
+
 Usage
 -----
     python3 forensics/tools/instrument_controls.py                      # report all findings
     python3 forensics/tools/instrument_controls.py --write-baseline PATH
     python3 forensics/tools/instrument_controls.py --check-baseline PATH
     python3 forensics/tools/instrument_controls.py --negative-control
+    python3 forensics/tools/instrument_controls.py --release-candidate
 
 Exit codes: 0 no finding (or no new finding under ``--check-baseline``), 1 at
 least one finding, 2 cannot run (no evidence directory, unreadable root, or an
@@ -323,8 +332,79 @@ def _order_findings(root: Path, graph) -> list[dict]:
     return findings
 
 
-def check_consumer_cascade(root: Path, graph=None) -> dict:
-    """Report stale upstream-quote groups and any order violation."""
+# ---------------------------------------------------------------------------
+# Freeze-time classification (development chain)
+# ---------------------------------------------------------------------------
+
+def _freeze_time_prefixes(root: Path) -> tuple[str, ...]:
+    """Record prefixes of the generators declared freeze-time.
+
+    The declaration is ``"freezeTime": true`` in
+    ``forensics/tools/pin_manifest.json``.  ``evidence_currency`` already reads
+    it for its ``FREEZE_TIME`` freshness class, so that reader is reused rather
+    than restating ``evidence/a16``/``evidence/a11`` here.  A throwaway fixture
+    without a manifest declares nothing, which preserves the historical
+    behaviour exactly.
+    """
+    import evidence_currency as ec
+    return ec.freeze_time_record_prefixes(str(root))
+
+
+def _finding_source(key: str) -> str | None:
+    """The consumer/source record a finding key names, or ``None``.
+
+    Cascade and order keys are ``"<consumer> -> <upstream>"``; receipt keys are
+    ``"<source> :: <target>"``.
+    """
+    for separator in (" -> ", " :: "):
+        if separator in key:
+            return key.split(separator, 1)[0]
+    return None
+
+
+def _is_freeze_time_key(key: str, prefixes: tuple[str, ...]) -> bool:
+    """True when a finding key's consumer/source is a freeze-time record."""
+    import evidence_currency as ec
+    source = _finding_source(key)
+    return source is not None and ec.is_freeze_time_path(source, prefixes)
+
+
+def _classify_freeze_time(
+    findings: list[dict], prefixes: tuple[str, ...], field: str
+) -> tuple[list[dict], list[dict]]:
+    """Split findings into ``(kept, freeze-time notes)`` by their source record.
+
+    Only the source side is consulted.  A finding whose consumer/source record
+    belongs to a freeze-time generator is emitted per release candidate and may
+    be non-current between releases, so it is a ``FREEZE_TIME`` note rather than
+    a genuine finding.  An ordinary record asserting a stale digest *of* a
+    freeze-time upstream stays a finding: the assertion is on the subject side.
+    """
+    if not prefixes:
+        return findings, []
+    import evidence_currency as ec
+    kept: list[dict] = []
+    notes: list[dict] = []
+    for finding in findings:
+        source = finding.get(field)
+        if isinstance(source, str) and ec.is_freeze_time_path(source, prefixes):
+            finding["classification"] = "FREEZE_TIME"
+            notes.append(finding)
+        else:
+            kept.append(finding)
+    return kept, notes
+
+
+def check_consumer_cascade(
+    root: Path, graph=None, *, release_candidate: bool = False
+) -> dict:
+    """Report stale upstream-quote groups and any order violation.
+
+    ``release_candidate`` is False on the development chain: a finding whose
+    *consumer* record is a declared freeze-time record is then a ``FREEZE_TIME``
+    note (listed under ``freeze_time``), not a finding.  Release admission passes
+    ``release_candidate=True`` and treats them as findings again.
+    """
     import evidence_graph as eg
 
     root = Path(root)
@@ -373,14 +453,26 @@ def check_consumer_cascade(root: Path, graph=None) -> dict:
             })
 
     findings.extend(_order_findings(root, graph))
+    notes: list[dict] = []
+    if not release_candidate:
+        findings, notes = _classify_freeze_time(
+            findings, _freeze_time_prefixes(root), "consumer"
+        )
     result = _result("consumer-cascade", _dedup(findings))
+    result["freeze_time"] = _dedup(notes)
     # The class's defining symptom is fan-out, so the result carries the
     # per-upstream counts explicitly: one upstream can make many consumers
-    # stale, and that is one cascade, not one defect per consumer.
-    result["groups"] = {
-        upstream: len({consumer for consumer, _declared, _current in consumers})
-        for upstream, consumers in sorted(grouped.items())
-    }
+    # stale, and that is one cascade, not one defect per consumer.  The counts
+    # are over the *kept* findings, so a freeze-time consumer is not counted.
+    per_upstream: dict[str, int] = {}
+    for finding in result["findings"]:
+        if finding.get("kind") == "cascade":
+            upstream = finding["upstream"]
+            per_upstream[upstream] = per_upstream.get(upstream, 0) + 1
+    for finding in result["findings"]:
+        if finding.get("kind") == "cascade":
+            finding["cascade_count"] = per_upstream[finding["upstream"]]
+    result["groups"] = dict(sorted(per_upstream.items()))
     return result
 
 
@@ -425,8 +517,20 @@ def _is_binary_artifact(reference: str) -> bool:
 #: projection and this check cannot drift.  See ``evidence_graph._scan_record``.
 
 
-def check_receipt_overshoot(root: Path, graph=None, *, deep: bool = False) -> dict:
+def check_receipt_overshoot(
+    root: Path,
+    graph=None,
+    *,
+    deep: bool = False,
+    release_candidate: bool = False,
+) -> dict:
     """Byte-compare declared content digests and refuse a claim with no observation.
+
+    ``release_candidate=False`` (the development chain) classifies a finding
+    whose *source record* is a declared freeze-time record as a ``FREEZE_TIME``
+    note, not a finding; release admission passes ``True``.  The subject side is
+    untouched: an ordinary record that asserts a stale digest *of* a freeze-time
+    target is still a finding.
 
     Two scopes, so the gate can stay cheap without deleting detection:
 
@@ -528,9 +632,15 @@ def check_receipt_overshoot(root: Path, graph=None, *, deep: bool = False) -> di
                         continue
                     note_claim(source, claim_key)
 
+    notes: list[dict] = []
+    if not release_candidate:
+        findings, notes = _classify_freeze_time(
+            findings, _freeze_time_prefixes(root), "record"
+        )
     result = _result("receipt-overshoot", _dedup(findings))
     result["deferred_artifacts"] = len(deferred)
     result["deep"] = deep
+    result["freeze_time"] = _dedup(notes)
     return result
 
 
@@ -561,19 +671,25 @@ def _dedup(findings: list[dict]) -> list[dict]:
 
 
 def run_checks(root: Path, *, deep: bool = False, graph_path=None,
-               graph=None) -> list[dict]:
+               graph=None, release_candidate: bool = False) -> list[dict]:
     """Run the three checks, sharing one graph across the two graph checks.
 
     ``graph_path`` reuses a snapshot built elsewhere in the same gate run;
     ``graph`` reuses an already-loaded graph (so a baseline can be written for
     both scopes without a second traversal).  Without either, the graph is
-    built from the tree.
+    built from the tree.  ``release_candidate`` decides whether a freeze-time
+    consumer/source record is a ``FREEZE_TIME`` note (development) or a finding
+    (release admission).
     """
     root = Path(root)
     link = check_link_permissive(root)
     resolved, _error = _ensure_graph(root, graph, graph_path)
-    cascade = check_consumer_cascade(root, resolved)
-    overshoot = check_receipt_overshoot(root, resolved, deep=deep)
+    cascade = check_consumer_cascade(
+        root, resolved, release_candidate=release_candidate
+    )
+    overshoot = check_receipt_overshoot(
+        root, resolved, deep=deep, release_candidate=release_candidate
+    )
     return [link, cascade, overshoot]
 
 
@@ -643,8 +759,9 @@ class BaselineError(Exception):
 
 
 def check_baseline(root: Path, baseline_path: Path, *, deep: bool = False,
-                   graph_path=None) -> int:
-    results = run_checks(root, deep=deep, graph_path=graph_path)
+                   graph_path=None, release_candidate: bool = False) -> int:
+    results = run_checks(root, deep=deep, graph_path=graph_path,
+                         release_candidate=release_candidate)
     for result in results:
         if result["status"] == "NOT_RUN":
             print(f"instrument-controls: cannot run {result['check']}: "
@@ -657,6 +774,10 @@ def check_baseline(root: Path, baseline_path: Path, *, deep: bool = False,
         return 2
 
     current = _check_keys(results)
+    # In development mode a freeze-time record is a FREEZE_TIME note, so its
+    # baseline entry is neither current nor stale: it is set aside entirely and
+    # comes back only when release admission runs with --release-candidate.
+    freeze_prefixes = () if release_candidate else _freeze_time_prefixes(root)
     field_for = {"link-permissive": "link_permissive",
                  "consumer-cascade": "consumer_cascade",
                  "receipt-overshoot": "receipt_overshoot"}
@@ -671,6 +792,11 @@ def check_baseline(root: Path, baseline_path: Path, *, deep: bool = False,
             field = "receipt_overshoot_deep"
         current_keys = current[result["check"]]
         known_keys = known[field] or set()
+        if freeze_prefixes:
+            known_keys = {
+                key for key in known_keys
+                if not _is_freeze_time_key(key, freeze_prefixes)
+            }
         accepted = current_keys & known_keys
         new = current_keys - known_keys
         stale = known_keys - current_keys
@@ -681,6 +807,8 @@ def check_baseline(root: Path, baseline_path: Path, *, deep: bool = False,
             print(f"    STALE-BASELINE (no longer occurs): {key}")
         for key in sorted(new):
             print(f"    NEW: {key}")
+        for finding in result.get("freeze_time", ()):
+            print(f"    FREEZE_TIME (note, not a finding): {finding['key']}")
 
     if new_total:
         print(f"RESULT: FAIL ({new_total} new finding(s) absent from the baseline)")
@@ -787,6 +915,8 @@ def _print_results(results: list[dict]) -> None:
             print(f"  NOT_RUN: {result['not_run']}")
             continue
         cascade_upstreams: dict[str, list[dict]] = {}
+        for finding in result.get("freeze_time", ()):
+            print(f"  FREEZE_TIME (note, not a finding): {finding['message']}")
         for finding in result["findings"]:
             if finding.get("kind") == "cascade":
                 cascade_upstreams.setdefault(finding["upstream"], []).append(finding)
@@ -813,6 +943,15 @@ def main(argv: list[str]) -> int:
                         help="also verify binary-artefact digests (default: "
                              "record/text inputs only, never opening an "
                              "artefact)")
+    parser.add_argument(
+        "--release-candidate",
+        action="store_true",
+        help=(
+            "treat a finding whose consumer/source record is a freeze-time "
+            "generator as a finding, not a FREEZE_TIME note; release admission "
+            "sets this, the development chain leaves it off"
+        ),
+    )
     parser.add_argument("--graph", metavar="PATH", default=None,
                         help="reuse a compact graph snapshot emitted by "
                              "evidence_graph --emit-graph instead of rebuilding "
@@ -825,16 +964,24 @@ def main(argv: list[str]) -> int:
     root = Path(args.root)
     if args.check_baseline:
         return check_baseline(root, Path(args.check_baseline),
-                              deep=args.deep, graph_path=args.graph)
+                              deep=args.deep, graph_path=args.graph,
+                              release_candidate=args.release_candidate)
 
     if args.write_baseline:
         # Record both receipt scopes: the default set is what the gate checks,
         # and the deep set keeps the binary-artefact findings recorded so a
         # deliberate --deep audit does not report known drift as new.  Resolve
-        # the graph once and run both scopes against it.
+        # the graph once and run both scopes against it.  The baseline is a
+        # record of *all* known findings, so it is written in release-candidate
+        # mode: a freeze-time finding stays recorded and, in development mode,
+        # is set aside by ``check_baseline`` rather than reported as stale.
         resolved, _error = _ensure_graph(root, None, args.graph)
-        default_results = run_checks(root, deep=False, graph=resolved)
-        deep_results = run_checks(root, deep=True, graph=resolved)
+        default_results = run_checks(
+            root, deep=False, graph=resolved, release_candidate=True
+        )
+        deep_results = run_checks(
+            root, deep=True, graph=resolved, release_candidate=True
+        )
         baseline = build_baseline(default_results, deep_results)
         try:
             with open(args.write_baseline, "w", encoding="utf-8") as handle:
@@ -847,7 +994,8 @@ def main(argv: list[str]) -> int:
         print(f"baseline: wrote {args.write_baseline}")
         results = default_results
     else:
-        results = run_checks(root, deep=args.deep, graph_path=args.graph)
+        results = run_checks(root, deep=args.deep, graph_path=args.graph,
+                             release_candidate=args.release_candidate)
     _print_results(results)
 
     not_run = [r for r in results if r["status"] == "NOT_RUN"]

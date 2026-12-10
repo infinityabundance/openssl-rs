@@ -145,25 +145,23 @@ jobs:
       - name: Build the authority
         run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
 
-      - name: Build the canonical distribution shell + libcrypto (crate config 1)
+      - name: Build the canonical split pair (crate configs 1 and 2)
+        # `build_phase2.sh` is the canonical split build: the full crate archive
+        # into `libcrypto.so.3`, the ssl-gated archive into a `libssl.so.3` that
+        # imports from it. It is the same build lane `split-build.yml` runs, so
+        # no separate `split_build.sh` step is needed. `OPENSSL_RS_MONOLITHIC=1`
+        # would restore the old one-archive link.
         run: |
           set -euo pipefail
           bash docker/openssl-rs-court.sh exec \
             env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 \
             bash forensics/tools/build_phase2.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
 
-      - name: Build the split libssl (crate config 2) and link the pair
-        run: |
-          set -euo pipefail
-          bash docker/openssl-rs-court.sh exec \
-            env CARGO_BUILD_JOBS=4 \
-            sh forensics/tools/split_build.sh court/split 2>&1 | tee -a "$RUNNER_TEMP/build.log"
-
       - name: Collect the DSOs
         run: |
           set -euo pipefail
           cp artifacts/phase2/libcrypto.so.3 "$RUNNER_TEMP/release/libcrypto.so.3"
-          cp court/split/libssl.so.3 "$RUNNER_TEMP/release/libssl.so.3"
+          cp artifacts/phase2/libssl.so.3 "$RUNNER_TEMP/release/libssl.so.3"
           ( cd "$RUNNER_TEMP/release" && sha256sum libcrypto.so.3 libssl.so.3 ) \
             | tee -a "$RUNNER_TEMP/build.log"
 
@@ -211,7 +209,7 @@ jobs:
             --template-baseline "forensics/memory-safety/campaign/safe-c33/atlas-refresh/test-baseline.json" \
             --release-dir "$RUNNER_TEMP/release" \
             --test-log "$RUNNER_TEMP/test.log" \
-            --build-log "$RUNNER_TEMP/build.log" --libcrypto-path artifacts/phase2/libcrypto.so.3 --libssl-path court/split/libssl.so.3 \
+            --build-log "$RUNNER_TEMP/build.log" --libcrypto-path artifacts/phase2/libcrypto.so.3 --libssl-path artifacts/phase2/libssl.so.3 \
             --out-dir "$RUNNER_TEMP/out" \
             --allow-dirty
 

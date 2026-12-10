@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T20:13:29-05:00",
+  "generated_utc": "2026-12-09T22:24:05-05:00",
   "candidate": {
-    "commit": "2886906fde50a46f0c5154791a22d45174b42885",
+    "commit": "ce904dfa77e1c50c9b4334962fa245f2f19466db",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "049febe297d75c976a2d032963d5487e4d716849",
+    "tree": "90363ad869ef09d10a6b9a970788b9b59590fa74",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29186,
+    "tracked_file_count_at_commit": 29187,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 2886906fde50a46f0c5154791a22d45174b42885 -- <paths> (never a copy of the working tree)",
+    "method": "git archive ce904dfa77e1c50c9b4334962fa245f2f19466db -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2619,8 +2619,8 @@
     {
       "path": "docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md",
       "role": "doc",
-      "bytes": 9086,
-      "sha256": "f557455e45742e14c2e2df2f6bd6b10fb9033a7605e38fb80bd5a1b5f8ddc088"
+      "bytes": 9906,
+      "sha256": "1bb276a0f325bdfa8a2e2fb48614c83d18ff821a001aee13a10241c67aaecdab"
     },
     {
       "path": "docs/OWNERSHIP_MODEL.md",
@@ -3123,8 +3123,8 @@
     {
       "path": "docs/REMAINING-TODOS-2026-12-08.md",
       "role": "doc",
-      "bytes": 27797,
-      "sha256": "52264030fe2c81ad1b20d151e22b74d19c77f60e3c99e4bfbf04ad343bdc6569"
+      "bytes": 28569,
+      "sha256": "3592ac7521bd4c0ef8c25785b43808f49ccd5a8fc9f213ea42cba8233f1830ee"
     },
     {
       "path": "docs/REPRODUCE-0.0.59.md",
@@ -3225,14 +3225,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 257008,
-      "sha256": "57eb7556453bed97a4435b8cabf5419c8f1cd7410960c31c57a1257d1008a8a5"
+      "bytes": 257594,
+      "sha256": "ad583d931088390cd5aaddbada4a1b5b97e66880cd33d7c0ac90576af2103512"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 177794,
-      "sha256": "ffe4f234347f723e26117a806e5976823948b9d539789736633f9ef05b1a3df6"
+      "bytes": 178400,
+      "sha256": "2295509d7f47a303adde330624546788287f0f97a685933506a453fe707d8edf"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -3993,8 +3993,8 @@
     {
       "path": "forensics/tools/build_phase2.sh",
       "role": "tool",
-      "bytes": 13654,
-      "sha256": "f530c28259aeb5684f268828b0321e2a4052c71caeb67ffed956876c66afd6f2"
+      "bytes": 16835,
+      "sha256": "08c987c9eec113f5d55cc12f4fe9fca26f86aa5889d2e48599e7cef496c67559"
     },
     {
       "path": "forensics/tools/build_phase2_asan.sh",
@@ -4443,8 +4443,8 @@
     {
       "path": "forensics/tools/frc_canonical_build.sh",
       "role": "tool",
-      "bytes": 14380,
-      "sha256": "f288120d8b8465740b2108a4a1267c829341c57ecf36f318dddd0ca37fe391cd"
+      "bytes": 19031,
+      "sha256": "0cf0c31fe54c8a140ae8f483db2bfbd14eae586ad881032976d6842dd34f478f"
     },
     {
       "path": "forensics/tools/frc_consumer.py",
@@ -4473,8 +4473,8 @@
     {
       "path": "forensics/tools/freeze_all.py",
       "role": "tool",
-      "bytes": 129536,
-      "sha256": "4da33001d65a82fc9e7bdefc00a18ac538e5be1800c0489af111b0a6884253fd"
+      "bytes": 133625,
+      "sha256": "eb32b294766494ded67981d95fb74f5cfb1d48cd427cb6e61b8b809671144908"
     },
     {
       "path": "forensics/tools/freshness.py",
@@ -4755,8 +4755,8 @@
     {
       "path": "forensics/tools/instrument_controls.py",
       "role": "tool",
-      "bytes": 38064,
-      "sha256": "6f356ffcac7748fc9375d40511cb14efaacf0f34eccce0047ac9858623b599ce"
+      "bytes": 44717,
+      "sha256": "9e842622f4e1dbbf3d5c0c454f3309acc9be3899a719ea705752b41299ac3bc7"
     },
     {
       "path": "forensics/tools/instrument_qualify.py",
@@ -5793,8 +5793,8 @@
     {
       "path": "forensics/tools/phase2_shell.py",
       "role": "tool",
-      "bytes": 27376,
-      "sha256": "bf7d76f9fd9fb1aab4c427f3d3f7608e0b1707cba6e7a717f7c79b6275a3f5fd"
+      "bytes": 28561,
+      "sha256": "e8213a3b3187d5df44c1148f19732e27b9ca28cee869f491fdc44d33b4f6acb2"
     },
     {
       "path": "forensics/tools/phase3_courts.py",
@@ -6591,8 +6591,8 @@
     {
       "path": "forensics/tools/tests/test_freeze_reemit.py",
       "role": "tool",
-      "bytes": 45813,
-      "sha256": "471a17f76ae847574efc749bb0ccc3a29851b7abc4affa1f7b95c43865ae19d2"
+      "bytes": 48901,
+      "sha256": "c10ade8b08d28f47530380415bc6ca0033faff3ff9ce58736af462ec96b02f11"
     },
     {
       "path": "forensics/tools/tests/test_freeze_snapshot.py",
@@ -6657,8 +6657,8 @@
     {
       "path": "forensics/tools/tests/test_instrument_controls.py",
       "role": "tool",
-      "bytes": 24558,
-      "sha256": "0314477bbf0e08d4b1d45ecd2b6ef457a408eea5353b3c8e92e022a02368f87b"
+      "bytes": 30157,
+      "sha256": "3ef3014077d6ee3c297eb1d1a052b317d79d66f2cb793003961af409a0e66210"
     },
     {
       "path": "forensics/tools/tests/test_instrument_qualify.py",
