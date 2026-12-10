@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T11:20:08-05:00",
+  "generated_utc": "2026-12-10T11:37:09-05:00",
   "candidate": {
-    "commit": "6726ac77fe71dc913809b154f7aa4456e9e077b6",
+    "commit": "a919f7e64202158171366f4a2a1ae5197efacff4",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "9660151138531826c9fb1562fa5a12d4537d4dea",
+    "tree": "c4bc7b890cdebd3d1d4ec9403e45c274b4c20624",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29202,
+    "tracked_file_count_at_commit": 29203,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 6726ac77fe71dc913809b154f7aa4456e9e077b6 -- <paths> (never a copy of the working tree)",
+    "method": "git archive a919f7e64202158171366f4a2a1ae5197efacff4 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2165,
+  "input_count": 2166,
   "inputs": [
     {
       "path": ".git",
@@ -2251,6 +2251,12 @@
       "sha256": "e785d394aa0645c22720230bddb7d154e70ad35c8cbd0842cdf53007186c242d"
     },
     {
+      "path": "docs/CENSUS-RECONCILIATION-2026-12-10.md",
+      "role": "doc",
+      "bytes": 5512,
+      "sha256": "860b7f68b5bace727e7203122d62545bb7d5779eb508d39806cbd51492eeb741"
+    },
+    {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
       "bytes": 5509,
@@ -3273,14 +3279,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 274234,
-      "sha256": "0c780a03b89b7bd5f505e823349c95fa9dfdb3489d753406e6a2e7777a83d0d5"
+      "bytes": 274511,
+      "sha256": "b868fe70e119d2659a8273d1d3d5bd80b33fca5744516606e0256089db328aa9"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 191218,
-      "sha256": "851ea78ff502195b5e34b3a77473a810ad7249f5e96dd6a9cc6abc42110f57f7"
+      "bytes": 191497,
+      "sha256": "7cb4ee334dbb14a6ed80162f82297df7b318b81c904fb46af7b1b9b4da90876f"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
