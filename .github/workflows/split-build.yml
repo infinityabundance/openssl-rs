@@ -31,9 +31,16 @@
 # -------------------------------------
 # It runs the split/pair/ABI checks and the phase-2 ABI courts, and fails if any
 # of them fails (the phase-2 court runner exits 0 even when a court fails, so its
-# verdict is gated explicitly below). A green run is an L4-style build/link
-# result at the recorded commit; it is not an L7 functional result and is not a
-# `SAFE_COMPATIBLE` claim. No result is asserted by this file.
+# verdict is gated explicitly below). On `workflow_dispatch` (and the `l4_l7`
+# input, default `true`) it additionally runs the split-pair runtime witnesses
+# and the Phase-24 L4 build/link and L7 functional courts for `curl` and
+# `openssh` against the split pair. Push and pull-request runs stay build-only.
+#
+# A green build-only run is an L4-style build/link result at the recorded commit;
+# a green dispatch run adds two families' L4/L7 rows measured at this run's
+# candidate (the rest of the atlases are the committed rows, carried forward and
+# recorded as such). Neither is a `SAFE_COMPATIBLE` claim. No result is asserted
+# by this file.
 #
 # The canonical scripts regenerate tracked build evidence (`forensics/atlas/
 # implemented-surface.json`, `artifacts/phase2/{COURTS.json,SHELL_MANIFEST.json}`,
@@ -49,6 +56,14 @@ on:
     branches: ["staging", "main"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      l4_l7:
+        description: >-
+          Also run the split-pair runtime witnesses and the L4/L7 downstream
+          courts for curl and OpenSSH (slow; push and pull-request runs never
+          run them).
+        type: boolean
+        default: true
   # Called by `.github/workflows/release-assets.yml` so the assets attached to a
   # release are the bytes this job built and checked in that same run.
   workflow_call:
@@ -69,7 +84,12 @@ jobs:
   split-pair:
     name: "split-build: canonical pair + split/pair/ABI checks"
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # 150 minutes bound the build/checks-only venue; the dispatch-only lane adds
+    # four more upstream builds (curl and OpenSSH, for two subjects each, measured
+    # once for L4 and again for L7), so the bound is raised rather than left to
+    # kill a legitimate dispatch run. Push and pull-request runs still finish well
+    # inside the old bound.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -183,17 +203,120 @@ jobs:
           print(f"phase-2 ABI courts: all_pass ({len(body.get('courts', []))} courts)")
           PY
 
+      # --- dispatch-only downstream lane -------------------------------------
+      # Everything below is gated on a manual dispatch with `l4_l7` left on. Push
+      # and pull-request runs stop here, so the fast venue keeps its cost.
+
+      - name: Split-pair runtime witnesses
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false'
+        # `build_phase2.sh` installs the *monolithic* (config-1) `libssl.so.3`; the
+        # witnesses (and the L4/L7 courts below) must observe the split pair this
+        # job just linked, so the split libssl replaces it in the drop-in install
+        # and the unversioned `libssl.so` link name is re-pointed at it. The copy
+        # and symlink run inside the court: `artifacts/phase2/install` is written
+        # by the container as root, so a host-side write into it is denied.
+        #
+        # `run-witnesses.sh` records each case's 0/1/77 status in a TSV and exits
+        # 0 whatever the verdicts are (only a failed witness *build* is non-zero),
+        # so the verdict is gated here: 0 = passed, 77 = nothing applicable by
+        # construction; anything else (1 = a failed assertion or a dead child)
+        # fails the job, and a run where every case is 77 is refused rather than
+        # reported green, because it observed nothing.
+        run: |
+          set -euo pipefail
+          mkdir -p court/rt-split-witnesses
+          bash docker/openssl-rs-court.sh exec sh -c '
+            set -e
+            cp court/split/libssl.so.3 artifacts/phase2/install/lib/libssl.so.3
+            ln -sf libssl.so.3 artifacts/phase2/install/lib/libssl.so
+            exec env OPENSSL_MODULES=/work/artifacts/phase2/install/lib/ossl-modules \
+              sh forensics/rt-split/run-witnesses.sh \
+                artifacts/phase2/install/lib split court/rt-split-witnesses
+          ' | tee court/rt-split-witnesses/witnesses.tsv
+          python3 - <<'PY'
+          import sys
+
+          expected = {
+              "runtime", "allocator-default", "allocator-install", "obj", "rng",
+              "provider", "init-thread", "interposition-control", "interposition-shim",
+          }
+          verdicts = {}
+          with open("court/rt-split-witnesses/witnesses.tsv", encoding="utf-8") as fh:
+              for line in fh:
+                  if not line.strip() or line.startswith("#"):
+                      continue
+                  label, case, code, n_a = line.rstrip("\n").split("\t")
+                  verdicts[case] = (int(code), int(n_a))
+          missing = sorted(expected - set(verdicts))
+          unexpected = sorted(set(verdicts) - expected)
+          failed = sorted(c for c, v in verdicts.items() if v[0] not in (0, 77))
+          applicable = sorted(c for c, v in verdicts.items() if v[0] == 0)
+          for case in sorted(verdicts):
+              code, n_a = verdicts[case]
+              print(f"  {case}: exit={code} n/a-lines={n_a}")
+          if missing or unexpected:
+              print(f"::error::witness case set differs (missing={missing}, unexpected={unexpected})")
+              sys.exit(1)
+          if failed:
+              print(f"::error::split-pair witnesses failed: {failed}")
+              sys.exit(1)
+          if not applicable:
+              print("::error::every witness reported 'nothing applicable'; this step observed nothing")
+              sys.exit(1)
+          print(f"split-pair witnesses: {len(applicable)} passed, "
+                f"{len(verdicts) - len(applicable)} nothing-applicable, 0 failed")
+          PY
+
+      - name: L4 build/link — curl and OpenSSH against the split pair
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false'
+        # `--only` is *not* a selector on its own: with no committed atlas loaded
+        # (`reuse is None`) `derive_atlas` measures every recipe family, i.e. the
+        # whole P1000, which cannot finish in this venue. `--reuse-committed`
+        # carries the other families' committed rows forward; `--reuse-previous-
+        # candidate` is required because the committed atlas is bound to an earlier
+        # candidate install than the pair this run built, and it *records* that
+        # mismatch (`reused_from_candidate_identity`, `candidate_identity_match`)
+        # instead of relabelling those rows as current-candidate evidence.
+        #
+        # The tool writes `forensics/downstream/build-link-atlas.json` in the
+        # working tree; that file is evidence of this run, never committed here.
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env CARGO_BUILD_JOBS=4 \
+            python3 forensics/tools/downstream_build_link.py \
+              --measure --only curl,openssh \
+              --reuse-committed --reuse-previous-candidate
+
+      - name: L7 functional — curl and OpenSSH against the split pair
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false'
+        # Same reuse contract as the L4 step. Runs after it because the L7 court
+        # reads each family's L4 row from the build/link atlas to decide whether
+        # the family is permitted to be measured for function. Writes
+        # `forensics/downstream/runtime-functional-atlas.json` (not committed).
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env CARGO_BUILD_JOBS=4 \
+            python3 forensics/tools/downstream_runtime.py \
+              --measure --only curl,openssh \
+              --reuse-committed --reuse-previous-candidate
+
       - name: Assemble the artifact directory and record both digests
         # The identity manifest is written here, after every check has passed, so
         # it describes bytes that reached this step in this run. It records the
         # run URL rather than asserting an out-of-band CI result.
+        env:
+          # True only when the dispatch input enabled the lane above, so the
+          # manifest never names a check that did not run.
+          L4_L7_ENABLED: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false' }}
         run: |
           set -euo pipefail
           mkdir -p court/artifact
           cp court/split/libssl.so.3 court/artifact/libssl.so.3
           cp artifacts/phase2/libcrypto.so.3 court/artifact/libcrypto.so.3
           python3 - <<'PY'
-          import hashlib, json, os, platform
+          import hashlib, json, os, platform, shutil
 
           commit = os.popen("git rev-parse HEAD").read().strip()
           run_url = (
@@ -212,8 +335,47 @@ jobs:
           crypto = describe("libcrypto.so.3")
           ssl = describe("libssl.so.3")
 
+          # The L4/L7 lane rewrites the two tracked atlases in the working tree. They
+          # are staged into the uploaded directory *only* when that lane ran, because
+          # a static path entry would upload the committed atlases on a push or
+          # pull-request run and bind those older rows to this run's identity. The
+          # staged copies are read-only evidence: never committed.
+          downstream = []
+          if os.environ.get("L4_L7_ENABLED") == "true":
+              stage = os.path.join("court", "artifact", "downstream")
+              os.makedirs(stage, exist_ok=True)
+              for name in ("build-link-atlas.json", "runtime-functional-atlas.json"):
+                  src = os.path.join("forensics", "downstream", name)
+                  if not os.path.isfile(src):
+                      raise SystemExit(f"{src} was not produced by the L4/L7 lane")
+                  dst = os.path.join(stage, name)
+                  shutil.copyfile(src, dst)
+                  h = hashlib.sha256()
+                  with open(dst, "rb") as fh:
+                      for chunk in iter(lambda: fh.read(1 << 20), b""):
+                          h.update(chunk)
+                  downstream.append({"file": f"downstream/{name}",
+                                     "sha256": h.hexdigest(),
+                                     "bytes": os.path.getsize(dst)})
+
           with open("court/toolchain.txt", encoding="utf-8") as fh:
               toolchain = [line.strip() for line in fh if line.strip()]
+
+          checks = [
+              "build_phase2.sh",
+              "split_build.sh",
+              "split_artifact_check.py --scope split",
+              "pair_contract_check.py",
+              "abi_surface_fingerprint.py --check",
+              "abi_signature_manifest.py --check",
+              "phase2_courts.py",
+          ]
+          if os.environ.get("L4_L7_ENABLED") == "true":
+              checks += [
+                  "rt-split/run-witnesses.sh (split pair)",
+                  "downstream_build_link.py --measure --only curl,openssh",
+                  "downstream_runtime.py --measure --only curl,openssh",
+              ]
 
           doc = {
               "schema": "openssl-rs/split-pair-identity/v1",
@@ -225,21 +387,20 @@ jobs:
               "toolchain": toolchain,
               "libcrypto": crypto,
               "libssl": ssl,
-              "checks_executed": [
-                  "build_phase2.sh",
-                  "split_build.sh",
-                  "split_artifact_check.py --scope split",
-                  "pair_contract_check.py",
-                  "abi_surface_fingerprint.py --check",
-                  "abi_signature_manifest.py --check",
-                  "phase2_courts.py",
-              ],
+              "checks_executed": checks,
               "note": (
                   "This manifest binds the two DSOs to this commit and digest. It "
                   "is not a compatibility, safety or cryptographic result; the "
-                  "workflow run named by run_url is the authority for what passed."
+                  "workflow run named by run_url is the authority for what passed. "
+                  "When `downstream_evidence` is present, those atlases are this "
+                  "run's regenerated L4/L7 rows for curl and OpenSSH (the other "
+                  "families are the committed rows, carried forward and recorded "
+                  "as superseded); they are uploaded evidence and are never "
+                  "committed by this workflow."
               ),
           }
+          if downstream:
+              doc["downstream_evidence"] = downstream
           with open("court/artifact/IDENTITY.json", "w", encoding="utf-8") as fh:
               json.dump(doc, fh, indent=2, sort_keys=True)
               fh.write("\n")
@@ -250,6 +411,9 @@ jobs:
           PY
 
       - name: Upload the split pair and identity manifest
+        # `court/artifact/` also carries `downstream/` (the regenerated L4/L7
+        # atlases) when a dispatch run enabled that lane; the step that assembles
+        # it decides that, so a push or pull-request run uploads the pair only.
         uses: actions/upload-artifact@v4
         with:
           name: split-pair

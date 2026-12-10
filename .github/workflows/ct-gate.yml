@@ -10,10 +10,14 @@
 #
 # WHY IT IS NOT ON EVERY PUSH
 # ---------------------------
-# It needs the timing-tools image (valgrind is absent from the minimal court
-# image), a built distribution pair, a built authority header tree, and a
-# memory-borne canary DSO. That is a genuinely heavy job — the workflow says so
-# rather than presenting it as a cheap check — so it runs only on:
+# It needs valgrind, which is absent from the minimal court image and is
+# installed into the running base court at run time. The pinned timing-tools
+# image is NOT required for the CT matrix: the gate needs only the court
+# (/.dockerenv), valgrind + /usr/include/valgrind headers, cc and ldd — not
+# perf, dudect or BINSEC. It also needs a built distribution pair, a built
+# authority header tree, and a memory-borne canary DSO. That is a genuinely
+# heavy job — the workflow says so rather than presenting it as a cheap check —
+# so it runs only on:
 #   * pushes to `release/**`, and
 #   * manual `workflow_dispatch`.
 #
@@ -46,12 +50,17 @@
 #
 # STATUS
 # ------
-# This workflow is wired but has NOT executed on a runner. Until it does, its
-# status is NOT_RUN: its syntax and path references were checked locally, and
-# nothing else about it is evidence. The dominant execution risk is the
-# timing-tools image build (valgrind/ctgrind/dudect/BINSEC/opam); if it does
-# not fit a hosted runner's disk or time, the job fails in that step and needs
-# a qualified/larger runner rather than a cheaper approximation.
+# This workflow is wired but has NOT executed on a runner in its current form.
+# Until it does, its status is NOT_RUN: its syntax and path references were
+# checked locally, and nothing else about it is evidence. It is not a required
+# check (see above). Valgrind is installed into the running base court at run
+# time rather than baked into the pinned timing-tools image; the dominant
+# execution risk is therefore the container's access to the Debian apt
+# repository during that install step. That path has already broken once: a
+# pinned `linux-perf=<version>` in the timing-tools image went unavailable on
+# hosted runners (apt exit 100), which is why this lane installs an unpinned
+# valgrind into the base court instead. If the install fails, the job fails in
+# that step and names it rather than skipping.
 #
 # See docs/CI.md.
 
@@ -75,9 +84,9 @@ env:
   # MemAvailable (AGENTS.md §6.1 / §24.4). These are only safe defaults for a
   # 16 GiB runner; the step refuses the run if the floor is not met.
   #
-  # OPENSSL_RS_COURT_IMAGE is deliberately NOT set here: `build` and
-  # `build-tools` refuse if it names the tools tag. It is selected after the
-  # tools image exists, for the running container only.
+  # OPENSSL_RS_COURT_IMAGE is deliberately NOT set: the default minimal court
+  # image (openssl-rs-court:1) is used, and valgrind is installed into the
+  # running container after `up` rather than selecting the pinned tools image.
   OPENSSL_RS_COURT_MEM: 6g
   OPENSSL_RS_COURT_MEMRES: 6g
   OPENSSL_RS_COURT_MEMSWAP: 6g
@@ -117,23 +126,26 @@ jobs:
       - name: Build the minimal court image
         # `build` does not pass a build-level memory cap (only `build-tools`
         # does, via OPENSSL_RS_COURT_BUILD_MEM). That is a pre-existing launcher
-        # gap, named here rather than hidden; the court and the tools build are
-        # capped, and the capacity step refuses a runner without headroom.
+        # gap, named here rather than hidden; the running court is capped, and
+        # the capacity step refuses a runner without headroom.
         run: bash docker/openssl-rs-court.sh build
 
-      - name: Build the timing-tools image (valgrind/ctgrind)
-        run: |
-          bash docker/openssl-rs-court.sh build-tools
-          # Only now select the tools tag. `build`/`build-tools` above must run
-          # with the default minimal tag, or they refuse (they reject an IMAGE
-          # that names the tools image).
-          echo "OPENSSL_RS_COURT_IMAGE=openssl-rs-court-tools:1" >> "$GITHUB_ENV"
-
-      - name: Start the timing-tools court with the derived caps
+      - name: Start the base court with the derived caps
         run: bash docker/openssl-rs-court.sh up
 
       - name: Court preconditions
         run: bash docker/openssl-rs-court.sh verify
+
+      - name: Install valgrind into the running base court
+        # The pinned timing-tools image is not needed for the CT matrix, and a
+        # pinned package version there has already gone unavailable on hosted
+        # runners. Install the instrument into the base court instead.
+        run: |
+          bash docker/openssl-rs-court.sh exec sh -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends valgrind'
+
+      - name: Assert the CT instruments are present
+        run: |
+          bash docker/openssl-rs-court.sh exec sh -c 'valgrind --version; cc --version | head -1; ldd --version | head -1; test -f /usr/include/valgrind/valgrind.h; test -f /usr/include/valgrind/memcheck.h'
 
       - name: Acquire the pinned production authority (public headers)
         run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 python3 forensics/tools/authority_acquire.py --authority openssl-3.6.4-production
@@ -158,9 +170,20 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ct-release-gate-${{ github.sha }}
+          # The retained run and report, plus the exact DSOs the CT gate used.
+          # Keeping the subject (libcrypto/libssl) and canary ELF lets
+          # forensics/tools/ct_witness_record.py be re-run against a retained
+          # run offline: it needs those ELF images for section geometry, not
+          # just the JSON record.
           path: |
             court/tmp/ct-release-gate/runs/
             court/tmp/ct-release-gate/report.json
+            artifacts/phase2/libcrypto.so.3
+            court/tmp/pqmlkem/canary-ci/distribution/libcrypto.so.3
+            artifacts/phase2/libssl.so.3
+          # libssl.so.3 is optional identity metadata, so stay lenient: warn
+          # (never error) on a missing optional file and still retain the
+          # report.
           if-no-files-found: warn
           retention-days: 30
 

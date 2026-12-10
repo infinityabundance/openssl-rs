@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T18:10:59-05:00",
+  "generated_utc": "2026-12-09T20:13:29-05:00",
   "candidate": {
-    "commit": "c988f20845c4e439aefc2e03e1609c516fad0f7d",
+    "commit": "2886906fde50a46f0c5154791a22d45174b42885",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "298c6baa4733dcb21155b2f2c71b37a358fe2902",
+    "tree": "049febe297d75c976a2d032963d5487e4d716849",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29184,
+    "tracked_file_count_at_commit": 29186,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive c988f20845c4e439aefc2e03e1609c516fad0f7d -- <paths> (never a copy of the working tree)",
+    "method": "git archive 2886906fde50a46f0c5154791a22d45174b42885 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3225,14 +3225,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 255042,
-      "sha256": "edbf2cbe16a173e180e0387e467ed48850374db71505ec7d521a0c227930c12a"
+      "bytes": 257008,
+      "sha256": "57eb7556453bed97a4435b8cabf5419c8f1cd7410960c31c57a1257d1008a8a5"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 176952,
-      "sha256": "dd9a41b678e65b5b95baf7ad4aa9138ebe1c6bfda30a6b377da9c76ea0893641"
+      "bytes": 177794,
+      "sha256": "ffe4f234347f723e26117a806e5976823948b9d539789736633f9ef05b1a3df6"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4149,8 +4149,8 @@
     {
       "path": "forensics/tools/ct_release_gate.py",
       "role": "tool",
-      "bytes": 567098,
-      "sha256": "b629054bb64e55fc95b17257096893f8dcb57a6148f83f9d7ba769db8050d5d0"
+      "bytes": 568926,
+      "sha256": "b3367275c149beb27f40c57408ab9b3cbb79fd7d2cc06773aee734cf7b8b5828"
     },
     {
       "path": "forensics/tools/ct_witness_record.py",
@@ -13095,7 +13095,7 @@
   ],
   "court_tmp_reference_audit": {
     "tracked_files_referencing_court_tmp": 4604,
-    "tracked_textual_occurrences": 357492,
+    "tracked_textual_occurrences": 357493,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },

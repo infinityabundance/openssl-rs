@@ -228,8 +228,24 @@ jobs:
 
       - name: Fail if the measured run was red
         if: always()
+        env:
+          # The real command outcomes, not the conclusions: `continue-on-error`
+          # makes `conclusion` report success for the steps above, while
+          # `outcome` still records what the command actually did. A green-looking
+          # parsed summary must not mask a nonzero emitter exit or a nonzero test
+          # harness exit.
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+          EMIT_OUTCOME: ${{ steps.emit.outcome }}
         run: |
           set -euo pipefail
+          if [ "$TEST_OUTCOME" != "success" ]; then
+            echo "::error::the full library suite step did not succeed (outcome: $TEST_OUTCOME)"
+            exit 1
+          fi
+          if [ "$EMIT_OUTCOME" != "success" ]; then
+            echo "::error::the evidence emitter step did not succeed (outcome: $EMIT_OUTCOME)"
+            exit 1
+          fi
           baseline="$RUNNER_TEMP/out/test-baseline.json"
           if [ ! -f "$baseline" ]; then
             echo "::error::the emitter produced no test-baseline.json (missing summary, missing DSO, or refused input)"
