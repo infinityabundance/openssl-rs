@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T06:50:52-05:00",
+  "generated_utc": "2026-12-10T07:04:30-05:00",
   "candidate": {
-    "commit": "1f936bee7d6203e0a4597ba6b248db3c7b5669e3",
+    "commit": "d13765bdd74eacd810a86ffc820de0de6848f973",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "9bb947bca3c6feeb913b16f4a1c35f4966e80810",
+    "tree": "2847e71c76feccac7ba63a3c9215fb547e55eb85",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29201,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 1f936bee7d6203e0a4597ba6b248db3c7b5669e3 -- <paths> (never a copy of the working tree)",
+    "method": "git archive d13765bdd74eacd810a86ffc820de0de6848f973 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
