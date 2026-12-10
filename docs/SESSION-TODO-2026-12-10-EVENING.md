@@ -14,10 +14,10 @@ document, **not** a claim document: the authoritative requirement ledger remains
 - [x] Advance `main` (PR #110; `main` = `f44daeba6`), staging fast-forwarded to match.
 - [x] Retire the stale `release/0.0.55` branch, preserving its unique historical
       record (`docs/RELEASE-0.0.55-PUBLISHED.md`) on `staging`/`main`.
-- [ ] Refresh `README.md` against the `0.0.66` recorded identities.
-- [ ] Re-check `README.md` for staleness (pass 1).
+- [x] Refresh `README.md` against the `0.0.66` recorded identities.
+- [x] Re-check `README.md` for staleness (pass 1).
 - [ ] Re-check `README.md` for staleness (pass 2).
-- [ ] Rewrite `docs/RELEASE-0.0.66.md` as the **split-pair milestone** record:
+- [x] Rewrite `docs/RELEASE-0.0.66.md` as the **split-pair milestone** record:
       libssl no longer carries a crypto copy and imports from libcrypto; link the
       ABI-parity, runtime-witness and L4/L7 results.
 - [ ] Audit remaining docs for stale version/identity references.
@@ -30,8 +30,9 @@ document, **not** a claim document: the authoritative requirement ledger remains
 - [x] Split pair is the default build (`OPENSSL_RS_MONOLITHIC=1` rollback).
 - [ ] Give each red promotion gate an explicit exit condition in the ledger:
       evidence-determinism, docs-consistency, regression-guard.
-- [ ] Build a memory-safety **census delta generator** and re-derive the
-      file-class partition (ZERO_UNSAFE / BOUNDARY_COVERED / PARTIAL / TEST_ONLY).
+- [x] Build a memory-safety **census delta generator** and re-derive the
+      file-class partition (ZERO_UNSAFE / BOUNDARY_COVERED / PARTIAL / TEST_ONLY);
+      published 941 (118/15/786/22) at HEAD.
 - [ ] Regenerate the tracked `artifacts/split/libssl.so.3` (still pre-flip
       `3dbc6e45…`).
 - [ ] Retire the `dso_shared` bridges — **deferred** until 1–2 split releases have

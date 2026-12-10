@@ -15,8 +15,8 @@ post-census delta — exactly as it appeared in the former cumulative
 > `INDEPENDENTLY_CHECKED` result. A file graduates only through the AGENTS.md §7
 > dependency-closure and independent-evidence gates.
 
-**Campaign progress: the 761-file PARTIAL audit queue is complete — 761/761
-`PARTIAL` files audited, `REMAINING-AUDIT.txt` empty, 0 remaining.** Nine files
+**Campaign progress: 761/786 `PARTIAL` files audited, 25 remaining — mechanical
+reclassifications from the 2026-12 delta.** Nine files
 have full group records; the mechanism-contract sweeps M1–M89 and the boundary
 sweeps name the rest in their structured `files`/`boundaries` arrays. The nine
 post-census files absent from the pinned 868 census are classified in

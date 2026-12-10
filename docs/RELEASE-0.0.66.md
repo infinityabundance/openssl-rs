@@ -114,12 +114,15 @@ were `0.0.66`'s.
 2. Re-measure the remaining downstream families (nginx, HAProxy, Redis, …) at
    the `0.0.66` pair; only curl and OpenSSH are measured (L4/L7, run
    48481557231).
-3. **Census (not published).** A memory-safety census refresh at `HEAD` counts
-   **941 files** (75,037 operations; 54 closure-zero-production files), but the
-   published README memory-safety block still reports the earlier 868-file
-   census partition (combined with the 9-file delta to 877) because
-   `post-census-delta.json` must be re-derived by an audit batch. The refreshed
-   941-file counts are **not** claimed as published.
+3. **Census (published post-release).** The memory-safety census delta has since
+   been re-derived deterministically, and the published README memory-safety
+   block now renders **941 files** — 118 `ZERO_UNSAFE`, 15 `BOUNDARY_COVERED`,
+   786 `PARTIAL`, 22 `TEST_ONLY`, 0 unaccounted. The partition is recorded in
+   `forensics/memory-safety/campaign/safe-c33/atlas-refresh/post-census-delta.json`
+   (derived mechanically by `unsafe_census.py --write-delta`), which also records
+   three receipt-backed reclassifications in its `reclassified` array
+   (`src/foreign_leaf.rs`, `src/mem_coords.rs` and `src/member_slot.rs`, each
+   `BOUNDARY_COVERED` → `PARTIAL`). The earlier 868/877 figures are superseded.
 
 `atlas-refresh/build-0.0.66.json` (from release-evidence run 48474979752), the
 publish (`atlas-refresh/publish-0.0.66.json`) and the regenerated README block
