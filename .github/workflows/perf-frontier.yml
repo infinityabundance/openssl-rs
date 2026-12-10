@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# perf-frontier — EXPERIMENTAL, dispatch-only, NON-GATING.
+#
+# Measures openssl-rs (the published v0.0.66 release assets) against BoringSSL
+# and AWS-LC built at pinned upstream commits, on one runner class. This lane
+# produces raw measurement files only; it publishes no claim and is not a
+# required check. Comparison is done by reading the uploaded artifact.
+#
+# Pinned upstream commits (recorded here and in docs/PERFORMANCE-FRONTIER-CI.md):
+#   BoringSSL e03ce00244c9e38f60a52245d3c8a4e4669780ea  (2026-12-09)
+#   AWS-LC    0438d589070365794b6e6c70a7f5fbc6c0fc8748  (2026-12-09)
+#
+# The openssl-rs column uses forensics/bench/microbench.c against the release
+# libcrypto; the competitors use their own `bssl speed` tools. The artifact is
+# the authority for what ran; a MISSING line means that implementation did not
+# build or run in this environment.
+
+name: perf-frontier (experimental)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf-frontier-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake perl
+          cc --version | head -1
+          cmake --version | head -1
+          go version || echo "go: not found (BoringSSL/AWS-LC may fail)"
+
+      - name: Download v0.0.66 release assets and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/assets"
+          gh release download v0.0.66 -D "$RUNNER_TEMP/assets" \
+            -p 'SHA256SUMS' -p 'libcrypto-*' -p 'libssl-*'
+          ( cd "$RUNNER_TEMP/assets" && sha256sum -c SHA256SUMS )
+
+      - name: openssl-rs microbench (published libcrypto c98ebb0a…)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rs/lib"
+          cp "$RUNNER_TEMP"/assets/libcrypto-*.so.3 "$RUNNER_TEMP/rs/lib/libcrypto.so.3"
+          cc -O2 -I artifacts/phase2/install/include forensics/bench/microbench.c \
+             -o "$RUNNER_TEMP/rs/bench" \
+             -L"$RUNNER_TEMP/rs/lib" -lcrypto -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
+          "$RUNNER_TEMP/rs/bench" | tee "$RUNNER_TEMP/results-openssl-rs.txt"
+
+      - name: BoringSSL @ e03ce00244c9e38f60a52245d3c8a4e4669780ea
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git clone https://boringssl.googlesource.com/boringssl "$RUNNER_TEMP/boringssl"
+          cd "$RUNNER_TEMP/boringssl"
+          git checkout e03ce00244c9e38f60a52245d3c8a4e4669780ea
+          cmake -GNinja -B build -DCMAKE_BUILD_TYPE=Release
+          ninja -C build bssl
+          ./build/tool/bssl speed -json \
+            -filter 'SHA-256|AES-256-GCM|ECDSA P-256|RSA-2048' \
+            | tee "$RUNNER_TEMP/results-boringssl.json"
+
+      - name: AWS-LC @ 0438d589070365794b6e6c70a7f5fbc6c0fc8748
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git clone https://github.com/aws/aws-lc "$RUNNER_TEMP/aws-lc"
+          cd "$RUNNER_TEMP/aws-lc"
+          git checkout 0438d589070365794b6e6c70a7f5fbc6c0fc8748
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 2
+          ./build/tool/bssl speed -json \
+            -filter 'SHA-256|AES-256-GCM|ECDSA P-256|RSA-2048' \
+            | tee "$RUNNER_TEMP/results-aws-lc.json"
+
+      - name: Summary (which result sets produced output)
+        run: |
+          set -euo pipefail
+          ok=0
+          for f in openssl-rs.txt boringssl.json aws-lc.json; do
+            p="$RUNNER_TEMP/results-$f"
+            if [ -s "$p" ]; then
+              echo "OK   $f ($(wc -c <"$p") bytes)"
+              ok=$((ok + 1))
+            else
+              echo "MISS $f (not produced in this environment)"
+            fi
+          done
+          echo "result sets: $ok/3"
+          # Require at least two independent implementations to have run; a
+          # partial run is reported but does not masquerade as complete.
+          [ "$ok" -ge 2 ] || { echo "::error::fewer than two result sets"; exit 1; }
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-frontier-${{ github.run_id }}
+          path: ${{ runner.temp }}/results-*
+          if-no-files-found: warn
