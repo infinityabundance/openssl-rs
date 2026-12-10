@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T03:03:03-05:00",
+  "generated_utc": "2026-12-10T03:23:57-05:00",
   "candidate": {
-    "commit": "e98691ea76689e7d9341a36da459fe7a0ccad390",
+    "commit": "c5f1e399df1526cf59d57022b6b7b384d882c493",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "83924ed1594dffe9b48089437bdf5bb02d35508b",
+    "tree": "295da6ef675c3bf8c595f9c345233a0f21b0b513",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29193,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive e98691ea76689e7d9341a36da459fe7a0ccad390 -- <paths> (never a copy of the working tree)",
+    "method": "git archive c5f1e399df1526cf59d57022b6b7b384d882c493 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2649,8 +2649,8 @@
     {
       "path": "docs/PERFORMANCE-FRONTIER-TODO.md",
       "role": "doc",
-      "bytes": 228761,
-      "sha256": "73d07c9d0b0fc915ef4279742eb23a35c71e9ea3774afe5d86f25b964b3ff4ab"
+      "bytes": 228912,
+      "sha256": "670fc93f68893a662e610653e8f8b365e6dc8915dedce27d61947eff64b9ddf5"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER.md",
@@ -3123,8 +3123,8 @@
     {
       "path": "docs/RELEASE-0.0.66.md",
       "role": "doc",
-      "bytes": 6832,
-      "sha256": "74f4eb321ab97c51a5fb6231a75d55a9f9bc0e67a4b27339686feb13c7daaa15"
+      "bytes": 7110,
+      "sha256": "f22bfd923c77b35bcbe215a6e5a035de8d531a8a3fef218572529cbd2daae88b"
     },
     {
       "path": "docs/RELEASE_GATES.md",
@@ -3195,8 +3195,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-10-EVENING.md",
       "role": "doc",
-      "bytes": 2849,
-      "sha256": "6eeeebd7fccc452a1a11cf4a54b96f70045155560bc4cc66e8e6048d4e7ca7d2"
+      "bytes": 2894,
+      "sha256": "9f493cdd189a0968f04a610092c97c9ba6b35b779652e55b609f5d47fa927e64"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",

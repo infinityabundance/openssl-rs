@@ -26,7 +26,7 @@
   "schema": "openssl-rs/a13/artefact/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "e98691ea7",
+    "baseCommit": "c5f1e399d",
     "inputs": [
       {
         "bytes": 13645420,
@@ -61,7 +61,7 @@
       {
         "bytes": 50642,
         "path": "evidence/etp-t12/RUN.json",
-        "sha256": "4a1a7f141b906b9711ee6d9311c26608024eafef35635b503dbf5a31ee7f4763"
+        "sha256": "58f50704c2f421461f23d3205617b68db42aabd5a216fec78ae6bbab7080dfe6"
       },
       {
         "bytes": 16198,
@@ -184,7 +184,7 @@
         "record": {
           "bytes": 50642,
           "path": "evidence/etp-t12/RUN.json",
-          "sha256": "4a1a7f141b906b9711ee6d9311c26608024eafef35635b503dbf5a31ee7f4763"
+          "sha256": "58f50704c2f421461f23d3205617b68db42aabd5a216fec78ae6bbab7080dfe6"
         },
         "subjectSha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
       },
