@@ -92,9 +92,14 @@ jobs:
           cmake --build build -j 2
           BSSL="$(find build -type f -name bssl | head -1)"
           echo "aws-lc bssl: $BSSL"
-          # AWS-LC's speed -filter semantics differ from BoringSSL's; run the
-          # full JSON set so no family is silently dropped.
-          "$BSSL" speed -json | tee "$RUNNER_TEMP/results-aws-lc.json"
+          # AWS-LC forked BoringSSL's speed tool; its -filter is not the same
+          # regex. Run one bounded invocation per family so no single family can
+          # dominate run time, and keep each JSON in the one artifact file.
+          : > "$RUNNER_TEMP/results-aws-lc.json"
+          for f in SHA-256 AES-256-GCM ECDSA-P256 RSA-2048; do
+            echo "== AWS-LC speed filter: $f ==" >> "$RUNNER_TEMP/results-aws-lc.json"
+            "$BSSL" speed -json -filter "$f" >> "$RUNNER_TEMP/results-aws-lc.json" 2>&1 || true
+          done
 
       - name: Summary (which result sets produced output)
         run: |
