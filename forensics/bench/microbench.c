@@ -77,6 +77,8 @@ static EVP_PKEY *gen_rsa2048(void)
     return k;
 }
 #define MICROBENCH_VERSION() "boringSSL/aws-lc lineage (no OpenSSL_version)"
+/* BoringSSL/AWS-LC declare EVP_PKEY_size, not the OpenSSL-3 EVP_PKEY_get_size. */
+#define PKEY_SIG_SIZE(pkey) EVP_PKEY_size(pkey)
 #else
 static EVP_PKEY *gen_ec_p256(void)
 {
@@ -87,6 +89,7 @@ static EVP_PKEY *gen_rsa2048(void)
     return EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)2048);
 }
 #define MICROBENCH_VERSION() OpenSSL_version(OPENSSL_VERSION)
+#define PKEY_SIG_SIZE(pkey) EVP_PKEY_get_size(pkey)
 #endif
 
 static double now_ns(void)
@@ -213,7 +216,7 @@ static void bench_ecdsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
     long i, warm;
     double t0, t1;
 
-    sigcap = (size_t)EVP_PKEY_get_size(pkey);
+    sigcap = (size_t)PKEY_SIG_SIZE(pkey);
     if (sigcap == 0)
         sigcap = 512;
     sig = malloc(sigcap);
@@ -257,7 +260,7 @@ static void bench_rsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
     long i, warm;
     double t0, t1;
 
-    sigcap = (size_t)EVP_PKEY_get_size(pkey);
+    sigcap = (size_t)PKEY_SIG_SIZE(pkey);
     if (sigcap == 0)
         sigcap = 512;
     sig = malloc(sigcap);
