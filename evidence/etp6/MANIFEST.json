@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T07:43:17-05:00",
+  "generated_utc": "2026-12-10T07:59:42-05:00",
   "candidate": {
-    "commit": "83f3999341db02bdd82615a53d150f4c2cb8dc3b",
+    "commit": "01a8f413f0d86687914de2978110e09df6e7201a",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "4cca4f5ee5bc69eeb4cdfd7257c6938581d88a28",
+    "tree": "451d4ffcc16d7f812b29351aeab49a66e27e2c38",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29201,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 83f3999341db02bdd82615a53d150f4c2cb8dc3b -- <paths> (never a copy of the working tree)",
+    "method": "git archive 01a8f413f0d86687914de2978110e09df6e7201a -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2253,8 +2253,8 @@
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 5220,
-      "sha256": "3f6ff7b89f4fc66bb9f63d248d79e94c26346b8da19b356df588fb32839491a5"
+      "bytes": 5204,
+      "sha256": "02c3652c4ca4651f265e4e2094c2573d0556e196993c9ff844ae6b788d12cd02"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2661,8 +2661,8 @@
     {
       "path": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md",
       "role": "doc",
-      "bytes": 8792,
-      "sha256": "9267da10b2772676fa7e32c3b384c7eba10fe0f097f6bdbfb06ff18abe1ed0a3"
+      "bytes": 10694,
+      "sha256": "d565b35986282d7405a01991af731b87d4ed7812bf37372accba77dcd71ddd93"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER-TODO.md",
