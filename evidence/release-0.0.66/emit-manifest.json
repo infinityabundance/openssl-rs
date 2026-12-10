@@ -1,0 +1,48 @@
+{
+  "artefacts": {
+    "libcrypto.so.3": {
+      "sha256": "c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b",
+      "size": 17369704
+    },
+    "libssl.so.3": {
+      "sha256": "ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721",
+      "size": 6999752
+    }
+  },
+  "measured_utc": "2026-12-10T05:11:19Z",
+  "outputs": {
+    "build-0.0.66.json": {
+      "sha256": "edac2e99229f8d4522a669acc31946ce7af778f686a46f39b940b2b8708bcb9a"
+    },
+    "emit-manifest.json": {
+      "note": "self-reference; not hashed",
+      "sha256": null
+    },
+    "test-baseline.json": {
+      "sha256": "a48998854cdbd881bc7340f7c9ac23a6a89a32c146d9fefcbb37ff5296cde861"
+    }
+  },
+  "ref": "8433fd45de287485bfcd5967ad6401601e19822b",
+  "schema": "openssl-rs/release-evidence/v1",
+  "source_tree": {
+    "count": 960,
+    "rule": "sha256 over canonical JSON of sorted [relpath, size, sha256] for src/, Cargo.toml, Cargo.lock, build.rs (mirrors forensics/tools/phase7_courts.py::_source_tree_digest)",
+    "sha256": "c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d"
+  },
+  "template_baseline": "forensics/memory-safety/campaign/safe-c33/atlas-refresh/test-baseline.json",
+  "template_build": "forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-0.0.66.json",
+  "tests": {
+    "command": "cargo test --lib -- --test-threads=4",
+    "failed": 0,
+    "ignored": 56,
+    "passed": 2833,
+    "thread_count": 4,
+    "total": 2889
+  },
+  "version": "0.0.66",
+  "working_tree": {
+    "allow_dirty": true,
+    "build_relevant_paths_clean": true,
+    "other_paths_dirty": true
+  }
+}

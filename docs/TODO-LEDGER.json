@@ -12,13 +12,13 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 167,
-    "DONE": 120,
+    "total": 170,
+    "DONE": 121,
     "IN_PROGRESS": 0,
-    "OPEN": 27,
+    "OPEN": 28,
     "PARTIAL": 7,
     "BLOCKED": 5,
-    "NOT_RUN": 3,
+    "NOT_RUN": 4,
     "CLOSED": 5
   },
   "current_test_floor": 2833,
@@ -1383,8 +1383,8 @@
       "area": "CONSOLIDATION",
       "item": "Competitive performance measurement vs OpenSSL, rustls, AWS-LC, BoringSSL",
       "status": "BLOCKED",
-      "evidence": "Blocked by build venue; PERF-WORKLOAD-TIMED-OPS-DECLARATION is a prerequisite. 2026-12-09: still no build venue for a competitive measurement.",
-      "next": "Settle PERF-WORKLOAD-TIMED-OPS-DECLARATION, then run the PFP harness against OpenSSL/rustls/AWS-LC/BoringSSL in a build venue. See CONS-03."
+      "evidence": "Blocked by build venue; PERF-WORKLOAD-TIMED-OPS-DECLARATION is a prerequisite. 2026-12-09: still no build venue for a competitive measurement. 2026-12-10: not measured since the split pair became the default (see PERF-SPLIT); the earlier performance-frontier rows predate the split.",
+      "next": "Settle PERF-WORKLOAD-TIMED-OPS-DECLARATION, then run the PFP harness against OpenSSL/rustls/AWS-LC/BoringSSL in a build venue, including the split pair. See CONS-03."
     },
     {
       "id": "EVMECH-01",
@@ -1441,6 +1441,30 @@
       "status": "PARTIAL",
       "evidence": "Documentation scope: docs/MEMORY-PROTECTION.md now states that forensics/tools/memguard/install.sh must be run in every environment where sessions execute, records that it was absent on the 2026-12-08 host (plain cargo/rustc symlinks to rustup, no rustup.real, no python3 wrapper), and records that fail-closed was verified through the repository wrapper (MEMGUARD_FLOOR=999999 -> exit 97). docs/CI.md repeats the host-session requirement. Installation itself was NOT performed and is not claimed. 2026-12-09 status correction (DONE -> PARTIAL): this row's own evidence states that installation was NOT performed and is not claimed, and its next action is to run install.sh; docs/TASKS-2026-12-08-MEMORY-RELEASE.md section 11 still marks it OPEN, and the host has plain cargo/rustc -> rustup symlinks with rustup.real absent. The requirement is documented, not applied, so DONE exceeded its evidence. See docs/REMAINING-TODOS-2026-12-08.md sections B and F.",
       "next": "Run install.sh in every image/profile and observe the exit-97 refusal there; the requirement is documented, the installation is not. See ENV-01."
+    },
+    {
+      "id": "REL-SPLIT-0.0.66",
+      "area": "RELEASE",
+      "item": "Release 0.0.66 as the first split-pair build; evidence from CI at the published source; notes state libssl imports from libcrypto",
+      "status": "DONE",
+      "evidence": "Published 2026-12-10 to crates.io: openssl-rs 0.0.66, sha256 82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc, 10,369,355 B / 1,391 files (atlas-refresh/publish-0.0.66.json). Release-evidence run 48474979752 at source 8433fd45de287485bfcd5967ad6401601e19822b built the split pair (libcrypto.so.3 c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b, 17,369,704 B; libssl.so.3 ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721, 6,999,752 B) and passed 2,833 / 0 / 56 (atlas-refresh/build-0.0.66.json, atlas-refresh/test-baseline.json). The 0.0.66 CT gate (run 48478126955) failed closed at the witness table because the version bump changed both the subject libcrypto and the canary digest; recording witnesses for the new libcrypto c98ebb0a… / canary d86a70b8… digests is a separate follow-up and is NOT a CT pass.",
+      "next": "none (published). Separate follow-up: record CT witnesses for the new libcrypto c98ebb0a… / canary d86a70b8… digests; the 0.0.66 CT gate currently fails closed and is not a pass."
+    },
+    {
+      "id": "SPLIT-BRIDGE-RETIRE",
+      "area": "RUNTIME",
+      "item": "Retire the dso_shared bridges after 1-2 split releases; keep the monolithic recipe as a control until then",
+      "status": "OPEN",
+      "evidence": "Deferred deliberately. The split libssl already compiles no dso_shared (src/lib.rs gates runtime on cfg(not(ossl_rs_artifact_ssl))) and imports the cross-DSO symbols; deletion waits until at least one split release (0.0.66) is published and OPENSSL_RS_MONOLITHIC=1 has been kept as a byte-identical control. See forensics/rt-split/BRIDGE-INVENTORY.md and RT-BRIDGE-RETIREMENT.",
+      "next": "After 1-2 split releases are published, rebuild both configurations, re-run the runtime witnesses, start with the OBJ bridge structural guard, then delete dso_shared; keep the monolithic recipe as the control until then."
+    },
+    {
+      "id": "PERF-SPLIT",
+      "area": "PERFORMANCE",
+      "item": "Performance not measured since the split default",
+      "status": "NOT_RUN",
+      "evidence": "Not measured since the split pair became the default. No benchmark has run against the split libssl/libcrypto pair; the earlier performance-frontier rows predate the split flip. Competitive performance (CONS-03) remains BLOCKED on a build venue.",
+      "next": "Run the PFP harness against the split pair once CONS-03's build venue exists; record the measured cap and peak. See CONS-03."
     }
   ],
   "memory_release_candidate": {

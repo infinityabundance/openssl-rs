@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-09T22:24:05-05:00",
+  "generated_utc": "2026-12-10T00:26:32-05:00",
   "candidate": {
-    "commit": "ce904dfa77e1c50c9b4334962fa245f2f19466db",
+    "commit": "884a6bea960b4e9af7b3b551aa26a680b47879ed",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "90363ad869ef09d10a6b9a970788b9b59590fa74",
+    "tree": "c84c1b8c4faecf7436287455bb8901a5d416016c",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29187,
+    "tracked_file_count_at_commit": 29191,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive ce904dfa77e1c50c9b4334962fa245f2f19466db -- <paths> (never a copy of the working tree)",
+    "method": "git archive 884a6bea960b4e9af7b3b551aa26a680b47879ed -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2157,
+  "input_count": 2158,
   "inputs": [
     {
       "path": ".git",
@@ -124,19 +124,19 @@
       "path": "Cargo.lock",
       "role": "source",
       "bytes": 6902,
-      "sha256": "728c339621a58eea8049f8219711f8b52db0bb2d9ab3eea4b840202ca8f64f85"
+      "sha256": "b647a02b1b030f2fb156f33f81c16bb04009c3b288f3e9f68a528ef9469d5d59"
     },
     {
       "path": "Cargo.toml",
       "role": "source",
       "bytes": 13624,
-      "sha256": "bfbe6cc57d77aeccc20edc49170b86b42210676f53321210a4944e46fa5bb68b"
+      "sha256": "61ec0d0dd75570dd536152a3dd5162848431b9f2bd7b34923d8dee351f49c488"
     },
     {
       "path": "README.md",
       "role": "doc",
-      "bytes": 58031,
-      "sha256": "5a2e24fafb90adb051d4a13e872fe6fad1d2f26be161998e9f385de93a4633a9"
+      "bytes": 58700,
+      "sha256": "8972bcb8687d63d70d1807b57b0e3fbfb0dcefd84f0cb6f86449097c144cb453"
     },
     {
       "path": "TOOLCHAIN.json",
@@ -3115,6 +3115,12 @@
       "sha256": "925ff1d503a3770674f880bf2493199a6175d788a5e236f65d68b045d34521a2"
     },
     {
+      "path": "docs/RELEASE-0.0.66.md",
+      "role": "doc",
+      "bytes": 5861,
+      "sha256": "a54063c63a8d04e5de50ea63f9ec3b3984b1da30655dd87656f13063de34143c"
+    },
+    {
       "path": "docs/RELEASE_GATES.md",
       "role": "doc",
       "bytes": 45707,
@@ -3225,14 +3231,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 257594,
-      "sha256": "ad583d931088390cd5aaddbada4a1b5b97e66880cd33d7c0ac90576af2103512"
+      "bytes": 260508,
+      "sha256": "cb761b61fcbd892227115e2ecd4dd50918965598d46447c99961815e63a2cfa1"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 178400,
-      "sha256": "2295509d7f47a303adde330624546788287f0f97a685933506a453fe707d8edf"
+      "bytes": 180075,
+      "sha256": "3f99cafbcc2a01e3ebc738f446c4af0c90bf95f62d5aa9a704490e33a9a36a57"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",

@@ -1,0 +1,57 @@
+{
+ "receipt": "publish-0.0.66",
+ "date": "2026-12-10",
+ "crate": "openssl-rs",
+ "version": "0.0.66",
+ "registry": "crates-io",
+ "status": "PUBLISHED",
+ "source_identity": {
+  "commit": "8433fd45de287485bfcd5967ad6401601e19822b",
+  "candidate_commit": "8433fd45de287485bfcd5967ad6401601e19822b",
+  "note": "This 0.0.66 release's build record (atlas-refresh/build-0.0.66.json) and test record (atlas-refresh/test-baseline.json) both name source commit 8433fd45de287485bfcd5967ad6401601e19822b (8433fd45d). Both were produced by the green release-evidence GitHub Actions run 48474979752 at that commit: a split libcrypto/libssl build (libcrypto.so.3 sha256 c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b, 17,369,704 B; libssl.so.3 sha256 ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721, 6,999,752 B) and `cargo test --lib -- --test-threads=4` = 2,833 passed / 0 failed / 56 ignored / 2,889 total. The packaged source is that same commit."
+ },
+ "packaging": {
+  "status": "PUBLISHED",
+  "checksum": "82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc",
+  "crate_sha256": "82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc",
+  "files": 1391,
+  "compressed_bytes": 10369355,
+  "note": "MEASURED from the registry-served payload on 2026-12-10: the published .crate is 10,369,355 B over 1,391 files with sha256 82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc. These are the registry-served values recorded at publication."
+ },
+ "artefacts": {
+  "note": "Install-tree hashes for 0.0.66 are recorded in atlas-refresh/build-0.0.66.json, measured at the published source commit 8433fd45de287485bfcd5967ad6401601e19822b. The crate ships source and documentation only, with no binary, so the published payload carries no install-tree artefact."
+ },
+ "evidence_position": {
+  "closure": "Not re-measured at 0.0.66. Measurements are recorded at their own source commits; this receipt binds packaging identity for the published source commit only.",
+  "safe_compatible": "This receipt claims no SAFE_COMPATIBLE graduation; publishing is not a graduation.",
+  "boundary_seal": "BOUNDARY and SEAL gates are not re-run by this receipt; preparing or publishing a release discharges nothing."
+ },
+ "instruments_not_run_at_this_identity": [
+  "both consumer closures (not re-measured at 0.0.66)",
+  "ASan, TSan, dudect, authority differential, full forensic regeneration",
+  "independent review of the release itself",
+  "the constant-time (CT) gate for 0.0.66 has not concluded at the time of writing (release-evidence run 48478126955); no CT result is claimed"
+ ],
+ "release_process": {
+  "upload": "PERFORMED 2026-12-10: openssl-rs 0.0.66 was published to crates-io; the registry serves the crate (sha256 82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc, 10,369,355 B / 1,391 files).",
+  "disclosure": "Written after the upload from observed registry facts; every field that describes a post-upload event says so."
+ },
+ "non_claims": [
+  "This is not a verification event, a graduation, or a compatibility claim.",
+  "The crate ships source and documentation only; no shared object is distributed.",
+  "Publishing discharges no obligation and does not advance any mechanism to SAFETY_DISCHARGED.",
+  "The checksum and file count describe what the registry served; they are not evidence that the crate contents were audited.",
+  "The constant-time gate for 0.0.66 has not concluded; no constant-time result is claimed."
+ ],
+ "registry_verification": {
+  "checksum": "82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc",
+  "checksum_prefix": "82bffd93",
+  "crate_size": 10369355,
+  "download_sha256_recomputed": "82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc",
+  "download_verification": "RUN 2026-12-10: the published openssl-rs-0.0.66.crate was obtained from static.crates.io and inspected; sha256 82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc over 10,369,355 bytes and 1,391 files matches the registry checksum and size.",
+  "verified_at": "2026-12-10",
+  "verified_by": "registry API read plus downloaded-.crate inspection",
+  "status": "VERIFIED",
+  "note": "The registry-served payload's sha256 and size were recomputed and match; the downloaded .crate reports 1,391 files."
+ }
+}

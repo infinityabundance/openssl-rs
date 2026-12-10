@@ -24,8 +24,13 @@ LibreSSL, or `ring`.
 > neither `PARITY_VERIFIED` nor a compatibility claim.
 
 > **Version and publication status.** `Cargo.toml` on `staging` declares
-> `0.0.65`, and **`0.0.65` is published**: crates.io serves it from
-> 2026-12-09T19:51:05Z with sha256
+> `0.0.66`, the first release built with the split pair as the default. **`0.0.66`
+> is the newest published version**: crates.io serves it from 2026-12-10 with
+> sha256 `82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc`
+> (10,369,355 B / 1,391 files), packaged from source commit `8433fd45d`, and its
+> payload identity is recorded in `atlas-refresh/publish-0.0.66.json`
+> (see [`docs/RELEASE-0.0.66.md`](docs/RELEASE-0.0.66.md)). The previous release,
+> **`0.0.65`**, was published 2026-12-09T19:51:05Z with sha256
 > `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, packaged
 > from source commit `235afc629`. The annotated tag `v0.0.65` dereferences to
 > `235afc629` (it supersedes the development tag at `3ac87e83e`), and the
@@ -36,7 +41,7 @@ LibreSSL, or `ring`.
 > ([`evidence/release-0.0.65/PUBLICATION.md`](evidence/release-0.0.65/PUBLICATION.md)).
 > `PROMO-02` / `PROMO-08` are `DONE` for the publication step. Publication is a
 > packaging fact, **not** a verification, gate-green, CT or `SAFE_COMPATIBLE`
-> claim. The generated achievement block below is now rendered at `0.0.65`; any
+> claim. The generated achievement block below is now rendered at `0.0.66`; any
 > `0.0.54` row it retains is a measurement at that identity, not a publication
 > statement. Candidate identity,
 > scoped measurements and the `NOT_RUN` list:
@@ -73,7 +78,7 @@ them is a claim of completeness.
 > record of what was believed.*
 
 <!-- BEGIN GENERATED: readme-achievements -->
-Source identity: candidate commit `235afc6296203b7508b90e1b49622754dd2abc67`; build source-tree digest `b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d`; crate version `0.0.65` (payload identity recorded in `atlas-refresh/publish-0.0.65.json`); `libcrypto.so.3` sha256 `147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4`; `libssl.so.3` sha256 `3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
+Source identity: candidate commit `8433fd45de287485bfcd5967ad6401601e19822b`; build source-tree digest `c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d`; crate version `0.0.66` (payload identity recorded in `atlas-refresh/publish-0.0.66.json`); `libcrypto.so.3` sha256 `c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b`; `libssl.so.3` sha256 `ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
 
 | Dimension | Result | Evidence |
 |---|---|---|
@@ -87,7 +92,7 @@ Source identity: candidate commit `235afc6296203b7508b90e1b49622754dd2abc67`; bu
 | **BOUNDARY / SEAL gates** | **`NOT_RUN` / `NOT_RUN`** — no independent caller/dependency-closure audit, Miri/ASan/Loom/mutation control, authority differential, full forensic regeneration or held-out compatibility for the S16–S61 cluster | `CAMPAIGN-STATUS.json` (`gates.boundary_gate`, `gates.seal_gate`) |
 | **Allocator / ABI invariants** | **preserved** — recorded invariant planes: `abi_courts`, `allocator_seam`, `exported_symbols`, `repr_c_layouts`, `unsafe_lints` | `CAMPAIGN-STATUS.json` (`structural_invariants`) |
 | **Known gaps** | `CLOSURE-NON-MONOTONE` REPAIRED; `S21-O1` CLOSED; `S22-RETAINED` RETAINED; `DOWNSTREAM-IMPLEMENTATION` 0 OPEN AT THE MEASURED IDENTITY; `DOWNSTREAM-h2o` CLOSED; `DOWNSTREAM-charybdis` CLOSED IN S61 (carried forward); `DOWNSTREAM-fastd` ENVIRONMENT; `DOWNSTREAM-HARNESS-FIXTURE` 76 CARRIED S59-S60 BLOCKERS + 25 NEW VENUE/BUILD BLOCKERS; `DOWNSTREAM-BELOW-L7` 100 FAMILIES; `DOWNSTREAM-S42-SYMMETRIC-LOSSES` CLOSED IN S44; `DOWNSTREAM-partclone` CLOSED; `DOWNSTREAM-perl-net-ssleay` CLOSED; `DOWNSTREAM-NO-RECIPE` 693 UNMEASURED; `DOWNSTREAM-MEDUSA` HARNESS; `DOWNSTREAM-S53-YIELD` 2 NEW L7 / 35 ADMITTED; `DOWNSTREAM-S60-YIELD` 7 NEW L7 / 30 ADMITTED; `S56-RESIDUALS` RETAINED; `S57-RACE` DATA-RACE FREEDOM NOT ESTABLISHED; `S58-SECURITY-CALLBACK` PERMISSIVE ARMS RETAINED; `S61-RESIDUALS` OTHER CALLBACK ARMS REMAIN PERMISSIVE; `ELEMENT-7-PRECISION` OPEN — FAIL; `CONTRACTED-OBLIGATIONS-BLOCKED` 215 BLOCKED at the applied v1u closure (222 at the historical v1r closure); `RELEASE-EVIDENCE-DEBT` OPEN; `SSL-CONF-WITNESS` OPEN — blocks 18 SSL_SESSION sites | `CAMPAIGN-STATUS.json` (`known_gaps`) |
-| **Release** | **Crate version `0.0.65`**; build identity in `atlas-refresh/build-0.0.65.json`, payload identity in `atlas-refresh/publish-0.0.65.json`. Install-tree artefacts `libcrypto.so.3` `147b7b72…` / `libssl.so.3` `3dbc6e45…` from `atlas-refresh/build-0.0.65.json`. The crate payload ships **source and documentation only, with no binaries**; those install-tree hashes describe the repository build recorded in the build receipt, not the crate payload. The previous version receipt is `0.0.54`. | `atlas-refresh/publish-0.0.65.json`; `Cargo.toml` |
+| **Release** | **Crate version `0.0.66`**; build identity in `atlas-refresh/build-0.0.66.json`, payload identity in `atlas-refresh/publish-0.0.66.json`. Install-tree artefacts `libcrypto.so.3` `c98ebb0a…` / `libssl.so.3` `ac675ab3…` from `atlas-refresh/build-0.0.66.json`. The crate payload ships **source and documentation only, with no binaries**; those install-tree hashes describe the repository build recorded in the build receipt, not the crate payload. The previous version receipt is `0.0.65`. | `atlas-refresh/publish-0.0.66.json`; `Cargo.toml` |
 
 Downstream evidence reuse: **283 of 307 recipe-backed families reuse committed rows at the same candidate identity** (`committed-rows`, `candidate_identity_match=true`); 24 families were newly measured in the latest batch. A reused row is still a measurement at the identity above, but it was not re-run in that batch. The Safe-33 cohort has 33/33 of its families in the reused set.
 <!-- END GENERATED: readme-achievements -->
@@ -122,13 +127,13 @@ ledger now record:
   blockers block below is the count at **L5 or above**, not the L7 figure.
 - **Safety and release.** Mechanism/boundary discharges, `SAFE_COMPATIBLE`
   0/33 with one risk-accepted family, and `BOUNDARY`/`SEAL` `NOT_RUN` are
-  unchanged in the ledger. The generated Release row now names `0.0.65`, the
-  newest published version (crates.io, 2026-12-09), bound to the split pair in
-  `atlas-refresh/build-0.0.65.json` and the payload in
-  `atlas-refresh/publish-0.0.65.json`
+  unchanged in the ledger. The generated Release row now names `0.0.66`, the
+  newest published version (crates.io, 2026-12-10), bound to the split pair in
+  `atlas-refresh/build-0.0.66.json` and the payload in
+  `atlas-refresh/publish-0.0.66.json`
   (see [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2).
 
-**Release position.** The newest published version is **`0.0.65`** (crates.io, 2026-12-09T19:51:05Z, sha256 `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, source commit `235afc629`, published `.crate` 10,332,878 B / 1,375 files), with tag `v0.0.65` and the GitHub release linked above. `PROMO-02` / `PROMO-08` are `DONE` for publication. The dry-run publish measured a cgroup peak of 3,354,984,448 B (~3.12 GiB) at an 8 GiB cap on the host because the court container was unavailable; the actual upload's peak was not separately captured. That host run is a recorded deviation from the court-only rule, and publication is not a verification result. The generated Release row above now names `0.0.65`; it is corroborated by `atlas-refresh/publish-0.0.65.json`, which records the published payload, and `atlas-refresh/build-0.0.65.json`, which records the install-tree split pair. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
+**Release position.** The newest published version is **`0.0.66`** (crates.io, 2026-12-10, sha256 `82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc`, source commit `8433fd45d`, published `.crate` 10,369,355 B / 1,391 files), the first split-pair release. The previous release, **`0.0.65`**, was published 2026-12-09T19:51:05Z (sha256 `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, source commit `235afc629`, `.crate` 10,332,878 B / 1,375 files), with tag `v0.0.65` and the GitHub release linked above. `PROMO-02` / `PROMO-08` are `DONE` for publication. The 0.0.65 dry-run publish measured a cgroup peak of 3,354,984,448 B (~3.12 GiB) at an 8 GiB cap on the host because the court container was unavailable; the actual upload's peak was not separately captured. That host run is a recorded deviation from the court-only rule, and publication is not a verification result. The generated Release row above now names `0.0.66`; it is corroborated by `atlas-refresh/publish-0.0.66.json`, which records the published payload, and `atlas-refresh/build-0.0.66.json`, which records the install-tree split pair. *Superseded text (2026-11-28): an earlier version of this paragraph named 0.0.51 and then 0.0.52, and before that said no release commit, tag, push or upload had occurred and that the checksum was `PENDING`. Each statement was true when written and false later; they are retained as a correction record rather than deleted. The generated Release row records the `0.0.54` measurement; [`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2 and `evidence/release-0.0.65/PUBLICATION.md` govern the current publication state.*
 
 ### The families at `L7-functional`
 
