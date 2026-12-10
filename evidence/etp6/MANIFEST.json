@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T04:22:09-05:00",
+  "generated_utc": "2026-12-10T04:37:24-05:00",
   "candidate": {
-    "commit": "da1e498132c9a1be40cba52728bce19edf5248ef",
+    "commit": "8f9299d464bbbe4ecd3e242c883be9426ad7b14b",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "01c4452b423955d3842a141f783cd75ce1c7c20d",
+    "tree": "5c952566a31d0ff22b8b3ce2ea86d27a2eb528b3",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29197,
+    "tracked_file_count_at_commit": 29198,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive da1e498132c9a1be40cba52728bce19edf5248ef -- <paths> (never a copy of the working tree)",
+    "method": "git archive 8f9299d464bbbe4ecd3e242c883be9426ad7b14b -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2162,
+  "input_count": 2163,
   "inputs": [
     {
       "path": ".git",
@@ -2253,8 +2253,8 @@
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 158968,
-      "sha256": "0837dddb946e7dca59e2942bc967e8d633d8b4881d9fa8a817ae77ce03e81fc7"
+      "bytes": 4530,
+      "sha256": "84fbabdba15927f8c59858117e4dd1508e723265c422d16be176025d57822ca5"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2507,6 +2507,12 @@
       "role": "doc",
       "bytes": 17518,
       "sha256": "381e1b4cbbdcfcf08fc0f8ab75067c7def763dcc22db539afba5275635f6fc71"
+    },
+    {
+      "path": "docs/HANDOFF-2026-12-10-EVENING.md",
+      "role": "doc",
+      "bytes": 5375,
+      "sha256": "b89623858ed45b22328f260bc3d2e9c53fe1ef647d3cff2ad21a841e9c9e3e93"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
@@ -13124,8 +13130,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4606,
-    "tracked_textual_occurrences": 357496,
+    "tracked_files_referencing_court_tmp": 4608,
+    "tracked_textual_occurrences": 357498,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
