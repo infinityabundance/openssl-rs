@@ -12,11 +12,11 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 170,
+    "total": 173,
     "DONE": 121,
     "IN_PROGRESS": 0,
-    "OPEN": 28,
-    "PARTIAL": 7,
+    "OPEN": 30,
+    "PARTIAL": 8,
     "BLOCKED": 5,
     "NOT_RUN": 4,
     "CLOSED": 5
@@ -138,6 +138,30 @@
       "status": "OPEN",
       "evidence": "4 GiB RLIMIT_DATA failed; closure needed 8 GiB",
       "next": "unified resource-contained court"
+    },
+    {
+      "id": "GATE-EVIDENCE-DETERMINISM",
+      "area": "CI",
+      "item": "Evidence-determinism promotion gate",
+      "status": "OPEN",
+      "evidence": "The CI check is `python3 forensics/tools/evidence_determinism.py`. It currently fails because `forensics/tools/prerequisite_gate.py` exits 1 on 844 `unwired_function_in_the_current_stratum` findings plus 1 blocking dependency `OSSL_provider_init -> phase 13`. The committed `forensics/atlas/prerequisite-gate.json` is stale at 846; a regeneration yields 844 and is deterministic, so the count is not nondeterminism, the underlying findings are.",
+      "next": "Exit condition: drive the unwired findings to 0 and resolve the phase-13 provider-init blocker (`OSSL_provider_init -> phase 13`) so `prerequisite_gate.py` returns 0 and the determinism comparison is clean (`evidence_determinism.py` exits 0)."
+    },
+    {
+      "id": "GATE-DOCS-CONSISTENCY",
+      "area": "CI",
+      "item": "Docs-consistency release promotion gate (`--require-inputs`)",
+      "status": "PARTIAL",
+      "evidence": "The default CI check `python3 forensics/tools/docs_consistency.py` exits 0 (30 hand-written claims agree with their generated sources; the todo-ledger-consistency check is wired). At release qualification `--require-inputs` is NOT_RUN because four authority inputs are absent: `obj_dat.h`, `progs.c`, `ml_dsa_ntt.c` and `ml_kem.c`. The run reports their generated-source checks as NOT_RUN/UNAVAILABLE, which is not a pass.",
+      "next": "Exit condition: supply the four authority inputs (`forensics/authorities/src/openssl-3.6.4/crypto/objects/obj_dat.h`, `forensics/authorities/build/openssl-3.6.4-production/apps/progs.c`, `forensics/authorities/src/openssl-3.6.4/crypto/ml_dsa/ml_dsa_ntt.c`, `forensics/authorities/src/openssl-3.6.4/crypto/ml_kem/ml_kem.c`) so `docs_consistency.py --require-inputs` runs with no UNAVAILABLE and exits 0."
+    },
+    {
+      "id": "GATE-REGRESSION-GUARD",
+      "area": "CI",
+      "item": "Regression-guard promotion gate",
+      "status": "OPEN",
+      "evidence": "The CI check is `python3 forensics/tools/regression_guard.py --baseline-ref HEAD~1 --require-current --allow-missing-baseline`. It was measured at exit 1 with 27 regressions plus a stale proposed baseline; `--update` is forbidden as a repair.",
+      "next": "Exit condition: clear the 27 regressions at the current candidate (or record approved phase-state corrections through the designated freeze) and refresh `forensics/regression-baseline.json` by that process so `--require-current` exits 0; `--update` is not a repair."
     },
     {
       "id": "SRC-MLDSA-CLEANSE",

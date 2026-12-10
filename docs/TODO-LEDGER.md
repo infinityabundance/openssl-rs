@@ -4,7 +4,7 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-10. Integration head: `staging` @ `819256257`. Summary (counted from the JSON, not by hand): **DONE 121 / OPEN 28 / PARTIAL 7 / CLOSED 5 / NOT_RUN 4 / BLOCKED 5** (170 items)
+Last updated: 2026-12-10. Integration head: `staging` @ `819256257`. Summary (counted from the JSON, not by hand): **DONE 121 / OPEN 30 / PARTIAL 8 / CLOSED 5 / NOT_RUN 4 / BLOCKED 5** (173 items)
 **2833 passed / 0 failed / 56 ignored** is the `current_test_floor` — set by the
 release-evidence run at `235afc629`, the published source (`atlas-refresh/test-baseline.json`).
 The per-item counts below are the gate at each item's own commit.
@@ -121,6 +121,9 @@ edge and is not claimed green.
 | RELEASE-0.0.56 | Publish 0.0.56 to crates.io | DONE | openssl-rs v0.0.56 published 2026-12-04 from `release/0.0.56` at `8db300573`, tag `v0.0.56`; crate 9.77 MiB, zero `evidence/**` entries; packaged source compiles (extracted the `.crate` and ran `cargo test --lib --no-run` in it); `release/0.0.56` fast-forwarded into `staging`; development snapshot, no verified-release or `SAFE_COMPATIBLE` claim | — |
 | CI-PATH | Court PATH (cargo) | OPEN | `cargo: not found` without explicit PATH; workaround now documented in `docs/CI.md` (`PATH=/usr/local/cargo/bin:$PATH`, invoke the court via `sh docker/openssl-rs-court.sh`) | fix in image/profile |
 | CI-GUARD | Profile-aware resource cap | OPEN | 4 GiB RLIMIT_DATA failed; closure needed 8 GiB | unified resource-contained court |
+| GATE-EVIDENCE-DETERMINISM | Evidence-determinism promotion gate | OPEN | CI runs `python3 forensics/tools/evidence_determinism.py`; it fails because `forensics/tools/prerequisite_gate.py` exits 1 on **844** `unwired_function_in_the_current_stratum` findings plus **1** blocking dependency `OSSL_provider_init -> phase 13`. Committed `forensics/atlas/prerequisite-gate.json` is stale at **846**; a regeneration yields **844** and is deterministic, so the count is not nondeterminism. | drive the unwired findings to 0 and resolve the phase-13 provider-init blocker so `prerequisite_gate.py` returns 0 and the determinism comparison is clean (`evidence_determinism.py` exits 0) |
+| GATE-DOCS-CONSISTENCY | Docs-consistency release promotion gate (`--require-inputs`) | PARTIAL | Default `python3 forensics/tools/docs_consistency.py` exits 0 (30 hand-written claims agree; todo-ledger-consistency wired), but release qualification `--require-inputs` is **NOT_RUN** because `obj_dat.h`, `progs.c`, `ml_dsa_ntt.c` and `ml_kem.c` are absent; the run reports UNAVAILABLE, which is not a pass. | supply the four authority inputs (`obj_dat.h`, `progs.c`, `ml_dsa_ntt.c`, `ml_kem.c`) so `docs_consistency.py --require-inputs` runs with no UNAVAILABLE and exits 0 |
+| GATE-REGRESSION-GUARD | Regression-guard promotion gate | OPEN | CI runs `python3 forensics/tools/regression_guard.py --baseline-ref HEAD~1 --require-current --allow-missing-baseline`; measured **exit 1** with **27** regressions plus a stale proposed baseline; `--update` is forbidden as a repair. | clear the 27 regressions at the current candidate (or record approved phase-state corrections through the designated freeze) and refresh `forensics/regression-baseline.json` by that process so `--require-current` exits 0; `--update` is not a repair |
 
 ## B. Source repairs
 
