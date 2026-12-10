@@ -4,9 +4,10 @@ Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Ever
 closed item names its evidence; every open item names its blocker and next action.
 Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-10. Integration head: `staging` @ `819256257`. Summary (counted from the JSON, not by hand): **DONE 122 / OPEN 29 / PARTIAL 10 / CLOSED 5 / NOT_RUN 3 / BLOCKED 4** (173 items)
+Last updated: 2026-12-11. Integration head: `staging` @ `e1791dde2`. Summary (counted from the JSON, not by hand): **DONE 122 / OPEN 29 / PARTIAL 10 / CLOSED 5 / NOT_RUN 3 / BLOCKED 4** (173 items)
 **2833 passed / 0 failed / 56 ignored** is the `current_test_floor` — set by the
-release-evidence run at `235afc629`, the published source (`atlas-refresh/test-baseline.json`).
+release-evidence run at `8433fd45d`, the published 0.0.66 source (`REL-SPLIT-0.0.66`;
+run 48474979752; `atlas-refresh/build-0.0.66.json`, `atlas-refresh/test-baseline.json`).
 The per-item counts below are the gate at each item's own commit.
 
 Remaining-work plan: `docs/REMAINING-TODOS-2026-12-08.md` (2026-12-09; every
