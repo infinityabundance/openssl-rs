@@ -46,8 +46,10 @@ contract, ABI surface/signature and all **11/11 phase-2 ABI courts passed
 does not remove that flag, which remains tracked as
 `SPLIT-LINK-NO-MULTIPLE-DEFINITION`.
 
-ABI parity at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`) is **`NOT_RUN`**:
-no ABI court has been executed against those digests.
+ABI parity, build, link and the phase-2 courts at the `0.0.66` pair
+(`c98ebb0a…` / `ac675ab3…`) are **green** via split-build push run
+**48474973702** at the published source `8433fd45d`, which executed those
+courts against those exact digests.
 
 ## Downstream
 
@@ -93,9 +95,10 @@ were `0.0.66`'s.
 - Not a whole-library constant-time proof.
 - Not `SAFE_COMPATIBLE`; no consumer family has graduated.
 - The CT result is a scoped `libcrypto` result and the L4/L7 result covers curl
-  and OpenSSH only; neither is a whole-library or whole-corpus result. No ABI
-  court has been executed at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`); the
-  cited ABI-court result was measured at the flip commit `fa0e694dd`.
+  and OpenSSH only; neither is a whole-library or whole-corpus result. The ABI,
+  build, link and phase-2 courts are green at the `0.0.66` pair (`c98ebb0a…` /
+  `ac675ab3…`) via split-build push run **48474973702** at `8433fd45d`; that
+  does not establish broader compatibility or `SAFE_COMPATIBLE`.
 - Performance was not measured. `CONS-03` remains blocked on a build venue, and
   `PERF-SPLIT` records that no benchmark has run since the split default.
 - The split bridge machinery (`dso_shared`) is not retired; that is deliberately
@@ -104,12 +107,19 @@ were `0.0.66`'s.
 
 ## Next steps
 
-1. Execute ABI courts at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`); those
-   remain `NOT_RUN` at these digests (the cited ABI-court result was measured at
-   the flip commit `fa0e694dd`).
+1. ABI parity, build, link and the phase-2 courts at the `0.0.66` pair
+   (`c98ebb0a…` / `ac675ab3…`) are green via split-build push run **48474973702**
+   at the published source `8433fd45d`; no further ABI court is required at
+   these digests.
 2. Re-measure the remaining downstream families (nginx, HAProxy, Redis, …) at
    the `0.0.66` pair; only curl and OpenSSH are measured (L4/L7, run
    48481557231).
+3. **Census (not published).** A memory-safety census refresh at `HEAD` counts
+   **941 files** (75,037 operations; 54 closure-zero-production files), but the
+   published README memory-safety block still reports the earlier 868-file
+   census partition (combined with the 9-file delta to 877) because
+   `post-census-delta.json` must be re-derived by an audit batch. The refreshed
+   941-file counts are **not** claimed as published.
 
 `atlas-refresh/build-0.0.66.json` (from release-evidence run 48474979752), the
 publish (`atlas-refresh/publish-0.0.66.json`) and the regenerated README block
