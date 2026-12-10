@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T04:37:24-05:00",
+  "generated_utc": "2026-12-10T04:50:25-05:00",
   "candidate": {
-    "commit": "8f9299d464bbbe4ecd3e242c883be9426ad7b14b",
+    "commit": "1a5a08f7f3017ae79c031a4cc6fe9112725e457e",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "5c952566a31d0ff22b8b3ce2ea86d27a2eb528b3",
+    "tree": "095c43813f03cca10e52a1fbc843d350afebe051",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29198,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 8f9299d464bbbe4ecd3e242c883be9426ad7b14b -- <paths> (never a copy of the working tree)",
+    "method": "git archive 1a5a08f7f3017ae79c031a4cc6fe9112725e457e -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2673,8 +2673,8 @@
     {
       "path": "docs/PERFORMANCE-PROVISIONAL-2026-12-10.md",
       "role": "doc",
-      "bytes": 5631,
-      "sha256": "802572d3d49f38aebd24bd2b70f284de00c0e1613ead54f4a01c190c3cbd2522"
+      "bytes": 7320,
+      "sha256": "0141f5089ffe34603cb56bc8878ecb204f8383f2b7abacbe2392ed2223830212"
     },
     {
       "path": "docs/PHASE-1-ARCHAEOLOGY-SEAL.md",
