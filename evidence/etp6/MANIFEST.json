@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T17:10:57-05:00",
+  "generated_utc": "2026-12-10T17:16:52-05:00",
   "candidate": {
-    "commit": "9b19462c51c0031916a8a8410772d2d344e85fe9",
+    "commit": "62d9098c6100573c97ece3862b1e5d818f314b07",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "cc77bb70f1cdb2384cea1040cf725b57083a2f40",
+    "tree": "170e4d06dd2a35e4a0cf366653f3675db0fcc14f",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29203,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 9b19462c51c0031916a8a8410772d2d344e85fe9 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 62d9098c6100573c97ece3862b1e5d818f314b07 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3327,8 +3327,8 @@
     {
       "path": "docs/UNSAFE.md",
       "role": "doc",
-      "bytes": 11894,
-      "sha256": "c47a238305ca34aa2ada276bb213ba8e132660cec815ce044f081e1f60f9a56d"
+      "bytes": 11642,
+      "sha256": "2522caa8039a6e46c59b6ed25f3e077fc17145c073e88b2979370fda22d1dcaf"
     },
     {
       "path": "docs/VERIFICATION-ECONOMICS.md",

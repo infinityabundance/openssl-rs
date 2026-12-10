@@ -61,7 +61,7 @@
       {
         "bytes": 50642,
         "path": "evidence/etp-t12/RUN.json",
-        "sha256": "de3388c42f8a3923f847c64195d2223f465fc0ddd4bb5e0df2d447bcc9de1613"
+        "sha256": "aaff144f6be5ba01b615db5d4b45d56244538220116d97e38c594db234fd1a1b"
       },
       {
         "bytes": 16198,
@@ -184,7 +184,7 @@
         "record": {
           "bytes": 50642,
           "path": "evidence/etp-t12/RUN.json",
-          "sha256": "de3388c42f8a3923f847c64195d2223f465fc0ddd4bb5e0df2d447bcc9de1613"
+          "sha256": "aaff144f6be5ba01b615db5d4b45d56244538220116d97e38c594db234fd1a1b"
         },
         "subjectSha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
       },
