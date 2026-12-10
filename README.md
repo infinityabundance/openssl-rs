@@ -56,13 +56,13 @@ carried-forward rows keep the older identity their evidence records; none of
 them is a claim of completeness.
 
 > **Measurement identity (2026-12-09).** The generated block below is a rendered
-> measurement set at candidate `235afc629` / crate `0.0.65`: its first line names
+> measurement set at candidate `8433fd45d` / crate `0.0.66`: its first line names
 > that candidate, the test row is the `235afc629` run, and the release and
 > build-artefact rows are bound to the same source. Individual carried-forward
 > rows may still keep an older identity their own evidence records, because a
-> reused row is not re-measured. The block now reflects the current `0.0.65`
+> reused row is not re-measured. The block now reflects the current `0.0.66`
 > tree and is produced by `forensics/tools/render_docs.py`, whose `--check`
-> resolves the crate version `0.0.65`, finds `atlas-refresh/publish-0.0.65.json`,
+> resolves the crate version `0.0.66`, finds `atlas-refresh/publish-0.0.66.json`,
 > and exits 0. **Measurements are identity-scoped; not a release certification.**
 > The `atlas-refresh/…` and `CAMPAIGN-STATUS.json` labels in the block are
 > renderer-relative and resolve under
@@ -71,11 +71,10 @@ them is a claim of completeness.
 > `NOT_RUN` list in §3; this page does not restate them. The recorded ledger and
 > release-candidate figures that corroborate its test and L7 rows are stated
 > immediately after the block.
-> *Superseded 2026-12-09: the block this paragraph previously described named
-> candidate `4d93c937` / crate `0.0.54`, did not describe the `0.0.65` tree, and
-> `render_docs --check` exited 2 because `atlas-refresh/publish-0.0.65.json` was
-> absent; those statements were true when written and are preserved here as the
-> record of what was believed.*
+> *Superseded: the block this paragraph previously described named candidate
+> `235afc629` / crate `0.0.65`; it is now current at the `0.0.66` candidate
+> above, and the prior `0.0.65` measurement is preserved here as the record of
+> what was believed.*
 
 <!-- BEGIN GENERATED: readme-achievements -->
 Source identity: candidate commit `8433fd45de287485bfcd5967ad6401601e19822b`; build source-tree digest `c954130dc85725700e8c1b4cef6a8a722c3fed4aad49e595eb13975faba47d2d`; crate version `0.0.66` (payload identity recorded in `atlas-refresh/publish-0.0.66.json`); `libcrypto.so.3` sha256 `c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b`; `libssl.so.3` sha256 `ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721`. Derived by `forensics/tools/render_docs.py`; `--check` fails if a block and its evidence disagree.
@@ -99,13 +98,13 @@ Downstream evidence reuse: **283 of 307 recipe-backed families reuse committed r
 
 ### Current recorded figures versus the generated block (2026-12-09)
 
-The generated block above is now rendered at candidate `235afc629` / crate
-`0.0.65` and is the current record; the figures below state what it and the
+The generated block above is now rendered at candidate `8433fd45d` / crate
+`0.0.66` and is the current record; the figures below state what it and the
 ledger now record:
 
 - **Library test floor.** The ledger's `current_test_floor` is now **2,833
   passed / 0 failed / 56 ignored** (`docs/TODO-LEDGER.json`), matching the
-  release-evidence GitHub Actions run `48419701472` at `235afc629`
+  release-evidence GitHub Actions run `48474979752` at `8433fd45d`
   (`atlas-refresh/test-baseline.json`), also recorded by the generated block.
   Retrospective runs at earlier identities — **2,831** at the 0.0.65
   release-candidate gate (`d4adaa4e9` / `3ac87e83e`,
@@ -121,7 +120,7 @@ ledger now record:
   The generated block's **142 candidate / 143 authority** is the
   `runtime-functional-atlas.json` measurement at the identity named by its
   `candidate_identity` DSO digests (`6188dbdc…` / `b98a8ef1…`), a different
-  measurement identity than the block's first-line candidate `235afc629`.
+  measurement identity than the block's first-line candidate `8433fd45d`.
   These are different measurement identities, not a regression or an
   improvement claim. The generated `184` in the Phase-24
   blockers block below is the count at **L5 or above**, not the L7 figure.
@@ -430,11 +429,10 @@ claims.
   blockers are the docs-consistency gate (2 new A13 findings), the Phase-24
   downstream seal and Docker access; `main` could not then advance
   ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §7). **Superseded
-  2026-12-09:** PR #104 (`staging` → `main`) was merged at `53a0a81e5`; `main`
-  is at that merge commit, `staging` has since advanced to `ba846746a`, and
-  `release/0.0.55` was retained for unique unmerged evidence
-  ([`docs/STATUS-2026-12-08.md`](docs/STATUS-2026-12-08.md) §2.2). The 0.0.44 and
-  0.0.51 releases were **not** verification events.
+  2026-12-10:** `main` = `staging` = `f44daeba6` (PR #110 merged on 2026-12-10),
+  and `release/0.0.55` was retired with its publication record preserved at
+  [`docs/RELEASE-0.0.55-PUBLISHED.md`](docs/RELEASE-0.0.55-PUBLISHED.md). The
+  0.0.44 and 0.0.51 releases were **not** verification events.
 - The 13 `src/evp/legacy_sha.rs` update/final/ctrl callbacks still dereference
   `md_data` without a check (`atlas-refresh/openssh-v1j-sites.json`; BLOCKED).
 - S56/S57 races are not established; no faithful Loom model exists
@@ -601,7 +599,7 @@ The 0.0.65 release-candidate gate records **2,831 passed / 0 failed / 56
 ignored** at `d4adaa4e9` / `3ac87e83e`
 ([`docs/RELEASE-0.0.65-CANDIDATE.md`](docs/RELEASE-0.0.65-CANDIDATE.md) §Gate).
 The ledger's `current_test_floor` is now **2,833** (`docs/TODO-LEDGER.json`),
-set by the release-evidence run `48419701472` at `235afc629`
+set by the release-evidence run `48474979752` at `8433fd45d`
 (`atlas-refresh/test-baseline.json`); the earlier typed-restoration floor of
 **2,823** at `9f661089d` is superseded. The generated block's test row now shows
 the same 2,833; its former **2,610** row was the older `4d93c937`
