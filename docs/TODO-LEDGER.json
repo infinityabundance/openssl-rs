@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
-  "updated": "2026-12-09",
-  "integration_head": "53a0a81e5",
+  "updated": "2026-12-10",
+  "integration_head": "819256257",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,11 +13,11 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 117,
+    "DONE": 118,
     "IN_PROGRESS": 0,
-    "OPEN": 29,
-    "PARTIAL": 6,
-    "BLOCKED": 7,
+    "OPEN": 27,
+    "PARTIAL": 9,
+    "BLOCKED": 5,
     "NOT_RUN": 3,
     "CLOSED": 5
   },
@@ -897,9 +897,9 @@
       "id": "CANONICAL-SPLIT-LINK",
       "area": "RUNTIME",
       "item": "The canonical build still emits the monolithic pair; the split link is a separate recipe",
-      "status": "OPEN",
-      "evidence": "Found 2026-12-06. forensics/tools/frc_canonical_build.sh is the tracked canonical build entry point and links one monolithic archive into both DSOs; the split is a separate crypto/ssl-gated cargo build plus a hand link (forensics/rt-split/SPLIT-MILESTONE.md lines 77-88). SPLIT-ARTIFACT-LINKED and SPLIT-REPRODUCIBLE-FROM-SOURCE show the split builds and reproduces, not that the canonical build emits it. Plan: forensics/rt-split/CANONICAL-SPLIT-PLAN.md step 2. 2026-12-08: default not flipped; changing it requires two crate builds plus a link plus L4/L7 re-validation, and no build venue was available. See forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (source 3f1fa387c). Still OPEN.",
-      "next": "Teach frc_canonical_build.sh to build the ssl-gated archive for libssl and the full archive for libcrypto, emit both digests in the canonical receipt, and keep the split link in that same invocation. Verification: clean-archive reproduction, DT_NEEDED libcrypto.so.3, 0 unresolved, phase-2 ABI courts, runtime witnesses. NOT_RUN."
+      "status": "PARTIAL",
+      "evidence": "Found 2026-12-06. forensics/tools/frc_canonical_build.sh is the tracked canonical build entry point and links one monolithic archive into both DSOs; the split is a separate crypto/ssl-gated cargo build plus a hand link (forensics/rt-split/SPLIT-MILESTONE.md lines 77-88). SPLIT-ARTIFACT-LINKED and SPLIT-REPRODUCIBLE-FROM-SOURCE show the split builds and reproduces, not that the canonical build emits it. Plan: forensics/rt-split/CANONICAL-SPLIT-PLAN.md step 2. 2026-12-08: default not flipped; changing it requires two crate builds plus a link plus L4/L7 re-validation, and no build venue was available. See forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (source 3f1fa387c). 2026-12-10: PARTIAL. The L4/L7 venue for the split pair is green at 819256257 (split-build run 48443688096; artifact 16354041697; libcrypto 147b7b72..., libssl 3dbc6e45...; curl+OpenSSH L4/L7). Remaining: the tracked canonical scripts still emit the monolithic pair by default. See forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
+      "next": "Teach frc_canonical_build.sh to build the ssl-gated archive for libssl and the full archive for libcrypto, emit both digests in the canonical receipt, and keep the split link in that same invocation. Verification: clean-archive reproduction, DT_NEEDED libcrypto.so.3, 0 unresolved, phase-2 ABI courts, runtime witnesses. Venue now green (run 48443688096); the default flip remains."
     },
     {
       "id": "SPLIT-FUNCTIONAL-CURL",
@@ -969,9 +969,9 @@
       "id": "SPLIT-FUNCTIONAL-COHORT",
       "area": "RUNTIME",
       "item": "One curl configuration is not a downstream cohort; OpenSSH and the rest are not yet run against a split pair",
-      "status": "OPEN",
-      "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. OpenSSH, nginx, HAProxy and Redis have not been run against the split pair, so no cohort-level functional claim exists.",
-      "next": "Run the downstream cohort against the split pair (OpenSSH first, then the remaining families) and record per-family L7 results with the split artifact digests."
+      "status": "PARTIAL",
+      "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. OpenSSH, nginx, HAProxy and Redis had not been run against the split pair, so no cohort-level functional claim existed. 2026-12-10: PARTIAL. curl and OpenSSH were both run at the split pair in split-build run 48443688096 (819256257; artifact 16354041697; libcrypto 147b7b72..., libssl 3dbc6e45...), L4 build/link and L7 functional both green. Other families (nginx, HAProxy, Redis) were not run; their atlas rows are committed rows carried forward (candidate_identity_match=false). Not whole-corpus, not SAFE_COMPATIBLE. See forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
+      "next": "Run the remaining families (nginx, HAProxy, Redis, ...) against the split pair and record per-family L7 at this candidate; only curl+OpenSSH are measured so far."
     },
     {
       "id": "SPLIT-ABI-SURFACE-FINGERPRINT",
@@ -1185,9 +1185,9 @@
       "id": "REL-01",
       "area": "RELEASE",
       "item": "Bring the constant-time gate into the identity model",
-      "status": "BLOCKED",
-      "evidence": "docs/HANDOFF-2026-12-08.md 3: the 0.0.65 CT claim is NOT_RECONSTRUCTIBLE_AT_HEAD; CT-MATRIX.md is prose with no observed_at. The split rebind 147b7b72.../2029c25a... is record-level VERIFIED_AT_DECLARED_IDENTITY, not re-executed. 2026-12-09: BLOCKED on a CT-gate execution venue; no build/court was available.",
-      "next": "Run the CT gate at the candidate in a build/court venue; until then the 0.0.65 claim stays NOT_RECONSTRUCTIBLE_AT_HEAD and the split claim stays record-level only. See REL-01."
+      "status": "DONE",
+      "evidence": "docs/HANDOFF-2026-12-08.md 3: the 0.0.65 CT claim was NOT_RECONSTRUCTIBLE_AT_HEAD; CT-MATRIX.md is prose with no observed_at. The split rebind 147b7b72.../2029c25a... was record-level VERIFIED_AT_DECLARED_IDENTITY, not re-executed. 2026-12-09: BLOCKED on a CT-gate execution venue; no build/court was available. 2026-12-10: DONE. The gate was re-executed in CI at 819256257 (run 48443652472, ct-gate.yml, conclusion success, 'ct release gate: PASS (exit 0)'; retained artifact 16354012014 — subject + canary DSOs + report.json). Subject libcrypto sha256 147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4, built by build_phase2.sh, byte-identical to the v0.0.65 published libcrypto asset. 13/13 required entries PASS; controls cmpcmp PASS, cmpnaive FIRED, length-taint PASS, recomb SILENT, control-canary-B FIRED; canary witness table +3 entries (4314c3ae...); the subject's 39 witnesses reproduced exactly. Scope is the 13-entry libcrypto matrix, not a whole-library proof. See forensics/CT-REEXECUTION-PASS-2026-12-10.md.",
+      "next": "Closed. Scope is the 13-entry libcrypto matrix; a whole-library constant-time claim remains out of scope."
     },
     {
       "id": "REL-02",
@@ -1270,9 +1270,9 @@
       "id": "PROMO-01",
       "area": "PROMOTION",
       "item": "Make the split pair the default build",
-      "status": "BLOCKED",
-      "evidence": "docs/HANDOFF-2026-12-08.md 2: needs two crate builds, a link and L4/L7 re-validation; the exact change set is in forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (source 3f1fa387c). No build venue is available.",
-      "next": "Build both crates, link the split pair, and re-run L4/L7 in a build venue. See PROMO-01."
+      "status": "PARTIAL",
+      "evidence": "docs/HANDOFF-2026-12-08.md 2: needs two crate builds, a link and L4/L7 re-validation; the exact change set is in forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (source 3f1fa387c). No build venue was available. 2026-12-10: PARTIAL. The build venue and the L4/L7 re-validation now pass: split-build run 48443688096 (workflow_dispatch, 819256257, conclusion success) built libcrypto 147b7b72... + libssl 3dbc6e45... and ran L4/L7 for curl and OpenSSH (artifact 16354041697). Remaining: flip the default-build script (frc_canonical_build.sh/build_phase2.sh) to emit the split pair by default. See forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
+      "next": "Flip frc_canonical_build.sh/build_phase2.sh to emit the split pair by default and re-run the canonical receipt; the venue and curl+OpenSSH L4/L7 are green."
     },
     {
       "id": "PROMO-02",
