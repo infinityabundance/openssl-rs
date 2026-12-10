@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T13:23:31-05:00",
+  "generated_utc": "2026-12-10T14:31:33-05:00",
   "candidate": {
-    "commit": "6b1fc745a4dae5b6839ac2204ed73ad9911093f2",
+    "commit": "2f5d91b972be4a275b88f4a746efe5df9f11c748",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "24d6b5c6de02af22b01c9b100c2f956b0a0aa3b0",
+    "tree": "7405ed683f7f80708aa697901c14b409d67c7ef0",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29203,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 6b1fc745a4dae5b6839ac2204ed73ad9911093f2 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 2f5d91b972be4a275b88f4a746efe5df9f11c748 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4167,8 +4167,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2317972,
-      "sha256": "9f5770acf945faf07cc9b214148e78c6b08fdf115d50291c0f73891e4f66bf50"
+      "bytes": 2318697,
+      "sha256": "1174c818f335fc4e5aa20267741e039406cf5f40fdc49c458eea4de010a029c3"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -13148,8 +13148,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4608,
-    "tracked_textual_occurrences": 357498,
+    "tracked_files_referencing_court_tmp": 4609,
+    "tracked_textual_occurrences": 357501,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },

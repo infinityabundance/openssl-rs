@@ -1022,6 +1022,11 @@ class PrecisionResolver:
         self.switch_bounds = {}
         self.calls = []
         self.summary = collections.defaultdict(lambda: [set() for _ in _ARGREGS])
+        # Values every exported entry point may receive from a consumer.  Held
+        # once and unioned in on read instead of copied into all six register
+        # slots of every export, which exhausted memory (MemoryError in
+        # build_summary for --family openssh).
+        self.summary_base = frozenset()
         # The calls list is the single owner of interprocedural argument values:
         # entries are (caller_fstart, callee_fstart, args, call_site).  Keeping
         # the call site in the existing list avoids a second per-call record.
@@ -1184,7 +1189,12 @@ class PrecisionResolver:
         above); the summary table covers only the six register arguments, so an
         out-of-range index has no summary rather than raising.
         """
-        return self.summary[f][k] if 0 <= k < len(_ARGREGS) else set()
+        if not (0 <= k < len(_ARGREGS)):
+            return set()
+        vals = self.summary[f][k]
+        if f in self.exports:
+            return self.summary_base if not vals else vals | self.summary_base
+        return vals
 
     def resolve_set(self, f, vals):
         if vals is None:
@@ -1201,9 +1211,10 @@ class PrecisionResolver:
         consumer_obtainable = set(self.import_addrs)
         for f in self.import_addrs:
             consumer_obtainable |= self.returns.get(f, set())
-        for f in self.exports:
-            for k in range(len(_ARGREGS)):
-                self.summary[f][k] |= consumer_obtainable
+        # Exports may receive any consumer-obtainable value; keep that set once
+        # and let summary_vals union it in rather than duplicating it into all
+        # six argument slots of every exported function.
+        self.summary_base = frozenset(consumer_obtainable)
         changed, rounds = True, 0
         while changed and rounds < 8:
             changed = False
@@ -1217,8 +1228,9 @@ class PrecisionResolver:
                     if bad:
                         self.summary_open[callee].add(k)
                     new = {v for v in res if isinstance(v, int)}
-                    if new - self.summary[callee][k]:
-                        self.summary[callee][k] |= new
+                    need = new - self.summary_vals(callee, k)
+                    if need:
+                        self.summary[callee][k] |= need
                         changed = True
         return rounds
 
@@ -4206,6 +4218,7 @@ def _semantic_call_index(g: "DsoGraph") -> dict:
     r.field_stores.clear()
     r.field_open.clear()
     r.summary.clear()
+    r.summary_base = frozenset()
     r.summary_open.clear()
     r.returns.clear()
     r.insns_by_func = {}
@@ -4250,6 +4263,7 @@ def _semantic_call_index(g: "DsoGraph") -> dict:
         r.field_stores.clear()
         r.field_open.clear()
         r.summary.clear()
+        r.summary_base = frozenset()
         r.summary_open.clear()
         r.returns.clear()
         r.insns_by_func = {}
