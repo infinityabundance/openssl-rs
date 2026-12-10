@@ -3,6 +3,18 @@
 **Status: one run, approximate ratios, timing only. Not a competitive verdict
 beyond the operations listed. Not a correctness claim.**
 
+> **CORRECTION (2026-12-10): every `rsa2048_sv` figure and every RSA ratio in
+> this document is WITHDRAWN.** A benchmark defect was found after these runs:
+> the RSA loop reused a shared `EVP_MD_CTX`, so it silently executed the stale
+> ECDSA path and produced ECDSA-sized signatures (`siglen` 70/72, not the
+> RSA-2048 `siglen=256`). Every `rsa2048_sv` number here therefore measured
+> ECDSA, not RSA — which is why the RSA figures tracked ECDSA to ~0.1%. The
+> corrected harness uses a **fresh `EVP_MD_CTX` per benchmark**, **splits sign
+> and verify**, and **enforces `siglen=256` for RSA**; corrected RSA numbers
+> will replace the withdrawn ones. SHA-256, AES-256-GCM and ECDSA rows are
+> unaffected and remain valid. **Do not cite any RSA figure or ratio below
+> until it is replaced.**
+
 This documents the first **competitive** (openssl-rs vs an external
 implementation) measurement produced by the `perf-frontier` lane, GitHub Actions
 run **48531211446** on `ubuntu-latest`, artifact
@@ -34,7 +46,8 @@ openssl-rs figures are ops/sec from the pinned run:
 - `sha256_8k` **191,832 ops/s**
 - `aes256gcm_8k` **214,180 ops/s** (unit = one seal **and** one open of 8 KiB)
 - `ecdsa_p256_sv` **1,217 ops/s** (unit = one sign **and** verify pair)
-- `rsa2048_sv` **1,224 ops/s** (unit = one sign **and** verify pair)
+- `rsa2048_sv` **WITHDRAWN** — recorded 1,224 ops/s, but this was an ECDSA
+  measurement (shared-`EVP_MD_CTX` bug; see correction above), not RSA.
 
 AWS-LC figures are derived from its reported call counts over ~1-second
 windows:
@@ -54,7 +67,7 @@ windows:
 |---|---:|---:|---:|---:|
 | SHA-256, 8 KiB | 191,832 | 264,484 | **≈0.73** | **≈1.38×** |
 | AES-256-GCM, 8 KiB, per single direction | ≈428,360¹ | 2,443,218 | **≈0.18** | **≈5–6×** |
-| RSA-2048 signing | 1,224² | 5,027 | **≈0.24** | **≈4.1×** |
+| RSA-2048 signing — **WITHDRAWN** | 1,224² | 5,027 | ~~**≈0.24**~~ | ~~**≈4.1×**~~ |
 
 ¹ openssl-rs reports a **seal+open pair**; halving it gives a per-direction
 figure of ≈428k/s. **This is not a directly comparable unit**: AWS-LC's number
@@ -63,8 +76,10 @@ description, not a measurement of the same operation count.
 
 ² openssl-rs reports a **sign+verify pair**; AWS-LC's 5,027 is signing only.
 Because the pair rate overstates the number of signs per second by roughly a
-factor of two at most, ≈0.24 is an **upper bound** on openssl-rs's relative
-sign throughput — the gap is *at least* ≈4.1×, not smaller.
+factor of two at most, ≈0.24 would be an **upper bound** on openssl-rs's
+relative sign throughput — the gap is *at least* ≈4.1×, not smaller. **But this
+entire RSA comparison is withdrawn:** the openssl-rs RSA loop ran the ECDSA
+path (shared-`EVP_MD_CTX` bug), so both 1,224 and ≈0.24 are ECDSA artefacts.
 
 SHA-256 is the only row with matching units (one 8 KiB digest per operation) and
 is the ratio to quote without a unit caveat.
@@ -88,7 +103,9 @@ AES-GCM (AES-NI / GHASH) and the bignum Montgomery/CRT paths in AWS-LC are
 hand-optimised assembly, while this openssl-rs build compiles portable (or
 Rust) implementations. That is a hypothesis that fits the data; this run does
 not isolate the cause, and the two tools differ in structure as well as in
-optimisation.
+optimisation. **The RSA-sign part of this paragraph is withdrawn** — those
+figures measured ECDSA (shared-`EVP_MD_CTX` bug); only the SHA and AES-GCM
+gaps remain valid here.
 
 Nothing here should be read as:
 
@@ -137,7 +154,7 @@ Units, identical for all three columns:
 - `sha256_8k` — one 8 KiB digest per operation.
 - `aes256gcm_8k` — one seal **and** one open of 8 KiB per operation.
 - `ecdsa_p256_sv` — one sign **and** verify pair per operation.
-- `rsa2048_sv` — one sign **and** verify pair per operation.
+- `rsa2048_sv` — **WITHDRAWN** (shared-`EVP_MD_CTX` bug: this loop measured ECDSA, not RSA).
 
 Raw ops/sec (one run per point):
 
@@ -146,7 +163,7 @@ Raw ops/sec (one run per point):
 | `sha256_8k` | 191,326 | 225,674 | 224,887 |
 | `aes256gcm_8k` | 197,436 | 838,988 | 798,808 |
 | `ecdsa_p256_sv` | 1,037 | 14,349 | 14,766 |
-| `rsa2048_sv` | 1,036 | 2,006 | 14,727 |
+| `rsa2048_sv` — **WITHDRAWN** | 1,036 | 2,006 | 14,727 |
 
 Derived ratios (openssl-rs relative to each peer), rounded to 2–3 significant
 figures:
@@ -156,10 +173,12 @@ figures:
 | `sha256_8k` | ≈0.85 | ≈0.85 |
 | `aes256gcm_8k` | ≈0.24 | ≈0.25 |
 | `ecdsa_p256_sv` | ≈0.072 | ≈0.070 |
-| `rsa2048_sv` | ≈0.52 | ≈0.070 |
+| `rsa2048_sv` — **WITHDRAWN** | ~~≈0.52~~ | ~~≈0.070~~ |
 
-BoringSSL / AWS-LC for RSA-2048 is ≈0.14: BoringSSL's RSA is deliberately
-conservative, while AWS-LC's is heavily optimized.
+BoringSSL / AWS-LC for RSA-2048 was reported as ≈0.14, but this is
+**withdrawn**: the RSA loop measured ECDSA (shared-`EVP_MD_CTX` bug), so this
+comparison is not an RSA measurement. (For context only: BoringSSL's RSA is
+deliberately conservative, AWS-LC's heavily optimized.)
 
 Bounded interpretation:
 
@@ -190,8 +209,9 @@ Identities (unchanged from the run above): openssl-rs v0.0.66 `libcrypto`
 `c98ebb0a…`; BoringSSL `e03ce002…`; AWS-LC `0438d589…`.
 
 Units, identical for all three columns: `sha256_8k` one 8 KiB digest;
-`aes256gcm_8k` one seal **and** one open of 8 KiB; `ecdsa_p256_sv` and
-`rsa2048_sv` one sign **and** verify pair each.
+`aes256gcm_8k` one seal **and** one open of 8 KiB; `ecdsa_p256_sv` one sign
+**and** verify pair; `rsa2048_sv` **WITHDRAWN** (shared-`EVP_MD_CTX` bug: the
+loop measured ECDSA, not RSA).
 
 Median of three repetitions, ops/sec:
 
@@ -200,7 +220,7 @@ Median of three repetitions, ops/sec:
 | `sha256_8k` | 150,400 | 173,628 | 173,704 |
 | `aes256gcm_8k` | 151,050 | 628,843 | 595,912 |
 | `ecdsa_p256_sv` | 778 | 11,062 | 11,467 |
-| `rsa2048_sv` | 781 | 1,551 | 11,481 |
+| `rsa2048_sv` — **WITHDRAWN** | 781 | 1,551 | 11,481 |
 
 Derived ratios (openssl-rs relative to each peer), rounded to 2–3 significant
 figures:
@@ -210,16 +230,19 @@ figures:
 | `sha256_8k` | ≈0.87 | ≈0.87 |
 | `aes256gcm_8k` | ≈0.24 | ≈0.25 |
 | `ecdsa_p256_sv` | ≈0.070 | ≈0.068 |
-| `rsa2048_sv` | ≈0.50 | ≈0.068 |
+| `rsa2048_sv` — **WITHDRAWN** | ~~≈0.50~~ | ~~≈0.068~~ |
 
-The ratios are **stable across dispatches**. Compare run `48542713996` (one run
-per point, same pins): rs/BoringSSL sha≈0.85 aes≈0.24 ecdsa≈0.072 rsa≈0.52 — the
-same qualitative frontier, even though the absolute numbers differ with the
-runner CPU. The frontier is therefore reproducible; only the hardware-dependent
-totals move.
+The ratios are **stable across dispatches** for the unaffected rows. Compare
+run `48542713996` (one run per point, same pins): rs/BoringSSL sha≈0.85
+aes≈0.24 ecdsa≈0.072, with `rsa≈0.52` **withdrawn** (shared-`EVP_MD_CTX` bug;
+this was an ECDSA measurement) — the same qualitative frontier on the SHA/AES/
+ECDSA rows, even though the absolute numbers differ with the runner CPU. The
+frontier is therefore reproducible; only the hardware-dependent totals move.
 
-BoringSSL / AWS-LC for RSA-2048 is ≈0.14: BoringSSL's RSA is deliberately
-conservative, while AWS-LC's is heavily optimized.
+BoringSSL / AWS-LC for RSA-2048 was reported as ≈0.14, but this is
+**withdrawn**: the RSA loop measured ECDSA (shared-`EVP_MD_CTX` bug), so this
+comparison is not an RSA measurement. (For context only: BoringSSL's RSA is
+deliberately conservative, AWS-LC's heavily optimized.)
 
 Bounded interpretation — non-claims:
 
@@ -227,8 +250,10 @@ Bounded interpretation — non-claims:
   beyond these four operations**.
 - SHA-256 is the closest at **≈0.87** of BoringSSL (and AWS-LC); AES-256-GCM is
   **≈4×** slower, ECDSA-P256 **≈14×** slower.
-- RSA-2048 is **≈2×** slower than BoringSSL but **≈15×** slower than AWS-LC
-  (AWS-LC's RSA is heavily optimized; BoringSSL's is conservative).
+- RSA-2048 **WITHDRAWN**: the recorded "≈2× slower than BoringSSL / ≈15× slower
+  than AWS-LC" was an ECDSA measurement (shared-`EVP_MD_CTX` bug), not RSA.
+  (For context only: AWS-LC's RSA is heavily optimized; BoringSSL's is
+  conservative.)
 - The gaps are consistent with this no-asm build's missing assembly/bignum fast
   paths; this run does not isolate the cause.
 - rustls is a **TLS stack, not a libcrypto**, so a primitive-level column does
@@ -255,8 +280,9 @@ has installed.
 | AWS-LC | commit `0438d589…` |
 
 Units, identical for all four columns: `sha256_8k` one 8 KiB digest;
-`aes256gcm_8k` one seal **and** one open of 8 KiB; `ecdsa_p256_sv` and
-`rsa2048_sv` one sign **and** verify pair each.
+`aes256gcm_8k` one seal **and** one open of 8 KiB; `ecdsa_p256_sv` one sign
+**and** verify pair; `rsa2048_sv` **WITHDRAWN** (shared-`EVP_MD_CTX` bug: the
+loop measured ECDSA, not RSA).
 
 Median of three repetitions, ops/sec:
 
@@ -265,7 +291,7 @@ Median of three repetitions, ops/sec:
 | `sha256_8k` | 192,702 | 219,081 | 225,699 | 225,758 |
 | `aes256gcm_8k` | 197,831 | 784,322 | 825,831 | 785,060 |
 | `ecdsa_p256_sv` | 1,038 | 12,384 | 14,337 | 14,874 |
-| `rsa2048_sv` | 1,031 | 12,381 | 2,010 | 14,869 |
+| `rsa2048_sv` — **WITHDRAWN** | 1,031 | 12,381 | 2,010 | 14,869 |
 
 Derived ratios (openssl-rs relative to each column), rounded:
 
@@ -274,7 +300,7 @@ Derived ratios (openssl-rs relative to each column), rounded:
 | `sha256_8k` | ≈0.88 | ≈0.85 | ≈0.85 |
 | `aes256gcm_8k` | ≈0.25 | ≈0.24 | ≈0.25 |
 | `ecdsa_p256_sv` | ≈0.084 | ≈0.072 | ≈0.070 |
-| `rsa2048_sv` | ≈0.083 | ≈0.51 | ≈0.069 |
+| `rsa2048_sv` — **WITHDRAWN** | ~~≈0.083~~ | ~~≈0.51~~ | ~~≈0.069~~ |
 
 Bounded interpretation — non-claims:
 
@@ -285,6 +311,7 @@ Bounded interpretation — non-claims:
   verdict** beyond these four operations.
 - The concrete frontier against the optimized system baseline: openssl-rs is
   **≈88%** of optimized OpenSSL on SHA-256, **≈25%** on AES-256-GCM, and
-  **≈8%** on ECDSA-P256 and RSA-2048 — the missing assembly/bignum fast paths.
+  **≈8%** on ECDSA-P256 — the missing assembly fast paths. The RSA-2048 figure
+  (**≈8%**) is **WITHDRAWN** (shared-`EVP_MD_CTX` bug; that loop measured ECDSA).
 - The system column here is **OpenSSL 3.5.5** (the runner's distro), not
   necessarily the same version a reader has.

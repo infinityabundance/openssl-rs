@@ -32,9 +32,10 @@
       "AWS-LC 0438d589"
     ],
     "ratios": {
-      "vs_system_openssl": "sha≈0.88 aes≈0.25 ecdsa≈0.084 rsa≈0.083",
-      "vs_boringssl": "sha≈0.85 aes≈0.24 ecdsa≈0.072 rsa≈0.51",
-      "vs_aws_lc": "sha≈0.85 aes≈0.25 ecdsa≈0.070 rsa≈0.069"
+      "vs_system_openssl": "sha≈0.88 aes≈0.25 ecdsa≈0.084",
+      "vs_boringssl": "sha≈0.85 aes≈0.24 ecdsa≈0.072",
+      "vs_aws_lc": "sha≈0.85 aes≈0.25 ecdsa≈0.070",
+      "rsa": "withdrawn (shared-MD_CTX bug; corrected run pending)"
     },
     "note": "system OpenSSL is the user-relevant baseline; ratios stable across dispatches",
     "doc": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md"
