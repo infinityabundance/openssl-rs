@@ -88,9 +88,39 @@ already cost time.
 3. Heavy commands: `free -g` first, cap = min(4G, available−8G), floor 2G;
    `systemd-run --user --scope -p MemoryMax=<cap>G -p MemorySwapMax=0`; scratch
    under `/var/tmp` (never `/tmp`, which is tmpfs); one heavy command at a time.
-4. Merging when seal gates are red: narrow required checks to `lints (clippy)`
-   only, `gh pr merge N --merge`, then restore the three original contexts.
+4. **Development admission policy** (replaces the old "narrow required checks
+   to `lints (clippy)`" habit). The full protection — all three required
+   contexts — is the default and governs every *verified-release* class merge.
+   A *development-snapshot* promotion (docs / evidence / perf changes whose
+   evidence-determinism or active-stratum courts are known-red) may proceed
+   only under a **named, recorded admission**: change protection for the
+   duration of that one merge, record the exact red checks and the reason in
+   the merge/PR body **and** the ledger, then restore protection immediately.
+   `enforce_admins` stays `true` throughout. This is a development class
+   distinct from a verified release and is never described as a green release.
+   Where the infrastructure permits, prefer a separate `dev` branch or a
+   permanent development-admission rule over repeated ad-hoc narrowing (tracked
+   as an infra task).
 5. Workflow-file edits require SSH push (`git@github.com:…`), not HTTPS.
 6. A13 must use the direct-producer route with the historical DSO
    `fd25cc9e…` (`git show v0.0.49:artifacts/phase2/install/lib/libcrypto.so.3`),
    then restore `0ba5490f…`; never `freeze_all --reemit` for A13.
+
+## Latest state (2026-12-10, later)
+
+- **Performance frontier corrected.** The earlier `rsa2048_sv` figures were
+  bogus: a shared `EVP_MD_CTX` ran the ECDSA path. The harness is fixed (fresh
+  context per bench, split sign/verify, SHA-256 KAT, `siglen=256` guard,
+  loaded-DSO `sha256`, CPU affinity + features). Primary run `48607187105`
+  (guard PASS; `cpu_features aes=1 pclmul=1 sha=1 avx2=1`): ratios vs system
+  OpenSSL — sha `0.76`, aes `0.21`, ecdsa_sign `0.098`, rsa_sign `0.25`, with
+  two-run ranges (runner-CPU dependent). See
+  `docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md`.
+- **OpenSSH closure readiness.** Compiler-backed inventory bound to libcrypto
+  `0ba5490f` / libssl `2db69850` at `source_head baf0302dc`; OpenSSH 9.9p1
+  built (`ssh 4cabb495`, links local libcrypto). The closure OOM'd locally at a
+  4 GiB cap (incident `2026-12-10-1`) and needs an ~8 GiB cap; the CI runner
+  (16 GB) is the venue for a `consumer-safety-closure.yml` lane (next).
+- **Ledger counts:** 173 = DONE 122 / OPEN 29 / PARTIAL 10 / CLOSED 5 /
+  NOT_RUN 3 / BLOCKED 4. Statuses and counts unchanged by this edit (docs only;
+  a refreeze follows).
