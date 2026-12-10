@@ -1,0 +1,117 @@
+# Performance frontier run — openssl-rs vs AWS-LC (2026-12-10)
+
+**Status: one run, approximate ratios, timing only. Not a competitive verdict
+beyond the operations listed. Not a correctness claim.**
+
+This documents the first **competitive** (openssl-rs vs an external
+implementation) measurement produced by the `perf-frontier` lane, GitHub Actions
+run **48531211446** on `ubuntu-latest`, artifact
+`perf-frontier-48531211446`. It supplements — and does not replace — the
+same-version openssl-rs-vs-authority parity run in
+`docs/PERFORMANCE-PROVISIONAL-2026-12-10.md`.
+
+## What ran, and in what identity
+
+| role | identity | tool |
+|---|---|---|
+| openssl-rs | v0.0.66 published `libcrypto` `c98ebb0a…` | `forensics/bench/microbench.c` |
+| AWS-LC | commit `0438d589070365794b6e6c70a7f5fbc6c0fc8748` | its own `bssl speed -json` |
+| BoringSSL | commit `e03ce00244c9e38f60a52245d3c8a4e4669780ea` | its own `bssl speed -json` |
+
+- The openssl-rs column is the **minimum-optimisation (no-assembly) build**
+  published in the v0.0.66 release assets, measured through the repo's own
+  portable EVP microbenchmark.
+- The competitor columns come from **their own** benchmark binaries. They are
+  different programs from ours, with their own loop structure, filters and JSON
+  schemas.
+- One pinned upstream commit per competitor, one run per data point, one shared
+  CI runner class. Run-to-run variance was not characterised.
+
+## Results (approximate)
+
+openssl-rs figures are ops/sec from the pinned run:
+
+- `sha256_8k` **191,832 ops/s**
+- `aes256gcm_8k` **214,180 ops/s** (unit = one seal **and** one open of 8 KiB)
+- `ecdsa_p256_sv` **1,217 ops/s** (unit = one sign **and** verify pair)
+- `rsa2048_sv` **1,224 ops/s** (unit = one sign **and** verify pair)
+
+AWS-LC figures are derived from its reported call counts over ~1-second
+windows:
+
+| AWS-LC operation | calls / µs | ≈ ops/s |
+|---|---:|---:|
+| SHA-256 8192 B | 265,000 / 1,001,951 | 264,484 |
+| EVP AES-256-GCM encrypt 8192 B | 2,443,250 / 1,000,013 | 2,443,218 |
+| EVP AES-256-GCM decrypt 8192 B | 2,405,000 / 1,000,008 | 2,404,981 |
+| RSA-2048 signing | 5,180 / 1,030,472 | 5,027 |
+| RSA-2048 verify (same key) | 88,000 / 1,010,901 | 87,051 |
+| ECDSA | — | no match (filter token selected nothing) |
+
+### Ratios, with their units stated
+
+| operation | openssl-rs | AWS-LC | rs / AWS-LC | AWS-LC ≈ |
+|---|---:|---:|---:|---:|
+| SHA-256, 8 KiB | 191,832 | 264,484 | **≈0.73** | **≈1.38×** |
+| AES-256-GCM, 8 KiB, per single direction | ≈428,360¹ | 2,443,218 | **≈0.18** | **≈5–6×** |
+| RSA-2048 signing | 1,224² | 5,027 | **≈0.24** | **≈4.1×** |
+
+¹ openssl-rs reports a **seal+open pair**; halving it gives a per-direction
+figure of ≈428k/s. **This is not a directly comparable unit**: AWS-LC's number
+is encrypt-only. The ≈5–6× figure is therefore an order-of-magnitude
+description, not a measurement of the same operation count.
+
+² openssl-rs reports a **sign+verify pair**; AWS-LC's 5,027 is signing only.
+Because the pair rate overstates the number of signs per second by roughly a
+factor of two at most, ≈0.24 is an **upper bound** on openssl-rs's relative
+sign throughput — the gap is *at least* ≈4.1×, not smaller.
+
+SHA-256 is the only row with matching units (one 8 KiB digest per operation) and
+is the ratio to quote without a unit caveat.
+
+## What is not measured
+
+- **BoringSSL** — at commit `e03ce002…` its `bssl` binary exposes no `speed`
+  subcommand (it printed a usage dump and produced no data). **MISS**, not a
+  zero and not a result.
+- **ECDSA** — AWS-LC's `-filter` token matched no test, so no AWS-LC ECDSA
+  figure exists to compare against openssl-rs's 1,217/s pair.
+- **rustls** — not attempted. No harness was built for it in this run.
+- **OpenSSL 4.x as a competitor** — not part of this lane; the same-version
+  authority comparison lives in `docs/PERFORMANCE-PROVISIONAL-2026-12-10.md`.
+
+## Interpretation, bounded
+
+The ≈1.4× SHA/gap and the larger AES-GCM and RSA-sign gaps are **consistent
+with** openssl-rs being a no-assembly build: the SHA compression function,
+AES-GCM (AES-NI / GHASH) and the bignum Montgomery/CRT paths in AWS-LC are
+hand-optimised assembly, while this openssl-rs build compiles portable (or
+Rust) implementations. That is a hypothesis that fits the data; this run does
+not isolate the cause, and the two tools differ in structure as well as in
+optimisation.
+
+Nothing here should be read as:
+
+- a claim that openssl-rs is "N× slower" in general;
+- a claim about any operation not listed;
+- a correctness, security or constant-time result;
+- a statement about rustls or BoringSSL performance, which were not measured.
+
+## How to reproduce
+
+```sh
+gh workflow run perf-frontier.yml --ref staging
+```
+
+The workflow is **dispatch-only and non-gating**: it is not a required check and
+never blocks a merge. Results are read from the uploaded artifact
+`perf-frontier-<run_id>`; it does not compare or adjudicate for you.
+
+## Relationship to the ledger
+
+- `CONS-03` (competitive performance vs OpenSSL, rustls, AWS-LC, BoringSSL) moves
+  **BLOCKED → PARTIAL**: a real AWS-LC comparison now exists at pinned
+  identities, but BoringSSL (different harness required), rustls and run-to-run
+  variance remain outstanding.
+- `PERF-SPLIT` gains this comparison as additional evidence; its own scope
+  (split-default build, same-version parity) is unchanged.
