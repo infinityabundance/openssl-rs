@@ -353,7 +353,8 @@ jobs:
         with:
           name: consumer-closure-${{ github.run_id }}
           path: |
-            court/closure/
+            court/closure/v1-candidate-freeze.json
+            court/closure/openssh-closure.json
             court/tmp/openssh-closure/*/install/bin/ssh
           if-no-files-found: warn
 
