@@ -1690,6 +1690,14 @@ mod tests {
     /// **read** hold on this same thread, requests the registry **write** hold through
     /// [`X509V3_EXT_add`]. With the per-thread reader accounting `write_lock` refuses (0);
     /// without it the calling thread waits for its own read and the dispatch never returns.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as the `v2i` slot of a live, leaked `X509V3ExtMethod` row that outlives
+    /// the dispatch. The dispatcher passes `_method` as that row (non-NULL, unused here),
+    /// `_ctx` as the config context (unused), and `_values` as the parsed `CONF_VALUE` stack
+    /// (unused). `REENTRANT_TARGET` must hold a live leaked row or NULL. Returns a fresh
+    /// `BASIC_CONSTRAINTS` owned by the dispatcher, or NULL on allocation failure.
     unsafe extern "C" fn reentrant_write_v2i(
         _method: *const X509V3ExtMethod,
         _ctx: *mut c_void,
@@ -1718,6 +1726,13 @@ mod tests {
 
     /// A `v2i` probe: it records the hold **on entry**, before anything else can take a read hold of
     /// its own, then builds a `BASIC_CONSTRAINTS` for the row's declared item.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as the `v2i` slot of a live row. The dispatcher passes `_method` as that
+    /// row (non-NULL, unused), `_ctx` as the config context (unused) and `_values` as the
+    /// parsed stack (unused). Returns a fresh `BASIC_CONSTRAINTS` owned by the dispatcher, or
+    /// NULL on allocation failure.
     unsafe extern "C" fn hold_probe_v2i(
         _method: *const X509V3ExtMethod,
         _ctx: *mut c_void,
@@ -1732,6 +1747,13 @@ mod tests {
 
     /// An `s2i` probe with the same recording rule as [`hold_probe_v2i`]. It is the B52 control's
     /// slot: `do_ext_nconf`'s `s2i` arm is a distinct branch from the `v2i` arm B51 tested.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as the `s2i` slot of a live row. The dispatcher passes `_method` as that
+    /// row (non-NULL, unused), `_ctx` as the config context (unused) and `_value` as the
+    /// NUL-terminated config string (unused). Returns a fresh `BASIC_CONSTRAINTS` owned by the
+    /// dispatcher, or NULL on allocation failure.
     unsafe extern "C" fn hold_probe_s2i(
         _method: *const X509V3ExtMethod,
         _ctx: *mut c_void,
@@ -1746,6 +1768,12 @@ mod tests {
 
     /// The row's `it` accessor. `do_ext_i2d` and `X509V3_EXT_d2i` call it *after* the lookup has
     /// returned, so it records the hold at the last point a dispatcher still uses the row.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as the `it` slot of a live row and called with no arguments. Returns
+    /// `BASIC_CONSTRAINTS_it()`, a process-lifetime static item owned by the crate; the caller
+    /// must not free or mutate it.
     unsafe extern "C" fn hold_probe_it() -> *const Asn1Item {
         HOLD_SEEN_IN_IT.store(
             crate::x509::v3_lib::registry_read_held_on_this_thread(),
@@ -2251,6 +2279,15 @@ mod tests {
     /// produces, (b) verifies the dispatcher supplied a live `name:value` entry, and (c) refuses
     /// when (a) fails. The check happens before any input is used, so a mispaired row is caught
     /// by the type check and never reaches the encoder.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as the `v2i` slot of a live, leaked row. `method` is that row (non-NULL)
+    /// and its `it` accessor, when present, must be a valid item accessor; `_ctx` is the config
+    /// context (unused); `values` is NULL or the dispatcher's live `CONF_VALUE` stack, whose
+    /// first element is a live `CONF_VALUE` with NULL-or-NUL-terminated `name`/`value`.
+    /// Returns a fresh `ASN1_OCTET_STRING` (dispatcher-owned) when the row's item matches,
+    /// else NULL.
     unsafe extern "C" fn b54_conf_v2i(
         method: *const X509V3ExtMethod,
         _ctx: *mut c_void,
@@ -2298,6 +2335,14 @@ mod tests {
     }
 
     /// B54-C4: the `s2i` twin of [`b54_conf_v2i`].
+    ///
+    /// # Safety
+    ///
+    /// Installed only as the `s2i` slot of a live, leaked row. `method` is that row (non-NULL)
+    /// and its `it` accessor, when present, must be a valid item accessor; `_ctx` is the config
+    /// context (unused); `value` is NULL or the dispatcher's NUL-terminated config string.
+    /// Returns a fresh `ASN1_OCTET_STRING` (dispatcher-owned) when the row's item matches,
+    /// else NULL.
     unsafe extern "C" fn b54_conf_s2i(
         method: *const X509V3ExtMethod,
         _ctx: *mut c_void,
