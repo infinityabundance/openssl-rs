@@ -490,12 +490,21 @@ unsafe impl DrbgCtx for ProvDrbg {
         .cast::<ProvDrbg>()
     }
 
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvDrbg` at `size_of::<ProvDrbg>()`, owned
+    /// exclusively by the caller. The body frees the context's rwlock through
+    /// `CRYPTO_THREAD_lock_free` (NULL-tolerant until `ossl_drbg_enable_locking` installs one); it
+    /// never frees the enclosing block, which `release` frees.
     unsafe fn destroy_body(ptr: *mut ProvDrbg) {
         // SAFETY: `ptr` is a live context per the trait contract; `CRYPTO_THREAD_lock_free`
         // accepts NULL, which is the lock's state until `ossl_drbg_enable_locking` makes one.
         unsafe { CRYPTO_THREAD_lock_free((*ptr).lock) };
     }
 
+    /// # Safety
+    /// `ptr` is the live block `ProvDrbg::zalloc` returned, at `size_of::<ProvDrbg>()`, owned
+    /// exclusively and not yet released. This is its single plain `CRYPTO_free` on that same
+    /// allocator seam; it must not run after `destroy_body` has released the block.
     unsafe fn release(ptr: *mut ProvDrbg) {
         // SAFETY: `ptr` is a live block per the trait contract; its single release is the
         // authority's own plain `CRYPTO_free`.
@@ -533,12 +542,22 @@ unsafe impl DrbgCtx for ProvDrbgNonceGlobal {
         .cast::<ProvDrbgNonceGlobal>()
     }
 
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvDrbgNonceGlobal` at
+    /// `size_of::<ProvDrbgNonceGlobal>()`, owned exclusively by the caller. The body frees the
+    /// global's `rand_nonce_lock` through `CRYPTO_THREAD_lock_free` (NULL-tolerant); it never frees
+    /// the enclosing block, which `release` frees.
     unsafe fn destroy_body(ptr: *mut ProvDrbgNonceGlobal) {
         // SAFETY: `ptr` is a live context per the trait contract; `CRYPTO_THREAD_lock_free`
         // accepts NULL.
         unsafe { CRYPTO_THREAD_lock_free((*ptr).rand_nonce_lock) };
     }
 
+    /// # Safety
+    /// `ptr` is the live block `ProvDrbgNonceGlobal::zalloc` returned, at
+    /// `size_of::<ProvDrbgNonceGlobal>()`, owned exclusively and not yet released. This is its
+    /// single plain `CRYPTO_free` on that same allocator seam; it must not run after
+    /// `destroy_body` has released the block.
     unsafe fn release(ptr: *mut ProvDrbgNonceGlobal) {
         // SAFETY: `ptr` is a live block per the trait contract; its single release is the
         // authority's own plain `CRYPTO_free`.
@@ -1888,6 +1907,11 @@ unsafe impl DrbgCtx for ProvDrbgCtr {
         }
     }
 
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvDrbgCtr` at `size_of::<ProvDrbgCtr>()`, owned
+    /// exclusively by the caller; each member is a handle or NULL. The body frees the three
+    /// `EVP_CIPHER_CTX` and two `EVP_CIPHER` handles exactly once through their `*_free` calls; it
+    /// never frees the enclosing block, which `release` frees.
     unsafe fn destroy_body(ptr: *mut ProvDrbgCtr) {
         // SAFETY: `ptr` is a live context per the trait contract; each `*_free` accepts NULL.
         unsafe {
@@ -1899,6 +1923,11 @@ unsafe impl DrbgCtx for ProvDrbgCtr {
         }
     }
 
+    /// # Safety
+    /// `ptr` is the live secure block `ProvDrbgCtr::zalloc` returned from
+    /// `CRYPTO_secure_zalloc`, at `size_of::<ProvDrbgCtr>()`, owned exclusively and not yet
+    /// released. This is its single `CRYPTO_secure_clear_free` on that same seam; it must not run
+    /// after `destroy_body` has released the block.
     unsafe fn release(ptr: *mut ProvDrbgCtr) {
         // SAFETY: `ptr` is a live secure block per the trait contract; its single release is the
         // authority's own `CRYPTO_secure_clear_free` at `size_of::<ProvDrbgCtr>()`.
@@ -3323,6 +3352,11 @@ unsafe impl DrbgCtx for ProvDrbgHash {
         }
     }
 
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvDrbgHash` at `size_of::<ProvDrbgHash>()`, owned
+    /// exclusively by the caller; `ctx`/`digest` are a live handle and owned digest or their unset
+    /// states. The body frees the digest context and resets the `PROV_DIGEST` exactly once; it
+    /// never frees the enclosing block, which `release` frees.
     unsafe fn destroy_body(ptr: *mut ProvDrbgHash) {
         // SAFETY: `ptr` is a live context per the trait contract; each `*_free`/reset accepts the
         // members it names.
@@ -3332,6 +3366,11 @@ unsafe impl DrbgCtx for ProvDrbgHash {
         }
     }
 
+    /// # Safety
+    /// `ptr` is the live secure block `ProvDrbgHash::zalloc` returned from
+    /// `CRYPTO_secure_zalloc`, at `size_of::<ProvDrbgHash>()`, owned exclusively and not yet
+    /// released. This is its single `CRYPTO_secure_clear_free` on that same seam; it must not run
+    /// after `destroy_body` has released the block.
     unsafe fn release(ptr: *mut ProvDrbgHash) {
         // SAFETY: `ptr` is a live secure block per the trait contract; its single release is the
         // authority's own `CRYPTO_secure_clear_free` at `size_of::<ProvDrbgHash>()`.
@@ -4414,6 +4453,11 @@ unsafe impl DrbgCtx for ProvDrbgHmac {
         }
     }
 
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvDrbgHmac` at `size_of::<ProvDrbgHmac>()`, owned
+    /// exclusively by the caller; `ctx`/`digest` are a live handle and owned digest or their unset
+    /// states. The body frees the MAC context and resets the `PROV_DIGEST` exactly once; it never
+    /// frees the enclosing block, which `release` frees.
     unsafe fn destroy_body(ptr: *mut ProvDrbgHmac) {
         // SAFETY: `ptr` is a live context per the trait contract; each `*_free`/reset accepts the
         // members it names.
@@ -4423,6 +4467,11 @@ unsafe impl DrbgCtx for ProvDrbgHmac {
         }
     }
 
+    /// # Safety
+    /// `ptr` is the live secure block `ProvDrbgHmac::zalloc` returned from
+    /// `CRYPTO_secure_zalloc`, at `size_of::<ProvDrbgHmac>()`, owned exclusively and not yet
+    /// released. This is its single `CRYPTO_secure_clear_free` on that same seam; it must not run
+    /// after `destroy_body` has released the block.
     unsafe fn release(ptr: *mut ProvDrbgHmac) {
         // SAFETY: `ptr` is a live secure block per the trait contract; its single release is the
         // authority's own `CRYPTO_secure_clear_free` at `size_of::<ProvDrbgHmac>()`.
