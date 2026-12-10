@@ -13,10 +13,10 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 118,
+    "DONE": 120,
     "IN_PROGRESS": 0,
     "OPEN": 27,
-    "PARTIAL": 9,
+    "PARTIAL": 7,
     "BLOCKED": 5,
     "NOT_RUN": 3,
     "CLOSED": 5
@@ -896,10 +896,10 @@
     {
       "id": "CANONICAL-SPLIT-LINK",
       "area": "RUNTIME",
-      "item": "The canonical build still emits the monolithic pair; the split link is a separate recipe",
-      "status": "PARTIAL",
-      "evidence": "Found 2026-12-06. forensics/tools/frc_canonical_build.sh is the tracked canonical build entry point and links one monolithic archive into both DSOs; the split is a separate crypto/ssl-gated cargo build plus a hand link (forensics/rt-split/SPLIT-MILESTONE.md lines 77-88). SPLIT-ARTIFACT-LINKED and SPLIT-REPRODUCIBLE-FROM-SOURCE show the split builds and reproduces, not that the canonical build emits it. Plan: forensics/rt-split/CANONICAL-SPLIT-PLAN.md step 2. 2026-12-08: default not flipped; changing it requires two crate builds plus a link plus L4/L7 re-validation, and no build venue was available. See forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (source 3f1fa387c). 2026-12-10: PARTIAL. The L4/L7 venue for the split pair is green at 819256257 (split-build run 48443688096; artifact 16354041697; libcrypto 147b7b72..., libssl 3dbc6e45...; curl+OpenSSH L4/L7). Remaining: the tracked canonical scripts still emit the monolithic pair by default. See forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
-      "next": "Teach frc_canonical_build.sh to build the ssl-gated archive for libssl and the full archive for libcrypto, emit both digests in the canonical receipt, and keep the split link in that same invocation. Verification: clean-archive reproduction, DT_NEEDED libcrypto.so.3, 0 unresolved, phase-2 ABI courts, runtime witnesses. Venue now green (run 48443688096); the default flip remains."
+      "item": "The canonical build emits the split pair by default: the full archive for libcrypto and the ssl-gated archive for libssl",
+      "status": "DONE",
+      "evidence": "DONE 2026-12-10. forensics/tools/build_phase2.sh and forensics/tools/frc_canonical_build.sh now default to ARTIFACT_CONFIG=split: the full crate archive for libcrypto and a second, ssl-gated cargo build (RUSTFLAGS=--cfg ossl_rs_artifact_ssl, separate CARGO_TARGET_DIR) for libssl, linked with --no-as-needed -lcrypto (DT_NEEDED libcrypto.so.3) and -Wl,--enable-new-dtags -Wl,-rpath,\\$ORIGIN so the pair resolves its sibling. OPENSSL_RS_MONOLITHIC=1 restores the previous one-archive recipe byte-identically. Verification: split-build push run 48460778102 built both configs, linked the split pair, split_artifact_check 0 duplicate definitions, pair contract, ABI surface/signature, and all 11 phase-2 ABI courts pass (including ABI-LOAD). See forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md. The L4/L7 venue was green at 819256257 earlier (run 48443688096; artifact 16354041697; libcrypto 147b7b72..., libssl 3dbc6e45...). Note: libssl's digest changed (it now carries RUNPATH); the tracked artifacts/split/libssl.so.3 is the pre-flip 3dbc6e45... and was not regenerated in this batch.",
+      "next": "None for the default flip. Regenerate the tracked artifacts/split/libssl.so.3 + IDENTITY.json at a seal point (the pre-flip bytes are still tracked). See forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md."
     },
     {
       "id": "SPLIT-FUNCTIONAL-CURL",
@@ -930,7 +930,7 @@
       "area": "RUNTIME",
       "item": "The split libssl link still needs -Wl,--allow-multiple-definition to mask one duplicate",
       "status": "OPEN",
-      "evidence": "Found 2026-12-06 by static inspection. forensics/tools/build_phase2.sh links libssl with ldflags=-Wl,--allow-multiple-definition and compiles its shell via rustc -C panic=abort from a no_std scaffold (forensics/tools/phase2_shell.py SCAFFOLD_PRELUDE_NOSTD), whose #[panic_handler] emits rust_begin_unwind; the std runtime carried by the crate archive defines the same symbol. nm court/phase2/libssl.shell.o shows T _RNvCs1njKG4L9aB3_7___rustc17rust_begin_unwind, so the flag masks exactly that one duplicate. libcrypto's shell is built in std mode with ldflags=\"\". Smallest fix: generate the libssl shell in std mode like libcrypto (no -C panic=abort, no no_std prelude) and drop --allow-multiple-definition; keep --no-as-needed -lcrypto so DT_NEEDED libcrypto.so.3 is still created. Verification requires a link and is NOT_RUN here.",
+      "evidence": "Found 2026-12-06 by static inspection. forensics/tools/build_phase2.sh links libssl with ldflags=-Wl,--allow-multiple-definition and compiles its shell via rustc -C panic=abort from a no_std scaffold (forensics/tools/phase2_shell.py SCAFFOLD_PRELUDE_NOSTD), whose #[panic_handler] emits rust_begin_unwind; the std runtime carried by the crate archive defines the same symbol. nm court/phase2/libssl.shell.o shows T _RNvCs1njKG4L9aB3_7___rustc17rust_begin_unwind, so the flag resolves exactly that one shell/archive panic-handler collision. libcrypto's shell is built in std mode with ldflags=\"\". 2026-12-10: still OPEN. The default-flip split link (build_phase2.sh and frc_canonical_build.sh) still carries --allow-multiple-definition, now the proven split-build recipe; the post-link split_artifact_check in run 48460778102 proves it masks no libcrypto duplication (0 duplicate definitions), but the flag itself was not removed. Smallest fix: generate the libssl shell in std mode like libcrypto (no -C panic=abort, no no_std prelude) and drop --allow-multiple-definition, keeping --no-as-needed -lcrypto so DT_NEEDED libcrypto.so.3 is still created. See forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md.",
       "next": "Generate the libssl shell in std mode and remove the flag; relink, then confirm no multiple-definition diagnostics, DT_NEEDED libcrypto.so.3 present, and no rust_begin_unwind collision."
     },
     {
@@ -968,10 +968,10 @@
     {
       "id": "SPLIT-FUNCTIONAL-COHORT",
       "area": "RUNTIME",
-      "item": "One curl configuration is not a downstream cohort; OpenSSH and the rest are not yet run against a split pair",
+      "item": "One curl configuration is not a downstream cohort; the rest are not yet run against the canonical split pair",
       "status": "PARTIAL",
-      "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. OpenSSH, nginx, HAProxy and Redis had not been run against the split pair, so no cohort-level functional claim existed. 2026-12-10: PARTIAL. curl and OpenSSH were both run at the split pair in split-build run 48443688096 (819256257; artifact 16354041697; libcrypto 147b7b72..., libssl 3dbc6e45...), L4 build/link and L7 functional both green. Other families (nginx, HAProxy, Redis) were not run; their atlas rows are committed rows carried forward (candidate_identity_match=false). Not whole-corpus, not SAFE_COMPATIBLE. See forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
-      "next": "Run the remaining families (nginx, HAProxy, Redis, ...) against the split pair and record per-family L7 at this candidate; only curl+OpenSSH are measured so far."
+      "evidence": "SPLIT-FUNCTIONAL-CURL is PASS 4/4 for a single curl configuration. 2026-12-10: PARTIAL. curl and OpenSSH were both run against the canonical split pair in split-build dispatch run 48461605160 (l4_l7=true), with L4 build/link and L7 functional both green; the earlier runs 48443688096 (819256257; artifact 16354041697) and push run 48460778102 establish the pair and its L4/ABI surface. Other families (nginx, HAProxy, Redis, ...) were not run; their atlas rows are committed rows carried forward (candidate_identity_match=false). Not whole-corpus, not SAFE_COMPATIBLE. See forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md and forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
+      "next": "Run the remaining families (nginx, HAProxy, Redis, ...) against the canonical split pair and record per-family L7 at this candidate; only curl+OpenSSH are measured so far."
     },
     {
       "id": "SPLIT-ABI-SURFACE-FINGERPRINT",
@@ -1270,9 +1270,9 @@
       "id": "PROMO-01",
       "area": "PROMOTION",
       "item": "Make the split pair the default build",
-      "status": "PARTIAL",
-      "evidence": "docs/HANDOFF-2026-12-08.md 2: needs two crate builds, a link and L4/L7 re-validation; the exact change set is in forensics/rt-split/DEFAULT-BUILD-RECEIPT.md (source 3f1fa387c). No build venue was available. 2026-12-10: PARTIAL. The build venue and the L4/L7 re-validation now pass: split-build run 48443688096 (workflow_dispatch, 819256257, conclusion success) built libcrypto 147b7b72... + libssl 3dbc6e45... and ran L4/L7 for curl and OpenSSH (artifact 16354041697). Remaining: flip the default-build script (frc_canonical_build.sh/build_phase2.sh) to emit the split pair by default. See forensics/SPLIT-L4L7-PASS-2026-12-10.md.",
-      "next": "Flip frc_canonical_build.sh/build_phase2.sh to emit the split pair by default and re-run the canonical receipt; the venue and curl+OpenSSH L4/L7 are green."
+      "status": "DONE",
+      "evidence": "DONE 2026-12-10. forensics/tools/build_phase2.sh and forensics/tools/frc_canonical_build.sh now emit the split pair by default (full archive for libcrypto, ssl-gated archive for libssl); OPENSSL_RS_MONOLITHIC=1 is the byte-identical rollback. Two observed runs: push 48460778102 built both configs, linked the split pair (RUNPATH $ORIGIN), and passed split_artifact_check (0 duplicates), the pair contract, ABI surface/signature, and all 11 phase-2 ABI courts (including ABI-LOAD); dispatch 48461605160 (l4_l7=true) ran the 7-class runtime witnesses and L4 build/link + L7 functional for curl and OpenSSH against the canonical split pair, artifact retaining the pair + identity + regenerated atlases. Earlier venue: run 48443688096 (819256257; artifact 16354041697; libcrypto 147b7b72..., libssl 3dbc6e45...). See forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md.",
+      "next": "None for the default flip. The tracked artifacts/split/libssl.so.3 is pre-flip (3dbc6e45...) and should be regenerated at a seal point; see forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md."
     },
     {
       "id": "PROMO-02",

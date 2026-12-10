@@ -57,3 +57,19 @@ Reason: no authorised build venue in this session; the change requires one.
 5. `pair_contract_check.py`; `abi_surface_fingerprint.py --record`.
 6. `phase2_courts.py` (11 ABI courts); `docs_consistency.py`.
 7. `run-witnesses.sh` (both pairs); split-pair CT run; curl hybrid; OpenSSH; regenerate `artifacts/split/IDENTITY.json`.
+
+---
+
+**Superseded 2026-12-10: split is now the default.** This assessment's premise
+(§2: "Canonical build is monolithic"; §4: "the default is unchanged") is
+historical. `forensics/tools/build_phase2.sh` and
+`forensics/tools/frc_canonical_build.sh` now default to
+`ARTIFACT_CONFIG=split` (full archive for libcrypto, ssl-gated archive for
+libssl), link libssl with `DT_NEEDED libcrypto.so.3` and
+`-Wl,--enable-new-dtags -Wl,-rpath,$ORIGIN`, and keep the monolithic recipe as
+the byte-identical `OPENSSL_RS_MONOLITHIC=1` rollback. Verified by split-build
+push run `48460778102` (0 duplicate definitions, pair contract, 11/11 phase-2 ABI
+courts incl. `ABI-LOAD`) and dispatch run `48461605160` (curl+OpenSSH L4/L7).
+The proposed §3 change set was implemented in the scripts rather than verbatim.
+Note `SPLIT-LINK-NO-MULTIPLE-DEFINITION` remains OPEN: the flag was not dropped.
+See `forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md`.

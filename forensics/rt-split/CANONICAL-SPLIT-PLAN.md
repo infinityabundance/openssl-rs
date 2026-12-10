@@ -97,3 +97,20 @@ The manual split build has been performed several times by hand, with the exact 
 - **Verification.** The script prints the resulting artifact's sha256, size, `DT_NEEDED` and unresolved count, and runs `split_artifact_check.py`. That is a link-property check, not functional, safety or cryptographic evidence.
 - **UNVERIFIED END-TO-END.** The script has been checked only with `sh -n`; it has not been run. Running it requires the AGENTS.md §6.1/§24 memory admission floor and the court container.
 - **Identity.** Running the script is the point at which `artifacts/split/IDENTITY.json` must be regenerated. A rebuild changes the artifact digest, so the sha256, size and source identity must be updated deliberately; the split-artifact gate must never be retargeted silently.
+
+---
+
+**Superseded 2026-12-10: split is now the default.** The canonical build
+(`forensics/tools/build_phase2.sh`, `forensics/tools/frc_canonical_build.sh`)
+now emits the split pair by default (full archive for libcrypto, ssl-gated
+archive for libssl) and links libssl with `DT_NEEDED libcrypto.so.3` and
+`-Wl,--enable-new-dtags -Wl,-rpath,$ORIGIN`; `OPENSSL_RS_MONOLITHIC=1` restores
+the previous monolithic recipe byte-identically. Verified by split-build push run
+`48460778102` (both configs, 0 duplicate definitions, pair contract, 11/11
+phase-2 ABI courts incl. `ABI-LOAD`) and dispatch run `48461605160`
+(curl+OpenSSH L4/L7). The §1 statement that the tracked canonical build links
+one monolithic archive into both DSOs, and any step that assumed the flip was
+pending, are historical for this document's date and do not describe the current
+tree. The plan's other points (e.g. std-mode shell / dropping
+`--allow-multiple-definition`) remain open. See
+`forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md`.

@@ -231,3 +231,17 @@ already-recorded `ENV-01` DONE→PARTIAL correction.
 - NOT_RUN: the full `docs_consistency.py` gate (not re-run; the A13 edge and the
   documented `etp6/MANIFEST` re-dirtying remain open), any Rust build/test,
   courts, Docker, CT, performance, P1000, `--freshness`, and every batch in §E.
+
+---
+
+**Superseded 2026-12-10: split is now the default.** The `CANONICAL-SPLIT-LINK`
+and `PROMO-01` rows in §A are historical: the canonical build
+(`forensics/tools/build_phase2.sh`, `forensics/tools/frc_canonical_build.sh`)
+now emits the split pair by default, with `OPENSSL_RS_MONOLITHIC=1` as the
+byte-identical monolithic rollback. Verified by split-build push run
+`48460778102` (both configs, 0 duplicate definitions, pair contract, 11/11
+phase-2 ABI courts incl. `ABI-LOAD`) and dispatch run `48461605160`
+(curl+OpenSSH L4/L7); `SPLIT-FUNCTIONAL-COHORT` stays PARTIAL because other
+families were not run. `SPLIT-LINK-NO-MULTIPLE-DEFINITION` stays OPEN. The
+ledger (`docs/TODO-LEDGER.json`/`.md`) is authoritative. See
+`forensics/SPLIT-DEFAULT-FLIP-2026-12-10.md`.
