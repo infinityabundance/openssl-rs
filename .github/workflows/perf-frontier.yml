@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y ninja-build cmake perl
+          sudo apt-get install -y ninja-build cmake perl libssl-dev
           cc --version | head -1
           cmake --version | head -1
           go version || echo "go: not found (BoringSSL/AWS-LC may fail)"
@@ -63,12 +63,28 @@ jobs:
           cc -O2 -I artifacts/phase2/install/include forensics/bench/microbench.c \
              -o "$RUNNER_TEMP/rs/bench" \
              -L"$RUNNER_TEMP/rs/lib" -lcrypto -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
-          "$RUNNER_TEMP/rs/bench" > "$RUNNER_TEMP/results-openssl-rs.txt"
+          "$RUNNER_TEMP/rs/bench" > /dev/null
+          : > "$RUNNER_TEMP/results-openssl-rs.txt"
           for i in 1 2 3; do
             echo "# run $i" >> "$RUNNER_TEMP/results-openssl-rs.txt"
             "$RUNNER_TEMP/rs/bench" >> "$RUNNER_TEMP/results-openssl-rs.txt"
           done
           cat "$RUNNER_TEMP/results-openssl-rs.txt"
+
+      - name: system OpenSSL (distro, optimized) microbench
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          SYSLIB=/usr/lib/x86_64-linux-gnu
+          cc -O2 -I /usr/include forensics/bench/microbench.c \
+             -o "$RUNNER_TEMP/sys-bench" \
+             -L"$SYSLIB" -lcrypto -Wl,-rpath,"$SYSLIB"
+          : > "$RUNNER_TEMP/results-system-openssl.txt"
+          for i in 1 2 3; do
+            echo "# run $i" >> "$RUNNER_TEMP/results-system-openssl.txt"
+            "$RUNNER_TEMP/sys-bench" >> "$RUNNER_TEMP/results-system-openssl.txt"
+          done
+          cat "$RUNNER_TEMP/results-system-openssl.txt"
 
       - name: BoringSSL @ e03ce00244c9e38f60a52245d3c8a4e4669780ea (microbench)
         continue-on-error: true
@@ -122,7 +138,7 @@ jobs:
         run: |
           set -euo pipefail
           ok=0
-          for f in openssl-rs.txt boringssl.txt aws-lc.txt; do
+          for f in openssl-rs.txt system-openssl.txt boringssl.txt aws-lc.txt; do
             p="$RUNNER_TEMP/results-$f"
             if [ -s "$p" ]; then
               echo "OK   $f ($(wc -c <"$p") bytes)"
