@@ -171,3 +171,65 @@ Bounded interpretation:
   no-asm build's missing assembly/bignum fast paths; SHA-256 is within **~15%**.
 - rustls is a **TLS stack, not a libcrypto**, so a primitive-level column does
   not apply to it; a TLS-handshake comparison would be a separate measurement.
+
+## Three-repetition medians (run 48549246960)
+
+**Same harness, same runner class, three repetitions per column, timing only.**
+GitHub Actions run **48549246960** on `ubuntu-latest` (artifact
+`perf-frontier-48549246960`) measured all three libraries through the repo's own
+`forensics/bench/microbench.c`, three repetitions per column. The table below is
+the **median of the three loop runs** for each cell.
+
+The within-run three repetitions vary by **<1% per column**, so the harness itself
+is stable. Absolute ops/sec nonetheless vary **~20–30% BETWEEN dispatches**,
+because each dispatch lands on a different runner CPU. Absolute figures are
+therefore hardware-dependent and not defensible to better than roughly a factor
+of ~1.3 on this runner class; the **ratios** are the reproducible quantity.
+
+Identities (unchanged from the run above): openssl-rs v0.0.66 `libcrypto`
+`c98ebb0a…`; BoringSSL `e03ce002…`; AWS-LC `0438d589…`.
+
+Units, identical for all three columns: `sha256_8k` one 8 KiB digest;
+`aes256gcm_8k` one seal **and** one open of 8 KiB; `ecdsa_p256_sv` and
+`rsa2048_sv` one sign **and** verify pair each.
+
+Median of three repetitions, ops/sec:
+
+| operation | openssl-rs | BoringSSL | AWS-LC |
+|---|---:|---:|---:|
+| `sha256_8k` | 150,400 | 173,628 | 173,704 |
+| `aes256gcm_8k` | 151,050 | 628,843 | 595,912 |
+| `ecdsa_p256_sv` | 778 | 11,062 | 11,467 |
+| `rsa2048_sv` | 781 | 1,551 | 11,481 |
+
+Derived ratios (openssl-rs relative to each peer), rounded to 2–3 significant
+figures:
+
+| operation | rs / BoringSSL | rs / AWS-LC |
+|---|---:|---:|
+| `sha256_8k` | ≈0.87 | ≈0.87 |
+| `aes256gcm_8k` | ≈0.24 | ≈0.25 |
+| `ecdsa_p256_sv` | ≈0.070 | ≈0.068 |
+| `rsa2048_sv` | ≈0.50 | ≈0.068 |
+
+The ratios are **stable across dispatches**. Compare run `48542713996` (one run
+per point, same pins): rs/BoringSSL sha≈0.85 aes≈0.24 ecdsa≈0.072 rsa≈0.52 — the
+same qualitative frontier, even though the absolute numbers differ with the
+runner CPU. The frontier is therefore reproducible; only the hardware-dependent
+totals move.
+
+BoringSSL / AWS-LC for RSA-2048 is ≈0.14: BoringSSL's RSA is deliberately
+conservative, while AWS-LC's is heavily optimized.
+
+Bounded interpretation — non-claims:
+
+- Timing only. This is **no correctness claim**, and **not a competitive verdict
+  beyond these four operations**.
+- SHA-256 is the closest at **≈0.87** of BoringSSL (and AWS-LC); AES-256-GCM is
+  **≈4×** slower, ECDSA-P256 **≈14×** slower.
+- RSA-2048 is **≈2×** slower than BoringSSL but **≈15×** slower than AWS-LC
+  (AWS-LC's RSA is heavily optimized; BoringSSL's is conservative).
+- The gaps are consistent with this no-asm build's missing assembly/bignum fast
+  paths; this run does not isolate the cause.
+- rustls is a **TLS stack, not a libcrypto**, so a primitive-level column does
+  not apply to it; a TLS-handshake comparison would be a separate measurement.
