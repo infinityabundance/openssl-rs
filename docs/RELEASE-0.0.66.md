@@ -52,6 +52,8 @@ this shell-vs-archive collision (the symbol is localised), so the flag must not
 be removed naively: removal requires building the libssl shell in std mode
 first, as libcrypto's already is.
 
+**Superseded after 0.0.66:** the canonical build now emits a `std` libssl shell and links without this flag; split-build run 48559257829 passed 11/11 phase-2 ABI courts (0 duplicates, `DT_NEEDED libcrypto.so.3` present). See `SPLIT-LINK-NO-MULTIPLE-DEFINITION`.
+
 ABI parity, build, link and the phase-2 courts at the `0.0.66` pair
 (`c98ebb0a…` / `ac675ab3…`) are **green** via split-build push run
 **48474973702** at the published source `8433fd45d`, which executed those
