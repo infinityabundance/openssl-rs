@@ -1,0 +1,247 @@
+# openssl-rs — regenerate the two release records from one build + test run
+#
+# Why this exists
+# ---------------
+# `release_state.py` reports `RS_TREE_EQUIVALENCE_UNPROVEN` when
+# `atlas-refresh/build-<version>.json`'s `source_identity.measured_source_commit`
+# does not match `atlas-refresh/test-baseline.json`'s `source_commit`. For 0.0.65
+# they named `b36977a6` and `4d93c937`, so the finding was correct: no single
+# measured candidate bound both records.
+#
+# This workflow is the build venue that fixes it honestly. It checks out one
+# requested commit, builds the canonical split pair exactly as `split-build.yml`
+# does (the lane `release-assets.yml` reuses), runs
+# `cargo test --lib -- --test-threads=4` at the same commit, and hands both
+# observations to `forensics/tools/emit_release_evidence.py`.
+#
+# What this workflow does *not* do
+# --------------------------------
+# It never commits, tags, publishes or uploads to a release. It has
+# `contents: read` only. The regenerated records are workflow artifacts for a
+# human to review and commit; the build itself regenerates tracked build
+# evidence (as the canonical scripts always do), which is why the emitter is
+# run with `--allow-dirty` and why the emitted records, not the working tree,
+# are uploaded.
+#
+# Triggers: `workflow_dispatch` with `ref` + `version`, or a tag push (for
+# venues where API dispatch is unavailable because the workflow is not yet on
+# the default branch). The tag form is `release-evidence-<version>--<ref>` and
+# the tag path derives both `<version>` and the target `<ref>` from the name.
+# The tag is pushed at a commit that contains this file; the job then checks out
+# `<ref>` (e.g. the published source) to build and measure.
+
+name: release-evidence
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "commit/tag/branch to build and measure (resolved to a 40-hex SHA)"
+        required: true
+        type: string
+      version:
+        description: "crate version, e.g. 0.0.65"
+        required: true
+        type: string
+  push:
+    tags:
+      - "release-evidence-*"
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: "release-evidence: build + measure one commit"
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Resolve the ref to check out
+        id: target
+        env:
+          REQUESTED_REF: ${{ inputs.ref }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ref="${REQUESTED_REF:-}"
+          if [ -z "$ref" ]; then
+            case "$TAG_NAME" in
+              release-evidence-*--*) ref="${TAG_NAME##*--}" ;;
+            esac
+          fi
+          ref="${ref:-$GITHUB_SHA}"
+          if [ -z "$ref" ]; then
+            echo "::error::no ref to check out"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-}"
+          case "$TAG_NAME" in
+            release-evidence-*)
+              [ -n "$version" ] || version="${TAG_NAME#release-evidence-}"
+              version="${version%%--*}"
+              ;;
+          esac
+          if [ -z "$version" ]; then
+            echo "::error::a version is required (dispatch input or release-evidence-<version> tag)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.ref }}
+          fetch-depth: 0
+
+      - name: Record the exact candidate identity
+        id: identity
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "source commit: \`$commit\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::the checkout is not clean before the build"
+            git status --porcelain
+            exit 1
+          fi
+
+      - name: Prepare scratch directories
+        run: mkdir -p "$RUNNER_TEMP/court" "$RUNNER_TEMP/release" "$RUNNER_TEMP/out"
+
+      # --- build lane copied from .github/workflows/split-build.yml ----------
+      - name: Build the court image (installs the pinned Rust 1.98.1 toolchain)
+        run: bash docker/openssl-rs-court.sh build
+
+      - name: Start the court container (memory-capped)
+        env:
+          # The test crate's rustc exceeds the 4 GiB per-process RLIMIT_DATA
+          # default; the runner has 16 GiB, so give the container 12 GiB and let
+          # the test step set OPENSSL_RS_COURT_DATA explicitly.
+          OPENSSL_RS_COURT_MEM: "12g"
+          OPENSSL_RS_COURT_MEMSWAP: "12g"
+        run: bash docker/openssl-rs-court.sh up
+
+      - name: Court preconditions
+        run: bash docker/openssl-rs-court.sh verify
+
+      - name: Assert the pinned Rust toolchain is present
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec cargo --version | tee "$RUNNER_TEMP/toolchain.txt"
+          bash docker/openssl-rs-court.sh exec rustc --version | tee -a "$RUNNER_TEMP/toolchain.txt"
+
+      - name: Acquire the authority
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_acquire.py --all
+
+      - name: Build the authority
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
+
+      - name: Build the canonical distribution shell + libcrypto (crate config 1)
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 \
+            bash forensics/tools/build_phase2.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Build the split libssl (crate config 2) and link the pair
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env CARGO_BUILD_JOBS=4 \
+            sh forensics/tools/split_build.sh court/split 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Collect the DSOs
+        run: |
+          set -euo pipefail
+          cp artifacts/phase2/libcrypto.so.3 "$RUNNER_TEMP/release/libcrypto.so.3"
+          cp court/split/libssl.so.3 "$RUNNER_TEMP/release/libssl.so.3"
+          ( cd "$RUNNER_TEMP/release" && sha256sum libcrypto.so.3 libssl.so.3 ) \
+            | tee -a "$RUNNER_TEMP/build.log"
+
+      # --- test lane --------------------------------------------------------
+      # Run inside the court so the pinned toolchain and the memory cap are the
+      # same ones the build used. `continue-on-error` is deliberate: a red test
+      # run must still reach the emitter so the truthful (red) record is
+      # uploaded, and the final gate then fails the job.
+      - name: Run the full library suite
+        id: tests
+        continue-on-error: true
+        env:
+          # 10 GiB budget for the test-crate rustc; the launcher applies this as
+          # RLIMIT_DATA to every exec'd process (KiB, per the court contract).
+          OPENSSL_RS_COURT_DATA: "10485760"
+        run: |
+          set -o pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env CARGO_BUILD_JOBS=2 \
+            cargo test --lib -- --test-threads=4 2>&1 | tee "$RUNNER_TEMP/test.log"
+
+      - name: Materialize the emitter from the workflow commit
+        # The measured ref (e.g. the published source) predates this tool, so the
+        # emitter is loaded from the commit that defines this workflow. It is
+        # standard-library only, so this single file is all that is needed.
+        run: |
+          set -euo pipefail
+          git show "${GITHUB_SHA}:forensics/tools/emit_release_evidence.py" \
+            > forensics/tools/emit_release_evidence.py
+          python3 -c "import ast; ast.parse(open('forensics/tools/emit_release_evidence.py').read())"
+
+      - name: Emit the release evidence
+        id: emit
+        continue-on-error: true
+        # `--allow-dirty` covers the tracked build evidence the canonical build
+        # regenerates; the emitter still refuses if src/, Cargo.toml, Cargo.lock
+        # or build.rs changed, and it refuses a --ref that is not HEAD.
+        run: |
+          set -euo pipefail
+          python3 forensics/tools/emit_release_evidence.py \
+            --repo-root . \
+            --ref "${{ steps.identity.outputs.commit }}" \
+            --version "${{ steps.version.outputs.version }}" \
+            --template-build "forensics/memory-safety/campaign/safe-c33/atlas-refresh/build-${{ steps.version.outputs.version }}.json" \
+            --template-baseline "forensics/memory-safety/campaign/safe-c33/atlas-refresh/test-baseline.json" \
+            --release-dir "$RUNNER_TEMP/release" \
+            --test-log "$RUNNER_TEMP/test.log" \
+            --build-log "$RUNNER_TEMP/build.log" --libcrypto-path artifacts/phase2/libcrypto.so.3 --libssl-path court/split/libssl.so.3 \
+            --out-dir "$RUNNER_TEMP/out" \
+            --allow-dirty
+
+      - name: Upload the emitted records and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-${{ steps.version.outputs.version }}-${{ steps.identity.outputs.commit }}
+          path: |
+            ${{ runner.temp }}/out/
+            ${{ runner.temp }}/test.log
+            ${{ runner.temp }}/build.log
+          if-no-files-found: warn
+
+      - name: Fail if the measured run was red
+        if: always()
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/out/test-baseline.json"
+          if [ ! -f "$baseline" ]; then
+            echo "::error::the emitter produced no test-baseline.json (missing summary, missing DSO, or refused input)"
+            exit 1
+          fi
+          failed="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["failed"])' "$baseline")"
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::the measured library run had $failed failing test(s)"
+            exit 1
+          fi
+          echo "measured run was green"
+
+      - name: Stop the court container
+        if: always()
+        run: bash docker/openssl-rs-court.sh down

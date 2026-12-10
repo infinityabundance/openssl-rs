@@ -124,7 +124,7 @@
         {
           "kind": "file",
           "path": "evidence/etp6/MANIFEST.json",
-          "sha256": "83ee15c3b07e9ca150fa17e08dcdac052d46f74880569c46c6187e2cc475302a",
+          "sha256": "25dd7f4238240de26ea86a2d0244f80e49147063fb2311b907462fc25db7bf2b",
           "state": "present"
         }
       ],
@@ -681,7 +681,7 @@
         {
           "kind": "file",
           "path": "evidence/etp-t9/DEPENDENCIES.json",
-          "sha256": "80e3d2bda311f8f06a9a1c0a54723f0b8837053fb513c6fe84c39b875f9e9535",
+          "sha256": "fdc5537b6b2e95ba0a2cc72ee98a20c1a248b007363bd5efa8dcc04872df738a",
           "state": "present"
         }
       ],

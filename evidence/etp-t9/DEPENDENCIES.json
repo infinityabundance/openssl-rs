@@ -31602,15 +31602,15 @@
     {
       "path": "evidence/etp6/MANIFEST.json",
       "kind": "manifest",
-      "sha256": "83ee15c3b07e9ca150fa17e08dcdac052d46f74880569c46c6187e2cc475302a",
+      "sha256": "25dd7f4238240de26ea86a2d0244f80e49147063fb2311b907462fc25db7bf2b",
       "identity": {
-        "commit": "33172d66bfe4340592a38b92ba73ddd742f00278",
+        "commit": "5d5f4059b3039dfb20e8beb39cbc54a2cc541ebf",
         "kind": "structured",
         "ambiguous": false,
         "all": [
           {
             "field": "candidate.commit",
-            "value": "33172d66bfe4340592a38b92ba73ddd742f00278"
+            "value": "5d5f4059b3039dfb20e8beb39cbc54a2cc541ebf"
           }
         ],
         "upstream": [],

@@ -43,3 +43,23 @@ The canonical build target emits no `libopenssl_rs.a`, `legacy.so` or
 `bin/openssl`, so the OpenSSH prefix was assembled from the hashed pair plus
 headers from `/work/artifacts/phase2/install/include`; `configure` matched
 headers to library at 3.6.4 and no legacy provider was required.
+
+---
+
+## Correction (2026-12-09): the candidate build now exists at `235afc629`
+
+**Superseded 2026-12-09 — the `b36977a69` candidate and its `012ffd77…` /
+`4b0ce8f7…` digests stated above were true when written and are preserved as the
+record of what was believed.**
+
+The release-evidence GitHub Actions run `48419701472` built the canonical split
+pair at the published source commit `235afc629` — `libcrypto.so.3`
+`147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4` (17,358,200 B)
+and `libssl.so.3` `3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a`
+(6,999,760 B) — and measured `cargo test --lib -- --test-threads=4` = 2,833
+passed / 0 failed / 56 ignored / 2,889 total there. `atlas-refresh/build-0.0.65.json`
+now binds to `235afc629` with this pair.
+
+The curl and OpenSSH L4/L7 results above were measured against the `b36977a69`
+pair and have not been re-run against the `235afc629` split pair; they do not
+transfer to the newly measured build.

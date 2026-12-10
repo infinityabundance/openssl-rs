@@ -291,3 +291,45 @@ witnesses, does not re-measure the pair, and does not revise the re-run table or
 any verdict above. It resolves only the classification question: the split
 configuration can carry ownership evidence, and the LOCAL-offset assertions
 against libssl are inapplicable by construction rather than lost by design.
+
+---
+
+## Addendum 2026-12-09 — independent-review conditions C1–C6 recorded
+
+Records the conditions of the independent review
+`docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md` §E (verdict
+**ACCEPT-WITH-CONDITIONS**; the reviewer is not the author). With all six
+recorded here, `SPLIT-EVIDENCE-REBIND-OWNERSHIP` closes as INHERENT.
+
+- **C1 — real carrier.** The full `.symtab` result, not only the three-name
+  gate: `no-crypto-implementation` 0/645 and `no-duplicate-definitions` 0
+  (`split_artifact_check.py:27-33`, `SPLIT-MILESTONE.md:197`), plus the
+  object-state observation that 165 `OBJECT` symbols are defined in both DSOs
+  with **0** in a writable section (`.got*` excluded as relocation slots;
+  `.data.rel.ro` counted writable, still 0). No mutable static is duplicated
+  between split libssl and libcrypto.
+- **C2 — narrowed wording.** The surviving conclusion is: "no dynamically
+  visible second definition, plus a single owner at the dynamic entry points for
+  the seven probed classes; no writable duplicated static in either DSO's symbol
+  table". Any unqualified "no second copy" is withdrawn. Carry the `:244`
+  thread-event narrowing: the registration *count* is read only from libcrypto
+  statics, so without OD the claim weakens from "registered once" to "one site,
+  and it initialises".
+- **C3 — identity.** The libssl-side finding binds to the present `3dbc6e45…`;
+  the behavioural verdicts used `147b7b72…` and `0b1f22b8…`, both **absent**;
+  the tracked gate uses `0ba5490f…`. The digest, not the source id, is the
+  binding. Source-commit reconciliation (`:3-8`, `:137`, `:192`): `c9eac5264`
+  (earliest gate-bearing commit whose tree carries the cited artifact) and
+  measurement point `7749baa8d` (identical build inputs `src/`, `build.rs`,
+  `Cargo.toml`, `Cargo.lock`) plus re-run source `f31217f33` reference the
+  recorded pair (split libssl `3dbc6e45…` + libcrypto `147b7b72…`; monolithic
+  libssl `0b1f22b8…`); the witnesses are at HEAD `2f3fd3f05`.
+- **C4 — residuals.** RNG per-thread secondary topology differs from monolithic
+  (a §17 divergence elimination, not "no difference"); the allocator hook storage
+  is split monolithically / absent on the split side; `dso_shared` is absent in
+  split libssl and depends on `RT-BRIDGE-RETIREMENT`.
+- **C5 — close by the right name.** Closed as **INHERENT — no executed
+  LOCAL-offset assertion, surviving set named** (48 = 17 SI + 24 BEH + 7 OD(c)).
+  Never "an executed assertion now exists".
+- **C6 — non-claims.** Carry `:72-80` and `:287-294`: this is not a safety,
+  constant-time or other-pair result.

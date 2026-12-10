@@ -29,14 +29,14 @@
     "baseCommit": "6b33f1caa",
     "inputs": [
       {
-        "bytes": 13651450,
+        "bytes": 13645420,
         "path": "evidence/a1/SARIF.json",
-        "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+        "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
       },
       {
         "bytes": 5120,
         "path": "evidence/a5/ADMISSION.json",
-        "sha256": "d4871ec97ae3a27b8ec820896e292429e44b4db4d11d2671a69b9dc0230ddc0a"
+        "sha256": "333141b261b5269d3ce93a5bbd7c52008d960d44d737278cb80cdc2369b44216"
       },
       {
         "bytes": 2347127,
@@ -61,7 +61,7 @@
       {
         "bytes": 50642,
         "path": "evidence/etp-t12/RUN.json",
-        "sha256": "e199607d575710c65215ed33735fbeaab49935c5bbb25139a21540b8f55ea91f"
+        "sha256": "020a384ff19627e1593a300abcd67b5b3ffd0a678fa1329bef71bb358c0fe945"
       },
       {
         "bytes": 16198,
@@ -85,11 +85,11 @@
       "reproducibilityClaimed": false,
       "state": "ARTEFACT_NOT_REBUILT",
       "subject": {
-        "bytes": 13651450,
+        "bytes": 13645420,
         "kind": "evidence-artefact",
         "name": "a1-sarif",
         "path": "evidence/a1/SARIF.json",
-        "sha256": "5c0cfee62512deb08cc12f95624be64865d3e544473bae80d9aca0ab36ce7852"
+        "sha256": "9373750f69e2695b0a69ebe585693fac9c134e68065133cad4f8277a06f4bce9"
       }
     },
     {
@@ -105,7 +105,7 @@
         "kind": "evidence-artefact",
         "name": "a5-admission",
         "path": "evidence/a5/ADMISSION.json",
-        "sha256": "d4871ec97ae3a27b8ec820896e292429e44b4db4d11d2671a69b9dc0230ddc0a"
+        "sha256": "333141b261b5269d3ce93a5bbd7c52008d960d44d737278cb80cdc2369b44216"
       }
     },
     {
@@ -184,7 +184,7 @@
         "record": {
           "bytes": 50642,
           "path": "evidence/etp-t12/RUN.json",
-          "sha256": "e199607d575710c65215ed33735fbeaab49935c5bbb25139a21540b8f55ea91f"
+          "sha256": "020a384ff19627e1593a300abcd67b5b3ffd0a678fa1329bef71bb358c0fe945"
         },
         "subjectSha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
       },

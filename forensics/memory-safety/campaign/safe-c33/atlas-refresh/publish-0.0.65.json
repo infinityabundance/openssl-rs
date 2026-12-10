@@ -8,7 +8,7 @@
  "source_identity": {
   "commit": "235afc6296203b7508b90e1b49622754dd2abc67",
   "candidate_commit": "235afc6296203b7508b90e1b49622754dd2abc67",
-  "note": "Packaged from commit 235afc629, as recorded in the published .cargo_vcs_info.json. The only install-tree build receipt, atlas-refresh/build-0.0.65.json, measures an earlier source commit, b36977a6990a7115d0ca6382b23b2ab64104fbfe (2026-12-06). The published source is a later tree: `git diff --stat b36977a69 235afc629 -- src Cargo.toml Cargo.lock build.rs` reports 93 files changed (6,907 insertions, 4,737 deletions), so this receipt binds packaging identity only and does not claim that the build-0.0.65 install tree corresponds to the published source. No build was measured at 235afc629; docs/STATUS-2026-12-08.md §1 names the build-relevant candidate as b25eab9f1 and records that no measurement was re-run there. Reconciliation: build-0.0.65.json, docs/STATUS-2026-12-08.md and forensics/POST-RELEASE-0.0.65-2026-12-09.md."
+  "note": "Superseded 2026-12-09 — see `corrections`: Packaged from commit 235afc629, as recorded in the published .cargo_vcs_info.json. The only install-tree build receipt, atlas-refresh/build-0.0.65.json, measures an earlier source commit, b36977a6990a7115d0ca6382b23b2ab64104fbfe (2026-12-06). The published source is a later tree: `git diff --stat b36977a69 235afc629 -- src Cargo.toml Cargo.lock build.rs` reports 93 files changed (6,907 insertions, 4,737 deletions), so this receipt binds packaging identity only and does not claim that the build-0.0.65 install tree corresponds to the published source. No build was measured at 235afc629; docs/STATUS-2026-12-08.md §1 names the build-relevant candidate as b25eab9f1 and records that no measurement was re-run there. Reconciliation: build-0.0.65.json, docs/STATUS-2026-12-08.md and forensics/POST-RELEASE-0.0.65-2026-12-09.md."
  },
  "packaging": {
   "status": "PUBLISHED",
@@ -19,7 +19,7 @@
   "note": "MEASURED from the registry-served payload on 2026-12-09: the published .crate was downloaded from static.crates.io/crates/openssl-rs/openssl-rs-0.0.65.crate, its sha256 recomputed, and its size and file membership read from the downloaded bytes. The published crate is 10,332,878 B / 1,375 files. These are the published values, not the earlier dry-run values (10,327,905 B / 1,370 files, sha256 28ec5cf9…)."
  },
  "artefacts": {
-  "note": "Install-tree hashes are recorded in atlas-refresh/build-0.0.65.json, measured at b36977a69, not at the published source commit 235afc629. The crate ships source and documentation only, with no binary, so the published payload carries no install-tree artefact."
+  "note": "Superseded 2026-12-09 — see `corrections`: Install-tree hashes are recorded in atlas-refresh/build-0.0.65.json, measured at b36977a69, not at the published source commit 235afc629. The crate ships source and documentation only, with no binary, so the published payload carries no install-tree artefact."
  },
  "evidence_position": {
   "closure": "Not re-measured at 0.0.65. Measurements are recorded at their own source commits; this receipt binds packaging identity only.",
@@ -27,11 +27,20 @@
   "boundary_seal": "BOUNDARY and SEAL gates remain NOT_RUN for the S16-S61 cluster. Preparing or publishing a release discharges nothing."
  },
  "instruments_not_run_at_this_identity": [
-  "full library test suite at the published source commit 235afc629 (NOT_RUN; the last recorded full-library floor is 2,823 passed / 0 failed / 56 ignored in docs/TODO-LEDGER.json, and the 2,831 preparation-tree run is recorded at 3ac87e83e in evidence/release-0.0.65/PUBLICATION.md)",
-  "install-tree rebuild at the published source commit 235afc629 (NOT_RUN; build-0.0.65.json measures the earlier tree b36977a69)",
+  "Superseded 2026-12-09 — see `corrections`: full library test suite at the published source commit 235afc629 (NOT_RUN; the last recorded full-library floor is 2,823 passed / 0 failed / 56 ignored in docs/TODO-LEDGER.json, and the 2,831 preparation-tree run is recorded at 3ac87e83e in evidence/release-0.0.65/PUBLICATION.md)",
+  "Superseded 2026-12-09 — see `corrections`: install-tree rebuild at the published source commit 235afc629 (NOT_RUN; build-0.0.65.json measures the earlier tree b36977a69)",
   "both consumer closures (not re-measured at 0.0.65)",
   "ASan, TSan, dudect, authority differential, full forensic regeneration",
   "independent review of the release itself"
+ ],
+ "corrections": [
+  {
+   "date": "2026-12-09",
+   "supersedes": "source_identity.note, artefacts.note, instruments_not_run_at_this_identity[0] and [1]",
+   "was": "No build or full library test was measured at 235afc629; atlas-refresh/build-0.0.65.json was said to measure the earlier tree b36977a69 and test-baseline to name the earlier candidate.",
+   "now": "A build and a full library test run WERE measured at 235afc629 by the release-evidence GitHub Actions run 48419701472. atlas-refresh/build-0.0.65.json now binds to 235afc629 (source-tree digest b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d, 960 files) and records the canonical split pair libcrypto.so.3 147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4 (17,358,200 B) / libssl.so.3 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a (6,999,760 B), the two published release assets. atlas-refresh/test-baseline.json also binds to 235afc629 and records cargo test --lib -- --test-threads=4 = 2833 passed / 0 failed / 56 ignored / 2889 total.",
+   "evidence": "GitHub Actions run 48419701472; atlas-refresh/build-0.0.65.json; atlas-refresh/test-baseline.json; atlas-refresh/publish-0.0.65.json"
+  }
  ],
  "release_process": {
   "merge": "Not performed: PR #104 is OPEN / MERGEABLE / BLOCKED at 235afc629; main has not advanced.",

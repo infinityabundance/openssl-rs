@@ -157,20 +157,26 @@
     },
     {
       "generator": "B8",
-      "declared": "942d809870b0c1e40262c80a438af68822fe8b74",
-      "full": "942d809870b0c1e40262c80a438af68822fe8b74",
+      "declared": "7a4d58b41d97adb13fda75316c4995f513f4f2eb",
+      "full": "7a4d58b41d97adb13fda75316c4995f513f4f2eb",
       "producer": "evidence/b8/build_evidence.py",
       "record": "evidence/b8",
       "producerPresent": true,
       "recordPresent": true,
       "ancestorOfHead": true,
       "provenance": "resolved in the clone; producer and record present at the pin. The records were re-emitted deterministically at 942d80987 through the enforcing snapshot driver (the flag-aware producer accepts --source-commit), so the pin is evidence metadata naming the source commit S = 942d80987, which contains both the executed producer and the re-emitted records.",
-      "reproduction": "re-emitted deterministically at 942d80987 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-B8-A19-2026-12-08.md; the before counts remain observed at 2ed2cd79f and are not re-stamped; --check reports code=CE_OK files=4"
+      "reproduction": "re-emitted deterministically at 942d80987 (driver runs [0, 0], byte-identical to the written records) in forensics/CHAIN-FINAL-B8-A19-2026-12-08.md; the before counts remain observed at 2ed2cd79f and are not re-stamped; --check reports code=CE_OK files=4",
+      "superseded": [
+        {
+          "declared": "942d809870b0c1e40262c80a438af68822fe8b74",
+          "full": "942d809870b0c1e40262c80a438af68822fe8b74"
+        }
+      ]
     },
     {
       "generator": "A13",
-      "declared": "6b33f1caa",
-      "full": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47",
+      "declared": "c00ceffb827dce333161a51b223f6c97d8081029",
+      "full": "c00ceffb827dce333161a51b223f6c97d8081029",
       "producer": "evidence/a13/build_evidence.py",
       "record": "evidence/a13",
       "producerPresent": false,
@@ -183,12 +189,26 @@
       "declaredField": "sourceIdentity.baseCommit",
       "generatedAt": null,
       "generatedAtStatus": "NOT_RUN: the unique full-digest-set commit search was not performed; no identity invented",
-      "decisionRecord": "forensics/PRE-WORK-MARKERS.md"
+      "decisionRecord": "forensics/PRE-WORK-MARKERS.md",
+      "superseded": [
+        {
+          "declared": "6b33f1caa",
+          "full": "6b33f1caaf9fb01c0b1f15e62ce91c901bf7cc47"
+        },
+        {
+          "declared": "c124c06c17b8108a8352030bbb1b05c50c82c144",
+          "full": "c124c06c17b8108a8352030bbb1b05c50c82c144"
+        },
+        {
+          "declared": "c988f20845c4e439aefc2e03e1609c516fad0f7d",
+          "full": "c988f20845c4e439aefc2e03e1609c516fad0f7d"
+        }
+      ]
     },
     {
       "generator": "A16",
-      "declared": "5f2bd83c554a0934bf1745373d9db55dcb1494d8",
-      "full": "5f2bd83c554a0934bf1745373d9db55dcb1494d8",
+      "declared": "8a5d7064d3b18fc4db25830d9bde22519747c92e",
+      "full": "8a5d7064d3b18fc4db25830d9bde22519747c92e",
       "producer": "evidence/a16/build_evidence.py",
       "record": "evidence/a16",
       "freezeTime": true,
@@ -215,13 +235,33 @@
         {
           "declared": "2e9746c94ee491ba669abd20b4fbf3ffb70d8200",
           "full": "2e9746c94ee491ba669abd20b4fbf3ffb70d8200"
+        },
+        {
+          "declared": "5f2bd83c554a0934bf1745373d9db55dcb1494d8",
+          "full": "5f2bd83c554a0934bf1745373d9db55dcb1494d8"
+        },
+        {
+          "declared": "d5fa3bbe5dece7bf6c4985fc3469c122a9070093",
+          "full": "d5fa3bbe5dece7bf6c4985fc3469c122a9070093"
+        },
+        {
+          "declared": "28ed99402a7eb2d9c309f90798e58859524773f6",
+          "full": "28ed99402a7eb2d9c309f90798e58859524773f6"
+        },
+        {
+          "declared": "508a6245cd3da20f111b231c1affde98fecb3e75",
+          "full": "508a6245cd3da20f111b231c1affde98fecb3e75"
+        },
+        {
+          "declared": "cc820083dcee9053b7964fa5a051e81ad4af4203",
+          "full": "cc820083dcee9053b7964fa5a051e81ad4af4203"
         }
       ]
     },
     {
       "generator": "A11",
-      "declared": "2bb2727cad48e76f84ed724500430dd030e01eed",
-      "full": "2bb2727cad48e76f84ed724500430dd030e01eed",
+      "declared": "f147642065f41883b669d2466ae0d47d21484f5b",
+      "full": "f147642065f41883b669d2466ae0d47d21484f5b",
       "producer": "evidence/a11/build_evidence.py",
       "record": "evidence/a11",
       "freezeTime": true,
@@ -248,6 +288,26 @@
         {
           "declared": "9d1ee042b1c35104f737032b54cbee44365bce9b",
           "full": "9d1ee042b1c35104f737032b54cbee44365bce9b"
+        },
+        {
+          "declared": "2bb2727cad48e76f84ed724500430dd030e01eed",
+          "full": "2bb2727cad48e76f84ed724500430dd030e01eed"
+        },
+        {
+          "declared": "24545019b5c58e5a0c5b177d16827a425e686fec",
+          "full": "24545019b5c58e5a0c5b177d16827a425e686fec"
+        },
+        {
+          "declared": "64c4e56bd50c93ceb31c8182d6e2339e54f03ba8",
+          "full": "64c4e56bd50c93ceb31c8182d6e2339e54f03ba8"
+        },
+        {
+          "declared": "b74d29cb929d6e5bc5d7eec68d4b2c8a6133f09e",
+          "full": "b74d29cb929d6e5bc5d7eec68d4b2c8a6133f09e"
+        },
+        {
+          "declared": "5a804b581f80de84ffc3ff4895c8edecc810a095",
+          "full": "5a804b581f80de84ffc3ff4895c8edecc810a095"
         }
       ]
     }

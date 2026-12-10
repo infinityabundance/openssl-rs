@@ -1,47 +1,54 @@
 {
-  "receipt": "build-0.0.65",
-  "kind": "candidate-install-build",
-  "crate": "openssl-rs",
-  "version": "0.0.65",
-  "status": "PREPARED",
-  "purpose": "Install-tree identity for the 0.0.65 crate, transcribed from the tracked 0.0.65 build evidence and the canonical builds' candidate receipt.",
-  "derived_from": [
-    "evidence/release-0.0.65/BUILD.md: source commit, crate version, and the libcrypto.so.3 / libssl.so.3 SHA-256 values (identical across both canonical builds)",
-    "court/build65/CANDIDATE-89cd140f.json: artifact sizes, build id and git source tree; the two canonical builds recorded there exited 0",
-    "forensics/tools/phase7_courts.py::_source_tree_digest: the recorded digest rule, recomputed from the git tree at commit b36977a6990a7115d0ca6382b23b2ab64104fbfe (945 files). The method was validated by recomputing build-0.0.54's field from its recorded commit and reproducing 6b1b03255ac69f7b83a15cc89c29ba3dfdfd3a0a772af6077a182a458df0d98f exactly"
-  ],
-  "source_identity": {
-    "measured_source_commit": "b36977a6990a7115d0ca6382b23b2ab64104fbfe",
-    "measured_source_tree_digest": "0a558d48c97f55b65a32d652e2838ee2356b0df79df9358e9f53629cf043583a",
-    "build_source_tree_digest": "0a558d48c97f55b65a32d652e2838ee2356b0df79df9358e9f53629cf043583a",
-    "build_source_tree_digest_rule": "sha256 over canonical JSON of sorted [relpath, size, sha256] for src/, Cargo.toml, Cargo.lock, build.rs (forensics/tools/phase7_courts.py::_source_tree_digest); 945 files at b36977a69",
-    "working_tree_at_build": "clean for src/, Cargo.toml, Cargo.lock and build.rs at b36977a69; court/build65/CANDIDATE-89cd140f.json records only artifacts/ modifications"
-  },
   "artefacts": {
     "libcrypto.so.3": {
-      "path": "court/build65/candidate/libcrypto.so.3",
-      "sha256": "012ffd77cffa0de232307e6a53e37721a39e3dcefbe232dc5a309746ff32c250",
-      "size": 70856616,
-      "soname": "libcrypto.so.3",
-      "note": "identical across both canonical builds; equal to libcrypto.so.3.unstripped in court/build65/CANDIDATE-89cd140f.json"
+      "note": "split pair built at 235afc629 by the release-evidence workflow; sha256 and size measured from the built library.",
+      "path": "artifacts/phase2/libcrypto.so.3",
+      "sha256": "147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4",
+      "size": 17358200,
+      "soname": "libcrypto.so.3"
     },
     "libssl.so.3": {
-      "path": "court/build65/candidate/libssl.so.3",
-      "sha256": "4b0ce8f762ce1eab91e1456da1504811f716410649ffae550f6596db1d3d66af",
-      "size": 70565544,
-      "soname": "libssl.so.3",
-      "note": "identical across both canonical builds; equal to libssl.so.3.unstripped in court/build65/CANDIDATE-89cd140f.json"
+      "note": "split pair built at 235afc629 by the release-evidence workflow; sha256 and size measured from the built library.",
+      "path": "court/split/libssl.so.3",
+      "sha256": "3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a",
+      "size": 6999760,
+      "soname": "libssl.so.3"
     }
   },
+  "crate": "openssl-rs",
+  "derived_from": [
+    "test.log: `cargo test --lib -- --test-threads=4` summary parsed from the last `test result` line (2833 passed, 0 failed, 56 ignored, 2889 total)",
+    "build.log: release-evidence build log for the libcrypto (build_phase2.sh) and split libssl (split_build.sh) pair built at 235afc629",
+    "artifacts/phase2/libcrypto.so.3: built libcrypto.so.3 sha256 147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4 (17358200 bytes)",
+    "court/split/libssl.so.3: built libssl.so.3 sha256 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a (6999760 bytes)",
+    "forensics/tools/emit_release_evidence.py: regenerated every measured field in this record from the inputs above",
+    "forensics/tools/phase7_courts.py::_source_tree_digest: recomputed the source-tree digest at 235afc6296203b7508b90e1b49622754dd2abc67 over 960 files (sha256 b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d)"
+  ],
+  "kind": "candidate-install-build",
   "measured_candidate": {
-    "build_id": "9965f607423129934e73fc355dd09dbbf7541939",
-    "source_commit": "b36977a6990a7115d0ca6382b23b2ab64104fbfe",
-    "source_tree": "17e31f982ee5fc0a4eaf7662bf831743ebd4152e",
-    "receipt": "court/build65/CANDIDATE-89cd140f.json"
+    "build_id": "147b7b72276c308523ae693d1ddedd58c3fbf427889db03f65a3500c76e497b4",
+    "receipt": "emit-manifest.json",
+    "source_commit": "235afc6296203b7508b90e1b49622754dd2abc67",
+    "source_tree": "b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d"
   },
   "non_claims": [
     "This is a build receipt, not a publish receipt: no upload or registry state is asserted.",
     "No constant-time, downstream, functional or closure evidence is bound by this receipt.",
-    "The source-tree digest is recomputed from the git tree at the recorded commit using the documented rule, not read from a build log; the build was clean for the four enumerated inputs."
-  ]
+    "The source-tree digest is recomputed from the git tree at the recorded commit using the documented rule, not read from a build log; the build was clean for the four enumerated inputs.",
+    "The split pair recorded here is the pair built by the release-evidence workflow at the recorded commit; this is not a claim that the canonical build emits the split pair (CANONICAL-SPLIT-LINK is tracked separately)."
+  ],
+  "purpose": "Install-tree identity for the 0.0.65 crate, regenerated by the release-evidence workflow from one build + `cargo test --lib -- --test-threads=4` run at the recorded source commit.",
+  "receipt": "build-0.0.65",
+  "source_identity": {
+    "build_head": "235afc6296203b7508b90e1b49622754dd2abc67",
+    "build_ran_at_head": true,
+    "build_source_tree_digest": "b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d",
+    "build_source_tree_digest_rule": "sha256 over canonical JSON of sorted [relpath, size, sha256] for src/, Cargo.toml, Cargo.lock, build.rs (forensics/tools/phase7_courts.py::_source_tree_digest); 960 files at 235afc629",
+    "install_source_commit": "235afc6296203b7508b90e1b49622754dd2abc67",
+    "measured_source_commit": "235afc6296203b7508b90e1b49622754dd2abc67",
+    "measured_source_tree_digest": "b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d",
+    "working_tree_at_build": "clean for src/, Cargo.toml, Cargo.lock and build.rs at 235afc629 (tree digest b574e79d8fededf26d128347e98ef592f72ce033208b8f0bcb9f6859904ebc1d, 960 files) when this record was regenerated; any other modifications are recorded in emit-manifest.json"
+  },
+  "status": "PREPARED",
+  "version": "0.0.65"
 }

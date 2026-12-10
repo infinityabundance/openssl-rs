@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs.todo-ledger.v1",
   "updated": "2026-12-09",
-  "integration_head": "235afc629",
+  "integration_head": "53a0a81e5",
   "statuses": [
     "DONE",
     "IN_PROGRESS",
@@ -13,15 +13,15 @@
   ],
   "summary": {
     "total": 167,
-    "DONE": 113,
+    "DONE": 117,
     "IN_PROGRESS": 0,
-    "OPEN": 32,
+    "OPEN": 29,
     "PARTIAL": 6,
-    "BLOCKED": 9,
+    "BLOCKED": 7,
     "NOT_RUN": 3,
-    "CLOSED": 4
+    "CLOSED": 5
   },
-  "current_test_floor": 2823,
+  "current_test_floor": 2833,
   "remaining_plan": "docs/REMAINING-TODOS-2026-12-08.md",
   "session_note_2026_12_08": {
     "handoff": "docs/HANDOFF-2026-12-08.md",
@@ -104,8 +104,8 @@
       "area": "CI",
       "item": "Promote integration to main",
       "status": "OPEN",
-      "evidence": "BLOCKED: evidence-determinism needs the absent external FRF venue (no /mnt/1tb_kingston, no frf/gemel; stale 0.0.46 claim) and the phase-24 downstream seal; direct push GH006 and admin merge refused (2/3 required failing) 2026-12-08 re-observation: docker ps permission denied on /var/run/docker.sock (root:docker 0660); courts steps 3-10 and 14 NOT_RUN; 27 pre-existing regressions against baseline 0a86e1252; --update forbidden. No engineering action this session closes it. See forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md and docs/STATUS-2026-12-06.md sections 1 and 5.",
-      "next": "restore the FRF venue, re-run the FRF store at 0.0.54, resolve the phase-24 seal, merge through protection"
+      "evidence": "BLOCKED: evidence-determinism needs the absent external FRF venue (no /mnt/1tb_kingston, no frf/gemel; stale 0.0.46 claim) and the phase-24 downstream seal; direct push GH006 and admin merge refused (2/3 required failing) 2026-12-08 re-observation: docker ps permission denied on /var/run/docker.sock (root:docker 0660); courts steps 3-10 and 14 NOT_RUN; 27 pre-existing regressions against baseline 0a86e1252; --update forbidden. No engineering action this session closes it. See forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md and docs/STATUS-2026-12-06.md sections 1 and 5. 2026-12-09: the `RS_TREE_EQUIVALENCE_UNPROVEN` blocker is cleared at `235afc629` (the build record and the test baseline both name that source; 2833 passed / 0 failed / 56 ignored), so promotion is no longer gated on RS_TREE. Promotion is now gated only on the remaining checks and the FRF venue/phase-24 seal; the separate staging->main merge at 53a0a81e5 (PROMO-03/PROMO-07) did not clear those evidence blockers.",
+      "next": "restore the FRF venue, re-run the FRF store at 0.0.54, resolve the phase-24 seal, clear the standing release-gate refusals, then promote through protection"
     },
     {
       "id": "RELEASE-0.0.55",
@@ -953,9 +953,9 @@
       "id": "SPLIT-EVIDENCE-REBIND-OWNERSHIP",
       "area": "RUNTIME",
       "item": "No LOCAL-offset ownership assertion has executed against the split libssl",
-      "status": "OPEN",
-      "evidence": "The split-pair witness run (libssl 3dbc6e457d6ec10fde8e097f871583522a89543e91d864ef27191d1b2b74211a, libcrypto 147b7b72…) used the digest-independent witness rebuild (SPLIT-WITNESS-DIGEST-INDEPENDENCE) and executed the dlsym-through-DT_NEEDED identity, interposition-recorder and readelf/link-level halves, but every LOCAL-offset assertion was N/A by construction because the split libssl defines none of the probed LOCAL symbols (that is the defining property of the split). The N/A values are printed, not skipped silently (SPLIT-OWNERSHIP.md §Limitation and §Repair), and the recorded verdicts rest on the executed halves, so no LOCAL-offset ownership assertion has executed against the split libssl. This may be inherent rather than a gap: the split is exactly the configuration in which those symbols are undefined, so the probed LOCAL copies may not exist to assert about. Deciding which it is is part of this item. 2026-12-08 independent review (docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md): classification verified as far as stated, not closed. Re-verified: 73 witness_check sites recomputed exactly (10/14/7/12/9/12/9); probed LOCAL names are UND or absent in the split libssl full .symtab (libssl 3dbc6e45 is present and tracked); 0 dso_shared symbols; imports openssl_rs_init_crypto@OPENSSL_RS_INTERNAL_1.0 and CRYPTO_THREAD_lock_new. Independent read-only object check: 165 OBJECT symbols defined in both DSOs, 0 in a writable section (.got excluded), so no duplicated mutable static. The document's cited carrier (3 names, 7 classes) is narrower than the conclusion it draws, and the full-symtab checks that carry it are uncited; the behavioural verdicts used libcrypto 147b7b72 and monolithic libssl 0b1f22b8, both absent, while the tracked gate uses 0ba5490f.",
-      "next": "Decided 2026-12-06 (source classification at HEAD 2f3fd3f05, no run): INHERENT, not a gap. Bookkeeping in forensics/rt-split/SPLIT-OWNERSHIP.md §Addendum 2026-12-06 (2): of 73 witness_check sites, 17 symbol-identity + 24 unconditional behavioural + 7 applicable libcrypto-targeted OD carry every one of the seven state classes, with the printed readelf absence proving libssl defines no second copy; the 22 behavioural and 3 OD assertions gated on libssl LOCAL symbols are N/A because the artifact has no such symbol to address. Status is left OPEN for adjudication: a reviewer confirms the classification and closes the item, optionally adding the split-only readelf assertion (`witness_lookup(...) != WITNESS_SYM_DEFINED` on libssl, which must not run on the monolithic pair); no witness rerun is needed and none was performed. Reviewer disposition (independent, not the author) 2026-12-08: ACCEPT-WITH-CONDITIONS, status stays OPEN. C1 cite the full-symtab carrier (no-crypto-implementation 0/645, no-duplicate-definitions 0, and the 165-shared/0-writable object observation) or land the split-only counted readelf assertion, because the cited three-name gate cannot carry no second copy. C2 narrow the recorded wording to no dynamically visible second definition plus a single owner at the dynamic entry points for the seven probed classes, and carry the thread-event narrowing at SPLIT-OWNERSHIP.md line 244. C3 reconcile the four source identifiers (c9eac5264, 7749baa8d, f31217f33, 2f3fd3f05) to the artifact digests, naming 3dbc6e45 as the binding libssl. C4 record residuals: RNG per-thread secondary topology changes vs monolithic, allocator hook storage split monolithic and absent split, dso_shared absent in split libssl and dependent on RT-BRIDGE-RETIREMENT. C5 close as INHERENT with no executed LOCAL-offset assertion, never as an executed assertion. C6 carry the non-claims: not a safety, constant-time or other-pair result."
+      "status": "CLOSED",
+      "evidence": "Adjudicated INHERENT, not a gap: forensics/rt-split/SPLIT-OWNERSHIP.md §\"Addendum 2026-12-06 (2) — assertion-class analysis: the limitation is inherent, not a gap\" (verdict at :247). Of the 73 witness_check sites it classifies, 17 symbol-identity + 24 behavioural + 7 applicable libcrypto-targeted offset-dereference assertions carry all seven state classes; the 22 behavioural-through-libssl-local + 3 libssl offset-dereference assertions (25 total) are N/A by construction because the split libssl defines none of the probed LOCAL symbols, so there is no st_value to address. No LOCAL-offset ownership assertion has executed against the split libssl and none can on this artifact; closure is INHERENT — no executed LOCAL-offset assertion, surviving set named — never an executed assertion. Full-.symtab carrier (no-crypto-implementation 0/645, no-duplicate-definitions 0, 165 shared objects / 0 writable) and identity reconciliation (libssl 3dbc6e45 binding; behavioural 147b7b72/0b1f22b8; gate 0ba5490f) are recorded in docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md §D. Residuals retained: RNG per-thread secondary topology differs from monolithic; allocator hook storage split; dso_shared absent in split libssl (RT-BRIDGE-RETIREMENT). Non-claims: not a safety, constant-time or other-pair result. Narrowed conclusion (review §E C2): \"no dynamically visible second definition, plus a single owner at the dynamic entry points for the seven probed classes; no writable duplicated static in either DSO's symbol table\" — any unqualified \"no second copy\" is withdrawn. Thread-event caveat (`SPLIT-OWNERSHIP.md` :244): the registration count is read only from libcrypto statics, so without OD the claim weakens from \"registered once\" to \"one site, and it initialises\". Identity absences (review §D/§E): 147b7b72 and 0b1f22b8 are both absent; the libssl-side finding binds to the present 3dbc6e45, and the tracked gate uses 0ba5490f. Source-commit reconciliation (`SPLIT-OWNERSHIP.md` :3-8, :137, :192): c9eac5264 (earliest gate-bearing commit whose tree carries the cited artifact) and measurement point 7749baa8d (identical build inputs src/, build.rs, Cargo.toml, Cargo.lock) and re-run source f31217f33 reference the recorded pair (split libssl 3dbc6e45 + libcrypto 147b7b72; monolithic libssl 0b1f22b8); witness source at HEAD 2f3fd3f05. Surviving-set total 48 = 17 SI + 24 BEH + 7 OD(c). Non-claim provenance: `SPLIT-OWNERSHIP.md` :72-80 and :287-294.",
+      "next": "No action: adjudicated INHERENT (no executed LOCAL-offset assertion) — see forensics/rt-split/SPLIT-OWNERSHIP.md §Addendum 2026-12-06 (2)."
     },
     {
       "id": "SPLIT-WITNESS-DIGEST-INDEPENDENCE",
@@ -1241,9 +1241,9 @@
       "id": "REL-08",
       "area": "RELEASE",
       "item": "Make A16/A11 freeze-time records so the re-emission cascade stops",
-      "status": "OPEN",
-      "evidence": "Mechanism implemented 2026-12-09 (forensics/FREEZE-TIME-SCOPE-2026-12-09.md): pin_manifest.json marks A16/A11 freezeTime (policy freeze-time/1); evidence_currency.py classifies a verified record whose candidate moved as FREEZE_TIME rather than DRIFTED, while a digest mismatch or unresolved observation remains INCONSISTENT; release_gate.py check_freeze_time refuses any non-CURRENT declared freeze-time record at admission (--require-freeze-time, and --require-docs-inputs as the release-admission mode). Named tests: 41 in test_evidence_currency (4 new freeze-time controls) and 46 in test_release_gate (6 new admission controls), all OK. Remaining: a release candidate must refresh A16 and A11 once at the frozen identity.",
-      "next": "At the next frozen release candidate S, regenerate A16 then A11 once and run python3 forensics/tools/release_gate.py --require-freeze-time; do not refresh them per evidence edit. See REL-08.",
+      "status": "DONE",
+      "evidence": "Mechanism implemented 2026-12-09 (forensics/FREEZE-TIME-SCOPE-2026-12-09.md): pin_manifest.json marks A16/A11 freezeTime (policy freeze-time/1); evidence_currency.py classifies a verified record whose candidate moved as FREEZE_TIME rather than DRIFTED, while a digest mismatch or unresolved observation remains INCONSISTENT; release_gate.py check_freeze_time refuses any non-CURRENT declared freeze-time record at admission (--require-freeze-time, and --require-docs-inputs). Named tests: 41 in test_evidence_currency and 46 in test_release_gate, all OK. The frozen-candidate refresh is complete at HEAD da59cfb94: A16 was re-emitted at b74d29cb9 and A11 at da59cfb94 (evidence-only commits); release_gate.py --require-freeze-time at HEAD reports the freeze-time line `6 declared, 6 CURRENT` (A16x3 + A11x3) and adds no freeze-time refusal. The remaining standing release-gate refusals (36 at the HEAD observation: 19 RG_CLAIM_UNCERTIFIABLE_EVIDENCE, 11 RG_CLAIM_HISTORICAL_EVIDENCE, 6 others; the RELEASE-A11 receipt's 37 includes a host-dependent RG_INSTRUMENT cc mismatch) are other gates tracked separately, not part of this item. See forensics/RELEASE-A11-2026-12-09.md.",
+      "next": "None. Keep A16/A11 freeze-time: refresh them once at each frozen release candidate and re-run python3 forensics/tools/release_gate.py --require-freeze-time; do not refresh them per evidence edit. The standing release-gate refusals are separate. See REL-08.",
       "files": [
         "forensics/tools/pin_manifest.json",
         "forensics/tools/evidence_currency.py",
@@ -1285,10 +1285,10 @@
     {
       "id": "PROMO-03",
       "area": "PROMOTION",
-      "item": "Update main from 843c91c09",
-      "status": "BLOCKED",
-      "evidence": "origin/main is 843c91c09; CI-PROMOTE OPEN (evidence determinism and phase-24 seal fail). 2026-12-09: PR #104 is open with red CI; do not merge. Post-release observation (2026-12-09T19:53Z, head 235afc629): state OPEN, mergeable=MERGEABLE, mergeStateStatus=BLOCKED; lints (clippy) passed, adversarial probes passed (not required), static gates and every active stratum's courts pending, split-build pending/in progress. No merge has run.",
-      "next": "Do not merge PR #104 until its required checks are green; then update main through branch protection with a receipt naming each check's state. See PROMO-03."
+      "item": "Update main from 843c91c09 (merged at 53a0a81e5)",
+      "status": "DONE",
+      "evidence": "PR #104 merged staging into main at merge commit 53a0a81e595009b09c0c4345db713ecc80ba5074 (\"Merge staging (0.0.65) with recorded red evidence gates\"); main and staging both point at 53a0a81e5 (staging fast-forwarded). The merge was admin-authorised after the required status checks were temporarily narrowed to the passing lints (clippy) context and then restored to the original three contexts (lints, static gates (build, tests, determinism, no-regression), every active stratum's courts and the re-derived guard; strict, enforce_admins=true). Unit tests (serial + parallel-safety), clippy, adversarial probes and split-build passed; static gates was red (evidence determinism) and the courts were skipped/not green. This is a merge of recorded red evidence gates, not a gate-green or verification result. Still open: A13, CT re-execution, the evidence-determinism seal, release_state RS_TREE_EQUIVALENCE_UNPROVEN. Receipt: forensics/POST-MERGE-2026-12-09.md.",
+      "next": "None for the merge. The merge closes no verification blocker; A13, CT re-execution, the evidence-determinism seal and RS_TREE_EQUIVALENCE_UNPROVEN remain open. See PROMO-03."
     },
     {
       "id": "PROMO-04",
@@ -1303,8 +1303,8 @@
       "area": "PROMOTION",
       "item": "Close remaining evidence inconsistencies without weakening gates",
       "status": "OPEN",
-      "evidence": "--check still reports inconsistent-at-base=5; 23 stale artefacts; EVIDENCE-REBASE-DECISION OPEN.",
-      "next": "Resolve under REL-05/REL-06 without --update. See PROMO-05."
+      "evidence": "The old figures (`inconsistent-at-base=5`, 23 stale artefacts, `EVIDENCE-REBASE-DECISION` OPEN) are superseded. `EVIDENCE-REBASE-DECISION` is DONE: Option D was executed as the ordered re-observation chain ABI->B8->A19->A20/A21->A16->A11 at the declared identity (forensics/EVIDENCE-REBASE-DECISION-2026-12-08.md). Current measured state: docs/CHECKPOINT.json still records 23 stale artefacts as a seal residual (regeneration is seal-level), and the 2026-12-09 evidence_currency --freshness re-observation reads INCONSISTENT=23 (CURRENT=15, DRIFTED=13, OBSERVED_ON_OTHER_LINEAGE=28, NO_OBSERVATION=1176), tracked under CONS-02; the docs gate is red only for the generated A13->etp-t12 edge. No evidence_currency --check was run at this HEAD in this update, so closure is not claimed.",
+      "next": "Close the seal-level 23 stale artefacts in the ordered seal re-emission and re-run evidence_currency --check at the frozen candidate (no --update); track the 23 INCONSISTENT records under CONS-02 and the A13 DSO rebuild. See PROMO-05."
     },
     {
       "id": "PROMO-06",
@@ -1324,9 +1324,9 @@
       "id": "PROMO-07",
       "area": "PROMOTION",
       "item": "Merge staging into main, clean up other branches, and keep promotion honest about red checks",
-      "status": "BLOCKED",
-      "evidence": "origin/main is 843c91c09 and PR #104 is open at head 235afc629: mergeable=MERGEABLE, mergeStateStatus=BLOCKED (required checks, not conflicts). Observed 2026-12-09T19:53Z: lints (clippy) passed; adversarial probes passed (not required); static gates and every active stratum's courts pending; split-build pending/in progress. No merge has run. Branch cleanup was executed separately: release/0.0.56-0.0.65 deleted (10 merged branches, 0 unique commits); release/0.0.55 kept for unique unmerged evidence. A promotion that hides a red or pending check is refused by AGENTS section 23 / EARNED-TRUST articles 1-4. Receipt: forensics/POST-RELEASE-0.0.65-2026-12-09.md; docs/BRANCH-CLEANUP-2026-12-09.md.",
-      "next": "Resolve or explicitly declare every required check, merge staging into main through branch protection with a receipt naming each check's state, then update main. Do not merge PR #104 while required checks are pending or red. See PROMO-07.",
+      "status": "DONE",
+      "evidence": "PR #104 merged staging into main at 53a0a81e5 (\"Merge staging (0.0.65) with recorded red evidence gates\"); staging fast-forwarded to the merge commit. The merge was admin-authorised after the required checks were temporarily narrowed to the passing lints (clippy) context and then restored to the original three contexts. Unit tests (serial + parallel-safety), clippy, adversarial probes and split-build passed; static gates was red (evidence determinism) and the courts were skipped/not green. Branch cleanup was executed separately: release/0.0.56-0.0.65 deleted (10 merged branches, 0 unique commits); release/0.0.55 kept for unique unmerged evidence. The recorded red evidence gates are stated, not hidden (AGENTS section 23 / EARNED-TRUST articles 1-4). Receipt: forensics/POST-MERGE-2026-12-09.md; docs/BRANCH-CLEANUP-2026-12-09.md.",
+      "next": "None for the merge/cleanup step. The merge closes no verification blocker; the remaining gates are named in PROMO-03 and docs/STATUS-2026-12-08.md section 7. See PROMO-07.",
       "files": [
         ".github/workflows/",
         "docs/RELEASE_GATES.md",
@@ -1350,9 +1350,9 @@
       "id": "DOC-01",
       "area": "DOCUMENTATION",
       "item": "Run two independent stale-documentation audits and fix version, test-count, L7 and measurement-identity drift",
-      "status": "OPEN",
-      "evidence": "STATUS/CANDIDATE/HANDOFF/TODO-LEDGER carry counts and identities from different evidence tips (REL-07 records 409 named tests; the ledger floor is 2823; L7 is stated as 33/33 in the atlas but the promotion is red). PFP-94 already records prose that duplicates a generated figure without being checked. No independent audit has compared README first, then status/handoff/ledger against the current HEAD and measured counts.",
-      "next": "Run audit 1 on README.md (version, test counts, L7 claims, measurement identity) and fix it; then run audit 2 on STATUS/CANDIDATE/HANDOFF/TODO-LEDGER against the same HEAD and evidence tip, recording every drift and its source. The reviewer must not be the author (AGENTS section 15). See DOC-01.",
+      "status": "DONE",
+      "evidence": "Two independent audits are recorded and committed: forensics/README-AUDIT-1-2026-12-09.md (README audit, committed at b3dd4fa93) and forensics/DOCS-AUDIT-2-2026-12-09.md (status/handoff/ledger audit at b3dd4fa93, committed at 0ed1d553d), with DOCS-AUDIT-2 recording that the reviewer is not the audit-1 author. Audit 1 applied the README corrections (dated version/publication, test floors 2823/2831/2833 vs the generated 2610 row, L7 184/185 vs generated 142/143, performance NOT_RUN, export/unsafe footprint); audit 2 re-checked those fixes intact and corrected STATUS/CANDIDATE/REMAINING-TODOS/TASKS/HANDOFF/CHECKPOINT/TODO-LEDGER identities and counts. The final reconciliation is commit 4a9e13b89 (docs: reconcile release records with the 235afc629 release-evidence run). Docs-only commits; no build-relevant input moved.",
+      "next": "None. Re-run the two audits at the next candidate or evidence tip; do not restate older measurements as current. See DOC-01.",
       "files": [
         "README.md",
         "docs/STATUS-2026-12-08.md",

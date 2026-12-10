@@ -7,12 +7,17 @@ creates on top of that base; this preparing agent did not commit, push, tag or
 publish (`AGENTS.md` §22). The evidence commit `E` — this document — names that
 same `S` and the base tree it was cut from.
 
-> **Publication status (2026-12-09).** This document remains the historical
-> 0.0.65 preparation snapshot. `0.0.65` is **not published**. The registry
-> credentials are now **present**; publication is **pending the release step**
-> (`PROMO-02` / `PROMO-08`), not blocked on a missing token. The 2026-12-08
-> publish attempt is recorded `BLOCKED` with `error: no token found` in
-> `evidence/release-0.0.65/PUBLICATION.md` (a historical record).
+> **Publication status (2026-12-09, superseding the preparation snapshot).**
+> This document remains the historical 0.0.65 preparation snapshot, but the
+> version is now **published**: crates.io serves `0.0.65` from
+> `2026-12-09T19:51:05Z` (sha256
+> `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`,
+> `.crate` 10,332,878 B / 1,375 files), packaged from source commit
+> `235afc629`; tag `v0.0.65` dereferences to `235afc629`, and the GitHub release
+> is published (`PROMO-02` / `PROMO-08` `DONE`). The earlier 2026-12-08 `cargo
+> publish` attempt remains recorded `BLOCKED` with `error: no token found` in
+> `evidence/release-0.0.65/PUBLICATION.md` as a historical record. Publication
+> is a packaging fact, not a verification result.
 
 ## Identity
 
@@ -84,7 +89,8 @@ This candidate claims **none** of the following:
 - **no verified-release** status, and no completion of `docs/RELEASE_GATES.md`
   §8 (all `NOT_RUN`);
 - **no qualified or comprehensively verified release**; it is a development
-  snapshot and is **not published**;
+  snapshot (the `0.0.65` version is published, but publication does not qualify
+  this snapshot);
 - **no `SAFE_COMPATIBLE`** graduation for any consumer family;
 - **no whole-library constant-time claim**;
 - **no whole-library parity claim** and **no exact authority parity**: the

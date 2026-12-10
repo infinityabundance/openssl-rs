@@ -86,7 +86,7 @@ branches) were removed. `release/0.0.55` was kept for its unique unmerged eviden
 (`512dc1644`, `56606d4a9`); only `remotes/origin/release/0.0.55` remains among the
 `release/*` refs. The plan above is retained as the pre-execution observation.
 
-PR #104 at `235afc629`: **OPEN**, `mergeable=MERGEABLE`,
+PR #104 at `235afc629` (pre-merge): **OPEN**, `mergeable=MERGEABLE`,
 `mergeStateStatus=BLOCKED`. Observed 2026-12-09T19:53Z: `lints (clippy)` passed;
 `adversarial probes` passed (not required); `static gates` and `every active
 stratum's courts` pending; `split-build` pending/in progress. **Not mergeable yet.**
@@ -106,3 +106,28 @@ post-deletion build, test or court. Receipt:
 At the time of the observation above, no push, deletion, merge, build, test,
 `clippy`, `fmt`, or court had been run; deletion safety rested only on the
 ancestry/tag evidence above. The execution update records what ran later.
+
+## Merge executed (2026-12-09)
+
+PR #104 merged `staging` into `main` at merge commit
+`53a0a81e595009b09c0c4345db713ecc80ba5074` ("Merge staging (0.0.65) with
+recorded red evidence gates"). `main` and `staging` both point at `53a0a81e5`;
+`staging` was fast-forwarded to the merge commit. The merge was
+**admin-authorised**: the required status checks were temporarily narrowed to
+the passing `lints (clippy)` context and the original three contexts were then
+restored immediately (`lints (clippy)`, `static gates (build, tests,
+determinism, no-regression)`, `every active stratum's courts, and the
+re-derived guard`; strict up-to-date, `enforce_admins=true`).
+
+At merge, unit tests (serial and parallel-safety), `clippy`, `adversarial
+probes` and `split-build` had passed; `static gates` was **red** (its
+evidence-determinism check) and the courts were **skipped / not green**. The
+merge therefore lands recorded red evidence gates and is **not** a gate-green,
+verification or `SAFE_COMPATIBLE` result. Still open: A13 (recorded DSO rebuild
+and re-emission), CT re-execution (court valgrind/canary), the
+evidence-determinism seal, and `release_state` `RS_TREE_EQUIVALENCE_UNPROVEN`.
+
+Branch cleanup was already executed before the merge (the ten merged
+`release/0.0.56`–`0.0.65` branches deleted; `release/0.0.55` kept). The plan and
+execution notes above are retained as the pre-merge observations. Receipt:
+`forensics/POST-MERGE-2026-12-09.md`.
