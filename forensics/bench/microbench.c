@@ -46,6 +46,7 @@
 #include <string.h>
 #include <time.h>
 #include <sys/resource.h>
+#include <sched.h>
 
 #define DATA_LEN 8192
 #define MSG_LEN 64
@@ -364,6 +365,27 @@ int main(int argc, char **argv)
     if (RAND_bytes(key, (int)sizeof(key)) != 1
         || RAND_bytes(iv, (int)sizeof(iv)) != 1)
         die("RAND_bytes");
+
+    /* Pin to one CPU to reduce scheduling variance; record CPU features so the
+     * AES-GCM / SHA-256 gaps can be read against what the runner actually has. */
+    {
+        cpu_set_t set;
+        CPU_ZERO(&set);
+        CPU_SET(0, &set);
+        if (sched_setaffinity(0, sizeof(set), &set) == 0)
+            printf("# affinity=cpu0\n");
+        else
+            printf("# affinity=unset\n");
+    }
+#if defined(__x86_64__) || defined(__i386__)
+    __builtin_cpu_init();
+    printf("# cpu_features aes=%d pclmul=%d sha=%d avx2=%d bmi2=%d\n",
+           __builtin_cpu_supports("aes") ? 1 : 0,
+           __builtin_cpu_supports("pclmul") ? 1 : 0,
+           __builtin_cpu_supports("sha") ? 1 : 0,
+           __builtin_cpu_supports("avx2") ? 1 : 0,
+           __builtin_cpu_supports("bmi2") ? 1 : 0);
+#endif
 
     /* Known-answer test before any measurement. */
     kat_sha256();
