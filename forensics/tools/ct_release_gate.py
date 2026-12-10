@@ -3861,6 +3861,18 @@ WITNESSES: tuple[Witness, ...] = (
             'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
             0x5890bf, 0x5890bf, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x587eb2, 0x587eb2, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2ea787, 0x2ea787, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
             segment='.text'),
+    Witness('4314c3ae1d01f11437386b490b5fb92355343a987ea7cd76e077a11247ef3fa3', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x3749e9, 0x3749e9, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x53d898, 0x53d898, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x54aa36, 0x54aa36, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2a6b2b, 0x2a6b2b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('4314c3ae1d01f11437386b490b5fb92355343a987ea7cd76e077a11247ef3fa3', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x374a14, 0x374a14, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x53d898, 0x53d898, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x54aa36, 0x54aa36, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2a6b2b, 0x2a6b2b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('4314c3ae1d01f11437386b490b5fb92355343a987ea7cd76e077a11247ef3fa3', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x54c033, 0x54c033, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x54aa9e, 0x54aa9e, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2a6b2b, 0x2a6b2b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
 )
 
 
