@@ -588,8 +588,128 @@ fn method_takes_precedence(group: &EcGroup, check_mul: bool) -> bool {
 #[cfg(test)]
 pub(crate) mod probe {
     use core::cell::{Cell, RefCell};
+    use core::sync::atomic::{AtomicU64, Ordering};
 
     use crate::bn::bignum::BigNum;
+
+    /// Which precondition refused the double-scalar arm. The discriminants are
+    /// the indices into [`DOUBLE_REASONS`], so a test can name the exact
+    /// precondition that turned the real verify route away instead of guessing.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) enum DoubleDecline {
+        Disabled = 0,
+        NullResult,
+        GroupRejected,
+        ScalarU1,
+        ScalarU2,
+        PointAtInfinity,
+        PointNotOnCurve,
+        NullCoordinate,
+        CoordinateRejected,
+        KernelNotMont,
+    }
+
+    /// Every decline variant, in discriminant order.
+    pub(crate) const DOUBLE_DECLINES: [DoubleDecline; 10] = [
+        DoubleDecline::Disabled,
+        DoubleDecline::NullResult,
+        DoubleDecline::GroupRejected,
+        DoubleDecline::ScalarU1,
+        DoubleDecline::ScalarU2,
+        DoubleDecline::PointAtInfinity,
+        DoubleDecline::PointNotOnCurve,
+        DoubleDecline::NullCoordinate,
+        DoubleDecline::CoordinateRejected,
+        DoubleDecline::KernelNotMont,
+    ];
+
+    impl DoubleDecline {
+        pub(crate) const fn name(self) -> &'static str {
+            match self {
+                DoubleDecline::Disabled => "disabled by test seam",
+                DoubleDecline::NullResult => "null result point",
+                DoubleDecline::GroupRejected => "admits_group rejected",
+                DoubleDecline::ScalarU1 => "u1 rejected (sign/width/range)",
+                DoubleDecline::ScalarU2 => "u2 rejected (sign/width/range)",
+                DoubleDecline::PointAtInfinity => "Q is the point at infinity",
+                DoubleDecline::PointNotOnCurve => "EC_POINT_is_on_curve != 1",
+                DoubleDecline::NullCoordinate => "null coordinate BIGNUM",
+                DoubleDecline::CoordinateRejected => "Q coordinate rejected (sign/width)",
+                DoubleDecline::KernelNotMont => "field kernel is not Mont",
+            }
+        }
+    }
+
+    /// Process-global, relaxed, and compiled only under `cfg(test)`. The route a
+    /// benchmark-style caller exercises is one thread, but the counters are
+    /// shared so a test can observe a call made on whichever harness thread ran
+    /// it. Production has no counterpart: the whole module is `cfg(test)`.
+    static DOUBLE_HITS: AtomicU64 = AtomicU64::new(0);
+    static DOUBLE_DECLINE_TOTAL: AtomicU64 = AtomicU64::new(0);
+    static DOUBLE_REASONS: [AtomicU64; 10] = [
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+    ];
+
+    /// A snapshot of the double-scalar arm's admission decisions.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(crate) struct DoubleStats {
+        pub hits: u64,
+        pub declines: u64,
+        /// Indexed by `DoubleDecline as usize`.
+        pub reasons: [u64; 10],
+    }
+
+    impl DoubleStats {
+        /// A human-readable list of the non-zero decline counters, for a
+        /// failing assertion to name the precondition that refused the route.
+        pub(crate) fn decline_report(&self) -> String {
+            let mut report = String::new();
+            for reason in DOUBLE_DECLINES {
+                let count = self.reasons[reason as usize];
+                if count != 0 {
+                    report.push_str(&format!("  {} = {count}\n", reason.name()));
+                }
+            }
+            if report.is_empty() {
+                report.push_str("  (no declines recorded)\n");
+            }
+            report
+        }
+    }
+
+    pub(crate) fn double_stats() -> DoubleStats {
+        let mut reasons = [0u64; 10];
+        for (slot, counter) in reasons.iter_mut().zip(DOUBLE_REASONS.iter()) {
+            *slot = counter.load(Ordering::Relaxed);
+        }
+        DoubleStats {
+            hits: DOUBLE_HITS.load(Ordering::Relaxed),
+            declines: DOUBLE_DECLINE_TOTAL.load(Ordering::Relaxed),
+            reasons,
+        }
+    }
+
+    pub(crate) fn reset_double_stats() {
+        DOUBLE_HITS.store(0, Ordering::Relaxed);
+        DOUBLE_DECLINE_TOTAL.store(0, Ordering::Relaxed);
+        for counter in DOUBLE_REASONS.iter() {
+            counter.store(0, Ordering::Relaxed);
+        }
+    }
+
+    pub(super) fn record_double_decline(reason: DoubleDecline) {
+        DOUBLE_DECLINE_TOTAL.fetch_add(1, Ordering::Relaxed);
+        DOUBLE_REASONS[reason as usize].fetch_add(1, Ordering::Relaxed);
+    }
 
     thread_local! {
         static TAKEN: Cell<u64> = const { Cell::new(0) };
@@ -746,6 +866,7 @@ pub(crate) mod probe {
 
     pub(super) fn record_double() {
         DOUBLE_TAKEN.with(|c| c.set(c.get() + 1));
+        DOUBLE_HITS.fetch_add(1, Ordering::Relaxed);
     }
 
     /// The number of successful double-scalar writes on this thread.
@@ -923,34 +1044,85 @@ pub(crate) unsafe fn try_double_scalar_mul(
 ) -> Option<c_int> {
     #[cfg(test)]
     if probe::double_disabled() {
+        probe::record_double_decline(probe::DoubleDecline::Disabled);
         return None;
     }
 
-    if r.is_null() || !admits_group(group) {
+    if r.is_null() {
+        #[cfg(test)]
+        probe::record_double_decline(probe::DoubleDecline::NullResult);
+        return None;
+    }
+    if !admits_group(group) {
+        #[cfg(test)]
+        probe::record_double_decline(probe::DoubleDecline::GroupRejected);
         return None;
     }
 
-    let u1 = admit_public_scalar(g_scalar)?;
-    let u2 = admit_public_scalar(p_scalar)?;
+    let u1 = match admit_public_scalar(g_scalar) {
+        Some(value) => value,
+        None => {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::ScalarU1);
+            return None;
+        }
+    };
+    let u2 = match admit_public_scalar(p_scalar) {
+        Some(value) => value,
+        None => {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::ScalarU2);
+            return None;
+        }
+    };
 
     // SAFETY: `point` is live and compatible per this function's contract; its
     // three coordinate owners are distinct live `BIGNUM`s. `EC_POINT_is_at_infinity`
     // and `EC_POINT_is_on_curve` only read them.
     unsafe {
         if EC_POINT_is_at_infinity(group, point) != 0 {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::PointAtInfinity);
             return None;
         }
         if EC_POINT_is_on_curve(group, point, ctx) != 1 {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::PointNotOnCurve);
             return None;
         }
         if point.x.is_null() || point.y.is_null() || point.z.is_null() {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::NullCoordinate);
             return None;
         }
-        let x = admit_coordinate(&*point.x)?;
-        let y = admit_coordinate(&*point.y)?;
-        let z = admit_coordinate(&*point.z)?;
+        let x = match admit_coordinate(&*point.x) {
+            Some(value) => value,
+            None => {
+                #[cfg(test)]
+                probe::record_double_decline(probe::DoubleDecline::CoordinateRejected);
+                return None;
+            }
+        };
+        let y = match admit_coordinate(&*point.y) {
+            Some(value) => value,
+            None => {
+                #[cfg(test)]
+                probe::record_double_decline(probe::DoubleDecline::CoordinateRejected);
+                return None;
+            }
+        };
+        let z = match admit_coordinate(&*point.z) {
+            Some(value) => value,
+            None => {
+                #[cfg(test)]
+                probe::record_double_decline(probe::DoubleDecline::CoordinateRejected);
+                return None;
+            }
+        };
 
         let SelectedFieldKernel::Mont(kernel) = select_field_kernel() else {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::KernelNotMont);
             return None;
         };
         let ca = P256Field::from_canonical(&kernel, &p_minus_3());
