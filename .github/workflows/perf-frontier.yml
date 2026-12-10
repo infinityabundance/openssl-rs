@@ -2,11 +2,28 @@
 #
 # perf-frontier — EXPERIMENTAL, dispatch-only, NON-GATING.
 #
-# Measures openssl-rs (the published v0.0.66 release assets) against BoringSSL
-# and AWS-LC built at pinned upstream commits, on one runner class, using the
-# SAME harness (forensics/bench/microbench.c) so the columns share units. This
-# lane produces raw measurement files only; it publishes no claim and is not a
-# required check. Comparison is done by reading the uploaded artifact.
+# Measures openssl-rs against BoringSSL and AWS-LC built at pinned upstream
+# commits, on one runner class, using the SAME harness
+# (forensics/bench/microbench.c) so the columns share units. This lane produces
+# raw measurement files only; it publishes no claim and is not a required check.
+# Comparison is done by reading the uploaded artifact.
+#
+# Measurement identity (see docs/EARNED-TRUST.md art. 1/2: a claim may never
+# exceed its evidence, and evidence is bound to an exact identity):
+#
+#   subject=candidate (default)
+#       Builds the split pair from the commit being dispatched, via the same
+#       canonical lane `release-evidence.yml` runs (`build_phase2.sh` inside the
+#       memory-capped court), and benchmarks that freshly built libcrypto.so.3.
+#       The binary's sha256 is recorded and passed to the harness self-check, so
+#       a dispatch at commit X can never silently measure an older asset.
+#
+#   subject=release
+#       Downloads and verifies the published assets of `asset_tag` (default
+#       v0.0.66) and benchmarks that tag. The tag is named explicitly in the
+#       output so the measured identity is visible.
+#
+# No silent fallback: if the candidate build fails, the job fails.
 #
 # Pinned upstream commits (recorded here and in docs/PERFORMANCE-FRONTIER-CI.md):
 #   BoringSSL e03ce00244c9e38f60a52245d3c8a4e4669780ea  (2026-12-09)
@@ -19,6 +36,18 @@ name: perf-frontier (experimental)
 
 on:
   workflow_dispatch:
+    inputs:
+      subject:
+        description: "what to measure: candidate (build this commit) or release (download a published tag)"
+        type: choice
+        options:
+          - candidate
+          - release
+        default: candidate
+      asset_tag:
+        description: "published release tag to download when subject=release"
+        type: string
+        default: v0.0.66
 
 permissions:
   contents: read
@@ -30,7 +59,7 @@ concurrency:
 jobs:
   frontier:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,21 +74,118 @@ jobs:
           cmake --version | head -1
           go version || echo "go: not found (BoringSSL/AWS-LC may fail)"
 
-      - name: Download v0.0.66 release assets and verify
+      # --- candidate lane: the canonical split-pair build --------------------
+      # Copied from .github/workflows/release-evidence.yml (the lane
+      # `release-assets.yml` reuses), so the measured DSO is built the same way
+      # published artifacts are. Each step is skipped for subject=release.
+      - name: Build the court image (installs the pinned Rust toolchain)
+        if: ${{ inputs.subject == 'candidate' }}
+        run: bash docker/openssl-rs-court.sh build
+
+      - name: Start the court container (memory-capped)
+        if: ${{ inputs.subject == 'candidate' }}
+        env:
+          # The runner has 16 GiB; the launcher applies these as the cgroup cap
+          # and RLIMIT_DATA, exactly as the release-evidence lane does.
+          OPENSSL_RS_COURT_MEM: "12g"
+          OPENSSL_RS_COURT_MEMSWAP: "12g"
+        run: bash docker/openssl-rs-court.sh up
+
+      - name: Court preconditions
+        if: ${{ inputs.subject == 'candidate' }}
+        run: bash docker/openssl-rs-court.sh verify
+
+      - name: Assert the pinned Rust toolchain is present
+        if: ${{ inputs.subject == 'candidate' }}
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec cargo --version
+          bash docker/openssl-rs-court.sh exec rustc --version
+
+      - name: Acquire the authority
+        if: ${{ inputs.subject == 'candidate' }}
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_acquire.py --all
+
+      - name: Build the authority
+        if: ${{ inputs.subject == 'candidate' }}
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
+
+      - name: Build the canonical split pair (crate configs 1 and 2)
+        if: ${{ inputs.subject == 'candidate' }}
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 \
+            bash forensics/tools/build_phase2.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
+          test -f artifacts/phase2/install/lib/libcrypto.so.3 || {
+            echo "::error::candidate build produced no artifacts/phase2/install/lib/libcrypto.so.3"
+            exit 1
+          }
+
+      # --- release lane: the published tagged assets -------------------------
+      - name: Download ${{ inputs.asset_tag }} release assets and verify
+        if: ${{ inputs.subject == 'release' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          ASSET_TAG: ${{ inputs.asset_tag }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/assets"
-          gh release download v0.0.66 -D "$RUNNER_TEMP/assets" \
+          gh release download "$ASSET_TAG" -D "$RUNNER_TEMP/assets" \
             -p 'SHA256SUMS' -p 'libcrypto-*' -p 'libssl-*' -p 'split-pair-identity-*'
           ( cd "$RUNNER_TEMP/assets" && sha256sum -c SHA256SUMS )
 
-      - name: openssl-rs microbench (published libcrypto c98ebb0a…)
+      # --- bind the selected subject to one exact libcrypto ------------------
+      # Stages the intended DSO, records its sha256, and creates the dev symlink
+      # the harness link needs (see the microbench step).
+      - name: Stage the selected libcrypto and record its identity
+        id: identity
+        env:
+          SUBJECT: ${{ inputs.subject }}
+          ASSET_TAG: ${{ inputs.asset_tag }}
+          COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/rs/lib"
-          cp "$RUNNER_TEMP"/assets/libcrypto-*.so.3 "$RUNNER_TEMP/rs/lib/libcrypto.so.3"
+          if [ "$SUBJECT" = candidate ]; then
+            SRC="artifacts/phase2/install/lib/libcrypto.so.3"
+            [ -f "$SRC" ] || { echo "::error::candidate build produced no $SRC"; exit 1; }
+            label="candidate ${COMMIT:0:12}"
+            identity="subject=candidate commit=$COMMIT"
+          elif [ "$SUBJECT" = release ]; then
+            shopt -s nullglob
+            srcs=("$RUNNER_TEMP"/assets/libcrypto-*.so.3)
+            shopt -u nullglob
+            [ "${#srcs[@]}" -eq 1 ] || {
+              echo "::error::expected exactly one libcrypto asset for tag $ASSET_TAG, found ${#srcs[@]}"
+              exit 1
+            }
+            SRC="${srcs[0]}"
+            label="release $ASSET_TAG"
+            identity="subject=release tag=$ASSET_TAG"
+          else
+            echo "::error::unknown subject '$SUBJECT' (want candidate or release)"
+            exit 1
+          fi
+          cp "$SRC" "$RUNNER_TEMP/rs/lib/libcrypto.so.3"
+          # `-lcrypto` searches for libcrypto.so (or libcrypto.a), not
+          # libcrypto.so.3. Without this dev symlink the LINK would resolve the
+          # system libcrypto while rpath loads the staged file at run time -- a
+          # split identity. The symlink makes link-time and load-time the same
+          # file, matching the canonical install layout's own libcrypto.so.
+          ln -sfn libcrypto.so.3 "$RUNNER_TEMP/rs/lib/libcrypto.so"
+          digest="$(sha256sum "$RUNNER_TEMP/rs/lib/libcrypto.so.3" | awk '{print $1}')"
+          printf '%s\n' "$digest" > "$RUNNER_TEMP/expected-digest.txt"
+          printf '%s\n' "$identity" > "$RUNNER_TEMP/subject-identity.txt"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "libcrypto identity: $identity" >> "$GITHUB_STEP_SUMMARY"
+          echo "libcrypto sha256: $digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "$label libcrypto sha256=$digest"
+
+      - name: openssl-rs microbench (${{ steps.identity.outputs.label }})
+        run: |
+          set -euo pipefail
           cc -O2 -I artifacts/phase2/install/include forensics/bench/microbench.c \
              -o "$RUNNER_TEMP/rs/bench" \
              -L"$RUNNER_TEMP/rs/lib" -lcrypto -ldl -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
@@ -155,13 +281,19 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import glob, hashlib, os, re, sys
-          # The published openssl-rs libcrypto this column must actually load.
-          expect = {
-              "openssl-rs": "c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b",
-          }
+          temp = os.environ["RUNNER_TEMP"]
+          # The exact subject this run measured (candidate commit or release
+          # tag) and the sha256 of the libcrypto that column must actually load.
+          identity = open(os.path.join(temp, "subject-identity.txt")).read().strip()
+          expected = open(os.path.join(temp, "expected-digest.txt")).read().strip()
+          if not expected:
+              print("no expected digest was recorded")
+              sys.exit(1)
+          expect = {"openssl-rs": expected}
           bad = []
           seen = 0
-          for path in sorted(glob.glob(os.environ["RUNNER_TEMP"] + "/results-*.txt")):
+          print(f"subject: {identity}")
+          for path in sorted(glob.glob(temp + "/results-*.txt")):
               label = os.path.basename(path)
               loaded = None
               for line in open(path):
@@ -182,7 +314,7 @@ jobs:
                   print(f"{label}: loaded={loaded} sha256={h}")
                   key = label[len("results-"):-len(".txt")]
                   if key in expect and h != expect[key]:
-                      bad.append(f"{label}: loaded DSO {h} != expected {expect[key]}")
+                      bad.append(f"{label}: loaded DSO {h} != expected {expect[key]} for {identity}")
               else:
                   bad.append(f"{label}: no # loaded= line or path unreadable")
           if seen == 0:
@@ -200,5 +332,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: perf-frontier-${{ github.run_id }}
-          path: ${{ runner.temp }}/results-*
+          path: |
+            ${{ runner.temp }}/results-*
+            ${{ runner.temp }}/subject-identity.txt
+            ${{ runner.temp }}/expected-digest.txt
           if-no-files-found: warn
+
+      - name: Stop the court container
+        if: always() && inputs.subject == 'candidate'
+        run: bash docker/openssl-rs-court.sh down
