@@ -546,22 +546,38 @@ mod tests {
         METHOD.load(Ordering::SeqCst) as *mut c_void
     }
 
+    /// # Safety
+    /// A `McmGetTmpStoreFn` invoked only by `ossl_method_construct`'s walk: `_data` is the
+    /// caller's opaque `ConstructData` and is not dereferenced here. The answer is a test-owned
+    /// token, not a real store, so the caller must not treat it as one.
     unsafe extern "C" fn get_tmp_store(_data: *mut c_void) -> *mut c_void {
         SAW[GET_TMP].fetch_add(1, Ordering::SeqCst);
         store_ptr()
     }
 
+    /// # Safety
+    /// A `McmLockStoreFn` invoked only by the walk with the store it selected and the caller's
+    /// opaque `ConstructData`. `store` is only recorded, never dereferenced, so the test token is
+    /// safe to pass; success is unconditional.
     unsafe extern "C" fn lock_store(store: *mut c_void, _data: *mut c_void) -> c_int {
         SAW[LOCK].fetch_add(1, Ordering::SeqCst);
         LAST_PUT_STORE.store(store as usize as i32, Ordering::SeqCst);
         1
     }
 
+    /// # Safety
+    /// A `McmUnlockStoreFn` invoked only by the walk with the store it previously locked and the
+    /// caller's opaque `ConstructData`. Neither pointer is dereferenced; success is unconditional.
     unsafe extern "C" fn unlock_store(_store: *mut c_void, _data: *mut c_void) -> c_int {
         SAW[UNLOCK].fetch_add(1, Ordering::SeqCst);
         1
     }
 
+    /// # Safety
+    /// A `McmGetFn` invoked only by the walk with the store (NULL for the global lookup), the
+    /// provider out-parameter slot and the caller's opaque `ConstructData`. None is dereferenced:
+    /// `store` is only tested for NULL and `_prov`/`_data` are ignored, so any C-valid values the
+    /// walk supplies are accepted.
     unsafe extern "C" fn get(
         store: *mut c_void,
         _prov: *mut *const OsslProvider,
@@ -577,6 +593,11 @@ mod tests {
         }
     }
 
+    /// # Safety
+    /// A `McmPutFn` invoked only by the walk with the store (possibly NULL), the method, the
+    /// provider, the name/property strings and the caller's opaque `ConstructData`. Only
+    /// `store`'s nullness is observed; no pointer is dereferenced, so any C-valid values the walk
+    /// supplies are accepted. Answers success unconditionally.
     unsafe extern "C" fn put(
         store: *mut c_void,
         _method: *mut c_void,
@@ -593,6 +614,10 @@ mod tests {
         1
     }
 
+    /// # Safety
+    /// A `McmConstructFn` invoked only by the walk with the algorithm definition, provider and
+    /// the caller's opaque `ConstructData`. None is dereferenced; the answer is the test's
+    /// distinguished method token, not a real method, so the caller must not use it as one.
     unsafe extern "C" fn construct(
         _algo: *const OsslAlgorithm,
         _prov: *mut OsslProvider,
@@ -602,6 +627,10 @@ mod tests {
         method_ptr()
     }
 
+    /// # Safety
+    /// A `McmDestructFn` invoked only by the walk with the method it previously constructed and
+    /// the caller's opaque `ConstructData`. Neither is dereferenced, so the test token and the
+    /// opaque data are accepted as-is.
     unsafe extern "C" fn destruct(_method: *mut c_void, _data: *mut c_void) {
         SAW[DESTRUCT].fetch_add(1, Ordering::SeqCst);
     }

@@ -711,26 +711,45 @@ mod tests {
     static DESTROY_TYPE: AtomicI32 = AtomicI32::new(-1);
     static REENTERED: AtomicI32 = AtomicI32::new(0);
 
+    /// # Safety
+    /// A `BioWriteFn` installed in a method table: the BIO dispatch passes a live `Bio` it owns
+    /// and, for a positive `len`, `_data` pointing at that many readable bytes. This body reads
+    /// neither pointer, so any C-valid values the dispatch supplies are accepted.
     unsafe extern "C" fn record_write(_b: *mut Bio, _data: *const c_char, len: c_int) -> c_int {
         SEEN_WRITE.store(len, Ordering::SeqCst);
         len
     }
 
+    /// # Safety
+    /// A `BioReadFn` installed in a method table: the dispatch passes a live `Bio` and, for a
+    /// positive `len`, `_data` pointing at that many writable bytes. This body writes neither, so
+    /// any C-valid values the dispatch supplies are accepted.
     unsafe extern "C" fn record_read(_b: *mut Bio, _data: *mut c_char, len: c_int) -> c_int {
         SEEN_READ.store(len, Ordering::SeqCst);
         len
     }
 
+    /// # Safety
+    /// A `BioWriteFn` installed in a method table: the dispatch passes a live `Bio` and, for a
+    /// positive `len`, `_data` pointing at that many readable bytes. Neither is read here.
     unsafe extern "C" fn replaced_write(_b: *mut Bio, _data: *const c_char, len: c_int) -> c_int {
         REPLACED_SEEN.store(len, Ordering::SeqCst);
         len
     }
 
+    /// # Safety
+    /// A `BioWriteFn` installed in a method table: the dispatch passes a live `Bio` and, for a
+    /// positive `len`, `_data` pointing at that many readable bytes. Neither is read here.
     unsafe extern "C" fn shared_write(_b: *mut Bio, _data: *const c_char, len: c_int) -> c_int {
         SHARED_SEEN.store(len, Ordering::SeqCst);
         len
     }
 
+    /// # Safety
+    /// A `BioWriteExFn` installed in a method table: the dispatch passes a live `Bio` and, for a
+    /// positive `len`, `_data` pointing at that many readable bytes (unread here). `written` is
+    /// NULL or a valid `*mut usize` the dispatch owns for the call's duration; this body writes
+    /// it once when non-NULL.
     unsafe extern "C" fn modern_write(
         _b: *mut Bio,
         _data: *const c_char,
@@ -746,6 +765,10 @@ mod tests {
     }
 
     /// Records that it ran while the table was still live, and which table it was.
+    ///
+    /// # Safety
+    /// A `BioDestroyFn`: `b` is a live BIO whose method table is still live and still installed,
+    /// and the hook is invoked at most once by the BIO release path before the BIO is reclaimed.
     unsafe extern "C" fn destroy_record(b: *mut Bio) -> c_int {
         // SAFETY: the destroy contract hands a live BIO whose method table is still live.
         unsafe {
@@ -760,12 +783,21 @@ mod tests {
         1
     }
 
+    /// # Safety
+    /// A `BioPutsFn`: the dispatch passes a live `Bio` and `_s` NULL or a NUL-terminated string;
+    /// neither is dereferenced here.
     unsafe extern "C" fn puts_noop(_b: *mut Bio, _s: *const c_char) -> c_int {
         1
     }
 
     /// Re-enters the table API from inside a dispatch callback, mutating the table while the
     /// adapter is on the stack. Legal because the adapter copies the callback out first.
+    ///
+    /// # Safety
+    /// A `BioWriteFn`: `b` is a live BIO with a live method table that is exclusively reachable
+    /// for this call (the dispatch copied the callback out before invoking it), so re-entering
+    /// the table API and mutating the table is sound. `_data` points at `len` readable bytes and
+    /// is not read here.
     unsafe extern "C" fn reentrant_write(b: *mut Bio, _data: *const c_char, len: c_int) -> c_int {
         // SAFETY: the callback receives a live BIO and a live method table.
         unsafe {
