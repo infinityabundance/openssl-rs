@@ -2,36 +2,50 @@
  * Portable EVP-API microbenchmark for comparing an OpenSSL 3.x build's
  * libcrypto against a reference/authority libcrypto.
  *
- * TIMING ONLY. No cryptographic-correctness claims are made or implied; the
- * return values are checked so a broken build fails loudly instead of being
- * timed, but the outputs are not validated against vectors.
+ * TIMING ONLY. No cryptographic-correctness claims are made or implied; return
+ * values are checked and a SHA-256 known-answer test runs before timing, so a
+ * broken build fails loudly instead of being timed.
  *
  * Public API only: openssl/evp.h + openssl/rand.h. Links against -lcrypto.
  *
- * Measured operations (one "op" = one full unit below):
- *   sha256_8k          : one SHA-256 digest of an 8 KiB buffer
- *   aes256gcm_8k       : one AES-256-GCM seal + one open of an 8 KiB buffer
- *   ecdsa_p256_sv      : one P-256 SHA-256 sign + verify of a 64-byte message
- *   rsa2048_sv         : one RSA-2048 SHA-256 sign + verify of a 64-byte message
+ * Measured operations (each "op" is one full unit below):
+ *   sha256_8k           : one SHA-256 digest of an 8 KiB buffer
+ *   aes256gcm_8k        : one AES-256-GCM seal + one open of an 8 KiB buffer
+ *   ecdsa_p256_sign     : one P-256 SHA-256 signature
+ *   ecdsa_p256_verify   : one P-256 SHA-256 verification
+ *   rsa2048_sign        : one RSA-2048 SHA-256 signature
+ *   rsa2048_verify      : one RSA-2048 SHA-256 verification
+ *
+ * Correctness guards:
+ *   - a SHA-256 KAT (FIPS 180 "abc") must pass before any timing;
+ *   - every signature line carries keytype=<id> siglen=<bytes>; the harness
+ *     refuses an RSA signature that is not EVP_PKEY_size() bytes (256 for RSA-2048)
+ *     and a P-256 signature outside 1..72 bytes. This catches the classic
+ *     "shared MD_CTX leaves the previous key bound" bench bug;
+ *   - each benchmark owns a fresh EVP_MD_CTX (never shared across keys).
  *
  * Keys/contexts are created once, outside the timed region. Buffers are
- * allocated once. Each iteration reinitialises the per-op context the same
- * way for every linked implementation, so the comparison is like-for-like.
+ * allocated once. Each iteration reinitialises the per-op context identically
+ * for every linked implementation, so the comparison is like-for-like.
  *
  * Usage: ./microbench [sha_iter] [aes_iter] [ecdsa_iter] [rsa_iter]
  *   Defaults: 20000 20000 2000 500
  *   Compile with -DMB_NO_OPENSSL3 when linking BoringSSL/AWS-LC libcrypto.
- * Output: "name iters ops_per_sec elapsed_ns" per line.
+ * Output: "name iters ops_per_sec elapsed_ns [keytype=<id> siglen=<bytes>]" per line.
  */
+
+#define _GNU_SOURCE  /* Dl_info / dladdr */
 
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 #include <openssl/crypto.h>
 
+#include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/resource.h>
 
 #define DATA_LEN 8192
 #define MSG_LEN 64
@@ -113,23 +127,63 @@ static long parse_iter(const char *s, long dflt)
     return v > 0 ? v : dflt;
 }
 
-static void report(const char *name, long iters, double elapsed_ns)
+static void report_op(const char *name, long iters, double elapsed_ns)
 {
     double ops = iters / (elapsed_ns / 1e9);
     printf("%s %ld %.2f %.0f\n", name, iters, ops, elapsed_ns);
     fflush(stdout);
 }
 
+static void report_sig(const char *name, long iters, double elapsed_ns,
+                       int keytype, size_t siglen)
+{
+    double ops = iters / (elapsed_ns / 1e9);
+    printf("%s %ld %.2f %.0f keytype=%d siglen=%zu\n",
+           name, iters, ops, elapsed_ns, keytype, siglen);
+    fflush(stdout);
+}
+
+/*
+ * SHA-256 known-answer test (FIPS 180): SHA-256("abc") =
+ * ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.
+ * Refuses a build whose SHA-256 is wrong before any timing.
+ */
+static void kat_sha256(void)
+{
+    static const unsigned char abc[3] = {'a', 'b', 'c'};
+    static const unsigned char want[32] = {
+        0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea,
+        0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
+        0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c,
+        0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad
+    };
+    unsigned char md[EVP_MAX_MD_SIZE];
+    unsigned int mdlen = 0;
+    EVP_MD_CTX *c = EVP_MD_CTX_new();
+    if (c == NULL)
+        die("kat ctx");
+    if (EVP_DigestInit_ex(c, EVP_sha256(), NULL) != 1
+        || EVP_DigestUpdate(c, abc, sizeof(abc)) != 1
+        || EVP_DigestFinal_ex(c, md, &mdlen) != 1)
+        die("kat digest");
+    EVP_MD_CTX_free(c);
+    if (mdlen != 32 || memcmp(md, want, 32) != 0)
+        die("sha256 known-answer test");
+}
+
 /* ------------------------------------------------------------------ */
-/* SHA-256 over 8 KiB                                                  */
+/* SHA-256 over 8 KiB (own context)                                    */
 /* ------------------------------------------------------------------ */
-static void bench_sha256(EVP_MD_CTX *mctx, const unsigned char *data, long iters)
+static void bench_sha256(const unsigned char *data, long iters)
 {
     unsigned char md[EVP_MAX_MD_SIZE];
-    unsigned int mdlen;
+    unsigned int mdlen = 0;
+    EVP_MD_CTX *mctx = EVP_MD_CTX_new();
     long i, warm;
     double t0, t1;
 
+    if (mctx == NULL)
+        die("sha256 ctx");
     warm = iters < 10 ? iters : iters / 10;
     for (i = 0; i < warm; i++) {
         if (EVP_DigestInit_ex(mctx, EVP_sha256(), NULL) != 1
@@ -146,14 +200,14 @@ static void bench_sha256(EVP_MD_CTX *mctx, const unsigned char *data, long iters
             die("sha256");
     }
     t1 = now_ns();
-    report("sha256_8k", iters, t1 - t0);
+    EVP_MD_CTX_free(mctx);
+    report_op("sha256_8k", iters, t1 - t0);
 }
 
 /* ------------------------------------------------------------------ */
 /* AES-256-GCM seal + open over 8 KiB                                  */
 /* ------------------------------------------------------------------ */
-static void bench_aesgcm(EVP_CIPHER_CTX *ectx, EVP_CIPHER_CTX *dctx,
-                         const unsigned char *key, const unsigned char *iv,
+static void bench_aesgcm(const unsigned char *key, const unsigned char *iv,
                          const unsigned char *data, long iters)
 {
     unsigned char out[DATA_LEN + 32];
@@ -162,6 +216,17 @@ static void bench_aesgcm(EVP_CIPHER_CTX *ectx, EVP_CIPHER_CTX *dctx,
     int len = 0, outl = 0, decl = 0, fin = 0;
     long i, warm;
     double t0, t1;
+    EVP_CIPHER_CTX *ectx = EVP_CIPHER_CTX_new();
+    EVP_CIPHER_CTX *dctx = EVP_CIPHER_CTX_new();
+
+    if (ectx == NULL || dctx == NULL)
+        die("gcm ctx new");
+    if (EVP_EncryptInit_ex(ectx, EVP_aes_256_gcm(), NULL, NULL, NULL) != 1
+        || EVP_CIPHER_CTX_ctrl(ectx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) != 1)
+        die("gcm enc init");
+    if (EVP_DecryptInit_ex(dctx, EVP_aes_256_gcm(), NULL, NULL, NULL) != 1
+        || EVP_CIPHER_CTX_ctrl(dctx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) != 1)
+        die("gcm dec init");
 
     warm = iters < 10 ? iters : iters / 10;
 
@@ -202,36 +267,55 @@ static void bench_aesgcm(EVP_CIPHER_CTX *ectx, EVP_CIPHER_CTX *dctx,
             die("gcm open final");
     }
     t1 = now_ns();
-    report("aes256gcm_8k", iters, t1 - t0);
+    EVP_CIPHER_CTX_free(ectx);
+    EVP_CIPHER_CTX_free(dctx);
+    report_op("aes256gcm_8k", iters, t1 - t0);
 }
 
-/* ------------------------------------------------------------------ */
-/* ECDSA P-256 sign + verify                                           */
-/* ------------------------------------------------------------------ */
-static void bench_ecdsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
-                        const unsigned char *msg, long iters)
+/*
+ * One signature benchmark (sign then verify), with its OWN EVP_MD_CTX.
+ * `is_rsa` selects the signature-length self-check: RSA-2048 must produce
+ * EVP_PKEY_size() bytes (256); P-256 must be in [1,72].
+ */
+static void bench_sig(const char *sign_name, const char *verify_name,
+                      EVP_PKEY *pkey, const unsigned char *msg, long iters,
+                      int is_rsa)
 {
+    EVP_MD_CTX *mctx = EVP_MD_CTX_new();   /* never shared across keys */
     unsigned char *sig;
-    size_t sigcap, siglen;
+    size_t sigcap, siglen = 0;
     long i, warm;
     double t0, t1;
+    int keytype;
 
+    if (mctx == NULL)
+        die("sig ctx");
+    keytype = EVP_PKEY_id(pkey);
     sigcap = (size_t)PKEY_SIG_SIZE(pkey);
-    if (sigcap == 0)
-        sigcap = 512;
+    if (sigcap == 0 || sigcap > 16384)
+        die("sig cap");
     sig = malloc(sigcap);
     if (sig == NULL)
-        die("ecdsa malloc");
+        die("sig malloc");
 
     warm = iters < 10 ? iters : iters / 10;
     for (i = 0; i < warm; i++) {
         siglen = sigcap;
         if (EVP_DigestSignInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
             || EVP_DigestSign(mctx, sig, &siglen, msg, MSG_LEN) != 1)
-            die("ecdsa warmup sign");
+            die("sig warmup sign");
         if (EVP_DigestVerifyInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
             || EVP_DigestVerify(mctx, sig, siglen, msg, MSG_LEN) != 1)
-            die("ecdsa warmup verify");
+            die("sig warmup verify");
+    }
+
+    /* Refuse a signature of the wrong size for the labelled algorithm. */
+    if (is_rsa) {
+        if (siglen != (size_t)PKEY_SIG_SIZE(pkey))
+            die("rsa signature length self-check");
+    } else {
+        if (siglen == 0 || siglen > 72)
+            die("ecdsa signature length self-check");
     }
 
     t0 = now_ns();
@@ -239,58 +323,22 @@ static void bench_ecdsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
         siglen = sigcap;
         if (EVP_DigestSignInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
             || EVP_DigestSign(mctx, sig, &siglen, msg, MSG_LEN) != 1)
-            die("ecdsa sign");
-        if (EVP_DigestVerifyInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
-            || EVP_DigestVerify(mctx, sig, siglen, msg, MSG_LEN) != 1)
-            die("ecdsa verify");
+            die("sig sign");
     }
     t1 = now_ns();
-    free(sig);
-    report("ecdsa_p256_sv", iters, t1 - t0);
-}
-
-/* ------------------------------------------------------------------ */
-/* RSA-2048 sign + verify                                              */
-/* ------------------------------------------------------------------ */
-static void bench_rsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
-                      const unsigned char *msg, long iters)
-{
-    unsigned char *sig;
-    size_t sigcap, siglen;
-    long i, warm;
-    double t0, t1;
-
-    sigcap = (size_t)PKEY_SIG_SIZE(pkey);
-    if (sigcap == 0)
-        sigcap = 512;
-    sig = malloc(sigcap);
-    if (sig == NULL)
-        die("rsa malloc");
-
-    warm = iters < 10 ? iters : iters / 10;
-    for (i = 0; i < warm; i++) {
-        siglen = sigcap;
-        if (EVP_DigestSignInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
-            || EVP_DigestSign(mctx, sig, &siglen, msg, MSG_LEN) != 1)
-            die("rsa warmup sign");
-        if (EVP_DigestVerifyInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
-            || EVP_DigestVerify(mctx, sig, siglen, msg, MSG_LEN) != 1)
-            die("rsa warmup verify");
-    }
+    report_sig(sign_name, iters, t1 - t0, keytype, siglen);
 
     t0 = now_ns();
     for (i = 0; i < iters; i++) {
-        siglen = sigcap;
-        if (EVP_DigestSignInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
-            || EVP_DigestSign(mctx, sig, &siglen, msg, MSG_LEN) != 1)
-            die("rsa sign");
         if (EVP_DigestVerifyInit(mctx, NULL, EVP_sha256(), NULL, pkey) != 1
             || EVP_DigestVerify(mctx, sig, siglen, msg, MSG_LEN) != 1)
-            die("rsa verify");
+            die("sig verify");
     }
     t1 = now_ns();
+    report_sig(verify_name, iters, t1 - t0, keytype, siglen);
+
+    EVP_MD_CTX_free(mctx);
     free(sig);
-    report("rsa2048_sv", iters, t1 - t0);
 }
 
 int main(int argc, char **argv)
@@ -303,10 +351,8 @@ int main(int argc, char **argv)
     unsigned char *data = NULL;
     unsigned char *msg = NULL;
     unsigned char key[32], iv[12];
-    EVP_MD_CTX *mctx = NULL;
-    EVP_CIPHER_CTX *ectx = NULL, *dctx = NULL;
     EVP_PKEY *ec = NULL, *rsa = NULL;
-    int rc = 0;
+    Dl_info info;
 
     data = malloc(DATA_LEN);
     msg = malloc(MSG_LEN);
@@ -319,39 +365,40 @@ int main(int argc, char **argv)
         || RAND_bytes(iv, (int)sizeof(iv)) != 1)
         die("RAND_bytes");
 
-    if (EVP_DigestInit_ex((mctx = EVP_MD_CTX_new()), EVP_sha256(), NULL) != 1)
-        die("md ctx");
+    /* Known-answer test before any measurement. */
+    kat_sha256();
 
-    /* AES-GCM contexts: cipher + IV length set once; per-iter key/iv reset. */
-    if ((ectx = EVP_CIPHER_CTX_new()) == NULL || (dctx = EVP_CIPHER_CTX_new()) == NULL)
-        die("gcm ctx new");
-    if (EVP_EncryptInit_ex(ectx, EVP_aes_256_gcm(), NULL, NULL, NULL) != 1
-        || EVP_CIPHER_CTX_ctrl(ectx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) != 1)
-        die("gcm enc init");
-    if (EVP_DecryptInit_ex(dctx, EVP_aes_256_gcm(), NULL, NULL, NULL) != 1
-        || EVP_CIPHER_CTX_ctrl(dctx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) != 1)
-        die("gcm dec init");
+    /* Loaded-library identity: the DSO that actually provides the crypto. */
+    if (dladdr((void *)&EVP_sha256, &info) != 0 && info.dli_fname != NULL)
+        printf("# loaded=%s\n", info.dli_fname);
+
+    printf("# microbench\n");
+    printf("# openssl=%s\n", MICROBENCH_VERSION());
 
     /* Key generation is outside the timed region. */
     if ((ec = gen_ec_p256()) == NULL)
         die("P-256 keygen");
     if ((rsa = gen_rsa2048()) == NULL)
         die("RSA-2048 keygen");
+    printf("# key ec id=%d size=%d bits=%d\n",
+           EVP_PKEY_id(ec), EVP_PKEY_size(ec), EVP_PKEY_bits(ec));
+    printf("# key rsa id=%d size=%d bits=%d\n",
+           EVP_PKEY_id(rsa), EVP_PKEY_size(rsa), EVP_PKEY_bits(rsa));
 
-    printf("# microbench%s%s\n", "", "");
-    printf("# openssl=%s\n", MICROBENCH_VERSION());
+    bench_sha256(data, sha_it);
+    bench_aesgcm(key, iv, data, aes_it);
+    bench_sig("ecdsa_p256_sign", "ecdsa_p256_verify", ec, msg, ecc_it, 0);
+    bench_sig("rsa2048_sign", "rsa2048_verify", rsa, msg, rsa_it, 1);
 
-    bench_sha256(mctx, data, sha_it);
-    bench_aesgcm(ectx, dctx, key, iv, data, aes_it);
-    bench_ecdsa(ec, mctx, msg, ecc_it);
-    bench_rsa(rsa, mctx, msg, rsa_it);
+    {
+        struct rusage ru;
+        if (getrusage(RUSAGE_SELF, &ru) == 0)
+            printf("# rss_max_kb=%ld\n", (long)ru.ru_maxrss);
+    }
 
     EVP_PKEY_free(ec);
     EVP_PKEY_free(rsa);
-    EVP_CIPHER_CTX_free(ectx);
-    EVP_CIPHER_CTX_free(dctx);
-    EVP_MD_CTX_free(mctx);
     free(data);
     free(msg);
-    return rc;
+    return 0;
 }

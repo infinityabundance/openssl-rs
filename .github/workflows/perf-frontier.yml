@@ -62,7 +62,7 @@ jobs:
           cp "$RUNNER_TEMP"/assets/libcrypto-*.so.3 "$RUNNER_TEMP/rs/lib/libcrypto.so.3"
           cc -O2 -I artifacts/phase2/install/include forensics/bench/microbench.c \
              -o "$RUNNER_TEMP/rs/bench" \
-             -L"$RUNNER_TEMP/rs/lib" -lcrypto -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
+             -L"$RUNNER_TEMP/rs/lib" -lcrypto -ldl -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
           "$RUNNER_TEMP/rs/bench" > /dev/null
           : > "$RUNNER_TEMP/results-openssl-rs.txt"
           for i in 1 2 3; do
@@ -78,7 +78,7 @@ jobs:
           SYSLIB=/usr/lib/x86_64-linux-gnu
           cc -O2 -I /usr/include forensics/bench/microbench.c \
              -o "$RUNNER_TEMP/sys-bench" \
-             -L"$SYSLIB" -lcrypto -Wl,-rpath,"$SYSLIB"
+             -L"$SYSLIB" -lcrypto -ldl -Wl,-rpath,"$SYSLIB"
           : > "$RUNNER_TEMP/results-system-openssl.txt"
           for i in 1 2 3; do
             echo "# run $i" >> "$RUNNER_TEMP/results-system-openssl.txt"
@@ -102,7 +102,7 @@ jobs:
           cc -O2 -DMB_NO_OPENSSL3=1 -I include \
              "$GITHUB_WORKSPACE/forensics/bench/microbench.c" \
              -o "$RUNNER_TEMP/bs-bench" \
-             -L"$LIBDIR" -lcrypto -lpthread -Wl,-rpath,"$LIBDIR"
+             -L"$LIBDIR" -lcrypto -lpthread -ldl -Wl,-rpath,"$LIBDIR"
           : > "$RUNNER_TEMP/results-boringssl.txt"
           for i in 1 2 3; do
             echo "# run $i" >> "$RUNNER_TEMP/results-boringssl.txt"
@@ -126,7 +126,7 @@ jobs:
           cc -O2 -DMB_NO_OPENSSL3=1 -I include \
              "$GITHUB_WORKSPACE/forensics/bench/microbench.c" \
              -o "$RUNNER_TEMP/awslc-bench" \
-             -L"$LIBDIR" -lcrypto -lpthread -Wl,-rpath,"$LIBDIR"
+             -L"$LIBDIR" -lcrypto -lpthread -ldl -Wl,-rpath,"$LIBDIR"
           : > "$RUNNER_TEMP/results-aws-lc.txt"
           for i in 1 2 3; do
             echo "# run $i" >> "$RUNNER_TEMP/results-aws-lc.txt"
@@ -149,6 +149,51 @@ jobs:
           done
           echo "result sets: $ok/3"
           [ "$ok" -ge 2 ] || { echo "::error::fewer than two result sets"; exit 1; }
+
+      - name: Verify benchmark self-consistency (siglen + loaded DSO)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, hashlib, os, re, sys
+          # The published openssl-rs libcrypto this column must actually load.
+          expect = {
+              "openssl-rs": "c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b",
+          }
+          bad = []
+          seen = 0
+          for path in sorted(glob.glob(os.environ["RUNNER_TEMP"] + "/results-*.txt")):
+              label = os.path.basename(path)
+              loaded = None
+              for line in open(path):
+                  line = line.strip()
+                  if line.startswith("# loaded="):
+                      loaded = line.split("=", 1)[1]
+                  m = re.match(r"^(ecdsa_p256|rsa2048)_(sign|verify)\s+\d+\s+[\d.]+\s+\d+\s+keytype=\d+\s+siglen=(\d+)$", line)
+                  if not m:
+                      continue
+                  seen += 1
+                  algo, kind, siglen = m.group(1), m.group(2), int(m.group(3))
+                  if algo == "rsa2048" and siglen != 256:
+                      bad.append(f"{label}: {algo}_{kind} siglen={siglen} (want 256)")
+                  if algo == "ecdsa_p256" and not (1 <= siglen <= 72):
+                      bad.append(f"{label}: {algo}_{kind} siglen={siglen} (want 1..72)")
+              if loaded and os.path.exists(loaded):
+                  h = hashlib.sha256(open(loaded, "rb").read()).hexdigest()
+                  print(f"{label}: loaded={loaded} sha256={h}")
+                  key = label[len("results-"):-len(".txt")]
+                  if key in expect and h != expect[key]:
+                      bad.append(f"{label}: loaded DSO {h} != expected {expect[key]}")
+              else:
+                  bad.append(f"{label}: no # loaded= line or path unreadable")
+          if seen == 0:
+              bad.append("no signature result lines found (format regression?)")
+          if bad:
+              print("SELF-CONSISTENCY FAILURES:")
+              for b in bad:
+                  print("  " + b)
+              sys.exit(1)
+          print(f"self-consistency: PASS ({seen} signature lines)")
+          PY
 
       - name: Upload results
         if: always()
