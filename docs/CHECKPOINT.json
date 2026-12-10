@@ -22,17 +22,21 @@
     "a13_historical_dso_sha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
   },
   "latest_frontier_run": {
-    "id": "48549246960",
+    "id": "48555163201",
     "runner": "ubuntu-latest",
     "harness": "microbench.c, 3 reps/column",
-    "openssl_rs_libcrypto": "c98ebb0a…",
-    "boringssl_commit": "e03ce002…",
-    "aws_lc_commit": "0438d589…",
+    "columns": [
+      "openssl-rs c98ebb0a",
+      "system OpenSSL 3.5.5",
+      "BoringSSL e03ce002",
+      "AWS-LC 0438d589"
+    ],
     "ratios": {
-      "vs_boringssl": "sha≈0.87 aes≈0.24 ecdsa≈0.070 rsa≈0.50",
-      "vs_aws_lc": "sha≈0.87 aes≈0.25 ecdsa≈0.068 rsa≈0.068"
+      "vs_system_openssl": "sha≈0.88 aes≈0.25 ecdsa≈0.084 rsa≈0.083",
+      "vs_boringssl": "sha≈0.85 aes≈0.24 ecdsa≈0.072 rsa≈0.51",
+      "vs_aws_lc": "sha≈0.85 aes≈0.25 ecdsa≈0.070 rsa≈0.069"
     },
-    "note": "within-run <1%; across-dispatch absolute varies with runner CPU; ratios stable",
+    "note": "system OpenSSL is the user-relevant baseline; ratios stable across dispatches",
     "doc": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md"
   },
   "ledger": {

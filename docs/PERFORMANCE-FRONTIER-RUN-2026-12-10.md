@@ -233,3 +233,58 @@ Bounded interpretation — non-claims:
   paths; this run does not isolate the cause.
 - rustls is a **TLS stack, not a libcrypto**, so a primitive-level column does
   not apply to it; a TLS-handshake comparison would be a separate measurement.
+
+## Four-column comparison with the system OpenSSL baseline (run 48555163201)
+
+**Same harness, same units, same runner class, median of three repetitions per
+column, timing only.** GitHub Actions run **48555163201** on `ubuntu-latest`
+(artifact `perf-frontier-48555163201`) measured four libraries through the
+repo's own `forensics/bench/microbench.c`.
+
+The **system OpenSSL column is the most user-relevant baseline**: it is the
+optimized OpenSSL the user already has installed (the distribution package),
+not a from-source build. It is **OpenSSL 3.5.5**, the version shipped by this
+runner's distribution; it is not necessarily the same version a given reader
+has installed.
+
+| column | identity |
+|---|---|
+| openssl-rs | v0.0.66 `libcrypto` `c98ebb0a…` (no-asm published build) |
+| system OpenSSL | 3.5.5 (distro package, optimized) |
+| BoringSSL | commit `e03ce002…` |
+| AWS-LC | commit `0438d589…` |
+
+Units, identical for all four columns: `sha256_8k` one 8 KiB digest;
+`aes256gcm_8k` one seal **and** one open of 8 KiB; `ecdsa_p256_sv` and
+`rsa2048_sv` one sign **and** verify pair each.
+
+Median of three repetitions, ops/sec:
+
+| operation | openssl-rs | system OpenSSL 3.5.5 | BoringSSL | AWS-LC |
+|---|---:|---:|---:|---:|
+| `sha256_8k` | 192,702 | 219,081 | 225,699 | 225,758 |
+| `aes256gcm_8k` | 197,831 | 784,322 | 825,831 | 785,060 |
+| `ecdsa_p256_sv` | 1,038 | 12,384 | 14,337 | 14,874 |
+| `rsa2048_sv` | 1,031 | 12,381 | 2,010 | 14,869 |
+
+Derived ratios (openssl-rs relative to each column), rounded:
+
+| operation | rs / system OpenSSL | rs / BoringSSL | rs / AWS-LC |
+|---|---:|---:|---:|
+| `sha256_8k` | ≈0.88 | ≈0.85 | ≈0.85 |
+| `aes256gcm_8k` | ≈0.25 | ≈0.24 | ≈0.25 |
+| `ecdsa_p256_sv` | ≈0.084 | ≈0.072 | ≈0.070 |
+| `rsa2048_sv` | ≈0.083 | ≈0.51 | ≈0.069 |
+
+Bounded interpretation — non-claims:
+
+- The within-run three repetitions vary by **<1% per column**; the **absolute**
+  ops/sec nonetheless vary **across dispatches** with the runner CPU. The
+  **ratios** are the stable, reproducible quantity.
+- Timing only. This is **no correctness claim**, and **not a competitive
+  verdict** beyond these four operations.
+- The concrete frontier against the optimized system baseline: openssl-rs is
+  **≈88%** of optimized OpenSSL on SHA-256, **≈25%** on AES-256-GCM, and
+  **≈8%** on ECDSA-P256 and RSA-2048 — the missing assembly/bignum fast paths.
+- The system column here is **OpenSSL 3.5.5** (the runner's distro), not
+  necessarily the same version a reader has.
