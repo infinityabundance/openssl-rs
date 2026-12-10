@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T05:21:53-05:00",
+  "generated_utc": "2026-12-10T06:25:53-05:00",
   "candidate": {
-    "commit": "955e27afa0bf4a24cf7b3c72764ece2648657cb0",
+    "commit": "56b78022147d86860c8373b22625f9b753f43a15",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "886c500e4f39ff1093be0010458709b044b03e42",
+    "tree": "a19aa4efb0c155de8ba2868f39351a8178f1b387",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29200,
+    "tracked_file_count_at_commit": 29201,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 955e27afa0bf4a24cf7b3c72764ece2648657cb0 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 56b78022147d86860c8373b22625f9b753f43a15 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2164,
+  "input_count": 2165,
   "inputs": [
     {
       "path": ".git",
@@ -2253,8 +2253,8 @@
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 4530,
-      "sha256": "84fbabdba15927f8c59858117e4dd1508e723265c422d16be176025d57822ca5"
+      "bytes": 4636,
+      "sha256": "12655a0398174e599e4fc4f797e79ed974c65b01b72fca06034087ec7fbdcfea"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2657,6 +2657,12 @@
       "role": "doc",
       "bytes": 2711,
       "sha256": "1dc8fc4f39816cd9fdbe3166f43f8573abdb18d4ebd2b41af60300502125c00a"
+    },
+    {
+      "path": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md",
+      "role": "doc",
+      "bytes": 5417,
+      "sha256": "1ead4bc56e7b36a9f245e910ba070b30d788776315d371f31f9b9409a0c62806"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER-TODO.md",
@@ -3267,14 +3273,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 267413,
-      "sha256": "bd926e373742c5f041029e418185d3ab67d2fe5b7d789f52875aed53240ba023"
+      "bytes": 268649,
+      "sha256": "f9707fd73fd795968358352ba40115d1375661300f429da672f360287dab6ec2"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 184979,
-      "sha256": "0ff01f6d8d84ccd0d7b0a7ae19a1aed59cc9bfeeddd78fdd192668adef9334b8"
+      "bytes": 186240,
+      "sha256": "5b88a033cf516c53e5276cfcc8e6a44e1d0bf3607bf1b1037b01c47111a316af"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
