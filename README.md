@@ -24,7 +24,9 @@ LibreSSL, or `ring`.
 > neither `PARITY_VERIFIED` nor a compatibility claim.
 
 > **Version and publication status.** `Cargo.toml` on `staging` declares
-> `0.0.65`, and **`0.0.65` is published**: crates.io serves it from
+> `0.0.66`, the first release built with the split pair as the default (release
+> in preparation; see [`docs/RELEASE-0.0.66.md`](docs/RELEASE-0.0.66.md)).
+> **`0.0.65` is the newest published version**: crates.io serves it from
 > 2026-12-09T19:51:05Z with sha256
 > `a5f71935b664c7ea377e43ddaa249260a71cb9a2baf07927ef84fa3835902f31`, packaged
 > from source commit `235afc629`. The annotated tag `v0.0.65` dereferences to
