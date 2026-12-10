@@ -171,3 +171,20 @@ Bounded interpretation:
   no-asm build's missing assembly/bignum fast paths; SHA-256 is within **~15%**.
 - rustls is a **TLS stack, not a libcrypto**, so a primitive-level column does
   not apply to it; a TLS-handshake comparison would be a separate measurement.
+
+## Run-to-run variance (two runs, same pins)
+
+A second like-for-like run (`48546816720`) at the same pins showed that a single
+GitHub-runner measurement is noisy: absolute ops/sec moved materially between
+runs (openssl-rs SHA-256 191,326 → 146,182; AES-GCM 197,436 → 149,088; AWS-LC
+AES-GCM 798,808 → 525,651), while the **ratios** were more stable than the
+absolutes but still varied (rs/BoringSSL SHA ≈0.85 → 0.67; ECDSA ≈0.072 →
+0.058).
+
+The qualitative direction is stable across both runs: SHA-256 is the closest
+(within roughly 15–33%), AES-256-GCM is materially slower (≈3.5–4×), ECDSA-P256
+is the largest gap (≈14–18×), and RSA-2048 is between BoringSSL and AWS-LC. The
+absolute single-run figures are **not** defensible to better than a factor of
+~1.3 on this class of runner; the lane therefore now runs each column **three
+times** and stores all three, so a reader can use a median rather than one draw.
+A defensible frontier claim requires the multi-run medians, not one run.
