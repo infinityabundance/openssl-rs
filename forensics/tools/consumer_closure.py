@@ -1228,9 +1228,19 @@ class PrecisionResolver:
                     if bad:
                         self.summary_open[callee].add(k)
                     new = {v for v in res if isinstance(v, int)}
-                    need = new - self.summary_vals(callee, k)
+                    # Equivalent to ``new - summary_vals(callee, k)`` but without
+                    # materialising ``base | stored`` for every call: for an
+                    # export the summary is ``base | stored``, so an element is
+                    # new iff it is in neither. This keeps each step O(|new|)
+                    # rather than O(|summary_base|).
+                    stored = self.summary[callee][k]
+                    if callee in self.exports:
+                        need = {v for v in new
+                                if v not in self.summary_base and v not in stored}
+                    else:
+                        need = new - stored
                     if need:
-                        self.summary[callee][k] |= need
+                        stored |= need
                         changed = True
         return rounds
 
