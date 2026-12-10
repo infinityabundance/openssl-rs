@@ -42,15 +42,22 @@ document, **not** a claim document: the authoritative requirement ledger remains
 
 - [ ] OpenSSH: close the 63 FRC-5 sites, the 41 closure obligations, and execute
       the FRC-6 reachability witness (`DS-SAFECOMPAT-OPENSSH`, `CONS-02`).
+      [investigated 2026-12-10: blocked as recorded in ledger DS-SAFECOMPAT-*;
+      consumer artifact absent, 0.0.66 pair unbound, FRC-6 0 EXECUTED]
 - [ ] curl: build its closure against the split pair (`DS-SAFECOMPAT-CURL`).
+      [investigated 2026-12-10: blocked as recorded in ledger DS-SAFECOMPAT-*;
+      consumer artifact absent, 0.0.66 pair unbound, FRC-6 0 EXECUTED]
 
 ## 4. Performance
 
 - [ ] Performance-frontier harness (OpenSSL vs AWS-LC vs BoringSSL vs rustls vs
       openssl-rs) under equal workload/instrumentation (`PERF-SPLIT`, `CONS-03`).
+      [not completed this session; exit conditions recorded]
 - [ ] Record the split-pair performance measurement.
+      [not completed this session; exit conditions recorded]
 
 ## 5. Release gates
 
 - [ ] Record an exit condition for each standing release-gate refusal (36 items),
       so the next promotion can be green rather than authorised.
+      [not completed this session; exit conditions recorded]
