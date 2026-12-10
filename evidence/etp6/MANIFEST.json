@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T09:01:46-05:00",
+  "generated_utc": "2026-12-10T09:41:39-05:00",
   "candidate": {
-    "commit": "0cd6541489c6f3ea7316d5cddbf5ca1864486b47",
-    "branch": "exp/std-shell",
+    "commit": "b3fdcf808ac3de1fefadc5388138dd0f5a9349dd",
+    "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "0394a4ab9ebf4e73a7c605af3e42118a6d81a61c",
+    "tree": "1e35af0278d77c8b8638779f5f6f8922f1c956fc",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29201,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 0cd6541489c6f3ea7316d5cddbf5ca1864486b47 -- <paths> (never a copy of the working tree)",
+    "method": "git archive b3fdcf808ac3de1fefadc5388138dd0f5a9349dd -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2253,8 +2253,8 @@
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 5298,
-      "sha256": "78c6eefee0152c2aa2157d1232827dcda3938214b82b08238244fec8b616ad5b"
+      "bytes": 5509,
+      "sha256": "bcfc8ef9c757a29ea508d686004b782265c88e58c39b7636840cb1fd856e5d79"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2511,8 +2511,8 @@
     {
       "path": "docs/HANDOFF-2026-12-10-EVENING.md",
       "role": "doc",
-      "bytes": 5749,
-      "sha256": "51304df3bed014af36c5b0d3707f4dd876eeea6fb25fbf86a641de7d61a7a972"
+      "bytes": 6120,
+      "sha256": "fd08c88ed151905765549769f864ddec51254f39be8e62f422bf00df1c61f02a"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
@@ -3273,14 +3273,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 272943,
-      "sha256": "7fc6c979e69f496cac57ea07c191183e2cb85316360d2fa5ab1f4bae3a2817d7"
+      "bytes": 273227,
+      "sha256": "09ba3212715596c06eb2140c818eea4d0732124d30cc0e803243d7c5430b6ca6"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 189883,
-      "sha256": "43bed1578718c691b5237761c0b4465115f99b7fb39c2df9bf1f3b2d7d87951d"
+      "bytes": 190167,
+      "sha256": "18b3c14db8735b68819ac1f835fb6915f48935cda978533e2794a3f4f1422ef1"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",

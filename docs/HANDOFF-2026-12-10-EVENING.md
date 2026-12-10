@@ -50,6 +50,11 @@ already cost time.
    — SHA-256 8K ~0.73×, RSA-2048 sign ~0.24×, AES not directly comparable;
    BoringSSL speed absent (MISS), rustls untested —
    `docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md`; ledger CONS-03 → PARTIAL.
+10. `SPLIT-LINK-NO-MULTIPLE-DEFINITION` DONE: libssl shell built in std mode
+    (no panic handler); `-C panic=abort` and `-Wl,--allow-multiple-definition`
+    removed from the canonical libssl link; split-build run 48559257829 (11/11
+    ABI courts, 0 duplicates, DT_NEEDED present) and L4/L7 run 48566139293
+    (witnesses 9/9, curl+OpenSSH L4-linked + L7-functional).
 
 ## Open / blocked (with the exact next action)
 

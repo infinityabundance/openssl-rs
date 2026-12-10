@@ -49,6 +49,13 @@
     "BLOCKED": 4
   },
   "active_obligation": "DS-SAFECOMPAT-OPENSSH",
+  "split_link": {
+    "flag_removed": true,
+    "std_shell": true,
+    "abi_courts": "11/11",
+    "duplicates": 0,
+    "downstream": "run 48566139293: curl+OpenSSH L4-linked + L7-functional; witnesses 9/9"
+  },
   "completed_claims": [
     "main promoted through PRs #110, #111, #112; staging fast-forwarded",
     "stale release/0.0.55 branch retired with record preserved",
