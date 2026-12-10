@@ -51,6 +51,26 @@ ABI parity, build, link and the phase-2 courts at the `0.0.66` pair
 **48474973702** at the published source `8433fd45d`, which executed those
 courts against those exact digests.
 
+### Known, scoped ABI divergence: `DT_RUNPATH=$ORIGIN`
+
+`libssl.so.3` carries `DT_RUNPATH=$ORIGIN`, which the OpenSSL authority's
+`libssl` does not. It is there so an installed pair resolves its sibling
+`libcrypto.so.3` rather than the system library. Two consequences are recorded
+so they cannot surprise a dynamic-section comparison:
+
+- **Drop-in install is unaffected.** When both libraries replace the system ones
+  in the same directory, `$ORIGIN` and the default search path point to the same
+  place, so the RUNPATH changes nothing.
+- **Secure execution falls back cleanly.** For setuid and other secure-execution
+  processes, glibc restricts `$ORIGIN` expansion, so the loader can fall back to
+  the system `libcrypto.so.3`. The `OPENSSL_RS_INTERNAL_1.0` version node then
+  makes that load **fail cleanly** instead of silently pairing mismatched
+  libraries — the correct outcome, and the version-node check is what guarantees
+  it.
+
+This is an ABI-visible difference, recorded here for transparency. It is not a
+compatibility, safety or cryptographic result.
+
 ## Downstream
 
 Split-build run **48481557231** (`split-build.yml`, `workflow_dispatch`, ref

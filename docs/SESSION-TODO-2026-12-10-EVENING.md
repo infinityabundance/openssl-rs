@@ -66,6 +66,36 @@ document, **not** a claim document: the authoritative requirement ledger remains
 
 ## 5. Release gates
 
-- [ ] Record an exit condition for each standing release-gate refusal (36 items),
-      so the next promotion can be green rather than authorised.
-      [not completed this session; exit conditions recorded]
+- [x] Record an exit condition for each standing release-gate refusal, so the
+      next promotion can be green rather than authorised.
+      [done: `docs/RELEASE-GATE-EXIT-CONDITIONS.md` groups all 42 refusals at
+      `59f552b56` (19 uncertifiable + 11 historical claim-evidence, 6 freeze-time
+      A1x not current, threshold, policy, package, IQ version, authorisation,
+      audit identity) with a concrete exit condition each; no discharge claimed.]
+
+## 6. 10 Dec 06:49 assessment follow-ups
+
+- [x] Record `DT_RUNPATH=$ORIGIN` as a known, scoped ABI divergence in the release
+      notes, with the secure-execution behaviour stated. [done: `docs/RELEASE-0.0.66.md`
+      "Known, scoped ABI divergence" — drop-in install inert; setuid glibc fallback
+      fails cleanly at the `OPENSSL_RS_INTERNAL_1.0` version node.]
+- [x] Publish the refreshed memory-safety census. [done earlier this session: 941
+      files (118/15/786/22) rendered by `render_docs` from a deterministic
+      `post-census-delta.json`; the 3 receipt-backed reclassifications are recorded.]
+- [x] Confirm the 0.0.55 publication record landed on `main`. [confirmed: commit
+      `6a372aed0` is on `main` via PR #110, not #109.]
+- [x] Resolve the main/staging divergence. [done: `main` = `staging`; `git
+      rev-list --left-right --count` = 0 0 after PRs #110–#114.]
+- [ ] Measure performance against AWS-LC and BoringSSL on one runner class.
+      [scaffolded: `.github/workflows/perf-frontier.yml` (dispatch-only,
+      non-gating) + `docs/PERFORMANCE-FRONTIER-CI.md`, pinned BoringSSL
+      `e03ce002…` and AWS-LC `0438d589…`; NOT yet dispatched, so `CONS-03` stays
+      BLOCKED until a run artifact exists.]
+- [ ] Re-measure nginx, HAProxy and Redis at the 0.0.66 pair.
+      [blocked: none of the three consumer artifacts exist in this environment;
+      requires a build venue, as with OpenSSH/curl.]
+- [ ] Remove the remaining permissive `--allow-multiple-definition` linker flag
+      (`SPLIT-LINK-NO-MULTIPLE-DEFINITION`); the flag masks no duplication
+      (0 duplicates proven) but remains. [P2, not attempted.]
+- [ ] Retire the `dso_shared` bridge machinery. [P2, deliberately deferred until
+      1–2 split releases ship with the monolithic rollback kept as a control.]
