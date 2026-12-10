@@ -48,10 +48,14 @@ built as an object rather than a second archive precisely because a second Rust
 because that would give `libssl` its own copies of observable `libcrypto` state
 (the error queue is thread-local, for instance) and applications would then
 observe two divergent OpenSSLs in one process. The canonical split link therefore
-uses the ssl-gated crate archive plus `libcrypto.so.3`, and its scaffold is
-`std`-mode (`--libssl-std`), since the archive runtime is already in the link.
-The monolithic fallback links libssl from the same archive as libcrypto and uses
-the `no_std` scaffold that references only `write(2)` and `abort(3)`.
+uses the ssl-gated crate archive plus `libcrypto.so.3`; its scaffold is the
+default `no_std` one (built with `-C panic=abort`), exactly as the proven
+`forensics/tools/split_build.sh` recipe does, and the link carries the permissive
+multiple-definition flag only for the scaffold/archive panic-handler collision.
+The split duplicate check proves no libcrypto body is duplicated. The monolithic
+link uses the same `no_std` scaffold against the full archive. `--libssl-std`
+remains available for a caller that prefers a `std` scaffold instead, but the
+canonical build scripts do not use it.
 
 The header shell
 ----------------
@@ -100,11 +104,11 @@ LIBRARIES = {"libcrypto": "libcrypto.so.3", "libssl": "libssl.so.3"}
 # reference only libc) versus linked together with the crate archive (their
 # scaffolds may use `std`, which the crate runtime already provides).
 #
-# `libssl` defaults to the standalone no_std scaffold, the monolithic link's
-# shape. The canonical split link passes `--libssl-std`: libssl is linked with
-# the ssl-gated crate archive that is already in the link, so its scaffold uses
-# the crate's `std`, defines no `#[panic_handler]`, and the link needs no
-# `--allow-multiple-definition` to resolve a duplicate `rust_begin_unwind`.
+# `libssl` defaults to the standalone no_std scaffold. The canonical split and
+# monolithic links both use that default (with `-C panic=abort` and the
+# permissive multiple-definition flag). `--libssl-std` is available for a link
+# that prefers a `std` scaffold; it defines no `#[panic_handler]` and does not
+# need the permissive flag.
 STANDALONE = {"libcrypto": False, "libssl": True}
 
 IMPLEMENTED_SURFACE = REPO_ROOT / "forensics" / "atlas" / "implemented-surface.json"
@@ -625,9 +629,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument(
         "--libssl-std",
         action="store_true",
-        help="generate the libssl scaffold in std mode, for a link that already "
-             "carries the ssl-gated crate archive; the canonical split link uses "
-             "this and omits the permissive multiple-definition linker flag",
+        help="generate the libssl scaffold in std mode for a link that prefers "
+             "it; the canonical build scripts use the default no_std scaffold "
+             "with the permissive multiple-definition linker flag",
     )
     args = ap.parse_args(argv)
     if args.libssl_std:

@@ -48,10 +48,15 @@ mkdir -p "$OBJ"
 # exactly one of `ossl_rs_artifact_{crypto,ssl}` (src/lib.rs), so the two
 # archives are two invocations into separate target directories.
 #
-# `OPENSSL_RS_MONOLITHIC=1` restores the previous one-archive build exactly:
-# both DSOs from the full archive, the no_std libssl shell, `-C panic=abort` and
-# `--allow-multiple-definition`. It is the comparison/rollback escape hatch, not
-# a supported product configuration.
+# Both configurations use the proven split-build shell/link recipe: the default
+# (`no_std`) libssl scaffold built with `-C panic=abort`, and
+# `--allow-multiple-definition` on the link (the scaffold's `#[panic_handler]`
+# collides with the archive's `std` copy). The duplicate-definition check below
+# proves that this masks no libcrypto duplication in the split artifact.
+#
+# `OPENSSL_RS_MONOLITHIC=1` restores the previous one-archive build exactly: both
+# DSOs from the full archive. It is the comparison/rollback escape hatch, not a
+# supported product configuration.
 MONOLITHIC=${OPENSSL_RS_MONOLITHIC:-0}
 case "$MONOLITHIC" in
   1) ARTIFACT_CONFIG=monolithic ;;
@@ -100,14 +105,9 @@ echo "=== [2/4] derive the implemented surface, then generate the shell ==="
 # The order is the point: the scaffold set is computed from what the crate
 # actually defines, so no generator keeps a second opinion about what is done.
 python3 forensics/tools/implemented_surface.py
-# The split link puts the ssl-gated crate archive in libssl, so its scaffold is
-# std-mode and carries no `#[panic_handler]`; the monolithic link keeps the
-# standalone no_std scaffold and its `-C panic=abort`.
-if [ "$ARTIFACT_CONFIG" = split ]; then
-  python3 forensics/tools/phase2_shell.py --libssl-std
-else
-  python3 forensics/tools/phase2_shell.py
-fi
+# Both configurations use the default `no_std` libssl scaffold, exactly as the
+# proven split recipe (forensics/tools/split_build.sh) builds it.
+python3 forensics/tools/phase2_shell.py
 
 echo
 echo "=== [3/4] build the distribution artifacts ==="
@@ -117,33 +117,29 @@ for lib in libcrypto libssl; do
 
   # Compile the scaffold set to a single relocatable object.
   #
-  # libcrypto links the full crate archive. libssl's source depends on the
-  # artifact configuration:
+  # libcrypto links the full crate archive. libssl links the archive for the
+  # artifact configuration -- the ssl-gated archive in split (which compiles the
+  # SSL implementation but no crypto bodies, so libssl imports them from
+  # libcrypto), or the same full archive as libcrypto in monolithic.
   #
-  #   * split (default) -- the ssl-gated archive, which compiles the SSL
-  #     implementation but no crypto bodies, so libssl imports them from
-  #     libcrypto. Its scaffold is std-mode, so there is no duplicate
-  #     `#[panic_handler]` and the link needs no `--allow-multiple-definition`.
-  #   * monolithic -- the same full archive as libcrypto, its no_std scaffold
-  #     built with `-C panic=abort`; the scaffold's `#[panic_handler]` collides
-  #     with the archive's `std` copy, and that one collision is resolved by
-  #     `--allow-multiple-definition` (the recorded divergence in
-  #     `docs/PHASE-14-SUBPHASES.md`).
+  # Both use the proven split-build shell and link flags: the default `no_std`
+  # scaffold built with `-C panic=abort`, and `--allow-multiple-definition` to
+  # resolve its `#[panic_handler]` against the archive's `std` copy. The
+  # post-link duplicate check proves the flag masks no libcrypto duplication in
+  # the split artifact.
   #
   # The version script's `local: *;` keeps the crate's non-ABI definitions from
   # being exported by either DSO.
   if [ "$lib" = "libssl" ]; then
     if [ "$ARTIFACT_CONFIG" = split ]; then
-      rustc --edition 2021 --emit=obj --crate-type lib -O \
-        --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
-      inputs="-Wl,--whole-archive $SSL_CRATE -Wl,--no-whole-archive $OBJ/$lib.shell.o"
-      ldflags=""
+      crate=$SSL_CRATE
     else
-      rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
-        --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
-      inputs="-Wl,--whole-archive $CRATE -Wl,--no-whole-archive $OBJ/$lib.shell.o"
-      ldflags="-Wl,--allow-multiple-definition"
+      crate=$CRATE
     fi
+    rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+      --crate-name "${lib}_shell" -o "$OBJ/$lib.shell.o" "shell/$lib.shell.rs"
+    inputs="-Wl,--whole-archive $crate -Wl,--no-whole-archive $OBJ/$lib.shell.o"
+    ldflags="-Wl,--allow-multiple-definition"
     # --no-as-needed is what actually creates DT_NEEDED libcrypto.so.3: in the
     # split the ssl archive references libcrypto's variadic ABI, and a scaffold
     # *references* libcrypto only when it aborts, so without this the linker
@@ -171,12 +167,15 @@ for lib in libcrypto libssl; do
   echo "  built $(stat -c %s "$lib.so.3") bytes, NEEDED: $(readelf -d "$lib.so.3" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
 done
 
-# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). In the split
-# configuration libssl must define none of libcrypto's bodies, so a duplicate is
-# a failure (`split`, no baseline). In the monolithic configuration libssl was
-# linked from the same whole archive and legitimately defines every body it
-# carries, so the helper reports the count and fails only if it grows beyond the
-# recorded baseline (`monolithic`). Inability to run prints NOT_RUN and aborts
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). Both links
+# carry `--allow-multiple-definition` (the shell/archive panic-handler collision),
+# so the count is checked on the artifact just linked. In the split configuration
+# libssl must define none of libcrypto's bodies, so a duplicate is a failure
+# (`split`, no baseline) -- this is what proves the permissive flag masks no
+# libcrypto duplication. In the monolithic configuration libssl was linked from
+# the same whole archive and legitimately defines every body it carries, so the
+# helper reports the count and fails only if it grows beyond the recorded
+# baseline (`monolithic`). Inability to run prints NOT_RUN and aborts
 # (fail-closed) under `set -e`.
 . /work/forensics/tools/post_link_duplicate_check.sh
 post_link_duplicate_check "$PWD/libssl.so.3" "$PWD/libcrypto.so.3" "$ARTIFACT_CONFIG" \
