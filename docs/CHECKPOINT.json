@@ -22,14 +22,16 @@
     "a13_historical_dso_sha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
   },
   "latest_frontier_run": {
-    "id": "48601554772",
+    "id": "48607187105",
     "runner": "ubuntu-latest",
     "harness": "microbench.c, fresh MD_CTX, 3 reps, sign/verify split",
     "guarded": "siglen RSA=256/ECDSA 70-72 + loaded-DSO sha256; self-consistency PASS",
+    "cpu_features": "aes=1 pclmul=1 sha=1 avx2=1 bmi2=1",
+    "affinity": "cpu0",
     "ratios": {
-      "vs_system_openssl": "sha0.80 aes0.57 ecdsa_s0.070 ecdsa_v0.059 rsa_s0.48 rsa_v0.25",
-      "vs_boringssl": "sha0.77 aes0.32 ecdsa_s0.058 ecdsa_v0.048 rsa_s0.46 rsa_v0.21",
-      "vs_aws_lc": "sha0.77 aes0.56 ecdsa_s0.051 ecdsa_v0.048 rsa_s0.47 rsa_v0.21"
+      "vs_system_openssl": "sha0.76 aes0.21 ecdsa_s0.098 ecdsa_v0.059 rsa_s0.25 rsa_v0.31",
+      "vs_boringssl": "sha0.74 aes0.20 ecdsa_s0.082 ecdsa_v0.047 rsa_s0.51 rsa_v0.26",
+      "vs_aws_lc": "sha0.72 aes0.21 ecdsa_s0.070 ecdsa_v0.046 rsa_s0.24 rsa_v0.25"
     },
     "doc": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md"
   },
