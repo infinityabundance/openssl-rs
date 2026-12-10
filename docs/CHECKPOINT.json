@@ -1,9 +1,9 @@
 {
   "schema": "openssl-rs/checkpoint/v1",
   "written": "2026-12-10",
-  "source_commit": "636fe16dc",
+  "source_commit": "96bd02c8d",
   "branch": "staging",
-  "main_commit": "636fe16dc",
+  "main_commit": "96bd02c8d",
   "published_release": {
     "version": "0.0.66",
     "source_commit": "8433fd45de287485bfcd5967ad6401601e19822b",
@@ -22,12 +22,17 @@
     "a13_historical_dso_sha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
   },
   "latest_frontier_run": {
-    "id": "48531211446",
+    "id": "48542713996",
     "runner": "ubuntu-latest",
-    "openssl_rs_libcrypto": "c98ebb0a\u2026",
-    "aws_lc_commit": "0438d589070365794b6e6c70a7f5fbc6c0fc8748",
-    "boringssl_commit": "e03ce00244c9e38f60a52245d3c8a4e4669780ea",
-    "summary": "SHA-256 8K ~0.73x, RSA-2048 sign ~0.24x of AWS-LC; AES not directly comparable; BoringSSL speed absent; rustls untested",
+    "harness": "microbench.c (same for all three)",
+    "openssl_rs_libcrypto": "c98ebb0a…",
+    "boringssl_commit": "e03ce002…",
+    "aws_lc_commit": "0438d589…",
+    "ratios": {
+      "vs_boringssl": "sha≈0.85 aes≈0.24 ecdsa≈0.072 rsa≈0.52",
+      "vs_aws_lc": "sha≈0.85 aes≈0.25 ecdsa≈0.070 rsa≈0.070"
+    },
+    "summary": "like-for-like three-column run; rustls TLS-level not applicable; variance outstanding",
     "doc": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md"
   },
   "ledger": {
