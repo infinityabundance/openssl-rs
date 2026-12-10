@@ -1077,6 +1077,24 @@ pub(crate) unsafe extern "C" fn ossl_ec_wNAF_mul(
                  */
                 return ossl_ec_scalar_mul_ladder(group, r, *scalars, *points, ctx);
             }
+            /*
+             * PFP-3 double-scalar arm: `g_scalar·G + p_scalar·Q`, the ECDSA
+             * verify computation. It is reachable only for the standard P-256
+             * group with the tracked generator; every other group, a point off
+             * the curve, the point at infinity or a non-canonical scalar returns
+             * `None` and falls through to the unchanged generic body below.
+             */
+            if !scalar.is_null() && num == 1 && !points.is_null() && !scalars.is_null() {
+                let point = *points;
+                let p_scalar = *scalars;
+                if !point.is_null() && !p_scalar.is_null() {
+                    if let Some(ret) = p256::fixed_base::try_double_scalar_mul(
+                        &*group, r, &*scalar, &*point, &*p_scalar, ctx,
+                    ) {
+                        return ret;
+                    }
+                }
+            }
         }
 
         if !scalar.is_null() {

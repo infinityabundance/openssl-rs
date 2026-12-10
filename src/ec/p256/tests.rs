@@ -1172,6 +1172,224 @@ fn pfp2_kernel_measurement() {
     }
 }
 
+/// PFP-3: the double-scalar arm (`u1·G + u2·Q`) must agree, point for point,
+/// with the generic `ossl_ec_wNAF_mul` body it replaces, and must decline every
+/// input outside its stated contract.
+///
+/// The generic body is reached in the same build by disabling the arm through
+/// the test-only `fixed_base::probe` seam; both calls therefore run the same
+/// group, scalar and point objects on the two implementations.
+#[test]
+fn double_scalar_matches_the_generic_wnaf_body() {
+    use crate::bn::bignum::BigNum;
+    use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+    use crate::ec::curve::EC_GROUP_new_by_curve_name;
+    use crate::ec::lib::{
+        EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_cmp, EC_POINT_dbl, EC_POINT_dup,
+        EC_POINT_free, EC_POINT_invert, EC_POINT_mul, EC_POINT_new, EC_POINT_set_to_infinity,
+    };
+    use crate::ec::EcPoint;
+    use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    fn bn(limbs: &[Limb]) -> BigNum {
+        let mut d = limbs.to_vec();
+        limbs::normalise(&mut d);
+        BigNum {
+            d,
+            neg: 0,
+            flags: 0,
+        }
+    }
+
+    fn order_minus_one() -> Vec<Limb> {
+        let mut v = ORDER_MODULUS.to_vec();
+        v[0] -= 1;
+        v
+    }
+
+    fn order_plus_one() -> Vec<Limb> {
+        let mut v = ORDER_MODULUS.to_vec();
+        let (limb, carry) = v[0].overflowing_add(1);
+        v[0] = limb;
+        let mut i = 1;
+        let mut carry = carry;
+        while carry && i < v.len() {
+            let (limb, next) = v[i].overflowing_add(1);
+            v[i] = limb;
+            carry = next;
+            i += 1;
+        }
+        v
+    }
+
+    // SAFETY: every object below is created and released in this function, and
+    // `EC_POINT_mul`/`EC_POINT_cmp`/`EC_POINT_dbl`/`EC_POINT_invert` receive
+    // live pointers that are compatible with `group`.
+    unsafe {
+        let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!group.is_null());
+        let ctx = BN_CTX_new();
+        assert!(!ctx.is_null());
+        let g = EC_GROUP_get0_generator(group);
+        assert!(!g.is_null());
+
+        let q_g = EC_POINT_dup(g, group);
+        let q_neg_g = EC_POINT_dup(g, group);
+        let q_two_g = EC_POINT_new(group);
+        let q_seven_g = EC_POINT_new(group);
+        let q_inf = EC_POINT_new(group);
+        assert!(!q_g.is_null() && !q_neg_g.is_null() && !q_two_g.is_null());
+        assert!(!q_seven_g.is_null() && !q_inf.is_null());
+
+        assert_eq!(EC_POINT_invert(group, q_neg_g, ctx), 1);
+        assert_eq!(EC_POINT_dbl(group, q_two_g, g, ctx), 1);
+        let seven = bn(&[7]);
+        assert_eq!(
+            EC_POINT_mul(
+                group,
+                q_seven_g,
+                &seven,
+                core::ptr::null(),
+                core::ptr::null_mut(),
+                ctx
+            ),
+            1
+        );
+        assert_eq!(EC_POINT_set_to_infinity(group, q_inf), 1);
+
+        let zero = bn(&[0]);
+        let one_s = bn(&[1]);
+        let three = bn(&[3]);
+        let five = bn(&[5]);
+        let seven_s = bn(&[7]);
+        let big = bn(&[0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321, 1, 0]);
+        let nm1 = bn(&order_minus_one());
+        let n = bn(&ORDER_MODULUS);
+        let np1 = bn(&order_plus_one());
+
+        struct Case<'a> {
+            name: &'static str,
+            u1: &'a BigNum,
+            q: *const EcPoint,
+            u2: &'a BigNum,
+            taken: bool,
+        }
+
+        let cases = [
+            Case {
+                name: "u1=0",
+                u1: &zero,
+                q: q_g,
+                u2: &one_s,
+                taken: true,
+            },
+            Case {
+                name: "u2=0",
+                u1: &one_s,
+                q: q_g,
+                u2: &zero,
+                taken: true,
+            },
+            Case {
+                name: "u2=n-1",
+                u1: &one_s,
+                q: q_g,
+                u2: &nm1,
+                taken: true,
+            },
+            Case {
+                name: "u1=n-1,u2=n-1",
+                u1: &nm1,
+                q: q_g,
+                u2: &nm1,
+                taken: true,
+            },
+            Case {
+                name: "Q=-G",
+                u1: &three,
+                q: q_neg_g,
+                u2: &five,
+                taken: true,
+            },
+            Case {
+                name: "Q=2G (non-affine)",
+                u1: &five,
+                q: q_two_g,
+                u2: &seven_s,
+                taken: true,
+            },
+            Case {
+                name: "Q=7G, large scalars",
+                u1: &big,
+                q: q_seven_g,
+                u2: &big,
+                taken: true,
+            },
+            Case {
+                name: "Q=infinity",
+                u1: &three,
+                q: q_inf,
+                u2: &five,
+                taken: false,
+            },
+            Case {
+                name: "u1=n (out of range)",
+                u1: &n,
+                q: q_g,
+                u2: &five,
+                taken: false,
+            },
+            Case {
+                name: "u2=n+1 (out of range)",
+                u1: &three,
+                q: q_g,
+                u2: &np1,
+                taken: false,
+            },
+        ];
+
+        for case in &cases {
+            let fast = EC_POINT_new(group);
+            let slow = EC_POINT_new(group);
+            assert!(
+                !fast.is_null() && !slow.is_null(),
+                "{}: allocation",
+                case.name
+            );
+
+            let before = super::fixed_base::probe::double_count();
+            let ret_fast = EC_POINT_mul(group, fast, case.u1, case.q, case.u2, ctx);
+            let took = super::fixed_base::probe::double_count() > before;
+
+            let ret_slow = {
+                let _guard = super::fixed_base::probe::DoubleDisableGuard::new();
+                EC_POINT_mul(group, slow, case.u1, case.q, case.u2, ctx)
+            };
+
+            assert_eq!(ret_fast, 1, "{}: fast return", case.name);
+            assert_eq!(ret_slow, 1, "{}: generic return", case.name);
+            assert_eq!(took, case.taken, "{}: arm selection", case.name);
+            assert_eq!(
+                EC_POINT_cmp(group, fast, slow, ctx),
+                0,
+                "{}: fast and generic disagree",
+                case.name
+            );
+
+            EC_POINT_free(fast);
+            EC_POINT_free(slow);
+        }
+
+        EC_POINT_free(q_g);
+        EC_POINT_free(q_neg_g);
+        EC_POINT_free(q_two_g);
+        EC_POINT_free(q_seven_g);
+        EC_POINT_free(q_inf);
+        BN_CTX_free(ctx);
+        EC_GROUP_free(group);
+    }
+}
+
 /// PFP-20: the declassification boundary emits exactly the `normalise`d
 /// representation for every shape the engine can write — including coordinates
 /// whose top limb is zero — so replacing the loop trim with the branchless one
