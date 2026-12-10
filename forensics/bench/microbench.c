@@ -369,8 +369,13 @@ int main(int argc, char **argv)
     kat_sha256();
 
     /* Loaded-library identity: the DSO that actually provides the crypto. */
-    if (dladdr((void *)&EVP_sha256, &info) != 0 && info.dli_fname != NULL)
-        printf("# loaded=%s\n", info.dli_fname);
+    if (dladdr((void *)&EVP_sha256, &info) != 0 && info.dli_fname != NULL) {
+        char rp[4096];
+        if (realpath(info.dli_fname, rp) != NULL)
+            printf("# loaded=%s\n", rp);
+        else
+            printf("# loaded=%s\n", info.dli_fname);
+    }
 
     printf("# microbench\n");
     printf("# openssl=%s\n", MICROBENCH_VERSION());
