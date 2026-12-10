@@ -16,9 +16,9 @@
     "DONE": 121,
     "IN_PROGRESS": 0,
     "OPEN": 30,
-    "PARTIAL": 8,
+    "PARTIAL": 9,
     "BLOCKED": 5,
-    "NOT_RUN": 4,
+    "NOT_RUN": 3,
     "CLOSED": 5
   },
   "current_test_floor": 2833,
@@ -1407,7 +1407,7 @@
       "area": "CONSOLIDATION",
       "item": "Competitive performance measurement vs OpenSSL, rustls, AWS-LC, BoringSSL",
       "status": "BLOCKED",
-      "evidence": "Blocked by build venue; PERF-WORKLOAD-TIMED-OPS-DECLARATION is a prerequisite. 2026-12-09: still no build venue for a competitive measurement. 2026-12-10: not measured since the split pair became the default (see PERF-SPLIT); the earlier performance-frontier rows predate the split.",
+      "evidence": "Blocked by build venue; PERF-WORKLOAD-TIMED-OPS-DECLARATION is a prerequisite. 2026-12-09: still no build venue for a competitive measurement. 2026-12-10: a PROVISIONAL openssl-rs-vs-authority parity run exists (docs/PERFORMANCE-PROVISIONAL-2026-12-10.md; PERF-SPLIT PARTIAL), but AWS-LC, BoringSSL, rustls and the full workload set remain unmeasured, so competitive performance is still not established.",
       "next": "Settle PERF-WORKLOAD-TIMED-OPS-DECLARATION, then run the PFP harness against OpenSSL/rustls/AWS-LC/BoringSSL in a build venue, including the split pair. See CONS-03."
     },
     {
@@ -1486,9 +1486,9 @@
       "id": "PERF-SPLIT",
       "area": "PERFORMANCE",
       "item": "Performance not measured since the split default",
-      "status": "NOT_RUN",
-      "evidence": "Not measured since the split pair became the default. No benchmark has run against the split libssl/libcrypto pair; the earlier performance-frontier rows predate the split flip. Competitive performance (CONS-03) remains BLOCKED on a build venue.",
-      "next": "Run the PFP harness against the split pair once CONS-03's build venue exists; record the measured cap and peak. See CONS-03."
+      "status": "PARTIAL",
+      "evidence": "2026-12-10 PROVISIONAL parity run recorded in docs/PERFORMANCE-PROVISIONAL-2026-12-10.md (timing only, single machine, same session, no crypto-correctness claim). Harness forensics/bench/microbench.c + run.sh (public EVP API, clock_gettime MONOTONIC, overridable iterations). Compared openssl-rs install libcrypto.so.3 sha256 0ba5490f8e1a2d7b070714efd614b21fb7682a67f6e3a792091a3f37c2d7f3a9 against authority forensics/ct-rsa-crt/raw-tailsub/before/libcrypto.so.3 sha256 67371d7191787d1597ec40d22fa652be165fbbe2f3d18dbb7ef7732153117d57, which self-reports OpenSSL 3.6.4 and was linked with 3.5.10 headers (same 3.x ABI); both objects DT_NEEDED 3.6.4. Ops/sec (rs / authority / ratio): sha256_8k 20000 iters 285,414 / 285,524 / 0.9996; aes256gcm_8k 20000 276,492 / 275,667 / 1.0030; ecdsa_p256_sv 2000 1,473 / 1,484 / 0.9929; rsa2048_sv 500 1,462 / 1,479 / 0.9888. All four within 1.2%, sign mixed; one run per row, run-to-run variance not characterised. Environment Linux 7.3.8-1-cachyos, GCC 16.2.1, Intel i9-13900K. NOT measured: AWS-LC, BoringSSL, rustls, and the full PFP workload set; this is not a competitive-position claim.",
+      "next": "Extend beyond provisional parity: run the harness against AWS-LC, BoringSSL and rustls under equal workload/instrumentation, and over the full workload set, in a build venue. See CONS-03."
     }
   ],
   "memory_release_candidate": {
