@@ -40,7 +40,13 @@ the pins deliberately, with the previous run's artifact retained for comparison.
 
 ## Status
 
-The lane is written but **has not yet been dispatched**. Its first dispatch will
-reveal any per-project build specifics (for example a `bssl speed` flag or a Go
-toolchain requirement); until a run exists, the frontier remains `NOT_RUN` in the
-ledger (`CONS-03`). This document and the workflow do not move that status.
+The lane was first dispatched as run `48522841409` on 2026-12-10 and failed at the
+asset-download step: `SHA256SUMS` also lists the split-pair identity JSON, which
+the initial download pattern omitted, so `sha256sum -c` reported one unreadable
+file and exited non-zero. The pattern was corrected to also fetch
+`split-pair-identity-*`. No measurement was produced by that run; the frontier
+remains `NOT_RUN` in the ledger (`CONS-03`) until a run uploads result files.
+
+A later dispatch will reveal any further per-project build specifics (for
+example a `bssl speed` flag or a Go toolchain requirement). This document and the
+workflow do not move `CONS-03`; only a run artifact with real numbers does.
