@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T00:26:32-05:00",
+  "generated_utc": "2026-12-10T00:56:35-05:00",
   "candidate": {
-    "commit": "884a6bea960b4e9af7b3b551aa26a680b47879ed",
+    "commit": "bdd6c1ac139066e42739b325a1c56786eb363f8c",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "c84c1b8c4faecf7436287455bb8901a5d416016c",
+    "tree": "0f5b7bfab7dd47c61e0d40a41158c2383d78b264",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29191,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 884a6bea960b4e9af7b3b551aa26a680b47879ed -- <paths> (never a copy of the working tree)",
+    "method": "git archive bdd6c1ac139066e42739b325a1c56786eb363f8c -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3117,8 +3117,8 @@
     {
       "path": "docs/RELEASE-0.0.66.md",
       "role": "doc",
-      "bytes": 5861,
-      "sha256": "a54063c63a8d04e5de50ea63f9ec3b3984b1da30655dd87656f13063de34143c"
+      "bytes": 6156,
+      "sha256": "ae4b9d12b3dd9ae65f4f1528545e38dbf49628830e3c21298a0b954ba313f957"
     },
     {
       "path": "docs/RELEASE_GATES.md",
@@ -3231,14 +3231,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 260508,
-      "sha256": "cb761b61fcbd892227115e2ecd4dd50918965598d46447c99961815e63a2cfa1"
+      "bytes": 261349,
+      "sha256": "72f1a3376fb89ced4ff7ef662956b88ed065cc38348d135aec7b72f495c09d8d"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 180075,
-      "sha256": "3f99cafbcc2a01e3ebc738f446c4af0c90bf95f62d5aa9a704490e33a9a36a57"
+      "bytes": 180477,
+      "sha256": "d8b212f468c94b1d9fe56d27361e03317dcd8aa30c6070295e9a3f6c9443c36b"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4155,8 +4155,8 @@
     {
       "path": "forensics/tools/ct_release_gate.py",
       "role": "tool",
-      "bytes": 568926,
-      "sha256": "b3367275c149beb27f40c57408ab9b3cbb79fd7d2cc06773aee734cf7b8b5828"
+      "bytes": 590478,
+      "sha256": "515061fa0116a8eb7b7c489393a19348fe782b56b7e94425355506aff264bcd7"
     },
     {
       "path": "forensics/tools/ct_witness_record.py",

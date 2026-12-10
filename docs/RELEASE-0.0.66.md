@@ -51,31 +51,35 @@ no ABI court has been executed against those digests.
 
 ## Downstream
 
-Split-build dispatch run **48461605160** (`l4_l7=true`), at the flip commit
-`fa0e694dd` and **not** at `8433fd45d`, ran the seven-class runtime witnesses,
-plus the L4 build/link and L7 functional checks, for **curl and OpenSSH**
-against the canonical split pair, all green. Only those two families were
-re-measured at that flip-validation pair. The other families were **not**
-re-measured and their atlas rows are carried forward. This is not a
-whole-corpus result and it is **not** `SAFE_COMPATIBLE`.
-
-L4/L7 at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`) is **`NOT_RUN`**: the
-cited result belongs to the `fa0e694dd` pair, not to these digests.
+Split-build run **48481557231** (`split-build.yml`, `workflow_dispatch`, ref
+`v0.0.66`, conclusion **success**) ran the seven-class runtime witnesses, plus
+the L4 build/link and L7 functional checks, for **curl and OpenSSH** against the
+`0.0.66` split pair (`c98ebb0a…` / `ac675ab3…`) at tag `v0.0.66`, all green.
+The earlier flip-validation dispatch run **48461605160** (`l4_l7=true`, at
+`fa0e694dd`) had shown the same pair behaviour before the tag; the `0.0.66`
+result is the one measured at `v0.0.66`. Only those two families were
+re-measured. The other families were **not** re-measured and their atlas rows
+are carried forward. This is not a whole-corpus result and it is **not**
+`SAFE_COMPATIBLE`.
 
 ## Constant-time
 
-**`NOT_RUN` at `0.0.66` — the CT gate failed closed, and that is not a pass.** The
-`0.0.65` CT gate run **48443652472** (previously reported here as 13/13 PASS,
-canary-B FIRED) is bound to libcrypto **`147b7b72…`**, the `0.0.65` build. It does
-**not** transfer to `0.0.66`: the `0.0.66` build's libcrypto is **`c98ebb0a…`**,
-because the crate version string is embedded in the library, so the measured bytes
-differ. The `0.0.66` CT gate run **48478126955** at source `8433fd45d` **failed
-closed at the witness table**: the version bump changed both the subject libcrypto
-(`c98ebb0a…` vs `147b7b72…`) and the canary digest (`d86a70b8…`), so the recorded
-witnesses no longer match. Recording witnesses for the new digests is a separate
-follow-up; until then there is **no `0.0.66` CT result, and this is not a CT
-pass**. Any such run is a scoped `libcrypto` result, not a whole-library
-constant-time proof.
+**`PASS` at `0.0.66`.** Workflow `ct-gate` run **48481868765** (ref `staging`,
+commit `8e39f8e13`, conclusion **success**) reported `ct release gate: PASS
+(exit 0)` — **13/13** witnesses, **canary-B FIRED** — against subject libcrypto
+**`c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b`**, the
+published `0.0.66` asset. Witnesses were recorded from the retained `0.0.66` run
+(artifact 16367869865): subject=39, canary=3. The build-relevant tree at
+`8e39f8e13` is identical to the published source `8433fd45d` (only the witness
+table and docs changed), so the subject is the published `0.0.66` digest, not a
+rebuilt substitute.
+
+The `0.0.65` CT gate run **48443652472** (13/13 PASS, canary-B FIRED) is bound to
+libcrypto **`147b7b72…`**, the `0.0.65` build, and does **not** transfer to
+`0.0.66`: the crate version string is embedded in the library, so the bytes
+differ. The `0.0.65` witness entries (`147b7b72` / canary `4314c3ae`) are
+unchanged in the table; they are not claimed for `0.0.66`. This is a scoped
+`libcrypto` result, not a whole-library constant-time proof.
 
 ## Library tests
 
@@ -88,9 +92,10 @@ were `0.0.66`'s.
 
 - Not a whole-library constant-time proof.
 - Not `SAFE_COMPATIBLE`; no consumer family has graduated.
-- No CT result, ABI court or L4/L7 measurement at the `0.0.66` digests is
-  claimed here; the cited split-architecture results were measured at
-  `fa0e694dd`.
+- The CT result is a scoped `libcrypto` result and the L4/L7 result covers curl
+  and OpenSSH only; neither is a whole-library or whole-corpus result. No ABI
+  court has been executed at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`); the
+  cited ABI-court result was measured at the flip commit `fa0e694dd`.
 - Performance was not measured. `CONS-03` remains blocked on a build venue, and
   `PERF-SPLIT` records that no benchmark has run since the split default.
 - The split bridge machinery (`dso_shared`) is not retired; that is deliberately
@@ -99,15 +104,15 @@ were `0.0.66`'s.
 
 ## Next steps
 
-1. Record CT witnesses for the new `0.0.66` digests (libcrypto `c98ebb0a…` /
-   canary `d86a70b8…`) so the failed-closed CT gate (run 48478126955) can be
-   re-executed; do not carry the `0.0.65` `147b7b72…` result forward, and do not
-   record the failed-closed run as a pass.
-2. Execute ABI courts and L4/L7 at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`);
-   both remain `NOT_RUN` at those digests (the cited split results were measured
-   at the flip commit `fa0e694dd`).
+1. Execute ABI courts at the `0.0.66` pair (`c98ebb0a…` / `ac675ab3…`); those
+   remain `NOT_RUN` at these digests (the cited ABI-court result was measured at
+   the flip commit `fa0e694dd`).
+2. Re-measure the remaining downstream families (nginx, HAProxy, Redis, …) at
+   the `0.0.66` pair; only curl and OpenSSH are measured (L4/L7, run
+   48481557231).
 
 `atlas-refresh/build-0.0.66.json` (from release-evidence run 48474979752), the
 publish (`atlas-refresh/publish-0.0.66.json`) and the regenerated README block
 have been recorded, so `REL-SPLIT-0.0.66` is `DONE` in `docs/TODO-LEDGER.json`;
-the CT witness recording above is tracked separately and is not a CT pass.
+the `0.0.66` CT PASS (run 48481868765) and the L4/L7 PASS (run 48481557231) are
+cited in that ledger row.
