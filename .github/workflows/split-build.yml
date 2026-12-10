@@ -66,6 +66,14 @@ on:
           run them).
         type: boolean
         default: true
+      closure:
+        description: >-
+          Also run the consumer safety closure: re-freeze the compiler-backed
+          census inventory, build OpenSSH 9.9p1 against the split pair, and run
+          consumer_closure.py at an ~8 GiB cap, uploading the receipt and the
+          built ssh. Off by default; a refusal is recorded, not failed.
+        type: boolean
+        default: false
   # Called by `.github/workflows/release-assets.yml` so the assets attached to a
   # release are the bytes this job built and checked in that same run.
   workflow_call:
@@ -118,6 +126,11 @@ jobs:
         run: bash docker/openssl-rs-court.sh build
 
       - name: Start the court container (memory-capped)
+        env:
+          # The consumer-closure lane needs ~8 GiB for consumer_closure.py, which
+          # exceeds the court's 8g default; raise the cap only for that lane.
+          OPENSSL_RS_COURT_MEM: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && '10g' || '8g' }}
+          OPENSSL_RS_COURT_MEMSWAP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && '10g' || '8g' }}
         run: bash docker/openssl-rs-court.sh up
 
       - name: Court preconditions
@@ -289,6 +302,60 @@ jobs:
             python3 forensics/tools/downstream_runtime.py \
               --measure --only curl,openssh \
               --reuse-committed --reuse-previous-candidate
+
+      - name: Consumer closure — re-freeze the census inventory (compiler-backed)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        # A dedicated CARGO_TARGET_DIR forces clippy to emit diagnostics for the
+        # whole crate (a cached target would emit almost none). Writes only to
+        # court/closure/ (bind-mounted, never committed).
+        run: |
+          set -euo pipefail
+          mkdir -p court/closure
+          bash docker/openssl-rs-court.sh exec \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 \
+            CARGO_TARGET_DIR=/work/court/closure/target OPENSSL_RS_COURT_DATA=10000000 \
+            cargo clippy --lib --tests --message-format=json -- -W unsafe_code \
+            > court/closure/clippy.json
+          bash docker/openssl-rs-court.sh exec \
+            python3 forensics/memory-safety/campaign/safe-c33/atlas-refresh/v1_census.py \
+            --compiler-json court/closure/clippy.json \
+            --out court/closure/v1-candidate-freeze.json
+
+      - name: Consumer closure — build OpenSSH 9.9p1 against the split pair
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/openssh-closure \
+            sh forensics/tools/build_openssh_closure.sh closure-${{ github.run_id }}
+
+      - name: Consumer closure — run consumer_closure.py (openssh)
+        # A refusal is an honest result, not a CI failure: record the verdict and
+        # upload it below. This lane exists to make the closure reproducible from
+        # retained inputs, not to assert a pass.
+        continue-on-error: true
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env OPENSSL_RS_COURT_DATA=10000000 \
+            python3 forensics/tools/consumer_closure.py \
+            --family openssh \
+            --artifact court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh \
+            --install artifacts/phase2/install \
+            --inventory court/closure/v1-candidate-freeze.json \
+            --output court/closure/openssh-closure.json \
+            --summary
+
+      - name: Upload consumer-closure evidence (retained for reproduction)
+        if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: consumer-closure-${{ github.run_id }}
+          path: |
+            court/closure/
+            court/tmp/openssh-closure/*/install/bin/ssh
+          if-no-files-found: warn
 
       - name: Assemble the artifact directory and record both digests
         # The identity manifest is written here, after every check has passed, so
