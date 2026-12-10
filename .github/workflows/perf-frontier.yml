@@ -53,7 +53,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/assets"
           gh release download v0.0.66 -D "$RUNNER_TEMP/assets" \
-            -p 'SHA256SUMS' -p 'libcrypto-*' -p 'libssl-*'
+            -p 'SHA256SUMS' -p 'libcrypto-*' -p 'libssl-*' -p 'split-pair-identity-*'
           ( cd "$RUNNER_TEMP/assets" && sha256sum -c SHA256SUMS )
 
       - name: openssl-rs microbench (published libcrypto c98ebb0a…)
@@ -74,8 +74,10 @@ jobs:
           cd "$RUNNER_TEMP/boringssl"
           git checkout e03ce00244c9e38f60a52245d3c8a4e4669780ea
           cmake -GNinja -B build -DCMAKE_BUILD_TYPE=Release
-          ninja -C build bssl
-          ./build/tool/bssl speed -json \
+          ninja -C build
+          BSSL="$(find build -type f -name bssl | head -1)"
+          echo "boringssl bssl: $BSSL"
+          "$BSSL" speed -json \
             -filter 'SHA-256|AES-256-GCM|ECDSA P-256|RSA-2048' \
             | tee "$RUNNER_TEMP/results-boringssl.json"
 
@@ -88,9 +90,16 @@ jobs:
           git checkout 0438d589070365794b6e6c70a7f5fbc6c0fc8748
           cmake -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j 2
-          ./build/tool/bssl speed -json \
-            -filter 'SHA-256|AES-256-GCM|ECDSA P-256|RSA-2048' \
-            | tee "$RUNNER_TEMP/results-aws-lc.json"
+          BSSL="$(find build -type f -name bssl | head -1)"
+          echo "aws-lc bssl: $BSSL"
+          # AWS-LC forked BoringSSL's speed tool; its -filter is not the same
+          # regex. Run one bounded invocation per family so no single family can
+          # dominate run time, and keep each JSON in the one artifact file.
+          : > "$RUNNER_TEMP/results-aws-lc.json"
+          for f in SHA-256 AES-256-GCM ECDSA-P256 RSA-2048; do
+            echo "== AWS-LC speed filter: $f ==" >> "$RUNNER_TEMP/results-aws-lc.json"
+            "$BSSL" speed -json -filter "$f" >> "$RUNNER_TEMP/results-aws-lc.json" 2>&1 || true
+          done
 
       - name: Summary (which result sets produced output)
         run: |

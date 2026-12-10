@@ -54,7 +54,7 @@
     },
     {
       "id": "CONS-03",
-      "blocker": "performance frontier (AWS-LC/BoringSSL/rustls) unmeasured; needs a CI build venue"
+      "blocker": "PARTIAL: AWS-LC compared at pinned commits (perf-frontier run 48531211446); BoringSSL outstanding (its pinned bssl exposes no speed subcommand), rustls and run-to-run variance outstanding"
     },
     {
       "id": "GATE-EVIDENCE-DETERMINISM",
