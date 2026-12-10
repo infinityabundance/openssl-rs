@@ -441,6 +441,128 @@ class ReceiptOvershoot(unittest.TestCase):
         self.assertEqual(result["count"], 0)
 
 
+class FreezeTimeMode(unittest.TestCase):
+    """A freeze-time consumer/source record is a note on the development chain.
+
+    ``pin_manifest.json``'s ``"freezeTime": true`` generators are emitted per
+    release candidate, so a finding whose *consumer/source* record belongs to one
+    is ``FREEZE_TIME`` between releases and a finding at release admission.  The
+    subject side is unchanged: an ordinary record asserting a stale digest of a
+    freeze-time upstream is still a finding.
+    """
+
+    def _declare_freeze_time(self, root: Path) -> None:
+        tools = _tools_dir(root)
+        (tools / "pin_manifest.json").write_text(
+            json.dumps({
+                "schema": "openssl-rs.generator-pin-manifest/1",
+                "freezeTimePolicy": {
+                    "policy": "freeze-time/1",
+                    "generators": ["A16"],
+                },
+                "identities": [{
+                    "generator": "A16",
+                    "record": "evidence/a16",
+                    "freezeTime": True,
+                }],
+            }),
+            encoding="utf-8",
+        )
+
+    def _stale_cascade(self, root: Path) -> None:
+        evidence = _evidence_dir(root)
+        (evidence / "upstream.json").write_bytes(b'{"v": 1}\n')
+        payload = {"inputs": [
+            {"path": "evidence/upstream.json", "sha256": "0" * 64}]}
+        for source in ("consumer.json", "a16/consumer.json"):
+            path = evidence / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(payload), encoding="utf-8")
+
+    def _stale_overshoot(self, root: Path) -> None:
+        evidence = _evidence_dir(root)
+        (evidence / "target.txt").write_bytes(b"hello\n")
+        payload = {"inputs": [
+            {"path": "evidence/target.txt", "sha256": "0" * 64}]}
+        for source in ("record.json", "a16/record.json"):
+            path = evidence / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(payload), encoding="utf-8")
+
+    def test_freeze_time_consumer_is_a_note_in_development_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._declare_freeze_time(root)
+            self._stale_cascade(root)
+            dev = ic.check_consumer_cascade(root)
+            release = ic.check_consumer_cascade(root, release_candidate=True)
+        dev_consumers = {f["consumer"] for f in dev["findings"]
+                         if f.get("kind") == "cascade"}
+        release_consumers = {f["consumer"] for f in release["findings"]
+                             if f.get("kind") == "cascade"}
+        # The non-freeze-time edge stays a finding in both modes.
+        self.assertIn("evidence/consumer.json", dev_consumers)
+        self.assertIn("evidence/consumer.json", release_consumers)
+        # The freeze-time consumer is a note in development mode only.
+        self.assertNotIn("evidence/a16/consumer.json", dev_consumers)
+        self.assertEqual(
+            [f["consumer"] for f in dev["freeze_time"]],
+            ["evidence/a16/consumer.json"],
+        )
+        self.assertEqual(dev["freeze_time"][0]["classification"], "FREEZE_TIME")
+        self.assertEqual(dev["count"], 1)
+        self.assertEqual(dev["groups"], {"evidence/upstream.json": 1})
+        self.assertIn("evidence/a16/consumer.json", release_consumers)
+        self.assertEqual(release["freeze_time"], [])
+        self.assertEqual(release["count"], 2)
+
+    def test_freeze_time_source_is_a_note_for_receipt_overshoot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._declare_freeze_time(root)
+            self._stale_overshoot(root)
+            dev = ic.check_receipt_overshoot(root)
+            release = ic.check_receipt_overshoot(
+                root, release_candidate=True
+            )
+        self.assertEqual({f["record"] for f in dev["findings"]},
+                         {"evidence/record.json"})
+        self.assertEqual([f["record"] for f in dev["freeze_time"]],
+                         ["evidence/a16/record.json"])
+        self.assertEqual(dev["count"], 1)
+        self.assertEqual(
+            {f["record"] for f in release["findings"]},
+            {"evidence/record.json", "evidence/a16/record.json"},
+        )
+        self.assertEqual(release["count"], 2)
+
+    def test_freeze_time_finding_is_not_new_in_development_mode(self) -> None:
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._declare_freeze_time(root)
+            self._stale_cascade(root)
+            # A development baseline omits the freeze-time key; it must still be
+            # neither NEW nor STALE on the development chain, and must be a
+            # finding (hence NEW) at release admission.
+            baseline = ic.build_baseline(ic.run_checks(root))
+            self.assertNotIn(
+                "evidence/a16/consumer.json -> evidence/upstream.json",
+                baseline["consumer_cascade"],
+            )
+            path = root / "baseline.json"
+            path.write_text(json.dumps(baseline), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                dev = ic.check_baseline(root, path)
+            with contextlib.redirect_stdout(io.StringIO()):
+                release = ic.check_baseline(
+                    root, path, release_candidate=True
+                )
+        self.assertEqual(dev, 0)
+        self.assertEqual(release, 1)
+
+
 class GraphSnapshot(unittest.TestCase):
     def test_snapshot_roundtrip_preserves_cascade(self) -> None:
         # The gate reuses one graph across two tools; a loaded snapshot must

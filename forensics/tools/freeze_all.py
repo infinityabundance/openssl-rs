@@ -179,6 +179,13 @@ working tree after the driver has overlaid earlier selected output there and
 corroborates ``--source-commit`` against it, so it may share a pass with its
 dependencies (A21 is the declared overlay; see ``GENERATORS``).
 
+Freeze-time records (the generators flagged ``"freezeTime": true`` in
+``pin_manifest.json``, currently A16/A11) are emitted per release candidate and
+may stay ``FREEZE_TIME`` between releases.  ``--reemit`` therefore drops them
+from the ``--only`` selection unless ``--release-candidate`` is given, and a
+request naming only freeze-time records exits 0 with a note and writes nothing;
+only release admission requires those records ``CURRENT``.
+
 Exit status: ``0`` every selected generator prepared and committed; ``1`` a run
 failed or was non-deterministic, or promotion failed and was rolled back (nothing
 from the invocation remains installed); ``2`` a precondition refused (identity,
@@ -2003,7 +2010,52 @@ def _print_closure(closure: dict[str, dict[str, object]]) -> None:
         print(line)
 
 
-def _reemit_selection(only: str | None) -> list[str]:
+#: Policy tag carried by ``pin_manifest.json`` for a freeze-time declaration.
+FREEZE_TIME_POLICY = "freeze-time/1"
+
+
+def freeze_time_generators() -> tuple[str, ...]:
+    """Generator ids declared freeze-time in the pin manifest, in declared order.
+
+    A freeze-time record is emitted per release candidate.  Between releases it
+    may be non-current (``evidence_currency`` classifies that ``FREEZE_TIME``),
+    and only release admission requires it ``CURRENT``.  The declaration lives
+    in ``pin_manifest.json`` beside each generator's identity, so this reads the
+    policy's ``generators`` list and every identity entry flagged
+    ``"freezeTime": true`` rather than restating the ids here.  A missing
+    manifest declares nothing (throwaway fixtures); a present but malformed
+    manifest refuses, exactly as ``load_pin_manifest`` does.
+    """
+    try:
+        document = json.loads(PIN_MANIFEST.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return ()
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"freeze_all: pin manifest is invalid: {error}")
+    if not isinstance(document, dict):
+        raise SystemExit("freeze_all: pin manifest is not a JSON object")
+    ids: dict[str, None] = {}
+    policy = document.get("freezeTimePolicy")
+    if isinstance(policy, dict):
+        declared = policy.get("generators")
+        if isinstance(declared, list):
+            for item in declared:
+                if isinstance(item, str) and item:
+                    ids.setdefault(item, None)
+    identities = document.get("identities")
+    if isinstance(identities, list):
+        for entry in identities:
+            if not isinstance(entry, dict) or entry.get("freezeTime") is not True:
+                continue
+            generator = entry.get("generator")
+            if isinstance(generator, str) and generator:
+                ids.setdefault(generator, None)
+    return tuple(ids)
+
+
+def _reemit_selection(
+    only: str | None, release_candidate: bool = True
+) -> list[str]:
     """Validate the requested generator order against ``requires``.
 
     The caller's comma-separated order is the declared execution order.  A
@@ -2019,6 +2071,14 @@ def _reemit_selection(only: str | None) -> list[str]:
     one identity.  A generator declared ``overlay`` consumes the snapshot working
     tree, which already carries the selected upstream output the driver overlaid,
     so it may share the pass with its dependencies (for example ``A20,A21``).
+
+    ``release_candidate`` gates the freeze-time records (``pin_manifest.json``'s
+    ``freezeTime`` generators, A16/A11).  They are emitted per release candidate
+    and may stay ``FREEZE_TIME`` between releases, so the development default is
+    to drop them from the requested set *before* the same-pass dependency check
+    and an all-freeze-time request yields an empty selection (the caller exits 0
+    without a write pass).  ``--release-candidate`` re-emits them; only release
+    admission needs them ``CURRENT``.
     """
     if not only:
         raise SystemExit(
@@ -2037,6 +2097,13 @@ def _reemit_selection(only: str | None) -> list[str]:
         raise SystemExit(
             "freeze_all: --reemit: unknown generator(s): " + ", ".join(unknown)
         )
+    if not release_candidate:
+        freeze_time = set(freeze_time_generators())
+        requested = [item for item in requested if item not in freeze_time]
+        if not requested:
+            # Every requested generator is freeze-time; the caller reports the
+            # skip and exits 0 without creating a snapshot or writing a record.
+            return []
     seen: set[str] = set()
     for generator_id in requested:
         generator = by_id[generator_id]
@@ -2848,10 +2915,21 @@ def _reemit_main(arguments: argparse.Namespace) -> int:
         print(f"freeze_all: --reemit: {error}", file=sys.stderr)
         return 2
     try:
-        selected = _reemit_selection(arguments.only)
+        selected = _reemit_selection(
+            arguments.only, release_candidate=arguments.release_candidate
+        )
     except SystemExit as error:
         print(str(error), file=sys.stderr)
         return 2
+    if not selected:
+        # A request naming only freeze-time records (the development default
+        # filters A16/A11) is a no-op, not a failure: nothing was written.
+        print(
+            "freeze_all: --reemit: freeze-time records skipped; pass "
+            "--release-candidate to re-emit "
+            + "/".join(freeze_time_generators())
+        )
+        return 0
     commit, reason = _resolve_identity(arguments.identity, repo)
     if commit is None:
         print(f"freeze_all: --reemit: {reason}", file=sys.stderr)
@@ -2992,6 +3070,15 @@ def main(argv: list[str] | None = None) -> int:
         "--only",
         default=None,
         help="comma-separated generator ids to reproduce (default: every pinned generator)",
+    )
+    parser.add_argument(
+        "--release-candidate",
+        action="store_true",
+        help=(
+            "also re-emit the freeze-time records declared in "
+            "pin_manifest.json (A16, A11); between releases they may stay "
+            "FREEZE_TIME, and only release admission requires them CURRENT"
+        ),
     )
     parser.add_argument(
         "--keep-snapshots",
