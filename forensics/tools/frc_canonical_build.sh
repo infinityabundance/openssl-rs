@@ -67,11 +67,12 @@ done
 # single `cargo build` compiles exactly one of `ossl_rs_artifact_{crypto,ssl}`
 # (src/lib.rs), so this is two invocations and two archives.
 #
-# Both configurations use the proven split-build shell/link recipe: the default
-# (`no_std`) libssl scaffold built with `-C panic=abort`, and
-# `--allow-multiple-definition` on the link (the scaffold's `#[panic_handler]`
-# collides with the archive's `std` copy). The duplicate-definition check below
-# proves that this masks no libcrypto duplication in the split artifact.
+# Both configurations use the `std` shell: libcrypto already did, and libssl now
+# uses it too (`--libssl-std`). The `std` libssl scaffold defines no
+# `#[panic_handler]`, so its `rust_begin_unwind` cannot collide with the
+# archive's `std` copy and the link needs no `--allow-multiple-definition`. The
+# duplicate-definition check below still proves the split artifact carries no
+# libcrypto duplication.
 #
 # `OPENSSL_RS_MONOLITHIC=1` restores the previous one-archive build exactly: both
 # DSOs from the full archive. It is the comparison/rollback escape hatch.
@@ -272,9 +273,10 @@ echo "== shell (derived from the new archive)"
 python3 "$ROOT/forensics/tools/implemented_surface.py" --archive "$ARCHIVE" \
   >"$LOGS/$TAG.surface.log" 2>&1
 cp "$ROOT/forensics/atlas/implemented-surface.json" "$LOGS/$TAG.implemented-surface.json"
-# Both configurations use the default `no_std` libssl scaffold, exactly as the
-# proven split recipe (forensics/tools/split_build.sh) builds it.
-python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-shell "$SHELLDIR" \
+# libssl uses the `std` shell (`--libssl-std`), so its scaffold defines no
+# `#[panic_handler]` and the link needs no permissive flag; libcrypto already
+# used the `std` shell.
+python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-shell "$SHELLDIR" --libssl-std \
   >"$LOGS/$TAG.shell.log" 2>&1
 python3 "$ROOT/forensics/tools/phase2_shell.py" --emit-version-scripts "$SHELLDIR" \
   >>"$LOGS/$TAG.shell.log" 2>&1
@@ -296,14 +298,15 @@ cc -shared -o "$DEST/libcrypto.so.3" \
 # The distribution is a pair. In the split configuration `libssl.so.3` is
 # linked from the ssl-gated archive, which compiles the SSL implementation but no
 # crypto bodies, so its `DT_NEEDED` import of `libcrypto.so.3` is the source of
-# every crypto primitive. Both configurations use the proven split-build shell
-# and link flags: the default `no_std` scaffold built with `-C panic=abort`, and
-# `--allow-multiple-definition` to resolve its `#[panic_handler]` against the
-# archive's `std` copy. The post-link duplicate check proves the flag masks no
-# libcrypto duplication in the split artifact.
+# every crypto primitive. Both configurations use the `std` shell: libcrypto
+# already did, and libssl now uses it too (`--libssl-std`), so the libssl
+# scaffold defines no `#[panic_handler]` and its `rust_begin_unwind` cannot
+# collide with the archive's `std` copy. The link needs no
+# `--allow-multiple-definition`. The post-link duplicate check still proves the
+# split artifact carries no libcrypto duplication.
 ln -sf libcrypto.so.3 "$DEST/libcrypto.so"
 if [ "$ARTIFACT_CONFIG" = split ]; then
-  rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+  rustc --edition 2021 --emit=obj --crate-type lib -O \
     --remap-path-prefix="$SHELLDIR"=/build/src \
     --crate-name libssl_shell -o libssl.shell.o libssl.shell.rs \
     >>"$LOGS/$TAG.shell-rustc.log" 2>&1
@@ -311,12 +314,11 @@ if [ "$ARTIFACT_CONFIG" = split ]; then
     -Wl,--whole-archive "$SSL_ARCHIVE" -Wl,--no-whole-archive "$SHELLDIR/libssl.shell.o" \
     -Wl,--version-script="$SHELLDIR/libssl.ld" \
     -Wl,-soname,libssl.so.3 \
-    -Wl,--allow-multiple-definition \
     -Wl,--enable-new-dtags -Wl,-rpath,'$ORIGIN' \
     -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
     -lpthread -ldl -lm -lrt -lutil
 else
-  rustc --edition 2021 --emit=obj --crate-type lib -O -C panic=abort \
+  rustc --edition 2021 --emit=obj --crate-type lib -O \
     --remap-path-prefix="$SHELLDIR"=/build/src \
     --crate-name libssl_shell -o libssl.shell.o libssl.shell.rs \
     >>"$LOGS/$TAG.shell-rustc.log" 2>&1
@@ -324,18 +326,17 @@ else
     -Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive "$SHELLDIR/libssl.shell.o" \
     -Wl,--version-script="$SHELLDIR/libssl.ld" \
     -Wl,-soname,libssl.so.3 \
-    -Wl,--allow-multiple-definition \
     -Wl,--no-as-needed -L"$DEST" -lcrypto -Wl,--as-needed \
     -lpthread -ldl -lm -lrt -lutil
 fi
 
-# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). Both links
-# carry `--allow-multiple-definition` (the shell/archive panic-handler collision),
-# so the count is checked on the artifact just linked, before any receipt or
-# downstream measurement binds to it. In the split configuration a libcrypto-body
-# duplicate is a failure -- this is what proves the permissive flag masks none;
-# in the monolithic configuration duplicates are expected, so the helper reports
-# the count and fails only if it grows beyond the recorded baseline. Inability to
+# Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). The libssl link
+# no longer carries `--allow-multiple-definition`, so the count is checked on the
+# artifact just linked, before any receipt or downstream measurement binds to
+# it, as a positive assertion. In the split configuration a libcrypto-body
+# duplicate is a failure -- this is what proves the link carries none; in the
+# monolithic configuration duplicates are expected, so the helper reports the
+# count and fails only if it grows beyond the recorded baseline. Inability to
 # run prints NOT_RUN and aborts (fail-closed) under `set -e`.
 . "$ROOT/forensics/tools/post_link_duplicate_check.sh"
 post_link_duplicate_check "$DEST/libssl.so.3" "$DEST/libcrypto.so.3" "$ARTIFACT_CONFIG" \
