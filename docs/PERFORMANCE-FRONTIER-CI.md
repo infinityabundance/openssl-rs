@@ -8,27 +8,32 @@ is not the maintainer's workstation.
 
 ## What it runs
 
-| column | subject | tool |
-|---|---|---|
-| openssl-rs | published `v0.0.66` `libcrypto.so.3` (`c98ebb0a…`), verified against `SHA256SUMS` | `forensics/bench/microbench.c` (public EVP) |
-| BoringSSL | pinned commit `e03ce00244c9e38f60a52245d3c8a4e4669780ea` (2026-12-09) | its own `bssl speed` |
-| AWS-LC | pinned commit `0438d589070365794b6e6c70a7f5fbc6c0fc8748` (2026-12-09) | its own `bssl speed` |
+All three columns use the **same harness** (`forensics/bench/microbench.c`) so
+units are identical (sign+verify pair, seal+open, one digest of 8 KiB):
 
-Operations of interest: SHA-256, AES-256-GCM, ECDSA P-256 sign+verify,
-RSA-2048 sign+verify.
+| column | subject | harness |
+|---|---|---|
+| openssl-rs | published `v0.0.66` `libcrypto.so.3` (`c98ebb0a…`), verified against `SHA256SUMS` | `microbench.c` (OpenSSL-3 path) |
+| BoringSSL | pinned commit `e03ce00244c9e38f60a52245d3c8a4e4669780ea` (2026-12-09) | `microbench.c -DMB_NO_OPENSSL3` |
+| AWS-LC | pinned commit `0438d589070365794b6e6c70a7f5fbc6c0fc8748` (2026-12-09) | `microbench.c -DMB_NO_OPENSSL3` |
+
+The `MB_NO_OPENSSL3` build path supplies a generic `EVP_PKEY_CTX_new_id` keygen
+and omits `OpenSSL_version`, which the BoringSSL/AWS-LC lineage does not provide;
+the OpenSSL-3 path used for the openssl-rs column is unchanged.
+
+Operations: SHA-256, AES-256-GCM, ECDSA P-256 sign+verify, RSA-2048 sign+verify.
 
 ## What it produces, and what it does not
 
 The workflow uploads the **raw** measurement files
-(`results-openssl-rs.txt`, `results-boringssl.json`, `results-aws-lc.json`) as
-an artifact named `perf-frontier-<run_id>`. The artifact is the authority for
-what ran; a `MISS` line in the Summary step means that implementation did not
-build or run in that environment, and it is reported rather than hidden. The
-lane requires at least two of the three result sets to exist, so a mostly-failed
-run is red rather than a false green.
+(`results-openssl-rs.txt`, `results-boringssl.txt`, `results-aws-lc.txt`) as an
+artifact named `perf-frontier-<run_id>`. The artifact is the authority for what
+ran; a `MISS` line in the Summary step means that implementation did not build
+or run in that environment, and it is reported rather than hidden. The lane
+requires at least two of the three result sets to exist, so a mostly-failed run
+is red rather than a false green.
 
-It is **not** a competitive claim, not a like-for-like same-binary comparison
-(the competitors use their own tools), and not run on every push. Reading the
+It is **not** a competitive claim and not run on every push. Reading the
 frontier requires comparing the uploaded files at their recorded pins.
 
 ## Why pinned commits, not tags

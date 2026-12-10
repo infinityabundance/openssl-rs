@@ -115,3 +115,59 @@ never blocks a merge. Results are read from the uploaded artifact
   variance remain outstanding.
 - `PERF-SPLIT` gains this comparison as additional evidence; its own scope
   (split-default build, same-version parity) is unchanged.
+
+## Like-for-like three-column comparison (run 48542713996)
+
+**Same harness, same runner, one run per point, timing only.** A later
+`perf-frontier` run, GitHub Actions run **48542713996** on `ubuntu-latest`
+(artifact `perf-frontier-48542713996`), measured all three libraries through the
+repo's own `forensics/bench/microbench.c`. The three columns therefore share one
+program, one loop structure and one unit definition — unlike the mixed-tool
+comparison above. This run supersedes that run's BoringSSL `MISS` and its
+missing AWS-LC ECDSA row.
+
+| column | identity | build |
+|---|---|---|
+| openssl-rs | v0.0.66 `libcrypto` `c98ebb0a…` | repo microbenchmark |
+| BoringSSL | commit `e03ce002…` | `-DMB_NO_OPENSSL3` |
+| AWS-LC | commit `0438d589…` | `-DMB_NO_OPENSSL3` |
+
+Units, identical for all three columns:
+
+- `sha256_8k` — one 8 KiB digest per operation.
+- `aes256gcm_8k` — one seal **and** one open of 8 KiB per operation.
+- `ecdsa_p256_sv` — one sign **and** verify pair per operation.
+- `rsa2048_sv` — one sign **and** verify pair per operation.
+
+Raw ops/sec (one run per point):
+
+| operation | openssl-rs | BoringSSL | AWS-LC |
+|---|---:|---:|---:|
+| `sha256_8k` | 191,326 | 225,674 | 224,887 |
+| `aes256gcm_8k` | 197,436 | 838,988 | 798,808 |
+| `ecdsa_p256_sv` | 1,037 | 14,349 | 14,766 |
+| `rsa2048_sv` | 1,036 | 2,006 | 14,727 |
+
+Derived ratios (openssl-rs relative to each peer), rounded to 2–3 significant
+figures:
+
+| operation | rs / BoringSSL | rs / AWS-LC |
+|---|---:|---:|
+| `sha256_8k` | ≈0.85 | ≈0.85 |
+| `aes256gcm_8k` | ≈0.24 | ≈0.25 |
+| `ecdsa_p256_sv` | ≈0.072 | ≈0.070 |
+| `rsa2048_sv` | ≈0.52 | ≈0.070 |
+
+BoringSSL / AWS-LC for RSA-2048 is ≈0.14: BoringSSL's RSA is deliberately
+conservative, while AWS-LC's is heavily optimized.
+
+Bounded interpretation:
+
+- Same harness and units, same runner; one run per point, so run-to-run
+  variance is not characterised.
+- Timing only. This is **no correctness claim**, and **not a competitive verdict
+  beyond these four operations**.
+- The gaps — AES-GCM **~4×**, ECDSA-P256 **~14×** — are consistent with this
+  no-asm build's missing assembly/bignum fast paths; SHA-256 is within **~15%**.
+- rustls is a **TLS stack, not a libcrypto**, so a primitive-level column does
+  not apply to it; a TLS-handshake comparison would be a separate measurement.

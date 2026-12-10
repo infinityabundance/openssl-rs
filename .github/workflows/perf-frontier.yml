@@ -3,18 +3,17 @@
 # perf-frontier — EXPERIMENTAL, dispatch-only, NON-GATING.
 #
 # Measures openssl-rs (the published v0.0.66 release assets) against BoringSSL
-# and AWS-LC built at pinned upstream commits, on one runner class. This lane
-# produces raw measurement files only; it publishes no claim and is not a
+# and AWS-LC built at pinned upstream commits, on one runner class, using the
+# SAME harness (forensics/bench/microbench.c) so the columns share units. This
+# lane produces raw measurement files only; it publishes no claim and is not a
 # required check. Comparison is done by reading the uploaded artifact.
 #
 # Pinned upstream commits (recorded here and in docs/PERFORMANCE-FRONTIER-CI.md):
 #   BoringSSL e03ce00244c9e38f60a52245d3c8a4e4669780ea  (2026-12-09)
 #   AWS-LC    0438d589070365794b6e6c70a7f5fbc6c0fc8748  (2026-12-09)
 #
-# The openssl-rs column uses forensics/bench/microbench.c against the release
-# libcrypto; the competitors use their own `bssl speed` tools. The artifact is
-# the authority for what ran; a MISSING line means that implementation did not
-# build or run in this environment.
+# The artifact is the authority for what ran; a MISSING line means that
+# implementation did not build or run in this environment.
 
 name: perf-frontier (experimental)
 
@@ -66,46 +65,49 @@ jobs:
              -L"$RUNNER_TEMP/rs/lib" -lcrypto -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
           "$RUNNER_TEMP/rs/bench" | tee "$RUNNER_TEMP/results-openssl-rs.txt"
 
-      - name: BoringSSL @ e03ce00244c9e38f60a52245d3c8a4e4669780ea
+      - name: BoringSSL @ e03ce00244c9e38f60a52245d3c8a4e4669780ea (microbench)
         continue-on-error: true
         run: |
           set -euo pipefail
           git clone https://boringssl.googlesource.com/boringssl "$RUNNER_TEMP/boringssl"
           cd "$RUNNER_TEMP/boringssl"
           git checkout e03ce00244c9e38f60a52245d3c8a4e4669780ea
-          cmake -GNinja -B build -DCMAKE_BUILD_TYPE=Release
-          ninja -C build
-          BSSL="$(find build -type f -name bssl | head -1)"
-          echo "boringssl bssl: $BSSL"
-          "$BSSL" speed -json \
-            -filter 'SHA-256|AES-256-GCM|ECDSA P-256|RSA-2048' \
-            | tee "$RUNNER_TEMP/results-boringssl.json"
+          cmake -GNinja -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=1
+          ninja -C build crypto
+          LIB="$(find build -type f -name 'libcrypto.so*' | head -1)"
+          echo "boringssl libcrypto: $LIB"
+          test -n "$LIB"
+          LIBDIR="$(dirname "$LIB")"
+          cc -O2 -DMB_NO_OPENSSL3=1 -I include \
+             "$GITHUB_WORKSPACE/forensics/bench/microbench.c" \
+             -o "$RUNNER_TEMP/bs-bench" \
+             -L"$LIBDIR" -lcrypto -lpthread -Wl,-rpath,"$LIBDIR"
+          "$RUNNER_TEMP/bs-bench" | tee "$RUNNER_TEMP/results-boringssl.txt"
 
-      - name: AWS-LC @ 0438d589070365794b6e6c70a7f5fbc6c0fc8748
+      - name: AWS-LC @ 0438d589070365794b6e6c70a7f5fbc6c0fc8748 (microbench)
         continue-on-error: true
         run: |
           set -euo pipefail
           git clone https://github.com/aws/aws-lc "$RUNNER_TEMP/aws-lc"
           cd "$RUNNER_TEMP/aws-lc"
           git checkout 0438d589070365794b6e6c70a7f5fbc6c0fc8748
-          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=1
           cmake --build build -j 2
-          BSSL="$(find build -type f -name bssl | head -1)"
-          echo "aws-lc bssl: $BSSL"
-          # AWS-LC forked BoringSSL's speed tool; its -filter is not the same
-          # regex. Run one bounded invocation per family so no single family can
-          # dominate run time, and keep each JSON in the one artifact file.
-          : > "$RUNNER_TEMP/results-aws-lc.json"
-          for f in SHA-256 AES-256-GCM ECDSA-P256 RSA-2048; do
-            echo "== AWS-LC speed filter: $f ==" >> "$RUNNER_TEMP/results-aws-lc.json"
-            "$BSSL" speed -json -filter "$f" >> "$RUNNER_TEMP/results-aws-lc.json" 2>&1 || true
-          done
+          LIB="$(find build -type f -name 'libcrypto.so*' | head -1)"
+          echo "aws-lc libcrypto: $LIB"
+          test -n "$LIB"
+          LIBDIR="$(dirname "$LIB")"
+          cc -O2 -DMB_NO_OPENSSL3=1 -I include \
+             "$GITHUB_WORKSPACE/forensics/bench/microbench.c" \
+             -o "$RUNNER_TEMP/awslc-bench" \
+             -L"$LIBDIR" -lcrypto -lpthread -Wl,-rpath,"$LIBDIR"
+          "$RUNNER_TEMP/awslc-bench" | tee "$RUNNER_TEMP/results-aws-lc.txt"
 
       - name: Summary (which result sets produced output)
         run: |
           set -euo pipefail
           ok=0
-          for f in openssl-rs.txt boringssl.json aws-lc.json; do
+          for f in openssl-rs.txt boringssl.txt aws-lc.txt; do
             p="$RUNNER_TEMP/results-$f"
             if [ -s "$p" ]; then
               echo "OK   $f ($(wc -c <"$p") bytes)"
@@ -115,8 +117,6 @@ jobs:
             fi
           done
           echo "result sets: $ok/3"
-          # Require at least two independent implementations to have run; a
-          # partial run is reported but does not masquerade as complete.
           [ "$ok" -ge 2 ] || { echo "::error::fewer than two result sets"; exit 1; }
 
       - name: Upload results

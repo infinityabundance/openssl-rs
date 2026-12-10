@@ -20,6 +20,7 @@
  *
  * Usage: ./microbench [sha_iter] [aes_iter] [ecdsa_iter] [rsa_iter]
  *   Defaults: 20000 20000 2000 500
+ *   Compile with -DMB_NO_OPENSSL3 when linking BoringSSL/AWS-LC libcrypto.
  * Output: "name iters ops_per_sec elapsed_ns" per line.
  */
 
@@ -34,6 +35,62 @@
 
 #define DATA_LEN 8192
 #define MSG_LEN 64
+
+/*
+ * Key generation and the version banner differ between OpenSSL 3 and the
+ * BoringSSL/AWS-LC lineage. The default path is the OpenSSL-3 API, unchanged.
+ * Compile with -DMB_NO_OPENSSL3 when linking BoringSSL or AWS-LC libcrypto,
+ * which do not provide EVP_PKEY_Q_keygen() or OpenSSL_version().
+ */
+#if defined(MB_NO_OPENSSL3)
+#include <openssl/ec.h>
+#include <openssl/rsa.h>
+#include <openssl/obj_mac.h>
+static EVP_PKEY *gen_ec_p256(void)
+{
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_EC, NULL);
+    EVP_PKEY *k = NULL;
+    if (ctx == NULL)
+        return NULL;
+    if (EVP_PKEY_keygen_init(ctx) <= 0
+        || EVP_PKEY_CTX_set_ec_paramgen_curve_nid(ctx, NID_X9_62_prime256v1) <= 0
+        || EVP_PKEY_keygen(ctx, &k) <= 0) {
+        EVP_PKEY_CTX_free(ctx);
+        return NULL;
+    }
+    EVP_PKEY_CTX_free(ctx);
+    return k;
+}
+static EVP_PKEY *gen_rsa2048(void)
+{
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);
+    EVP_PKEY *k = NULL;
+    if (ctx == NULL)
+        return NULL;
+    if (EVP_PKEY_keygen_init(ctx) <= 0
+        || EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, 2048) <= 0
+        || EVP_PKEY_keygen(ctx, &k) <= 0) {
+        EVP_PKEY_CTX_free(ctx);
+        return NULL;
+    }
+    EVP_PKEY_CTX_free(ctx);
+    return k;
+}
+#define MICROBENCH_VERSION() "boringSSL/aws-lc lineage (no OpenSSL_version)"
+/* BoringSSL/AWS-LC declare EVP_PKEY_size, not the OpenSSL-3 EVP_PKEY_get_size. */
+#define PKEY_SIG_SIZE(pkey) EVP_PKEY_size(pkey)
+#else
+static EVP_PKEY *gen_ec_p256(void)
+{
+    return EVP_PKEY_Q_keygen(NULL, NULL, "EC", "P-256");
+}
+static EVP_PKEY *gen_rsa2048(void)
+{
+    return EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)2048);
+}
+#define MICROBENCH_VERSION() OpenSSL_version(OPENSSL_VERSION)
+#define PKEY_SIG_SIZE(pkey) EVP_PKEY_get_size(pkey)
+#endif
 
 static double now_ns(void)
 {
@@ -159,7 +216,7 @@ static void bench_ecdsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
     long i, warm;
     double t0, t1;
 
-    sigcap = (size_t)EVP_PKEY_get_size(pkey);
+    sigcap = (size_t)PKEY_SIG_SIZE(pkey);
     if (sigcap == 0)
         sigcap = 512;
     sig = malloc(sigcap);
@@ -203,7 +260,7 @@ static void bench_rsa(EVP_PKEY *pkey, EVP_MD_CTX *mctx,
     long i, warm;
     double t0, t1;
 
-    sigcap = (size_t)EVP_PKEY_get_size(pkey);
+    sigcap = (size_t)PKEY_SIG_SIZE(pkey);
     if (sigcap == 0)
         sigcap = 512;
     sig = malloc(sigcap);
@@ -276,13 +333,13 @@ int main(int argc, char **argv)
         die("gcm dec init");
 
     /* Key generation is outside the timed region. */
-    if ((ec = EVP_PKEY_Q_keygen(NULL, NULL, "EC", "P-256")) == NULL)
+    if ((ec = gen_ec_p256()) == NULL)
         die("P-256 keygen");
-    if ((rsa = EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)2048)) == NULL)
+    if ((rsa = gen_rsa2048()) == NULL)
         die("RSA-2048 keygen");
 
     printf("# microbench%s%s\n", "", "");
-    printf("# openssl=%s\n", OpenSSL_version(OPENSSL_VERSION));
+    printf("# openssl=%s\n", MICROBENCH_VERSION());
 
     bench_sha256(mctx, data, sha_it);
     bench_aesgcm(ectx, dctx, key, iv, data, aes_it);
