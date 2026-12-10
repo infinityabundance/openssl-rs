@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T05:03:27-05:00",
+  "generated_utc": "2026-12-10T05:21:53-05:00",
   "candidate": {
-    "commit": "e1460389af97eb5863e69cde73bc473f4d7b836b",
+    "commit": "955e27afa0bf4a24cf7b3c72764ece2648657cb0",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "49a649cbf43ad1a5832e1f7ef1a070e0e177edc1",
+    "tree": "886c500e4f39ff1093be0010458709b044b03e42",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29200,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive e1460389af97eb5863e69cde73bc473f4d7b836b -- <paths> (never a copy of the working tree)",
+    "method": "git archive 955e27afa0bf4a24cf7b3c72764ece2648657cb0 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -2655,8 +2655,8 @@
     {
       "path": "docs/PERFORMANCE-FRONTIER-CI.md",
       "role": "doc",
-      "bytes": 2330,
-      "sha256": "47e531b2927dc803ab1ebcb737b79435bd769f387fe820ef3c20a367d1556434"
+      "bytes": 2711,
+      "sha256": "1dc8fc4f39816cd9fdbe3166f43f8573abdb18d4ebd2b41af60300502125c00a"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER-TODO.md",
