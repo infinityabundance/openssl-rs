@@ -45,6 +45,11 @@ already cost time.
    ~1% of 3.6.4 authority `67371d71…` on SHA-256 / AES-256-GCM / ECDSA-P256 /
    RSA-2048 (single machine, timing only). Ledger `PERF-SPLIT` → `PARTIAL`;
    `CONS-03` still `BLOCKED`.
+9. First real performance-frontier measurement (perf-frontier run 48531211446,
+   ubuntu-latest): openssl-rs v0.0.66 libcrypto `c98ebb0a` vs AWS-LC `0438d589`
+   — SHA-256 8K ~0.73×, RSA-2048 sign ~0.24×, AES not directly comparable;
+   BoringSSL speed absent (MISS), rustls untested —
+   `docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md`; ledger CONS-03 → PARTIAL.
 
 ## Open / blocked (with the exact next action)
 
@@ -57,8 +62,8 @@ already cost time.
 - **curl SAFE_COMPATIBLE** (`DS-SAFECOMPAT-CURL`): no curl 8.22.0 artifact; the
   install pair matches no census. Next: install a real curl 8.22.0, bind a
   census at the 0.0.66 pair, re-run `--family curl` without `--skip-graph-on-refusal`.
-- **Performance frontier** (`CONS-03`): AWS-LC / BoringSSL / rustls unmeasured.
-  Needs those builds at a CI venue; the harness already exists.
+- **Performance frontier** (`CONS-03`): AWS-LC measured; BoringSSL needs a
+  different harness; rustls unmeasured; run-to-run variance outstanding.
 - **docs/UNSAFE.md** still prints a `877`-file figure; it is pinned in historical
   `frc3`/`frc4` build-input records and must NOT be re-hashed without a build
   refreeze (re-hashing would falsely claim a past build used new bytes).

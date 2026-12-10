@@ -1,9 +1,9 @@
 {
   "schema": "openssl-rs/checkpoint/v1",
   "written": "2026-12-10",
-  "source_commit": "6816e274f",
+  "source_commit": "636fe16dc",
   "branch": "staging",
-  "main_commit": "6816e274f",
+  "main_commit": "636fe16dc",
   "published_release": {
     "version": "0.0.66",
     "source_commit": "8433fd45de287485bfcd5967ad6401601e19822b",
@@ -21,14 +21,23 @@
     "on_disk_libcrypto_sha256": "0ba5490f8e1a2d7b070714efd614b21fb7682a67f6e3a792091a3f37c2d7f3a9",
     "a13_historical_dso_sha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
   },
+  "latest_frontier_run": {
+    "id": "48531211446",
+    "runner": "ubuntu-latest",
+    "openssl_rs_libcrypto": "c98ebb0a\u2026",
+    "aws_lc_commit": "0438d589070365794b6e6c70a7f5fbc6c0fc8748",
+    "boringssl_commit": "e03ce00244c9e38f60a52245d3c8a4e4669780ea",
+    "summary": "SHA-256 8K ~0.73x, RSA-2048 sign ~0.24x of AWS-LC; AES not directly comparable; BoringSSL speed absent; rustls untested",
+    "doc": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md"
+  },
   "ledger": {
     "total": 173,
     "DONE": 121,
     "OPEN": 30,
-    "PARTIAL": 9,
+    "PARTIAL": 10,
     "CLOSED": 5,
     "NOT_RUN": 3,
-    "BLOCKED": 5
+    "BLOCKED": 4
   },
   "active_obligation": "DS-SAFECOMPAT-OPENSSH",
   "completed_claims": [
