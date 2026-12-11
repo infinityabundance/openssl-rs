@@ -280,3 +280,68 @@ Recorded for the §6.1 change:
   statuses — unchanged at 176 items (DONE 124 / OPEN 30 / PARTIAL 10 / CLOSED 5 /
   NOT_RUN 3 / BLOCKED 4); `DS-SAFECOMPAT-OPENSSH` remains `OPEN`.
 - `git --no-pager diff --stat` — see the session report.
+
+### Enforcement update (2026-12-11, run `48748026235` at `c13c3fce5`)
+
+This section records what happened to the failure structure above in the next
+enforcement run; §§1–6 remain the analysis of the earlier receipt and are not
+rewritten.
+
+Run `48748026235` (split-build, `closure=true`, 1h59m; `consumer_closure.py` step
+1h41m49s) is **`ACCEPTED`** with `refusals=[]`, **5/5** production obligations
+`DISCHARGED` (0 `BLOCKED`, 0 `UNKNOWN`), libcrypto `f5f99035…`, libssl
+`f52a3528…`, analysed `ssh` `acbd50af…`. `exclusions_failing` is **11 of 246**
+(235 passing): production 5/5, documented-enrolment 37/37,
+unresolved-indirect-sites **201 rows / 193 pass / 8 fail**, analysis-limit
+**3 rows / 0 pass / 3 fail**. `safe_compatible` remains **`false`** on
+`no_failing_exclusions`.
+
+**The eight indirect failures.** Seven are `materialised` — rows `RESID-0107`,
+`0114`, `0117`, `0118`, `0119`, `0129`, `0130` — and one is the coverage row
+`COV-0001` (2,345 of 2,545 reachable unresolved sites without a per-site record).
+
+**Six of the seven load the `OBJ_NID2SN` slot at `0x916528`.** Its target set is
+exactly `{OBJ_nid2sn@@OPENSSL_3.0.0}`. The contract existed and named that one
+symbol, but — unlike the allocator-hook entry — it had **no symbol matcher** and
+carried a literal slot address from an older build, so a relocated slot was never
+recognised even though the target set was closed. Commit `3da01d373` adds the
+matcher (`runtime10dso_shared10OBJ_NID2SN`) and makes the literal slot
+non-authoritative on a match, exactly as the allocator entry already behaved; it
+also records the **observed** slot in the checkable result instead of the
+registry's address. Writer attribution and target-set equality still fail closed.
+Verified against the real candidate DSO `f5f99035…`: **186** genuine
+load-to-indirect-call sites accept with **zero refusals**, each recording observed
+slot `0x916528`; the six receipt sites are a subset. Four tests pin it; 78 pass.
+
+**The seventh** loads `OsslStoreLoader::closefn` at offset `0x50`, an
+application-supplied pointer for which no closed target set exists. Its refusal
+**stands**; it was not relabelled.
+
+**The three analysis limits.** From `_analysis_rows` and `_analysis_limit_kind`
+in `forensics/tools/closure_discipline.py`, with `docs/CLOSURE-DISCIPLINE.md`:
+
+| id | limit | closure route |
+|---|---|---|
+| `LIMIT-0001` | inlined callees have no out-of-line function node | DWARF `DW_TAG_inlined_subroutine` plus `.debug_line` file attribution |
+| `LIMIT-0003` | the residual bound is a may-bound | none; a conservative over-approximation |
+| `LIMIT-0004` | analysis identity is not proof of input completeness | a read-set witness against `analysis_identity.included_sections` |
+
+(`LIMIT-0002` is a non-claim and is skipped; ids follow position in
+`graph.limits`.)
+
+`LIMIT-0001` and `LIMIT-0004` are closable **only by real work**, and both would
+lose their evidence on stripped binaries. `LIMIT-0003` cannot remove a reachable
+function, so it could in principle be declared a `NON_CLAIM` — but `NON_CLAIM` is
+documented and **never emitted by the producer**, and flipping it without an
+explicit claim-impact statement would lower the bar to move the number.
+
+**Decision: do not reclassify now.** The three limits are recorded so the work is
+specified rather than the count massaged. A related design question is noted and
+not acted on: the closure's own `non_claims` repeats the residual and identity
+limitations, so an admitted limitation counted as a failing row may be double
+counted; no row was changed for it.
+
+With `3da01d373`, the expected composition at a HEAD carrying it is **1 refused
+`closefn` + 1 coverage truncation + 3 analysis limits ≈ 5** — a **prediction**,
+not an observation. The next action is the three limits and the coverage
+truncation; `COV-0001` still needs 2,345 reachable sites given per-site records.

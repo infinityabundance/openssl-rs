@@ -1,6 +1,6 @@
 # Session TODO — 2026-12-11
 
-Branch `staging`, HEAD `5dea0d177`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
+Branch `staging`, HEAD `a41668e5e`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
 One line per item. Evidence is a commit or a run where landed.
 
 ## PERFORMANCE MEASUREMENT
@@ -44,8 +44,8 @@ One line per item. Evidence is a commit or a run where landed.
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
 | 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | DONE | Run `48720837625` (`982af8bb6`) completed **success**: total **2h34m56s**, `consumer_closure.py` step **2h11m47s**. `verdict.state=ACCEPTED`, `reason` "no refusal condition fired", `refusals=[]`, production obligations **5/5 DISCHARGED** (0 BLOCKED, 0 UNKNOWN). `closure_discipline.exclusions_failing` fell **143 → 20 of 246 rows** (a drop of 123). The run **result is adjudicated**, but the derived `safe_compatible` remains **false** because `no_failing_exclusions` still fails at 20; at HEAD ~10 are predicted (a **prediction, not a result**). See `docs/CLOSURE-OPENSSH-RUN-48720837625.md` |
-| 13 | Resolve indirect-call residuals: 2 struct-field sites in `OSSL_STORE_open_ex`, 3 analysis-limit rows, 1 coverage-truncation row (2391/2591 unrecorded) | IN PROGRESS | Slot contracts `d74cd537d` (allocator hook, up to 114 rows), `e13ee6ecd` (sibling-export dispatch, 18 rows), `0047b30e8`; store `p_close` dispatch contract and one recorded refusal (`closefn`) at `280ab8581`. Run `48720837625` (`982af8bb6`) left **20** failing: 11 materialised (9 allocator shapes + 2 struct-field loads), 5 field, 3 analysis-limit, 1 coverage truncation. The **9 compile-shape misses** (four register-copy after `cmov`, five hoisted fallback across a `jmp`) are **fixed at `2054c8e57`**; recomputation against the same DSO (`7164db01…`) shows 9/9 accept, 114/114 fallback shapes, 18/18 load shapes, no regression, residual indirect failures **16 → 6**. Roughly **10 expected at HEAD** (**prediction, not a result**): 5 field, 3 analysis-limit, 1 coverage truncation, 1 refused `closefn` |
-| 14 | curl closure execution against the split pair | TODO | — |
+| 13 | Resolve indirect-call residuals: refused `closefn`, 3 analysis-limit rows, coverage-truncation row | IN PROGRESS | Current composition at `a41668e5e` (≈5 expected at a run carrying `3da01d373`, a **prediction**): **1** refused `closefn` (`OsslStoreLoader::closefn`, offset `0x50`, application-supplied), **1** coverage truncation (`COV-0001`, 2345 of 2545 reachable unresolved sites without a per-site record), **3** analysis limits (`LIMIT-0001` inlining, `LIMIT-0003` residual may-bound, `LIMIT-0004` input completeness). Run `48748026235` (`c13c3fce5`) left **11** failing: seven `materialised` (RESID-0107/0114/0117/0118/0119/0129/0130) + `COV-0001` + the 3 limits. Six of the seven loaded the `OBJ_NID2SN` slot at `0x916528` (target set exactly `{OBJ_nid2sn@@OPENSSL_3.0.0}`); the contract had no symbol matcher, so a relocated slot was never recognised. **Fixed at `3da01d373`**, verified on DSO `f5f99035`: 186 accepting sites, zero refusals, observed slot recorded. The seventh (`closefn`) refusal stands. Limits were **not** reclassified (`NON_CLAIM` never emitted; flipping it would lower the bar). A run at `a41668e5e` is in flight. See `docs/CLOSURE-OPENSSH-RUN-48748026235.md` |
+| 14 | curl closure execution against the split pair | IN PROGRESS | curl build landed; closure run not yet executed |
 
 ## CENSUS / CONTRACTS
 
