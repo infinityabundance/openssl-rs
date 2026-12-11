@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T22:21:46-05:00",
+  "generated_utc": "2026-12-10T23:07:41-05:00",
   "candidate": {
-    "commit": "0cf096a326064a0387c21ffb0612c3b66fe489b0",
+    "commit": "7bfe2791746067b4711a9ae89a7a800a22ce811f",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "fbbfca35b67854841e334324e71850aa1036adab",
-    "worktree_tracked_dirty_files": 1,
+    "tree": "c7fef66f93cbc2576f20ac8fdf749f1d16d4ad31",
+    "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29206,
+    "tracked_file_count_at_commit": 29207,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 0cf096a326064a0387c21ffb0612c3b66fe489b0 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 7bfe2791746067b4711a9ae89a7a800a22ce811f -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2169,
+  "input_count": 2170,
   "inputs": [
     {
       "path": ".git",
@@ -2281,6 +2281,12 @@
       "sha256": "cf0a0476e7e8a6608a950bb946abbda6cb800b89dcf5dd76d6c71893942852a1"
     },
     {
+      "path": "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md",
+      "role": "doc",
+      "bytes": 11039,
+      "sha256": "1e4034e7a4787844a956cc3c186c635b6f0068ff3b340397498fc45bd30f13b4"
+    },
+    {
       "path": "docs/CLOSURE-OPENSSH-RUN-48672696591.md",
       "role": "doc",
       "bytes": 6553,
@@ -3297,14 +3303,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 297676,
-      "sha256": "bf9c9cc5df0823de6017f4e18e25160c6ae84f5f82561519dd9feea29cdee7cc"
+      "bytes": 299752,
+      "sha256": "02eecddf4a98406053a445ef56c780fdc87ce5bbff4e3d2b9fbe247f4ee121e3"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 212244,
-      "sha256": "13e08f0b9652034fd86635b8bd91d7e87f8b7cbfab74dd32433e7a76199b5508"
+      "bytes": 213491,
+      "sha256": "f27ca27a568f2056b48959dc41eb6a89915c151ca2943a4d11f61f021ee1a716"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
