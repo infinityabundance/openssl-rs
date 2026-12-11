@@ -1362,62 +1362,82 @@ class PrecisionResolver:
         # in-range ``("arg", k)`` symbol contributes the same resolved set on
         # every round, and an entry that does mention one can only change when
         # ``summary[caller]`` grows.  The fixpoint is therefore driven as a
-        # worklist keyed on the caller: a call is re-resolved only when its
-        # caller's summary grew in the previous round, and a static call is
-        # resolved in the first round only.  Union-growth is monotone, so this
-        # reaches the same least fixpoint as the full sweep without allocating
-        # per-argument dependency sets (which alone exceeded the memory cap).
-        work = []
-        for caller, callee, args, _call_site in self.calls:
-            if callee is None:
-                continue
-            live = []
-            has_deps = False
-            for k, vs in enumerate(args):
-                if vs.is_top():
-                    self.summary_open[callee].add(k)
-                else:
-                    vals = vs.s
-                    if not has_deps and any(
-                            isinstance(b, tuple) and b[0] == "arg"
-                            and 0 <= b[1] < len(_ARGREGS) for b in vals):
-                        has_deps = True
-                    live.append((k, vals))
-            if live:
-                work.append((caller, callee, live, has_deps))
+        # caller-keyed worklist: a call is re-resolved only when its caller's
+        # summary grew in the previous round, and a static call is resolved in
+        # the first round only.  Union-growth is monotone, so this reaches the
+        # same least fixpoint as the full sweep.
+        #
+        # The worklist stores only the *index* of a call that carries a
+        # dependency, never its caller/callee/argument structure: the calls are
+        # streamed from ``self.calls`` and ``live`` is recomputed at processing
+        # time.  A per-call ``(caller, callee, live, has_deps)`` tuple with a
+        # materialised ``live`` list held one entry per argument for the whole
+        # round, which is precisely the accumulation ``release_call_log``
+        # removed; it exhausted the ssh run's RLIMIT_DATA.  The retained state
+        # here is bounded by one integer per dependency-carrying call and is
+        # released when this method returns.
+        def merge(caller, callee, k, vals):
+            res, bad = self.resolve_set(caller, vals)
+            if bad:
+                self.summary_open[callee].add(k)
+            new = {v for v in res if isinstance(v, int)}
+            # Equivalent to ``new - summary_vals(callee, k)`` but without
+            # materialising ``base | stored`` for every call: for an export the
+            # summary is ``base | stored``, so an element is new iff it is in
+            # neither. This keeps each step O(|new|) rather than
+            # O(|summary_base|).
+            stored = self.summary[callee][k]
+            if callee in self.exports:
+                need = {v for v in new
+                        if v not in self.summary_base and v not in stored}
+            else:
+                need = new - stored
+            if not need:
+                return False
+            stored |= need
+            next_dirty.add(callee)
+            return True
+
+        dep_idx = []  # indices of calls whose argument summary mentions ("arg", k)
         rounds = 0
         dirty = None  # first round: every call is live
         while rounds < 8:
             rounds += 1
-            if dirty is None:
-                items = work
-            else:
-                items = [it for it in work if it[3] and it[0] in dirty]
-                if not items:
-                    break
             next_dirty = set()
             changed = False
-            for caller, callee, live, _has_deps in items:
-                for k, vals in live:
-                    res, bad = self.resolve_set(caller, vals)
-                    if bad:
-                        self.summary_open[callee].add(k)
-                    new = {v for v in res if isinstance(v, int)}
-                    # Equivalent to ``new - summary_vals(callee, k)`` but without
-                    # materialising ``base | stored`` for every call: for an
-                    # export the summary is ``base | stored``, so an element is
-                    # new iff it is in neither. This keeps each step O(|new|)
-                    # rather than O(|summary_base|).
-                    stored = self.summary[callee][k]
-                    if callee in self.exports:
-                        need = {v for v in new
-                                if v not in self.summary_base and v not in stored}
-                    else:
-                        need = new - stored
-                    if need:
-                        stored |= need
-                        changed = True
-                        next_dirty.add(callee)
+            if dirty is None:
+                # Stream every call once: mark TOP slots open and resolve each
+                # non-TOP argument in place, retaining only the index of a call
+                # that can change on a later round (one with a dependency).
+                for i, (caller, callee, args, _call_site) in enumerate(self.calls):
+                    if callee is None:
+                        continue
+                    has_deps = False
+                    for k, vs in enumerate(args):
+                        if vs.is_top():
+                            self.summary_open[callee].add(k)
+                            continue
+                        vals = vs.s
+                        if not has_deps and any(
+                                isinstance(b, tuple) and b[0] == "arg"
+                                and 0 <= b[1] < len(_ARGREGS) for b in vals):
+                            has_deps = True
+                        if merge(caller, callee, k, vals):
+                            changed = True
+                    if has_deps:
+                        dep_idx.append(i)
+            else:
+                # Re-resolve only a dependency-carrying call whose caller grew
+                # in the previous round.  ``live`` is rebuilt from the call.
+                for i in dep_idx:
+                    caller, callee, args, _call_site = self.calls[i]
+                    if caller not in dirty:
+                        continue
+                    for k, vs in enumerate(args):
+                        if vs.is_top():
+                            continue
+                        if merge(caller, callee, k, vs.s):
+                            changed = True
             dirty = next_dirty
             if not changed:
                 break
