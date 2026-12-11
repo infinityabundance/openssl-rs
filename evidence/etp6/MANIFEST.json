@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T05:15:51-05:00",
+  "generated_utc": "2026-12-11T06:20:01-05:00",
   "candidate": {
-    "commit": "9bf784103073e7ed73e27eb52fb5e123cb74eb86",
+    "commit": "08158fc24b385695820ffd6c4386599ad6ea6ca0",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "ff7db8e87ed970f72c1034ae40431479172dbce4",
+    "tree": "09a11723ea74ef2ff0b5c50115d39b1ca4b00f2b",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29213,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 9bf784103073e7ed73e27eb52fb5e123cb74eb86 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 08158fc24b385695820ffd6c4386599ad6ea6ca0 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4227,8 +4227,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2339499,
-      "sha256": "930f030fdc6eea9c16503281d5928aa538706ee01ed5dbd620eecbfcbd4167ac"
+      "bytes": 2343606,
+      "sha256": "fc72d8aae82ddf5331d12be9bfa161c31d4981c8553ac0c52238a223a8f940d9"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
