@@ -1,7 +1,7 @@
 {
   "schema": "openssl-rs/checkpoint/v1",
   "written": "2026-12-10",
-  "source_commit": "c11b48f69",
+  "source_commit": "1fe86d061",
   "branch": "staging",
   "main_commit": "96bd02c8d",
   "published_release": {
@@ -69,7 +69,8 @@
     "closure producer memory bounded instead of exhausting RLIMIT_DATA (72daca73d): call logs released, section hashing streamed, byte-identical receipts",
     "closure lane made fail-closed when the closure record is missing (497969bbc)",
     "safe_compatible derived from five recorded conditions with the failing one named (22530f01f); current failing condition no_failing_exclusions 143/247",
-    "ABI surface fingerprint regenerated after documentation-only drift (607184a60); PR #132 merged as a development admission (ff5e19be6), not a green release"
+    "ABI surface fingerprint regenerated after documentation-only drift (607184a60); PR #132 merged as a development admission (ff5e19be6), not a green release",
+    "slot contract for the sibling export (CLOSURE-CONTRACT-B) registered in closure_discipline.py: OBJ_NID2SN slot 0x90da88 with exactly one target OBJ_nid2sn@@OPENSSL_3.0.0; negative controls (SlotContractControls) keep an unregistered slot, a mismatched export set and a second writer failing"
   ],
   "blocked_claims": [
     {
@@ -95,6 +96,10 @@
     {
       "id": "EVID-A13-PIN-IDENTITY",
       "blocker": "evidence/a13/ARTEFACT.json declares baseCommit 6b33f1caa (abandoned lineage, no ref/tag, 528 files from the candidate; build_evidence.py:40 hardcodes the default) while pin_resolvability --advance binds the A13 pin to HEAD; no SAFE_COMPATIBLE claim may rely on A13 until the record is regenerated at the candidate or the pin is bound to the record's own baseCommit"
+    },
+    {
+      "id": "CLOSURE-NO-FAILING-EXCLUSIONS",
+      "blocker": "no_failing_exclusions 143/247 is the remaining bar to an OpenSSH SAFE_COMPATIBLE claim; open rows are 114 allocator-hook (Contract A), 18 sibling-export (Contract B, verification bound to run 48717352111), 2 struct-field, and 9 other (5 field, 3 analysis-limit, 1 COV truncation of 2,391 unrecorded reachable sites)"
     }
   ],
   "evidence_applicability": {
@@ -103,20 +108,20 @@
     "docs_UNSAFE_md": "carries a historical 877-file figure pinned in frc3/frc4 build-input records; do not re-hash without a build refreeze"
   },
   "next_task": {
-    "id": "CLOSURE-RUN-48704317955",
+    "id": "CLOSURE-CONTRACT-B-VERIFY",
     "inputs": [
-      "GitHub Actions run 48704317955 - the first closure artifact carrying the derived safe_compatible conditions",
-      "its uploaded closure receipt, sidecar edge-record jsonl, built ssh binary and inventory",
-      "consumer_closure.py verdict.safe_compatible_conditions and verdict.reason from that artifact",
-      "the census identity and the loaded libcrypto/libssl digests recorded in the same run"
+      "GitHub Actions closure run 48717352111 - dispatched at 1fe86d061 with closure=true and l4_l7=false",
+      "its uploaded closure artifact (receipt, sidecar edge-record jsonl, built ssh binary and inventory)",
+      "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md sections 6.1 (134-site enumeration) and 7 (refusal discipline)",
+      "the slot-contract registry SLOT_CONTRACTS in forensics/tools/closure_discipline.py (OBJ_NID2SN slot 0x90da88)"
     ],
     "acceptance_criteria": [
-      "read the run 48704317955 artifact and record the derived safe_compatible value with all five conditions and their observed values",
-      "confirm the failing condition is no_failing_exclusions at 143/247 (or record the observed value if it differs)",
-      "bind the recorded closure to the run id and the loaded DSO digests; make no SAFE_COMPATIBLE claim",
-      "record whether the two pre-existing test failures (test_sarif_adapter, test_evidence_preservation) persist"
+      "read `counts` and `closure_discipline.exclusions_failing` from the real artifact; do not report the 18 sibling-export rows as an outcome before the artifact exists",
+      "confirm whether the 18 sibling-export rows cleared (expected ~125 failing if they did, from the 143 baseline)",
+      "if fewer cleared, name each still-failing row and why it fails (unregistered slot, unattributed writer, or target set outside OBJ_nid2sn@@OPENSSL_3.0.0)",
+      "bind the observed values to run 48717352111 and source 1fe86d061; make no SAFE_COMPATIBLE claim"
     ],
-    "context_budget": "one subagent at a time; read paths not contents; <100 KB per read; report <600 words",
-    "memory_cap": "min(4G, available-8G), floor 2G; systemd-run scope; /var/tmp scratch; one heavy command at a time"
+    "context_budget": "one subagent at a time; read paths not contents; <100 KB per artifact read; report <600 words",
+    "memory_cap": "the closure step needs a measured cap, not the 4 GiB default (closure OOM'd at 4 GiB, incident 2026-12-10-1; CI lane ran at ~8 GiB); derive cap = min(8G, available-16G) with floor 2G per AGENTS.md 6.1/24.4, systemd-run scope, /var/tmp scratch, one heavy command at a time"
   }
 }

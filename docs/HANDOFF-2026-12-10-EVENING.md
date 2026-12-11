@@ -194,3 +194,60 @@ already cost time.
 
 **Ledger now:** 176 = DONE 124 / OPEN 30 / PARTIAL 10 / CLOSED 5 / NOT_RUN 3 /
 BLOCKED 4 (adds `EVID-A13-PIN-IDENTITY`).
+
+## Late session update 2 — 2026-12-10 (enumeration, Contract B, closure runs)
+
+### The 134-site enumeration (mechanical, not sampled)
+
+Recorded at `staging` `a1e7988b1` from the CI-built pair in run `48688359679`,
+`docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md` §6.1. Of the 134 `materialised` /
+`reg-top` rows, 132 are `mov reg,[rip+slot]` loads:
+
+- **114** load `runtime::mem::FREE_FN` (`0x90dd60`), written by
+  `CRYPTO_set_mem_functions` with a `default_free` fallback — **Contract A**;
+- **18** load `runtime::dso_shared::OBJ_NID2SN` (`0x90da88`), written by
+  `shared_obj_nid2sn` — **Contract B**;
+- **2** are `mov reg,[reg+off]` store-method field loads in `OSSL_STORE_open_ex`
+  (`0xb8(%r14)`, `0x50(%r14)`) and need a field-origin trace.
+
+`114 + 18 + 2 = 134`. This is instruction-pattern classification, not a semantic
+proof: a reader row is covered only if its slot is one of the two named here.
+
+### Contract B implemented, with negative controls
+
+The sibling-export slot contract is registered in
+`forensics/tools/closure_discipline.py` (`SLOT_CONTRACTS[0x90DA88]`): one reader
+load of the slot, every store attributable to `shared_obj_nid2sn`, and an export
+table of exactly `OBJ_nid2sn@@OPENSSL_3.0.0`, with `null_means_local_body`. A row
+passes only on that observed shape. Negative controls in
+`forensics/tools/tests/test_closure_discipline.py` (`SlotContractControls`) keep
+an unregistered slot, a mismatched export set and a second writer failing; they
+are negative by construction, so the positive case cannot be reached by
+relabelling the class.
+
+### What remains
+
+- 114 Contract A allocator-hook rows (each reader needs the `FREE_FN` writer
+  witness);
+- 2 store-method field rows (`OSSL_STORE_open_ex`);
+- 9 other rows: 5 `field`, 3 analysis-limit omissions, 1 `COV` truncation
+  (2,391 unrecorded reachable sites);
+- the `COV` truncation keeps the exclusion set incomplete regardless of the 134.
+
+### Closure runs in flight
+
+- **48704317955**, bound to `c11b48f6`, was in its closure/analysis step for
+  ~1 h 38 m at the time of writing; its artifact is the first carrying the
+  derived `safe_compatible` conditions.
+- **48717352111**, bound to `1fe86d061`, dispatched with `closure=true` and
+  `l4_l7=false`; queued. Its artifact is what `CLOSURE-CONTRACT-B-VERIFY` reads.
+  Do not report the 18 sibling-export rows as an outcome before it exists.
+
+### Process lessons
+
+1. A docs edit to a file pinned by `frc3`/`frc4` creates baseline drift. The
+   pinned build-input record stays untouched, and the drift is accepted only
+   with a documentation-only proof — never repaired by re-hashing.
+2. Re-serialising a generator's JSON with sorted keys produces huge spurious
+   diffs. Load the file, change one value, and dump with the generator's own
+   formatting.
