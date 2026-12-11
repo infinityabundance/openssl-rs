@@ -69,11 +69,23 @@ on:
       closure:
         description: >-
           Also run the consumer safety closure: re-freeze the compiler-backed
-          census inventory, build OpenSSH 9.9p1 against the split pair, and run
-          consumer_closure.py at an ~8 GiB cap, uploading the receipt and the
-          built ssh. Off by default; a refusal is recorded, not failed.
+          census inventory, build the selected downstream family against the
+          split pair, and run consumer_closure.py at an ~8 GiB cap, uploading
+          the receipt and the built consumer. Off by default; a refusal is
+          recorded, not failed.
         type: boolean
         default: false
+      closure_family:
+        description: >-
+          Downstream family the consumer closure builds and analyses. `openssh`
+          builds the pinned OpenSSH 9.9p1 tree and analyses install/bin/ssh;
+          `curl` builds the pinned curl 8.10.1 shared libcurl and analyses
+          lib/.libs/libcurl.so.4.8.0. Ignored unless `closure` is true.
+        type: choice
+        options:
+          - openssh
+          - curl
+        default: openssh
       families:
         description: "Comma-separated downstream families for L4/L7 (subset of curl,openssh,nginx,haproxy,redis)"
         required: false
@@ -330,15 +342,30 @@ jobs:
             --compiler-json court/closure/clippy.json \
             --out court/closure/v1-candidate-freeze.json
 
-      - name: Consumer closure — build OpenSSH 9.9p1 against the split pair
+      - name: Consumer closure — build ${{ github.event.inputs.closure_family || 'openssh' }} against the split pair
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
         run: |
           set -euo pipefail
-          bash docker/openssl-rs-court.sh exec \
-            env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/openssh-closure \
-            sh forensics/tools/build_openssh_closure.sh closure-${{ github.run_id }}
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              bash docker/openssl-rs-court.sh exec \
+                env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/openssh-closure \
+                sh forensics/tools/build_openssh_closure.sh closure-${{ github.run_id }}
+              ;;
+            curl)
+              bash docker/openssl-rs-court.sh exec \
+                env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/curl-closure \
+                sh forensics/tools/build_curl_closure.sh closure-${{ github.run_id }}
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 1
+              ;;
+          esac
 
-      - name: Consumer closure — run consumer_closure.py (openssh)
+      - name: Consumer closure — run consumer_closure.py (${{ github.event.inputs.closure_family || 'openssh' }})
         # A refusal is an honest result, not a CI failure: record the verdict and
         # upload it below. This lane exists to make the closure reproducible from
         # retained inputs, not to assert a pass.
@@ -349,20 +376,39 @@ jobs:
         # artifact). The receipt is the lane's only product, so its absence must
         # fail the job rather than be swallowed.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
         run: |
           set -euo pipefail
           status=0
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              artifact="court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh"
+              output="court/closure/openssh-closure.json"
+              extra=()
+              ;;
+            curl)
+              artifact="court/tmp/curl-closure/closure-${{ github.run_id }}/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+              output="court/closure/curl-closure.json"
+              extra=(--build-record "court/tmp/curl-closure/closure-${{ github.run_id }}/build-record.json")
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 1
+              ;;
+          esac
           bash docker/openssl-rs-court.sh exec \
             env OPENSSL_RS_COURT_DATA=10000000 \
             python3 forensics/tools/consumer_closure.py \
-            --family openssh \
-            --artifact court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh \
+            --family "$CLOSURE_FAMILY" \
+            --artifact "$artifact" \
             --install artifacts/phase2/install \
             --inventory court/closure/v1-candidate-freeze.json \
-            --output court/closure/openssh-closure.json \
+            --output "$output" \
+            "${extra[@]}" \
             --summary || status=$?
-          if [ ! -s court/closure/openssh-closure.json ]; then
-            echo "::error::consumer_closure.py exited $status without writing court/closure/openssh-closure.json"
+          if [ ! -s "$output" ]; then
+            echo "::error::consumer_closure.py exited $status without writing $output"
             exit 1
           fi
           if [ "$status" -gt 1 ]; then
@@ -378,9 +424,11 @@ jobs:
           name: consumer-closure-${{ github.run_id }}
           path: |
             court/closure/v1-candidate-freeze.json
-            court/closure/openssh-closure.json
+            court/closure/*-closure.json
             court/tmp/v4-consumer-closure/edge-records.*.jsonl
             court/tmp/openssh-closure/*/install/bin/ssh
+            court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0
+            court/tmp/curl-closure/*/build-record.json
           if-no-files-found: warn
 
       - name: Assemble the artifact directory and record both digests
