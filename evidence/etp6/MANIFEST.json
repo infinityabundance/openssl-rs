@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T04:29:11-05:00",
+  "generated_utc": "2026-12-11T04:38:18-05:00",
   "candidate": {
-    "commit": "c4a99153b121fcffbe60eebe8f60c8639419b336",
+    "commit": "2f7fee3ff63e74625a2f4f19730f3120f16fdd56",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "e58d2ec5943799783ce9e5fd32c8b66f3607757b",
+    "tree": "486d299690ae69ea95840ad6822211fba757bb92",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29211,
+    "tracked_file_count_at_commit": 29212,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive c4a99153b121fcffbe60eebe8f60c8639419b336 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 2f7fee3ff63e74625a2f4f19730f3120f16fdd56 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2174,
+  "input_count": 2175,
   "inputs": [
     {
       "path": ".git",
@@ -4079,6 +4079,12 @@
       "role": "tool",
       "bytes": 2181,
       "sha256": "13f8aac3587afb82df46a7018d9af1ee6a2b50f57ad6721dad1b646804088ecd"
+    },
+    {
+      "path": "forensics/tools/build_curl_closure.sh",
+      "role": "tool",
+      "bytes": 6549,
+      "sha256": "7dc22681bfa9c0058143c1d69fc0aa597bb9be5bef436248da189e6d0b61dedb"
     },
     {
       "path": "forensics/tools/build_identity.py",
@@ -13196,8 +13202,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4609,
-    "tracked_textual_occurrences": 357502,
+    "tracked_files_referencing_court_tmp": 4610,
+    "tracked_textual_occurrences": 357509,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },

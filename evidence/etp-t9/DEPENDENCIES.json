@@ -31602,7 +31602,7 @@
     {
       "path": "evidence/etp6/MANIFEST.json",
       "kind": "manifest",
-      "sha256": "6c6aff8c1a86853e67e31d4731e4210e4d7cdb3330062aefa70816901e81bd69",
+      "sha256": "d96b57e9998eb7fe2b4bd243090748b27cd8f23c14ad27f7497b0ff6267a2916",
       "identity": {
         "commit": "be50b60099fdd0faf546956eca8f62f7fdf7e17f",
         "kind": "structured",
