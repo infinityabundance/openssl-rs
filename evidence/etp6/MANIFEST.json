@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T06:20:01-05:00",
+  "generated_utc": "2026-12-11T06:35:06-05:00",
   "candidate": {
-    "commit": "08158fc24b385695820ffd6c4386599ad6ea6ca0",
+    "commit": "3da01d3731b1d201ded2f7ec996c3dac771deea0",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "09a11723ea74ef2ff0b5c50115d39b1ca4b00f2b",
+    "tree": "ae5864888743fdcd376606110332d8c77748a329",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29213,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 08158fc24b385695820ffd6c4386599ad6ea6ca0 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 3da01d3731b1d201ded2f7ec996c3dac771deea0 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4191,8 +4191,8 @@
     {
       "path": "forensics/tools/closure_discipline.py",
       "role": "tool",
-      "bytes": 117656,
-      "sha256": "75f40907581d4158e484777f798621ab8133a91286c017fb89a70c9bfa6ddce9"
+      "bytes": 117745,
+      "sha256": "06b3fc30f1eb1375a1b9e4c7e877a3d40b9b2307f630d7dd8139f146d1e01c91"
     },
     {
       "path": "forensics/tools/code_scanning_export.py",
@@ -6519,8 +6519,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 57833,
-      "sha256": "b98cd8ec343106199908d79ec4879ef08d2023f044d6afd23e6ce3fd2b40f1dc"
+      "bytes": 61394,
+      "sha256": "4ff8f43e68b2b1298657768cef361e0d6550f59de46d99594d9b1f47f6e691c3"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
