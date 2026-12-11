@@ -142,7 +142,7 @@
     "forensics/tools/frc_canonical_build.sh:327",
     "forensics/tools/split_build.sh:156"
   ],
-  "note": "Record of known instrument-control findings, not a certificate. A finding listed here is accepted-known, never a pass; one that no longer occurs is reported as stale-baseline. ``receipt_overshoot`` is the cheap default scope (record/text inputs); ``receipt_overshoot_deep`` additionally records binary-artefact digests, which only --deep verifies. Justification for the 2026-12-10 additions: documentation-only change after the recorded build; the records remain bound to their own identities.",
+  "note": "Record of known instrument-control findings, not a certificate. A finding listed here is accepted-known, never a pass; one that no longer occurs is reported as stale-baseline. ``receipt_overshoot`` is the cheap default scope (record/text inputs); ``receipt_overshoot_deep`` additionally records binary-artefact digests, which only --deep verifies. Justification for the 2026-12-10 and 2026-12-11 additions: documentation-only change after the recorded build; the records remain bound to their own identities.",
   "receipt_overshoot": [
     "evidence/FREEZE-b85c.json :: forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
     "evidence/FREEZE-b85c.json :: forensics/tools/consumer_closure.py",
@@ -672,12 +672,14 @@
     "evidence/etp6/MANIFEST.json :: courts/phase18/timing/ct_bn.c",
     "evidence/etp6/MANIFEST.json :: courts/phase18/timing/summarize_ct.py",
     "evidence/etp6/MANIFEST.json :: docs/ABI_POLICY.md",
+    "evidence/etp6/MANIFEST.json :: docs/CHECKPOINT.json",
     "evidence/etp6/MANIFEST.json :: docs/CI.md",
     "evidence/etp6/MANIFEST.json :: docs/CODE-GENERATION-ASSURANCE.md",
     "evidence/etp6/MANIFEST.json :: docs/ETP-CLAIM-ALGEBRA.md",
     "evidence/etp6/MANIFEST.json :: docs/ETP-TODO.md",
     "evidence/etp6/MANIFEST.json :: docs/FORMAL-REFINEMENT-CERTIFICATION.md",
     "evidence/etp6/MANIFEST.json :: docs/FRC-TODO.md",
+    "evidence/etp6/MANIFEST.json :: docs/HANDOFF-2026-12-10-EVENING.md",
     "evidence/etp6/MANIFEST.json :: docs/INSTRUMENT-QUALIFICATION.md",
     "evidence/etp6/MANIFEST.json :: docs/PERFORMANCE-FRONTIER-TODO.md",
     "evidence/etp6/MANIFEST.json :: docs/PERFORMANCE-FRONTIER.md",
