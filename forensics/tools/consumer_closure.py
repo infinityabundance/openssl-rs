@@ -13915,6 +13915,9 @@ PROVIDER_HW_FIELD_WRITERS = {
     ("ProvGcmHw", "cipherfinal"): frozenset((
         "AES_GCM_HW", "ARIA_GCM_HW", "SM4_GCM_HW")),
     ("ProvSivHw", "cleanup"): frozenset(("AES_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "initkey"): frozenset(("AES_GCM_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "cipher"): frozenset(("AES_GCM_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "dup_ctx"): frozenset(("AES_GCM_SIV_HW",)),
     ("ProvCipherHwAesGcmSiv", "clean_ctx"): frozenset(("AES_GCM_SIV_HW",)),
     ("ProvCipherHwChacha20", "base.init"): frozenset(("CHACHA20_HW",)),
     ("ProvCipherHwChacha20", "base.cipher"): frozenset(("CHACHA20_HW",)),
@@ -14004,6 +14007,32 @@ PROVIDER_HW_SITES = {
         "hw_off": 0x8, "read": 0x18, "type": "ProvCipherHwAesGcmSiv",
         "field": "clean_ctx", "targets": ("aes_gcm_siv_clean_ctx",),
         "impl_fn": "destroy_body",
+    },
+    0x19E24C: {
+        "function": "ossl_aes_gcm_siv_dinit", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x0, "type": "ProvCipherHwAesGcmSiv",
+        "field": "initkey", "targets": ("aes_gcm_siv_initkey",),
+    },
+    0x19E2FC: {
+        "function": "ossl_aes_gcm_siv_einit", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x0, "type": "ProvCipherHwAesGcmSiv",
+        "field": "initkey", "targets": ("aes_gcm_siv_initkey",),
+    },
+    0x19EC89: {
+        "function": "ossl_aes_gcm_siv_cipher", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x8, "type": "ProvCipherHwAesGcmSiv",
+        "field": "cipher", "targets": ("aes_gcm_siv_cipher",),
+    },
+    0x19ED49: {
+        "function": "ossl_aes_gcm_siv_dupctx", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x10, "type": "ProvCipherHwAesGcmSiv",
+        "field": "dup_ctx", "targets": ("aes_gcm_siv_dup_ctx",),
+    },
+    0x1A45DC: {
+        "function": "ossl_aes_gcm_siv_stream_final",
+        "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x8, "type": "ProvCipherHwAesGcmSiv",
+        "field": "cipher", "targets": ("aes_gcm_siv_cipher",),
     },
     0x3A2249: {
         "function": "chacha20_poly1305_initkey",
@@ -14131,6 +14160,11 @@ PROVIDER_HW_SITE_PINS = {
     0x3A1650: ("openssl_rs::provider::cipher::chacha20_poly1305_initiv", 0xE0),
     0x3A1776: ("openssl_rs::provider::cipher::chacha20_poly1305_update", 0x36),
     0x3A18E8: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_freectx", 0xB8),
+    0x19E24C: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_dinit", 0x5C),
+    0x19E2FC: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_einit", 0x5C),
+    0x19EC89: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_cipher", 0x29),
+    0x19ED49: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_dupctx", 0x89),
+    0x1A45DC: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_stream_final", 0xC),
     0x3A2249: ("openssl_rs::provider::cipher::chacha20_poly1305_initkey", 0x139),
     0x3A4BEF: ("openssl_rs::provider::cipher::chacha20_poly1305_aead_cipher", 0x75F),
     0x3A4DA1: ("openssl_rs::provider::cipher::chacha20_poly1305_aead_cipher", 0x911),
@@ -47216,6 +47250,157 @@ def self_test() -> int:
     print("[consumer-closure] witness mutation matrix 2: " + "; ".join(
         f"{name} -> resolved={w} refusal={r}"
         for name, w, r in mut2_results))
+
+    # ---- S5 provider hw-table fence controls ------------------------------ #
+    # The GCM-SIV `hw` field is a four-slot static table installed by three
+    # source constructors.  A synthetic image proves the closed shape resolves;
+    # every gate is load-bearing, because mutating the registry or the image
+    # flips the verdict to its named refusal.
+    _phw_root = Path(tempfile.mkdtemp())
+    (_phw_root / "src" / "provider").mkdir(parents=True)
+    (_phw_root / "src" / "provider" / "cipher.rs").write_text(
+        '#[repr(C)]\n'
+        'pub(crate) struct ProvCipherHwAesGcmSiv {\n'
+        '    pub initkey: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub cipher: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub dup_ctx: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub clean_ctx: unsafe extern "C" fn(*mut c_void),\n'
+        '}\n'
+        '#[repr(C)]\n'
+        'pub(crate) struct ProvAesGcmSivCtx {\n'
+        '    pub ecb_ctx: *mut c_void,\n'
+        '    pub hw: *const ProvCipherHwAesGcmSiv,\n'
+        '}\n'
+        'static AES_GCM_SIV_HW: ProvCipherHwAesGcmSiv = '
+        'ProvCipherHwAesGcmSiv {\n'
+        '    initkey: aes_gcm_siv_initkey,\n'
+        '    cipher: aes_gcm_siv_cipher,\n'
+        '    dup_ctx: aes_gcm_siv_dup_ctx,\n'
+        '    clean_ctx: aes_gcm_siv_clean_ctx,\n'
+        '};\n'
+        'unsafe fn ossl_prov_cipher_hw_aes_gcm_siv(_k: usize) '
+        '-> *const ProvCipherHwAesGcmSiv { &AES_GCM_SIV_HW }\n'
+        'unsafe fn ossl_aes_gcm_siv_newctx(k: usize) -> *mut c_void {\n'
+        '    let owner = OwnedCtx::<ProvAesGcmSivCtx>::new();\n'
+        '    let ctx = owner.as_ptr();\n'
+        '    (*ctx).hw = ossl_prov_cipher_hw_aes_gcm_siv(k);\n'
+        '    owner.into_raw().cast()\n'
+        '}\n'
+        'unsafe extern "C" fn ossl_aes_gcm_siv_dinit('
+        'ctx: *mut ProvAesGcmSivCtx) -> c_int {\n'
+        '    ((*(*ctx).hw).initkey)(ctx as *mut c_void)\n'
+        '}\n')
+    (_phw_root / "src" / "provider" / "cipher_gcm.rs").write_text(
+        'static DUMMY_GCM_HW: ProvGcmHw = ProvGcmHw { '
+        'aadupdate: f0, cipherupdate: f1, cipherfinal: f2 };\n')
+    (_phw_root / "src" / "provider" / "cipher_tdes_wrap.rs").write_text(
+        'static DUMMY_WRAP_HW: ProvCipherHw = ProvCipherHw { '
+        'init: f0, cipher: f1, copyctx: f2 };\n')
+    _phw_m = "_RNvNtNtCs3iYjyFzWfzV_10openssl_rs8provider6cipher"
+    _phw_funcs = {0x1000: _phw_m + "22ossl_aes_gcm_siv_dinit",
+                  0x2000: _phw_m + "19aes_gcm_siv_initkey",
+                  0x2010: _phw_m + "18aes_gcm_siv_cipher",
+                  0x2020: _phw_m + "19aes_gcm_siv_dup_ctx",
+                  0x2030: _phw_m + "21aes_gcm_siv_clean_ctx"}
+    _phw_table = _phw_m + "14AES_GCM_SIV_HW"
+
+    class _PhwG:
+        name = "fixture.so"
+        sha256 = "f" * 64
+
+        def __init__(self, vals):
+            self.source_root = _phw_root
+            self.funcs = dict(_phw_funcs)
+            self.start_set = set(_phw_funcs)
+            self.names_at = collections.defaultdict(set)
+            for _a, _n in _phw_funcs.items():
+                self.names_at[_a].add(_n)
+            self.names_at[0x5000].add(_phw_table)
+            self.sym_sizes = {_phw_table: 0x20}
+            self.sections = {".text": (0x1000, 0, 0x10000),
+                             ".data.rel.ro": (0x5000, 0, 0x1000)}
+            self.precision = type("P", (), {})()
+            self.precision.insns_by_func = {0x1000: [
+                (0x1000, "mov    0x8(%rdi),%rax"),
+                (0x105c, "call   *(%rax)"),
+                (0x1060, "ret")]}
+            self._vals = dict(vals)
+
+        def static_slot(self, a):
+            return frozenset(self._vals.get(a, {0}))
+
+        def symbol_addresses_by_name(self):
+            out = {}
+            for _a, _n in _phw_funcs.items():
+                out.setdefault(_n, []).append(_a)
+            out.setdefault(_phw_table, []).append(0x5000)
+            return out
+
+    _phw_vals = {0x5000: {0x2000}, 0x5008: {0x2010},
+                 0x5010: {0x2020}, 0x5018: {0x2030}}
+    _phw_site = {"kind": "call", "func": 0x1000, "addr": 0x105C,
+                 "text": "call   *(%rax)"}
+    _phw_key = 0x19E24C   # this batch's production `dinit` row
+    _phw_orig = dict(PROVIDER_HW_SITES[_phw_key])
+    _phw_orig_w = dict(PROVIDER_HW_FIELD_WRITERS)
+
+    def _phw_run(vals=None):
+        _SITE_PIN_CACHE.clear()
+        _g = _PhwG(vals or _phw_vals)
+        return provider_hw_table_witness(_g, _phw_site, _g.funcs[0x1000])
+
+    def _phw_mut(**kw):
+        PROVIDER_HW_SITES[_phw_key] = dict(_phw_orig, **kw)
+        try:
+            return _phw_run()
+        finally:
+            PROVIDER_HW_SITES[_phw_key] = dict(_phw_orig)
+
+    def _phw_verdict(r):
+        return (bool(r and r.get("resolved")),
+                None if r is None else r.get("refusal"))
+
+    _phw_ok = _phw_run()
+    check("S5 GCM-SIV synthetic hw-table resolves",
+          _phw_verdict(_phw_ok), (True, None))
+    check("S5 target set is the single enumerated initkey",
+          (_phw_ok or {}).get("targets"), ["0x2000"])
+    check("S5 wrong read offset refuses",
+          _phw_verdict(_phw_mut(read=0x18)),
+          (False, "read-field-not-enumerated"))
+    check("S5 wrong target function refuses",
+          _phw_verdict(_phw_mut(targets=("aes_gcm_siv_cipher",))),
+          (False, "target-set-not-enumerated"))
+    check("S5 wrong field name refuses",
+          _phw_verdict(_phw_mut(field="clean_ctx")),
+          (False, "table-slot-not-source-function"))
+    check("S5 wrong hw offset refuses",
+          _phw_verdict(_phw_mut(hw_off=0x10)),
+          (False, "hw-offset-not-enumerated"))
+    check("S5 non-function table slot refuses",
+          _phw_verdict(_phw_run({**_phw_vals, 0x5000: {0x9999}})),
+          (False, "field-writer-slot-not-function"))
+    del PROVIDER_HW_FIELD_WRITERS[("ProvCipherHwAesGcmSiv", "initkey")]
+    try:
+        check("S5 field with no enumerated writer refuses",
+              _phw_verdict(provider_hw_table_witness(
+                  _PhwG(_phw_vals), _phw_site, _phw_funcs[0x1000])),
+              (False, "field-not-in-enumerated-table"))
+    finally:
+        PROVIDER_HW_FIELD_WRITERS.clear()
+        PROVIDER_HW_FIELD_WRITERS.update(_phw_orig_w)
+    _phw_added = (0x19E24C, 0x19E2FC, 0x19EC89, 0x19ED49, 0x1A45DC)
+    check("S5 added rows all have a pin",
+          sorted(k in PROVIDER_HW_SITE_PINS for k in _phw_added),
+          [True] * len(_phw_added))
+    check("S5 every enumerated site has a pin",
+          sorted(k in PROVIDER_HW_SITE_PINS for k in PROVIDER_HW_SITES),
+          [True] * len(PROVIDER_HW_SITES))
+    check("S5 added rows name their table writer",
+          sorted((PROVIDER_HW_SITES[k]["type"],
+                  PROVIDER_HW_SITES[k]["field"]) in
+                 PROVIDER_HW_FIELD_WRITERS for k in _phw_added),
+          [True] * len(_phw_added))
 
     # ---- evidence-class controls ------------------------------------------ #
     # R1: a non-literal dlsym argument must not be resolved.
