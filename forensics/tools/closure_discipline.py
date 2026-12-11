@@ -208,6 +208,90 @@ SLOT_CONTRACTS = {
     },
 }
 
+# --------------------------------------------------------------------------- #
+# residual struct-field dispatch contracts
+# --------------------------------------------------------------------------- #
+#
+# A ``materialised`` / ``reg-top`` residual can also be a call whose target is
+# loaded from a *struct field* (``mov 0xb8(%r14),%rax``) rather than a named
+# BSS slot.  The field has no stable address, so it cannot join
+# ``SLOT_CONTRACTS``; it is identified by its offset in a named struct.  A field
+# is admitted only when it is a documented dispatch pointer whose installer set
+# is closed: exactly one writer, drawn from an enumerated dispatch table whose
+# close entry resolves, in the candidate DSO, to a single concrete function.
+#
+# This is deliberately narrower than the sibling-slot contract.  A field that
+# stores an arbitrary application-supplied callback (the legacy
+# ``OSS_STORE_LOADER_set_close`` slot) has no in-image target to enumerate, so
+# it is recorded in ``FIELD_CONTRACT_REFUSALS`` and left failing rather than
+# relabelled as bounded.
+
+FIELD_CONTRACTS = {
+    # ``OsslStoreLoader::p_close`` -- ``src/store/mod.rs:290``.  On x86-64 the
+    # ``#[repr(C)]`` layout places it at offset 0xb8; the reader in
+    # ``OSSL_STORE_open_ex`` (the inlined ``ossl_store_close_it``) loads it into
+    # the indirect call register and calls it for a fetched provider loader.
+    0xB8: {
+        "kind": "struct-field-dispatch",
+        "id": "abi-contract:field:OsslStoreLoader.p_close",
+        "struct": "OsslStoreLoader",
+        "field": "p_close",
+        "offset": 0xB8,
+        "reader_function_suffixes": ("STORE_open_ex", "store_open_ex"),
+        "writer": "loader_from_algorithm",
+        "writer_inlined_into": "construct_loader",
+        "writer_source": "src/store/store_meth.rs:401",
+        "interface": "OSSL_FUNC_store_close_fn (OSSL_FUNC_STORE_CLOSE = 7)",
+        "dispatch_id": 7,
+        "dispatch_table_suffix": "file_store_functions",
+        "algorithm_table_suffixes": ("DEFLT_STORES", "BASE_STORES"),
+        "target_parts": ("file_store", "file_close"),
+        "target": "openssl_rs::provider::file_store::file_close",
+        "assumption": (
+            "offset 0xb8 of OsslStoreLoader is the provider store close dispatch "
+            "pointer; its only writer is loader_from_algorithm, which installs the "
+            "provider's OSSL_FUNC_STORE_CLOSE dispatch entry, and the candidate's "
+            "store providers publish one dispatch table whose close entry is "
+            "file_close"),
+        "scope": (
+            "the single reader load in OSSL_STORE_open_ex reaching the indirect "
+            "call register; every store to offset 0xb8 attributable to the named "
+            "writer; the candidate's OSSL_OP_STORE algorithm tables DEFLT_STORES "
+            "and BASE_STORES and the one ossl_file_store_functions dispatch table "
+            "they reference; a provider loaded from outside the candidate DSO is "
+            "outside this scope"),
+        "falsifier": (
+            "a reader in another function, a store to offset 0xb8 not attributable "
+            "to the named writer, an in-candidate OSSL_OP_STORE algorithm table "
+            "naming a different dispatch table, a dispatch table whose "
+            "OSSL_FUNC_STORE_CLOSE entry is not file_close, or a target outside "
+            "the declared set"),
+    },
+}
+
+# Fields deliberately left without a contract.  The reason is the honest one:
+# the value is an arbitrary application callback with no in-image target to
+# enumerate, so any contract here would be a relabel.
+FIELD_CONTRACT_REFUSALS = {
+    # ``OsslStoreLoader::closefn`` -- the legacy ``OSSL_STORE_close_fn`` slot at
+    # offset 0x50.  Its only writer is the public ``OSS_STORE_LOADER_set_close``
+    # setter, which stores its caller's function pointer verbatim.  The crate
+    # itself never installs a legacy loader, so the candidate DSO contains no
+    # in-image value and the target set is open to any application.
+    0x50: {
+        "struct": "OsslStoreLoader",
+        "field": "closefn",
+        "writer": "OSS_STORE_LOADER_set_close",
+        "writer_source": "src/store/store_register.rs:452",
+        "reason": (
+            "the legacy close callback is written only by the public "
+            "OSS_STORE_LOADER_set_close setter, which stores an arbitrary "
+            "application-supplied function pointer; the candidate DSO installs no "
+            "in-image value and enumerates no target, so the target set is open "
+            "and a contract would be a relabel"),
+    },
+}
+
 _SLOT_GRAPH_CACHE: dict[tuple[str, str], object] = {}
 _SLOT_DSO_DIGEST_CACHE: dict[str, str | None] = {}
 
@@ -890,6 +974,69 @@ def _slot_load(site: dict, graph) -> dict | None:
     return None
 
 
+def _plain_field_load(addr: int, text: str, reg: str, fstart: int) -> dict | None:
+    """A ``mov disp(base),reg`` struct-field load, or ``None``.
+
+    Unlike a slot load, the operand is a displacement off a base register, so
+    the field is identified by ``offset`` and the struct is named by the
+    contract that owns that offset.  ``function_start`` is carried so the
+    observation can require the declared reader.
+    """
+    mn, ops = _instruction_parts(text)
+    if mn != "mov" or len(ops) < 2:
+        return None
+    src, dest = ops[0].strip(), ops[-1].strip()
+    if _reg_of(dest) not in _reg_family(reg):
+        return None
+    m = re.fullmatch(r"0x([0-9a-f]+)\(%([a-z0-9]+)\)", src)
+    if not m:
+        return None
+    return {
+        "offset": int(m.group(1), 16),
+        "base_register": "%" + m.group(2),
+        "load_site": addr,
+        "register": "%" + reg,
+        "function_start": fstart,
+        "shape": "field",
+    }
+
+
+def _field_load(site: dict, graph) -> dict | None:
+    """The struct-field load reaching an indirect call, or ``None``.
+
+    The same conservative backward scan as :func:`_slot_load`, but accepting a
+    ``mov 0xNN(%base),%reg`` operand.  A call, jump or any other definition of
+    the call register refuses the scan.
+    """
+    try:
+        fstart = _as_address(site.get("function"))
+        call_site = _as_address(site.get("call_site"))
+    except (TypeError, ValueError):
+        return None
+    insns = _function_insns(graph, fstart)
+    if not insns:
+        return None
+    call_text = next((text for addr, text in insns if addr == call_site), None)
+    if call_text is None:
+        call_text = site.get("text") or ""
+    m = re.match(r"^(?:call|jmp)\w*\s+\*%([a-z0-9]+)", call_text.strip())
+    if not m:
+        return None
+    reg = m.group(1)
+    before = [i for i in insns if i[0] < call_site]
+    for index in range(len(before) - 1, -1, -1):
+        addr, text = before[index]
+        mn, ops = _instruction_parts(text)
+        if mn.startswith(("call", "jmp")):
+            return None
+        if not _writes_register(text, reg):
+            continue
+        if mn == "mov" and len(ops) >= 2:
+            return _plain_field_load(addr, text, reg, fstart)
+        return None
+    return None
+
+
 def _slot_writer_records(graph, slots=None) -> dict[int, list[dict]]:
     """Every store to a watched slot, keyed by slot address.
 
@@ -1160,6 +1307,126 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
     }
 
 
+def _suffix_addresses(names: dict, suffix: str) -> list[int]:
+    """Every address of a symbol whose (possibly mangled) name ends in ``suffix``."""
+    out: set[int] = set()
+    for name, addrs in names.items():
+        if name.endswith(suffix):
+            out.update(addrs)
+    return sorted(out)
+
+
+def _algorithm_implementation(graph, addr: int) -> int | None:
+    """The ``implementation`` pointer of the first ``OSSL_ALGORITHM`` at ``addr``."""
+    if graph.read_u64(addr) in (None, 0):
+        return None
+    return graph.read_u64(addr + 16)
+
+
+def _dispatch_function(graph, table: int, wanted_id: int) -> int | None:
+    """The function pointer of ``wanted_id`` in a terminated ``OSSL_DISPATCH`` table."""
+    for index in range(64):
+        entry = table + index * 16
+        function_id = graph.read_u32(entry)
+        if function_id is None or function_id == 0:
+            return None
+        if function_id == wanted_id:
+            return graph.read_u64(entry + 8)
+    return None
+
+
+def _observe_field_contract(contract: dict, load: dict, graph, digest: str,
+                            dso_path: Path) -> dict | None:
+    """Observe a struct-field dispatch contract against the candidate DSO.
+
+    The load must sit in a declared reader function; the candidate must expose
+    exactly one dispatch table matching the declared symbol suffix; every
+    declared ``OSSL_OP_STORE`` algorithm table must reference that one table;
+    and the table's declared dispatch id must resolve to a function whose
+    symbol names the declared target.  Any deviation fails closed.
+    """
+    if load.get("offset") != contract["offset"]:
+        return None
+    funcs = getattr(graph, "funcs", {})
+    reader_name = funcs.get(load.get("function_start"), "")
+    if not any(suffix in reader_name
+               for suffix in contract["reader_function_suffixes"]):
+        return None
+    names = graph.symbol_addresses_by_name()
+    dispatch_addrs = _suffix_addresses(names, contract["dispatch_table_suffix"])
+    if len(dispatch_addrs) != 1:
+        return None
+    dispatch_addr = dispatch_addrs[0]
+    observed_tables: dict[str, int] = {}
+    for suffix in contract["algorithm_table_suffixes"]:
+        addrs = _suffix_addresses(names, suffix)
+        if len(addrs) != 1:
+            return None
+        implementation = _algorithm_implementation(graph, addrs[0])
+        if implementation is None:
+            return None
+        observed_tables[suffix] = implementation
+    if set(observed_tables.values()) != {dispatch_addr}:
+        return None
+    target_addr = _dispatch_function(graph, dispatch_addr, contract["dispatch_id"])
+    if target_addr is None or target_addr not in graph.start_set:
+        return None
+    target_symbol = graph.symbol_at(target_addr) or ""
+    if not all(part in target_symbol for part in contract["target_parts"]):
+        return None
+    dso_rel = _dso_rel(dso_path)
+    load_site = int(str(load["load_site"]), 0)
+    return {
+        "procedure": (
+            "field-contract %s: disassemble the recorded candidate DSO with "
+            "forensics/tools/consumer_closure.py's DsoGraph; at %s confirm the "
+            "indirect call register %s is loaded from offset %#x off %s in %s; "
+            "read each declared OSSL_OP_STORE algorithm table (%s) and confirm "
+            "its implementation pointer is the single %s dispatch table at %s; "
+            "read that table's id-%d entry and confirm it resolves to %s" % (
+                contract["id"], hex(load_site), load["register"],
+                load["offset"], load["base_register"], reader_name,
+                ", ".join(contract["algorithm_table_suffixes"]),
+                contract["dispatch_table_suffix"], hex(dispatch_addr),
+                contract["dispatch_id"], contract["target"])
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "struct": contract["struct"],
+            "field": contract["field"],
+            "offset": hex(load["offset"]),
+            "base_register": load["base_register"],
+            "load_site": hex(load_site),
+            "call_register": load["register"],
+            "reader_function": reader_name,
+            "writer": contract["writer"],
+            "writer_source": contract["writer_source"],
+            "interface": contract["interface"],
+            "dispatch_id": contract["dispatch_id"],
+            "dispatch_table": {
+                "symbol_suffix": contract["dispatch_table_suffix"],
+                "address": hex(dispatch_addr),
+            },
+            "algorithm_tables": {
+                suffix: hex(addr) for suffix, addr in observed_tables.items()
+            },
+            "observed_target": {
+                "address": hex(target_addr), "symbol": target_symbol,
+            },
+            "allowed_targets": [contract["target"]],
+            "assumption": contract["assumption"],
+            "scope": contract["scope"],
+            "falsifier": contract["falsifier"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
 def _contract_for_slot_symbol(symbol: str | None) -> dict | None:
     """The contract whose slot is identified by this load's symbol comment.
 
@@ -1201,14 +1468,25 @@ def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
     if graph is None or getattr(graph, "sha256", None) != digest:
         return None
     load = _slot_load(site, graph)
-    if load is None:
+    if load is not None:
+        contract = (SLOT_CONTRACTS.get(load["slot"])
+                    or _contract_for_slot_symbol(load.get("slot_symbol")))
+        if contract is None:
+            return None
+        try:
+            return _observe_slot_contract(contract, load, graph, digest, dso_path)
+        except Exception:  # noqa: BLE001 -- observation failure is never a pass
+            return None
+    field = _field_load(site, graph)
+    if field is None:
         return None
-    contract = (SLOT_CONTRACTS.get(load["slot"])
-                or _contract_for_slot_symbol(load.get("slot_symbol")))
+    contract = FIELD_CONTRACTS.get(field.get("offset"))
     if contract is None:
+        # Includes the recorded refusals (e.g. the legacy close callback): a
+        # field with no closed installer set keeps the row failing.
         return None
     try:
-        return _observe_slot_contract(contract, load, graph, digest, dso_path)
+        return _observe_field_contract(contract, field, graph, digest, dso_path)
     except Exception:  # noqa: BLE001 -- observation failure is never a pass
         return None
 

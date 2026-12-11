@@ -557,6 +557,172 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
         self.assertIn("slot-contract", row["check"]["procedure"])
 
 
+class StructFieldDispatchContractControls(unittest.TestCase):
+    """A struct-field dispatch passes only on the enumerated dispatch table.
+
+    ``OsslStoreLoader::p_close`` is loaded from ``0xb8(%base)`` and called.  The
+    positive case proves the candidate's store providers publish one dispatch
+    table whose ``OSSL_FUNC_STORE_CLOSE`` entry is ``file_close``.  An offset not
+    in the registry, a field whose installer set is not closed, and the legacy
+    close callback that is deliberately refused all keep the row failing.
+    """
+
+    DIGEST = "d" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    FSTART = 0x600000
+    CALL = 0x600008
+    TARGET = 0x600100
+    DISPATCH = 0x700000
+    OTHER = 0x702000
+    DEFLT = 0x710000
+    BASE = 0x710020
+    TARGET_SYM = ("_RNvNtNtCs5Ea7QyptdSP_10openssl_rs8provider10file_store"
+                  "10file_close")
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest, symbols, u32, u64,
+                     start_set, sym_at):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+            self.start_set = start_set
+            self._symbols = symbols
+            self._u32 = u32
+            self._u64 = u64
+            self._sym_at = sym_at
+
+        def symbol_addresses_by_name(self):
+            return self._symbols
+
+        def read_u32(self, addr):
+            return self._u32.get(addr)
+
+        def read_u64(self, addr):
+            return self._u64.get(addr)
+
+        def symbol_at(self, addr):
+            return self._sym_at.get(addr)
+
+    @classmethod
+    def _graph(cls, *, offset=0xB8,
+               reader="OSSL_STORE_open_ex", closed=True):
+        reader_insns = [
+            (cls.FSTART, "mov    0x%x(%%r14),%%rax" % offset),
+            (cls.FSTART + 5, "test   %rax,%rax"),
+            (cls.CALL, "call   *%rax"),
+        ]
+        functions = [(cls.FSTART, reader_insns)]
+        funcs = {cls.FSTART: reader}
+        symbols = {
+            "ossl_file_store_functions": [cls.DISPATCH],
+            "_RNvNtNtCs5Ea7QyptdSP_10openssl_rs8provider10file_store12DEFLT_STORES":
+                [cls.DEFLT],
+            "_RNvNtNtCs5Ea7QyptdSP_10openssl_rs8provider10file_store11BASE_STORES":
+                [cls.BASE],
+        }
+        u64 = {
+            cls.DISPATCH + 8: cls.TARGET,
+            cls.DEFLT: 0x1,
+            cls.DEFLT + 16: cls.DISPATCH,
+            cls.BASE: 0x1,
+            cls.BASE + 16: cls.DISPATCH if closed else cls.OTHER,
+        }
+        u32 = {cls.DISPATCH: 7, cls.DISPATCH + 16: 0}
+        return cls._FakeGraph(
+            functions, funcs, cls.DIGEST, symbols, u32, u64,
+            {cls.TARGET}, {cls.TARGET: cls.TARGET_SYM})
+
+    @classmethod
+    def _site(cls, call_site=None):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": hex(cls.FSTART),
+            "call_site": hex(cls.CALL if call_site is None else call_site),
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+
+    @classmethod
+    def _row(cls, *, offset=0xB8, closed=True, reader="OSSL_STORE_open_ex"):
+        graph = cls._graph(offset=offset, closed=closed, reader=reader)
+        with mock.patch.multiple(
+                cd,
+                _slot_dso_path=mock.Mock(
+                    return_value=Path("/fake/libcrypto.so.3")),
+                _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+                _slot_graph=mock.Mock(return_value=graph)):
+            receipt = {"precision": {"residual_sites": [cls._site()]}}
+            return cd._residual_rows(
+                receipt, "synthetic", cls.IDENTITY, {"available": True})[0]
+
+    @staticmethod
+    def _passes(row):
+        return cd._evaluate_bar(row["edge"], row["reason"], row["check"])
+
+    def test_the_registry_records_the_field_contract(self) -> None:
+        contract = cd.FIELD_CONTRACTS[0xB8]
+        for key in ("struct", "field", "offset", "writer", "writer_source",
+                    "interface", "dispatch_id", "dispatch_table_suffix",
+                    "algorithm_table_suffixes", "target", "assumption",
+                    "scope", "falsifier"):
+            self.assertIn(key, contract)
+        self.assertEqual(contract["field"], "p_close")
+        self.assertEqual(contract["dispatch_id"], 7)
+
+    def test_an_unregistered_field_offset_still_fails(self) -> None:
+        row = self._row(offset=0x40)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_field_whose_installer_set_is_not_closed_fails(self) -> None:
+        row = self._row(closed=False)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_reader_outside_the_declared_scope_fails(self) -> None:
+        row = self._row(reader="some_other_store_entry")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_legacy_close_callback_is_refused(self) -> None:
+        self.assertNotIn(0x50, cd.FIELD_CONTRACTS)
+        refusal = cd.FIELD_CONTRACT_REFUSALS[0x50]
+        self.assertEqual(refusal["field"], "closefn")
+        self.assertEqual(refusal["writer"], "OSS_STORE_LOADER_set_close")
+        self.assertIn("arbitrary", refusal["reason"])
+        row = self._row(offset=0x50)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_positive_case_records_the_observation(self) -> None:
+        row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertEqual(row["reason"],
+                         "abi-contract:field:OsslStoreLoader.p_close")
+        result = row["check"]["result"]
+        self.assertEqual(result["struct"], "OsslStoreLoader")
+        self.assertEqual(result["field"], "p_close")
+        self.assertEqual(result["offset"], hex(0xB8))
+        self.assertEqual(result["reader_function"], "OSSL_STORE_open_ex")
+        self.assertEqual(result["writer"], "loader_from_algorithm")
+        self.assertEqual(result["writer_source"], "src/store/store_meth.rs:401")
+        self.assertEqual(result["dispatch_id"], 7)
+        self.assertEqual(result["algorithm_tables"], {
+            "DEFLT_STORES": hex(self.DISPATCH),
+            "BASE_STORES": hex(self.DISPATCH),
+        })
+        self.assertEqual(result["observed_target"]["symbol"], self.TARGET_SYM)
+        self.assertEqual(result["allowed_targets"],
+                         ["openssl_rs::provider::file_store::file_close"])
+        self.assertIn("field-contract", row["check"]["procedure"])
+
+
 class OpaqueContractControls(unittest.TestCase):
     """A contract is scoped only with an assumption, a scope and a falsifier."""
 
