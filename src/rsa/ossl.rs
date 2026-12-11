@@ -7915,13 +7915,12 @@ mod tests {
     }
 
     /// PFP-56: RSA public encrypt and public decrypt/verify carry no
-    /// `BN_FLG_CONSTTIME` operand, so `BN_mod_exp_mont` selects the variable-time
-    /// core and its loop bound is the public exponent's bit length. `e = 65537`
-    /// is 17 bits; no modulus-width ladder is entered on this hot path. The
-    /// hypothesis that a modulus-width ladder runs here is therefore refuted by
-    /// observation, not by argument.
+    /// `BN_FLG_CONSTTIME` operand, so `BN_mod_exp_mont` routes the public
+    /// exponent through the Montgomery ladder at the exponent's whole-limb width.
+    /// `e = 65537` is one limb, so the schedule is 64 bits, not the modulus'
+    /// width, and no variable-time division core is entered on this hot path.
     #[test]
-    fn rsa_public_operations_use_the_public_exponent_bit_length() {
+    fn rsa_public_operations_use_the_public_exponent_width_ladder() {
         use crate::bn::arith::ladder_probe;
         use crate::rsa::gen::RSA_generate_key_ex;
         use crate::rsa::object::{
@@ -7952,13 +7951,13 @@ mod tests {
             );
             assert_eq!(
                 ladder_probe::ladder_bits(),
-                Vec::<usize>::new(),
-                "public encrypt enters no ladder"
+                vec![64],
+                "public encrypt enters the exponent-width ladder"
             );
             assert_eq!(
                 ladder_probe::vartime_bits(),
-                vec![17],
-                "65537 bits, from the exponent alone"
+                Vec::<usize>::new(),
+                "no variable-time core is entered"
             );
 
             // `RSA_public_decrypt` checks PKCS#1 **type 1**, so build the block
@@ -7990,11 +7989,76 @@ mod tests {
             assert_eq!(&out[..MSG.len()], MSG);
             assert_eq!(
                 ladder_probe::ladder_bits(),
-                Vec::<usize>::new(),
-                "public decrypt/verify enters no ladder"
+                vec![64],
+                "public decrypt/verify enters the exponent-width ladder"
             );
-            assert_eq!(ladder_probe::vartime_bits(), vec![17]);
+            assert_eq!(
+                ladder_probe::vartime_bits(),
+                Vec::<usize>::new(),
+                "no variable-time core is entered"
+            );
 
+            RSA_free(rsa);
+        }
+    }
+
+    /// Known answer: a fixed RSA-2048 public key (`n`, `e = 65537`) and a
+    /// PKCS#1 v1.5 type-1 signature over `MSG`. The verify path must recover the
+    /// message, enter exactly one exponent-width Montgomery ladder (64 bits for
+    /// the one-limb public exponent), and enter no variable-time division core.
+    #[test]
+    fn rsa2048_known_answer_verify_uses_the_exponent_width_ladder() {
+        use crate::bn::arith::ladder_probe;
+        use crate::bn::bignum::{BN_bn2binpad, BN_free};
+        use crate::rsa::object::{RSA_free, RSA_new, RSA_public_decrypt, RSA_set0_key, RSA_size};
+
+        const N: &str = "92D2B66D7557CE43BEFD2FF8433251B3730BE8762862E66424A6C60B05EEF84723220F99A42D4A7AA2C66AF2947ABC69C8106D969D4ECF3BA4701415241089340FE99966FFE22D89D8B4ACC2503D17C05DF845A1184B941D48C14EC2BA4ECCBFD530455470EBC36BF7A90F90D35BA0BEF7271065515F599AD26CD887C6CEABB74235658548CCAE50A66C221AEB3CEB74F769F5677C98BB3E0E7A82C68815A76EFF0F07CE8B47C55E2154E7AFBDEA626005BA34AC04087C6042D309C52E164179DE218A0A815E277B9C4AD4783BAD19BE8DEB70EE3300F0A8793CA3C95FAA76945742C3F9E0A4F868DCB500FD9D027D49FCA753D16D61668E3DC0FB570121F5D9";
+        const SIG: &str = "1bcbb9e81c5e2fe2d3c39c83102e434311ff92624301a22f013df6ca8a80962ca1414f41bc00175d8ffe9d73cf28b598c62f09fdd4acd681b3fd3d85ac42002d1cd0943963f9d24fd4b7b7c16511e1693a9d08194b2109bccecaa9d3712600165ba17d5ae17b7bf20f344f6fe9abcaabafa8b58a70149aca0660e69710938f7899cb2092b621a853121b6d9620f88935139f40c859f3fe8c51ff3aec84c08e5e8144bd4de9b4f551b25503a2e6be87d25e822d94aa34c642e5e4f8e30e3db664dd8418dfffb2350b2db6bcbd6a6a5ca148f53320d4d1c330f24a1cea35b6c887e81b12cfaca6d3cd8227b2e71d9acd3f33e7be876c0e22726b4d15f482acacfa";
+        const MSG: &[u8] = b"openssl-rs KAT";
+
+        // SAFETY: every object and buffer below is this test's own and live.
+        unsafe {
+            let rsa = RSA_new();
+            assert!(!rsa.is_null());
+            assert_eq!(
+                RSA_set0_key(rsa, bn_from_hex(N), bn_from_hex("010001"), ptr::null_mut()),
+                1
+            );
+            let num = RSA_size(rsa) as usize;
+            assert_eq!(num, 256, "a 2048-bit modulus");
+
+            let sig_n = bn_from_hex(SIG);
+            let mut sig = vec![0u8; num];
+            assert_eq!(
+                BN_bn2binpad(sig_n, sig.as_mut_ptr(), num as c_int),
+                num as c_int
+            );
+
+            let mut out = vec![0u8; num];
+            ladder_probe::reset();
+            assert_eq!(
+                RSA_public_decrypt(
+                    num as c_int,
+                    sig.as_ptr(),
+                    out.as_mut_ptr(),
+                    rsa,
+                    RSA_PKCS1_PADDING
+                ),
+                MSG.len() as c_int
+            );
+            assert_eq!(&out[..MSG.len()], MSG);
+            assert_eq!(
+                ladder_probe::ladder_bits(),
+                vec![64],
+                "one limb of public exponent, not the 32-limb modulus"
+            );
+            assert_eq!(
+                ladder_probe::vartime_bits(),
+                Vec::<usize>::new(),
+                "the verify path is division-free Montgomery"
+            );
+
+            BN_free(sig_n);
             RSA_free(rsa);
         }
     }
