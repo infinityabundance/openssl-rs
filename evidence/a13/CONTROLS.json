@@ -153,7 +153,7 @@
   "schema": "openssl-rs/a13/controls/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "585e2e4b79b81e856b025cba53d0a3ebd13b0e23",
+    "baseCommit": "c4a99153b121fcffbe60eebe8f60c8639419b336",
     "inputs": [
       {
         "bytes": 40087,
