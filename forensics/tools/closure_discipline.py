@@ -151,6 +151,7 @@ SLOT_CONTRACTS = {
         "id": "abi-contract:slot:OBJ_NID2SN",
         "slot": 0x90DA88,
         "symbol": "runtime::dso_shared::OBJ_NID2SN",
+        "slot_symbol_re": r"runtime10dso_shared10OBJ_NID2SN",
         "writer": "shared_obj_nid2sn",
         "writer_source": "src/runtime/dso_shared.rs:1367",
         "resolve_helper": "resolve_shared_symbol",
@@ -1440,6 +1441,7 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
         return None
     dso_rel = _dso_rel(dso_path)
     load_site = int(str(load["load_site"]), 0)
+    slot = load["slot"]
     return {
         "procedure": (
             "slot-contract %s: disassemble the recorded candidate DSO with "
@@ -1449,7 +1451,7 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
             "interface %s in the DSO's dynamic export table and confirm the "
             "target set is exactly %s" % (
                 contract["id"], hex(load_site), hex(load_site),
-                contract["slot"], contract["writer"],
+                slot, contract["writer"],
                 contract["writer_source"], contract["interface"],
                 sorted(contract["targets"]))
         ),
@@ -1460,8 +1462,8 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
         "result": {
             "decision": "bounded",
             "contract": contract["id"],
-            "slot": hex(contract["slot"]),
-            "slot_symbol": contract["symbol"],
+            "slot": hex(slot),
+            "slot_symbol": load.get("slot_symbol") or contract["symbol"],
             "load_site": hex(load_site),
             "call_register": load["register"],
             "writer": contract["writer"],

@@ -292,6 +292,7 @@ class SlotContractControls(unittest.TestCase):
     }
     SLOT = cd.SLOT_CONTRACTS[0x90DA88]["slot"]
     TARGET = "OBJ_nid2sn@@OPENSSL_3.0.0"
+    MANGLED_SYMBOL = "runtime10dso_shared10OBJ_NID2SN"
 
     class _FakeGraph:
         def __init__(self, functions, funcs, digest):
@@ -301,10 +302,11 @@ class SlotContractControls(unittest.TestCase):
             self.funcs = funcs
 
     @classmethod
-    def _functions(cls, slot, writers=((0x400100, "shared_obj_nid2sn", True),)):
+    def _functions(cls, slot, writers=((0x400100, "shared_obj_nid2sn", True),),
+                   slot_symbol="slot"):
         reader = [
-            (0x400000, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
-             % slot),
+            (0x400000, "mov    0x50d000(%%rip),%%rax        # %x <%s>"
+             % (slot, slot_symbol)),
             (0x400007, "test   %rax,%rax"),
             (0x40000a, "call   *%rax"),
         ]
@@ -335,9 +337,9 @@ class SlotContractControls(unittest.TestCase):
     @classmethod
     def _observe(cls, *, slot=None,
                  writers=((0x400100, "shared_obj_nid2sn", True),),
-                 exports=None):
+                 exports=None, slot_symbol="slot"):
         functions, funcs = cls._functions(
-            cls.SLOT if slot is None else slot, writers)
+            cls.SLOT if slot is None else slot, writers, slot_symbol)
         graph = cls._FakeGraph(functions, funcs, cls.DIGEST)
         return mock.patch.multiple(
             cd,
@@ -406,6 +408,78 @@ class SlotContractControls(unittest.TestCase):
         self.assertEqual(result["slot"], hex(0x90DA88))
         self.assertTrue(result["null_means_local_body"])
         self.assertIn("slot-contract", row["check"]["procedure"])
+
+    def test_a_relocated_slot_is_matched_by_symbol_and_records_the_observed_slot(
+            self) -> None:
+        # The candidate places the slot at 0x916528, not the registry's
+        # 0x90DA88; the mangled symbol is the stable identity, and the result
+        # must name the address actually loaded from the binary.
+        with self._observe(slot=0x916528,
+                           slot_symbol=self.MANGLED_SYMBOL):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertIsNotNone(record)
+        self.assertEqual(row["reason"], "abi-contract:slot:OBJ_NID2SN")
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(0x916528))
+        self.assertEqual(result["slot_symbol"], self.MANGLED_SYMBOL)
+        self.assertIn(hex(0x916528), row["check"]["procedure"])
+
+    def test_a_load_whose_symbol_does_not_match_fails(self) -> None:
+        # A relocated address with an unrelated symbol has no contract, so the
+        # row keeps failing rather than being matched by address.
+        with self._observe(slot=0x916528, slot_symbol="unrelated_slot_symbol"):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_matched_symbol_with_the_wrong_target_set_fails(self) -> None:
+        with self._observe(slot=0x916528,
+                           slot_symbol=self.MANGLED_SYMBOL,
+                           exports={"OBJ_nid2sn@@OPENSSL_9.9.9"}):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_legacy_closefn_field_refusal_still_fails_its_row(self) -> None:
+        self.assertNotIn(0x50, cd.FIELD_CONTRACTS)
+        insns = [
+            (0x600000, "mov    0x50(%r14),%rax"),
+            (0x600005, "test   %rax,%rax"),
+            (0x600008, "call   *%rax"),
+        ]
+        graph = self._FakeGraph([(0x600000, insns)],
+                                {0x600000: "OSSL_STORE_open_ex"}, self.DIGEST)
+        site = {
+            "dso": "libcrypto.so.3",
+            "function": "0x600000",
+            "call_site": "0x600008",
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+        with mock.patch.multiple(
+                cd,
+                _slot_dso_path=mock.Mock(
+                    return_value=Path("/fake/libcrypto.so.3")),
+                _slot_dso_digest=mock.Mock(return_value=self.DIGEST),
+                _slot_graph=mock.Mock(return_value=graph)):
+            record = cd._slot_contract_check(site, self.IDENTITY, cd.REPO_ROOT)
+            receipt = {"precision": {"residual_sites": [site]}}
+            row = cd._residual_rows(
+                receipt, "synthetic", self.IDENTITY, {"available": True})[0]
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
 
 
 class AllocatorHookSlotContractControls(unittest.TestCase):
