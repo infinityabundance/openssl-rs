@@ -1,22 +1,22 @@
 # Session TODO — 2026-12-11
 
-Branch `staging`, HEAD `982af8bb6`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
+Branch `staging`, HEAD `280ab8581`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
 One line per item. Evidence is a commit or a run where landed.
 
 ## PERFORMANCE MEASUREMENT
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 1 | Record CPU model and `vaes`, `vpclmulqdq`, `avx512f` flags on every perf run (current `cpu_features` cannot separate AVX-512 from AVX2 host) | TODO | `ad53c88d9` records generic CPU features; the three flags are absent from `evidence/` |
-| 2 | Report AES-256-GCM ratios by CPU class (AVX-512 vs AVX2 vs BoringSSL 382k) | TODO | — |
-| 3 | Add same-run candidate-vs-release A/B so speedup attribution no longer spans runs | TODO | `497cad836` only fixes which candidate is benchmarked |
+| 1 | Record CPU model and `vaes`, `vpclmulqdq`, `avx512f` flags on every perf run (current `cpu_features` cannot separate AVX-512 from AVX2 host) | DONE | `cca756bad` adds CPU model/vendor/logical count and explicit `vaes`, `vpclmulqdq`, `avx512f`, `avx512vl`, `avx2`, `aes`, `pclmulqdq`, `sha_ni`, `bmi2` flags, a derived `cpu_class`, and `cpu-identity.json`; exercised by runs `48723341829` (INTEL XEON PLATINUM 8573C, `avx512_vaes`) and `48727242261` (AMD EPYC 9V45, `avx512_vaes`) |
+| 2 | Report AES-256-GCM ratios by CPU class (AVX-512 vs AVX2 vs BoringSSL 382k) | DONE | Runs `48723341829` / `48727242261`; per-class AES-256-GCM candidate/system = 0.346 (Intel 8573C), 0.232 (EPYC 9V45), against 0.755 on the earlier `497cad836` host; candidate/release stayed 1.18–1.43. See `docs/PERFORMANCE-FRONTIER-AB-2026-12-11.md` |
+| 3 | Add same-run candidate-vs-release A/B so speedup attribution no longer spans runs | DONE | `cca756bad`: ABBA across 3 rounds × 6 samples per subject, per-subject loaded-DSO digest verification, medians; runs `48723341829` (Intel 8573C) and `48727242261` (EPYC 9V45) |
 
 ## RSA
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 4 | Diagnose why `rsa2048_verify` is 0.25 of OpenSSL while sign is 0.48; identify kernel and exponent width, report code path | TODO | Diagnosis produced this session (see Part C), not yet landed |
-| 5 | Fix verify path to a small-exponent fast path if diagnosis supports it, with tests | TODO | — |
+| 4 | Diagnose why `rsa2048_verify` is 0.25 of OpenSSL while sign is 0.48; identify kernel and exponent width, report code path | DONE | `802c7f395` records the diagnosis: unflagged dispatch took variable-time `mod_exp_core` (per-bit 64-limb multiply + full 2048-bit division + allocation); sign uses CRT. See `docs/PERFORMANCE-FRONTIER-AB-2026-12-11.md` |
+| 5 | Fix verify path to a small-exponent fast path if diagnosis supports it, with tests | DONE | `802c7f395` (attempt 1, limb-granular, 64 squarings) regressed verify to 0.375× and was reverted at `958e0d8f0`; `cc603bf31` (attempt 2, bit-granular Montgomery, 19 Montgomery multiplies for e=65537; 1.92× locally, CI 30,361 vs 21,433 = 1.417× release) lands with differential + KAT tests |
 
 ## P-256 / ECDSA
 
@@ -30,21 +30,21 @@ One line per item. Evidence is a commit or a run where landed.
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 9 | Evaluate 256-bit VAES+VPCLMULQDQ AES-GCM kernel (~1.8x on non-AVX-512 hosts) | TODO | — |
+| 9 | Evaluate 256-bit VAES+VPCLMULQDQ AES-GCM kernel (~1.8x on non-AVX-512 hosts) | TODO | Per-CPU-class evidence now recorded (`docs/PERFORMANCE-FRONTIER-AB-2026-12-11.md`): AES-256-GCM candidate/system 0.346 (Intel 8573C), 0.232 (EPYC 9V45), 0.755 (earlier host); AVX-512 gap is the next AES target, and BoringSSL's 256-bit kernel ≈1.02M vs OpenSSL ≈1.02M on the AVX-512 host means a 256-bit path is not the whole story |
 
 ## CONSTANT TIME
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 10 | Re-execute constant-time gate against optimised candidate binary, not old release asset | TODO | — |
-| 11 | Fresh CT evidence bound to new libcrypto digest | TODO | — |
+| 10 | Re-execute constant-time gate against optimised candidate binary, not old release asset | TODO | Gate currently fails closed `UNCLASSIFIED` on the new digest `963e7fda…` — correct behaviour; needs recorded witnesses before it can certify |
+| 11 | Fresh CT evidence bound to new libcrypto digest | TODO | Blocked on the same `963e7fda…` witness requirement; no certification until witnesses are recorded |
 
 ## CLOSURE
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | IN PROGRESS | `48720837625` pending, no jobs yet |
-| 13 | Resolve indirect-call residuals: 2 struct-field sites in `OSSL_STORE_open_ex`, 3 analysis-limit rows, 1 coverage-truncation row (2391/2591 unrecorded) | IN PROGRESS | `d74cd537d` allocator-hook slot contract (up to 114 rows); `e13ee6ecd`; `0047b30e8` |
+| 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | IN PROGRESS | `48720837625` still in its analysis step; no adjudication recorded yet |
+| 13 | Resolve indirect-call residuals: 2 struct-field sites in `OSSL_STORE_open_ex`, 3 analysis-limit rows, 1 coverage-truncation row (2391/2591 unrecorded) | IN PROGRESS | Slot contracts `d74cd537d` (allocator hook, up to 114 rows), `e13ee6ecd` (sibling-export dispatch, 18 rows), `0047b30e8`; store `p_close` dispatch contract and one recorded refusal (`closefn`) at `280ab8581`; roughly 10 rows remain |
 | 14 | curl closure execution against the split pair | TODO | — |
 
 ## CENSUS / CONTRACTS
@@ -58,5 +58,5 @@ One line per item. Evidence is a commit or a run where landed.
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 17 | Bring task ledger up to date with this session's work | IN PROGRESS | `0cf096a32` recorded state; later commits (`d74cd537d`) not yet in ledger |
+| 17 | Bring task ledger up to date with this session's work | IN PROGRESS | `0cf096a32` recorded state; later commits (`d74cd537d`, `280ab8581`) not yet in ledger |
 | 18 | Promote staging to main (currently ahead) through a PR | TODO | staging is 20 commits ahead of `origin/main` |
