@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T06:49:38-05:00",
+  "generated_utc": "2026-12-11T17:37:03-05:00",
   "candidate": {
-    "commit": "3d2412d97d025516ef552d3de28655d564b8732e",
+    "commit": "32253560e1f7c92aacc3eb23c667c1741e62f93d",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "664068cfe7383efacdbe4a45915bf2980a414e1c",
+    "tree": "c0247f9846eda3e76d91c7b95571dadf7a58d5d2",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29214,
+    "tracked_file_count_at_commit": 29215,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 3d2412d97d025516ef552d3de28655d564b8732e -- <paths> (never a copy of the working tree)",
+    "method": "git archive 32253560e1f7c92aacc3eb23c667c1741e62f93d -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2177,
+  "input_count": 2178,
   "inputs": [
     {
       "path": ".git",
@@ -2593,6 +2593,12 @@
       "sha256": "4e75aae656898ef979f30ad4c053ee6b8b6029e57cf1b3fefe376df31aff5a9d"
     },
     {
+      "path": "docs/INCIDENT-CLOSURE-MEMORY-2026-12-11.md",
+      "role": "doc",
+      "bytes": 3853,
+      "sha256": "8f2bc60acb7bf4868e50da9f54e8c6446c0a46e41f1a2186bb79acb79ea1b358"
+    },
+    {
       "path": "docs/INDEPENDENCE.md",
       "role": "doc",
       "bytes": 13565,
@@ -3291,8 +3297,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-11.md",
       "role": "doc",
-      "bytes": 7523,
-      "sha256": "62db7d2a0e10cb18746a7bc6087d7b1803a8f2d519e150a42a4eb034d7c87546"
+      "bytes": 10468,
+      "sha256": "5099058a81b03256cac9162c7d701d81ba57c8b2e043d9ab2fed77a18b6068ee"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -4233,8 +4239,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2343606,
-      "sha256": "fc72d8aae82ddf5331d12be9bfa161c31d4981c8553ac0c52238a223a8f940d9"
+      "bytes": 2344838,
+      "sha256": "a5e7c7991ec18940d7cd78e02908d3ce9287584207186bb40b1f6cc104af7386"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
