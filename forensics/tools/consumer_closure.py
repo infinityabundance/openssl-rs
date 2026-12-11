@@ -71,6 +71,7 @@ import argparse
 import ast
 import collections
 import datetime as _dt
+import functools
 import hashlib
 import json
 import os
@@ -386,6 +387,13 @@ class DsoGraph:
         self.slot_data = {}
         self.slot_syms = {}
         self._build_slots()
+        # ``static_slot`` is a pure function of the immutable DSO bytes for a
+        # given address.  The resolver asks it the same question many times
+        # (once per table entry per pass), so the file-read fallthrough is
+        # memoised: at a 1500-function slice this removed ~1.3M re-opens of the
+        # 17 MB DSO.  The three relocation caches above are consulted first and
+        # win, so a slot already fixed by relocation is never cached here.
+        self._static_slot_cache = {}
         self.runs = self._reloc_runs()
         self.static_offset_class = {}
         for run in self.runs:
@@ -841,20 +849,27 @@ class DsoGraph:
             return frozenset(self.slot_data[addr])
         if addr in self.slot_syms:
             return frozenset(("sym", s) for s in self.slot_syms[addr])
+        cached = self._static_slot_cache.get(addr)
+        if cached is not None or addr in self._static_slot_cache:
+            return cached
         sec = self.section_of(addr)
         if sec == ".bss":
-            return frozenset({0})
+            self._static_slot_cache[addr] = frozenset({0})
+            return self._static_slot_cache[addr]
         if sec in (".data", ".data.rel.ro", ".rodata", ".got", ".got.plt"):
             a, off, size = self.sections[sec]
+            result = frozenset({0})
             if 0 <= addr - a <= size - 8:
                 with open(self.path, "rb") as fh:
                     fh.seek(off + (addr - a))
                     v = struct.unpack("<Q", fh.read(8))[0]
                 if v in self.start_set:
-                    return frozenset({v})
-                if self.section_of(v):
-                    return frozenset({v})
-            return frozenset({0})
+                    result = frozenset({v})
+                elif self.section_of(v):
+                    result = frozenset({v})
+            self._static_slot_cache[addr] = result
+            return result
+        self._static_slot_cache[addr] = None
         return None
 
     def _disassemble(self) -> None:
@@ -994,6 +1009,16 @@ def _is_compare(mn: str) -> bool:
 
 
 def _split_ops(text):
+    # Pure in ``text``; the returned list is only ever indexed/iterated by the
+    # callers below, never mutated.  The resolver evaluates each instruction on
+    # every pass, so memoising the split avoids re-tokenising the same operand
+    # string up to three times (the second-largest cost in a 1500-function
+    # slice).  Bounded so a large image cannot grow the cache without limit.
+    return list(_split_ops_cached(text))
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def _split_ops_cached(text):
     ops, depth, cur = [], 0, []
     for ch in text:
         if ch == "(":
@@ -1007,7 +1032,7 @@ def _split_ops(text):
             cur.append(ch)
     if cur:
         ops.append("".join(cur).strip())
-    return ops
+    return tuple(ops)
 
 
 class PValue:
