@@ -91,7 +91,27 @@ Use **platform-scoped seals**; Linux x86_64 is sealed first because it provides
 the strongest ELF archaeology tooling. Never write "drop-in OpenSSL replacement"
 without the supported platform/version/build-profile scope immediately available.
 
-## 7. Deprecated surface counts
+## 8. Recorded ABI divergences
+
+A divergence from the authority's dynamic section is acceptable only when it is
+scoped, justified and recorded. One is currently known:
+
+- **`libssl.so.3` carries `DT_RUNPATH=$ORIGIN`; the authority's does not.** The
+  split pair needs it so an installed `libssl` resolves its sibling
+  `libcrypto.so.3` rather than the system library. For a genuine drop-in install
+  it is inert, because when both libraries replace the system ones in the same
+  directory `$ORIGIN` and the default search path coincide. Under setuid and
+  other secure-execution processes glibc restricts `$ORIGIN` expansion, so the
+  loader can fall back to the system `libcrypto.so.3`; the
+  `OPENSSL_RS_INTERNAL_1.0` version node then makes that load fail cleanly
+  instead of silently pairing mismatched libraries. The version-node check is
+  therefore what guarantees the safe outcome.
+
+See `docs/RELEASE-0.0.66.md` §"Known, scoped ABI divergence:
+`DT_RUNPATH=$ORIGIN`" for the release-bound statement. Recording a divergence is
+not a compatibility, safety or cryptographic result.
+
+## 9. Deprecated surface counts
 
 OpenSSL 3 retains substantial legacy API surface. Deprecated interfaces are
 inventoried mechanically and belong to the ABI contract. Where a legacy API is

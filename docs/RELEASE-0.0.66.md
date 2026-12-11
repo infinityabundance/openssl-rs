@@ -63,8 +63,9 @@ courts against those exact digests.
 
 `libssl.so.3` carries `DT_RUNPATH=$ORIGIN`, which the OpenSSL authority's
 `libssl` does not. It is there so an installed pair resolves its sibling
-`libcrypto.so.3` rather than the system library. Two consequences are recorded
-so they cannot surprise a dynamic-section comparison:
+`libcrypto.so.3` rather than the system library; without it, a pair installed
+side by side resolved the system `libcrypto` and failed to load. Two
+consequences are recorded so they cannot surprise a dynamic-section comparison:
 
 - **Drop-in install is unaffected.** When both libraries replace the system ones
   in the same directory, `$ORIGIN` and the default search path point to the same
