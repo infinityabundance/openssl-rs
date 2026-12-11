@@ -142,7 +142,7 @@
     "forensics/tools/frc_canonical_build.sh:327",
     "forensics/tools/split_build.sh:156"
   ],
-  "note": "Record of known instrument-control findings, not a certificate. A finding listed here is accepted-known, never a pass; one that no longer occurs is reported as stale-baseline. ``receipt_overshoot`` is the cheap default scope (record/text inputs); ``receipt_overshoot_deep`` additionally records binary-artefact digests, which only --deep verifies. Justification for the 2026-12-10 and 2026-12-11 additions: documentation-only change after the recorded build; the records remain bound to their own identities.",
+  "note": "Record of known instrument-control findings, not a certificate. A finding listed here is accepted-known, never a pass; one that no longer occurs is reported as stale-baseline. ``receipt_overshoot`` is the cheap default scope (record/text inputs); ``receipt_overshoot_deep`` additionally records binary-artefact digests, which only --deep verifies. Justification for the 2026-12-10 and 2026-12-11 additions: post-build changes to a documentation file, a tool and a test; the records remain bound to their own identities.",
   "receipt_overshoot": [
     "evidence/FREEZE-b85c.json :: forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
     "evidence/FREEZE-b85c.json :: forensics/tools/consumer_closure.py",
@@ -720,6 +720,7 @@
     "evidence/etp6/MANIFEST.json :: forensics/tools/build_phase2.sh",
     "evidence/etp6/MANIFEST.json :: forensics/tools/build_phase2_asan.sh",
     "evidence/etp6/MANIFEST.json :: forensics/tools/callback_enumeration_gate.py",
+    "evidence/etp6/MANIFEST.json :: forensics/tools/closure_discipline.py",
     "evidence/etp6/MANIFEST.json :: forensics/tools/consumer_closure.py",
     "evidence/etp6/MANIFEST.json :: forensics/tools/ct_release_gate.py",
     "evidence/etp6/MANIFEST.json :: forensics/tools/dispatch_court.py",
@@ -3348,6 +3349,7 @@
     "evidence/etp6/MANIFEST.json :: forensics/tools/build_phase2.sh",
     "evidence/etp6/MANIFEST.json :: forensics/tools/build_phase2_asan.sh",
     "evidence/etp6/MANIFEST.json :: forensics/tools/callback_enumeration_gate.py",
+    "evidence/etp6/MANIFEST.json :: forensics/tools/closure_discipline.py",
     "evidence/etp6/MANIFEST.json :: forensics/tools/consumer_closure.py",
     "evidence/etp6/MANIFEST.json :: forensics/tools/ct_release_gate.py",
     "evidence/etp6/MANIFEST.json :: forensics/tools/dispatch_court.py",

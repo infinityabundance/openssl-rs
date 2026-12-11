@@ -437,15 +437,96 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
     def _graph(cls, *, slot=None, fallback_symbol="default_free",
                reader="fallback", writers=None):
         slot = cls.SLOT if slot is None else slot
+        fb = cls.FALLBACK_ADDR
         if reader == "fallback":
             reader_insns = [
                 (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
                  % slot),
                 (0x500007, "test   %rcx,%rcx"),
                 (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
-                 % (cls.FALLBACK_ADDR, fallback_symbol)),
+                 % (fb, fallback_symbol)),
                 (0x500011, "cmovne %rcx,%rax"),
                 (0x500014, "call   *%rax"),
+            ]
+        elif reader == "copy":  # the cmov result is copied into the call register
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "test   %rcx,%rcx"),
+                (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500011, "cmovne %rcx,%rax"),
+                (0x500018, "mov    %rax,%rdx"),
+                (0x50001F, "call   *%rdx"),
+            ]
+        elif reader == "copy_load":  # a plain slot load copied into the call reg
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "mov    %rcx,%rax"),
+                (0x50000E, "call   *%rax"),
+            ]
+        elif reader == "hoisted":  # lea hoisted across one unconditional jmp
+            reader_insns = [
+                (0x500000, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x50000A, "jmp    0x500011"),
+                (0x500011, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500018, "test   %rcx,%rcx"),
+                (0x50001B, "cmovne %rcx,%rax"),
+                (0x500022, "call   *%rax"),
+            ]
+        elif reader == "prologue":  # lea hoisted into the prologue over a branch
+            reader_insns = [
+                (0x500000, "lea    0x2a000(%%rip),%%r15        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500007, "je     0x50000e"),
+                (0x50000A, "nop"),
+                (0x50000E, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
+                 % slot),
+                (0x500015, "test   %rax,%rax"),
+                (0x500018, "cmove  %r15,%rax"),
+                (0x50001F, "call   *%rax"),
+            ]
+        elif reader == "hoisted_ambiguous":  # two leas of the fallback register
+            reader_insns = [
+                (0x500000, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500014, "jmp    0x50001B"),
+                (0x50001B, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500022, "test   %rcx,%rcx"),
+                (0x500025, "cmovne %rcx,%rax"),
+                (0x50002C, "call   *%rax"),
+            ]
+        elif reader == "not_slot":  # a copy whose source is not the slot load
+            reader_insns = [
+                (0x500000, "mov    $0xdeadbeef,%rcx"),
+                (0x500005, "mov    %rcx,%rax"),
+                (0x50000C, "call   *%rax"),
+            ]
+        elif reader == "overlong":  # a five-copy chain, past the bound
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%r8         # %x <slot>"
+                 % slot),
+                (0x500007, "mov    %r8,%r9"),
+                (0x50000D, "mov    %r9,%r10"),
+                (0x500013, "mov    %r10,%r11"),
+                (0x500019, "mov    %r11,%rsi"),
+                (0x50001F, "mov    %rsi,%rdi"),
+                (0x500025, "call   *%rdi"),
+            ]
+        elif reader == "ambiguous":  # two defs of the followed register
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x50000E, "mov    %rcx,%rax"),
+                (0x500015, "call   *%rax"),
             ]
         else:  # a call whose reaching definition is not a slot load
             reader_insns = [
@@ -464,6 +545,21 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
             functions.append((start, body))
             funcs[start] = name
         return cls._FakeGraph(functions, funcs, cls.DIGEST)
+
+    @staticmethod
+    def _call_for(reader):
+        return {
+            "fallback": 0x500014,
+            "copy": 0x50001F,
+            "copy_load": 0x50000E,
+            "hoisted": 0x500022,
+            "prologue": 0x50001F,
+            "hoisted_ambiguous": 0x50002C,
+            "not_slot": 0x50000C,
+            "overlong": 0x500025,
+            "ambiguous": 0x500015,
+            "immediate": 0x500005,
+        }.get(reader, 0x500005)
 
     @classmethod
     def _observe(cls, *, site=None, **kwargs):
@@ -488,6 +584,9 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
 
     @classmethod
     def _row(cls, *, site=None, **kwargs):
+        if site is None:
+            reader = kwargs.get("reader", "fallback")
+            site = cls._site(call_site=hex(cls._call_for(reader)))
         ctx, real_site = cls._observe(site=site, **kwargs)
         with ctx:
             receipt = {"precision": {"residual_sites": [real_site]}}
@@ -555,6 +654,74 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
         self.assertIn("CRYPTO_set_mem_functions", result["interface"])
         self.assertIn("open", result["target_set"].lower())
         self.assertIn("slot-contract", row["check"]["procedure"])
+
+    # -- a call register reached through a bounded chain of register copies --
+
+    def test_a_copy_chain_to_the_cmov_records_the_observation(self) -> None:
+        row = self._row(reader="copy")
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["call_register"], "%rdx")
+        self.assertEqual(result["load_site"], "0x500000")
+        self.assertIn("default_free", result["fallback_symbol"])
+        self.assertEqual(result["store_count"], 1)
+
+    def test_a_copy_chain_to_a_plain_slot_load_resolves(self) -> None:
+        graph = self._graph(reader="copy_load")
+        site = self._site(call_site=hex(self._call_for("copy_load")))
+        load = cd._slot_load(site, graph)
+        self.assertIsNotNone(load)
+        self.assertEqual(load["slot"], self.SLOT)
+        self.assertEqual(load["register"], "%rax")
+        self.assertEqual(load["shape"], "load")
+
+    def test_a_copy_whose_source_is_not_the_slot_load_fails(self) -> None:
+        row = self._row(reader="not_slot")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_copy_chain_longer_than_the_bound_fails(self) -> None:
+        row = self._row(reader="overlong")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_two_reaching_definitions_of_a_followed_register_fail(self) -> None:
+        row = self._row(reader="ambiguous")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    # -- a fallback lea hoisted across a single unconditional jmp ----------
+
+    def test_a_fallback_lea_hoisted_across_a_jmp_passes(self) -> None:
+        row = self._row(reader="hoisted")
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["fallback_site"], "0x500000")
+        self.assertIn("default_free", result["fallback_symbol"])
+        self.assertEqual(result["call_register"], "%rax")
+
+    def test_a_hoisted_fallback_that_is_not_default_free_fails(self) -> None:
+        row = self._row(reader="hoisted", fallback_symbol="some_other_free")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_two_hoisted_fallback_definitions_fail(self) -> None:
+        row = self._row(reader="hoisted_ambiguous")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_prologue_hoisted_fallback_passes(self) -> None:
+        row = self._row(reader="prologue")
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["fallback_site"], "0x500000")
+        self.assertIn("default_free", result["fallback_symbol"])
 
 
 class StructFieldDispatchContractControls(unittest.TestCase):

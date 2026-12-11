@@ -861,6 +861,161 @@ def _def_before(before, index, reg):
     return None
 
 
+#: A call register may be copied before the call.  Follow a bounded chain of
+#: ``mov reg,reg`` copies to the slot load or cmov; a longer chain fails closed.
+_MAX_SLOT_COPY_CHAIN = 4
+
+
+def _register_copy_source(text: str, reg: str) -> str | None:
+    """The source register of a ``mov reg,reg`` copy into ``reg``, or ``None``.
+
+    Only a register-to-register ``mov`` whose destination is ``reg`` is a copy.
+    A memory load, an immediate and every other form return ``None`` so the
+    caller can classify the instruction by its own shape.
+    """
+    mn, ops = _instruction_parts(text)
+    if mn != "mov" or len(ops) < 2:
+        return None
+    src, dest = ops[0].strip(), ops[-1].strip()
+    if _reg_of(dest) not in _reg_family(reg):
+        return None
+    if not src.startswith("%") or _memory_operand(src):
+        return None
+    return _reg_of(src)
+
+
+def _ambiguous_same_block(before, pos: int, reg: str, nearest_text: str) -> bool:
+    """Whether ``reg`` has a second same-block definition besides ``nearest``.
+
+    ``_def_before`` returns the nearest writer, but a followed register copy
+    makes a second writer visible.  A ``cmov``'s own operand materialisation
+    (the slot load or the ``lea``) is the single earlier write permitted; any
+    other, or a second such write, is two candidate definitions and the scan
+    fails closed rather than picking one.  A control-flow boundary ends the
+    block, matching :func:`_def_before`.
+    """
+    mn, _ops = _instruction_parts(nearest_text)
+    allowed = 1 if mn.startswith("cmov") else 0
+    earlier = 0
+    for i in range(pos - 1, -1, -1):
+        _addr, text = before[i]
+        imn, _iops = _instruction_parts(text)
+        if imn.startswith(("call", "ret")) or imn.startswith("j"):
+            break
+        if _writes_register(text, reg):
+            earlier += 1
+            if earlier > allowed:
+                return True
+    return False
+
+
+#: Callee-saved registers survive a call, so a single prologue definition of
+#: one of them can be attributed across intervening calls (the fallback hoist).
+_CALLEE_SAVED = frozenset({"rbx", "rbp", "r12", "r13", "r14", "r15", "rsp"})
+
+
+def _callee_saved(reg: str) -> bool:
+    return bool(_reg_family(reg) & _CALLEE_SAVED)
+
+
+def _fallback_def_unique(before, index: int, reg: str):
+    """The nearest ``lea`` defining ``reg`` before ``index``, or ``None``.
+
+    Two compiled shapes put the ``default_free`` materialisation out of the
+    ``cmov``'s basic block.  Either it is hoisted across a single unconditional
+    jump (resolved by crossing that jump), or it is hoisted into the function
+    prologue and survives a loop that redefines nothing (resolved as the unique
+    prologue definition of a callee-saved register).  In both cases the scan is
+    bounded: it stops at a conditional branch, an indirect jump, a call or a
+    return, and it fails closed if the admissible window holds more than one
+    definition.  A fallback that is not a ``lea`` is not a fallback.
+    """
+    crossed = 0
+    window = []
+    boundary = None
+    for pos in range(index - 1, -1, -1):
+        addr, text = before[pos]
+        mn, ops = _instruction_parts(text)
+        is_uncond = (mn in ("jmp", "jmpq")
+                     and not (ops and ops[0].strip().startswith("*")))
+        if mn.startswith(("call", "ret")) or (mn.startswith("j") and not is_uncond):
+            boundary = pos
+            break
+        if is_uncond:
+            crossed += 1
+            if crossed > 1:
+                boundary = pos
+                break
+            continue
+        if _writes_register(text, reg):
+            window.append((pos, addr, text))
+    if len(window) > 1:
+        return None
+    if len(window) == 1:
+        pos, addr, text = window[0]
+        mn, _ops = _instruction_parts(text)
+        return (pos, addr, text) if mn == "lea" else None
+    # No definition in the window: accept a unique prologue definition of a
+    # callee-saved register, which dominates the use across the loop.
+    if boundary is None or not _callee_saved(reg):
+        return None
+    earlier = []
+    for pos in range(boundary - 1, -1, -1):
+        addr, text = before[pos]
+        if _writes_register(text, reg):
+            earlier.append((pos, addr, text))
+    if len(earlier) != 1:
+        return None
+    pos, addr, text = earlier[0]
+    mn, _ops = _instruction_parts(text)
+    return (pos, addr, text) if mn == "lea" else None
+
+
+def _slot_load_through_copies(before, index: int, src: str,
+                              call_reg: str) -> dict | None:
+    """Resolve ``call_reg`` through a bounded chain of ``mov reg,reg`` copies.
+
+    ``index`` is the copy that writes the call register and ``src`` the
+    register it copies from.  At most ``_MAX_SLOT_COPY_CHAIN`` copies
+    (including that one) are followed; the chain must terminate at the
+    registered-slot load or at the ``cmov`` of the slot load and the
+    materialised ``default_free``.  A second definition of a followed register
+    is ambiguous and fails closed.
+    """
+    copies = 1
+    current = src
+    pos = index
+    seen = {call_reg}
+    while copies <= _MAX_SLOT_COPY_CHAIN:
+        found = _def_before(before, pos, current)
+        if found is None:
+            return None
+        dpos, addr, text = found
+        if _ambiguous_same_block(before, dpos, current, text):
+            return None
+        next_src = _register_copy_source(text, current)
+        if next_src is not None:
+            copies += 1
+            if copies > _MAX_SLOT_COPY_CHAIN or next_src in seen:
+                return None
+            seen.add(current)
+            current = next_src
+            pos = dpos
+            continue
+        mn, ops = _instruction_parts(text)
+        if mn == "mov" and len(ops) >= 2:
+            info = _plain_slot_load(addr, text, current)
+        elif mn.startswith("cmov") and len(ops) >= 2:
+            info = _cmov_slot_load(before, dpos, ops, current)
+        else:
+            info = None
+        if info is None:
+            return None
+        info["register"] = "%" + call_reg
+        return info
+    return None
+
+
 def _plain_slot_load(addr: int, text: str, reg: str) -> dict | None:
     mn, ops = _instruction_parts(text)
     if mn != "mov" or len(ops) < 2:
@@ -905,6 +1060,17 @@ def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None
     for candidate in (src_reg, dest_reg):
         found = _def_before(before, index, candidate)
         if found is None:
+            # The ``default_free`` ``lea`` is hoisted into the prologue (or
+            # above an unconditional jump); resolve the register's unique
+            # definition instead of following the intervening control flow.
+            # The slot arm stays strict -- only the fallback is resolved this
+            # way.
+            found = _fallback_def_unique(before, index, candidate)
+            if found is None:
+                continue
+            if fallback_def is not None:
+                return None
+            fallback_def, fallback_reg = (found[1], found[2]), candidate
             continue
         _pos, addr, text = found
         mn, c_ops = _instruction_parts(text)
@@ -939,9 +1105,11 @@ def _slot_load(site: dict, graph) -> dict | None:
     The scan is deliberately conservative.  It accepts a ``mov`` from a
     RIP-relative (or absolute) slot into the call register, or the ``cmov``
     form in which one operand is that load and the other is a materialised
-    ``lea`` (Contract A's ``default_free`` fallback).  It refuses as soon as
-    any other instruction defines the call register, or a call precedes the
-    definition.  A refused scan leaves the residual row failing.
+    ``lea`` (Contract A's ``default_free`` fallback), or a bounded chain of
+    ``mov reg,reg`` copies that reaches either.  It refuses as soon as any
+    other instruction defines the call register, a call precedes the
+    definition, or a followed register has two candidate definitions.  A
+    refused scan leaves the residual row failing.
     """
     try:
         fstart = _as_address(site.get("function"))
@@ -967,6 +1135,9 @@ def _slot_load(site: dict, graph) -> dict | None:
         if not _writes_register(text, reg):
             continue
         if mn == "mov" and len(ops) >= 2:
+            copy_src = _register_copy_source(text, reg)
+            if copy_src is not None:
+                return _slot_load_through_copies(before, index, copy_src, reg)
             return _plain_slot_load(addr, text, reg)
         if mn.startswith("cmov") and len(ops) >= 2:
             return _cmov_slot_load(before, index, ops, reg)
