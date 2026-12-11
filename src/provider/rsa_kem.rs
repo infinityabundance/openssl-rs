@@ -105,6 +105,15 @@ unsafe impl CtxDestroy for ProvRsaCtx {
     const LINE_ALLOC: c_int = LINE_NEWCTX_ZALLOC;
     const LINE_FREE: c_int = LINE_FREECTX_FREE;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvRsaCtx` at `size_of::<ProvRsaCtx>()`, allocated by
+    /// `rsakem_newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at `FILE`/`LINE_NEWCTX_ZALLOC`)
+    /// and exclusively owned by the caller, which releases it exactly once. The body is
+    /// `rsakem_freectx`'s member release: `rsa` is NULL or this context's own reference, released
+    /// by `RSA_free` at `LINE_FREECTX_FREE`. It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state, where
+    /// the release is a no-op.
     unsafe fn destroy_body(ptr: *mut ProvRsaCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `rsa` is NULL or this context's
         // own reference.

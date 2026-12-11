@@ -87,6 +87,14 @@ unsafe impl CtxDestroy for Key2msCtx {
     const LINE_ALLOC: c_int = 0;
     const LINE_FREE: c_int = 0;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Key2msCtx` at `size_of::<Key2msCtx>()`, allocated by
+    /// `key2ms_newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. The body is the authority's member release: the
+    /// embedded `ossl_passphrase_data_st` is this context's own and its clear accepts the
+    /// never-initialised all-zero state. It never releases the enclosing block, which `OwnedCtx`'s
+    /// `Drop` releases. An all-zero context is the constructor's starting state.
     unsafe fn destroy_body(ptr: *mut Key2msCtx) {
         // SAFETY: `ptr` is a live object per the trait contract; the passphrase data is the
         // object's own member and the clear accepts its zero state.

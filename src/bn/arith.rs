@@ -1880,12 +1880,14 @@ pub(crate) mod ladder_probe {
     thread_local! {
         static LADDER_BITS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
         static VARTIME_BITS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+        static MONT_VARTIME_BITS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
     }
 
     /// Start a fresh observation on this thread.
     pub(crate) fn reset() {
         LADDER_BITS.with(|v| v.borrow_mut().clear());
         VARTIME_BITS.with(|v| v.borrow_mut().clear());
+        MONT_VARTIME_BITS.with(|v| v.borrow_mut().clear());
     }
 
     pub(crate) fn record_ladder(bits: usize) {
@@ -1896,6 +1898,13 @@ pub(crate) mod ladder_probe {
         VARTIME_BITS.with(|v| v.borrow_mut().push(bits));
     }
 
+    /// A `bit_len` observation from the bit-granular Montgomery variable-time
+    /// core. Recorded alongside [`record_vartime`] so a test can prove that the
+    /// public-exponent path runs that core and not the schoolbook division core.
+    pub(crate) fn record_mont_vartime(bits: usize) {
+        MONT_VARTIME_BITS.with(|v| v.borrow_mut().push(bits));
+    }
+
     /// Every fixed-pattern ladder executed on this thread since [`reset`].
     pub(crate) fn ladder_bits() -> Vec<usize> {
         LADDER_BITS.with(|v| v.borrow().clone())
@@ -1904,6 +1913,12 @@ pub(crate) mod ladder_probe {
     /// Every variable-time core execution on this thread since [`reset`].
     pub(crate) fn vartime_bits() -> Vec<usize> {
         VARTIME_BITS.with(|v| v.borrow().clone())
+    }
+
+    /// Every bit-granular Montgomery variable-time execution on this thread
+    /// since [`reset`].
+    pub(crate) fn mont_vartime_bits() -> Vec<usize> {
+        MONT_VARTIME_BITS.with(|v| v.borrow().clone())
     }
 }
 
@@ -1953,6 +1968,135 @@ pub(crate) fn mod_exp_core(ad: &[Limb], pd: &[Limb], md: &[Limb]) -> Option<Vec<
         }
     }
     Some(acc)
+}
+
+/// Variable-time Montgomery exponentiation `a^|p| mod m` for a **public**
+/// exponent.
+///
+/// ## Soundness: why this path is variable-time
+///
+/// This core reads the exponent's bits directly, skips leading zero bits and
+/// its loop count and multiplies follow the exponent's value. That is sound
+/// only for a public exponent. Its sole production caller is the unflagged arm
+/// of [`crate::bn::mont::bn_mod_exp_mont_impl`], which is reached only when the
+/// base, exponent and modulus carry no `BN_FLG_CONSTTIME`; every caller of that
+/// arm (RSA verify/encrypt, DSA verify, FFC validation, Miller-Rabin) uses a
+/// public exponent. Any `BN_FLG_CONSTTIME` operand is routed to the fixed-width
+/// constant-time ladder instead, so this core never sees a secret exponent. Do
+/// not call it with one.
+///
+/// ## Algorithm
+///
+/// Binary square-and-multiply over the exponent's **bits**, in the Montgomery
+/// domain: the base is folded in once (`base * R^2 * R^-1`), every squaring and
+/// multiply is the same [`mont_mul_ladder_into`] primitive the constant-time
+/// ladder uses, and the result is folded out once (`acc * 1 * R^-1`). No
+/// full-width division runs and no vector is allocated per iteration. Leading
+/// zeros are skipped by seeding the accumulator from the highest set bit, so an
+/// exponent of `bit_len(e)` bits costs `bit_len(e) - 1` squarings, one multiply
+/// per set bit below the top, and the two conversions. For `e = 65537` (17 bits,
+/// two set bits) that is 16 squarings and 3 Montgomery multiplies, not the
+/// `64 * width` squarings and multiplies of a limb-granular ladder.
+///
+/// `prepared` is reused when its buffers match the modulus' stored width; a
+/// missing or mismatched domain is rederived with the same fixed-pattern
+/// helpers as [`mod_exp_core_consttime_staged`]. An even modulus has no
+/// Montgomery form and is answered by the plain [`mod_exp_core`] instead (the C
+/// entry points refuse it before dispatch, so this is only an internal
+/// totality guard).
+pub(crate) fn mod_exp_core_mont_vartime(
+    ad: &[Limb],
+    pd: &[Limb],
+    md: &[Limb],
+    prepared: Option<&PreparedMontParams<'_>>,
+) -> Option<Vec<Limb>> {
+    let n = md.len();
+    if n == 0 || limbs::is_even(md) {
+        return mod_exp_core(ad, pd, md);
+    }
+    #[cfg(test)]
+    {
+        ladder_probe::record_vartime(limbs::bit_len(pd));
+        ladder_probe::record_mont_vartime(limbs::bit_len(pd));
+    }
+
+    let n0 = match prepared {
+        Some(p) => p.n0,
+        None => mont_n0(md[0]),
+    };
+    // `R^2` and `R mod m` (the Montgomery form of one). Borrowed from the
+    // prepared context when its width is exactly this modulus' stored width;
+    // otherwise computed here. A padded modulus stores leading zero limbs
+    // beyond its value width while `mont_set` prepares at the value width, so
+    // the width check keeps the kernels from receiving a short operand.
+    let rr_owned;
+    let one_mont_owned;
+    let (rr, one_mont): (&[Limb], &[Limb]) = match prepared {
+        Some(p) if p.rr.len() == n && p.one.len() == n => (p.rr, p.one),
+        _ => {
+            // `R^2 = 2^(128 n) mod m`: build that one-hot value and reduce once.
+            // This path is already variable-time in the exponent and in the
+            // modulus (the requested arm has no `BN_FLG_CONSTTIME` operand, so
+            // the existing `mod_exp_core` reduces the base by the modulus the
+            // same way), and one division is far cheaper than the
+            // `pow2_mod_consttime` doubling loop the constant-time arm needs.
+            let mut rr_num = try_zeroed_limbs(n.checked_mul(2)?.checked_add(1)?)?;
+            rr_num[n * 2] = 1;
+            // `rem_fallible` trims to the significant limb count; the Montgomery
+            // kernels require every operand at the modulus' stored width.
+            rr_owned = pad_to(&limbs::rem_fallible(&rr_num, md)?, n)?;
+            let mut one_word = try_zeroed_limbs(n)?;
+            one_word[0] = 1;
+            one_mont_owned = mont_mul_fallible(&rr_owned, &one_word, md, n0)?;
+            (&rr_owned[..], &one_mont_owned[..])
+        }
+    };
+
+    // Fold the base into Montgomery form. A base of at most `n` limbs is below
+    // `R`, so `base * rr < R * m` is REDC's precondition and the fixed-loop
+    // kernel performs the conversion without a division. A wider base is
+    // reduced first; that width is public geometry.
+    let base_plain = if ad.len() <= n {
+        pad_to(ad, n)?
+    } else {
+        pad_to(&limbs::rem_fallible(ad, md)?, n)?
+    };
+    let base = mont_mul_fallible(&base_plain, rr, md, n0)?;
+
+    let t_len = n.checked_mul(2)?.checked_add(1)?;
+    let mut acc = try_zeroed_limbs(n)?;
+    let mut scratch = try_zeroed_limbs(n)?;
+    let mut product = try_zeroed_limbs(n)?;
+    let mut t = try_zeroed_limbs(t_len)?;
+    let mut diff = try_zeroed_limbs(n)?;
+    let mut one_plain = try_zeroed_limbs(n)?;
+    one_plain[0] = 1;
+
+    let bits = limbs::bit_len(pd);
+    // `x**0 mod m == 1 mod m` straight from the Montgomery form of one; every
+    // other exponent starts at its highest set bit, so no leading-zero square
+    // runs.
+    acc.copy_from_slice(if bits == 0 { one_mont } else { &base });
+    if bits != 0 {
+        for i in (0..bits - 1).rev() {
+            // `acc = acc^2 * R^-1`, still in Montgomery form.
+            if !mont_mul_ladder_into(&acc, &acc, &mut scratch, md, n0, &mut t, &mut diff) {
+                return None;
+            }
+            core::mem::swap(&mut acc, &mut scratch);
+            if limbs::bit(pd, i) {
+                if !mont_mul_ladder_into(&acc, &base, &mut scratch, md, n0, &mut t, &mut diff) {
+                    return None;
+                }
+                core::mem::swap(&mut acc, &mut scratch);
+            }
+        }
+    }
+    // Fold out of the Montgomery domain: `acc * 1 * R^-1`.
+    if !mont_mul_ladder_into(&acc, &one_plain, &mut product, md, n0, &mut t, &mut diff) {
+        return None;
+    }
+    Some(product)
 }
 
 /// `-m^-1 mod 2^64` for an odd `m`, by Newton's iteration.

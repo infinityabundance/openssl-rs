@@ -231,6 +231,15 @@ const FILE: &CStr = c"crypto/x509/x509_vfy.c";
 // (b) holds: a zeroed context is valid and both `cleanup` and the `propq` clear are sound for it --
 // the obligation the safe `OwnedCtx::<X509StoreCtx>::zalloc_at` in `X509_STORE_CTX_new_ex` leans on.
 unsafe impl CtxDestroy for X509StoreCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509StoreCtx` at `size_of::<X509StoreCtx>()`, allocated
+    /// by `X509_STORE_CTX_new_ex` through `OwnedCtx::zalloc_at` (`CRYPTO_zalloc`) and exclusively
+    /// owned by the caller, which releases it exactly once. The body is `X509_STORE_CTX_free`'s
+    /// member release: the idempotent `X509_STORE_CTX_cleanup` and the `propq` clear at the
+    /// authority's `:2725` site (NULL-tolerant). It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state, where
+    /// both releases are no-ops.
     unsafe fn destroy_body(ptr: *mut X509StoreCtx) {
         // SAFETY: `ptr` is live per the trait contract.
         unsafe {

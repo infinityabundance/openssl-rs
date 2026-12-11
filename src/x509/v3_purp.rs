@@ -419,6 +419,15 @@ const LINE_XPFREE_P: c_int = 271;
 // integers, an `Option<fn>` and three raw pointers, so an all-zero block is a valid value; its zero
 // `flags` skips both frees.
 unsafe impl CtxDestroy for X509Purpose {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509Purpose` at `size_of::<X509Purpose>()`, allocated by
+    /// `X509_PURPOSE_add` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. The body is `x509_purpose_free`'s member release:
+    /// when `flags` carries `X509_PURPOSE_DYNAMIC_NAME`, `name` and `sname` are this row's own
+    /// `CRYPTO_strdup` blocks and each is freed exactly once (NULL-tolerant); otherwise the row owns
+    /// no string. It never releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An
+    /// all-zero row is valid: zero `flags` skips both frees.
     unsafe fn destroy_body(ptr: *mut X509Purpose) {
         // SAFETY: `ptr` is a live row per the trait contract; `name`/`sname` are NULL or this file's
         // own `CRYPTO_strdup` blocks.

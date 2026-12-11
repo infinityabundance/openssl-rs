@@ -126,6 +126,175 @@ EXCLUSION_CATEGORIES = (
 CLOSED_TARGET_SET_PREFIX = "CLOSED_TARGET_SET_"
 ABI_CONTRACT_PREFIX = "ABI_CONTRACT_"
 
+# --------------------------------------------------------------------------- #
+# residual-slot contracts
+# --------------------------------------------------------------------------- #
+#
+# A ``materialised`` / ``reg-top`` residual is a call through a register whose
+# definition the resolver could not bound.  For a small, enumerated set of
+# slots the definition is nonetheless mechanical: the call register is loaded
+# from a named slot, that slot has a single named writer, and the value the
+# writer installs is a symbol whose identity is observable in the candidate
+# DSO's export table.  Each entry below is a *slot contract*: it names the
+# slot, its symbol, the writer and its source site, the documented interface,
+# and the exact target set the interface is allowed to resolve to.
+#
+# An entry is not a class label.  It is checked against the candidate DSO at
+# the recorded identity: the reader must load this slot, every store to the
+# slot must be an instance of the named writer's store pattern (the compiler
+# inlines the small resolve helper into its callers), and the export table must
+# show exactly the declared target set.  Any of those checks failing leaves the
+# row failing.
+
+SLOT_CONTRACTS = {
+    0x90DA88: {
+        "id": "abi-contract:slot:OBJ_NID2SN",
+        "slot": 0x90DA88,
+        "symbol": "runtime::dso_shared::OBJ_NID2SN",
+        "writer": "shared_obj_nid2sn",
+        "writer_source": "src/runtime/dso_shared.rs:1367",
+        "resolve_helper": "resolve_shared_symbol",
+        "interface": "OBJ_nid2sn",
+        "targets": frozenset({"OBJ_nid2sn@@OPENSSL_3.0.0"}),
+        "null_means_local_body": True,
+        "assumption": (
+            "the slot is a lazily resolved sibling export pointer; its writer "
+            "stores either the exported OBJ_nid2sn or null"),
+        "scope": (
+            "one reader load of this slot into the indirect call register, every "
+            "store attributable to the named writer's inlined resolve, and the "
+            "candidate DSO's exported OBJ_nid2sn"),
+        "falsifier": (
+            "a store not attributable to the named writer, a null/absent export "
+            "where null is not the documented local-body case, or a target "
+            "outside the declared set"),
+    },
+    0x90DD60: {
+        # Contract A -- the user-installable allocator free hook.  Unlike
+        # Contract B this is NOT a closed target set: the target is whatever
+        # hook CRYPTO_set_mem_functions installed, or runtime::mem::default_free
+        # when no hook is registered.  No enumeration of targets is possible or
+        # claimed; the checkable obligation is the slot load, the materialised
+        # default_free fallback, and a single attributable writer.
+        "kind": "hook",
+        "id": "abi-contract:slot:FREE_FN",
+        "slot": 0x90DD60,
+        "symbol": "runtime::mem::FREE_FN",
+        "slot_symbol_re": r"runtime3mem7FREE_FN",
+        "writer": "CRYPTO_set_mem_functions",
+        "writer_source": "src/runtime/mem.rs:1238",
+        "writer_inline_pattern": r"cmov[a-z]+\s+%",
+        "fallback": "default_free",
+        "fallback_source": "runtime::mem::default_free (src/runtime/mem.rs:490)",
+        "interface": (
+            "free-function hook void (*)(void *ptr, const char *file, int line), "
+            "installed by CRYPTO_set_mem_functions"),
+        "target_set": (
+            "open: the registered hook, or runtime::mem::default_free when the "
+            "slot holds null; no target enumeration is possible or claimed"),
+        "assumption": (
+            "the slot is the CRYPTO_set_mem_functions free hook; every reader "
+            "selects the loaded hook when non-null and materialised "
+            "default_free when null; its only writer is CRYPTO_set_mem_functions"),
+        "scope": (
+            "one reader load of this slot reconciled against the cmov/branch "
+            "fallback whose alternative arm is default_free, every store to the "
+            "slot attributable to the named writer or an inlined copy of it, and "
+            "the documented CRYPTO_set_mem_functions free-hook interface"),
+        "falsifier": (
+            "a reader whose reaching definition is not the slot load, a fallback "
+            "that is not default_free, a store not attributable to the writer, or "
+            "more than one writer function"),
+    },
+}
+
+# --------------------------------------------------------------------------- #
+# residual struct-field dispatch contracts
+# --------------------------------------------------------------------------- #
+#
+# A ``materialised`` / ``reg-top`` residual can also be a call whose target is
+# loaded from a *struct field* (``mov 0xb8(%r14),%rax``) rather than a named
+# BSS slot.  The field has no stable address, so it cannot join
+# ``SLOT_CONTRACTS``; it is identified by its offset in a named struct.  A field
+# is admitted only when it is a documented dispatch pointer whose installer set
+# is closed: exactly one writer, drawn from an enumerated dispatch table whose
+# close entry resolves, in the candidate DSO, to a single concrete function.
+#
+# This is deliberately narrower than the sibling-slot contract.  A field that
+# stores an arbitrary application-supplied callback (the legacy
+# ``OSS_STORE_LOADER_set_close`` slot) has no in-image target to enumerate, so
+# it is recorded in ``FIELD_CONTRACT_REFUSALS`` and left failing rather than
+# relabelled as bounded.
+
+FIELD_CONTRACTS = {
+    # ``OsslStoreLoader::p_close`` -- ``src/store/mod.rs:290``.  On x86-64 the
+    # ``#[repr(C)]`` layout places it at offset 0xb8; the reader in
+    # ``OSSL_STORE_open_ex`` (the inlined ``ossl_store_close_it``) loads it into
+    # the indirect call register and calls it for a fetched provider loader.
+    0xB8: {
+        "kind": "struct-field-dispatch",
+        "id": "abi-contract:field:OsslStoreLoader.p_close",
+        "struct": "OsslStoreLoader",
+        "field": "p_close",
+        "offset": 0xB8,
+        "reader_function_suffixes": ("STORE_open_ex", "store_open_ex"),
+        "writer": "loader_from_algorithm",
+        "writer_inlined_into": "construct_loader",
+        "writer_source": "src/store/store_meth.rs:401",
+        "interface": "OSSL_FUNC_store_close_fn (OSSL_FUNC_STORE_CLOSE = 7)",
+        "dispatch_id": 7,
+        "dispatch_table_suffix": "file_store_functions",
+        "algorithm_table_suffixes": ("DEFLT_STORES", "BASE_STORES"),
+        "target_parts": ("file_store", "file_close"),
+        "target": "openssl_rs::provider::file_store::file_close",
+        "assumption": (
+            "offset 0xb8 of OsslStoreLoader is the provider store close dispatch "
+            "pointer; its only writer is loader_from_algorithm, which installs the "
+            "provider's OSSL_FUNC_STORE_CLOSE dispatch entry, and the candidate's "
+            "store providers publish one dispatch table whose close entry is "
+            "file_close"),
+        "scope": (
+            "the single reader load in OSSL_STORE_open_ex reaching the indirect "
+            "call register; every store to offset 0xb8 attributable to the named "
+            "writer; the candidate's OSSL_OP_STORE algorithm tables DEFLT_STORES "
+            "and BASE_STORES and the one ossl_file_store_functions dispatch table "
+            "they reference; a provider loaded from outside the candidate DSO is "
+            "outside this scope"),
+        "falsifier": (
+            "a reader in another function, a store to offset 0xb8 not attributable "
+            "to the named writer, an in-candidate OSSL_OP_STORE algorithm table "
+            "naming a different dispatch table, a dispatch table whose "
+            "OSSL_FUNC_STORE_CLOSE entry is not file_close, or a target outside "
+            "the declared set"),
+    },
+}
+
+# Fields deliberately left without a contract.  The reason is the honest one:
+# the value is an arbitrary application callback with no in-image target to
+# enumerate, so any contract here would be a relabel.
+FIELD_CONTRACT_REFUSALS = {
+    # ``OsslStoreLoader::closefn`` -- the legacy ``OSSL_STORE_close_fn`` slot at
+    # offset 0x50.  Its only writer is the public ``OSS_STORE_LOADER_set_close``
+    # setter, which stores its caller's function pointer verbatim.  The crate
+    # itself never installs a legacy loader, so the candidate DSO contains no
+    # in-image value and the target set is open to any application.
+    0x50: {
+        "struct": "OsslStoreLoader",
+        "field": "closefn",
+        "writer": "OSS_STORE_LOADER_set_close",
+        "writer_source": "src/store/store_register.rs:452",
+        "reason": (
+            "the legacy close callback is written only by the public "
+            "OSS_STORE_LOADER_set_close setter, which stores an arbitrary "
+            "application-supplied function pointer; the candidate DSO installs no "
+            "in-image value and enumerates no target, so the target set is open "
+            "and a contract would be a relabel"),
+    },
+}
+
+_SLOT_GRAPH_CACHE: dict[tuple[str, str], object] = {}
+_SLOT_DSO_DIGEST_CACHE: dict[str, str | None] = {}
+
 DISPOSITION_ARGUMENT = "ARGUMENT"
 DISPOSITION_ASSERTION = "ASSERTION"
 DISPOSITION_ADMITTED = "ADMITTED_LIMITATION"
@@ -531,6 +700,797 @@ def _analysis_limit_kind(text: str) -> str:
     return "non-claim"
 
 
+# --------------------------------------------------------------------------- #
+# slot-contract observation
+# --------------------------------------------------------------------------- #
+
+def _library_digest(identity: dict, dso_name: str) -> str | None:
+    """The recorded digest of ``dso_name`` in a candidate-identity record."""
+    key = {
+        "libcrypto.so.3": "libcrypto_so_3_sha256",
+        "libssl.so.3": "libssl_so_3_sha256",
+    }.get(Path(dso_name).name)
+    return identity.get(key) if key else None
+
+
+def _slot_dso_path(identity: dict, dso_name: str, repo: Path) -> Path | None:
+    prefix = identity.get("install_prefix")
+    if not prefix:
+        return None
+    path = Path(prefix)
+    if not path.is_absolute():
+        path = repo / path
+    path = path / "lib" / Path(dso_name).name
+    return path if path.is_file() else None
+
+
+def _slot_dso_digest(path: Path) -> str | None:
+    key = str(path)
+    if key not in _SLOT_DSO_DIGEST_CACHE:
+        _SLOT_DSO_DIGEST_CACHE[key] = file_sha256(path)
+    return _SLOT_DSO_DIGEST_CACHE[key]
+
+
+def _slot_graph(path: Path, digest: str):
+    """The DSO graph for ``path``, reusing the closure engine's disassembly.
+
+    ``DsoGraph`` writes the ``objdump -d`` text once and parses it into
+    ``functions``; this module reads that same structure.  It never invokes a
+    second disassembler.
+    """
+    key = (str(path), digest)
+    if key not in _SLOT_GRAPH_CACHE:
+        cc = _closure_engine()
+        workdir = REPO_ROOT / "court" / "tmp" / "closure-discipline-slot-work"
+        _SLOT_GRAPH_CACHE[key] = cc.DsoGraph(path, workdir)
+    return _SLOT_GRAPH_CACHE[key]
+
+
+def _function_insns(graph, start: int):
+    index = getattr(graph, "_closure_slot_func_index", None)
+    if index is None:
+        index = {fstart: insns for fstart, insns in graph.functions}
+        graph._closure_slot_func_index = index
+    return index.get(start)
+
+
+def _reg_family(reg: str) -> set[str]:
+    reg = reg.lstrip("%").lower()
+    families = {
+        "rax": ("rax", "eax", "ax", "al"),
+        "rbx": ("rbx", "ebx", "bx", "bl"),
+        "rcx": ("rcx", "ecx", "cx", "cl"),
+        "rdx": ("rdx", "edx", "dx", "dl"),
+        "rsi": ("rsi", "esi", "si", "sil"),
+        "rdi": ("rdi", "edi", "di", "dil"),
+        "rbp": ("rbp", "ebp", "bp", "bpl"),
+        "rsp": ("rsp", "esp", "sp", "spl"),
+    }
+    for long, aliases in families.items():
+        if reg in aliases:
+            return set(aliases)
+    if re.fullmatch(r"r(?:[89]|1[0-5])", reg):
+        return {reg, reg + "d", reg + "w", reg + "b"}
+    return {reg}
+
+
+def _split_operands(body: str) -> list[str]:
+    """Top-level comma split (memory operands contain commas)."""
+    out, depth, start = [], 0, 0
+    for i, ch in enumerate(body):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            out.append(body[start:i].strip())
+            start = i + 1
+    tail = body[start:].strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
+def _instruction_parts(text: str) -> tuple[str, list[str]]:
+    body = text.split("#", 1)[0].strip()
+    toks = body.split(None, 1)
+    if not toks:
+        return "", []
+    return toks[0].lower(), _split_operands(toks[1]) if len(toks) > 1 else []
+
+
+def _insn_comment_addr(text: str) -> int | None:
+    m = re.search(r"#\s*(?:0x)?([0-9a-f]+)\b", text)
+    return int(m.group(1), 16) if m else None
+
+
+def _memory_operand(op: str) -> bool:
+    op = op.strip()
+    return "(" in op or re.fullmatch(r"0x[0-9a-f]+", op) is not None
+
+
+def _is_store(text: str) -> bool:
+    mn, ops = _instruction_parts(text)
+    if not mn or not ops:
+        return False
+    if mn.startswith(("cmp", "test", "lea", "push", "call", "jmp", "ret",
+                      "nop", "bt")):
+        return False
+    return _memory_operand(ops[-1])
+
+
+def _writes_register(text: str, reg: str) -> bool:
+    mn, ops = _instruction_parts(text)
+    if not mn or not ops:
+        return False
+    if mn.startswith(("cmp", "test", "push", "call", "jmp", "ret", "nop")):
+        return False
+    dest = ops[-1].strip().lstrip("%").lower()
+    return dest in _reg_family(reg)
+
+
+def _as_address(value) -> int:
+    if isinstance(value, int):
+        return value
+    return int(str(value), 0)
+
+
+def _insn_comment_symbol(text: str) -> str | None:
+    m = re.search(r"#\s*(?:0x)?[0-9a-f]+\s*<([^>]+)>", text)
+    return m.group(1) if m else None
+
+
+def _reg_of(op: str) -> str:
+    return op.strip().lstrip("%").lower()
+
+
+def _def_before(before, index, reg):
+    """The last instruction before ``index`` that writes ``reg``.
+
+    Returns ``(position, address, text)`` or ``None``.  The scan refuses at a
+    call, jump or return so a definition is never attributed across control
+    flow.
+    """
+    for pos in range(index - 1, -1, -1):
+        addr, text = before[pos]
+        mn, _ops = _instruction_parts(text)
+        if mn.startswith(("call", "ret")) or mn.startswith("j"):
+            return None
+        if _writes_register(text, reg):
+            return pos, addr, text
+    return None
+
+
+def _plain_slot_load(addr: int, text: str, reg: str) -> dict | None:
+    mn, ops = _instruction_parts(text)
+    if mn != "mov" or len(ops) < 2:
+        return None
+    src, dest = ops[0].strip(), ops[-1].strip()
+    if _reg_of(dest) not in _reg_family(reg):
+        return None
+    if not _memory_operand(src):
+        return None
+    slot = _insn_comment_addr(text)
+    if slot is None:
+        m2 = re.fullmatch(r"0x([0-9a-f]+)", src)
+        if m2:
+            slot = int(m2.group(1), 16)
+    if slot is None:
+        return None
+    return {
+        "slot": slot,
+        "load_site": addr,
+        "register": "%" + reg,
+        "slot_symbol": _insn_comment_symbol(text),
+        "fallback_site": None,
+        "fallback_symbol": None,
+        "shape": "load",
+    }
+
+
+def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None:
+    """A cmov-shaped load whose alternative arm is a materialised ``lea``.
+
+    Two compiled shapes occur: the slot is loaded into the call register and a
+    ``lea default_free`` is selected into the other operand, or the slot is
+    loaded into a scratch register and the ``lea`` is selected into the call
+    register.  Exactly one operand must resolve to a slot load and the other to
+    a ``lea``; anything else fails closed.
+    """
+    src_reg, dest_reg = _reg_of(ops[0]), _reg_of(ops[-1])
+    if dest_reg not in _reg_family(reg):
+        return None
+    slot_def = fallback_def = None
+    slot_reg = fallback_reg = None
+    for candidate in (src_reg, dest_reg):
+        found = _def_before(before, index, candidate)
+        if found is None:
+            continue
+        _pos, addr, text = found
+        mn, c_ops = _instruction_parts(text)
+        if mn == "mov" and len(c_ops) >= 2 and _memory_operand(c_ops[0]):
+            if slot_def is not None:
+                return None
+            slot_def, slot_reg = (addr, text), candidate
+        elif mn == "lea" and len(c_ops) >= 2:
+            if fallback_def is not None:
+                return None
+            fallback_def, fallback_reg = (addr, text), candidate
+        else:
+            return None
+    if slot_def is None or fallback_def is None or slot_reg == fallback_reg:
+        return None
+    slot_info = _plain_slot_load(slot_def[0], slot_def[1], slot_reg)
+    if slot_info is None:
+        return None
+    slot_info.update({
+        "load_site": slot_def[0],
+        "register": "%" + reg,
+        "fallback_site": fallback_def[0],
+        "fallback_symbol": _insn_comment_symbol(fallback_def[1]),
+        "shape": "fallback",
+    })
+    return slot_info
+
+
+def _slot_load(site: dict, graph) -> dict | None:
+    """The registered-slot load reaching an indirect call, or ``None``.
+
+    The scan is deliberately conservative.  It accepts a ``mov`` from a
+    RIP-relative (or absolute) slot into the call register, or the ``cmov``
+    form in which one operand is that load and the other is a materialised
+    ``lea`` (Contract A's ``default_free`` fallback).  It refuses as soon as
+    any other instruction defines the call register, or a call precedes the
+    definition.  A refused scan leaves the residual row failing.
+    """
+    try:
+        fstart = _as_address(site.get("function"))
+        call_site = _as_address(site.get("call_site"))
+    except (TypeError, ValueError):
+        return None
+    insns = _function_insns(graph, fstart)
+    if not insns:
+        return None
+    call_text = next((text for addr, text in insns if addr == call_site), None)
+    if call_text is None:
+        call_text = site.get("text") or ""
+    m = re.match(r"^(?:call|jmp)\w*\s+\*%([a-z0-9]+)", call_text.strip())
+    if not m:
+        return None
+    reg = m.group(1)
+    before = [i for i in insns if i[0] < call_site]
+    for index in range(len(before) - 1, -1, -1):
+        addr, text = before[index]
+        mn, ops = _instruction_parts(text)
+        if mn.startswith(("call", "jmp")):
+            return None
+        if not _writes_register(text, reg):
+            continue
+        if mn == "mov" and len(ops) >= 2:
+            return _plain_slot_load(addr, text, reg)
+        if mn.startswith("cmov") and len(ops) >= 2:
+            return _cmov_slot_load(before, index, ops, reg)
+        return None
+    return None
+
+
+def _plain_field_load(addr: int, text: str, reg: str, fstart: int) -> dict | None:
+    """A ``mov disp(base),reg`` struct-field load, or ``None``.
+
+    Unlike a slot load, the operand is a displacement off a base register, so
+    the field is identified by ``offset`` and the struct is named by the
+    contract that owns that offset.  ``function_start`` is carried so the
+    observation can require the declared reader.
+    """
+    mn, ops = _instruction_parts(text)
+    if mn != "mov" or len(ops) < 2:
+        return None
+    src, dest = ops[0].strip(), ops[-1].strip()
+    if _reg_of(dest) not in _reg_family(reg):
+        return None
+    m = re.fullmatch(r"0x([0-9a-f]+)\(%([a-z0-9]+)\)", src)
+    if not m:
+        return None
+    return {
+        "offset": int(m.group(1), 16),
+        "base_register": "%" + m.group(2),
+        "load_site": addr,
+        "register": "%" + reg,
+        "function_start": fstart,
+        "shape": "field",
+    }
+
+
+def _field_load(site: dict, graph) -> dict | None:
+    """The struct-field load reaching an indirect call, or ``None``.
+
+    The same conservative backward scan as :func:`_slot_load`, but accepting a
+    ``mov 0xNN(%base),%reg`` operand.  A call, jump or any other definition of
+    the call register refuses the scan.
+    """
+    try:
+        fstart = _as_address(site.get("function"))
+        call_site = _as_address(site.get("call_site"))
+    except (TypeError, ValueError):
+        return None
+    insns = _function_insns(graph, fstart)
+    if not insns:
+        return None
+    call_text = next((text for addr, text in insns if addr == call_site), None)
+    if call_text is None:
+        call_text = site.get("text") or ""
+    m = re.match(r"^(?:call|jmp)\w*\s+\*%([a-z0-9]+)", call_text.strip())
+    if not m:
+        return None
+    reg = m.group(1)
+    before = [i for i in insns if i[0] < call_site]
+    for index in range(len(before) - 1, -1, -1):
+        addr, text = before[index]
+        mn, ops = _instruction_parts(text)
+        if mn.startswith(("call", "jmp")):
+            return None
+        if not _writes_register(text, reg):
+            continue
+        if mn == "mov" and len(ops) >= 2:
+            return _plain_field_load(addr, text, reg, fstart)
+        return None
+    return None
+
+
+def _slot_writer_records(graph, slots=None) -> dict[int, list[dict]]:
+    """Every store to a watched slot, keyed by slot address.
+
+    ``slots`` extends the registry's keys with the address actually loaded by a
+    site, so a contract matched by slot symbol still finds the stores in a
+    candidate whose absolute address differs from the recorded one.
+    """
+    wanted = set(SLOT_CONTRACTS)
+    if slots:
+        wanted |= set(slots)
+    if getattr(graph, "_closure_slot_writers_wanted", None) == wanted:
+        return graph._closure_slot_writers
+    records: dict[int, list[dict]] = {slot: [] for slot in wanted}
+    func_names = getattr(graph, "funcs", {})
+    for fstart, insns in graph.functions:
+        for index, (addr, text) in enumerate(insns):
+            slot = _insn_comment_addr(text)
+            if slot not in wanted or not _is_store(text):
+                continue
+            _mn, ops = _instruction_parts(text)
+            records[slot].append({
+                "function": func_names.get(fstart, ""),
+                "function_start": fstart,
+                "store_site": addr,
+                "index": index,
+                "value_register": ops[0].strip() if ops else "",
+                "text": text,
+            })
+    graph._closure_slot_writers = records
+    graph._closure_slot_writers_wanted = wanted
+    return records
+
+
+def _writer_matches(observed: str, declared: str) -> bool:
+    return bool(observed) and (observed == declared or declared in observed)
+
+
+def _writer_attributed(record: dict, contract: dict, graph) -> bool:
+    """Whether a store is an instance of the named writer's store.
+
+    The source writer is a small helper, and LLVM inlines it (and its callee
+    ``resolve_shared_symbol``) into every caller.  A store is therefore either
+    in the out-of-line writer itself, or it stores that helper's return value
+    (``%rax``) shortly after a call to the named resolution helper.  Any other
+    store to the slot is a different writer and falsifies the contract.
+    """
+    if _writer_matches(record.get("function", ""), contract["writer"]):
+        return True
+    helper = contract.get("resolve_helper")
+    if not helper:
+        return False
+    value_reg = record.get("value_register", "").lstrip("%").lower()
+    if value_reg not in {"rax", "eax", "ax", "al"}:
+        return False
+    insns = _function_insns(graph, record["function_start"]) or []
+    start = max(0, record["index"] - 16)
+    for _addr, text in insns[start:record["index"]]:
+        if text.strip().startswith("call") and helper in text:
+            return True
+    return False
+def _dynamic_exports(graph) -> set[str] | None:
+    """Every ``.dynsym`` export with its version suffix, or ``None``."""
+    cached = getattr(graph, "_closure_dynamic_exports", None)
+    if cached is not None:
+        return cached
+    cc = _closure_engine()
+    try:
+        out = cc.run(["nm", "-D", "--defined-only", str(graph.path)]).stdout
+    except (OSError, cc.ToolAbsent):
+        return None
+    names = set()
+    for line in out.splitlines():
+        parsed = cc.parse_nm_line(line)
+        if parsed is None:
+            continue
+        _addr, _typ, name = parsed
+        names.add(name)
+    graph._closure_dynamic_exports = names
+    return names
+
+
+def _writer_matches(observed: str, declared: str) -> bool:
+    return bool(observed) and (observed == declared or declared in observed)
+
+
+def _observe_slot_contract(contract: dict, load: dict, graph, digest: str,
+                           dso_path: Path) -> dict | None:
+    slot = load["slot"]
+    writers = _slot_writer_records(graph, {slot}).get(slot, [])
+    if not writers:
+        return None
+    if contract.get("kind") == "hook":
+        return _observe_hook_contract(
+            contract, load, writers, graph, digest, dso_path)
+    return _observe_sibling_contract(
+        contract, load, writers, graph, digest, dso_path)
+
+
+def _dso_rel(dso_path: Path) -> str:
+    try:
+        return str(dso_path.resolve().relative_to(REPO_ROOT.resolve()))
+    except ValueError:
+        return str(dso_path)
+
+
+def _observe_hook_contract(contract: dict, load: dict, writers, graph,
+                           digest: str, dso_path: Path) -> dict | None:
+    """Contract A: the user-installable free hook and its default fallback.
+
+    The target set is deliberately open -- the registered hook or
+    ``default_free`` -- so nothing here enumerates targets.  The checkable
+    obligation is structural: the reader selects the loaded slot against a
+    materialised ``default_free``, and every store to the slot is attributable
+    to the single writer (or an inlined copy of it).  Any deviation fails.
+    """
+    if load.get("fallback_symbol") is None:
+        return None
+    if contract["fallback"] not in load["fallback_symbol"]:
+        return None
+    if not any(_writer_matches(w["function"], contract["writer"])
+               for w in writers):
+        return None
+    attributed = [w for w in writers if _hook_writer_attributed(w, contract, graph)]
+    if len(attributed) != len(writers):
+        return None
+    writer_functions = sorted({w["function"] for w in writers if w["function"]})
+    if not writer_functions:
+        return None
+    dso_rel = _dso_rel(dso_path)
+    load_site = int(str(load["load_site"]), 0)
+    fallback_site = int(str(load["fallback_site"]), 0)
+    return {
+        "procedure": (
+            "slot-contract %s: disassemble the recorded candidate DSO with "
+            "forensics/tools/consumer_closure.py's DsoGraph; at %s confirm the "
+            "indirect call register %s is selected by a cmov/branch whose slot "
+            "load is %#x (load at %s) and whose alternative arm is the "
+            "materialised %s (lea at %s); confirm every store to slot %#x is "
+            "attributable to %s (%s) and record the store/attribution counts; "
+            "the target set is the registered hook or %s, so no target "
+            "enumeration is performed or claimed" % (
+                contract["id"], hex(load_site), load["register"],
+                load["slot"], hex(load_site), contract["fallback"],
+                hex(fallback_site), load["slot"], contract["writer"],
+                contract["writer_source"], contract["fallback"])
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "slot": hex(load["slot"]),
+            "slot_symbol": load.get("slot_symbol") or contract["symbol"],
+            "load_site": hex(load_site),
+            "call_register": load["register"],
+            "fallback_symbol": load["fallback_symbol"],
+            "fallback_source": contract["fallback_source"],
+            "fallback_site": hex(fallback_site),
+            "writer": contract["writer"],
+            "writer_source": contract["writer_source"],
+            "writer_functions": writer_functions,
+            "writer_sites": [hex(w["store_site"]) for w in writers],
+            "store_count": len(writers),
+            "attributed_store_count": len(attributed),
+            "writer_site_count": len(writers),
+            "writer_function_count": len(writer_functions),
+            "interface": contract["interface"],
+            "target_set": contract["target_set"],
+            "assumption": contract["assumption"],
+            "scope": contract["scope"],
+            "falsifier": contract["falsifier"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
+def _hook_writer_attributed(record: dict, contract: dict, graph) -> bool:
+    """Whether a slot store is the named writer or an inlined copy of it.
+
+    The same pattern-matching approach as Contract B: the out-of-line writer is
+    matched by name, and an inlined copy is the writer's compiled store shape (a
+    ``cmov`` selecting the hook in the instructions immediately before the
+    store) as declared by ``writer_inline_pattern``.  An unattributed store is a
+    different writer.
+    """
+    if _writer_matches(record.get("function", ""), contract["writer"]):
+        return True
+    pattern = contract.get("writer_inline_pattern")
+    if not pattern:
+        return False
+    value_reg = record.get("value_register", "").lstrip("%").lower()
+    if not value_reg:
+        return False
+    family = _reg_family(value_reg)
+    insns = _function_insns(graph, record["function_start"]) or []
+    start = max(0, record["index"] - 6)
+    for _addr, text in insns[start:record["index"]]:
+        mn, ops = _instruction_parts(text)
+        if not mn.startswith("cmov") or not ops:
+            continue
+        if not re.search(pattern, text):
+            continue
+        # The writer's compiled shape selects the hook into the same register
+        # that is then stored; require that binding so an unrelated cmov cannot
+        # be mistaken for an inlined writer copy.
+        if _reg_of(ops[-1]) in family:
+            return True
+    return False
+
+
+def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
+                              digest: str, dso_path: Path) -> dict | None:
+    if not any(_writer_matches(w["function"], contract["writer"])
+               for w in writers):
+        return None
+    if not all(_writer_attributed(w, contract, graph) for w in writers):
+        return None
+    writer_functions = sorted({w["function"] for w in writers if w["function"]})
+    if not writer_functions:
+        return None
+    exports = _dynamic_exports(graph)
+    if exports is None:
+        return None
+    observed = sorted(
+        name for name in exports
+        if name.split("@", 1)[0] == contract["interface"])
+    if frozenset(observed) != contract["targets"]:
+        return None
+    dso_rel = _dso_rel(dso_path)
+    load_site = int(str(load["load_site"]), 0)
+    return {
+        "procedure": (
+            "slot-contract %s: disassemble the recorded candidate DSO with "
+            "forensics/tools/consumer_closure.py's DsoGraph; at %s find the "
+            "load of the indirect call register at %s; confirm every store to "
+            "the loaded RIP slot %#x is attributable to %s (%s); resolve "
+            "interface %s in the DSO's dynamic export table and confirm the "
+            "target set is exactly %s" % (
+                contract["id"], hex(load_site), hex(load_site),
+                contract["slot"], contract["writer"],
+                contract["writer_source"], contract["interface"],
+                sorted(contract["targets"]))
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "slot": hex(contract["slot"]),
+            "slot_symbol": contract["symbol"],
+            "load_site": hex(load_site),
+            "call_register": load["register"],
+            "writer": contract["writer"],
+            "writer_source": contract["writer_source"],
+            "writer_functions": writer_functions,
+            "writer_sites": [hex(w["store_site"]) for w in writers],
+            "writer_site_count": len(writers),
+            "writer_function_count": len(writer_functions),
+            "observed_targets": observed,
+            "allowed_targets": sorted(contract["targets"]),
+            "null_means_local_body": contract["null_means_local_body"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
+def _suffix_addresses(names: dict, suffix: str) -> list[int]:
+    """Every address of a symbol whose (possibly mangled) name ends in ``suffix``."""
+    out: set[int] = set()
+    for name, addrs in names.items():
+        if name.endswith(suffix):
+            out.update(addrs)
+    return sorted(out)
+
+
+def _algorithm_implementation(graph, addr: int) -> int | None:
+    """The ``implementation`` pointer of the first ``OSSL_ALGORITHM`` at ``addr``."""
+    if graph.read_u64(addr) in (None, 0):
+        return None
+    return graph.read_u64(addr + 16)
+
+
+def _dispatch_function(graph, table: int, wanted_id: int) -> int | None:
+    """The function pointer of ``wanted_id`` in a terminated ``OSSL_DISPATCH`` table."""
+    for index in range(64):
+        entry = table + index * 16
+        function_id = graph.read_u32(entry)
+        if function_id is None or function_id == 0:
+            return None
+        if function_id == wanted_id:
+            return graph.read_u64(entry + 8)
+    return None
+
+
+def _observe_field_contract(contract: dict, load: dict, graph, digest: str,
+                            dso_path: Path) -> dict | None:
+    """Observe a struct-field dispatch contract against the candidate DSO.
+
+    The load must sit in a declared reader function; the candidate must expose
+    exactly one dispatch table matching the declared symbol suffix; every
+    declared ``OSSL_OP_STORE`` algorithm table must reference that one table;
+    and the table's declared dispatch id must resolve to a function whose
+    symbol names the declared target.  Any deviation fails closed.
+    """
+    if load.get("offset") != contract["offset"]:
+        return None
+    funcs = getattr(graph, "funcs", {})
+    reader_name = funcs.get(load.get("function_start"), "")
+    if not any(suffix in reader_name
+               for suffix in contract["reader_function_suffixes"]):
+        return None
+    names = graph.symbol_addresses_by_name()
+    dispatch_addrs = _suffix_addresses(names, contract["dispatch_table_suffix"])
+    if len(dispatch_addrs) != 1:
+        return None
+    dispatch_addr = dispatch_addrs[0]
+    observed_tables: dict[str, int] = {}
+    for suffix in contract["algorithm_table_suffixes"]:
+        addrs = _suffix_addresses(names, suffix)
+        if len(addrs) != 1:
+            return None
+        implementation = _algorithm_implementation(graph, addrs[0])
+        if implementation is None:
+            return None
+        observed_tables[suffix] = implementation
+    if set(observed_tables.values()) != {dispatch_addr}:
+        return None
+    target_addr = _dispatch_function(graph, dispatch_addr, contract["dispatch_id"])
+    if target_addr is None or target_addr not in graph.start_set:
+        return None
+    target_symbol = graph.symbol_at(target_addr) or ""
+    if not all(part in target_symbol for part in contract["target_parts"]):
+        return None
+    dso_rel = _dso_rel(dso_path)
+    load_site = int(str(load["load_site"]), 0)
+    return {
+        "procedure": (
+            "field-contract %s: disassemble the recorded candidate DSO with "
+            "forensics/tools/consumer_closure.py's DsoGraph; at %s confirm the "
+            "indirect call register %s is loaded from offset %#x off %s in %s; "
+            "read each declared OSSL_OP_STORE algorithm table (%s) and confirm "
+            "its implementation pointer is the single %s dispatch table at %s; "
+            "read that table's id-%d entry and confirm it resolves to %s" % (
+                contract["id"], hex(load_site), load["register"],
+                load["offset"], load["base_register"], reader_name,
+                ", ".join(contract["algorithm_table_suffixes"]),
+                contract["dispatch_table_suffix"], hex(dispatch_addr),
+                contract["dispatch_id"], contract["target"])
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "struct": contract["struct"],
+            "field": contract["field"],
+            "offset": hex(load["offset"]),
+            "base_register": load["base_register"],
+            "load_site": hex(load_site),
+            "call_register": load["register"],
+            "reader_function": reader_name,
+            "writer": contract["writer"],
+            "writer_source": contract["writer_source"],
+            "interface": contract["interface"],
+            "dispatch_id": contract["dispatch_id"],
+            "dispatch_table": {
+                "symbol_suffix": contract["dispatch_table_suffix"],
+                "address": hex(dispatch_addr),
+            },
+            "algorithm_tables": {
+                suffix: hex(addr) for suffix, addr in observed_tables.items()
+            },
+            "observed_target": {
+                "address": hex(target_addr), "symbol": target_symbol,
+            },
+            "allowed_targets": [contract["target"]],
+            "assumption": contract["assumption"],
+            "scope": contract["scope"],
+            "falsifier": contract["falsifier"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
+def _contract_for_slot_symbol(symbol: str | None) -> dict | None:
+    """The contract whose slot is identified by this load's symbol comment.
+
+    A candidate built from a different commit may place a BSS slot at a
+    different absolute address; the mangled symbol name is the stable
+    identity, so it is used only when the literal address has no entry.
+    """
+    if not symbol:
+        return None
+    for contract in SLOT_CONTRACTS.values():
+        pattern = contract.get("slot_symbol_re")
+        if pattern and re.search(pattern, symbol):
+            return contract
+    return None
+
+
+def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
+    """A passing check for a registered-slot residual, or ``None``.
+
+    ``None`` means the row keeps today's behaviour (failing): the site is not
+    a registered-slot load, the candidate DSO is absent or a different digest,
+    or any observation the contract requires could not be performed.
+    """
+    if site.get("class") != "materialised":
+        return None
+    dso_name = site.get("dso") or ""
+    digest = _library_digest(identity, dso_name)
+    if not digest:
+        return None
+    dso_path = _slot_dso_path(identity, dso_name, repo)
+    if dso_path is None:
+        return None
+    if _slot_dso_digest(dso_path) != digest:
+        return None
+    try:
+        graph = _slot_graph(dso_path, digest)
+    except Exception:  # noqa: BLE001 -- an unobservable candidate fails closed
+        return None
+    if graph is None or getattr(graph, "sha256", None) != digest:
+        return None
+    load = _slot_load(site, graph)
+    if load is not None:
+        contract = (SLOT_CONTRACTS.get(load["slot"])
+                    or _contract_for_slot_symbol(load.get("slot_symbol")))
+        if contract is None:
+            return None
+        try:
+            return _observe_slot_contract(contract, load, graph, digest, dso_path)
+        except Exception:  # noqa: BLE001 -- observation failure is never a pass
+            return None
+    field = _field_load(site, graph)
+    if field is None:
+        return None
+    contract = FIELD_CONTRACTS.get(field.get("offset"))
+    if contract is None:
+        # Includes the recorded refusals (e.g. the legacy close callback): a
+        # field with no closed installer set keeps the row failing.
+        return None
+    try:
+        return _observe_field_contract(contract, field, graph, digest, dso_path)
+    except Exception:  # noqa: BLE001 -- observation failure is never a pass
+        return None
+
+
 def _residual_site_scoped(site_class: str) -> bool:
     """Whether a residual site's target set is bounded by a stated argument.
 
@@ -547,7 +1507,8 @@ def _residual_site_scoped(site_class: str) -> bool:
     return False
 
 
-def _residual_rows(receipt, consumer, identity, install) -> list:
+def _residual_rows(receipt, consumer, identity, install,
+                   repo: Path = REPO_ROOT) -> list:
     """Every unresolved reachable indirect site recorded by the receipt."""
     precision = receipt.get("precision") or {}
     sites = precision.get("residual_sites") or []
@@ -556,6 +1517,7 @@ def _residual_rows(receipt, consumer, identity, install) -> list:
     for ordinal, site in enumerate(sites, 1):
         site_class = site.get("class") or "unclassified"
         scoped = _residual_site_scoped(site_class)
+        slot_check = _slot_contract_check(site, identity, repo)
         edge = {
             "kind": "unresolved-indirect-site",
             "identity": finding_identity.site_identity(
@@ -576,22 +1538,30 @@ def _residual_rows(receipt, consumer, identity, install) -> list:
         inputs = [dso, "forensics/tools/consumer_closure.py"]
         absent = [] if install["available"] else [dso]
         source = f"precision.residual_sites[{ordinal - 1}]"
+        if slot_check is not None:
+            reason = slot_check["result"]["contract"]
+            check = slot_check
+            statement = "the indirect site is bounded by %s" % reason
+        else:
+            reason = site.get("reason") if scoped else ""
+            check = _check_record(procedure, inputs, identity, absent)
+            check["result"] = (
+                {"decision": "bounded", "recorded_in": source}
+                if (not absent and scoped) else None)
+            statement = (
+                "the indirect site is bounded by %s" % site_class if scoped
+                else "the indirect site has no contract or closed-target-set bound")
         row = {
             "id": _row_id(f"EX-{consumer.upper()}-RESID", ordinal),
             "consumer": consumer,
             "category": CATEGORY_RESIDUAL,
             "edge": edge,
-            "statement": (
-                "the indirect site is bounded by %s" % site_class if scoped
-                else "the indirect site has no contract or closed-target-set bound"),
-            "reason": site.get("reason") if scoped else "",
-            "check": _check_record(procedure, inputs, identity, absent),
+            "statement": statement,
+            "reason": reason,
+            "check": check,
             "source": source,
             "site_class": site_class,
         }
-        row["check"]["result"] = (
-            {"decision": "bounded", "recorded_in": source}
-            if (not absent and scoped) else None)
         rows.append(row)
     return rows
 
@@ -790,7 +1760,7 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
     dropped, declared = _target_drop_rows(
         receipt, consumer, commit, repo, identity, install)
     rows.extend(dropped)
-    rows.extend(_residual_rows(receipt, consumer, identity, install))
+    rows.extend(_residual_rows(receipt, consumer, identity, install, repo))
     rows.extend(_coverage_rows(receipt, consumer))
     rows.extend(_analysis_rows(receipt, consumer))
 

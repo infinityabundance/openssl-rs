@@ -95,6 +95,14 @@ struct Any2objCtx {
 // block, which `OwnedCtx`'s `Drop` releases; (b) an all-zero block of this `#[repr(C)]` record (a
 // NULL `provctx` and a zeroed `c_char` array) is a valid context.
 unsafe impl CtxDestroy for Any2objCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Any2objCtx` at `size_of::<Any2objCtx>()`, allocated by
+    /// `any2obj_newctx` through `RawCtx::zalloc`/`OwnedCtx` (`CRYPTO_zalloc`) and exclusively owned
+    /// by the caller, which releases it exactly once. `any2obj_freectx` releases no member
+    /// (`provctx` is borrowed and `data_structure` is inline), so this body is empty and never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases; the argument is not read.
+    /// An all-zero block is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut Any2objCtx) {}
 }
 

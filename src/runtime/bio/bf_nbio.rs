@@ -68,6 +68,13 @@ struct NbioTest {
 // record of two `int`s, so an all-zero block is a valid `NbioTest` the empty body is trivially
 // sound on.
 unsafe impl CtxDestroy for NbioTest {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `NbioTest` at `size_of::<NbioTest>()`, allocated by
+    /// `nbiof_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the caller,
+    /// which releases it exactly once. `nbiof_free` reads and releases nothing in the block, so this
+    /// body is empty and never releases the enclosing block, which `OwnedCtx`'s `Drop` releases;
+    /// the argument is not read. An all-zero block is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut NbioTest) {}
 }
 

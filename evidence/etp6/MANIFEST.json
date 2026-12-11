@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T20:15:54-05:00",
+  "generated_utc": "2026-12-11T01:40:15-05:00",
   "candidate": {
-    "commit": "16853e4acbe2918d10a31cfb9612ad04b9d9f918",
+    "commit": "ed576e425dc7c3de373adf8400077cddbb5c93f2",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "e30f272f5656628b7ea88fd42daf953b7dd83672",
+    "tree": "afd979b1abe1d211e2cda0ef0393246bfced2d1e",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29205,
+    "tracked_file_count_at_commit": 29209,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 16853e4acbe2918d10a31cfb9612ad04b9d9f918 -- <paths> (never a copy of the working tree)",
+    "method": "git archive ed576e425dc7c3de373adf8400077cddbb5c93f2 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2168,
+  "input_count": 2172,
   "inputs": [
     {
       "path": ".git",
@@ -1611,8 +1611,8 @@
     {
       "path": "docs/ABI_POLICY.md",
       "role": "doc",
-      "bytes": 3897,
-      "sha256": "7a2586c94ce27329a49c9fc34146a5c7b0d326db73cc23993fc48d23e38403f2"
+      "bytes": 4986,
+      "sha256": "3a2611bf8267bbf273ab84ca46d2e3f44590aff0d6f226fd88739c637396cbe1"
     },
     {
       "path": "docs/ACCEPTANCE-52-MAPPING-2026-12-08.md",
@@ -2259,8 +2259,8 @@
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 5520,
-      "sha256": "f937a108c1c7a17a6fde332b8fd33620f6301855f02f3588d649a48a19ea929d"
+      "bytes": 8075,
+      "sha256": "47e93813de482948e742139eead8b778822f4283304329a45ae8eed3548a80fb"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2281,10 +2281,22 @@
       "sha256": "cf0a0476e7e8a6608a950bb946abbda6cb800b89dcf5dd76d6c71893942852a1"
     },
     {
+      "path": "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md",
+      "role": "doc",
+      "bytes": 14841,
+      "sha256": "98254e61e484456918eca68b9cf2bc701f62b52212682fbf17278f4220799568"
+    },
+    {
       "path": "docs/CLOSURE-OPENSSH-RUN-48672696591.md",
       "role": "doc",
       "bytes": 6553,
       "sha256": "1e79b7a7db8bba099c33868f2fa935ef799588280629f0163710b4b02b4e4a8d"
+    },
+    {
+      "path": "docs/CLOSURE-OPENSSH-RUN-48688359679.md",
+      "role": "doc",
+      "bytes": 8039,
+      "sha256": "8270c5781cd912545cbbf0903a54eeeb4b0150fa92f9746a13cd5f376af8546e"
     },
     {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
@@ -2523,8 +2535,8 @@
     {
       "path": "docs/HANDOFF-2026-12-10-EVENING.md",
       "role": "doc",
-      "bytes": 8985,
-      "sha256": "211ba66666679ae38e91ee3db2a4dd12d1c539f5b5534a268b7f4f6ef23437ae"
+      "bytes": 14948,
+      "sha256": "7e14f78927cc45008e22223a15c08466ae36e9f98b40a52319d3e09e5bdcaefb"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
@@ -2663,6 +2675,12 @@
       "role": "doc",
       "bytes": 21915,
       "sha256": "8864849d32d182cc4c7f7390c9abc64594b45d26d0a5b72c013ad683b23bdec5"
+    },
+    {
+      "path": "docs/PERFORMANCE-FRONTIER-AB-2026-12-11.md",
+      "role": "doc",
+      "bytes": 10186,
+      "sha256": "bd175d6d80b208ba3955620ab76a508e98a917156767a6f8c8649e7885264496"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER-CI.md",
@@ -3165,8 +3183,8 @@
     {
       "path": "docs/RELEASE-0.0.66.md",
       "role": "doc",
-      "bytes": 8890,
-      "sha256": "c46fe04fe19455d62d3653fcb76cf4822e150de4a0c2ac7a308acc9b35672303"
+      "bytes": 8984,
+      "sha256": "d154d2424204d46bf488b970f5e40d4d7a4ccaf72f4a0c1c71e331f066760a78"
     },
     {
       "path": "docs/RELEASE-GATE-EXIT-CONDITIONS.md",
@@ -3247,6 +3265,12 @@
       "sha256": "a09d0afa673cc9c420a535b070c53c351a6e696e65841b561edac7018aab78c9"
     },
     {
+      "path": "docs/SESSION-TODO-2026-12-11.md",
+      "role": "doc",
+      "bytes": 5349,
+      "sha256": "22a65a477ff6839b99462714ec6e9560d973558090e5e360329053dcf81dc699"
+    },
+    {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
       "role": "doc",
       "bytes": 20782,
@@ -3291,14 +3315,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 289835,
-      "sha256": "53a7d5c64afa2669ed3134a59029bcfe974e7b77e8f73df8b9e3ac1e976b195b"
+      "bytes": 304781,
+      "sha256": "c1f9fd205eb6d97740ed8616224dce2bf284494d5262394fcabe7b25745b909e"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 205231,
-      "sha256": "613d90444fc0cda58fad0366d50e464e8972911b46d3f3b45bf587bd08e06cb9"
+      "bytes": 216521,
+      "sha256": "32c3ce1b6a25d806697a0b97807dfee35f8b92e9a4caabecef4c96c83ecc3223"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4143,8 +4167,8 @@
     {
       "path": "forensics/tools/closure_discipline.py",
       "role": "tool",
-      "bytes": 70198,
-      "sha256": "2a8bf7d8aa5a5ab0c6495b269d6d02dc932b088ac2a911de172cc2c2df67b0d1"
+      "bytes": 110673,
+      "sha256": "a12ed7e9ea1c203a0e902b9caecbfb8cba009f0c85aa6f961e407ecce2e73045"
     },
     {
       "path": "forensics/tools/code_scanning_export.py",
@@ -4179,8 +4203,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2323782,
-      "sha256": "60cece9cc4f9092b871236259247e5cd97519741b9272f45c9644605fcc2d7b0"
+      "bytes": 2330818,
+      "sha256": "efa43a26469e15512af39f957447530e6ef17859659f188f78de62b71b4369f9"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6471,8 +6495,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 23786,
-      "sha256": "bd70da0173aa204607eebacb59ad3649d0c217d9965267137a72b0ee8cc1dba0"
+      "bytes": 47977,
+      "sha256": "78b482ba1c9c6cf3b881891fc38b75fd0dc6e8ddd830b8e22ee2a84f953dd2f4"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
@@ -8037,8 +8061,8 @@
     {
       "path": "src/asn1/x_info.rs",
       "role": "source",
-      "bytes": 6461,
-      "sha256": "24632d34961a849a133d8da0191d3b5cd8c229076331fb440e72d1cf84788bae"
+      "bytes": 6863,
+      "sha256": "a6d410f34f6f92a5eb5fb20b3df5e339f8ccc750ab600137fbf80e021cc14a14"
     },
     {
       "path": "src/asn1/x_int64.rs",
@@ -8055,8 +8079,8 @@
     {
       "path": "src/asn1/x_pkey.rs",
       "role": "source",
-      "bytes": 7738,
-      "sha256": "cf6d6dc73f8d1cabc119b6b5ef9aaf7f437e01268ca3b05dc74fe97336bbeafb"
+      "bytes": 8169,
+      "sha256": "53f9b7348c302d20ea795ae11e17f7336ffaf503b8382734e2ad7a25afa6f5a4"
     },
     {
       "path": "src/asn1/x_sig.rs",
@@ -8115,8 +8139,8 @@
     {
       "path": "src/async/async_wait.rs",
       "role": "source",
-      "bytes": 23102,
-      "sha256": "9160d83e8e8f9b5cd5139ccaafef8ee3b2475b6f5c97d52ea27587e9afc5c521"
+      "bytes": 23543,
+      "sha256": "66ff94a618960851a4a76425b4636fdc3063deb89e41442eaff6863c12b72e26"
     },
     {
       "path": "src/async/mod.rs",
@@ -8169,8 +8193,8 @@
     {
       "path": "src/bn/arith.rs",
       "role": "source",
-      "bytes": 261447,
-      "sha256": "2e0090200ab22a7c634bb3b66555a9829c076ca088775efb39b45c0f97619553"
+      "bytes": 268178,
+      "sha256": "db15c4f20ac78a966728aeb2ec190b2fa602c948e307a25942e1caefb381eb46"
     },
     {
       "path": "src/bn/barrett.rs",
@@ -8295,8 +8319,8 @@
     {
       "path": "src/bn/mont.rs",
       "role": "source",
-      "bytes": 162639,
-      "sha256": "0f09fd3f20a0e7c1089a84dfd164f41b0926828fa086a3028bb7945e674afc74"
+      "bytes": 172831,
+      "sha256": "30c3ee531529dbf70ca93d9b2b5e1afdf256b1118b57620e9a010f93c2e6fb5a"
     },
     {
       "path": "src/bn/nist.rs",
@@ -8385,8 +8409,8 @@
     {
       "path": "src/cmp/cmp_ctx.rs",
       "role": "source",
-      "bytes": 63555,
-      "sha256": "1b3483c9a2c33226c30d73f9b166bd66cb057565e71c5562b0995af4300a58a9"
+      "bytes": 64021,
+      "sha256": "4a5a8188aaddb4de5b31e90b439a561165e4fee71c9c69975c3c52f5215b1a41"
     },
     {
       "path": "src/cmp/cmp_genm.rs",
@@ -8421,8 +8445,8 @@
     {
       "path": "src/cmp/cmp_server.rs",
       "role": "source",
-      "bytes": 61343,
-      "sha256": "87bcba36f8215ba6907e65869047fb5a6c3a7993e53147a77656b13e70c012b8"
+      "bytes": 61702,
+      "sha256": "e4b9660bdf8797ab8f4e3bb1a4e7a0a6482923a39f3cd38b59800f511a780ed7"
     },
     {
       "path": "src/cmp/cmp_status.rs",
@@ -8595,8 +8619,8 @@
     {
       "path": "src/context/core_bio.rs",
       "role": "source",
-      "bytes": 23229,
-      "sha256": "68874f1c7cbc660b764b00d163268b11a6a6f0280da2c64fea850b45162bfdbf"
+      "bytes": 23586,
+      "sha256": "7edaf5c275db68502f7ab8e2f6f4adfb72b9ca9d0acc3469f4f2751ff045f871"
     },
     {
       "path": "src/context/dispatch.rs",
@@ -8619,8 +8643,8 @@
     {
       "path": "src/context/thread_data.rs",
       "role": "source",
-      "bytes": 25030,
-      "sha256": "2ace9598979d2b27d5289a9e4f83ee810c7a802b746e85498fd678b0691fa45e"
+      "bytes": 25412,
+      "sha256": "5eb0e357c0acc3393dde9f6d9b96dca28746e7d0caa8b255343aa67043241e7a"
     },
     {
       "path": "src/crmf/crmf_asn.rs",
@@ -8673,8 +8697,8 @@
     {
       "path": "src/ct/ct_policy.rs",
       "role": "source",
-      "bytes": 11825,
-      "sha256": "5c9961bf287b3489dc5e069092c87525e0ec99e0534931ec00a6bbd86168fb92"
+      "bytes": 12247,
+      "sha256": "ff9ecf90fb4e02d26dde0335c711c2343cd3d02ec79c1526d48f88bad300c8d7"
     },
     {
       "path": "src/ct/ct_prn.rs",
@@ -8685,14 +8709,14 @@
     {
       "path": "src/ct/ct_sct.rs",
       "role": "source",
-      "bytes": 34762,
-      "sha256": "0609d7d3ce374fd5c5f010db9e265d39959849a39fb7f8f8c9b8c065e76b9ff3"
+      "bytes": 35129,
+      "sha256": "fdfb2d7d7bf53253abea2b922ccf290dcd99095e8316b164a57838178917e1f0"
     },
     {
       "path": "src/ct/ct_sct_ctx.rs",
       "role": "source",
-      "bytes": 22563,
-      "sha256": "d75ab7a1037ce77341bb52c6a862b12f30c689d5a0816c6b40f0be10b5a6548b"
+      "bytes": 22973,
+      "sha256": "43b7e6d75d7a55e820b36f8df92e72cbda3d20e4cea9ef0b317d64ed548c2e47"
     },
     {
       "path": "src/ct/ct_vfy.rs",
@@ -8727,14 +8751,14 @@
     {
       "path": "src/decoder_lib.rs",
       "role": "source",
-      "bytes": 78932,
-      "sha256": "b5fc8632715815493caff5562949f8ac4f2f43fabd59ec1d9ecd1a7accea475b"
+      "bytes": 79424,
+      "sha256": "e0dc93edcd66bf2e3de788ef622b4fd4474f46cf000df6ff1e2b15c322f2e445"
     },
     {
       "path": "src/decoder_meth.rs",
       "role": "source",
-      "bytes": 68083,
-      "sha256": "fbee24b554f270f9d662444b427023949b8df67023499be7c2f5525ebc47f6a1"
+      "bytes": 68600,
+      "sha256": "1c9c26c27110d70f1f36966d85c0285c14bb9608b12af392ceed5326fd06da14"
     },
     {
       "path": "src/decoder_pkey.rs",
@@ -8823,8 +8847,8 @@
     {
       "path": "src/dh/object.rs",
       "role": "source",
-      "bytes": 50905,
-      "sha256": "33c988f4bbf89957ba8dbdf59b0a67b5f0a2d9c5ee2237fb7b633157d3fba648"
+      "bytes": 51361,
+      "sha256": "0f79c126cc92542630f76c6ea0702667db018695923212504a567da55f97c47e"
     },
     {
       "path": "src/dh/pmeth.rs",
@@ -8895,14 +8919,14 @@
     {
       "path": "src/digest/ripemd.rs",
       "role": "source",
-      "bytes": 14078,
-      "sha256": "f8019fe9b20aaea719ab33b71841b7fd45a5704f3c545211b0ae3a0fe85a79ea"
+      "bytes": 14744,
+      "sha256": "85701ec33120155fb6df6ce32dae7a8beee2337100fd4f381ab7c74942b5f2cb"
     },
     {
       "path": "src/digest/sha1.rs",
       "role": "source",
-      "bytes": 21697,
-      "sha256": "222423c5984ff7a23d495f2da665b664dda263b0c3cc284919aaaff0312fb779"
+      "bytes": 22352,
+      "sha256": "b47bae5794460fc7eeb7e598ed214dcd083ffcb4be5b88ae8cd79fefc193beda"
     },
     {
       "path": "src/digest/sha2.rs",
@@ -8919,8 +8943,8 @@
     {
       "path": "src/digest/sm3.rs",
       "role": "source",
-      "bytes": 11594,
-      "sha256": "4cc0ddcc1483bb0a1c42dbbbbcc60d1543f4ec225469373e1670416a94337fac"
+      "bytes": 12247,
+      "sha256": "331022bc62331695798dbe756b900c392bab277f4018a4c2813b4cb0113a50b9"
     },
     {
       "path": "src/digest/tables.rs",
@@ -9003,8 +9027,8 @@
     {
       "path": "src/dsa/object.rs",
       "role": "source",
-      "bytes": 55104,
-      "sha256": "990c476338986a13266ab3abfc7934879d5a64de0dce16a967792d71dc007894"
+      "bytes": 55562,
+      "sha256": "e8177ca7b1e66a118b56658698ea181907218e99291045c5efd304b0ced27461"
     },
     {
       "path": "src/dsa/ossl.rs",
@@ -9015,8 +9039,8 @@
     {
       "path": "src/dsa/pmeth.rs",
       "role": "source",
-      "bytes": 21171,
-      "sha256": "318f8d23bc5e9cc5e5d39641dcf7bf1a40bd520a45ff13ee506fe5d497058948"
+      "bytes": 21520,
+      "sha256": "cb76647a5dda296b0602a03309d27501fe35209e1ccd8a2bfa4b6c179a3b907b"
     },
     {
       "path": "src/dsa/prn.rs",
@@ -9045,8 +9069,8 @@
     {
       "path": "src/dso/mod.rs",
       "role": "source",
-      "bytes": 47145,
-      "sha256": "a160c0a51a5289bd5c6cf2abe375c5116cd6957676ba0171dddb5556ca4ce00b"
+      "bytes": 47588,
+      "sha256": "63896be587ceff92d00bf7dd05412231f981e34dc1c9ec5232f2c28e92a0f6b4"
     },
     {
       "path": "src/dso_leaf.rs",
@@ -9159,8 +9183,8 @@
     {
       "path": "src/ec/ecx_key.rs",
       "role": "source",
-      "bytes": 13697,
-      "sha256": "115c1d04a951e4c3eb76b3348887f6b3c5b48a4ea035dd023c14e2de057ce134"
+      "bytes": 14203,
+      "sha256": "ea90004349f0096b953b89f4ea8f23d2ab3cf74322a4a50704b1e81c46f6ad89"
     },
     {
       "path": "src/ec/ecx_meth.rs",
@@ -9213,8 +9237,8 @@
     {
       "path": "src/ec/mult.rs",
       "role": "source",
-      "bytes": 88427,
-      "sha256": "ca7824b2a49322a2f145a4674369ecbb55e399da857e12c466de4a9ae753b259"
+      "bytes": 88872,
+      "sha256": "b861e09a11dcd1bd6899285d8a05a641246e11371d031f635ccbc4ed47903d86"
     },
     {
       "path": "src/ec/nist.rs",
@@ -9315,20 +9339,20 @@
     {
       "path": "src/encoder_lib.rs",
       "role": "source",
-      "bytes": 53844,
-      "sha256": "d78fb95bd06141bdb4fd85b70395bb21265b8178691becf37a45f10e8ba4d4c7"
+      "bytes": 54336,
+      "sha256": "d9a943604dbd0769f08d81f11f00c90d1151efb007c573ae2c976d5b284de2ba"
     },
     {
       "path": "src/encoder_meth.rs",
       "role": "source",
-      "bytes": 65565,
-      "sha256": "62ca3aaeb54a3c84736d019d26e95ed100324283be560afcb528c61b82504f28"
+      "bytes": 66628,
+      "sha256": "093a83ab60f8b62c06f1a5e0cff0475dc74c223a55bf3f0600dd84f028b7ddb2"
     },
     {
       "path": "src/encoder_pkey.rs",
       "role": "source",
-      "bytes": 28110,
-      "sha256": "09acded17af712ca08829b041da45b8746de5f82dbeb974801409c403ed1f4bb"
+      "bytes": 28473,
+      "sha256": "e7a195ca96aaff9f8b7705025834f973f22b7946f9f39563717084c131696896"
     },
     {
       "path": "src/engine/eng_all.rs",
@@ -9351,8 +9375,8 @@
     {
       "path": "src/engine/eng_dyn.rs",
       "role": "source",
-      "bytes": 48732,
-      "sha256": "466ccaddfc107bd59fde1c8e6a5e25695b714dea3912164ade02d0e6a0915ae2"
+      "bytes": 49201,
+      "sha256": "460f0eec4c7ea7f1952263cb71e0cb65a6b87cf0bbd7e1b4927b1ecafb2e981e"
     },
     {
       "path": "src/engine/eng_fat.rs",
@@ -9387,8 +9411,8 @@
     {
       "path": "src/engine/eng_table.rs",
       "role": "source",
-      "bytes": 59989,
-      "sha256": "825d7a106cb10cf7807f80a1fdd9acc1831ef3542432037ae2a96f68cb4cb941"
+      "bytes": 60432,
+      "sha256": "c14e389c10c07a0bd6f7a5034ee15e337bff89d9c5a84a204577606f8846eec7"
     },
     {
       "path": "src/engine/mod.rs",
@@ -9483,14 +9507,14 @@
     {
       "path": "src/evp/asymcipher.rs",
       "role": "source",
-      "bytes": 65195,
-      "sha256": "3acebdbefff162b7db27bd84d38d15511daeb9f15d47ba635f3dc12c0b06232d"
+      "bytes": 65614,
+      "sha256": "96c7e2958df5f851897b1852c0535b29516136dd8d5b68cbda64e6d442c2e9d5"
     },
     {
       "path": "src/evp/bio_enc.rs",
       "role": "source",
-      "bytes": 91194,
-      "sha256": "31eef60f836438ddfb643768ec250074d14bdf48fde6b6a772f76744df2c40df"
+      "bytes": 92180,
+      "sha256": "55f50b33b177d04ca4eebb329e1c403417713ce38fbe7f83f8b389b057259c69"
     },
     {
       "path": "src/evp/bio_ok.rs",
@@ -9519,8 +9543,8 @@
     {
       "path": "src/evp/cipher_ctx.rs",
       "role": "source",
-      "bytes": 212147,
-      "sha256": "525a52fcbfee76d1e0304e55ca2347ed760d27a5db1a4ea2b9bd2d7a21f38052"
+      "bytes": 212585,
+      "sha256": "b1e64fa52abdd4bbd7ead89c34df4bf9a2c7941fa4b1a23377a0052329becfef"
     },
     {
       "path": "src/evp/digest.rs",
@@ -9633,8 +9657,8 @@
     {
       "path": "src/evp/encode.rs",
       "role": "source",
-      "bytes": 45652,
-      "sha256": "4673e597d4db34987d2dc0f214e59a071bbdf4ca68b99a6f373b55cd588ae968"
+      "bytes": 46005,
+      "sha256": "658a773dc3ff66035c20053bd2319c5d919b39d77be4596d834d8cdad9543b64"
     },
     {
       "path": "src/evp/evp_cnf.rs",
@@ -9663,8 +9687,8 @@
     {
       "path": "src/evp/exchange.rs",
       "role": "source",
-      "bytes": 60701,
-      "sha256": "7b691f818c0f703d2cedeb7614c5cd478aa7c6d3c2df5ae8041c1c5770d3a4f9"
+      "bytes": 61102,
+      "sha256": "c148fb9daa9d549702c40ebfb8843dcec69c2f7ae067d5551b4d7c91ce0718c0"
     },
     {
       "path": "src/evp/fetch.rs",
@@ -9681,14 +9705,14 @@
     {
       "path": "src/evp/kem.rs",
       "role": "source",
-      "bytes": 49954,
-      "sha256": "69a744ce6c5fb364fd7cbee8716080913aec2867539c9ca34faa66d8f1fd5dea"
+      "bytes": 50344,
+      "sha256": "2d7606fa77900199e2b44122a78a0fe41eefd8b5d7b3089514b87332bd283dea"
     },
     {
       "path": "src/evp/keymgmt.rs",
       "role": "source",
-      "bytes": 77018,
-      "sha256": "ca8d1063d71f5b5bdc5bc48af936b43a56a7bca10467fea8e66075a40b9b4e18"
+      "bytes": 77410,
+      "sha256": "33f0bbe8dc72f7ae7ac8787da9c8d9d69d0a3469b09093a1062962e92829d8cb"
     },
     {
       "path": "src/evp/keymgmt_lib.rs",
@@ -9837,14 +9861,14 @@
     {
       "path": "src/evp/pkey.rs",
       "role": "source",
-      "bytes": 255072,
-      "sha256": "9b664cccb0420702c8ae14d4b1955f6711286e42fbac4416b6b21b1a4ccbf477"
+      "bytes": 255539,
+      "sha256": "93290133837357fd922af411c76470a037df344b356ab6c1d0c513bcd34c6ffe"
     },
     {
       "path": "src/evp/pkey_asn1.rs",
       "role": "source",
-      "bytes": 60567,
-      "sha256": "edc6cbc893da71643ca220280d2a77e9a549556dd2c8548542ea89f5ab3245ea"
+      "bytes": 60952,
+      "sha256": "102b7cac8965df472fb8d1e94d2f61f87ec91f601785af6ef5e9ca14d86bf7a1"
     },
     {
       "path": "src/evp/pkey_ctx.rs",
@@ -9873,20 +9897,20 @@
     {
       "path": "src/evp/rand.rs",
       "role": "source",
-      "bytes": 92717,
-      "sha256": "ab92afb913d589ad169db6a08e3fd55401b89aa8f11d1cff812790c8d0cc78c5"
+      "bytes": 93103,
+      "sha256": "a63898b34d569b3520158913e555f16a4431fc826bce4994bcef48eaa9aacc9d"
     },
     {
       "path": "src/evp/signature.rs",
       "role": "source",
-      "bytes": 105795,
-      "sha256": "933ee5f883a9d29b2bbbf7b1a9359e76c0a364062450ecaf7375fd77fcafa653"
+      "bytes": 106196,
+      "sha256": "f7caaba91057279032f54eed1aaa1f541804357a8e33d77f91bc85bdf7594384"
     },
     {
       "path": "src/evp/skeymgmt.rs",
       "role": "source",
-      "bytes": 83876,
-      "sha256": "ab2ae80ce74988e3a6d9f893d73628692d31d70d3168a8c9aa30b210e75da83e"
+      "bytes": 84270,
+      "sha256": "f968a81266c63b4e40def4f9f922db5a62264afdf39f5d597d49528fe4c23a5a"
     },
     {
       "path": "src/evp_leaf.rs",
@@ -9963,8 +9987,8 @@
     {
       "path": "src/hpke/mod.rs",
       "role": "source",
-      "bytes": 159384,
-      "sha256": "0ab748eb7ec08f06459bb7a36805b7aac495dc5412f6bc4a1ef67bac73223698"
+      "bytes": 159756,
+      "sha256": "6c4d5aa7889b0a92c893f8fff536c76f9dc5053e9509bb17199dc05206d4bab8"
     },
     {
       "path": "src/http/http_client.rs",
@@ -10053,8 +10077,8 @@
     {
       "path": "src/mac_leaf.rs",
       "role": "source",
-      "bytes": 4779,
-      "sha256": "3cd1d564585155bc1ba5cfb7439e43c25ed0785abb7b6bf0e1e6f525b458c180"
+      "bytes": 5221,
+      "sha256": "433d87f869bc43259549015236384924d29500a0abcce4a48c731ec24039daf8"
     },
     {
       "path": "src/mem_coords.rs",
@@ -10221,14 +10245,14 @@
     {
       "path": "src/modes/ocb.rs",
       "role": "source",
-      "bytes": 37650,
-      "sha256": "03f30168c124d586ad08fb8013001bd2509328c0f6996ca9db5e43fbd0a42bd2"
+      "bytes": 38101,
+      "sha256": "19c806861a48d73afe4308e9db50bb3d85a7fcdba07bb48f90952450973c3e98"
     },
     {
       "path": "src/modes/siv128.rs",
       "role": "source",
-      "bytes": 31275,
-      "sha256": "a1af8b62c15575af0ca0698fff5b3bcf372eaec23af1798fc8b074a703d11530"
+      "bytes": 31630,
+      "sha256": "3faccb65d71b6b73e7a63892d739e4680143dcc6f793e4eba7211a4e20ba6233"
     },
     {
       "path": "src/modes/wrap.rs",
@@ -10311,8 +10335,8 @@
     {
       "path": "src/owned_ctx_model.rs",
       "role": "source",
-      "bytes": 19390,
-      "sha256": "4ad24f9d205b3ccc8b4ec8fb36f4babeac22c2f7f5ff77cdcb8544be7b2c946f"
+      "bytes": 19728,
+      "sha256": "12823efc2a01edaa0e3cc816a382b13c43844bddbbe2a0c46126ea9d974286c1"
     },
     {
       "path": "src/owned_leaf/mod.rs",
@@ -10617,8 +10641,8 @@
     {
       "path": "src/property/globals.rs",
       "role": "source",
-      "bytes": 11306,
-      "sha256": "3b77fd9c7180e20fc1e415aaf9e97beea63defb5a464c0088722eb4afc50f749"
+      "bytes": 11673,
+      "sha256": "9cf9405b8fbccc675ae880dbf13d35f466aa9cc931f64384e57c550f05e823bd"
     },
     {
       "path": "src/property/list.rs",
@@ -10683,8 +10707,8 @@
     {
       "path": "src/provider/child.rs",
       "role": "source",
-      "bytes": 32618,
-      "sha256": "d5fd40b90239a5444bff4c79109f3c096f6d42d1c95cfb223a01d894bafafefd"
+      "bytes": 32944,
+      "sha256": "9eef058f617b242bed58ca4833753b2e3d0be8cc2f68122ee3e745b1c9acd7db"
     },
     {
       "path": "src/provider/cipher.rs",
@@ -10707,8 +10731,8 @@
     {
       "path": "src/provider/conf.rs",
       "role": "source",
-      "bytes": 49248,
-      "sha256": "96e930f883f10194f2775c4beea9b3ae3223f934625d1a3abe3558d7419ff310"
+      "bytes": 49937,
+      "sha256": "9cd6a67cba8d82b66f103702f9277c8aaa32087adfd025ad54d4d214782f0f19"
     },
     {
       "path": "src/provider/core_dispatch.rs",
@@ -10725,14 +10749,14 @@
     {
       "path": "src/provider/decode_der2key.rs",
       "role": "source",
-      "bytes": 126087,
-      "sha256": "258cdb3df46f38048268abf6cd6e422d7a7b77e1e927ee235b06b77b99e653fa"
+      "bytes": 126716,
+      "sha256": "8780a9e1a038c1c651f401b430ecbd2aa93f2e4a8225f6c209483ce14675ae41"
     },
     {
       "path": "src/provider/decode_epki2pki.rs",
       "role": "source",
-      "bytes": 22643,
-      "sha256": "90dba80f30bca2cad4a4ec829161db7d96b792fe8be63f94ad628d40e70728cf"
+      "bytes": 23164,
+      "sha256": "352906bbd8bcfcf2877c295d161ad7c16231190b3d14cd0787c2793025fb864e"
     },
     {
       "path": "src/provider/decode_msblob2key.rs",
@@ -10743,20 +10767,20 @@
     {
       "path": "src/provider/decode_pem2der.rs",
       "role": "source",
-      "bytes": 31696,
-      "sha256": "4fc14c16dec68f69c66cba2de3c61c41c0f7d862781b602b3d20c731ea417736"
+      "bytes": 32215,
+      "sha256": "dc8353f7d4426dd5c585b78adc64fd9fa582042b4f907a57828c7193002cc4a9"
     },
     {
       "path": "src/provider/decode_pvk2key.rs",
       "role": "source",
-      "bytes": 21321,
-      "sha256": "6d0c4b2f88b265503eb202854eff4ed16a2d7be74679a7e94ae658f75abb5d6e"
+      "bytes": 21961,
+      "sha256": "8f28d4c02a9ea4c83fd5506cd63a94af3d30b9f2e1c5ee788f9e6c73baa505b9"
     },
     {
       "path": "src/provider/decode_spki2typespki.rs",
       "role": "source",
-      "bytes": 18459,
-      "sha256": "4d123245093887f8a88b65d3bb454795ac2341fd1a66b22d7dc274df351cfa68"
+      "bytes": 18968,
+      "sha256": "1218a085a8b6138e6a833373a9703de548023f42b3035064ea4bb0d64205e2b6"
     },
     {
       "path": "src/provider/der_dsa_sig.rs",
@@ -10833,8 +10857,8 @@
     {
       "path": "src/provider/ec_kem.rs",
       "role": "source",
-      "bytes": 56471,
-      "sha256": "43c81077e9b7ed03418750eb6c5c9a4db078dfad099d66621be7df1f57b1fe41"
+      "bytes": 57247,
+      "sha256": "e13efceac395961bf1f7cfbe8ddb81a3f0271abc605bd30e3891543a2f9fbcd0"
     },
     {
       "path": "src/provider/ec_kmgmt.rs",
@@ -10869,8 +10893,8 @@
     {
       "path": "src/provider/ecx_kmgmt.rs",
       "role": "source",
-      "bytes": 74470,
-      "sha256": "f22c144e2f1c445949a3e008a8616d84867177d91625e5fb807fd4112509674a"
+      "bytes": 75210,
+      "sha256": "43f5221cbfbd6414a5b2b26b4175d9ac44a26ead9dbf01bf5427da971b1e482c"
     },
     {
       "path": "src/provider/eddsa_sig.rs",
@@ -10893,8 +10917,8 @@
     {
       "path": "src/provider/encode_key2ms.rs",
       "role": "source",
-      "bytes": 22607,
-      "sha256": "7bd5aa2320eb8904bd986379745e7886a1c8f10b4985d44f912f86af9794513e"
+      "bytes": 23196,
+      "sha256": "883130d680e20bafb0f03e8839d5be59bac970e85511c9057cf8ad22e8550a9f"
     },
     {
       "path": "src/provider/encode_key2text.rs",
@@ -10917,14 +10941,14 @@
     {
       "path": "src/provider/file_store.rs",
       "role": "source",
-      "bytes": 61386,
-      "sha256": "b764b02918950093c0a7d7694b31bdb70a42849261e1d4f5385b6cbd6d1df8c9"
+      "bytes": 62098,
+      "sha256": "01eb74ae0259602b8edf61cfda32582776e9e0f58ad2e3cc222e344214ef6c7a"
     },
     {
       "path": "src/provider/file_store_any2obj.rs",
       "role": "source",
-      "bytes": 31827,
-      "sha256": "b795672cd84c5e0527c451407796257cb5999b15068c9b20c0ae52878b38a33a"
+      "bytes": 32403,
+      "sha256": "57b5ded6991b86b27169ce0bbeb35f5f11ce6eb4e2d70eff1a83d4b2ba57f735"
     },
     {
       "path": "src/provider/init.rs",
@@ -10971,8 +10995,8 @@
     {
       "path": "src/provider/mac_legacy_kmgmt.rs",
       "role": "source",
-      "bytes": 44360,
-      "sha256": "8f284067ef6b17dc3738f09083df74a0e0388b3755dec10f255a7fc79031bcc9"
+      "bytes": 45085,
+      "sha256": "a71c7ea82dbc96c8f4cb5e65d1c233d2d5c20fb51c059a355019f0fea465e0f0"
     },
     {
       "path": "src/provider/mac_legacy_sig.rs",
@@ -10995,8 +11019,8 @@
     {
       "path": "src/provider/ml_dsa_kmgmt.rs",
       "role": "source",
-      "bytes": 48955,
-      "sha256": "d3632acefd6a37ea772aa6433817b0777c2c10b36ccaef08e83fd89b784fb766"
+      "bytes": 49740,
+      "sha256": "205d26b44c78603bbc7683aa170cb244eafd4b56b913a138e718e9abb907fc52"
     },
     {
       "path": "src/provider/ml_dsa_sig.rs",
@@ -11013,8 +11037,8 @@
     {
       "path": "src/provider/ml_kem_kem.rs",
       "role": "source",
-      "bytes": 20280,
-      "sha256": "b908f340a02d5d38c07f91a08788744b7a4dfcfec2309c9af863402c0737747d"
+      "bytes": 21043,
+      "sha256": "d18e87ed51ddfee8d86d9d937fbcb8752fc1c0e6a4511812313bf61688f93bbe"
     },
     {
       "path": "src/provider/ml_kem_kmgmt.rs",
@@ -11025,8 +11049,8 @@
     {
       "path": "src/provider/mlx_kem.rs",
       "role": "source",
-      "bytes": 22088,
-      "sha256": "8fff7802d9b822a307ab614332099f93316fa43ea2240d1b2585ae4fa760e1ee"
+      "bytes": 22844,
+      "sha256": "bf972ebf69f67682af8f001c183bb69b11591de5c7c2ec1383511770905931ec"
     },
     {
       "path": "src/provider/mlx_kmgmt.rs",
@@ -11055,8 +11079,8 @@
     {
       "path": "src/provider/rsa_kem.rs",
       "role": "source",
-      "bytes": 27264,
-      "sha256": "c560e67c8fa2d0a2f2d59241a20e8b2c80a1bad3230ac6fd4132608618f12410"
+      "bytes": 27900,
+      "sha256": "035dba71f67883a032c9e5f8f44e1460542806f0d53e576aaa367bdeb4dd907b"
     },
     {
       "path": "src/provider/rsa_kmgmt.rs",
@@ -11085,8 +11109,8 @@
     {
       "path": "src/provider/seed_src.rs",
       "role": "source",
-      "bytes": 60012,
-      "sha256": "82ca5e336da15a2deadc5e63e6e2af51c02f45f6bd60b1bb72a10be2ffb95851"
+      "bytes": 60812,
+      "sha256": "f94456e7389db3298d01a3e6b58e60c3dc1f47d3538510367754a9f14bc3ddda"
     },
     {
       "path": "src/provider/seeding.rs",
@@ -11103,26 +11127,26 @@
     {
       "path": "src/provider/skeymgmt.rs",
       "role": "source",
-      "bytes": 16483,
-      "sha256": "fee3ba9a6dd276b9652eee35fd89ea1ac974b1ee43365de9c0f0e39bb7f1b30d"
+      "bytes": 17168,
+      "sha256": "d08e9142e69baf3d783c6dfc3fac72c9b198e5fa1526d6fb681c969a2c56eda7"
     },
     {
       "path": "src/provider/slh_dsa_kmgmt.rs",
       "role": "source",
-      "bytes": 39228,
-      "sha256": "c5ba7b19ae55efb0d7d019a5df698b948c6fd460c31cbfaaab4f126f81b6ae54"
+      "bytes": 40011,
+      "sha256": "624f568a299da516e0939de905db91246a94bdcc7ee213e495a0d475828f0c65"
     },
     {
       "path": "src/provider/slh_dsa_sig.rs",
       "role": "source",
-      "bytes": 53050,
-      "sha256": "6652cdd8627d6261d5f76bf8eec2f1ff9634df1fa0a99450560d0d67f29cd986"
+      "bytes": 53776,
+      "sha256": "19de61fb9f5d98b5a160527890533da7136a9eb783a16c00797fc4ba2b544e2c"
     },
     {
       "path": "src/provider/sm2_enc.rs",
       "role": "source",
-      "bytes": 19464,
-      "sha256": "8b2c7abc3331a4a01eb3170a192b9e7218678bb409bdc4b0d61f6a5626acf99e"
+      "bytes": 20118,
+      "sha256": "1f1f1e426cede9b4d5b4f1c9650dd14bf29c3fb2908ff3e98e7c8a82b5339976"
     },
     {
       "path": "src/provider/sm2_sig.rs",
@@ -11289,14 +11313,14 @@
     {
       "path": "src/rsa/object.rs",
       "role": "source",
-      "bytes": 154759,
-      "sha256": "8cb6ba852bb49ea49006c472936001deccbf668f795b29cf9f519754257be829"
+      "bytes": 155755,
+      "sha256": "70a333c60bc999a8c8de6e3515c952d55b612bb1196269b38097bb63aa6bd3d0"
     },
     {
       "path": "src/rsa/ossl.rs",
       "role": "source",
-      "bytes": 357074,
-      "sha256": "c8d25db5714300f6e1a066bea695d2b3304e3311f0e2677ec13597fff9a3357a"
+      "bytes": 360688,
+      "sha256": "4d285bae72ac9ff2cfe24a33e657643d79e09ae39598d196e93a18bac58a5af3"
     },
     {
       "path": "src/rsa/pmeth.rs",
@@ -11361,20 +11385,20 @@
     {
       "path": "src/runtime/bio/bf_buff.rs",
       "role": "source",
-      "bytes": 34194,
-      "sha256": "c0bb16c5f3eb24516aef608bfdd6265382988992185a08e5be4ac25c2a68dfca"
+      "bytes": 34934,
+      "sha256": "ecf4d49aef425da29799c4f8082e7e0b44d372e57de2e4f5ca446446bba726b7"
     },
     {
       "path": "src/runtime/bio/bf_lbuf.rs",
       "role": "source",
-      "bytes": 22116,
-      "sha256": "f23bbe055f198876452d5ee0b7a0149cc9050681bc131749e56a9226dc25a6f5"
+      "bytes": 22758,
+      "sha256": "9c45b4bf52feeccdbd320cc9500ec7baa6feeabc4db68ed11f02f8677b671fd8"
     },
     {
       "path": "src/runtime/bio/bf_nbio.rs",
       "role": "source",
-      "bytes": 12288,
-      "sha256": "4499b63d1c29cb9d1bd67f01695a923ba7a7f3c2ab4122cf0d4ad05525dd3b0c"
+      "bytes": 12799,
+      "sha256": "0499fcf1bc3b6b435cd81e9538832f9fd51d7b530b51ff8c879e0d8b3413207a"
     },
     {
       "path": "src/runtime/bio/bf_null.rs",
@@ -11385,8 +11409,8 @@
     {
       "path": "src/runtime/bio/bf_prefix.rs",
       "role": "source",
-      "bytes": 12837,
-      "sha256": "1403cc3193b60439fa0216fc4dbc22c01f3aa82db18114949516e2bedd10b586"
+      "bytes": 13495,
+      "sha256": "5901513597b900adefd41d3fcac3e71b5d9473c7b62f70bbc2ae8cef197b24f4"
     },
     {
       "path": "src/runtime/bio/bf_readbuff.rs",
@@ -11421,32 +11445,32 @@
     {
       "path": "src/runtime/bio/bss_acpt.rs",
       "role": "source",
-      "bytes": 40736,
-      "sha256": "6f78041ed899e3b166d04cbffde8c41905f34ae3039aac0801fe71b035533b1d"
+      "bytes": 41555,
+      "sha256": "8da28a019e321344fc8c8100e553eef8545a0c362d7c2185c8373078dc0d2f02"
     },
     {
       "path": "src/runtime/bio/bss_bio.rs",
       "role": "source",
-      "bytes": 30760,
-      "sha256": "b35db4938db9d951538fd1f8edae6f5ea40199e79a2bc4579442e9468d81bbb4"
+      "bytes": 31412,
+      "sha256": "a2dda182606862be442d9728b69a19ac231e390165498ae5f33b42b5468c37a8"
     },
     {
       "path": "src/runtime/bio/bss_conn.rs",
       "role": "source",
-      "bytes": 62910,
-      "sha256": "6d58bc9a56d89b5fe81a85278756c7d0f41ef7e39eb0ce31b625e5f03ac43aa3"
+      "bytes": 63695,
+      "sha256": "2c6e13f2e443a9aa4f1a1f9c8488989f2a6ce9d16bfbf2146de76091c3a3f25e"
     },
     {
       "path": "src/runtime/bio/bss_dgram.rs",
       "role": "source",
-      "bytes": 83027,
-      "sha256": "5567b1e24c3f3a70b6e6b47ed7245e62755b18a447598eb72e906fecb39fac19"
+      "bytes": 83589,
+      "sha256": "c2e427cf4f70b7b21cc45a4b831958c6d047a16c1a63aa34d90e827c698fbf31"
     },
     {
       "path": "src/runtime/bio/bss_dgram_pair.rs",
       "role": "source",
-      "bytes": 58882,
-      "sha256": "b26c7186f442d7a8bbbc86621f4ec0d7685fd1b42a78d1478b9b2bef532f3d59"
+      "bytes": 59585,
+      "sha256": "7fe49f9df1c7c61ed4a34636fc0b8d83ccf7d9fd084c27a527729f572bae4901"
     },
     {
       "path": "src/runtime/bio/bss_fd.rs",
@@ -11469,8 +11493,8 @@
     {
       "path": "src/runtime/bio/bss_mem.rs",
       "role": "source",
-      "bytes": 25107,
-      "sha256": "4ad54f2b778e48f822969c47e850fe31823b049b29381a5a37b748d5e01088f8"
+      "bytes": 25929,
+      "sha256": "169bbeb052fb4077b4d828587b0f41a17fb24ffe3e005305a3e5d86dd5e5fa60"
     },
     {
       "path": "src/runtime/bio/bss_null.rs",
@@ -11481,8 +11505,8 @@
     {
       "path": "src/runtime/bio/bss_sock.rs",
       "role": "source",
-      "bytes": 22160,
-      "sha256": "fb092954cb2ba60b8a08eef38035e10c627eec230decf1c81a690b92476dd218"
+      "bytes": 22746,
+      "sha256": "5cc227fe0a210ae56e52c0ddbf2c54867cb53b659adf67811bc3d7ead598a243"
     },
     {
       "path": "src/runtime/bio/comp.rs",
@@ -11493,8 +11517,8 @@
     {
       "path": "src/runtime/bio/core_bio.rs",
       "role": "source",
-      "bytes": 25220,
-      "sha256": "4d704f1b9b75b4ffdb61f7c953a4a7cf58965a0f8b6a1ad02eccc62e5cc90da2"
+      "bytes": 25906,
+      "sha256": "d43fed11c171d71de51b3541dd801beaa606de156dd4576a01c1796c27e27e9f"
     },
     {
       "path": "src/runtime/bio/dump.rs",
@@ -11601,8 +11625,8 @@
     {
       "path": "src/runtime/conf/modparse.rs",
       "role": "source",
-      "bytes": 21848,
-      "sha256": "6b66b2f64143f6b2d4338cd9e2e429778d6801c111350e77861c7515d4d2ea41"
+      "bytes": 22059,
+      "sha256": "7d0ea0d8fb5f4c44797faf9bf67813ea702800e9d4d12963f91e1688b4464598"
     },
     {
       "path": "src/runtime/conf/sap.rs",
@@ -11847,8 +11871,8 @@
     {
       "path": "src/runtime/sparse_array_probe.rs",
       "role": "source",
-      "bytes": 10372,
-      "sha256": "9ae8d37c54074c974640f4c1bd57ce83ebfcee8da6a3749d3b3c0a6905153329"
+      "bytes": 10709,
+      "sha256": "175e8b9f6b9452f649aec85d17fc83c89593ff46586f4eb6e403f4fe5a9a49c0"
     },
     {
       "path": "src/runtime/stack.rs",
@@ -11877,8 +11901,8 @@
     {
       "path": "src/runtime/thread_arch.rs",
       "role": "source",
-      "bytes": 25988,
-      "sha256": "e2c7f46c95594b5b0811dfd1fc8b3365d86be022a6b86322773fb3df5acfb268"
+      "bytes": 26771,
+      "sha256": "7a78c037b382a4459a1a2bd23228b5caa354196251219c8abca7854b4af5eaf1"
     },
     {
       "path": "src/runtime/thread_events.rs",
@@ -11925,8 +11949,8 @@
     {
       "path": "src/selftest/mod.rs",
       "role": "source",
-      "bytes": 29047,
-      "sha256": "6bc8d34f543b09595b9e068635d7a838190cce43c12a88bf2a7803154b5c98b3"
+      "bytes": 29571,
+      "sha256": "51a554f3a03d9af915cbd92ab7e40fda926c0b8536a7d2769b542a14b913b8a3"
     },
     {
       "path": "src/slh_dsa/adrs.rs",
@@ -12075,14 +12099,14 @@
     {
       "path": "src/ssl/bio_ssl.rs",
       "role": "source",
-      "bytes": 38687,
-      "sha256": "d4d298368b5860dca3ecd9209502a219ba4618e50a206779097b376d2900bc46"
+      "bytes": 39349,
+      "sha256": "7569776459c0a079bba5baaed2931f2a2376a72e8faba22e7b04946b46223049"
     },
     {
       "path": "src/ssl/d1_lib.rs",
       "role": "source",
-      "bytes": 21707,
-      "sha256": "b10a620f850942da9e4b1e3761e6df3220048ce3d9daeca4fb75c541887d0f2f"
+      "bytes": 22378,
+      "sha256": "eadc45234e514dd694a09ce264293fc004c4a4087d155a6c88d925b7fd50ab1c"
     },
     {
       "path": "src/ssl/d1_srtp.rs",
@@ -12357,8 +12381,8 @@
     {
       "path": "src/store/store_meth.rs",
       "role": "source",
-      "bytes": 42414,
-      "sha256": "4c867656b84c18c8e1227ffa1c9e17c196e4e8ea6f1bfdd1fa2342acb6d55ec6"
+      "bytes": 43097,
+      "sha256": "b6bf58f02c5b2ab34bf45c826482abc3e0cad046e4b6db6ad4bd40d09c240aa4"
     },
     {
       "path": "src/store/store_register.rs",
@@ -12471,8 +12495,8 @@
     {
       "path": "src/ts/ts_verify_ctx.rs",
       "role": "source",
-      "bytes": 17839,
-      "sha256": "d3e3f38a898873e9ca47727c6b027316574967d90f31438d8174a354ad2fbacb"
+      "bytes": 18532,
+      "sha256": "db44823f6ef90c622a965d8c6fc1e6305298f1abce15091588d021fe423132f4"
     },
     {
       "path": "src/txt_db/txt_db.rs",
@@ -12525,8 +12549,8 @@
     {
       "path": "src/x509/by_store.rs",
       "role": "source",
-      "bytes": 30757,
-      "sha256": "745813291048866b413bdd90a7a0a8c97a3488c8b21dd1aca80164ac8b814d2d"
+      "bytes": 31479,
+      "sha256": "57fed4a09b0910c275f52a9e3359033c8be267251f2db3882a55a14c0de24cc2"
     },
     {
       "path": "src/x509/dane.rs",
@@ -12543,8 +12567,8 @@
     {
       "path": "src/x509/pcy_cache.rs",
       "role": "source",
-      "bytes": 29068,
-      "sha256": "0706306ed138d1afcc71943121515e27a3aa220c6700aaaff29b33740da4f9f1"
+      "bytes": 29819,
+      "sha256": "55b30b16b8b3b38318642f2c48c8d04015ec8ad409e69a60174c36c9d91be4fe"
     },
     {
       "path": "src/x509/pcy_data.rs",
@@ -12759,8 +12783,8 @@
     {
       "path": "src/x509/v3_lib.rs",
       "role": "source",
-      "bytes": 54300,
-      "sha256": "cb33498a08768e8e90368a0ab9dc6e639d931a92d178dd4d8d8eba91da619d0e"
+      "bytes": 54929,
+      "sha256": "793bebf634f52e1e2b89368856a138cd7852b2cecdb51a32b5f13861d8edf0a5"
     },
     {
       "path": "src/x509/v3_ncons.rs",
@@ -12819,8 +12843,8 @@
     {
       "path": "src/x509/v3_purp.rs",
       "role": "source",
-      "bytes": 133662,
-      "sha256": "bafd799a8b5d1f289b6ac2c9cb6c0897e6dd4eb7967e7a1b4592b5cb37c96172"
+      "bytes": 134344,
+      "sha256": "d43d85f9b3a63e15a8d8633e60d217b763b64aae4ffa9edb3a84d0c122f0b997"
     },
     {
       "path": "src/x509/v3_rolespec.rs",
@@ -12891,8 +12915,8 @@
     {
       "path": "src/x509/v3_utl.rs",
       "role": "source",
-      "bytes": 108862,
-      "sha256": "157564dde8c6b0d28e33e44e74fbad2f006f0a115bd0789d4b29bd211d9f20b5"
+      "bytes": 109538,
+      "sha256": "1e0ebe66b4adaf3899876d58319b3ce9cdb94698d53df0b31f1babcd3d2d93f1"
     },
     {
       "path": "src/x509/x509_acert.rs",
@@ -12969,8 +12993,8 @@
     {
       "path": "src/x509/x509_trust.rs",
       "role": "source",
-      "bytes": 37372,
-      "sha256": "a63f55deaccabd0f98da1ca5601d930d299aea5ea2deaf480742f77e77a2eab2"
+      "bytes": 38027,
+      "sha256": "e9d3b0db2f57b20de590d4bf1b2b309b97bf944b3df287cdbaf07aebf67ed74f"
     },
     {
       "path": "src/x509/x509_txt.rs",
@@ -12987,14 +13011,14 @@
     {
       "path": "src/x509/x509_vfy.rs",
       "role": "source",
-      "bytes": 265590,
-      "sha256": "57b00878344c0ab7b715e3ad96b8337e94bb5392428ba9e8e994765b6ca00876"
+      "bytes": 266234,
+      "sha256": "dca939dafeeacd1c3d3844b70d7d0f35a4599a533f126b6f0e0b88da06139bb2"
     },
     {
       "path": "src/x509/x509_vpm.rs",
       "role": "source",
-      "bytes": 66018,
-      "sha256": "030bde14e7d18ebb29dbc47f042eeec9a3977397fc4e162a8c33fd96e483bc9e"
+      "bytes": 66735,
+      "sha256": "d4fa53914d1119a6d7aa981cc7828f4dde1d32db7513bd27e1ef1fb604828aad"
     },
     {
       "path": "src/x509/x509aset.rs",
@@ -13047,8 +13071,8 @@
     {
       "path": "src/x509/x_crl.rs",
       "role": "source",
-      "bytes": 56857,
-      "sha256": "431b7068c3af58d45f54e0ae5ca5a869e16583732022bbdb47b02fe3d2b5095a"
+      "bytes": 57466,
+      "sha256": "0de23e8da0f8e7463a6bc2eb7f81af66b8a15ec0415e42885463d6e8e97ccb32"
     },
     {
       "path": "src/x509/x_exten.rs",

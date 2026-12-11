@@ -83,6 +83,15 @@ struct ProvSm2Ctx {
 // record of raw pointers and a `PROV_DIGEST` of raw pointers, so an all-zero block is a valid
 // `ProvSm2Ctx` the body is sound on (`EC_KEY_free(NULL)` and a reset of an all-NULL digest).
 unsafe impl CtxDestroy for ProvSm2Ctx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvSm2Ctx` at `size_of::<ProvSm2Ctx>()`, allocated by
+    /// `sm2_newctx` through `OwnedCtx::zalloc_at` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. The body is `sm2_freectx`'s member release: `key` is
+    /// NULL or this context's own reference, released by `EC_KEY_free`, and the embedded
+    /// `PROV_DIGEST` is this context's own, reset in place. It never releases the enclosing block,
+    /// which `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state,
+    /// where both releases are no-ops.
     unsafe fn destroy_body(ptr: *mut ProvSm2Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {

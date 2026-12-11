@@ -621,6 +621,18 @@ unsafe impl CtxDestroy for Rsa {
     const LINE_ALLOC: c_int = LINE;
     const LINE_FREE: c_int = LINE;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Rsa` at `size_of::<Rsa>()` holding the **last reference**
+    /// to the object. It was created by `rsa_new_intern` (through `OwnedCtx`/`RawCtx` at
+    /// `FILE_RSA_LIB`/`LINE`) and is exclusively owned by the caller, which releases it exactly
+    /// once. The body is `RSA_free`'s member release for that last reference: it first removes this
+    /// object's side-table external-key KDK secret, then runs the object's own `meth->finish`, its
+    /// functional `ENGINE_finish` reference, its `ex_data`, lock, key components (freeing `n`/`e`,
+    /// cleansing the secret components), `pss`, `prime_infos` and blinding store, in the
+    /// authority's order. Every releaser is the authority's own and tolerates the unset NULL/zero
+    /// state. It never releases the enclosing block, which `OwnedCtx`/`RSA_free` release. An
+    /// all-zero object is the constructor's `err:`-label state and the same body is sound on it.
     unsafe fn destroy_body(ptr: *mut Rsa) {
         // Release any per-object external-key KDK secret before anything else. It is a side-table
         // entry keyed by this object's address; leaving it behind would let a later allocation at

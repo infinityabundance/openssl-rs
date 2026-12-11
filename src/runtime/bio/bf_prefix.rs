@@ -56,6 +56,15 @@ struct PrefixCtx {
 // the enclosing block, which `OwnedCtx` releases; (b) `PrefixCtx` is a `#[repr(C)]` record of a raw
 // pointer and integers, so an all-zero block is a valid `PrefixCtx` the body is sound on.
 unsafe impl CtxDestroy for PrefixCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `PrefixCtx` at `size_of::<PrefixCtx>()`, allocated by
+    /// `prefix_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. The body is the authority's `prefix_destroy` member
+    /// release: `prefix` is NULL (when unset) or this context's own `CRYPTO_strdup` block, freed
+    /// once at the authority's `NULL`/`0` coordinates. It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state, where
+    /// the NULL test skips the release.
     unsafe fn destroy_body(ptr: *mut PrefixCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         if !unsafe { (*ptr).prefix }.is_null() {

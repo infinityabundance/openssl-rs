@@ -85,6 +85,15 @@ pub struct BioBioSt {
 // enclosing block, which `OwnedCtx` releases; (b) `BioBioSt` is a `#[repr(C)]` record of a raw
 // pointer and integers, so an all-zero block is a valid `BioBioSt` the body is sound on.
 unsafe impl CtxDestroy for BioBioSt {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioBioSt` at `size_of::<BioBioSt>()`, allocated by
+    /// `bio_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the caller,
+    /// which releases it exactly once. The body is the authority's `bio_free` member release: `buf`
+    /// is NULL (before the first `bio_ctrl` allocates it) or this context's own ring buffer,
+    /// released once through `OwnedBlock::take`'s `Drop`. It never releases the enclosing block,
+    /// which `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state,
+    /// where the release is a no-op.
     unsafe fn destroy_body(ptr: *mut BioBioSt) {
         // SAFETY: `ptr` is a live context per the trait contract; `buf` is NULL or an owned seam
         // block whose single release is the block handle's `Drop`.

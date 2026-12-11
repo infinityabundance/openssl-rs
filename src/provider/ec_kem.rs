@@ -154,6 +154,16 @@ unsafe impl CtxDestroy for ProvEcCtx {
     const LINE_ALLOC: c_int = 199;
     const LINE_FREE: c_int = 216;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvEcCtx` at `size_of::<ProvEcCtx>()`, allocated by
+    /// `eckem_newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at `FILE_EC_KEM`/`:199`) and
+    /// exclusively owned by the caller, which releases it exactly once. The body is
+    /// `eckem_freectx`'s member release: `ikm` is NULL or this context's own secret seed, released
+    /// by the authority's cleansing `CRYPTO_clear_free` at its own `:213` site, and the two key
+    /// references are NULL or this context's own, dropped through their `_set(NULL)` releases. It
+    /// never releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero context
+    /// is the constructor's starting state, where every release is a no-op.
     unsafe fn destroy_body(ptr: *mut ProvEcCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `ikm` is NULL or this context's
         // own secret block and the two keys are NULL or its own references.

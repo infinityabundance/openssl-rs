@@ -56,6 +56,15 @@ struct BioLineBufferCtx {
 // raw pointer and integers, so an all-zero block is a valid `BioLineBufferCtx` the body is sound
 // on.
 unsafe impl CtxDestroy for BioLineBufferCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioLineBufferCtx` at `size_of::<BioLineBufferCtx>()`,
+    /// allocated by `linebuffer_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively
+    /// owned by the caller, which releases it exactly once. The body is the authority's
+    /// `linebuffer_free` member release: `obuf` is NULL or this context's own output buffer,
+    /// released once through `OwnedBlock::take`'s `Drop`. It never releases the enclosing block,
+    /// which `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state,
+    /// where the release is a no-op.
     unsafe fn destroy_body(ptr: *mut BioLineBufferCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `obuf` is NULL or an owned seam
         // block whose single release is the block handle's `Drop`.

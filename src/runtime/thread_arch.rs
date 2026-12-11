@@ -168,6 +168,16 @@ unsafe impl CtxDestroy for CryptoThread {
     const LINE_ALLOC: c_int = LINE_ARCH_ZALLOC;
     const LINE_FREE: c_int = LINE_ARCH_FREE;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `CryptoThread` at `size_of::<CryptoThread>()`, created by
+    /// `CRYPTO_THREAD_run_once`'s spawn path through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at
+    /// `FILE_ARCH`/`LINE_ARCH_ZALLOC`) and exclusively owned by the caller, which releases it
+    /// exactly once. The body is the authority's `native_clean` member release: `lock`, `statelock`
+    /// and `condvar` are each NULL or this object's own synchronisation object, and `handle` is NULL
+    /// or this object's own `pthread_t` block (released through `OwnedThreadHandle`). It never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero object is the
+    /// constructor's starting state, where every release is a no-op.
     unsafe fn destroy_body(ptr: *mut CryptoThread) {
         // SAFETY: `ptr` is a live object this unit allocated per the trait contract; the three
         // mutex/condvar members and the `pthread_t` block are each NULL or this unit's own.

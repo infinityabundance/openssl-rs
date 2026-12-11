@@ -156,6 +156,15 @@ unsafe impl CtxDestroy for ProviderConfGlobal {
     const LINE_ALLOC: c_int = L_PCGBL;
     const LINE_FREE: c_int = L_PCGBL_FREE;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProviderConfGlobal` at `size_of::<ProviderConfGlobal>()`,
+    /// created by `ossl_prov_conf_ctx_new` through `OwnedCtx::zalloc_at` (`CRYPTO_zalloc` at
+    /// `FILE`/`L_PCGBL`) and exclusively owned by the caller, which releases it exactly once. The
+    /// body is `ossl_prov_conf_ctx_free`'s member release: `activated_providers` is NULL or this
+    /// module's own list and `lock` is NULL or this context's own lock, each NULL-tolerant; it never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero block is the
+    /// constructor's starting state, where both releases are no-ops.
     unsafe fn destroy_body(ptr: *mut ProviderConfGlobal) {
         // SAFETY: `ptr` is a live `PROVIDER_CONF_GLOBAL` per the trait contract;
         // `activated_providers` is NULL or this module's own list and `lock` is NULL or one this

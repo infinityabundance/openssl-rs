@@ -107,6 +107,15 @@ unsafe impl CtxDestroy for BioSsl {
     const LINE_ALLOC: c_int = 64;
     const LINE_FREE: c_int = 91;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioSsl` at `size_of::<BioSsl>()`, allocated by
+    /// `ssl_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at `FILE`/`:64`) and exclusively owned
+    /// by the caller, which releases it exactly once. `ssl_free` runs `SSL_free(bs->ssl)` itself,
+    /// only when the BIO's shutdown flag is set and the BIO is initialised, before the block is
+    /// reclaimed; this body therefore releases no member and never the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases; the argument is not read. An all-zero BIO (a NULL `ssl`, zero
+    /// scalars) is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut BioSsl) {}
 }
 

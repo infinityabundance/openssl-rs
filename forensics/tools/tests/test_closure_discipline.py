@@ -28,10 +28,12 @@ import contextlib
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
@@ -272,6 +274,453 @@ class ResidualSampleBoundControls(unittest.TestCase):
         self.assertEqual(
             bound["population_size"],
             receipt["precision"]["totals"]["reachable_unresolved_sites"])
+
+
+class SlotContractControls(unittest.TestCase):
+    """A registered slot passes only on the observation its contract requires.
+
+    The controls are negative by construction: an unregistered slot, a
+    mismatched export set and a second writer all keep the residual row
+    failing.  Only the exact observed shape (one reader load, one named writer,
+    the declared export set) yields the checkable result.
+    """
+
+    DIGEST = "b" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    SLOT = cd.SLOT_CONTRACTS[0x90DA88]["slot"]
+    TARGET = "OBJ_nid2sn@@OPENSSL_3.0.0"
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+
+    @classmethod
+    def _functions(cls, slot, writers=((0x400100, "shared_obj_nid2sn", True),)):
+        reader = [
+            (0x400000, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
+             % slot),
+            (0x400007, "test   %rax,%rax"),
+            (0x40000a, "call   *%rax"),
+        ]
+        functions = [(0x400000, reader)]
+        funcs = {0x400000: "caller"}
+        for start, name, attributed in writers:
+            body = []
+            if attributed:
+                body.append((start, "call  3a5780 <resolve_shared_symbol>"))
+            body.append((start + 0x10,
+                         "mov    %%rax,0x50d000(%%rip)        # %x <slot>"
+                         % slot))
+            functions.append((start, body))
+            funcs[start] = name
+        return functions, funcs
+
+    @classmethod
+    def _site(cls):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": "0x400000",
+            "call_site": "0x40000a",
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+
+    @classmethod
+    def _observe(cls, *, slot=None,
+                 writers=((0x400100, "shared_obj_nid2sn", True),),
+                 exports=None):
+        functions, funcs = cls._functions(
+            cls.SLOT if slot is None else slot, writers)
+        graph = cls._FakeGraph(functions, funcs, cls.DIGEST)
+        return mock.patch.multiple(
+            cd,
+            _slot_dso_path=mock.Mock(return_value=Path("/fake/libcrypto.so.3")),
+            _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+            _slot_graph=mock.Mock(return_value=graph),
+            _dynamic_exports=mock.Mock(
+                return_value={cls.TARGET} if exports is None else set(exports)),
+        )
+
+    @classmethod
+    def _row(cls):
+        receipt = {"precision": {"residual_sites": [cls._site()]}}
+        return cd._residual_rows(
+            receipt, "synthetic", cls.IDENTITY, {"available": True})[0]
+
+    @staticmethod
+    def _passes(row):
+        return cd._evaluate_bar(row["edge"], row["reason"], row["check"])
+
+    def test_the_registry_records_the_slot_contract(self) -> None:
+        contract = cd.SLOT_CONTRACTS[0x90DA88]
+        for key in ("slot", "symbol", "writer", "writer_source", "interface",
+                    "targets"):
+            self.assertIn(key, contract)
+        self.assertEqual(contract["targets"], frozenset({self.TARGET}))
+
+    def test_an_unregistered_slot_still_fails(self) -> None:
+        with self._observe(slot=0x123456):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_mismatched_observed_target_set_fails(self) -> None:
+        with self._observe(exports={"OBJ_nid2sn@@OPENSSL_9.9.9"}):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_second_writer_site_fails(self) -> None:
+        with self._observe(writers=(
+                (0x400100, "shared_obj_nid2sn", True),
+                (0x400200, "other_writer", False))):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_positive_case_records_the_observation(self) -> None:
+        with self._observe():
+            row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertEqual(row["reason"], "abi-contract:slot:OBJ_NID2SN")
+        result = row["check"]["result"]
+        self.assertEqual(result["observed_targets"], [self.TARGET])
+        self.assertEqual(result["writer_functions"], ["shared_obj_nid2sn"])
+        self.assertEqual(result["slot"], hex(0x90DA88))
+        self.assertTrue(result["null_means_local_body"])
+        self.assertIn("slot-contract", row["check"]["procedure"])
+
+
+class AllocatorHookSlotContractControls(unittest.TestCase):
+    """Contract A: the user-installable free hook plus default_free fallback.
+
+    The target set is open by construction, so these controls test the
+    checkable structure instead: a slot load reaching the indirect call through
+    a fallback to ``default_free`` and a single attributable writer.  Every
+    deviation keeps the residual row failing.
+    """
+
+    DIGEST = "c" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    SLOT = cd.SLOT_CONTRACTS[0x90DD60]["slot"]
+    FALLBACK_ADDR = 0x3AAA40
+    WRITER = "CRYPTO_set_mem_functions"
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+
+    @classmethod
+    def _graph(cls, *, slot=None, fallback_symbol="default_free",
+               reader="fallback", writers=None):
+        slot = cls.SLOT if slot is None else slot
+        if reader == "fallback":
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "test   %rcx,%rcx"),
+                (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (cls.FALLBACK_ADDR, fallback_symbol)),
+                (0x500011, "cmovne %rcx,%rax"),
+                (0x500014, "call   *%rax"),
+            ]
+        else:  # a call whose reaching definition is not a slot load
+            reader_insns = [
+                (0x500000, "mov    $0xdeadbeef,%rax"),
+                (0x500005, "call   *%rax"),
+            ]
+        functions = [(0x500000, reader_insns)]
+        funcs = {0x500000: "caller"}
+        if writers is None:
+            writers = [(0x501000, cls.WRITER, [
+                (0x501000, "cmovne %rdx,%rcx"),
+                (0x501004, "mov    %%rcx,0x50d000(%%rip)        # %x <FREE_FN>"
+                 % slot),
+            ])]
+        for start, name, body in writers:
+            functions.append((start, body))
+            funcs[start] = name
+        return cls._FakeGraph(functions, funcs, cls.DIGEST)
+
+    @classmethod
+    def _observe(cls, *, site=None, **kwargs):
+        graph = cls._graph(**kwargs)
+        return mock.patch.multiple(
+            cd,
+            _slot_dso_path=mock.Mock(return_value=Path("/fake/libcrypto.so.3")),
+            _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+            _slot_graph=mock.Mock(return_value=graph),
+        ), site or cls._site()
+
+    @classmethod
+    def _site(cls, call_site="0x500014"):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": "0x500000",
+            "call_site": call_site,
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+
+    @classmethod
+    def _row(cls, *, site=None, **kwargs):
+        ctx, real_site = cls._observe(site=site, **kwargs)
+        with ctx:
+            receipt = {"precision": {"residual_sites": [real_site]}}
+            return cd._residual_rows(
+                receipt, "synthetic", cls.IDENTITY, {"available": True})[0]
+
+    @staticmethod
+    def _passes(row):
+        return cd._evaluate_bar(row["edge"], row["reason"], row["check"])
+
+    def test_the_registry_entry_is_a_hook_contract(self) -> None:
+        contract = cd.SLOT_CONTRACTS[0x90DD60]
+        self.assertEqual(contract["kind"], "hook")
+        self.assertNotIn("targets", contract)
+        for key in ("assumption", "scope", "falsifier", "fallback",
+                    "writer_source", "interface", "target_set"):
+            self.assertIn(key, contract)
+        self.assertIn("open", contract["target_set"].lower())
+
+    def test_an_unregistered_slot_still_fails(self) -> None:
+        row = self._row(slot=0x123456)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_reaching_definition_that_is_not_a_slot_load_fails(self) -> None:
+        row = self._row(reader="immediate",
+                        site=self._site(call_site="0x500005"))
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_fallback_that_is_not_default_free_fails(self) -> None:
+        row = self._row(fallback_symbol="some_other_free")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_an_unattributed_second_writer_fails(self) -> None:
+        writers = [
+            (0x501000, self.WRITER, [
+                (0x501000, "cmovne %rdx,%rcx"),
+                (0x501004, "mov    %%rcx,0x50d000(%%rip)        # %x <FREE_FN>"
+                 % self.SLOT),
+            ]),
+            (0x502000, "other_writer", [
+                (0x502000, "mov    %%rax,0x50d000(%%rip)        # %x <FREE_FN>"
+                 % self.SLOT),
+            ]),
+        ]
+        row = self._row(writers=writers)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_positive_case_records_the_observation(self) -> None:
+        row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertEqual(row["reason"], "abi-contract:slot:FREE_FN")
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["writer"], self.WRITER)
+        self.assertEqual(result["writer_source"], "src/runtime/mem.rs:1238")
+        self.assertEqual(result["store_count"], 1)
+        self.assertEqual(result["attributed_store_count"], 1)
+        self.assertEqual(result["writer_functions"], [self.WRITER])
+        self.assertIn("default_free", result["fallback_symbol"])
+        self.assertIn("CRYPTO_set_mem_functions", result["interface"])
+        self.assertIn("open", result["target_set"].lower())
+        self.assertIn("slot-contract", row["check"]["procedure"])
+
+
+class StructFieldDispatchContractControls(unittest.TestCase):
+    """A struct-field dispatch passes only on the enumerated dispatch table.
+
+    ``OsslStoreLoader::p_close`` is loaded from ``0xb8(%base)`` and called.  The
+    positive case proves the candidate's store providers publish one dispatch
+    table whose ``OSSL_FUNC_STORE_CLOSE`` entry is ``file_close``.  An offset not
+    in the registry, a field whose installer set is not closed, and the legacy
+    close callback that is deliberately refused all keep the row failing.
+    """
+
+    DIGEST = "d" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    FSTART = 0x600000
+    CALL = 0x600008
+    TARGET = 0x600100
+    DISPATCH = 0x700000
+    OTHER = 0x702000
+    DEFLT = 0x710000
+    BASE = 0x710020
+    TARGET_SYM = ("_RNvNtNtCs5Ea7QyptdSP_10openssl_rs8provider10file_store"
+                  "10file_close")
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest, symbols, u32, u64,
+                     start_set, sym_at):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+            self.start_set = start_set
+            self._symbols = symbols
+            self._u32 = u32
+            self._u64 = u64
+            self._sym_at = sym_at
+
+        def symbol_addresses_by_name(self):
+            return self._symbols
+
+        def read_u32(self, addr):
+            return self._u32.get(addr)
+
+        def read_u64(self, addr):
+            return self._u64.get(addr)
+
+        def symbol_at(self, addr):
+            return self._sym_at.get(addr)
+
+    @classmethod
+    def _graph(cls, *, offset=0xB8,
+               reader="OSSL_STORE_open_ex", closed=True):
+        reader_insns = [
+            (cls.FSTART, "mov    0x%x(%%r14),%%rax" % offset),
+            (cls.FSTART + 5, "test   %rax,%rax"),
+            (cls.CALL, "call   *%rax"),
+        ]
+        functions = [(cls.FSTART, reader_insns)]
+        funcs = {cls.FSTART: reader}
+        symbols = {
+            "ossl_file_store_functions": [cls.DISPATCH],
+            "_RNvNtNtCs5Ea7QyptdSP_10openssl_rs8provider10file_store12DEFLT_STORES":
+                [cls.DEFLT],
+            "_RNvNtNtCs5Ea7QyptdSP_10openssl_rs8provider10file_store11BASE_STORES":
+                [cls.BASE],
+        }
+        u64 = {
+            cls.DISPATCH + 8: cls.TARGET,
+            cls.DEFLT: 0x1,
+            cls.DEFLT + 16: cls.DISPATCH,
+            cls.BASE: 0x1,
+            cls.BASE + 16: cls.DISPATCH if closed else cls.OTHER,
+        }
+        u32 = {cls.DISPATCH: 7, cls.DISPATCH + 16: 0}
+        return cls._FakeGraph(
+            functions, funcs, cls.DIGEST, symbols, u32, u64,
+            {cls.TARGET}, {cls.TARGET: cls.TARGET_SYM})
+
+    @classmethod
+    def _site(cls, call_site=None):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": hex(cls.FSTART),
+            "call_site": hex(cls.CALL if call_site is None else call_site),
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+
+    @classmethod
+    def _row(cls, *, offset=0xB8, closed=True, reader="OSSL_STORE_open_ex"):
+        graph = cls._graph(offset=offset, closed=closed, reader=reader)
+        with mock.patch.multiple(
+                cd,
+                _slot_dso_path=mock.Mock(
+                    return_value=Path("/fake/libcrypto.so.3")),
+                _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+                _slot_graph=mock.Mock(return_value=graph)):
+            receipt = {"precision": {"residual_sites": [cls._site()]}}
+            return cd._residual_rows(
+                receipt, "synthetic", cls.IDENTITY, {"available": True})[0]
+
+    @staticmethod
+    def _passes(row):
+        return cd._evaluate_bar(row["edge"], row["reason"], row["check"])
+
+    def test_the_registry_records_the_field_contract(self) -> None:
+        contract = cd.FIELD_CONTRACTS[0xB8]
+        for key in ("struct", "field", "offset", "writer", "writer_source",
+                    "interface", "dispatch_id", "dispatch_table_suffix",
+                    "algorithm_table_suffixes", "target", "assumption",
+                    "scope", "falsifier"):
+            self.assertIn(key, contract)
+        self.assertEqual(contract["field"], "p_close")
+        self.assertEqual(contract["dispatch_id"], 7)
+
+    def test_an_unregistered_field_offset_still_fails(self) -> None:
+        row = self._row(offset=0x40)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_field_whose_installer_set_is_not_closed_fails(self) -> None:
+        row = self._row(closed=False)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_reader_outside_the_declared_scope_fails(self) -> None:
+        row = self._row(reader="some_other_store_entry")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_legacy_close_callback_is_refused(self) -> None:
+        self.assertNotIn(0x50, cd.FIELD_CONTRACTS)
+        refusal = cd.FIELD_CONTRACT_REFUSALS[0x50]
+        self.assertEqual(refusal["field"], "closefn")
+        self.assertEqual(refusal["writer"], "OSS_STORE_LOADER_set_close")
+        self.assertIn("arbitrary", refusal["reason"])
+        row = self._row(offset=0x50)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_positive_case_records_the_observation(self) -> None:
+        row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertEqual(row["reason"],
+                         "abi-contract:field:OsslStoreLoader.p_close")
+        result = row["check"]["result"]
+        self.assertEqual(result["struct"], "OsslStoreLoader")
+        self.assertEqual(result["field"], "p_close")
+        self.assertEqual(result["offset"], hex(0xB8))
+        self.assertEqual(result["reader_function"], "OSSL_STORE_open_ex")
+        self.assertEqual(result["writer"], "loader_from_algorithm")
+        self.assertEqual(result["writer_source"], "src/store/store_meth.rs:401")
+        self.assertEqual(result["dispatch_id"], 7)
+        self.assertEqual(result["algorithm_tables"], {
+            "DEFLT_STORES": hex(self.DISPATCH),
+            "BASE_STORES": hex(self.DISPATCH),
+        })
+        self.assertEqual(result["observed_target"]["symbol"], self.TARGET_SYM)
+        self.assertEqual(result["allowed_targets"],
+                         ["openssl_rs::provider::file_store::file_close"])
+        self.assertIn("field-contract", row["check"]["procedure"])
 
 
 class OpaqueContractControls(unittest.TestCase):
@@ -529,6 +978,140 @@ class SplitPairIdentityControls(unittest.TestCase):
             identity = cc._split_pair_digests(install, classification)
             self.assertIsNone(identity["libssl_so_3_sha256"])
             self.assertIn("not discoverable", identity["libssl_so_3_basis"])
+
+
+class SafeCompatiblePredicateControls(unittest.TestCase):
+    """``safe_compatible`` is a conjunction of five observed conditions.
+
+    It must never be a literal: each condition is independently load-bearing,
+    an unavailable observation fails rather than passes, and the build-relevant
+    dirty check ignores evidence-lane rewrites of the downstream atlases.
+    """
+
+    @staticmethod
+    def _adjudicate(**overrides):
+        import consumer_closure as cc
+
+        inputs = {
+            "refusals": [],
+            "counts": {"BLOCKED": 0, "UNKNOWN": 0},
+            "closure_discipline": {"exclusions_failing": 0},
+            "disposition_conflicts": {"enforced": False},
+            "dirty_state": {"tracked_tree_dirty_build_relevant": False},
+        }
+        inputs.update(overrides)
+        return cc.safe_compatible_adjudication(**inputs)
+
+    def test_all_five_conditions_suffice(self) -> None:
+        verdict = self._adjudicate()
+        self.assertTrue(verdict["safe_compatible"])
+        self.assertEqual(verdict["failing_conditions"], [])
+
+    def test_each_condition_is_independently_necessary(self) -> None:
+        cases = {
+            "no_refusals": {"refusals": [{"code": "X", "detail": "d"}]},
+            "no_blocked_or_unknown_obligations": {
+                "counts": {"BLOCKED": 1, "UNKNOWN": 0}},
+            "no_blocked_or_unknown_obligations (UNKNOWN)": {
+                "counts": {"BLOCKED": 0, "UNKNOWN": 1}},
+            "no_failing_exclusions": {
+                "closure_discipline": {"exclusions_failing": 143}},
+            "disposition_conflicts_not_enforced": {
+                "disposition_conflicts": {"enforced": True}},
+            "build_relevant_tree_clean": {
+                "dirty_state": {"tracked_tree_dirty_build_relevant": True}},
+        }
+        for expected, override in cases.items():
+            with self.subTest(condition=expected):
+                verdict = self._adjudicate(**override)
+                self.assertFalse(verdict["safe_compatible"])
+                name = expected.split(" (")[0]
+                self.assertIn(name, verdict["failing_conditions"])
+
+    def test_the_condition_map_is_ordered_and_carries_observations(self) -> None:
+        import consumer_closure as cc
+
+        verdict = self._adjudicate(
+            refusals=[{"code": "X", "detail": "d"}],
+            closure_discipline={"exclusions_failing": 143})
+        conditions = verdict["conditions"]
+        self.assertEqual(list(conditions), list(cc.SAFE_COMPATIBLE_CONDITION_NAMES))
+        for name, condition in conditions.items():
+            with self.subTest(condition=name):
+                self.assertEqual(set(condition), {"value", "observed"})
+        self.assertEqual(conditions["no_refusals"]["observed"], 1)
+        self.assertEqual(
+            conditions["no_failing_exclusions"]["observed"], 143)
+        self.assertEqual(
+            verdict["failing_conditions"],
+            ["no_refusals", "no_failing_exclusions"])
+
+    def test_an_unavailable_observation_never_passes(self) -> None:
+        verdict = self._adjudicate(closure_discipline=None)
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+        self.assertIsNone(verdict["conditions"]["no_failing_exclusions"]["observed"])
+
+    def test_the_reason_names_the_failing_conditions(self) -> None:
+        import consumer_closure as cc
+
+        verdict = self._adjudicate(closure_discipline={"exclusions_failing": 143})
+        reason = cc._compose_verdict_reason(
+            "no refusal condition fired", verdict["failing_conditions"])
+        self.assertIn("no_failing_exclusions", reason)
+
+
+def _git(cwd: Path, *argv: str) -> None:
+    subprocess.run(["git", *argv], cwd=cwd, check=True, capture_output=True)
+
+
+class BuildRelevantDirtyControls(unittest.TestCase):
+    """Only build-relevant tracked paths feed the verdict's cleanliness."""
+
+    def test_atlas_dirt_is_not_build_relevant_but_src_is(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            atlas = repo / "forensics" / "downstream" / "build-link-atlas.json"
+            atlas.parent.mkdir(parents=True)
+            src = repo / "src" / "foo.rs"
+            src.parent.mkdir(parents=True)
+            atlas.write_text("{}\n")
+            src.write_text("pub fn f() {}\n")
+            _git(repo, "init", "-q")
+            _git(repo, "add", "-A")
+            _git(repo, "-c", "user.name=t", "-c", "user.email=t@t",
+                 "commit", "-qm", "init")
+
+            # The evidence lane rewrites an atlas: tracked tree dirty, but no
+            # build-relevant input changed.
+            atlas.write_text("{\"updated\": true}\n")
+            state = cc.tracked_tree_dirty_state(repo)
+            self.assertTrue(state["tracked_tree_dirty"])
+            self.assertFalse(state["tracked_tree_dirty_build_relevant"])
+            self.assertEqual(state["build_relevant_dirty_path_count"], 0)
+            self.assertEqual(
+                state["tracked_dirty_paths"],
+                ["forensics/downstream/build-link-atlas.json"])
+
+            # A source edit is build-relevant.
+            src.write_text("pub fn f() { let _ = 1; }\n")
+            state = cc.tracked_tree_dirty_state(repo)
+            self.assertTrue(state["tracked_tree_dirty_build_relevant"])
+            self.assertEqual(state["build_relevant_dirty_paths"], ["src/foo.rs"])
+
+    def test_both_dirty_booleans_are_recorded(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init", "-q")
+            state = cc.tracked_tree_dirty_state(repo)
+            self.assertIn("tracked_tree_dirty", state)
+            self.assertIn("tracked_tree_dirty_build_relevant", state)
+            self.assertFalse(state["tracked_tree_dirty"])
+            self.assertFalse(state["tracked_tree_dirty_build_relevant"])
 
 
 if __name__ == "__main__":
