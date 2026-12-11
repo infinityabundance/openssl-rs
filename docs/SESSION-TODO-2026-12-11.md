@@ -1,6 +1,6 @@
 # Session TODO — 2026-12-11
 
-Branch `staging`, HEAD `a41668e5e`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
+Branch `staging`; the table below was written at HEAD `a41668e5e`, the remaining-assessment checklist at `8e70e18d1`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`; `RECORDED` marks a fact that needs no action.
 One line per item. Evidence is a commit or a run where landed.
 
 ## PERFORMANCE MEASUREMENT
@@ -60,3 +60,37 @@ One line per item. Evidence is a commit or a run where landed.
 |---|------|--------|----------|
 | 17 | Bring task ledger up to date with this session's work | DONE | `CI-PR133-DEV-ADMISSION` added; this session's commits (`d74cd537d`, `280ab8581`, `d476e9477`) recorded; summary recounted from the JSON (177 items: DONE 125 / OPEN 30 / PARTIAL 10 / CLOSED 5 / NOT_RUN 3 / BLOCKED 4) |
 | 18 | Promote staging to main (currently ahead) through a PR | DONE | PR #133 (`https://github.com/infinityabundance/openssl-rs/pull/133`) merged as `9332ecc48`; development admission recorded as `CI-PR133-DEV-ADMISSION`, not a green release |
+
+## REMAINING ASSESSMENT — 2026-12-11
+
+Checklist added at `8e70e18d1`. Items above retain the `a41668e5e` identity at
+which their evidence was measured.
+
+### P0 — closure residuals
+
+- [ ] Stream the 1.43 GB edge provenance into independently verifiable per-site receipts instead of raising `RESIDUAL_SITE_RECORD_LIMIT`. **Status: TODO.** Raising the limit would turn one coverage row (`COV-0001`) into ~2,391 failing rows; the fix is to make the sites independently verifiable, not to admit more of them into one receipt.
+- [ ] DWARF inlined-subroutine attribution for `LIMIT-0001`, reusing what `PFP-54` already built (detached debug info, abstract-origin ranges for inlined carriers) rather than rebuilding it. **Status: TODO.**
+- [ ] A complete analysis read-set witness for `LIMIT-0004` against `analysis_identity.included_sections`. **Status: TODO.**
+- [ ] Write the claim-impact statement for `LIMIT-0003` (a may-bound admits more targets and cannot remove a reachable one) and resolve the double-counting design question by deriving the failing row from the same declared non-claim, so the limitation appears once and is listed prominently in any graduation report. **Status: TODO.**
+- [ ] Keep the `closefn` refusal as an explicit external trust boundary (`OsslStoreLoader::closefn`, application-supplied). **Status: DONE — standing.** Must not be reclassified to green without a proven contract.
+
+### P0 — contracts
+
+- [ ] Validate documented contracts at call sites rather than counting `# Safety` sections; the fresh compiler-backed census is still outstanding. **Status: TODO.**
+
+### P1
+
+- [ ] First curl closure run (curl build and lane landed at `2f7fee3ff`; closure not executed). **Status: TODO.**
+- [ ] Specialised complete P-256 doubling schedule (demonstrate completeness and constant-time before adopting). **Status: BLOCKED** — host memory; analysis recorded.
+- [ ] Fixed-width field-arithmetic optimisation for the ECDSA gap. **Status: TODO.**
+- [ ] Fused VAES/VPCLMULQDQ GHASH, with its own constant-time gate entry, witnesses, and forced-off fallback tests **before it ships** — it handles key material. **Status: TODO.**
+- [ ] Statistical constant-time and generated-code verification alongside the valgrind matrix, plus independent adjudication of newly admitted witnesses. **Status: TODO.**
+
+### P2
+
+- [ ] TLS-level comparison against rustls. **Status: TODO.**
+- [ ] Complete strict release qualification. **Status: TODO.** The latest green CI is green under development scope only: evidence determinism, the regression guard and the full active-stratum courts were skipped.
+
+### Instrument baseline (recorded)
+
+- [x] The instrument baseline holds **2,012 accepted-known receipt-overshoot findings** in release-candidate scope; zero new is not zero total. **Status: RECORDED.**
