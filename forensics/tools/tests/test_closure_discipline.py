@@ -1114,5 +1114,68 @@ class BuildRelevantDirtyControls(unittest.TestCase):
             self.assertFalse(state["tracked_tree_dirty_build_relevant"])
 
 
+class _ProbeGraph:
+    """A graph-shaped object the fake closure engine hands back."""
+
+    def __init__(self, path) -> None:
+        self.path = Path(path)
+
+
+class SlotGraphCacheControls(unittest.TestCase):
+    """The disassembly graph is built once per ``(path, digest)``.
+
+    A closure run audits ~134 residual rows against one candidate DSO.  Those
+    rows share the same binary, so rebuilding the graph per row would run 134
+    full ``objdump`` disassemblies; the per-row work must instead be a lookup.
+    The digest is part of the key, so a graph is never reused across candidate
+    identities.
+    """
+
+    PATH = Path("/fake/libcrypto.so.3")
+    DIGEST_A = "a" * 64
+    DIGEST_B = "b" * 64
+
+    class _Engine:
+        def __init__(self) -> None:
+            self.constructions = 0
+
+        def DsoGraph(self, path, workdir):  # noqa: N802 -- mirrors the engine
+            self.constructions += 1
+            return _ProbeGraph(path)
+
+    def setUp(self) -> None:
+        cd._SLOT_GRAPH_CACHE.clear()
+        self.addCleanup(cd._SLOT_GRAPH_CACHE.clear)
+
+    def _call(self, engine, digest):
+        with mock.patch.object(cd, "_closure_engine", return_value=engine):
+            return cd._slot_graph(self.PATH, digest)
+
+    def test_a_second_call_for_the_same_dso_does_not_rebuild_the_graph(self):
+        engine = self._Engine()
+        first = self._call(engine, self.DIGEST_A)
+        second = self._call(engine, self.DIGEST_A)
+        self.assertIs(first, second)
+        self.assertEqual(engine.constructions, 1)
+
+    def test_a_different_digest_rebuilds_the_graph(self):
+        engine = self._Engine()
+        first = self._call(engine, self.DIGEST_A)
+        second = self._call(engine, self.DIGEST_B)
+        self.assertIsNot(first, second)
+        self.assertEqual(engine.constructions, 2)
+        self.assertIn((str(self.PATH), self.DIGEST_A), cd._SLOT_GRAPH_CACHE)
+        self.assertIn((str(self.PATH), self.DIGEST_B), cd._SLOT_GRAPH_CACHE)
+
+    def test_a_second_digest_call_reuses_only_its_own_graph(self):
+        engine = self._Engine()
+        first = self._call(engine, self.DIGEST_A)
+        other = self._call(engine, self.DIGEST_B)
+        again = self._call(engine, self.DIGEST_A)
+        self.assertIs(first, again)
+        self.assertIsNot(first, other)
+        self.assertEqual(engine.constructions, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
