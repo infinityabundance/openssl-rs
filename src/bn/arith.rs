@@ -2708,11 +2708,10 @@ pub(crate) fn mont_sqr_fallible(a: &[Limb], m: &[Limb], n0: Limb) -> Option<Vec<
 ///
 /// Only for an odd modulus: Montgomery form does not exist otherwise, and both
 /// `BN_mod_exp_mont` and `BN_mod_exp_mont_consttime` refuse an even modulus
-/// before reaching here. The dispatch is in `BN_mod_exp_mont` (whether or not a
-/// `BN_FLG_CONSTTIME` operand is present), in `BN_mod_exp_mont_consttime`
-/// (always), and in `BN_mod_exp` (constant-time flag and odd modulus). The
-/// variable-time [`mod_exp_core`] remains for the generic `BN_mod_exp`, the
-/// word-exponent and two-exponent entries, and as the even-modulus fallback.
+/// before reaching here. The dispatch is in `BN_mod_exp_mont` (the exponent or
+/// modulus carries `BN_FLG_CONSTTIME`), in `BN_mod_exp_mont_consttime` (always),
+/// and in `BN_mod_exp` (constant-time flag and odd modulus). The variable-time
+/// [`mod_exp_core`] is retained for inputs proven public by their callers.
 /// Test-only convenience wrapper: the default public width is the modulus' limb
 /// count. The C entry points stage the borrowed exponent through
 /// [`mod_exp_core_consttime_from_parts`] so the public width is stated at each

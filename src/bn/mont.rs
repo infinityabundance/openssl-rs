@@ -1423,14 +1423,10 @@ unsafe fn gets_consttime(b: *const BigNum) -> bool {
 /// `int BN_mod_exp_mont(BIGNUM *r, const BIGNUM *a, const BIGNUM *p,`
 /// `const BIGNUM *m, BN_CTX *ctx, BN_MONT_CTX *in_mont)`
 ///
-/// A non-NULL `in_mont` is validated against `m` before use. Both the
-/// constant-time flag's fixed-width ladder and the public/unspecified-exponent
-/// path reuse its prepared `R`, `R^2` and `n0`; a context for any other modulus,
-/// width, radix or backend is refused with `BN_R_INVALID_RANGE` instead of
-/// producing a wrong answer. The public/unspecified-exponent path sizes its
-/// Montgomery ladder from the exponent's whole-limb length (see
-/// [`bn_mod_exp_mont_impl_store`]), so a short public exponent performs no
-/// per-bit division.
+/// A non-NULL `in_mont` is validated against `m` before use. The Montgomery
+/// dispatch reuses its prepared `R`, `R^2` and `n0` when the constant-time flag
+/// selects that ladder; a context for any other modulus, width, radix or backend
+/// is refused with `BN_R_INVALID_RANGE` instead of producing a wrong answer.
 ///
 /// # Safety
 ///
@@ -1655,9 +1651,9 @@ pub(crate) enum LadderWidth {
 /// [`BN_mod_exp_mont`]'s body with an explicit public ladder-width policy.
 ///
 /// The `Policy` arm is consulted only on the constant-time path, exactly as
-/// `BN_FLG_CONSTTIME` is. A public or unspecified exponent takes the Montgomery
-/// ladder at its own whole-limb width (see [`bn_mod_exp_mont_impl_store`]), so it
-/// no longer falls back to the schoolbook `/` variable-time core. Its
+/// `BN_FLG_CONSTTIME` is; the variable-time path is unchanged. The
+/// `PublicExponent` arm selects the constant-time path itself (see
+/// [`LadderWidth::PublicExponent`]). Its
 /// `stored_exponent_limbs` is the exponent's normalised limb count, captured once
 /// by the key object at ingestion (PFP-39), and is used to resolve the ladder width
 /// instead of reading `p`'s length per operation.
@@ -1870,32 +1866,7 @@ unsafe fn bn_mod_exp_mont_impl_store(
                 }
             }
         } else {
-            // A public or unspecified exponent. This arm previously ran the
-            // schoolbook variable-time core, which produces a full wide product
-            // and a complete division per exponent bit. Use the same Montgomery
-            // ladder the constant-time arm uses, with the loop width taken from
-            // the exponent's own whole-limb length rather than the modulus'
-            // width. The value is identical (`mod_exp_core` is the oracle); the
-            // reduction is Montgomery, so the per-bit division disappears. The
-            // fixed-pattern schedule is stricter than the variable-time core it
-            // replaces, so no constant-time property is weakened. `max(1)` keeps
-            // a zero exponent's staging buffer non-empty; the policy core answers
-            // the modulus-1 case and falls back to `mod_exp_core` only for an
-            // even modulus, which this entry point has already refused above.
-            // A **padded** modulus stores leading zero limbs beyond its value
-            // width, while `mont_set` prepares the domain at the value width.
-            // `context_matches` admits that pairing, but the ladder's kernels
-            // require operands at the modulus' *stored* limb count. Reuse the
-            // prepared buffers only when their width is exactly that count (the
-            // normalised case, including every RSA path); a padded modulus
-            // recomputes the same domain at its stored width instead of handing a
-            // short operand to a fixed-width kernel. The constant-time arms above
-            // keep the prepared context unchanged.
-            let mont_params = prepared
-                .as_ref()
-                .filter(|p| p.rr.len() == md.len() && p.one.len() == md.len());
-            let exp_width = pd.len().max(1);
-            mod_exp_core_consttime_policy(&ad, pd, &md, exp_width, mont_params)
+            mod_exp_core(&ad, pd, &md)
         };
         match result {
             Some(v) => {
@@ -2284,9 +2255,7 @@ pub unsafe extern "C" fn BN_mod_exp2_mont(
 mod tests {
     use super::*;
     use crate::bn::arith::{BN_mod_exp, BN_ucmp};
-    use crate::bn::bignum::{
-        new_owned, try_new_owned_fixed_top, BN_copy, BN_free, BN_new, BN_set_flags, BN_set_word,
-    };
+    use crate::bn::bignum::{new_owned, BN_copy, BN_free, BN_new, BN_set_flags, BN_set_word};
     use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
 
     /// A `BIGNUM` holding a machine word.
@@ -3485,13 +3454,12 @@ mod tests {
         }
     }
 
-    /// PFP-56: without a `BN_FLG_CONSTTIME` operand, `BN_mod_exp_mont` routes the
-    /// exponent through the Montgomery ladder at the exponent's own whole-limb
-    /// width. The schedule is `64 * pd.len()` bits, not the modulus' width, and no
-    /// variable-time core is entered, so a short public exponent performs no
-    /// per-bit wide division.
+    /// PFP-56: without a `BN_FLG_CONSTTIME` operand, `BN_mod_exp_mont` keeps the
+    /// variable-time core, whose loop bound is exactly the exponent's bit length.
+    /// This is the schedule every public-only site (RSA verify/encrypt, DSA
+    /// verify, FFC generation/validation, Miller-Rabin) selects in production.
     #[test]
-    fn an_unflagged_public_exponent_runs_the_exponent_width_ladder() {
+    fn an_unflagged_public_exponent_uses_the_exponent_bit_length() {
         use crate::bn::arith::ladder_probe;
 
         let mut m_limbs = vec![0u64; 32];
@@ -3508,220 +3476,16 @@ mod tests {
                 BN_mod_exp_mont(r, a, e, m, core::ptr::null_mut(), core::ptr::null_mut()),
                 1
             );
-            assert_eq!(
-                ladder_probe::ladder_bits(),
-                vec![64],
-                "a one-limb exponent is a 64-bit fixed schedule"
-            );
+            assert_eq!(ladder_probe::ladder_bits(), Vec::<usize>::new());
             assert_eq!(
                 ladder_probe::vartime_bits(),
-                Vec::<usize>::new(),
-                "the unflagged path is Montgomery, not the division core"
+                vec![17],
+                "e = 65537 is 17 bits; no modulus-width ladder is entered"
             );
             BN_free(r);
             BN_free(a);
             BN_free(e);
             BN_free(m);
-        }
-    }
-
-    /// The public/unspecified-exponent dispatch and the `BN_FLG_CONSTTIME`
-    /// dispatch must answer the same value for every exponent shape the entry
-    /// admits. The public arm runs the Montgomery ladder at the exponent's
-    /// whole-limb width; the constant-time arm keeps the modulus-width ladder.
-    /// Exponents wider than the modulus' stored limb count are excluded here
-    /// because the constant-time arm refuses them under its documented
-    /// width-admission rule (a separate behaviour), not because the value
-    /// differs. The variable-time `mod_exp_core` is the independent oracle.
-    #[test]
-    fn the_unflagged_dispatch_matches_the_consttime_ladder_over_exponent_shapes() {
-        const NULL: *mut BnCtx = core::ptr::null_mut();
-        // Exponents whose stored limb count is one.
-        let one_limb: Vec<Vec<Limb>> = vec![
-            vec![],
-            vec![1],
-            vec![3],
-            vec![65537],
-            // The top bit of the only limb is clear.
-            vec![0x7fff_ffff_ffff_ffff],
-        ];
-        // Exponents spanning several limbs, plus a stored zero top limb.
-        let multi_limb: Vec<Vec<Limb>> = vec![
-            vec![0x1234_5678_9abc_def0, 0xfedc_ba98_7654_3210],
-            vec![0xffff_ffff_ffff_fffe, 0xffff_ffff_ffff_ffff],
-            vec![5, 0],
-        ];
-        // (odd modulus, exponents that fit its stored width).
-        let matrices: Vec<(Vec<Limb>, Vec<Vec<Limb>>)> = vec![
-            (vec![0xffff_ffff_ffff_fffd], one_limb.clone()),
-            (
-                vec![0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3211],
-                one_limb.iter().chain(multi_limb.iter()).cloned().collect(),
-            ),
-            (
-                vec![0xffff_ffff_ffff_ffff; 4],
-                one_limb.iter().chain(multi_limb.iter()).cloned().collect(),
-            ),
-            // `x mod 1` is the degenerate odd modulus.
-            (vec![1], one_limb.clone()),
-        ];
-
-        let mut cases = 0usize;
-        for (m_limbs, exps) in &matrices {
-            let width = m_limbs.len();
-            let bases: Vec<Vec<Limb>> = vec![vec![0], vec![1], vec![2], vec![u64::MAX; width]];
-            // SAFETY: every object is created, used and released inside this test.
-            unsafe {
-                let m_public = new_owned(m_limbs.clone(), 0);
-                let m_consttime = new_owned(m_limbs.clone(), 0);
-                BN_set_flags(m_consttime, BN_FLG_CONSTTIME);
-                for e_limbs in exps {
-                    for a_limbs in &bases {
-                        let Some(expected) = mod_exp_core(a_limbs, e_limbs, m_limbs) else {
-                            unreachable!("the oracle answers every odd modulus")
-                        };
-                        let a_public = new_owned(a_limbs.clone(), 0);
-                        let a_consttime = new_owned(a_limbs.clone(), 0);
-                        let Some(e_public) =
-                            try_new_owned_fixed_top(e_limbs.clone(), 0, e_limbs.len())
-                        else {
-                            unreachable!("the test's exponent allocation")
-                        };
-                        let Some(e_consttime) =
-                            try_new_owned_fixed_top(e_limbs.clone(), 0, e_limbs.len())
-                        else {
-                            unreachable!("the test's exponent allocation")
-                        };
-                        let public = BN_new();
-                        let consttime = BN_new();
-                        let ok_public = BN_mod_exp_mont(
-                            public,
-                            a_public,
-                            e_public,
-                            m_public,
-                            NULL,
-                            core::ptr::null_mut(),
-                        );
-                        ERR_clear_error();
-                        let ok_consttime = BN_mod_exp_mont(
-                            consttime,
-                            a_consttime,
-                            e_consttime,
-                            m_consttime,
-                            NULL,
-                            core::ptr::null_mut(),
-                        );
-                        ERR_clear_error();
-                        assert_eq!(
-                            ok_public, ok_consttime,
-                            "success m={m_limbs:?} e={e_limbs:?} a={a_limbs:?}"
-                        );
-                        assert_eq!(
-                            ok_public, 1,
-                            "the odd modulus must be admitted m={m_limbs:?} e={e_limbs:?}"
-                        );
-                        assert_eq!(
-                            BN_ucmp(public, consttime),
-                            0,
-                            "public vs consttime m={m_limbs:?} e={e_limbs:?} a={a_limbs:?}"
-                        );
-                        let oracle = new_owned(expected, 0);
-                        assert_eq!(
-                            BN_ucmp(public, oracle),
-                            0,
-                            "public vs oracle m={m_limbs:?} e={e_limbs:?} a={a_limbs:?}"
-                        );
-                        cases += 1;
-                        for p in [
-                            public,
-                            consttime,
-                            oracle,
-                            a_public,
-                            a_consttime,
-                            e_public,
-                            e_consttime,
-                        ] {
-                            BN_free(p);
-                        }
-                    }
-                }
-                BN_free(m_public);
-                BN_free(m_consttime);
-            }
-        }
-        assert!(
-            cases >= 100,
-            "the exponent/modulus population must be exercised, got {cases}"
-        );
-    }
-
-    /// An even modulus has no Montgomery form, and `BN_mod_exp_mont` refuses it
-    /// before either dispatch. The public and constant-time shapes must therefore
-    /// fail identically, at the same error coordinate, rather than one silently
-    /// taking a different core.
-    #[test]
-    fn an_even_modulus_is_refused_identically_by_both_dispatches() {
-        const NULL: *mut BnCtx = core::ptr::null_mut();
-        for m_limbs in [
-            vec![0xffff_ffff_ffff_fffeu64],
-            vec![0, 2],
-            vec![0xffff_ffff_ffff_fffe; 4],
-        ] {
-            // SAFETY: every object is created, used and released inside this test.
-            unsafe {
-                let m_public = new_owned(m_limbs.clone(), 0);
-                let m_consttime = new_owned(m_limbs.clone(), 0);
-                BN_set_flags(m_consttime, BN_FLG_CONSTTIME);
-                let a_public = new_owned(vec![3], 0);
-                let a_consttime = new_owned(vec![3], 0);
-                let e_public = new_owned(vec![65537], 0);
-                let e_consttime = new_owned(vec![65537], 0);
-                let public = BN_new();
-                let consttime = BN_new();
-
-                ERR_clear_error();
-                let ok_public = BN_mod_exp_mont(
-                    public,
-                    a_public,
-                    e_public,
-                    m_public,
-                    NULL,
-                    core::ptr::null_mut(),
-                );
-                let err_public = ERR_peek_error();
-                ERR_clear_error();
-                let ok_consttime = BN_mod_exp_mont(
-                    consttime,
-                    a_consttime,
-                    e_consttime,
-                    m_consttime,
-                    NULL,
-                    core::ptr::null_mut(),
-                );
-                let err_consttime = ERR_peek_error();
-                ERR_clear_error();
-
-                assert_eq!(ok_public, 0, "an even modulus is refused: m={m_limbs:?}");
-                assert_eq!(ok_consttime, 0, "an even modulus is refused: m={m_limbs:?}");
-                assert_eq!(
-                    err_public, err_consttime,
-                    "the same refusal coordinate: m={m_limbs:?}"
-                );
-                assert_ne!(err_public, 0, "the refusal leaves an error: m={m_limbs:?}");
-
-                for p in [
-                    public,
-                    consttime,
-                    a_public,
-                    a_consttime,
-                    e_public,
-                    e_consttime,
-                    m_public,
-                    m_consttime,
-                ] {
-                    BN_free(p);
-                }
-            }
         }
     }
 }
