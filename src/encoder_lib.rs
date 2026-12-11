@@ -492,6 +492,15 @@ fn fail_instance(inst: OwnedCtx<OsslEncoderInstance>) -> *mut OsslEncoderInstanc
 // `#[repr(C)]` record of raw pointers, so an all-zero block is a valid `OsslEncoderInstance` this
 // body is sound on.
 unsafe impl CtxDestroy for OsslEncoderInstance {
+    /// `CtxDestroy::destroy_body` for `OsslEncoderInstance`: the encoder's
+    /// context released through its `freectx` callback, then the encoder
+    /// reference dropped.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslEncoderInstance` this crate allocated and not yet
+    /// released. `encoder` and `encoderctx` may be NULL for a half-built instance;
+    /// only the instance's own members are released, never the enclosing block,
+    /// which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut OsslEncoderInstance) {
         // SAFETY: `ptr` is a live object per the trait contract.
         let encoder = unsafe { (*ptr).encoder };

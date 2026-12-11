@@ -203,6 +203,14 @@ pub struct EvpAsymCipher {
 // all-zero cipher has both members NULL, so the body is the authority's own all-empty teardown --
 // what the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for EvpAsymCipher {
+    /// `CtxDestroy::destroy_body` for `EvpAsymCipher`: the type name and the
+    /// provider reference.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpAsymCipher` this crate allocated and not yet
+    /// released. `type_name` is NULL or this file's own string and `prov` is NULL
+    /// or the live provider reference the constructor took; each is released
+    /// exactly once, never the enclosing block.
     unsafe fn destroy_body(ptr: *mut EvpAsymCipher) {
         // SAFETY: `ptr` is a live object per the trait contract; `type_name` is NULL or this file's
         // own `ossl_algorithm_get1_first_name` string and `prov` is NULL or a live provider the

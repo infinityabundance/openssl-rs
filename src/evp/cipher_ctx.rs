@@ -262,6 +262,14 @@ unsafe impl CtxDestroy for EvpCipherCtx {
 
     /// The authority's `EVP_CIPHER_CTX_free` body, without the block release [`OwnedCtx`]'s `Drop`
     /// performs.
+    /// `CtxDestroy::destroy_body` for `EvpCipherCtx`: the context's single
+    /// reset, which releases everything the cipher operation acquired.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpCipherCtx` this crate allocated and not yet
+    /// released, in a state `EVP_CIPHER_CTX_reset` accepts; the reset releases
+    /// only the context's own members, never the enclosing block, which
+    /// `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut EvpCipherCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { EVP_CIPHER_CTX_reset(ptr) };

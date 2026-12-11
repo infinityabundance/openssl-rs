@@ -222,6 +222,14 @@ unsafe impl CtxDestroy for EvpSignature {
     const LINE_ALLOC: c_int = LINE_ZALLOC_SIGNATURE;
     const LINE_FREE: c_int = LINE_FREE_SIGNATURE;
 
+    /// `CtxDestroy::destroy_body` for `EvpSignature`: the type name and the
+    /// provider reference.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpSignature` this crate allocated and not yet
+    /// released. `type_name` is NULL or the string this object owns and the
+    /// provider holds the reference it was given; each is released exactly once,
+    /// never the enclosing block.
     unsafe fn destroy_body(ptr: *mut EvpSignature) {
         // SAFETY: `ptr` is a live object per the trait contract; `type_name` is NULL or the string
         // this object owns and `prov` is NULL or the reference it holds.

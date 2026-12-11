@@ -116,6 +116,11 @@ unsafe impl CtxDestroy for SelfTestCb {
 
     /// `ossl_self_test_set_callback_free`'s body without the block release: the holder owns
     /// neither the callback nor its argument, so there is nothing to release first.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `SelfTestCb` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released; this body releases nothing and must
+    /// never release the enclosing block, which `OwnedCtx`'s `Drop` releases.
     unsafe fn destroy_body(_ptr: *mut SelfTestCb) {}
 }
 
@@ -179,6 +184,11 @@ unsafe impl CtxDestroy for OsslSelfTest {
 
     /// `OSSL_SELF_TEST_free`'s body without the block release: the object owns no separately
     /// allocated member, so only the block itself is released, by [`OwnedCtx`]'s `Drop`.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslSelfTest` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released; this body releases nothing and must
+    /// never release the enclosing block, which `OwnedCtx`'s `Drop` releases.
     unsafe fn destroy_body(_ptr: *mut OsslSelfTest) {}
 }
 

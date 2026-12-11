@@ -1268,6 +1268,13 @@ unsafe impl CtxDestroy for OsslHpkeCtx {
     const LINE_ALLOC: c_int = 831;
     const LINE_FREE: c_int = 878;
 
+    /// `CtxDestroy::destroy_body` for `OsslHpkeCtx`: forwards to
+    /// `destroy_ctx_body`, the context's member teardown.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslHpkeCtx` this crate allocated and not yet
+    /// released; `destroy_ctx_body` releases only the context's own members,
+    /// never the enclosing block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut OsslHpkeCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { destroy_ctx_body(ptr) }

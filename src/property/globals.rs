@@ -93,6 +93,13 @@ unsafe impl CtxDestroy for OsslGlobalProperties {
 
     /// `ossl_ctx_global_properties_free`'s body without the block release: release the current
     /// property list exactly once, through the authority's own releaser.
+    /// `CtxDestroy::destroy_body` for `OsslGlobalProperties`: the owned property
+    /// list.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslGlobalProperties` this crate allocated and not yet
+    /// released. `list` is NULL or one list this crate owns, released exactly once
+    /// by `ossl_property_free`; the enclosing block is never released here.
     unsafe fn destroy_body(ptr: *mut OsslGlobalProperties) {
         // SAFETY: `ptr` is a live holder per the owner's contract; `list` is NULL or one list this
         // crate owns, and `ossl_property_free` accepts NULL and releases it once.

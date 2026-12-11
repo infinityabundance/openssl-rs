@@ -455,6 +455,13 @@ struct ProbeCtx {
 // and never releases the enclosing block; it only records its call.
 // (b) an all-zero `ProbeCtx` is a valid value for which `destroy_body` is sound.
 unsafe impl CtxDestroy for ProbeCtx {
+    /// `CtxDestroy::destroy_body` for the test-only `ProbeCtx` model: it owns
+    /// no member and only records that a destruction ran.
+    ///
+    /// # Safety
+    /// `_ptr` must be a live `ProbeCtx` allocated by its owner and not yet
+    /// released; this body releases no member and must never release the
+    /// enclosing block.
     unsafe fn destroy_body(_ptr: *mut ProbeCtx) {
         DESTROYS.with(|n| n.set(n.get() + 1));
     }

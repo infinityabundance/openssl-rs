@@ -91,6 +91,14 @@ unsafe impl CtxDestroy for OcbCtx {
     const LINE_ALLOC: c_int = LINE;
     const LINE_FREE: c_int = LINE;
 
+    /// `CtxDestroy::destroy_body` for `OcbCtx`: the ordered table, cleansed and
+    /// released, then the whole context cleansed.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OcbCtx` this crate allocated and not yet released.
+    /// `l` is NULL or the table this file's allocator produced with
+    /// `max_l_index * 16` bytes; the enclosing block is not released here, only
+    /// cleansed, and `OwnedCtx`'s `Drop` frees it afterwards.
     unsafe fn destroy_body(ptr: *mut OcbCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `l` is NULL or the table this
         // file's allocator produced and `max_l_index` its element count.

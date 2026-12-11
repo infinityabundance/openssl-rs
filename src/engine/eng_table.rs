@@ -159,6 +159,14 @@ unsafe impl CtxDestroy for EnginePile {
     /// `OPENSSL_LINE` of the pile's normal `OPENSSL_free` (`int_cleanup_cb_doall`, `:184`).
     const LINE_FREE: c_int = 184;
 
+    /// `CtxDestroy::destroy_body` for `EnginePile`: the pile's stack and the
+    /// cached default engine's functional finish.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EnginePile` this crate allocated and not yet
+    /// released. `sk` is NULL or this pile's own stack and `funct` is NULL or the
+    /// cached default engine; both are released exactly once, never the enclosing
+    /// block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut EnginePile) {
         // SAFETY: `ptr` is a live pile per the trait contract; `sk` is this pile's own stack
         // (NULL-tolerant) and `funct` is NULL or the cached default engine.

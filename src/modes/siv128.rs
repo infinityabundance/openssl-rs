@@ -137,6 +137,13 @@ unsafe impl CtxDestroy for Siv128Context {
     const LINE_ALLOC: c_int = LINE;
     const LINE_FREE: c_int = LINE;
 
+    /// `CtxDestroy::destroy_body` for `Siv128Context`: the type owns no member,
+    /// so there is nothing to release.
+    ///
+    /// # Safety
+    /// `_ptr` must be a live `Siv128Context` this crate allocated and not yet
+    /// released; this body releases nothing and must never release the enclosing
+    /// block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(_ptr: *mut Siv128Context) {}
 }
 

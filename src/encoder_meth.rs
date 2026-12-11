@@ -313,6 +313,15 @@ pub unsafe extern "C" fn OSSL_ENCODER_up_ref(encoder: *mut OsslEncoder) -> c_int
 // `AtomicI32`, an `int` and `Option<fn>` fields, so an all-zero block is a valid `OsslEncoder` this
 // body is sound on.
 unsafe impl CtxDestroy for OsslEncoder {
+    /// `CtxDestroy::destroy_body` for `OsslEncoder` — the authority's
+    /// `OSSL_ENCODER_free` body without the enclosing block release.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslEncoder` this crate allocated through the
+    /// `CRYPTO_*` seam, at its last reference and not yet released. It releases
+    /// only the members the encoder owns — name, parsed properties, provider
+    /// reference — each NULL-tolerant, and never the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases.
     unsafe fn destroy_body(ptr: *mut OsslEncoder) {
         // SAFETY: `ptr` is a live object per the trait contract and this is its last reference; each
         // field is the object's own and every releaser accepts NULL.
@@ -1263,6 +1272,15 @@ unsafe extern "C" fn encoder_instance_free_thunk(p: *mut c_void) {
 // and a by-value `OsslPassphraseData` whose zeroed state `ossl_pw_clear_passphrase_data` is sound on,
 // so an all-zero block is a valid `OsslEncoderCtx`.
 unsafe impl CtxDestroy for OsslEncoderCtx {
+    /// `CtxDestroy::destroy_body` for `OsslEncoderCtx` — the authority's
+    /// `OSSL_ENCODER_CTX_free` body without the enclosing block release.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslEncoderCtx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. It releases only the context's own
+    /// members — the instance stack, the constructor data and the embedded
+    /// passphrase data — each NULL/zero tolerant, and never the enclosing block,
+    /// which `OwnedCtx`'s `Drop` releases.
     unsafe fn destroy_body(ptr: *mut OsslEncoderCtx) {
         // SAFETY: `ptr` is a live object per the trait contract; the stack is NULL or the object's own,
         // the construct data is its own, and `ossl_pw_clear_passphrase_data` handles the embedded

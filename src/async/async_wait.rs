@@ -90,6 +90,14 @@ pub struct AsyncWaitCtx {
 // and never the enclosing block. (b) holds: an all-zero context has a NULL `fds` list, so the body
 // is the authority's own all-empty teardown -- what the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for AsyncWaitCtx {
+    /// `CtxDestroy::destroy_body` for `AsyncWaitCtx`: walks the `fds` list,
+    /// invoking each node's `cleanup` on its `custom_data` and releasing the nodes.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `AsyncWaitCtx` this crate allocated and not yet
+    /// released; `fds` is NULL or this file's own list. Only the list and its
+    /// members are released, never the enclosing block, which `OwnedCtx`'s `Drop`
+    /// frees.
     unsafe fn destroy_body(ptr: *mut AsyncWaitCtx) {
         // SAFETY: `ptr` is a live object per the trait contract; `fds` is NULL or this file's own
         // list of nodes.

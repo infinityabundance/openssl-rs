@@ -743,6 +743,15 @@ pub struct OsslDecoderCtx {
 // `OsslDecoderCtx` the body is sound on -- the authority's own `OPENSSL_zalloc` constructor relies on
 // exactly that value.
 unsafe impl CtxDestroy for OsslDecoderCtx {
+    /// `CtxDestroy::destroy_body` for `OsslDecoderCtx`: the constructor's
+    /// `cleanup` callback, the decoder-instance chain and the embedded passphrase
+    /// data.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslDecoderCtx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. `cleanup`, `decoder_insts` and the
+    /// `pwdata` state are NULL/zero tolerant; only the context's own members are
+    /// released, never the enclosing block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut OsslDecoderCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {

@@ -614,6 +614,14 @@ unsafe impl CtxDestroy for EvpPkeyAsn1Method {
     const LINE_ALLOC: c_int = LINE_ZALLOC_AMETH;
     const LINE_FREE: c_int = LINE_FREE_AMETH;
 
+    /// `CtxDestroy::destroy_body` for `EvpPkeyAsn1Method`: the PEM name and the
+    /// info strings.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpPkeyAsn1Method` this crate allocated and not yet
+    /// released. Both strings are NULL or this record's own `CRYPTO_strdup`
+    /// blocks and are released exactly once; the enclosing block is never
+    /// released here.
     unsafe fn destroy_body(ptr: *mut EvpPkeyAsn1Method) {
         // SAFETY: `ptr` is a live record per the trait contract; both strings are NULL or this
         // record's own `CRYPTO_strdup` blocks.

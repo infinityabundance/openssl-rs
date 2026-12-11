@@ -153,6 +153,13 @@ unsafe impl CtxDestroy for OsslCmpSrvCtx {
     const LINE_ALLOC: c_int = 50;
     const LINE_FREE: c_int = 45;
 
+    /// `CtxDestroy::destroy_body` for `OsslCmpSrvCtx`: the owned `OSSL_CMP_CTX`.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslCmpSrvCtx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. `ctx` is NULL or owned by this
+    /// record and is released exactly once; the enclosing block is never
+    /// released here.
     unsafe fn destroy_body(ptr: *mut OsslCmpSrvCtx) {
         // SAFETY: `ptr` is a live object per the trait contract; `ctx` is NULL or owned by it.
         unsafe { OSSL_CMP_CTX_free((*ptr).ctx) };

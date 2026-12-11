@@ -199,6 +199,14 @@ unsafe impl CtxDestroy for Dso {
     /// `DSO_free`'s body minus the block release: `OPENSSL_sk_free(meth_data)`, then the two
     /// names. A zeroed (partially built) object has a NULL stack and two NULL names, so this is
     /// the authority's own all-empty teardown there.
+    /// `CtxDestroy::destroy_body` for `Dso`: the method-data stack, the
+    /// filename and loaded-filename strings, and the remaining members it owns.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `Dso` this crate allocated through the `CRYPTO_*`
+    /// seam and not yet released. The stack and both strings are NULL or owned by
+    /// the object and are released exactly once; the enclosing block is never
+    /// released here.
     unsafe fn destroy_body(ptr: *mut Dso) {
         // SAFETY: `ptr` is a live object per the trait contract, so its fields are readable and its
         // stack is one this layer created.

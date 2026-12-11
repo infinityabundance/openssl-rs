@@ -290,6 +290,14 @@ unsafe impl CtxDestroy for Dsa {
     const LINE_ALLOC: c_int = LINE;
     const LINE_FREE: c_int = LINE;
 
+    /// `CtxDestroy::destroy_body` for `Dsa`: the method table's `finish` hook,
+    /// then the functional `ENGINE` reference.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `Dsa` this crate allocated and not yet released. `meth`
+    /// is the object's own table and `finish` its destructor; the engine reference
+    /// is NULL or the single one the constructor adopted. Never releases the
+    /// enclosing block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut Dsa) {
         // The authority's `if (r->meth != NULL && r->meth->finish != NULL)`.
         // SAFETY: `ptr` is live per the trait contract.

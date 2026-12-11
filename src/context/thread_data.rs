@@ -103,6 +103,13 @@ unsafe impl CtxDestroy for OsslLibCtxThreads {
     const LINE_FREE: c_int = LINE_FREE;
 
     /// `ossl_threads_ctx_free`'s two member releases (`crypto/thread/internal.c:142-145`).
+    /// `CtxDestroy::destroy_body` for `OsslLibCtxThreads`: the mutex and the
+    /// finished-condition primitive.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslLibCtxThreads` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. Each primitive is NULL or live and is
+    /// released exactly once; the enclosing block is never released here.
     unsafe fn destroy_body(ptr: *mut OsslLibCtxThreads) {
         // SAFETY: `ptr` is a live context per the trait contract; each member is NULL or a live
         // primitive this object owns, and both free functions accept a NULL target.

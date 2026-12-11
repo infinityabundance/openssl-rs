@@ -325,6 +325,14 @@ unsafe impl CtxDestroy for EvpRand {
     const LINE_ALLOC: c_int = LINE_ZALLOC_RAND;
     const LINE_FREE: c_int = LINE_FREE_RAND;
 
+    /// `CtxDestroy::destroy_body` for `EvpRand`: the type name and the provider
+    /// reference.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpRand` this crate allocated and not yet released.
+    /// `type_name` is NULL or this file's own string and `prov` is NULL or an
+    /// owned provider reference; each is released exactly once, never the
+    /// enclosing block.
     unsafe fn destroy_body(ptr: *mut EvpRand) {
         // SAFETY: `ptr` is a live method per the trait contract; `type_name` is NULL or this file's
         // own `CRYPTO_strdup` block and `prov` is NULL or an owned provider reference.

@@ -164,10 +164,23 @@ impl Md32 for ShaCtx {
         self.data.as_mut_ptr().cast::<u8>()
     }
 
+    /// Compresses `num` blocks of `data` into this SHA-1 context — `Md32::block`.
+    ///
+    /// # Safety
+    /// `data` must point at `num * MD32_CBLOCK` readable bytes (a product that
+    /// must not overflow `usize`), live for the whole call and disjoint from
+    /// `self`; the trait contract forbids feeding the context's own staging
+    /// buffer back in.
     unsafe fn block(&mut self, data: *const u8, num: usize) {
         sha1_block(self, data, num);
     }
 
+    /// Writes the digest — `Md32::make_string`.
+    ///
+    /// # Safety
+    /// `md` must be writable for `SHA_DIGEST_LENGTH` (20) bytes and must not
+    /// overlap `self`; the receiver is a shared borrow, so a digest aimed at the
+    /// context's own storage is not expressible.
     unsafe fn make_string(&self, md: *mut u8) -> c_int {
         // `HASH_MAKE_STRING` — `crypto/sha/sha_local.h:21-37`: five big-endian words.
         // SAFETY: the caller guaranteed twenty writable bytes at `md`.

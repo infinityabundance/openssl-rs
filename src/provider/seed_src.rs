@@ -212,6 +212,13 @@ unsafe impl CtxDestroy for ProvSeedSrc {
     const LINE_ALLOC: c_int = LINE_SEED_SRC_ZALLOC;
     const LINE_FREE: c_int = LINE_SEED_SRC_FREE;
 
+    /// `seed_src_free`'s body: the context owns no member, so only the
+    /// enclosing block is released, by `OwnedCtx`'s `Drop`.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `ProvSeedSrc` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released; this body performs no release of
+    /// its own and must never release the enclosing block.
     unsafe fn destroy_body(_ptr: *mut ProvSeedSrc) {}
 }
 
@@ -226,6 +233,14 @@ unsafe impl CtxDestroy for ProvTestRng {
     const LINE_ALLOC: c_int = LINE_TEST_RNG_ZALLOC;
     const LINE_FREE: c_int = LINE_TEST_RNG_FREE;
 
+    /// `test_rng_free`'s body, without the block release: the two owned buffers
+    /// and the lock.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `ProvTestRng` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. It releases exactly the context's
+    /// own `entropy`/`nonce` buffers and lock, each NULL-tolerant, and never the
+    /// enclosing block, which `OwnedCtx`'s `Drop` releases.
     unsafe fn destroy_body(ptr: *mut ProvTestRng) {
         // SAFETY: `ptr` is a live context per the trait contract; `entropy`/`nonce` are NULL or this
         // file's own `OSSL_PARAM_get_octet_string` blocks and `lock` is NULL or the context's own.

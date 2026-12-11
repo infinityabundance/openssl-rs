@@ -299,6 +299,13 @@ struct ConstructDataPkey {
 // there is no destructor-visible member for `destroy_body` to release. The authority passes
 // `(NULL, 0)` as the allocator coordinates, which are this trait's defaults.
 unsafe impl CtxDestroy for ConstructDataPkey {
+    /// `CtxDestroy::destroy_body` for `ConstructDataPkey`: the type owns no
+    /// member, so there is nothing to release.
+    ///
+    /// # Safety
+    /// `_ptr` must be a live `ConstructDataPkey` this crate allocated and not yet
+    /// released; this body releases nothing and must never release the enclosing
+    /// block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(_ptr: *mut ConstructDataPkey) {}
 }
 

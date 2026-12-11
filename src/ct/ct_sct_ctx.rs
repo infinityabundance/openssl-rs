@@ -101,6 +101,13 @@ const _: () = {
 // `SCT_CTX` has every member NULL, so the body is the authority's own all-empty teardown -- what the
 // safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for SctCtx {
+    /// `CtxDestroy::destroy_body` for `SctCtx`: the public key and the
+    /// `pkeyhash`, `ihash`, `certder`, `preder` and `propq` buffers.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `SctCtx` this crate allocated through the `CRYPTO_*`
+    /// seam and not yet released. Each member is NULL or owned by this record and
+    /// is released exactly once; the enclosing block is never released here.
     unsafe fn destroy_body(ptr: *mut SctCtx) {
         // SAFETY: `ptr` is a live record per the trait contract; each member is NULL or a block this
         // file owns.

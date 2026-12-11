@@ -110,6 +110,14 @@ unsafe impl CtxDestroy for EcPreCompSt {
     /// `EC_ec_pre_comp_free`'s body minus the block release [`OwnedCtx`]'s `Drop` performs: the
     /// points array and the points it holds (`:90-98`). `group` is borrowed and `references` is a
     /// scalar, so neither is released here.
+    /// `CtxDestroy::destroy_body` for `EcPreCompSt`: every point in the
+    /// NULL-terminated point array, then the array itself.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EcPreCompSt` this crate allocated and not yet
+    /// released; `points` is NULL or this object's own NULL-terminated array of
+    /// owned points. Each point and the array are released exactly once, and the
+    /// enclosing block is never released here.
     unsafe fn destroy_body(ptr: *mut EcPreCompSt) {
         // SAFETY: `ptr` is a live precomputation per the trait contract; `points` is NULL or this
         // object's own array of owned points, terminated by a NULL pivot.
