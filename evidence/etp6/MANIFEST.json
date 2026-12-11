@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T19:06:14-05:00",
+  "generated_utc": "2026-12-10T20:15:54-05:00",
   "candidate": {
-    "commit": "752bd42946dff1b876c8e7cecabe4a5221e01b2c",
+    "commit": "16853e4acbe2918d10a31cfb9612ad04b9d9f918",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "a1888117b8584e5dba95b396e08763158c434088",
+    "tree": "e30f272f5656628b7ea88fd42daf953b7dd83672",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29204,
+    "tracked_file_count_at_commit": 29205,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 752bd42946dff1b876c8e7cecabe4a5221e01b2c -- <paths> (never a copy of the working tree)",
+    "method": "git archive 16853e4acbe2918d10a31cfb9612ad04b9d9f918 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2167,
+  "input_count": 2168,
   "inputs": [
     {
       "path": ".git",
@@ -2281,6 +2281,12 @@
       "sha256": "cf0a0476e7e8a6608a950bb946abbda6cb800b89dcf5dd76d6c71893942852a1"
     },
     {
+      "path": "docs/CLOSURE-OPENSSH-RUN-48672696591.md",
+      "role": "doc",
+      "bytes": 6553,
+      "sha256": "1e79b7a7db8bba099c33868f2fa935ef799588280629f0163710b4b02b4e4a8d"
+    },
+    {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
       "role": "doc",
       "bytes": 3781,
@@ -3285,14 +3291,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 286765,
-      "sha256": "9af1d8dca80f3219d27aaed9cff06a69bdf25405dee3416c6d88e2a05d02b78f"
+      "bytes": 289835,
+      "sha256": "53a7d5c64afa2669ed3134a59029bcfe974e7b77e8f73df8b9e3ac1e976b195b"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 203317,
-      "sha256": "479c06c4b9827d6728c1e2ae36f365100fe941bf37551de0d649e9a8028def49"
+      "bytes": 205231,
+      "sha256": "613d90444fc0cda58fad0366d50e464e8972911b46d3f3b45bf587bd08e06cb9"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4173,8 +4179,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2322709,
-      "sha256": "97ac367d50fed2159de6eb7e9d63598678f200f381ffff5cd964ee7ac63d08b1"
+      "bytes": 2323782,
+      "sha256": "60cece9cc4f9092b871236259247e5cd97519741b9272f45c9644605fcc2d7b0"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6465,8 +6471,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 21638,
-      "sha256": "60cc0805e894e92b4615b2d1788783e82e48eb12060a9d08e62c306ee36f4a04"
+      "bytes": 23786,
+      "sha256": "bd70da0173aa204607eebacb59ad3649d0c217d9965267137a72b0ee8cc1dba0"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
@@ -8289,8 +8295,8 @@
     {
       "path": "src/bn/mont.rs",
       "role": "source",
-      "bytes": 161377,
-      "sha256": "6645ffeb648033eaa30f21bb69c5aa973cc8dbbe252d9a55f028ac887d802baf"
+      "bytes": 162639,
+      "sha256": "0f09fd3f20a0e7c1089a84dfd164f41b0926828fa086a3028bb7945e674afc74"
     },
     {
       "path": "src/bn/nist.rs",
@@ -11289,8 +11295,8 @@
     {
       "path": "src/rsa/ossl.rs",
       "role": "source",
-      "bytes": 356359,
-      "sha256": "b89503e6fc8618e1a18cef03281a20efb628f315cc1555333771cba2e0347cab"
+      "bytes": 357074,
+      "sha256": "c8d25db5714300f6e1a066bea695d2b3304e3311f0e2677ec13597fff9a3357a"
     },
     {
       "path": "src/rsa/pmeth.rs",
