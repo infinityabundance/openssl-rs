@@ -146,6 +146,10 @@ unsafe impl CtxDestroy for OsslStoreCtx {
     /// Empty: `OSSL_STORE_CTX` has no destructor body beyond `ossl_store_close_it`, which
     /// `OSSL_STORE_close` runs explicitly to return its answer, so the block release is the only
     /// work `Drop` has left here.
+    ///
+    /// # Safety
+    /// `_ptr` is ignored: the body releases no member, so any pointer value is tolerated and
+    /// no block, member or allocation is touched.
     unsafe fn destroy_body(_ptr: *mut OsslStoreCtx) {}
 }
 
@@ -154,6 +158,10 @@ unsafe impl CtxDestroy for OsslStoreCtx {
 // nothing, so an all-zero search is valid -- what the safe `OwnedCtx::zalloc` leans on.
 unsafe impl CtxDestroy for OsslStoreSearch {
     /// Empty: `OSSL_STORE_SEARCH_free` is a bare block free.
+    ///
+    /// # Safety
+    /// `_ptr` is ignored: the body releases no member, so any pointer value is tolerated and
+    /// no block, member or allocation is touched.
     unsafe fn destroy_body(_ptr: *mut OsslStoreSearch) {}
 }
 
@@ -162,6 +170,11 @@ unsafe impl CtxDestroy for OsslStoreSearch {
 // all-zero info has `type_` unset, so the `_ => {}` arm releases nothing -- what the safe
 // `OwnedCtx::zalloc` leans on.
 unsafe impl CtxDestroy for OsslStoreInfo {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `OsslStoreInfo` at
+    /// `size_of::<OsslStoreInfo>()`, exclusively owned by this call and not used again. The
+    /// body releases exactly the member selected by `type_` (NULL tolerant, and nothing for
+    /// an unset type); never the enclosing block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut OsslStoreInfo) {
         // SAFETY: `ptr` is a live object per the trait contract.
         unsafe {

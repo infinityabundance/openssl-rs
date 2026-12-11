@@ -324,6 +324,12 @@ pub(crate) fn RAND_get0_libctx(ctx: *mut c_void) -> *mut c_void {
 // and seven nullable `OwnedStr::adopt` calls).
 unsafe impl CtxDestroy for RandGlobal {
     /// `ossl_rand_ctx_free`'s body: the lock, the two DRBG contexts and the seven owned names.
+    ///
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `RandGlobal` at `size_of::<RandGlobal>()`,
+    /// exclusively owned by this call and not used again. Releases the lock, both DRBG
+    /// contexts and the seven names exactly once (each NULL tolerant); never the enclosing
+    /// block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut RandGlobal) {
         // SAFETY: `ptr` is a live record per the trait contract; each releaser accepts NULL and
         // each name is NULL or this file's own `CRYPTO_strdup` block.
@@ -423,6 +429,11 @@ impl Drop for RawGlobal {
 ///
 /// The slot constructor for `OSSL_LIB_CTX_DRBG_INDEX`: `context_init` calls this for slot 5 and
 /// `context_deinit` calls [`ossl_rand_ctx_free`].
+///
+/// # Safety
+/// Installed as an `OSSL_LIB_CTX` slot constructor: `_libctx` is ignored, so any value is
+/// tolerated. On success it returns a new, exclusively owned block the caller must release
+/// through `ossl_rand_ctx_free`; on failure it returns NULL.
 pub(crate) unsafe extern "C" fn ossl_rand_ctx_new(_libctx: *mut c_void) -> *mut c_void {
     let Some(dgbl) = RawGlobal::new() else {
         return ptr::null_mut();
@@ -1128,6 +1139,11 @@ pub(crate) mod deterministic_test_source {
     /// `VALGRIND_MAKE_MEM_UNDEFINED` as the amd64 client request. The sequence is
     /// `valgrind.h`'s `__SPECIAL_INSTRUCTION_PREAMBLE` followed by `xchgq rbx, rbx`;
     /// outside valgrind it is a few harmless register rotations.
+    ///
+    /// # Safety
+    /// `addr..addr + len` must name a range within a live allocation the caller owns; under
+    /// valgrind the client request annotates exactly that range, outside it the sequence
+    /// touches no caller memory.
     #[cfg(target_arch = "x86_64")]
     unsafe fn mark_undefined(addr: *mut u8, len: usize) {
         let args: [usize; 6] = [0x4D43_0001, addr as usize, len, 0, 0, 0];
@@ -2415,6 +2431,11 @@ unsafe extern "C" fn drbg_seed(buf: *const c_void, num: c_int) -> c_int {
 }
 
 /// `static int drbg_status(void)`.
+///
+/// # Safety
+/// An `OSSL_LIB_CTX` slot function: it takes no pointer arguments and only reads the
+/// process-global DRBG, returning 0 when none is installed. No caller precondition beyond
+/// not racing RAND teardown.
 unsafe extern "C" fn drbg_status() -> c_int {
     // SAFETY: the module's own entry point.
     let drbg = unsafe { RAND_get0_primary(ptr::null_mut()) };

@@ -233,6 +233,11 @@ unsafe fn do_pk8pkey(
 /// `bp` a live BIO; `p8inf` live.
 unsafe fn i2d_pkcs8_priv_key_info_bio(bp: *mut Bio, p8inf: *const Pkcs8PrivKeyInfo) -> c_int {
     // SAFETY: this wrapper restates `i2d_PKCS8_PRIV_KEY_INFO`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `Pkcs8PrivKeyInfo`
+    /// the enclosing wrapper's caller supplied (cast back here), and `out` must be a
+    /// valid output slot per `I2dOfVoid`. The call reinterprets `x`; it does not accept
+    /// any other pointee type.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract, restated in the typed encoder's terms.
         unsafe { i2d_PKCS8_PRIV_KEY_INFO(x.cast::<Pkcs8PrivKeyInfo>(), out) }
@@ -248,6 +253,11 @@ unsafe fn i2d_pkcs8_priv_key_info_bio(bp: *mut Bio, p8inf: *const Pkcs8PrivKeyIn
 /// `bp` a live BIO; `p8inf` live.
 unsafe fn pem_write_bio_pkcs8_priv_key_info(bp: *mut Bio, p8inf: *const Pkcs8PrivKeyInfo) -> c_int {
     // SAFETY: this wrapper restates `i2d_PKCS8_PRIV_KEY_INFO`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `Pkcs8PrivKeyInfo`
+    /// the enclosing wrapper's caller supplied (cast back here), and `out` must be a
+    /// valid output slot per `I2dOfVoid`. The call reinterprets `x`; it does not accept
+    /// any other pointee type.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract, restated in the typed encoder's terms.
         unsafe { i2d_PKCS8_PRIV_KEY_INFO(x.cast::<Pkcs8PrivKeyInfo>(), out) }
@@ -275,6 +285,11 @@ unsafe fn pem_write_bio_pkcs8_priv_key_info(bp: *mut Bio, p8inf: *const Pkcs8Pri
 /// `bp` a live BIO; `p8` live.
 unsafe fn pem_write_bio_pkcs8(bp: *mut Bio, p8: *const crate::asn1::x_sig::X509Sig) -> c_int {
     // SAFETY: this wrapper restates `i2d_X509_SIG`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `X509Sig` the
+    /// enclosing wrapper's caller supplied (cast back here), and `out` must be a valid
+    /// output slot per `I2dOfVoid`. The call reinterprets `x`; it does not accept any
+    /// other pointee type.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract, restated in the typed encoder's terms.
         unsafe { i2d_X509_SIG(x.cast::<crate::asn1::x_sig::X509Sig>(), out) }
@@ -302,10 +317,19 @@ unsafe fn pem_write_bio_pkcs8(bp: *mut Bio, p8: *const crate::asn1::x_sig::X509S
 /// `bp` a live BIO.
 unsafe fn d2i_pkcs8_bio(bp: *mut Bio) -> *mut crate::asn1::x_sig::X509Sig {
     // SAFETY: `X509_SIG_new` takes no arguments; the wrapper matches `ASN1_d2i_bio`'s `xnew`.
+    /// # Safety
+    /// Installed as `ASN1_d2i_bio`'s `xnew` constructor: it takes no pointer arguments
+    /// and returns either a new, owned `X509_SIG` as `c_void` or NULL on allocation
+    /// failure. The caller takes ownership of a non-NULL result.
     unsafe extern "C" fn xnew() -> *mut c_void {
         X509_SIG_new().cast::<c_void>()
     }
     // SAFETY: this wrapper restates `d2i_X509_SIG`'s contract in `D2iOfVoid`'s terms.
+    /// # Safety
+    /// Installed as a `D2iOfVoid` trampoline: `a` is the output slot, `in_`/`len` the
+    /// input buffer per `D2iOfVoid`. On success the decoder writes a newly owned
+    /// `X509_SIG` through `a` as `c_void`; the caller owns it. The call reinterprets `a`
+    /// as `*mut *mut X509Sig`.
     unsafe extern "C" fn d2i_void(
         a: *mut *mut c_void,
         in_: *mut *const c_uchar,
@@ -325,6 +349,11 @@ unsafe fn d2i_pkcs8_bio(bp: *mut Bio) -> *mut crate::asn1::x_sig::X509Sig {
 /// `bp` a live BIO; `p8` live.
 unsafe fn i2d_pkcs8_bio(bp: *mut Bio, p8: *const crate::asn1::x_sig::X509Sig) -> c_int {
     // SAFETY: this wrapper restates `i2d_X509_SIG`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `X509Sig` the
+    /// enclosing wrapper's caller supplied (cast back here), and `out` must be a valid
+    /// output slot per `I2dOfVoid`. The call reinterprets `x`; it does not accept any
+    /// other pointee type.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract, restated in the typed encoder's terms.
         unsafe { i2d_X509_SIG(x.cast::<crate::asn1::x_sig::X509Sig>(), out) }

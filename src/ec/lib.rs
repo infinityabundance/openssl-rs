@@ -272,6 +272,11 @@ impl<T: CtxDestroy> Drop for OwnedCtx<T> {
 // has a NULL method (`ossl_ec_group_new_ex` requires one); the clear body's NULL test is a
 // failure-path safety improvement for the zero state, not a constructed-path change.
 unsafe impl CtxDestroy for EcGroup {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `EcGroup` at `size_of::<EcGroup>()`,
+    /// exclusively owned by this call and not used again. Releases each member exactly once
+    /// (method finish callback, pre-comp, montgomery data, generator, order, cofactor, seed,
+    /// propq), never the enclosing block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut EcGroup) {
         // SAFETY: `ptr` is a live group per the trait contract.
         unsafe {
@@ -288,6 +293,11 @@ unsafe impl CtxDestroy for EcGroup {
         }
     }
 
+    /// # Safety
+    /// As `destroy_body`, but for the secret-bearing teardown: each member is released
+    /// through its `*_clear_free`/`clear_finish` seam exactly once, cleansing the seed and
+    /// order/cofactor before release. `ptr` must be live and exclusively owned; the all-zero
+    /// failure-path context (NULL method) is tolerated without invoking a finish callback.
     unsafe fn clear_destroy_body(ptr: *mut EcGroup) {
         // SAFETY: `ptr` is a live group per the trait contract; the method is NULL only on the
         // all-zero block a safe `OwnedCtx::new` can build, which has no finish callback.
@@ -319,6 +329,10 @@ unsafe impl CtxDestroy for EcGroup {
 // requires one); the clear body's NULL test is a failure-path safety improvement for the zero
 // state, not a constructed-path change.
 unsafe impl CtxDestroy for EcPoint {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `EcPoint` at `size_of::<EcPoint>()`,
+    /// exclusively owned by this call and not used again. Invokes the method's
+    /// `point_finish` callback exactly once; never the enclosing block.
     unsafe fn destroy_body(ptr: *mut EcPoint) {
         // SAFETY: `ptr` is a live point per the trait contract.
         unsafe {
@@ -328,6 +342,10 @@ unsafe impl CtxDestroy for EcPoint {
         }
     }
 
+    /// # Safety
+    /// As `destroy_body`, but for the cleansing teardown: invokes `point_clear_finish` (or
+    /// `point_finish` when absent) exactly once. `ptr` must be live and exclusively owned; the
+    /// all-zero failure-path context (NULL method) is tolerated without invoking a callback.
     unsafe fn clear_destroy_body(ptr: *mut EcPoint) {
         // SAFETY: `ptr` is a live point per the trait contract; the method is NULL only on the
         // all-zero block a safe `OwnedCtx::new` can build, which has no finish callback.

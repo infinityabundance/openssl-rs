@@ -1139,6 +1139,12 @@ pub unsafe extern "C" fn EVP_PKEY_CTX_free(ctx: *mut EvpPkeyCtx) {
 // member NULL, so the body is the authority's own all-empty teardown -- what the safe
 // `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for EvpPkeyCtx {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `EvpPkeyCtx` at
+    /// `size_of::<EvpPkeyCtx>()`, exclusively owned by this call and not used again. The
+    /// body runs the method's `cleanup` hook and releases the old ops, cached data, method,
+    /// property query, both keys and the public exponent exactly once; never the enclosing
+    /// block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut EvpPkeyCtx) {
         // SAFETY: `ptr` is live per the trait contract.
         let pmeth = unsafe { (*ptr).pmeth() };
@@ -2332,6 +2338,9 @@ pub unsafe extern "C" fn EVP_PKEY_meth_new(id: c_int, flags: c_int) -> *mut EvpP
 // the block holds, an all-zero method is valid because the body touches nothing -- what the safe
 // `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for EvpPkeyMethod {
+    /// # Safety
+    /// `_ptr` is ignored: the method owns no member, so any pointer value is tolerated and
+    /// no block, member or allocation is touched; `OwnedCtx::Drop` frees the block.
     unsafe fn destroy_body(_ptr: *mut EvpPkeyMethod) {}
 }
 

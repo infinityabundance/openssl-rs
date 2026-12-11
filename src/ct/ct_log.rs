@@ -184,6 +184,11 @@ struct CtlogStoreLoadCtx {
 // (b) holds: an all-zero store has both members NULL, so the body is the authority's own all-empty
 // teardown -- what the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for CtlogStore {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `CtlogStore` at `size_of::<CtlogStore>()`,
+    /// exclusively owned by this call and not used again. Releases `propq` and the `logs`
+    /// stack exactly once (NULL tolerant); never the enclosing block, which `OwnedCtx`'s
+    /// `Drop` frees.
     unsafe fn destroy_body(ptr: *mut CtlogStore) {
         // SAFETY: `ptr` is a live record per the trait contract; its `propq` is NULL or this file's
         // `CRYPTO_strdup` block and its `logs` is NULL or a live stack of `CTLOG`.
@@ -201,6 +206,11 @@ unsafe impl CtxDestroy for CtlogStore {
 // block. (b) holds: an all-zero log has every member NULL, so the body is the authority's own
 // all-empty teardown -- what the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for Ctlog {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `Ctlog` at `size_of::<Ctlog>()`, exclusively
+    /// owned by this call and not used again. Releases `name`, `public_key` and `propq`
+    /// exactly once (each NULL tolerant); never the enclosing block, which `OwnedCtx`'s
+    /// `Drop` frees.
     unsafe fn destroy_body(ptr: *mut Ctlog) {
         // SAFETY: `ptr` is a live record per the trait contract; `name`/`propq` are NULL or this
         // file's `CRYPTO_strdup` blocks and `public_key` is NULL or an owned key.
@@ -220,6 +230,11 @@ unsafe impl CtxDestroy for Ctlog {
 // NULL `conf`, so the body is the authority's own all-empty teardown -- what the safe
 // `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for CtlogStoreLoadCtx {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `CtlogStoreLoadCtx` at
+    /// `size_of::<CtlogStoreLoadCtx>()`, exclusively owned by this call and not used again.
+    /// Releases `conf` exactly once (NULL tolerant); never the enclosing block, which
+    /// `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut CtlogStoreLoadCtx) {
         // SAFETY: `ptr` is a live load context per the trait contract; its `conf` is NULL or a live
         // `CONF`.

@@ -249,6 +249,10 @@ impl Drop for BlockRelease {
     target_arch = "x86_64",
     target_pointer_width = "64"
 ))]
+/// # Safety
+/// `p` must be the whole `RecpCtx` block returned by `alloc_recp`, live and initialised,
+/// exclusively owned by this call and not used again. `BlockRelease` performs the single
+/// `CRYPTO_free`; `drop_in_place` releases only the members, never the block.
 unsafe fn free_recp(p: *mut RecpCtx) {
     let _release = BlockRelease(p);
     // SAFETY: `p` is a live, initialized `RecpCtx` from `alloc_recp`, exclusively
@@ -261,6 +265,10 @@ unsafe fn free_recp(p: *mut RecpCtx) {
     target_arch = "x86_64",
     target_pointer_width = "64"
 )))]
+/// # Safety
+/// `p` must be the pointer returned by `Box::into_raw` in `alloc_recp`, live and
+/// initialised, exclusively owned by this call and not used again; `Box::from_raw`
+/// reclaims it exactly once.
 unsafe fn free_recp(p: *mut RecpCtx) {
     // SAFETY: `p` came from `Box::into_raw` in `alloc_recp` and is not freed
     // elsewhere.

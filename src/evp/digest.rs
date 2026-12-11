@@ -766,6 +766,11 @@ unsafe fn evp_md_free_int(md: *mut EvpMd) {
 // method has both members NULL, so the body is the authority's own all-empty teardown -- what the
 // safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for EvpMd {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `EvpMd` at `size_of::<EvpMd>()`, exclusively
+    /// owned by this call and not used again. Releases `type_name` and the provider
+    /// reference exactly once (NULL tolerant); never the enclosing block, which
+    /// `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut EvpMd) {
         // SAFETY: `ptr` is live per the trait contract.
         unsafe {
@@ -1973,6 +1978,11 @@ pub unsafe extern "C" fn EVP_MD_CTX_free(ctx: *mut EvpMdCtx) {
 // context resets to the same all-empty state, so the body is the authority's own all-empty teardown
 // -- what the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for EvpMdCtx {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `EvpMdCtx` at `size_of::<EvpMdCtx>()`,
+    /// exclusively owned by this call and not used again. `EVP_MD_CTX_reset` releases
+    /// everything the context holds exactly once; never the enclosing block, which
+    /// `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut EvpMdCtx) {
         // SAFETY: `ptr` is live per the trait contract.
         unsafe { EVP_MD_CTX_reset(ptr) };
