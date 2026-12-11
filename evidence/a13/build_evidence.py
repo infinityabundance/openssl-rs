@@ -9,10 +9,11 @@ same inputs reproduces the same files.
 Usage
 -----
     python3 evidence/a13/build_evidence.py
-    python3 evidence/a13/build_evidence.py --out /tmp/a13a --source-commit 6b33f1caa
+    python3 evidence/a13/build_evidence.py --out /tmp/a13a --source-commit $(git rev-parse HEAD)
 
-The default output is ``evidence/a13``.  The source identity is supplied; it is
-never read from a live ``HEAD``.
+The default output is ``evidence/a13``.  The source commit defaults to the
+checked-out ``HEAD`` (``git rev-parse HEAD``) so the record describes the real
+candidate; it may be supplied explicitly with ``--source-commit``.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -27,6 +28,7 @@ import argparse
 import base64
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -37,6 +39,10 @@ sys.path.insert(0, str(TOOLS))
 import dsse  # noqa: E402
 import reproducibility as rep  # noqa: E402
 
+# Historical: the literal default recorded before EVID-A13-PIN-IDENTITY.  It names
+# a commit on an abandoned lineage that is not an ancestor of HEAD and is no
+# longer used as a default (the source commit is derived from the checkout).
+# Retained for reference only.
 BASE_COMMIT = "6b33f1caa"
 AS_OF = "2026-11-24"
 EVIDENCE = REPO_ROOT / "evidence" / "a13"
@@ -87,6 +93,37 @@ def identity(relative: str) -> dict[str, Any]:
 
 def tool_identity() -> dict[str, Any]:
     return identity(TOOL_RELATIVE)
+
+
+def git_head() -> str:
+    """Return the checked-out commit so the record describes the real candidate."""
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise SystemExit(
+            "build_evidence.py: cannot determine the source commit: git is "
+            f"unavailable ({exc}); pass --source-commit explicitly"
+        )
+    if completed.returncode != 0:
+        detail = completed.stderr.strip() or completed.stdout.strip()
+        raise SystemExit(
+            "build_evidence.py: cannot determine the source commit: "
+            f"`git rev-parse HEAD` failed ({detail}); pass --source-commit "
+            "explicitly"
+        )
+    commit = completed.stdout.strip()
+    if not commit:
+        raise SystemExit(
+            "build_evidence.py: `git rev-parse HEAD` produced no commit; "
+            "pass --source-commit explicitly"
+        )
+    return commit
 
 
 def write_json(path: Path, document: Mapping[str, Any]) -> None:
@@ -896,9 +933,14 @@ def build(output: Path, source_commit: str) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="build_evidence.py")
     parser.add_argument("--out", default=str(EVIDENCE))
-    parser.add_argument("--source-commit", default=BASE_COMMIT)
+    parser.add_argument(
+        "--source-commit",
+        default=None,
+        help="source commit to record; defaults to `git rev-parse HEAD`",
+    )
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
-    result = build(Path(args.out), args.source_commit)
+    source_commit = args.source_commit or git_head()
+    result = build(Path(args.out), source_commit)
     signature_counts = result["signature"]["counts"]
     artefact_counts = result["artefact"]["counts"]
     print(
@@ -912,7 +954,7 @@ def main(argv: list[str] | None = None) -> int:
         f"pairs={result['classification']['counts']['pairs']} "
         f"codes={result['controls']['codes']} "
         f"controls={result['controls']['controlCount']} "
-        f"commit={args.source_commit}"
+        f"commit={source_commit}"
     )
     return 0
 

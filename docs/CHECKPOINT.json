@@ -70,7 +70,8 @@
     "closure lane made fail-closed when the closure record is missing (497969bbc)",
     "safe_compatible derived from five recorded conditions with the failing one named (22530f01f); current failing condition no_failing_exclusions 143/247",
     "ABI surface fingerprint regenerated after documentation-only drift (607184a60); PR #132 merged as a development admission (ff5e19be6), not a green release",
-    "slot contract for the sibling export (CLOSURE-CONTRACT-B) registered in closure_discipline.py: OBJ_NID2SN slot 0x90da88 with exactly one target OBJ_nid2sn@@OPENSSL_3.0.0; negative controls (SlotContractControls) keep an unregistered slot, a mismatched export set and a second writer failing"
+    "slot contract for the sibling export (CLOSURE-CONTRACT-B) registered in closure_discipline.py: OBJ_NID2SN slot 0x90da88 with exactly one target OBJ_nid2sn@@OPENSSL_3.0.0; negative controls (SlotContractControls) keep an unregistered slot, a mismatched export set and a second writer failing",
+    "EVID-A13-PIN-IDENTITY resolved at bfcb898ab: build_evidence.py now defaults the source commit to git rev-parse HEAD (BASE_COMMIT marked historical); A13 regenerated at HEAD with baseCommit bfcb898ab, claims unchanged (notRebuilt 5 / reproducible 0 / reproducibilityClaimed false); pin re-advanced, --strict resolved=10"
   ],
   "blocked_claims": [
     {
@@ -93,10 +94,7 @@
       "id": "GATE-REGRESSION-GUARD",
       "blocker": "27 regressions + stale proposed baseline at this candidate"
     },
-    {
-      "id": "EVID-A13-PIN-IDENTITY",
-      "blocker": "evidence/a13/ARTEFACT.json declares baseCommit 6b33f1caa (abandoned lineage, no ref/tag, 528 files from the candidate; build_evidence.py:40 hardcodes the default) while pin_resolvability --advance binds the A13 pin to HEAD; no SAFE_COMPATIBLE claim may rely on A13 until the record is regenerated at the candidate or the pin is bound to the record's own baseCommit"
-    },
+
     {
       "id": "CLOSURE-NO-FAILING-EXCLUSIONS",
       "blocker": "no_failing_exclusions 143/247 is the remaining bar to an OpenSSH SAFE_COMPATIBLE claim; open rows are 114 allocator-hook (Contract A), 18 sibling-export (Contract B, verification bound to run 48717352111), 2 struct-field, and 9 other (5 field, 3 analysis-limit, 1 COV truncation of 2,391 unrecorded reachable sites)"
