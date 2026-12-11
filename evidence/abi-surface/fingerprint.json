@@ -1,10 +1,10 @@
 {
   "schema": "openssl-rs.abi-surface-fingerprint.v1",
-  "fingerprint": "7169786f6689557a47797611fc715343e821f2d998edba185c5be1edd1d66b4e",
+  "fingerprint": "2a1042f8175e3890453ebe887726cc97772839e247631b7a49745bc3f2ebc62d",
   "format": "sha256(sorted relpath + newline-normalised content, length-prefixed)",
   "newline_normalisation": "CRLF and CR -> LF; no other normalisation",
-  "source_commit": "850a200bc",
-  "source_commit_full": "850a200bcbdc4f0ab9e7c3819a0e1a834b1d190a",
+  "source_commit": "752bd4294",
+  "source_commit_full": "752bd42946dff1b876c8e7cecabe4a5221e01b2c",
   "files": [
     "src/asn1_flags.rs",
     "src/asn1_leaf.rs",
@@ -52,7 +52,7 @@
     "src/bio_leaf.rs": "f03689199a44360b873c8fff85aa37ef33e2c74f2d6790157a54389b08c8f11b",
     "src/bio_owned_leaf.rs": "fb69247a60cf8829172f3319cf0d12f08f8c2364ebf59506562da8789e0af6bb",
     "src/bio_sys_leaf.rs": "61332a4aa442525248b5208e01944131d2b9072c330fa9cfdc63da7e3dbf01d0",
-    "src/crypto_abi.rs": "b53965cac2efcaaa36d676568ce51996a3bca99e870bbaf08790fce3b2be7c14",
+    "src/crypto_abi.rs": "d0c088997d01944175d49326974865a8edd81ce392cfc6cf9f27f73b658cc463",
     "src/ct_leaf.rs": "4dc0d3ca8bdb428d0a7f977499766e6cd7a77074a57efee4654ba3c6cd7b3edc",
     "src/dh_leaf.rs": "9c41329f8e3ab8659fcc1e5bc611b5b692ca6b878a236791bbdeca883a2dc8a3",
     "src/dir_leaf.rs": "1f5492131cd21fcced8801d1467b62b535de366597c21f2e567a82ef2100f61a",
