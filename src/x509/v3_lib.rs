@@ -316,6 +316,15 @@ unsafe impl Sync for X509V3ExtMethod {}
 // `Option<unsafe extern "C" fn>` callback slots and one raw pointer, so an all-zero block is a valid
 // value and the empty body is sound on it.
 unsafe impl CtxDestroy for X509V3ExtMethod {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509V3ExtMethod` at `size_of::<X509V3ExtMethod>()`,
+    /// allocated by `X509V3_EXT_add`'s row copy through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and
+    /// exclusively owned by the caller, which releases it exactly once. A copied row owns no
+    /// releasable member (the authority's `ext_list_free` is a no-op), so this body is empty and
+    /// never releases the enclosing block, which `OwnedCtx`'s `Drop` releases; the argument is not
+    /// read. An all-zero block is a valid value (integer flags, `None` callback slots and one NULL
+    /// pointer).
     unsafe fn destroy_body(_ptr: *mut X509V3ExtMethod) {}
 }
 

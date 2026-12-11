@@ -238,6 +238,16 @@ unsafe fn connect_free(a: *mut BioConnect) {
 // record of raw pointers, integers and `Option<fn>`, so an all-zero block is a valid `BioConnect`
 // the body is sound on.
 unsafe impl CtxDestroy for BioConnect {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioConnect` at `size_of::<BioConnect>()`, allocated by
+    /// `conn_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the caller,
+    /// which releases it exactly once. The body is the authority's `conn_free` member release:
+    /// `param_hostname` and `param_service` are NULL or this context's own seam blocks, each taken
+    /// once through `OwnedBlock::take`, and `addr_first` is NULL or this context's own address
+    /// chain, released by `BIO_ADDRINFO_free`. Every release tolerates the unset NULL. It never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero context is the
+    /// constructor's starting state, where every release is a no-op.
     unsafe fn destroy_body(ptr: *mut BioConnect) {
         // SAFETY: `ptr` is a live context per the trait contract; `param_hostname`/`param_service`
         // are NULL or owned seam blocks and `addr_first` is NULL or an owned address chain.

@@ -361,6 +361,15 @@ pub unsafe extern "C" fn X509V3_conf_free(conf: *mut ConfValue) {
 // enclosing block. (b) holds: `ConfValue` is a `#[repr(C)]` record of raw pointers, so an all-zero
 // block is a valid value and the three `CRYPTO_free(NULL)` calls are no-ops.
 unsafe impl CtxDestroy for ConfValue {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ConfValue` at `size_of::<ConfValue>()`, allocated by the
+    /// configuration parser through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by
+    /// the caller, which releases it exactly once. The body is `X509V3_conf_free`'s member release:
+    /// `name`, `value` and `section` are each NULL or this object's own string, freed exactly once
+    /// at the authority's own line coordinates. It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero object is the constructor's starting state, where
+    /// the three `CRYPTO_free(NULL)` calls are no-ops.
     unsafe fn destroy_body(ptr: *mut ConfValue) {
         // SAFETY: `ptr` is live per the trait contract; each field is NULL or this structure's own.
         unsafe {

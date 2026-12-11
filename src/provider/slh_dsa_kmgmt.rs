@@ -133,6 +133,16 @@ unsafe impl CtxDestroy for SlhDsaGenCtx {
     const LINE_ALLOC: c_int = LINE_ZALLOC_GCTX;
     const LINE_FREE: c_int = LINE_FREE_GCTX;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `SlhDsaGenCtx` at `size_of::<SlhDsaGenCtx>()`, created by
+    /// the SLH-DSA keygen `newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at
+    /// `FILE`/`LINE_ZALLOC_GCTX`) and exclusively owned by the caller, which releases it exactly
+    /// once. The body is `slh_dsa_gen_cleanup`'s member release: the inline `entropy` array is
+    /// cleansed in place, and `propq` is NULL or this context's own `CRYPTO_strdup` block, released
+    /// through `OwnedStr::adopt` at `LINE_FREE_PROPQ`. It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state (the
+    /// cleanse is a no-op on the zeroed array and the adoption accepts NULL).
     unsafe fn destroy_body(ptr: *mut SlhDsaGenCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `propq` is NULL or this file's own
         // `CRYPTO_strdup` block.

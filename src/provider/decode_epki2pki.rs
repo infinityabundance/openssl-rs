@@ -103,6 +103,13 @@ struct Epki2pkiCtx {
 // `Epki2pkiCtx` is a `#[repr(C)]` record of a raw pointer and a `char` array, so an all-zero block
 // is a valid `Epki2pkiCtx` the empty body is trivially sound on.
 unsafe impl CtxDestroy for Epki2pkiCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Epki2pkiCtx` at `size_of::<Epki2pkiCtx>()`, allocated by
+    /// `epki2pki_newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. `epki2pki_freectx` releases no member of the block,
+    /// so this body is empty and never releases the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases; the argument is not read. An all-zero block is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut Epki2pkiCtx) {}
 }
 

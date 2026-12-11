@@ -104,6 +104,15 @@ unsafe impl CtxDestroy for OsslCoreBio {
     const LINE_ALLOC: c_int = L_CORE_BIO_NEW;
     const LINE_FREE: c_int = L_CORE_BIO_FREE;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `OsslCoreBio` at `size_of::<OsslCoreBio>()`, allocated by
+    /// `core_bio_new` through `RawCtx::malloc`/`OwnedCtx` (`CRYPTO_malloc` at `FILE`/
+    /// `L_CORE_BIO_NEW`) and exclusively owned by the caller, which releases it exactly once.
+    /// `ossl_core_bio_free` runs `BIO_free(cb->bio)` explicitly before reclaiming the block, so this
+    /// empty body releases no member and never the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases; the argument is not read. An all-zero block is a valid context (the constructor's
+    /// `bio` field is set on every success path before the value becomes live).
     unsafe fn destroy_body(_ptr: *mut OsslCoreBio) {}
 }
 

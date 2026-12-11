@@ -264,6 +264,14 @@ struct Pem2DerCtx {
 // `CRYPTO_zalloc` leaves it in.
 unsafe impl CtxDestroy for Pem2DerCtx {
     /// The context owns no member separate from its block, so the authority's free body is empty.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Pem2DerCtx` at `size_of::<Pem2DerCtx>()`, allocated by
+    /// `pem2der_newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. The body releases no member and never the enclosing
+    /// block, which `OwnedCtx`'s `Drop` releases; the argument is not read. An all-zero block (a
+    /// NULL `provctx` and two zeroed `char` arrays) is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut Pem2DerCtx) {}
 }
 

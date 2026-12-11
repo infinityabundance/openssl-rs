@@ -191,6 +191,14 @@ pub struct X509CrlMethod {
 // four `Option<unsafe extern "C" fn>` slots, so an all-zero block is a valid value and the empty
 // body is sound on it.
 unsafe impl CtxDestroy for X509CrlMethod {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509CrlMethod` at `size_of::<X509CrlMethod>()`, allocated
+    /// by `X509_CRL_METHOD_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned
+    /// by the caller, which releases it exactly once. An `X509_CRL_METHOD` owns no sub-resources
+    /// (the authority's `X509_CRL_METHOD_free` is a no-op), so this body is empty and never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases; the argument is not read.
+    /// An all-zero block is a valid value (integer flags and four `None` callback slots).
     unsafe fn destroy_body(_ptr: *mut X509CrlMethod) {}
 }
 

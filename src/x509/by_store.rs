@@ -197,6 +197,15 @@ impl BorrowedStore {
 // record (`uri`/`propq` NULL) is a valid `Self`, and both `destroy_body` and every owner operation
 // are sound for it -- the obligation the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for CachedStore {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `CachedStore` at `size_of::<CachedStore>()`, allocated by
+    /// the by-store `new` through `OwnedCtx::zalloc_at` (`CRYPTO_zalloc`) and exclusively owned by
+    /// the caller, which releases it exactly once. The body is `free_store`'s member release: `uri`
+    /// is NULL or this record's own `CRYPTO_strdup` block, and `propq` is NULL or this record's own
+    /// member buffer, released by `PropqSlot::clear` at the authority's `:116` site. Both releases
+    /// tolerate NULL. It never releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An
+    /// all-zero record is the constructor's starting state, where both releases are no-ops.
     unsafe fn destroy_body(ptr: *mut CachedStore) {
         // SAFETY: `ptr` is a live record per the trait contract; `uri` is NULL or this file's own
         // `CRYPTO_strdup` block (`CRYPTO_free` accepts NULL).

@@ -155,6 +155,15 @@ const LINE_FREE_DYN_P: c_int = 192;
 // enclosing block. (b) holds: `X509Trust` is a `#[repr(C)]` record of integers, an `Option<fn>` and
 // two raw pointers, so an all-zero block is a valid value; its zero `flags` skips the free.
 unsafe impl CtxDestroy for X509Trust {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509Trust` at `size_of::<X509Trust>()`, allocated by
+    /// `X509_TRUST_add` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. The body is the authority's `X509_TRUST` free body:
+    /// when `flags` carries `X509_TRUST_DYNAMIC_NAME`, `name` is this row's own `CRYPTO_strdup`
+    /// block and is freed exactly once (NULL-tolerant); otherwise the row owns no string. It never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero row is valid:
+    /// zero `flags` skips the free.
     unsafe fn destroy_body(ptr: *mut X509Trust) {
         // SAFETY: `ptr` is a live row per the trait contract; `name` is NULL or this file's own
         // `CRYPTO_strdup` block.

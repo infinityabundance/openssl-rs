@@ -507,6 +507,15 @@ fn der2key_check_selection(selection: c_int, desc: &KeytypeDesc) -> c_int {
 // enclosing block. (b) holds: an all-zero record is valid with both releases a no-op -- what the safe
 // `OwnedCtx::zalloc` leans on.
 unsafe impl CtxDestroy for BarePubkey {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BarePubkey` at `size_of::<BarePubkey>()`, built by the
+    /// decoder through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the caller,
+    /// which releases it exactly once. The body is the authority's `err:`-label cleanup minus the
+    /// block: `algor.oid` and `pubkey` are NULL or the item machinery's own allocations and each
+    /// `*_free` accepts NULL; it never releases the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases. An all-zero record is the constructor's starting state, where both releases are
+    /// no-ops.
     unsafe fn destroy_body(ptr: *mut BarePubkey) {
         // SAFETY: `ptr` is a live record per the trait contract; both members are NULL or the item
         // machinery's own and each `*_free` accepts NULL.

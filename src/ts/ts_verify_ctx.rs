@@ -84,6 +84,16 @@ unsafe impl CtxDestroy for TsVerifyCtx {
 
     /// `TS_VERIFY_CTX_free`'s body minus the block release [`OwnedCtx`]'s `Drop` performs: the four
     /// member releases and the re-initialisation of `TS_VERIFY_CTX_cleanup` (`:115-135`).
+    ///
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `TsVerifyCtx` at `size_of::<TsVerifyCtx>()`, allocated by
+    /// `TS_VERIFY_CTX_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at `FILE`/`:17`) and
+    /// exclusively owned by the caller, which releases it exactly once. The body is
+    /// `TS_VERIFY_CTX_free`'s member release: it runs `TS_VERIFY_CTX_cleanup`, which frees the
+    /// imprint, data, nonce and name members exactly once (each NULL-tolerant) and re-zeroes the
+    /// block. It never releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero
+    /// context is the constructor's starting state, where every release is a no-op.
     unsafe fn destroy_body(ptr: *mut TsVerifyCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `cleanup` releases exactly the
         // members the authority's `TS_VERIFY_CTX_free` releases and re-zeroes the block.

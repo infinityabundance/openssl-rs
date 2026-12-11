@@ -226,6 +226,17 @@ unsafe fn accept_free(a: *mut BioAccept) {
 // record of raw pointers, integers and nested plain records, so an all-zero block is a valid
 // `BioAccept` the body is sound on.
 unsafe impl CtxDestroy for BioAccept {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioAccept` at `size_of::<BioAccept>()`, allocated by
+    /// `acpt_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the caller,
+    /// which releases it exactly once. The body is the authority's `acpt_free` member release: the
+    /// six owned strings are NULL or this context's own seam blocks (each taken once through
+    /// `OwnedBlock::take`), `addr_first` is NULL or this context's own address chain, and
+    /// `bio_chain` is NULL or the BIO this context owns (released by `BIO_free`). Every release
+    /// tolerates the unset NULL. It never releases the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases. An all-zero context is the constructor's starting state, where every release is a
+    /// no-op.
     unsafe fn destroy_body(ptr: *mut BioAccept) {
         // SAFETY: `ptr` is a live context per the trait contract; the six strings are NULL or
         // owned seam blocks, `addr_first` and `bio_chain` are NULL or owned by the context.

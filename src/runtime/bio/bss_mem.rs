@@ -64,6 +64,17 @@ pub struct BioBufMem {
 // releases; (b) `BioBufMem` is a `#[repr(C)]` record of two raw pointers, so an all-zero block is a
 // valid `BioBufMem` the body is sound on.
 unsafe impl CtxDestroy for BioBufMem {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioBufMem` at `size_of::<BioBufMem>()`, allocated by
+    /// `mem_new`/`secmem_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by
+    /// the caller, which releases it exactly once. The body releases this context's read-cursor
+    /// header: `readp` is NULL (before the first read allocates it) or this context's own
+    /// `CRYPTO_zalloc` block, taken once through `OwnedBlock::take`. `buf` is deliberately not
+    /// released here: `mem_buf_free` owns that member because its `BIO_FLAGS_MEM_RDONLY`
+    /// adjustment needs the owning BIO. The body never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state, where
+    /// the release is a no-op.
     unsafe fn destroy_body(ptr: *mut BioBufMem) {
         // SAFETY: `ptr` is a live context per the trait contract; `readp` is NULL or an owned seam
         // block whose single release is the block handle's `Drop`.

@@ -110,6 +110,15 @@ unsafe impl CtxDestroy for Dtls1State {
     const LINE_ALLOC: c_int = 79;
     const LINE_FREE: c_int = 168;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Dtls1State` at `size_of::<Dtls1State>()`, created by
+    /// `dtls1_new_state` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at `FILE`/`:79`) and
+    /// exclusively owned by the caller, which releases it exactly once. The state owns no member
+    /// (its only pointer is the `Option<fn>` timer callback, which it does not own), so this body
+    /// is empty and never releases the enclosing block, which `OwnedCtx`'s `Drop` releases; the
+    /// argument is not read. An all-zero state (a null-niche `None` callback, zero scalars and a
+    /// zeroed cookie array) is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut Dtls1State) {}
 }
 

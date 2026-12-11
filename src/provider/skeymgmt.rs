@@ -94,6 +94,15 @@ unsafe impl CtxDestroy for ProvSkey {
     const LINE_ALLOC: c_int = 0;
     const LINE_FREE: c_int = 0;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvSkey` at `size_of::<ProvSkey>()`, allocated by
+    /// `generic_skey_import`'s context constructor through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and
+    /// exclusively owned by the caller, which releases it exactly once. The body is `generic_free`'s
+    /// member release: `data` is NULL or this key's own secret buffer of `length` bytes, released by
+    /// the authority's cleansing `CRYPTO_clear_free` at `FILE_GENERIC_SKEYMGMT`/`0`. It never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero key is the
+    /// constructor's starting state, where the release is a no-op.
     unsafe fn destroy_body(ptr: *mut ProvSkey) {
         // SAFETY: `ptr` is a live key per the trait contract.
         unsafe {

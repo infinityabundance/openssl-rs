@@ -261,6 +261,16 @@ struct BioDgramPairSt {
 // integers, a plain `RingBuf` (`*mut u8` + `usize`s) and `bool`s, so an all-zero block is a valid
 // `BioDgramPairSt` the body is sound on.
 unsafe impl CtxDestroy for BioDgramPairSt {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioDgramPairSt` at `size_of::<BioDgramPairSt>()`,
+    /// allocated by the pair `new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively
+    /// owned by the caller, which releases it exactly once. The body is the authority's
+    /// `dgram_pair_free` member release: `lock` is NULL (a refused `dgram_pair_init`) or this
+    /// context's own read/write lock, released once by `CRYPTO_THREAD_lock_free`. It never releases
+    /// the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero context is the
+    /// constructor's starting state (including the refused-lock path), where the release is a
+    /// no-op.
     unsafe fn destroy_body(ptr: *mut BioDgramPairSt) {
         // SAFETY: `ptr` is a live context per the trait contract; `lock` is NULL or owned.
         unsafe { CRYPTO_THREAD_lock_free((*ptr).lock) };

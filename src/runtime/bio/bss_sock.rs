@@ -376,6 +376,14 @@ struct BssSockData {
 // `#[repr(C)]` record of an integer and a byte array, so an all-zero block is a valid `BssSockData`
 // the empty body is trivially sound on.
 unsafe impl CtxDestroy for BssSockData {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BssSockData` at `size_of::<BssSockData>()`, allocated by
+    /// `sock_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the caller,
+    /// which releases it exactly once. `sock_free` only closes the descriptor and resets the BIO's
+    /// own fields; it releases no member of the context block, so this body is empty and never
+    /// releases the enclosing block, which `OwnedCtx`'s `Drop` releases; the argument is not read.
+    /// An all-zero block is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut BssSockData) {}
 }
 

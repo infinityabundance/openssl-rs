@@ -234,6 +234,16 @@ unsafe impl CtxDestroy for FileCtxSt {
 
     /// `free_file_ctx`'s body, without the block release: the URI and, for a stream context, the
     /// decoder chain and its two strings.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `FileCtxSt` at `size_of::<FileCtxSt>()`, allocated by the
+    /// file loader's `newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by
+    /// the caller, which releases it exactly once. The body is `free_file_ctx`'s member release:
+    /// `uri` is NULL or this context's own string; when `type_ != IS_DIR`, `file.decoderctx`,
+    /// `file.propq` and `file.input_type` are NULL or this context's own. Each release tolerates
+    /// NULL. It never releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero
+    /// context is the constructor's starting state, where every release is a no-op.
     unsafe fn destroy_body(ptr: *mut FileCtxSt) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {

@@ -93,6 +93,13 @@ struct Spki2TypespkiCtx {
 // all-zero value needs no destructor work. The enclosing block is released by `OwnedCtx`'s `Drop`
 // through the same `CRYPTO_free(NULL, 0)` seam the authority uses.
 unsafe impl CtxDestroy for Spki2TypespkiCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Spki2TypespkiCtx` at `size_of::<Spki2TypespkiCtx>()`,
+    /// allocated by `spki2typespki_newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and
+    /// exclusively owned by the caller, which releases it exactly once. The body releases no member
+    /// (`provctx` is the caller's) and never the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases; the argument is not read. An all-zero block is the constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut Spki2TypespkiCtx) {}
 }
 

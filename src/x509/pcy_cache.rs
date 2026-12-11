@@ -86,6 +86,16 @@ unsafe impl CtxDestroy for X509PolicyCache {
     const LINE_ALLOC: c_int = 0;
     const LINE_FREE: c_int = 0;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509PolicyCache` at `size_of::<X509PolicyCache>()`,
+    /// allocated by `policy_cache_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively
+    /// owned by the caller, which releases it exactly once. The body releases this cache's own
+    /// `anyPolicy` and `data` stack: each is NULL or this cache's own allocation, and each releaser
+    /// (`ossl_policy_data_free`, `OPENSSL_sk_pop_free`) accepts the NULL/empty state a failed build
+    /// leaves. It never releases the enclosing block, which `OwnedCtx`'s `Drop` releases. An
+    /// all-zero cache (two NULL pointers and zero scalars) is the constructor's starting state,
+    /// where both releases are no-ops.
     unsafe fn destroy_body(ptr: *mut X509PolicyCache) {
         // SAFETY: `ptr` is a live cache per the trait contract; each member is NULL or owned by it.
         unsafe {

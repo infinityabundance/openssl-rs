@@ -123,6 +123,15 @@ unsafe impl CtxDestroy for Pvk2keyCtx {
     const LINE_ALLOC: c_int = 0;
     const LINE_FREE: c_int = 0;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `Pvk2keyCtx` at `size_of::<Pvk2keyCtx>()`. The authority
+    /// allocates it with `OPENSSL_malloc`, so `pvk2key_newctx` builds it as a `RawCtx::malloc`
+    /// block, zeroes it and writes every field before `assume_init`; after that transition the
+    /// block is exclusively owned by the caller, which releases it exactly once. The body releases
+    /// no member (`provctx` and `desc` are borrowed) and never the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases; the argument is not read. An all-zero block is the
+    /// constructor's post-`memset` state.
     unsafe fn destroy_body(_ptr: *mut Pvk2keyCtx) {}
 }
 

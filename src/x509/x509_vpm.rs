@@ -196,6 +196,16 @@ pub use crate::x509_leaf::X509VerifyParam;
 // and every release is a no-op -- the obligation the safe `OwnedCtx::<X509VerifyParam>::zalloc_at` in
 // `X509_VERIFY_PARAM_new` leans on.
 unsafe impl CtxDestroy for X509VerifyParam {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `X509VerifyParam` at `size_of::<X509VerifyParam>()`,
+    /// allocated by `X509_VERIFY_PARAM_new` through `OwnedCtx::zalloc_at` (`CRYPTO_zalloc`) and
+    /// exclusively owned by the caller, which releases it exactly once. The body is
+    /// `X509_VERIFY_PARAM_free`'s member release: it frees this parameter's own policy set, host
+    /// set, peername, email and IP, each NULL-tolerant, and deliberately **not** `name` (the
+    /// authority's own text omits it). It never releases the enclosing block, which `OwnedCtx`'s
+    /// `Drop` releases. An all-zero parameter is the constructor's starting state, where every
+    /// release is a no-op.
     unsafe fn destroy_body(ptr: *mut X509VerifyParam) {
         // SAFETY: `ptr` is a live parameter per the trait contract; each member is NULL or owned by
         // it, and each release accepts NULL.

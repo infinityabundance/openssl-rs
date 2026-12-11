@@ -189,6 +189,16 @@ unsafe impl CtxDestroy for EcxGenCtx {
 
     /// `ecx_gen_cleanup`'s body, without the block release: the secret DHKEM IKM and the property
     /// query.
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `EcxGenCtx` at `size_of::<EcxGenCtx>()`, created by the
+    /// ECX keygen `newctx` through `OwnedCtx::zalloc` (`CRYPTO_zalloc` at `FILE_ECX_KMGMT`/`:998`)
+    /// and exclusively owned by the caller, which releases it exactly once. The body is
+    /// `ecx_gen_cleanup`'s member release: `dhkem_ikm` is NULL or this context's own secret block,
+    /// released by the authority's cleansing `CRYPTO_clear_free` at `:1411`, and `propq` is NULL or
+    /// this context's own string at `:1412`. It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's starting state, where
+    /// both releases are no-ops.
     unsafe fn destroy_body(ptr: *mut EcxGenCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {

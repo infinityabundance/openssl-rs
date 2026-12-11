@@ -176,6 +176,16 @@ const STORE_METH_433: err_sites::ErrSite = meth_site(
 // authority's own `CRYPTO_zalloc` leaves it in.
 unsafe impl CtxDestroy for OsslStoreLoader {
     /// The authority's `OSSL_STORE_LOADER_free` member body: the provider reference, if any.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `OsslStoreLoader` at `size_of::<OsslStoreLoader>()`,
+    /// allocated by the loader constructor through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and
+    /// exclusively owned by the caller, which releases it exactly once. `prov` is NULL (a legacy
+    /// loader) or this loader's own provider reference, dropped once through
+    /// `ossl_provider_free`. The body never releases the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases. An all-zero loader (a NULL `prov`, a zero reference count and all-NULL callbacks)
+    /// is the constructor's starting state, where the NULL test skips the release.
     unsafe fn destroy_body(ptr: *mut OsslStoreLoader) {
         // SAFETY: `ptr` is a live loader per the trait contract; `prov` is NULL or the provider
         // reference this loader holds.

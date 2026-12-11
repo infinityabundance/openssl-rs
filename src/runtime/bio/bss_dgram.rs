@@ -273,6 +273,14 @@ struct BioDgramData {
 // `#[repr(C)]` record of nested plain address/time records and integers, so an all-zero block is a
 // valid `BioDgramData` the empty body is trivially sound on.
 unsafe impl CtxDestroy for BioDgramData {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `BioDgramData` at `size_of::<BioDgramData>()`, allocated
+    /// by `dgram_new` through `OwnedCtx::zalloc` (`CRYPTO_zalloc`) and exclusively owned by the
+    /// caller, which releases it exactly once. `dgram_free` clears the socket state and releases no
+    /// member of the context block itself, so this body is empty and never releases the enclosing
+    /// block, which `OwnedCtx`'s `Drop` releases; the argument is not read. An all-zero block is the
+    /// constructor's starting state.
     unsafe fn destroy_body(_ptr: *mut BioDgramData) {}
 }
 

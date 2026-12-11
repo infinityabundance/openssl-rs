@@ -86,6 +86,16 @@ unsafe impl CtxDestroy for ProvMlxKemCtx {
     const LINE_ALLOC: c_int = LINE_NEWCTX;
     const LINE_FREE: c_int = LINE_FREECTX;
 
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvMlxKemCtx` at `size_of::<ProvMlxKemCtx>()`. The
+    /// authority allocates it with `OPENSSL_malloc`, so `mlx_kem_newctx` builds it as a
+    /// `RawCtx::malloc` block and writes every field before `assume_init`; after that transition it
+    /// is exclusively owned by the caller, which releases it exactly once. The context owns no
+    /// member (`key` is explicitly borrowed by `mlx_kem_init` and `libctx` is the caller's), so the
+    /// body is empty and never releases the enclosing block, which `OwnedCtx`'s `Drop` releases;
+    /// the argument is not read. An all-zero block is a valid context (the constructor's fields are
+    /// all overwritten before it becomes live).
     unsafe fn destroy_body(_ptr: *mut ProvMlxKemCtx) {}
 }
 

@@ -89,6 +89,17 @@ unsafe impl CtxDestroy for ProvMlKemCtx {
 
     /// `ml_kem_freectx`'s entropy cleanse (`ml_kem_kem.c:61-63`), without the block release
     /// [`OwnedCtx`]'s `Drop` performs.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvMlKemCtx` at `size_of::<ProvMlKemCtx>()`. The
+    /// authority allocates it with `OPENSSL_malloc`, so `ml_kem_newctx` builds it as a
+    /// `RawCtx::malloc` block and writes every field before `assume_init`; after that transition it
+    /// is exclusively owned by the caller, which releases it exactly once. `entropy` is either NULL
+    /// or points at `ML_KEM_RANDOM_BYTES` readable and writable bytes this context owns, and the
+    /// body cleanses exactly that range in place. It never releases the enclosing block, which
+    /// `OwnedCtx`'s `Drop` releases. An all-zero context is the constructor's post-allocation
+    /// state, where the NULL pointer skips the cleanse.
     unsafe fn destroy_body(ptr: *mut ProvMlKemCtx) {
         // SAFETY: `ptr` is a live context per the trait contract, and `entropy` is NULL or
         // points at `ML_KEM_RANDOM_BYTES` readable and writable bytes (`entropy_buf` or, on

@@ -214,6 +214,16 @@ impl<T: CtxDestroy> Drop for OwnedCtx<T> {
 // `add_random` buffer, never the enclosing block. (b) holds: an all-zero context is valid -- with the
 // empty `add_random` cleanse a no-op -- what the safe `OwnedCtx::new_zeroed` leans on.
 unsafe impl CtxDestroy for ProvSlhDsaCtx {
+    /// # Safety
+    ///
+    /// `ptr` is a live, fully constructed `ProvSlhDsaCtx` at `size_of::<ProvSlhDsaCtx>()`, built by
+    /// `slh_dsa_newctx` through `OwnedCtx::new_zeroed` (`CRYPTO_zalloc`) and exclusively owned by
+    /// the caller, which releases it exactly once. The body is `slh_dsa_freectx`'s member release:
+    /// `hash_ctx` is NULL or this context's own hash state, `propq` is NULL or this context's own
+    /// string, and the inline `add_random` buffer is cleansed in place. It never releases the
+    /// enclosing block, which `OwnedCtx`'s `Drop` releases. An all-zero context is the
+    /// constructor's starting state, where every release is a no-op and the cleanse covers the
+    /// zeroed buffer.
     unsafe fn destroy_body(ptr: *mut ProvSlhDsaCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `hash_ctx`/`propq` are NULL or this
         // file's own allocations and `add_random` is this context's own buffer.
