@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-10T21:33:07-05:00",
+  "generated_utc": "2026-12-10T22:08:49-05:00",
   "candidate": {
-    "commit": "f31ce8228832d551c6f8333bcc49f936c5c70317",
+    "commit": "8ef63eb0f401f8bd2cc08f6a37e28aaa5a8d2f32",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "ff0be495371b9306159da64c9914f01a168dd450",
-    "worktree_tracked_dirty_files": 1,
+    "tree": "45c7dba5862578de5981ca35b1b49d793331d132",
+    "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29205,
+    "tracked_file_count_at_commit": 29206,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive f31ce8228832d551c6f8333bcc49f936c5c70317 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 8ef63eb0f401f8bd2cc08f6a37e28aaa5a8d2f32 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2168,
+  "input_count": 2169,
   "inputs": [
     {
       "path": ".git",
@@ -1611,8 +1611,8 @@
     {
       "path": "docs/ABI_POLICY.md",
       "role": "doc",
-      "bytes": 3897,
-      "sha256": "7a2586c94ce27329a49c9fc34146a5c7b0d326db73cc23993fc48d23e38403f2"
+      "bytes": 4986,
+      "sha256": "3a2611bf8267bbf273ab84ca46d2e3f44590aff0d6f226fd88739c637396cbe1"
     },
     {
       "path": "docs/ACCEPTANCE-52-MAPPING-2026-12-08.md",
@@ -2285,6 +2285,12 @@
       "role": "doc",
       "bytes": 6553,
       "sha256": "1e79b7a7db8bba099c33868f2fa935ef799588280629f0163710b4b02b4e4a8d"
+    },
+    {
+      "path": "docs/CLOSURE-OPENSSH-RUN-48688359679.md",
+      "role": "doc",
+      "bytes": 8039,
+      "sha256": "8270c5781cd912545cbbf0903a54eeeb4b0150fa92f9746a13cd5f376af8546e"
     },
     {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
@@ -3165,8 +3171,8 @@
     {
       "path": "docs/RELEASE-0.0.66.md",
       "role": "doc",
-      "bytes": 8890,
-      "sha256": "c46fe04fe19455d62d3653fcb76cf4822e150de4a0c2ac7a308acc9b35672303"
+      "bytes": 8984,
+      "sha256": "d154d2424204d46bf488b970f5e40d4d7a4ccaf72f4a0c1c71e331f066760a78"
     },
     {
       "path": "docs/RELEASE-GATE-EXIT-CONDITIONS.md",
@@ -3291,14 +3297,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 291066,
-      "sha256": "bb7215f9809211b175135df059decfbd59ad8840cbe23a0fd02d6bc5c03cbadb"
+      "bytes": 295520,
+      "sha256": "6eff661245e843ca2a79071577228b511f2473a6fb6309d00a7bc99702a78ba8"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 206363,
-      "sha256": "a15ccb05eb642564adef24a182a3e004489e090b18ae12d843f1c9533d52ac5c"
+      "bytes": 210373,
+      "sha256": "83265c3a95e7c3da53a3112a9a75e49872a991743f019aeded64de81cbee0e41"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4179,8 +4185,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2323782,
-      "sha256": "60cece9cc4f9092b871236259247e5cd97519741b9272f45c9644605fcc2d7b0"
+      "bytes": 2330818,
+      "sha256": "efa43a26469e15512af39f957447530e6ef17859659f188f78de62b71b4369f9"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6471,8 +6477,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 23786,
-      "sha256": "bd70da0173aa204607eebacb59ad3649d0c217d9965267137a72b0ee8cc1dba0"
+      "bytes": 29833,
+      "sha256": "997823b0a66b8f465b814f8922e675c770c940a1f9e60e351b435fc821df7aec"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
