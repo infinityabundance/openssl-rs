@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T04:57:01-05:00",
+  "generated_utc": "2026-12-11T05:15:51-05:00",
   "candidate": {
-    "commit": "d6e2ec8a9b08b71d384307a7a46bd0470af1b0f3",
+    "commit": "9bf784103073e7ed73e27eb52fb5e123cb74eb86",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "c51efed19e9c98026314c02a2884eacc0c9942c2",
+    "tree": "ff7db8e87ed970f72c1034ae40431479172dbce4",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29212,
+    "tracked_file_count_at_commit": 29213,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive d6e2ec8a9b08b71d384307a7a46bd0470af1b0f3 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 9bf784103073e7ed73e27eb52fb5e123cb74eb86 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2175,
+  "input_count": 2176,
   "inputs": [
     {
       "path": ".git",
@@ -2549,6 +2549,12 @@
       "role": "doc",
       "bytes": 14948,
       "sha256": "7e14f78927cc45008e22223a15c08466ae36e9f98b40a52319d3e09e5bdcaefb"
+    },
+    {
+      "path": "docs/HANDOFF-2026-12-11-CONTEXT.md",
+      "role": "doc",
+      "bytes": 6620,
+      "sha256": "3ba0e039e520eacb7dd8b86cfd44f2caa207047ba3a537d6ab5eb61a22986c54"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
