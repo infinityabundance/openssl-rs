@@ -480,5 +480,56 @@ class MemoryBoundControls(unittest.TestCase):
                 graph._section_digest_cache.put("nested", {"blob": data})
 
 
+class SplitPairIdentityControls(unittest.TestCase):
+    """The candidate identity binds both halves of the OpenSSL split pair.
+
+    The ssh closure recorded libcrypto but a null libssl, because libssl is not
+    in the consumer's ``DT_NEEDED``.  The identity must resolve the companion
+    from the admitted install, and state why when it genuinely cannot.
+    """
+
+    def test_both_digests_when_both_libraries_are_present(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp)
+            (install / "lib").mkdir()
+            crypto = install / "lib" / "libcrypto.so.3"
+            ssl = install / "lib" / "libssl.so.3"
+            crypto.write_bytes(b"libcrypto-bytes")
+            ssl.write_bytes(b"libssl-bytes")
+            classification = {
+                "openssl_sonames": {
+                    "libcrypto.so.3": {"resolved_sha256": cc.sha256_file(crypto)},
+                },
+                "all_openssl_under_install": True,
+            }
+
+            identity = cc._split_pair_digests(install, classification)
+            self.assertEqual(
+                identity["libcrypto_so_3_sha256"],
+                hashlib.sha256(b"libcrypto-bytes").hexdigest())
+            self.assertEqual(
+                identity["libssl_so_3_sha256"],
+                hashlib.sha256(b"libssl-bytes").hexdigest())
+            self.assertEqual(
+                identity["libssl_so_3_basis"],
+                "admitted-install lib/libssl.so.3")
+
+    def test_an_absent_companion_records_the_reason(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp)
+            (install / "lib").mkdir()
+            (install / "lib" / "libcrypto.so.3").write_bytes(b"c")
+            classification = {"openssl_sonames": {},
+                              "all_openssl_under_install": False}
+
+            identity = cc._split_pair_digests(install, classification)
+            self.assertIsNone(identity["libssl_so_3_sha256"])
+            self.assertIn("not discoverable", identity["libssl_so_3_basis"])
+
+
 if __name__ == "__main__":
     unittest.main()

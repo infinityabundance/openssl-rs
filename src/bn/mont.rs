@@ -1719,6 +1719,25 @@ pub(crate) unsafe fn bn_mod_exp_mont_fixed_top_secret(
     }
 }
 
+/// Shared body of the `BN_mod_exp_mont` family, including the fixed-width and
+/// secret-store variants.
+///
+/// # Safety
+///
+/// As [`BN_mod_exp_mont`]. `r` must be null or a live, writable `BIGNUM`; a null
+/// `r` computes the result and discards it. `a`, `p` and `m` must each be null or
+/// a live `BIGNUM`, where a null operand reads as zero; a null `m`, or a zero
+/// modulus, yields the failure result (`0`) rather than a reference. `r` may
+/// alias any of `a`, `p` and `m`: every operand is copied before `r` is borrowed.
+/// `in_mont` must be null or a live `BN_MONT_CTX`. It is only borrowed for this
+/// call — never retained, mutated or freed — so it needs only to be a valid value
+/// of its type; a context that was never prepared, or was prepared for another
+/// modulus, width, radix or backend, is refused (returns `0`) rather than read as
+/// if prepared, so its `n`, `rr`, `one` limbs and `n0` need not be set up for the
+/// call to be sound (a matching prepared context is what makes it succeed).
+/// `staged_base`, when `Some`, is a fixed-width view that must stay live for this
+/// call; it is copied into an owned temporary before the body runs and is not
+/// retained. Every temporary the body allocates is owned and released here.
 #[allow(clippy::too_many_arguments)]
 unsafe fn bn_mod_exp_mont_impl_store(
     r: *mut BigNum,

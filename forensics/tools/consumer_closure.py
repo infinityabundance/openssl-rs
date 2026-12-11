@@ -276,6 +276,42 @@ def classify_resolution(dynamic: dict, resolution: dict, install: Path) -> dict:
             "problems": problems}
 
 
+SPLIT_PAIR_SONAMES = ("libcrypto.so.3", "libssl.so.3")
+
+
+def _split_pair_digests(install: Path, classification: dict) -> dict:
+    """Both halves of the OpenSSL split pair, each with its discovery basis.
+
+    ``classify_resolution`` records only the sonames the consumer names in
+    ``DT_NEEDED``, so a consumer that links just one half (OpenSSH links
+    ``libcrypto`` but not ``libssl``) leaves the other half null even though
+    the admitted install ships both.  The companion is therefore also looked up
+    in the admitted install, and a library that is genuinely absent records
+    the reason instead of a bare null.
+    """
+    out: dict = {}
+    sonames = classification.get("openssl_sonames") or {}
+    for soname in SPLIT_PAIR_SONAMES:
+        key = soname.replace(".so.3", "") + "_so_3_sha256"
+        basis_key = key[:-len("_sha256")] + "_basis"
+        rec = sonames.get(soname) or {}
+        digest = rec.get("resolved_sha256")
+        if digest:
+            out[key] = digest
+            out[basis_key] = "loader-resolved DT_NEEDED"
+            continue
+        path = install / "lib" / soname
+        if path.is_file():
+            out[key] = sha256_file(path)
+            out[basis_key] = "admitted-install " + rel(path, install)
+        else:
+            out[key] = None
+            out[basis_key] = (
+                "not discoverable: not DT_NEEDED and "
+                + rel(path, install) + " is absent")
+    return out
+
+
 def undefined_symbols(path: Path) -> list[dict]:
     out = run(["nm", "-D", "--undefined-only", str(path)]).stdout
     result = []
@@ -39569,8 +39605,7 @@ def build_receipt(args) -> dict:
             },
             "candidate_identity": {
                 "install_prefix": rel(install, repo),
-                "libcrypto_so_3_sha256": classification["openssl_sonames"].get(
-                    "libcrypto.so.3", {}).get("resolved_sha256"),
+                **_split_pair_digests(install, classification),
                 "all_openssl_under_install": classification["all_openssl_under_install"],
             },
             "loader_resolution": {
@@ -39707,8 +39742,7 @@ def build_receipt(args) -> dict:
                                   "sha256": artifact_sha},
             "candidate_identity": {
                 "install_prefix": rel(install, repo),
-                "libcrypto_so_3_sha256": classification["openssl_sonames"].get(
-                    "libcrypto.so.3", {}).get("resolved_sha256"),
+                **_split_pair_digests(install, classification),
             },
             "refusals": refusals + closure_refusals(closure),
             "precision": {
@@ -40171,10 +40205,7 @@ def build_receipt(args) -> dict:
         },
         "candidate_identity": {
             "install_prefix": rel(install, repo),
-            "libcrypto_so_3_sha256": classification["openssl_sonames"].get(
-                "libcrypto.so.3", {}).get("resolved_sha256"),
-            "libssl_so_3_sha256": classification["openssl_sonames"].get(
-                "libssl.so.3", {}).get("resolved_sha256"),
+            **_split_pair_digests(install, classification),
             "all_openssl_under_install": classification["all_openssl_under_install"],
         },
         "artifact_identity": {

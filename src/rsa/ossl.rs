@@ -712,9 +712,20 @@ pub unsafe extern "C" fn RSA_setup_blinding(rsa: *mut Rsa, in_ctx: *mut BnCtx) -
 /// The body of [`RSA_setup_blinding`], with the Montgomery context the caller wants
 /// the new blinding to use.
 ///
-/// `mont` must be null, or a live context that outlives the returned blinding. The
-/// private entry points pass an operation-local domain for a foreign method and free
-/// the blinding before that domain is released.
+/// # Safety
+///
+/// `rsa` must be a live `Rsa` whose `meth` is a live method table; its `n`, `e`,
+/// `d`, `p` and `q` members are each read and must be null or live, as the
+/// authority reads them. `in_ctx` must be null or a live `BN_CTX` that outlives
+/// this call: a non-null `in_ctx` is borrowed, never freed or retained. `mont`
+/// must be null or a live `BN_MONT_CTX` that outlives the returned blinding,
+/// because a blinding caches it for its whole life; the caller must free the
+/// blinding before releasing `mont`. The return value is null on failure, or a
+/// newly created blinding owned solely by the caller (release with
+/// `BN_BLINDING_free`), never aliasing any blinding stored on `rsa`. A null
+/// `in_ctx` allocates a local `BN_CTX` from `rsa->libctx` that this call frees;
+/// a null `mont` selects the non-Montgomery route. An internal temporary is
+/// always released here, whichever failure path is taken.
 unsafe fn rsa_setup_blinding_with_mont(
     rsa: *mut Rsa,
     in_ctx: *mut BnCtx,
