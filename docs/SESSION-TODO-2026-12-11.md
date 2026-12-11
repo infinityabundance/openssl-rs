@@ -1,6 +1,6 @@
 # Session TODO — 2026-12-11
 
-Branch `staging`; the table below was written at HEAD `a41668e5e`, the remaining-assessment checklist at `8e70e18d1`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`; `RECORDED` marks a fact that needs no action.
+Branch `staging`; the table below was written at HEAD `a41668e5e`, the remaining-assessment checklist at `8e70e18d1`. Status: `TODO` / `DONE` / `DONE-NEGATIVE` / `IN PROGRESS` / `BLOCKED`; `RECORDED` marks a fact that needs no action.
 One line per item. Evidence is a commit or a run where landed.
 
 ## PERFORMANCE MEASUREMENT
@@ -22,9 +22,9 @@ One line per item. Evidence is a commit or a run where landed.
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 6 | Investigate specialized complete doubling schedule; establish completeness and constant-time before adopting | TODO | `06969ddc8` adds the two-scalar verify path only |
+| 6 | Investigate specialized complete doubling schedule; establish completeness and constant-time before adopting | DONE-NEGATIVE | Reverted, tree unchanged. Dedicated complete `a=-3` doubling (RCB Algorithm 6, 10M+3S) vs current `rcb_add(P,P)` (14M, 0S): differential passed (identity, G, -G, Z=2, y=0, 2G, random scalar; `table_mul` unchanged for 64 scalars), but fixed-base `table_mul` 109,976 -> 115,771 ns (0.95x) and doubling-only 578.3 -> 611.8 ns (0.945x), reproduced across three runs. Cause: Mont squaring is `wide_mul_into(a,a)`, so four fewer multiplications did not become time and the schedule has a worse serial dependency chain. See `docs/P256-OPTIMISATION-ATTEMPTS-2026-12-11.md` |
 | 7 | Fresh generated-code inspection of optimised P-256 paths and differential vs exact binary identity | TODO | — |
-| 8 | ECDSA sign 0.070 / verify 0.081 largest measured gap (field arithmetic) | TODO | — |
+| 8 | ECDSA sign 0.070 / verify 0.081 largest measured gap (field arithmetic) | TODO | The lever is the field kernel's per-operation cost, not the formula or the inversion: ~21 ns per 4-limb multiplication against OpenSSL's `nistz256` assembly. Directions: ADX/MULX scheduling of the multiply chain and a dedicated squaring. Caveat: a dedicated-squaring change is only worthwhile if the reduction becomes cheaper — in isolation it measured 1.05x on squaring but 0.98x fixed-base `kG` and 1.004x sign, and was reverted. Constant-time binary extended-GCD inversion also lost (0.70x inversion, 0.64x affine export, 0.983x verify). See `docs/P256-OPTIMISATION-ATTEMPTS-2026-12-11.md` |
 
 ## AES
 
@@ -81,8 +81,8 @@ which their evidence was measured.
 ### P1
 
 - [ ] First curl closure run (curl build and lane landed at `2f7fee3ff`; closure not executed). **Status: TODO.**
-- [ ] Specialised complete P-256 doubling schedule (demonstrate completeness and constant-time before adopting). **Status: BLOCKED** — host memory; analysis recorded.
-- [ ] Fixed-width field-arithmetic optimisation for the ECDSA gap. **Status: TODO.**
+- [x] Specialised complete P-256 doubling schedule (demonstrate completeness and constant-time before adopting). **Status: DONE-NEGATIVE** — differential passed but fixed-base `table_mul` 109,976 -> 115,771 ns (0.95x) and doubling-only 578.3 -> 611.8 ns (0.945x); reverted, tree unchanged. See `docs/P256-OPTIMISATION-ATTEMPTS-2026-12-11.md`.
+- [ ] Fixed-width field-arithmetic optimisation for the ECDSA gap. **Status: TODO.** The lever is the field kernel's ~21 ns per 4-limb multiplication, not the formula or inversion: pursue ADX/MULX scheduling and a dedicated squaring, and only adopt a squaring change if the reduction becomes cheaper (an isolated dedicated squaring was 1.05x on squaring but 0.98x fixed-base `kG` and 1.004x sign, and was reverted).
 - [ ] Fused VAES/VPCLMULQDQ GHASH, with its own constant-time gate entry, witnesses, and forced-off fallback tests **before it ships** — it handles key material. **Status: TODO.**
 - [ ] Statistical constant-time and generated-code verification alongside the valgrind matrix, plus independent adjudication of newly admitted witnesses. **Status: TODO.**
 
