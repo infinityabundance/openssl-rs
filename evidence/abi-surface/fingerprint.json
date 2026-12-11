@@ -1,10 +1,10 @@
 {
   "schema": "openssl-rs.abi-surface-fingerprint.v1",
-  "fingerprint": "2a1042f8175e3890453ebe887726cc97772839e247631b7a49745bc3f2ebc62d",
+  "fingerprint": "ff5ca88ad68d689a8feede7f967e918d1f12b6ef6bfd0e91d034719bbfaedf4e",
   "format": "sha256(sorted relpath + newline-normalised content, length-prefixed)",
   "newline_normalisation": "CRLF and CR -> LF; no other normalisation",
-  "source_commit": "752bd4294",
-  "source_commit_full": "752bd42946dff1b876c8e7cecabe4a5221e01b2c",
+  "source_commit": "6c2f5de95",
+  "source_commit_full": "6c2f5de955d3cd7084a81db0c4f24af2be908bc0",
   "files": [
     "src/asn1_flags.rs",
     "src/asn1_leaf.rs",
@@ -64,7 +64,7 @@
     "src/foreign_leaf.rs": "545c0506c8631da6bdb429c9bddaff7dcb197eed143d40301e5cb9e7f4ab3174",
     "src/init_leaf.rs": "cddddadf0e349337e2049cda17693f6e02c31db9a7a742f12343c80059abfc74",
     "src/keygen_leaf.rs": "121d61b16d33b3322d8883479808bf2b7588110e15b416b8c11f06ff0a8e420e",
-    "src/mac_leaf.rs": "3cd1d564585155bc1ba5cfb7439e43c25ed0785abb7b6bf0e1e6f525b458c180",
+    "src/mac_leaf.rs": "433d87f869bc43259549015236384924d29500a0abcce4a48c731ec24039daf8",
     "src/mem_coords.rs": "2cb30045706b9ad583078ee7a9ef661b7e20abefc30c023f5bce0f3e94e58476",
     "src/member_slot.rs": "982416bfcc6351da6334e10bfb7c4717eeeb87be01d240e2c7d36041b947391d",
     "src/ml_kem_leaf.rs": "f1d31e190ceb136dad5380c783505c17dc18651fd6a57abab1dbe2e7189aae96",

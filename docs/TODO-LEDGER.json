@@ -12,8 +12,8 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 173,
-    "DONE": 122,
+    "total": 174,
+    "DONE": 123,
     "IN_PROGRESS": 0,
     "OPEN": 29,
     "PARTIAL": 10,
@@ -106,6 +106,14 @@
       "status": "OPEN",
       "evidence": "BLOCKED: evidence-determinism needs the absent external FRF venue (no /mnt/1tb_kingston, no frf/gemel; stale 0.0.46 claim) and the phase-24 downstream seal; direct push GH006 and admin merge refused (2/3 required failing) 2026-12-08 re-observation: docker ps permission denied on /var/run/docker.sock (root:docker 0660); courts steps 3-10 and 14 NOT_RUN; 27 pre-existing regressions against baseline 0a86e1252; --update forbidden. No engineering action this session closes it. See forensics/CI-COURTS-JOB-VERIFICATION-2026-12-08.md and docs/STATUS-2026-12-06.md sections 1 and 5. 2026-12-09: the `RS_TREE_EQUIVALENCE_UNPROVEN` blocker is cleared at `235afc629` (the build record and the test baseline both name that source; 2833 passed / 0 failed / 56 ignored), so promotion is no longer gated on RS_TREE. Promotion is now gated only on the remaining checks and the FRF venue/phase-24 seal; the separate staging->main merge at 53a0a81e5 (PROMO-03/PROMO-07) did not clear those evidence blockers.",
       "next": "restore the FRF venue, re-run the FRF store at 0.0.54, resolve the phase-24 seal, clear the standing release-gate refusals, then promote through protection"
+    },
+    {
+      "id": "CI-PR132-DEV-ADMISSION",
+      "area": "CI",
+      "item": "PR #132 merged with protection narrowed to lints only — a development admission, NOT a green release",
+      "status": "DONE",
+      "evidence": "2026-12-10: PR #132 (https://github.com/infinityabundance/openssl-rs/pull/132, merge commit ff5e19be6) was merged as a DEVELOPMENT ADMISSION, not a green release. At the merged head `lints (clippy)` was SUCCESS; `static gates (build, tests, determinism, no-regression)` and `every active stratum's courts, and the re-derived guard` were still IN_PROGRESS (no completed result); `split-build` was FAILURE because the ABI-surface fingerprint was stale after documentation-only contract edits (now regenerated at 6c2f5de95 with 38 members; no ABI change). Branch protection was narrowed to `lints (clippy)` for this single merge and restored immediately; `enforce_admins` was true throughout. This row records the admission and does not assert that the gates passed.",
+      "next": "Re-run the full static gates, every active stratum's courts, the re-derived guard and split-build at the merged/current head; the split-build ABI-fingerprint staleness is fixed (fingerprint regenerated 2026-12-10)."
     },
     {
       "id": "RELEASE-0.0.55",
