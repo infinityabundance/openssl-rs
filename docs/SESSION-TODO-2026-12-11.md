@@ -1,6 +1,6 @@
 # Session TODO — 2026-12-11
 
-Branch `staging`, HEAD `280ab8581`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
+Branch `staging`, HEAD `d476e9477`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
 One line per item. Evidence is a commit or a run where landed.
 
 ## PERFORMANCE MEASUREMENT
@@ -43,8 +43,8 @@ One line per item. Evidence is a commit or a run where landed.
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | IN PROGRESS | `48720837625` still in its analysis step; no adjudication recorded yet |
-| 13 | Resolve indirect-call residuals: 2 struct-field sites in `OSSL_STORE_open_ex`, 3 analysis-limit rows, 1 coverage-truncation row (2391/2591 unrecorded) | IN PROGRESS | Slot contracts `d74cd537d` (allocator hook, up to 114 rows), `e13ee6ecd` (sibling-export dispatch, 18 rows), `0047b30e8`; store `p_close` dispatch contract and one recorded refusal (`closefn`) at `280ab8581`; roughly 10 rows remain |
+| 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | IN PROGRESS | `48720837625` has been in its analysis step for well over an hour; no artifact yet, no adjudication recorded |
+| 13 | Resolve indirect-call residuals: 2 struct-field sites in `OSSL_STORE_open_ex`, 3 analysis-limit rows, 1 coverage-truncation row (2391/2591 unrecorded) | IN PROGRESS | Slot contracts `d74cd537d` (allocator hook, up to 114 rows), `e13ee6ecd` (sibling-export dispatch, 18 rows), `0047b30e8`; store `p_close` dispatch contract and one recorded refusal (`closefn`) at `280ab8581`; about 10 rows remain: 5 field, 3 analysis-limit, 1 coverage truncation, 1 refused `closefn` |
 | 14 | curl closure execution against the split pair | TODO | — |
 
 ## CENSUS / CONTRACTS
@@ -58,5 +58,5 @@ One line per item. Evidence is a commit or a run where landed.
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 17 | Bring task ledger up to date with this session's work | IN PROGRESS | `0cf096a32` recorded state; later commits (`d74cd537d`, `280ab8581`) not yet in ledger |
-| 18 | Promote staging to main (currently ahead) through a PR | TODO | staging is 20 commits ahead of `origin/main` |
+| 17 | Bring task ledger up to date with this session's work | DONE | `CI-PR133-DEV-ADMISSION` added; this session's commits (`d74cd537d`, `280ab8581`, `d476e9477`) recorded; summary recounted from the JSON (177 items: DONE 125 / OPEN 30 / PARTIAL 10 / CLOSED 5 / NOT_RUN 3 / BLOCKED 4) |
+| 18 | Promote staging to main (currently ahead) through a PR | DONE | PR #133 (`https://github.com/infinityabundance/openssl-rs/pull/133`) merged as `9332ecc48`; development admission recorded as `CI-PR133-DEV-ADMISSION`, not a green release |

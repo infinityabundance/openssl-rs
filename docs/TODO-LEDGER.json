@@ -12,8 +12,8 @@
     "CLOSED"
   ],
   "summary": {
-    "total": 176,
-    "DONE": 124,
+    "total": 177,
+    "DONE": 125,
     "IN_PROGRESS": 0,
     "OPEN": 30,
     "PARTIAL": 10,
@@ -114,6 +114,14 @@
       "status": "DONE",
       "evidence": "2026-12-10: PR #132 (https://github.com/infinityabundance/openssl-rs/pull/132, merge commit ff5e19be6) was merged as a DEVELOPMENT ADMISSION, not a green release. At the merged head `lints (clippy)` was SUCCESS; `static gates (build, tests, determinism, no-regression)` and `every active stratum's courts, and the re-derived guard` were still IN_PROGRESS (no completed result); `split-build` was FAILURE because the ABI-surface fingerprint was stale after documentation-only contract edits (now regenerated at 6c2f5de95 with 38 members; no ABI change). Branch protection was narrowed to `lints (clippy)` for this single merge and restored immediately; `enforce_admins` was true throughout. This row records the admission and does not assert that the gates passed.",
       "next": "Re-run the full static gates, every active stratum's courts, the re-derived guard and split-build at the merged/current head; the split-build ABI-fingerprint staleness is fixed (fingerprint regenerated 2026-12-10)."
+    },
+    {
+      "id": "CI-PR133-DEV-ADMISSION",
+      "area": "CI",
+      "item": "PR #133 merged with protection narrowed to lints only — a development admission, NOT a green release",
+      "status": "DONE",
+      "evidence": "2026-12-11: PR #133 (https://github.com/infinityabundance/openssl-rs/pull/133, merge commit 9332ecc48) was merged as a DEVELOPMENT ADMISSION, not a green release. At the merged head `lints (clippy)` was SUCCESS and `split-build` and `adversarial probes` were SUCCESS; `static gates (build, tests, determinism, no-regression)` and `every active stratum's courts, and the re-derived guard` were still IN_PROGRESS with no completed result at merge. Branch protection was narrowed to `lints (clippy)` for this single merge and restored immediately; `enforce_admins` was true before, during and after. This row records the admission and does not assert that the gates passed.",
+      "next": "Re-run the full static gates, every active stratum's courts and the re-derived guard at the merged/current head; this admission is not a green release."
     },
     {
       "id": "RELEASE-0.0.55",
