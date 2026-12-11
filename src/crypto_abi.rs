@@ -887,23 +887,53 @@ unsafe extern "C" {
     // the leaf layouts, and `X509_OBJECT`/`X509_CRL` appear only inside erased callback typedefs.
 
     /// `X509_STORE *X509_STORE_new(void)`
+    ///
+    /// # Safety
+    /// No caller precondition. Returns NULL on allocation failure; on success
+    /// the store is owned by the caller and released exactly once with
+    /// [`X509_STORE_free`].
     pub(crate) unsafe fn X509_STORE_new() -> *mut crate::x509_leaf::X509Store;
     /// `void X509_STORE_free(X509_STORE *xs)`
+    ///
+    /// # Safety
+    /// `xs` is NULL or a live store obtained from [`X509_STORE_new`] or
+    /// [`X509_STORE_up_ref`]. The call consumes one reference and may free the
+    /// store, so `xs` (and pointers borrowed from it) must not be used
+    /// afterwards unless another reference is held.
     pub(crate) unsafe fn X509_STORE_free(xs: *mut crate::x509_leaf::X509Store);
     /// `int X509_STORE_up_ref(X509_STORE *xs)`
+    ///
+    /// # Safety
+    /// `xs` is a live store. A non-zero return adds a reference; on 0 the
+    /// caller must not release an extra reference.
     pub(crate) unsafe fn X509_STORE_up_ref(xs: *mut crate::x509_leaf::X509Store) -> c_int;
     /// `X509_LOOKUP *X509_STORE_add_lookup(X509_STORE *xs, X509_LOOKUP_METHOD *m)`
+    ///
+    /// # Safety
+    /// `xs` is a live store and `m` is a live lookup method, normally one of
+    /// [`X509_LOOKUP_hash_dir`]/[`X509_LOOKUP_file`]/[`X509_LOOKUP_store`]. The
+    /// returned lookup is borrowed from `xs`: the caller must not free it, and
+    /// it is invalid once `xs` is freed.
     pub(crate) unsafe fn X509_STORE_add_lookup(
         xs: *mut crate::x509_leaf::X509Store,
         m: *mut crate::x509_leaf::X509LookupMethod,
     ) -> *mut crate::x509_leaf::X509Lookup;
     /// `int X509_STORE_add_cert(X509_STORE *xs, X509 *x)`
+    ///
+    /// # Safety
+    /// `xs` is a live store and `x` is a live certificate. On success the
+    /// store takes its own reference, so `x` remains owned by the caller; on 0
+    /// no reference is taken and the store is unchanged.
     pub(crate) unsafe fn X509_STORE_add_cert(
         xs: *mut crate::x509_leaf::X509Store,
         x: *mut crate::x509_leaf::X509,
     ) -> c_int;
     /// `int X509_STORE_load_file_ex(X509_STORE *ctx, const char *file, OSSL_LIB_CTX *libctx,
     /// const char *propq)`
+    ///
+    /// # Safety
+    /// `ctx` is a live store; `file` is NULL or a NUL-terminated path; `libctx`
+    /// is NULL or a live library context; `propq` is NULL or NUL-terminated.
     pub(crate) unsafe fn X509_STORE_load_file_ex(
         ctx: *mut crate::x509_leaf::X509Store,
         file: *const c_char,
@@ -911,12 +941,20 @@ unsafe extern "C" {
         propq: *const c_char,
     ) -> c_int;
     /// `int X509_STORE_load_path(X509_STORE *ctx, const char *path)`
+    ///
+    /// # Safety
+    /// `ctx` is a live store; `path` is NULL or a NUL-terminated directory
+    /// path.
     pub(crate) unsafe fn X509_STORE_load_path(
         ctx: *mut crate::x509_leaf::X509Store,
         path: *const c_char,
     ) -> c_int;
     /// `int X509_STORE_load_store_ex(X509_STORE *ctx, const char *uri, OSSL_LIB_CTX *libctx,
     /// const char *propq)`
+    ///
+    /// # Safety
+    /// `ctx` is a live store; `uri` is NULL or a NUL-terminated URI; `libctx`
+    /// is NULL or a live library context; `propq` is NULL or NUL-terminated.
     pub(crate) unsafe fn X509_STORE_load_store_ex(
         ctx: *mut crate::x509_leaf::X509Store,
         uri: *const c_char,
@@ -925,6 +963,10 @@ unsafe extern "C" {
     ) -> c_int;
     /// `int X509_STORE_set_default_paths_ex(X509_STORE *ctx, OSSL_LIB_CTX *libctx,
     /// const char *propq)`
+    ///
+    /// # Safety
+    /// `ctx` is a live store; `libctx` is NULL or a live library context;
+    /// `propq` is NULL or a NUL-terminated property query.
     pub(crate) unsafe fn X509_STORE_set_default_paths_ex(
         ctx: *mut crate::x509_leaf::X509Store,
         libctx: *mut c_void,
@@ -932,14 +974,31 @@ unsafe extern "C" {
     ) -> c_int;
 
     /// `X509_STORE_CTX *X509_STORE_CTX_new_ex(OSSL_LIB_CTX *libctx, const char *propq)`
+    ///
+    /// # Safety
+    /// `libctx` is NULL or a live library context; `propq` is NULL or
+    /// NUL-terminated. Returns NULL on allocation failure; on success the
+    /// context is owned by the caller and released with
+    /// [`X509_STORE_CTX_free`] after [`X509_STORE_CTX_init`].
     pub(crate) unsafe fn X509_STORE_CTX_new_ex(
         libctx: *mut c_void,
         propq: *const c_char,
     ) -> *mut crate::x509_leaf::X509StoreCtx;
     /// `void X509_STORE_CTX_free(X509_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is NULL or a live context owned by the caller. The call releases
+    /// the context and every reference it holds; `ctx` and pointers borrowed
+    /// from it (chains, parameters) must not be used afterwards.
     pub(crate) unsafe fn X509_STORE_CTX_free(ctx: *mut crate::x509_leaf::X509StoreCtx);
     /// `int X509_STORE_CTX_init(X509_STORE_CTX *ctx, X509_STORE *store, X509 *x509,
     /// STACK_OF(X509) *chain)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context not currently being verified; `store` is a live
+    /// store; `x509` is live; `chain` is NULL or a live stack of certificates.
+    /// The context takes its own references, so all arguments remain owned by
+    /// the caller. Returns 0 on failure.
     pub(crate) unsafe fn X509_STORE_CTX_init(
         ctx: *mut crate::x509_leaf::X509StoreCtx,
         store: *mut crate::x509_leaf::X509Store,
@@ -947,86 +1006,171 @@ unsafe extern "C" {
         chain: *mut crate::evp_leaf::OpenSslStack,
     ) -> c_int;
     /// `int X509_STORE_CTX_set_default(X509_STORE_CTX *ctx, const char *name)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context; `name` is NULL or a NUL-terminated
+    /// parameter-set name. An unknown name returns 0.
     pub(crate) unsafe fn X509_STORE_CTX_set_default(
         ctx: *mut crate::x509_leaf::X509StoreCtx,
         name: *const c_char,
     ) -> c_int;
     /// `int X509_STORE_CTX_set_ex_data(X509_STORE_CTX *ctx, int idx, void *data)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context; `idx` is an index registered for the
+    /// `X509_STORE_CTX` ex-data class. `data` is stored verbatim and may later
+    /// be passed to the ex-data free callback, so its pointee must outlive the
+    /// context and must not be freed elsewhere.
     pub(crate) unsafe fn X509_STORE_CTX_set_ex_data(
         ctx: *mut crate::x509_leaf::X509StoreCtx,
         idx: c_int,
         data: *mut c_void,
     ) -> c_int;
     /// `int X509_STORE_CTX_get_error(const X509_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context (the pointee is only read).
     pub(crate) unsafe fn X509_STORE_CTX_get_error(
         ctx: *const crate::x509_leaf::X509StoreCtx,
     ) -> c_int;
     /// `void X509_STORE_CTX_set_error(X509_STORE_CTX *ctx, int err)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context; `err` is an `X509_V_ERR_*` value (any `int` is
+    /// stored without dereference).
     pub(crate) unsafe fn X509_STORE_CTX_set_error(
         ctx: *mut crate::x509_leaf::X509StoreCtx,
         err: c_int,
     );
     /// `STACK_OF(X509) *X509_STORE_CTX_get0_chain(const X509_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context. The returned stack is borrowed from `ctx`: the
+    /// caller must not free it, and it is invalidated by the next verification
+    /// or by freeing `ctx`.
     pub(crate) unsafe fn X509_STORE_CTX_get0_chain(
         ctx: *const crate::x509_leaf::X509StoreCtx,
     ) -> *mut crate::evp_leaf::OpenSslStack;
     /// `STACK_OF(X509) *X509_STORE_CTX_get1_chain(const X509_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context. On success the returned stack is a new
+    /// reference owned by the caller and must be released with
+    /// [`OSSL_STACK_OF_X509_free`]; NULL is returned on failure.
     pub(crate) unsafe fn X509_STORE_CTX_get1_chain(
         ctx: *const crate::x509_leaf::X509StoreCtx,
     ) -> *mut crate::evp_leaf::OpenSslStack;
     /// `void X509_STORE_CTX_set_verify_cb(X509_STORE_CTX *ctx, X509_STORE_CTX_verify_cb cb)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context. `cb` is NULL or a function pointer with the
+    /// authority's callback signature; it is invoked during
+    /// [`X509_verify_cert`] with `ctx` and must be sound for every argument it
+    /// may receive.
     pub(crate) unsafe fn X509_STORE_CTX_set_verify_cb(
         ctx: *mut crate::x509_leaf::X509StoreCtx,
         verify_cb: crate::x509_leaf::X509_STORE_CTX_verify_cb,
     );
     /// `X509_VERIFY_PARAM *X509_STORE_CTX_get0_param(const X509_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` is a live context. The returned parameter object is borrowed from
+    /// `ctx`: the caller must not free it, and it is invalidated when `ctx` is
+    /// freed.
     pub(crate) unsafe fn X509_STORE_CTX_get0_param(
         ctx: *const crate::x509_leaf::X509StoreCtx,
     ) -> *mut crate::x509_leaf::X509VerifyParam;
     /// `int X509_verify_cert(X509_STORE_CTX *ctx)`
+    ///
+    /// # Safety
+    /// `ctx` was initialized with [`X509_STORE_CTX_init`] against live inputs
+    /// and is not used concurrently. The call may invoke the verify callback,
+    /// the store's callbacks and ex-data callbacks, which must satisfy their
+    /// own contracts. On return `ctx` remains owned by the caller.
     pub(crate) unsafe fn X509_verify_cert(ctx: *mut crate::x509_leaf::X509StoreCtx) -> c_int;
 
     /// `X509_VERIFY_PARAM *X509_VERIFY_PARAM_new(void)`
     pub(crate) safe fn X509_VERIFY_PARAM_new() -> *mut crate::x509_leaf::X509VerifyParam;
     /// `void X509_VERIFY_PARAM_free(X509_VERIFY_PARAM *param)`
+    ///
+    /// # Safety
+    /// `param` is NULL or a live parameter object owned by the caller. It is
+    /// freed here and must not be used afterwards. A parameter borrowed from a
+    /// store or context ([`X509_STORE_CTX_get0_param`]) must not be passed.
     pub(crate) unsafe fn X509_VERIFY_PARAM_free(param: *mut crate::x509_leaf::X509VerifyParam);
     /// `int X509_VERIFY_PARAM_inherit(X509_VERIFY_PARAM *dest, const X509_VERIFY_PARAM *src)`
+    ///
+    /// # Safety
+    /// `dest` is a live, exclusively accessed parameter object; `src` is NULL
+    /// or a live parameter object that must not alias `dest`. `src` is only
+    /// read and is not retained.
     pub(crate) unsafe fn X509_VERIFY_PARAM_inherit(
         dest: *mut crate::x509_leaf::X509VerifyParam,
         src: *const crate::x509_leaf::X509VerifyParam,
     ) -> c_int;
     /// `int X509_VERIFY_PARAM_set1(X509_VERIFY_PARAM *to, const X509_VERIFY_PARAM *from)`
+    ///
+    /// # Safety
+    /// `to` is a live, exclusively accessed parameter object; `from` is NULL
+    /// or a live parameter object that must not alias `to` (the copy frees
+    /// `to`'s members before reading `from`).
     pub(crate) unsafe fn X509_VERIFY_PARAM_set1(
         to: *mut crate::x509_leaf::X509VerifyParam,
         from: *const crate::x509_leaf::X509VerifyParam,
     ) -> c_int;
     /// `int X509_VERIFY_PARAM_set_purpose(X509_VERIFY_PARAM *param, int purpose)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object; `purpose` is
+    /// an `X509_PURPOSE_*` id (an untabled value is rejected, not
+    /// dereferenced).
     pub(crate) unsafe fn X509_VERIFY_PARAM_set_purpose(
         param: *mut crate::x509_leaf::X509VerifyParam,
         purpose: c_int,
     ) -> c_int;
     /// `int X509_VERIFY_PARAM_set_trust(X509_VERIFY_PARAM *param, int trust)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object; `trust` is a
+    /// trust id (an untabled value is rejected, not dereferenced).
     pub(crate) unsafe fn X509_VERIFY_PARAM_set_trust(
         param: *mut crate::x509_leaf::X509VerifyParam,
         trust: c_int,
     ) -> c_int;
     /// `void X509_VERIFY_PARAM_set_depth(X509_VERIFY_PARAM *param, int depth)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object.
     pub(crate) unsafe fn X509_VERIFY_PARAM_set_depth(
         param: *mut crate::x509_leaf::X509VerifyParam,
         depth: c_int,
     );
     /// `void X509_VERIFY_PARAM_set_auth_level(X509_VERIFY_PARAM *param, int auth_level)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object.
     pub(crate) unsafe fn X509_VERIFY_PARAM_set_auth_level(
         param: *mut crate::x509_leaf::X509VerifyParam,
         auth_level: c_int,
     );
     /// `char *X509_VERIFY_PARAM_get0_host(X509_VERIFY_PARAM *param, int idx)`
+    ///
+    /// # Safety
+    /// `param` is a live parameter object; `idx` is a host-list index. The
+    /// returned name is borrowed from `param` (NULL when `idx` is out of
+    /// range): the caller must not free it, and it is invalidated by any
+    /// mutation of the host list or by freeing `param`.
     pub(crate) unsafe fn X509_VERIFY_PARAM_get0_host(
         param: *mut crate::x509_leaf::X509VerifyParam,
         idx: c_int,
     ) -> *mut c_char;
     /// `int X509_VERIFY_PARAM_set1_host(X509_VERIFY_PARAM *param, const char *name,
     /// size_t namelen)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object; `name` is NULL
+    /// (clearing the list) or readable for `namelen` bytes, or NUL-terminated
+    /// when `namelen` is 0. The bytes are copied, not retained.
     pub(crate) unsafe fn X509_VERIFY_PARAM_set1_host(
         param: *mut crate::x509_leaf::X509VerifyParam,
         name: *const c_char,
@@ -1034,48 +1178,90 @@ unsafe extern "C" {
     ) -> c_int;
     /// `int X509_VERIFY_PARAM_add1_host(X509_VERIFY_PARAM *param, const char *name,
     /// size_t namelen)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object; `name` is NULL
+    /// or readable for `namelen` bytes, or NUL-terminated when `namelen` is 0.
+    /// The bytes are copied, not retained.
     pub(crate) unsafe fn X509_VERIFY_PARAM_add1_host(
         param: *mut crate::x509_leaf::X509VerifyParam,
         name: *const c_char,
         namelen: usize,
     ) -> c_int;
     /// `void X509_VERIFY_PARAM_set_hostflags(X509_VERIFY_PARAM *param, unsigned int flags)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object.
     pub(crate) unsafe fn X509_VERIFY_PARAM_set_hostflags(
         param: *mut crate::x509_leaf::X509VerifyParam,
         flags: c_uint,
     );
     /// `char *X509_VERIFY_PARAM_get0_peername(const X509_VERIFY_PARAM *param)`
+    ///
+    /// # Safety
+    /// `param` is a live parameter object. The returned name is borrowed from
+    /// `param`: the caller must not free it, and it is invalidated by
+    /// [`X509_VERIFY_PARAM_move_peername`] or by freeing `param`.
     pub(crate) unsafe fn X509_VERIFY_PARAM_get0_peername(
         param: *const crate::x509_leaf::X509VerifyParam,
     ) -> *mut c_char;
     /// `void X509_VERIFY_PARAM_move_peername(X509_VERIFY_PARAM *to, X509_VERIFY_PARAM *from)`
+    ///
+    /// # Safety
+    /// `to` and `from` are live, exclusively accessed parameter objects and
+    /// must not alias: the call frees `to`'s current peer name and then steals
+    /// `from`'s, leaving `from`'s field NULL.
     pub(crate) unsafe fn X509_VERIFY_PARAM_move_peername(
         to: *mut crate::x509_leaf::X509VerifyParam,
         from: *mut crate::x509_leaf::X509VerifyParam,
     );
     /// `char *X509_VERIFY_PARAM_get1_ip_asc(X509_VERIFY_PARAM *param)`
+    ///
+    /// # Safety
+    /// `param` is a live parameter object. On success the returned string is a
+    /// new allocation owned by the caller and freed with `OPENSSL_free`; NULL
+    /// is returned when no IP is stored or on allocation failure.
     pub(crate) unsafe fn X509_VERIFY_PARAM_get1_ip_asc(
         param: *mut crate::x509_leaf::X509VerifyParam,
     ) -> *mut c_char;
     /// `int X509_VERIFY_PARAM_set1_ip(X509_VERIFY_PARAM *param, const unsigned char *ip,
     /// size_t iplen)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object. `ip` is NULL
+    /// or readable for `iplen` bytes; `iplen` must be 0, 4 or 16 (other
+    /// lengths are rejected). The bytes are copied.
     pub(crate) unsafe fn X509_VERIFY_PARAM_set1_ip(
         param: *mut crate::x509_leaf::X509VerifyParam,
         ip: *const c_uchar,
         iplen: usize,
     ) -> c_int;
     /// `int X509_VERIFY_PARAM_set1_ip_asc(X509_VERIFY_PARAM *param, const char *ipasc)`
+    ///
+    /// # Safety
+    /// `param` is a live, exclusively accessed parameter object; `ipasc` is a
+    /// NUL-terminated textual address.
     pub(crate) unsafe fn X509_VERIFY_PARAM_set1_ip_asc(
         param: *mut crate::x509_leaf::X509VerifyParam,
         ipasc: *const c_char,
     ) -> c_int;
     /// `int X509_VERIFY_PARAM_get_depth(const X509_VERIFY_PARAM *param)`
+    ///
+    /// # Safety
+    /// `param` is a live parameter object (the pointee is only read).
     pub(crate) unsafe fn X509_VERIFY_PARAM_get_depth(
         param: *const crate::x509_leaf::X509VerifyParam,
     ) -> c_int;
 
     /// `int X509_LOOKUP_ctrl(X509_LOOKUP *ctx, int cmd, const char *argc, long argl,
     /// char **ret)`
+    ///
+    /// # Safety
+    /// `ctx` is a live lookup owned by a live store. `cmd` selects the argument
+    /// convention: `argc` must be NULL or a NUL-terminated string valid for
+    /// that command (some commands reinterpret `argl`). `ret` is NULL or
+    /// writable for one `char *`; a returned string is borrowed from the lookup
+    /// and must not be freed by the caller.
     pub(crate) unsafe fn X509_LOOKUP_ctrl(
         ctx: *mut crate::x509_leaf::X509Lookup,
         cmd: c_int,
@@ -1085,6 +1271,13 @@ unsafe extern "C" {
     ) -> c_int;
     /// `int X509_LOOKUP_ctrl_ex(X509_LOOKUP *ctx, int cmd, const char *argc, long argl,
     /// char **ret, OSSL_LIB_CTX *libctx, const char *propq)`
+    ///
+    /// # Safety
+    /// `ctx` is a live lookup owned by a live store; `libctx` is NULL or a live
+    /// library context; `propq` is NULL or NUL-terminated. `cmd` selects the
+    /// argument convention: `argc` must be NULL or a NUL-terminated string
+    /// valid for that command. `ret` is NULL or writable for one `char *`; a
+    /// returned string is borrowed and must not be freed by the caller.
     pub(crate) unsafe fn X509_LOOKUP_ctrl_ex(
         ctx: *mut crate::x509_leaf::X509Lookup,
         cmd: c_int,
@@ -1095,10 +1288,22 @@ unsafe extern "C" {
         propq: *const c_char,
     ) -> c_int;
     /// `X509_LOOKUP_METHOD *X509_LOOKUP_hash_dir(void)`
+    ///
+    /// # Safety
+    /// No pointer precondition. The returned method table is a process-lifetime
+    /// static owned by libcrypto; the caller must not free or mutate it.
     pub(crate) unsafe fn X509_LOOKUP_hash_dir() -> *mut crate::x509_leaf::X509LookupMethod;
     /// `X509_LOOKUP_METHOD *X509_LOOKUP_file(void)`
+    ///
+    /// # Safety
+    /// No pointer precondition. The returned method table is a process-lifetime
+    /// static owned by libcrypto; the caller must not free or mutate it.
     pub(crate) unsafe fn X509_LOOKUP_file() -> *mut crate::x509_leaf::X509LookupMethod;
     /// `X509_LOOKUP_METHOD *X509_LOOKUP_store(void)`
+    ///
+    /// # Safety
+    /// No pointer precondition. The returned method table is a process-lifetime
+    /// static owned by libcrypto; the caller must not free or mutate it.
     pub(crate) unsafe fn X509_LOOKUP_store() -> *mut crate::x509_leaf::X509LookupMethod;
 }
 
@@ -3922,6 +4127,11 @@ unsafe extern "C" {
     ) -> c_int;
 
     /// `EVP_CIPHER_CTX *EVP_CIPHER_CTX_new(void)`
+    ///
+    /// # Safety
+    /// No caller precondition. Returns NULL on allocation failure; on success
+    /// the context is owned by the caller and released with
+    /// [`EVP_CIPHER_CTX_free`].
     pub(crate) unsafe fn EVP_CIPHER_CTX_new() -> *mut crate::evp_leaf::EvpCipherCtx;
 
     /// `void EVP_CIPHER_CTX_free(EVP_CIPHER_CTX *ctx)`
@@ -4241,6 +4451,11 @@ unsafe extern "C" {
     pub(crate) unsafe fn EVP_MD_get_size(md: *const crate::evp_leaf::EvpMd) -> c_int;
 
     /// `EVP_MD_CTX *EVP_MD_CTX_new(void)`
+    ///
+    /// # Safety
+    /// No caller precondition. Returns NULL on allocation failure; on success
+    /// the context is owned by the caller and released with
+    /// [`EVP_MD_CTX_free`].
     pub(crate) unsafe fn EVP_MD_CTX_new() -> *mut crate::evp_leaf::EvpMdCtx;
 
     /// `void EVP_MD_CTX_free(EVP_MD_CTX *ctx)`
@@ -4477,6 +4692,12 @@ unsafe extern "C" {
     /// `pkey` is NULL or a live key.
     pub(crate) unsafe fn EVP_PKEY_up_ref(pkey: *mut crate::evp_leaf::EvpPkey) -> c_int;
     /// `EVP_PKEY *EVP_PKEY_new(void)`
+    ///
+    /// # Safety
+    /// No caller precondition. Returns NULL on allocation failure; on success
+    /// the key is owned by the caller and released with [`EVP_PKEY_free`]. It
+    /// holds no key material until a type/assignment succeeds, so it must not
+    /// be used as a key before then.
     pub(crate) unsafe fn EVP_PKEY_new() -> *mut crate::evp_leaf::EvpPkey;
     /// `int EVP_PKEY_set1_DH(EVP_PKEY *pkey, DH *dhkey)`
     /// # Safety
@@ -5429,6 +5650,10 @@ unsafe extern "C" {
     pub(crate) unsafe fn EVP_MAC_CTX_free(ctx: *mut crate::evp_leaf::EvpMacCtx);
 
     /// `OSSL_PARAM OSSL_PARAM_construct_end(void)`
+    ///
+    /// # Safety
+    /// No caller precondition: the function returns the all-zero terminator by
+    /// value and owns or borrows nothing.
     pub(crate) unsafe fn OSSL_PARAM_construct_end() -> crate::evp_leaf::OsslParam;
 
     /// `OSSL_PARAM OSSL_PARAM_construct_utf8_string(const char *key, char *buf, size_t bsize)`

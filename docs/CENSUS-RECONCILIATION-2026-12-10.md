@@ -102,3 +102,17 @@ class partition is not proof that any individual site's contract holds.
   `/var/tmp/v1-candidate-freeze.json` (`census.method`,
   `partition.recomputed`, `partition.recorded`).
 - Release note: `docs/RELEASE-0.0.66.md`.
+
+## H. Contract backlog (2026-12-10)
+
+A bounded `# Safety`-contract pass landed **174 unsafe functions** across five
+commits: `crypto_abi` 48, `x509` 32, context/BIO/EVP/SSL 43, provider 51. Per
+the corrected scanner the production undocumented-unsafe baseline fell from
+**233 to 182**; the pass recorded **0 refusals** — every function could carry a
+truthful contract — and no test was newly ignored.
+
+This is progress on the contract backlog, not a discharge. A `# Safety` comment
+is not a validated precondition, and **182 production unsafe functions remain
+undocumented**. The **next census freeze** is what must confirm both the count
+and the class partition; until then this figure is the corrected scanner's, not
+a frozen identity.

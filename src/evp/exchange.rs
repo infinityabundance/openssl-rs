@@ -107,6 +107,14 @@ const LINE_CLEAR_FREE_DERIVE_SKEY: c_int = 627;
 // and an `AtomicI32`, so an all-zero block is a valid `EvpKeyExch`, and `destroy_body` is sound on
 // it (`CRYPTO_free(NULL)` and `ossl_provider_free(NULL)`, which returns early).
 unsafe impl CtxDestroy for EvpKeyExch {
+    /// `CtxDestroy::destroy_body` for `EvpKeyExch`: the type name and the
+    /// provider reference.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpKeyExch` this crate allocated and not yet
+    /// released. `type_name` is NULL or this file's own block and the provider
+    /// holds the reference `evp_keyexch_new` took; each is released exactly once,
+    /// never the enclosing block.
     unsafe fn destroy_body(ptr: *mut EvpKeyExch) {
         // SAFETY: `ptr` is a live record per the trait contract; `type_name` is NULL or this file's
         // own `CRYPTO_malloc` block and `prov` holds the reference `evp_keyexch_new` took. The two

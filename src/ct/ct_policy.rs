@@ -115,6 +115,14 @@ const _: () = {
 // (b) `CtPolicyEvalCtx` is a `#[repr(C)]` record of raw pointers and integers, so an all-zero block
 // is a valid `CtPolicyEvalCtx` the body is sound on.
 unsafe impl CtxDestroy for CtPolicyEvalCtx {
+    /// `CtxDestroy::destroy_body` for `CtPolicyEvalCtx`: the certificate, the
+    /// issuer and the property-query block.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `CtPolicyEvalCtx` this crate allocated and not yet
+    /// released. `cert` and `issuer` are NULL or owned references and `propq` is
+    /// NULL or an owned seam block with a single release; the enclosing block is
+    /// never released here.
     unsafe fn destroy_body(ptr: *mut CtPolicyEvalCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `cert`/`issuer` are NULL or live
         // references this context owns, and `propq` is NULL or an owned seam block whose single

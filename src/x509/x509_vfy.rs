@@ -5774,6 +5774,14 @@ mod tests {
     // -----------------------------------------------------------------------------------------
 
     /// A fresh P-256 key; every certificate below signs with one.
+    ///
+    /// # Safety
+    ///
+    /// No caller pointers. The key-generation shim is called with a NULL library context and
+    /// property query and the static `EC`/`prime256v1` names, so the only obligation is that
+    /// this frame may hold a new `EVP_PKEY` reference: on success the returned key is owned by
+    /// the caller and released exactly once with `EVP_PKEY_free`. Panics if the shim returns
+    /// NULL.
     unsafe fn key() -> *mut EvpPkey {
         // SAFETY: the shim builds its own parameter array; the type and group names are literals.
         let k = unsafe {
@@ -5791,6 +5799,12 @@ mod tests {
     }
 
     /// A one-entry `CN` name.
+    ///
+    /// # Safety
+    ///
+    /// `cn`'s validity as a C string is carried by the `&CStr`. On success the returned
+    /// `X509_NAME` is a fresh allocation owned by the caller (released with
+    /// `X509_NAME_free`); the call panics rather than returning NULL.
     unsafe fn name(cn: &CStr) -> *mut X509Name {
         let n = X509_NAME_new();
         assert!(!n.is_null());
@@ -5812,6 +5826,14 @@ mod tests {
 
     /// A v3 certificate with `basicConstraints`, signed by its issuer's key. `ca` writes the
     /// authority's `TRUE` (`0xFF`) rather than a one-byte `1` so the encoding is canonical.
+    ///
+    /// # Safety
+    ///
+    /// `subject_key` and `issuer_key` must each be a live `EVP_PKEY` (normally from [`key`])
+    /// that stays live for the whole call. `X509_set_pubkey` takes its own reference to
+    /// `subject_key` and `X509_sign` only reads `issuer_key`, so neither is consumed;
+    /// `subject`/`issuer` are validated as C strings by `&CStr`. Returns a fresh `X509` owned
+    /// by the caller, or panics on any construction failure.
     #[allow(clippy::too_many_arguments)]
     unsafe fn make_cert(
         subject: &CStr,
@@ -5875,6 +5897,13 @@ mod tests {
 
     impl Chain {
         /// Build the three-certificate fixture; `leaf_validity` is relative to now, in seconds.
+        ///
+        /// # Safety
+        ///
+        /// No caller pointers. Every object built here (three keys, three certificates, the
+        /// store and the untrusted stack) is allocated by this fixture and, on success, owned
+        /// by the returned `Chain`; `Drop` releases each exactly once. Panics on allocation or
+        /// registration failure.
         unsafe fn new(leaf_validity: (c_long, c_long)) -> Chain {
             // SAFETY: every object below is this fixture's own and is released exactly once by
             // `Drop`; each constructor is called under its own contract.
@@ -5914,6 +5943,13 @@ mod tests {
         }
 
         /// A context initialised over the fixture; the caller frees it.
+        ///
+        /// # Safety
+        ///
+        /// `self`'s `store`, `leaf` and `untrusted` must still be live (the fixture has not
+        /// been dropped) and are only borrowed: `X509_STORE_CTX_init` takes its own references
+        /// to each. The returned context is caller-owned and must be freed with
+        /// `X509_STORE_CTX_free`; panics if initialisation fails.
         unsafe fn ctx(&self) -> *mut X509StoreCtx {
             let ctx = X509_STORE_CTX_new();
             assert!(!ctx.is_null());
@@ -5924,6 +5960,13 @@ mod tests {
         }
 
         /// A context with no untrusted chain, so the intermediate is missing.
+        ///
+        /// # Safety
+        ///
+        /// `self`'s `store` and `leaf` must still be live; they are borrowed and up-referenced
+        /// by `X509_STORE_CTX_init`, while the NULL untrusted stack is the authority's "no
+        /// chain" input. The returned context is caller-owned and released with
+        /// `X509_STORE_CTX_free`; panics if initialisation fails.
         unsafe fn ctx_missing_intermediate(&self) -> *mut X509StoreCtx {
             let ctx = X509_STORE_CTX_new();
             assert!(!ctx.is_null());
@@ -6006,6 +6049,14 @@ mod tests {
 
     /// A callback that re-enters nothing but the read-only surface: error, depth, certificate,
     /// parameter block and a `get1_chain` it owns and releases.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as an `X509_STORE_CTX_verify_cb` on a context it is verifying. The
+    /// engine passes `raw` as the live `X509StoreCtx` of that verification (never NULL) and
+    /// `ok` as its current decision. The callback reads the context and releases the
+    /// `get1_chain` reference it obtains; it retains no pointer after returning and returns
+    /// `ok` unchanged.
     unsafe extern "C" fn querying_cb(ok: c_int, raw: *mut c_void) -> c_int {
         let ctx = raw.cast::<X509StoreCtx>();
         // SAFETY: `ctx` is the live context the engine is verifying, passed by the engine.
@@ -6046,6 +6097,12 @@ mod tests {
     /// Writes a different error than the engine's and accepts. The **next** invocation checks the
     /// write is still visible: the dispatch contract is that the callback is the last operation, so
     /// the engine never overwrites what the application wrote.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as an `X509_STORE_CTX_verify_cb` on the context being verified. `raw` is
+    /// that live, non-NULL `X509StoreCtx`; the callback reads and writes only its `error`
+    /// field. It retains no pointer and returns `1` (accept).
     unsafe extern "C" fn writing_cb(_ok: c_int, raw: *mut c_void) -> c_int {
         let ctx = raw.cast::<X509StoreCtx>();
         // SAFETY: `ctx` is the live context the engine is verifying.
@@ -6078,10 +6135,22 @@ mod tests {
         }
     }
 
+    /// An accept-all `X509_STORE_CTX_verify_cb`; `_ctx` is never dereferenced.
+    ///
+    /// # Safety
+    ///
+    /// Safe to install as a verify callback for any argument the engine passes: neither `_ok`
+    /// nor `_ctx` is read, and the function always returns `1`.
     unsafe extern "C" fn accept_all(_ok: c_int, _ctx: *mut c_void) -> c_int {
         1
     }
 
+    /// A reject-all `X509_STORE_CTX_verify_cb`; `_ctx` is never dereferenced.
+    ///
+    /// # Safety
+    ///
+    /// Safe to install as a verify callback for any argument the engine passes: neither `_ok`
+    /// nor `_ctx` is read, and the function always returns `0`.
     unsafe extern "C" fn reject_all(_ok: c_int, _ctx: *mut c_void) -> c_int {
         0
     }
@@ -6090,6 +6159,12 @@ mod tests {
     static OBSERVER_CALLS: AtomicUsize = AtomicUsize::new(0);
 
     /// A read-only callback that records the error the engine published **before** dispatching.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as an `X509_STORE_CTX_verify_cb`. `raw` is the live, non-NULL
+    /// `X509StoreCtx` being verified; the callback only reads its `error` field, retains no
+    /// pointer, and returns `ok`.
     unsafe extern "C" fn observing_cb(ok: c_int, raw: *mut c_void) -> c_int {
         let ctx = raw.cast::<X509StoreCtx>();
         // SAFETY: `ctx` is the live context the engine is verifying.
@@ -6172,6 +6247,13 @@ mod tests {
 
     /// Flip one bit of a certificate's outer signature, leaving the signed body and its encoding
     /// untouched. The signature algorithm still parses; only verification fails.
+    ///
+    /// # Safety
+    ///
+    /// `cert` must be a live, uniquely owned `X509` whose outer signature BIT STRING has
+    /// already been decoded: `signature.length > 0` and `signature.data` non-NULL. The
+    /// function XORs one bit of that in-place buffer, so `cert` must not be shared with any
+    /// other alias for the call. Panics if the signature is absent.
     unsafe fn break_signature(cert: *mut X509) {
         // SAFETY: `cert` is live and its signature bit string is its own storage.
         unsafe {
@@ -6182,6 +6264,13 @@ mod tests {
     }
 
     /// A v2 CRL over `issuer`'s name, optionally revoking one serial.
+    ///
+    /// # Safety
+    ///
+    /// `issuer_key` must be a live `EVP_PKEY` (normally the fixture's intermediate key) that
+    /// stays live for the call; it is only read. `issuer` is a valid C string by `&CStr`. On
+    /// success the returned `X509_CRL` is caller-owned and owns every member built here; the
+    /// call panics on any construction or signing failure.
     unsafe fn make_crl(
         issuer: &CStr,
         issuer_key: *mut EvpPkey,
@@ -6219,6 +6308,13 @@ mod tests {
 
     /// Give a fresh CRL a number without encoding the extension: `X509_CRL_diff` reads only the
     /// decoded field, and the CRL's own free releases it.
+    ///
+    /// # Safety
+    ///
+    /// `crl` must be a live, uniquely owned `X509_CRL` whose `crl_number` slot is empty
+    /// (NULL). The function allocates an `ASN1_INTEGER` and installs it directly, so the CRL
+    /// takes ownership and frees it; calling this on a CRL that already carries a number
+    /// leaks the incumbent. Panics if allocation fails.
     unsafe fn set_crl_number(crl: *mut X509Crl, n: c_long) {
         // SAFETY: both constructors allocate this frame's own integer; the write targets the
         // fresh CRL's empty `crl_number` slot.
@@ -6235,6 +6331,13 @@ mod tests {
     }
 
     /// The application's `get_crl`: up-ref the configured CRL and hand it to the engine.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as an `X509_STORE_CTX_get_crl_fn`. The engine passes `pcrl` as a
+    /// writable slot that must receive either NULL or one up-referenced CRL; `_ctx`/`_x` are
+    /// unused. `PROVIDED_CRL` must hold NULL or a live CRL for the call: on success the CRL
+    /// is up-referenced and its new reference is written to `*pcrl` for the engine to own.
     unsafe extern "C" fn provide_crl(
         _ctx: *mut c_void,
         pcrl: *mut *mut c_void,
@@ -6262,6 +6365,12 @@ mod tests {
 
     /// Queries the published state and rejects, proving the CRL dispatch publishes its error
     /// before the application runs.
+    ///
+    /// # Safety
+    ///
+    /// Installed only as an `X509_STORE_CTX_verify_cb`. `raw` is the live, non-NULL
+    /// `X509StoreCtx` being verified; the callback reads its `error`, releases the
+    /// `get1_chain` reference it owns, retains nothing, and returns `0` (reject).
     unsafe extern "C" fn rejecting_crl_cb(_ok: c_int, raw: *mut c_void) -> c_int {
         let ctx = raw.cast::<X509StoreCtx>();
         // SAFETY: `ctx` is the live context the engine is verifying.
@@ -6280,6 +6389,12 @@ mod tests {
     }
 
     /// Require a CRL for the leaf, as `openssl verify -crl_check` does.
+    ///
+    /// # Safety
+    ///
+    /// `ctx` must be a live context already initialised by `X509_STORE_CTX_init` (so its
+    /// `param` is non-NULL and live); it is mutated here by setting `X509_V_FLAG_CRL_CHECK`.
+    /// Panics if the flag cannot be set. The context remains owned by the caller.
     unsafe fn require_crl(ctx: *mut X509StoreCtx) {
         // SAFETY: `ctx` is initialised, so its param is live.
         let rc = unsafe {

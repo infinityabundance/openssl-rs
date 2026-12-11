@@ -407,6 +407,12 @@ impl Drop for RawStore {
 // holds: a zeroed lookup has a NULL method, so `destroy_body` is a no-op and the record is valid.
 unsafe impl CtxDestroy for X509Lookup {
     /// Runs the method's `free` hook (the authority's `X509_LOOKUP_free` body).
+    ///
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `X509Lookup` at `size_of::<X509Lookup>()`,
+    /// exclusively owned by this call and not used again; its `method` may be NULL. Invokes
+    /// the method's `free` hook exactly once and never releases the enclosing block, which
+    /// `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut X509Lookup) {
         // SAFETY: `ptr` is a live lookup per the trait contract; its method may be NULL.
         unsafe {
@@ -426,6 +432,11 @@ unsafe impl CtxDestroy for X509Lookup {
 // `OwnedCtx::<X509Object>::zalloc_at` in `X509_OBJECT_new` leans on.
 unsafe impl CtxDestroy for X509Object {
     /// Releases the object the union names, by type (the authority's `x509_object_free_internal`).
+    ///
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `X509Object` at `size_of::<X509Object>()`,
+    /// exclusively owned by this call and not used again, with a valid `type_` tag. Releases
+    /// the selected union member exactly once; never the enclosing block.
     unsafe fn destroy_body(ptr: *mut X509Object) {
         // SAFETY: `ptr` is a live object per the trait contract.
         unsafe { x509_object_free_internal(ptr) };
@@ -440,6 +451,11 @@ unsafe impl CtxDestroy for X509Store {
     /// The authority's `X509_STORE_free` body, without the block release [`OwnedCtx`]'s `Drop`
     /// performs: shuts down and releases each lookup, the object cache, the extension block, the
     /// verify parameters and the lock.
+    ///
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `X509Store` at `size_of::<X509Store>()`,
+    /// exclusively owned by this call and not used again. Each member is NULL/zero tolerant;
+    /// the body releases each exactly once and never the enclosing block.
     unsafe fn destroy_body(ptr: *mut X509Store) {
         // SAFETY: `ptr` is a live store per the trait contract whose lookup stack is live.
         unsafe {

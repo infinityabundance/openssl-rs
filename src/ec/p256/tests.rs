@@ -1172,6 +1172,224 @@ fn pfp2_kernel_measurement() {
     }
 }
 
+/// PFP-3: the double-scalar arm (`u1·G + u2·Q`) must agree, point for point,
+/// with the generic `ossl_ec_wNAF_mul` body it replaces, and must decline every
+/// input outside its stated contract.
+///
+/// The generic body is reached in the same build by disabling the arm through
+/// the test-only `fixed_base::probe` seam; both calls therefore run the same
+/// group, scalar and point objects on the two implementations.
+#[test]
+fn double_scalar_matches_the_generic_wnaf_body() {
+    use crate::bn::bignum::BigNum;
+    use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+    use crate::ec::curve::EC_GROUP_new_by_curve_name;
+    use crate::ec::lib::{
+        EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_cmp, EC_POINT_dbl, EC_POINT_dup,
+        EC_POINT_free, EC_POINT_invert, EC_POINT_mul, EC_POINT_new, EC_POINT_set_to_infinity,
+    };
+    use crate::ec::EcPoint;
+    use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    fn bn(limbs: &[Limb]) -> BigNum {
+        let mut d = limbs.to_vec();
+        limbs::normalise(&mut d);
+        BigNum {
+            d,
+            neg: 0,
+            flags: 0,
+        }
+    }
+
+    fn order_minus_one() -> Vec<Limb> {
+        let mut v = ORDER_MODULUS.to_vec();
+        v[0] -= 1;
+        v
+    }
+
+    fn order_plus_one() -> Vec<Limb> {
+        let mut v = ORDER_MODULUS.to_vec();
+        let (limb, carry) = v[0].overflowing_add(1);
+        v[0] = limb;
+        let mut i = 1;
+        let mut carry = carry;
+        while carry && i < v.len() {
+            let (limb, next) = v[i].overflowing_add(1);
+            v[i] = limb;
+            carry = next;
+            i += 1;
+        }
+        v
+    }
+
+    // SAFETY: every object below is created and released in this function, and
+    // `EC_POINT_mul`/`EC_POINT_cmp`/`EC_POINT_dbl`/`EC_POINT_invert` receive
+    // live pointers that are compatible with `group`.
+    unsafe {
+        let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!group.is_null());
+        let ctx = BN_CTX_new();
+        assert!(!ctx.is_null());
+        let g = EC_GROUP_get0_generator(group);
+        assert!(!g.is_null());
+
+        let q_g = EC_POINT_dup(g, group);
+        let q_neg_g = EC_POINT_dup(g, group);
+        let q_two_g = EC_POINT_new(group);
+        let q_seven_g = EC_POINT_new(group);
+        let q_inf = EC_POINT_new(group);
+        assert!(!q_g.is_null() && !q_neg_g.is_null() && !q_two_g.is_null());
+        assert!(!q_seven_g.is_null() && !q_inf.is_null());
+
+        assert_eq!(EC_POINT_invert(group, q_neg_g, ctx), 1);
+        assert_eq!(EC_POINT_dbl(group, q_two_g, g, ctx), 1);
+        let seven = bn(&[7]);
+        assert_eq!(
+            EC_POINT_mul(
+                group,
+                q_seven_g,
+                &seven,
+                core::ptr::null(),
+                core::ptr::null_mut(),
+                ctx
+            ),
+            1
+        );
+        assert_eq!(EC_POINT_set_to_infinity(group, q_inf), 1);
+
+        let zero = bn(&[0]);
+        let one_s = bn(&[1]);
+        let three = bn(&[3]);
+        let five = bn(&[5]);
+        let seven_s = bn(&[7]);
+        let big = bn(&[0x1234_5678_9abc_def0, 0x0fed_cba9_8765_4321, 1, 0]);
+        let nm1 = bn(&order_minus_one());
+        let n = bn(&ORDER_MODULUS);
+        let np1 = bn(&order_plus_one());
+
+        struct Case<'a> {
+            name: &'static str,
+            u1: &'a BigNum,
+            q: *const EcPoint,
+            u2: &'a BigNum,
+            taken: bool,
+        }
+
+        let cases = [
+            Case {
+                name: "u1=0",
+                u1: &zero,
+                q: q_g,
+                u2: &one_s,
+                taken: true,
+            },
+            Case {
+                name: "u2=0",
+                u1: &one_s,
+                q: q_g,
+                u2: &zero,
+                taken: true,
+            },
+            Case {
+                name: "u2=n-1",
+                u1: &one_s,
+                q: q_g,
+                u2: &nm1,
+                taken: true,
+            },
+            Case {
+                name: "u1=n-1,u2=n-1",
+                u1: &nm1,
+                q: q_g,
+                u2: &nm1,
+                taken: true,
+            },
+            Case {
+                name: "Q=-G",
+                u1: &three,
+                q: q_neg_g,
+                u2: &five,
+                taken: true,
+            },
+            Case {
+                name: "Q=2G (non-affine)",
+                u1: &five,
+                q: q_two_g,
+                u2: &seven_s,
+                taken: true,
+            },
+            Case {
+                name: "Q=7G, large scalars",
+                u1: &big,
+                q: q_seven_g,
+                u2: &big,
+                taken: true,
+            },
+            Case {
+                name: "Q=infinity",
+                u1: &three,
+                q: q_inf,
+                u2: &five,
+                taken: false,
+            },
+            Case {
+                name: "u1=n (out of range)",
+                u1: &n,
+                q: q_g,
+                u2: &five,
+                taken: false,
+            },
+            Case {
+                name: "u2=n+1 (out of range)",
+                u1: &three,
+                q: q_g,
+                u2: &np1,
+                taken: false,
+            },
+        ];
+
+        for case in &cases {
+            let fast = EC_POINT_new(group);
+            let slow = EC_POINT_new(group);
+            assert!(
+                !fast.is_null() && !slow.is_null(),
+                "{}: allocation",
+                case.name
+            );
+
+            let before = super::fixed_base::probe::double_count();
+            let ret_fast = EC_POINT_mul(group, fast, case.u1, case.q, case.u2, ctx);
+            let took = super::fixed_base::probe::double_count() > before;
+
+            let ret_slow = {
+                let _guard = super::fixed_base::probe::DoubleDisableGuard::new();
+                EC_POINT_mul(group, slow, case.u1, case.q, case.u2, ctx)
+            };
+
+            assert_eq!(ret_fast, 1, "{}: fast return", case.name);
+            assert_eq!(ret_slow, 1, "{}: generic return", case.name);
+            assert_eq!(took, case.taken, "{}: arm selection", case.name);
+            assert_eq!(
+                EC_POINT_cmp(group, fast, slow, ctx),
+                0,
+                "{}: fast and generic disagree",
+                case.name
+            );
+
+            EC_POINT_free(fast);
+            EC_POINT_free(slow);
+        }
+
+        EC_POINT_free(q_g);
+        EC_POINT_free(q_neg_g);
+        EC_POINT_free(q_two_g);
+        EC_POINT_free(q_seven_g);
+        EC_POINT_free(q_inf);
+        BN_CTX_free(ctx);
+        EC_GROUP_free(group);
+    }
+}
+
 /// PFP-20: the declassification boundary emits exactly the `normalise`d
 /// representation for every shape the engine can write — including coordinates
 /// whose top limb is zero — so replacing the loop trim with the branchless one
@@ -1208,5 +1426,183 @@ fn the_declassification_boundary_preserves_the_normalised_bignum() {
             assert_eq!((*bn).neg, 0, "sign for {case:?}");
             BN_free(bn);
         }
+    }
+}
+
+/// PFP-3 reachability: a P-256 signature produced and verified through the
+/// public `EVP_DigestVerify` route — the one `forensics/bench/microbench.c`
+/// times — must enter `try_double_scalar_mul`. When it does not, the failing
+/// assertion prints the decline counters, so the refusing precondition is named
+/// rather than guessed.
+///
+/// Three key origins are measured because they need not build the same
+/// `EC_GROUP`: a provider key from `EVP_PKEY_Q_keygen("EC", "P-256")` (the
+/// microbench's default route), a legacy `EC_KEY_new_by_curve_name` wrapped in
+/// `EVP_PKEY`, and the same legacy key through `ECDSA_do_verify` — the call the
+/// provider's verify reaches after it decodes the DER signature.
+#[test]
+fn ecdsa_verify_enters_the_double_scalar_arm() {
+    use core::ffi::c_int;
+    use core::ptr;
+
+    use super::fixed_base::probe;
+    use crate::ec::ecdsa::{ECDSA_SIG_free, ECDSA_do_sign, ECDSA_do_verify};
+    use crate::ec::key::{EC_KEY_generate_key, EC_KEY_new_by_curve_name};
+    use crate::evp::digest::{
+        EVP_DigestSign, EVP_DigestSignInit, EVP_DigestVerify, EVP_DigestVerifyInit,
+        EVP_MD_CTX_free, EVP_MD_CTX_new,
+    };
+    use crate::evp::legacy_sha::EVP_sha256;
+    use crate::evp::p_legacy_assign::EVP_PKEY_get0_EC_KEY;
+    use crate::evp::pkey::{
+        openssl_rs_evp_pkey_q_keygen, EVP_PKEY_assign, EVP_PKEY_free, EVP_PKEY_new,
+    };
+    use crate::evp_leaf::EVP_PKEY_EC;
+    use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    let msg = b"PFP-3: the double-scalar arm must be reachable from ECDSA verify";
+
+    // SAFETY: every object below is created and released inside this test.
+    unsafe {
+        /// Sign `msg` with `pkey` through the public digest-sign route.
+        unsafe fn sign(pkey: *mut crate::evp_leaf::EvpPkey, msg: &[u8]) -> Vec<u8> {
+            // SAFETY: `pkey` is live and this test owns every context created here.
+            unsafe {
+                let mctx = EVP_MD_CTX_new();
+                assert!(!mctx.is_null());
+                assert_eq!(
+                    EVP_DigestSignInit(mctx, ptr::null_mut(), EVP_sha256(), ptr::null_mut(), pkey),
+                    1,
+                    "EVP_DigestSignInit"
+                );
+                let mut siglen = 0usize;
+                assert_eq!(
+                    EVP_DigestSign(mctx, ptr::null_mut(), &mut siglen, msg.as_ptr(), msg.len()),
+                    1,
+                    "EVP_DigestSign sizing"
+                );
+                let mut sig = vec![0u8; siglen];
+                assert_eq!(
+                    EVP_DigestSign(mctx, sig.as_mut_ptr(), &mut siglen, msg.as_ptr(), msg.len()),
+                    1,
+                    "EVP_DigestSign"
+                );
+                sig.truncate(siglen);
+                EVP_MD_CTX_free(mctx);
+                sig
+            }
+        }
+
+        /// Verify `sig` and return the arm's admission counters for this call.
+        unsafe fn verify_once(
+            pkey: *mut crate::evp_leaf::EvpPkey,
+            msg: &[u8],
+            sig: &[u8],
+        ) -> (c_int, probe::DoubleStats) {
+            // SAFETY: `pkey` is live and every context is created and released here.
+            unsafe {
+                let vctx = EVP_MD_CTX_new();
+                assert!(!vctx.is_null());
+                assert_eq!(
+                    EVP_DigestVerifyInit(
+                        vctx,
+                        ptr::null_mut(),
+                        EVP_sha256(),
+                        ptr::null_mut(),
+                        pkey
+                    ),
+                    1,
+                    "EVP_DigestVerifyInit"
+                );
+                probe::reset_double_stats();
+                let ret = EVP_DigestVerify(vctx, sig.as_ptr(), sig.len(), msg.as_ptr(), msg.len());
+                let stats = probe::double_stats();
+                EVP_MD_CTX_free(vctx);
+                (ret, stats)
+            }
+        }
+
+        // Route 1: the provider key `EVP_PKEY_Q_keygen(NULL, NULL, "EC", "P-256")`
+        // builds — exactly what the microbench default path asks for. `kind == 2`
+        // names the curve, matching the C shim's `va_arg` walk.
+        let provider = openssl_rs_evp_pkey_q_keygen(
+            ptr::null_mut(),
+            ptr::null(),
+            c"EC".as_ptr(),
+            2,
+            0,
+            c"P-256".as_ptr(),
+        );
+        assert!(!provider.is_null(), "provider P-256 keygen");
+        let provider_sig = sign(provider, msg);
+        let (provider_ret, provider_stats) = verify_once(provider, msg, &provider_sig);
+        assert_eq!(
+            provider_ret, 1,
+            "provider EVP_DigestVerify rejected a valid signature"
+        );
+        EVP_PKEY_free(provider);
+
+        // Route 2: a legacy `EC_KEY` wrapped in `EVP_PKEY`.
+        let eckey = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!eckey.is_null(), "P-256 key");
+        assert_eq!(EC_KEY_generate_key(eckey), 1, "keygen");
+        let pkey = EVP_PKEY_new();
+        assert!(!pkey.is_null(), "EVP_PKEY");
+        // `EVP_PKEY_assign` transfers `eckey`; `EVP_PKEY_free` releases it.
+        assert_eq!(EVP_PKEY_assign(pkey, EVP_PKEY_EC, eckey.cast()), 1);
+        let legacy_sig = sign(pkey, msg);
+        let (legacy_ret, legacy_stats) = verify_once(pkey, msg, &legacy_sig);
+        assert_eq!(
+            legacy_ret, 1,
+            "legacy EVP_DigestVerify rejected a valid signature"
+        );
+
+        // Route 3: `ECDSA_do_verify` over the same legacy key.
+        let raw_key = EVP_PKEY_get0_EC_KEY(pkey).cast_mut();
+        assert!(!raw_key.is_null());
+        let esig = ECDSA_do_sign(msg.as_ptr(), msg.len() as c_int, raw_key);
+        assert!(!esig.is_null(), "ECDSA_do_sign");
+        probe::reset_double_stats();
+        let ecdsa_ret = ECDSA_do_verify(msg.as_ptr(), msg.len() as c_int, esig, raw_key);
+        let ecdsa_stats = probe::double_stats();
+        assert_eq!(ecdsa_ret, 1, "ECDSA_do_verify rejected a valid signature");
+
+        println!(
+            "double-scalar admission:\n  provider EVP hits={} declines={}\n{}  legacy EVP hits={} declines={}\n{}  ECDSA_do_verify hits={} declines={}\n{}",
+            provider_stats.hits,
+            provider_stats.declines,
+            provider_stats.decline_report(),
+            legacy_stats.hits,
+            legacy_stats.declines,
+            legacy_stats.decline_report(),
+            ecdsa_stats.hits,
+            ecdsa_stats.declines,
+            ecdsa_stats.decline_report(),
+        );
+
+        assert!(
+            provider_stats.hits > 0,
+            "provider EVP_DigestVerify never entered the double-scalar arm: hits={} declines={}\n{}",
+            provider_stats.hits,
+            provider_stats.declines,
+            provider_stats.decline_report()
+        );
+        assert!(
+            legacy_stats.hits > 0,
+            "legacy EVP_DigestVerify never entered the double-scalar arm: hits={} declines={}\n{}",
+            legacy_stats.hits,
+            legacy_stats.declines,
+            legacy_stats.decline_report()
+        );
+        assert!(
+            ecdsa_stats.hits > 0,
+            "ECDSA_do_verify never entered the double-scalar arm: hits={} declines={}\n{}",
+            ecdsa_stats.hits,
+            ecdsa_stats.declines,
+            ecdsa_stats.decline_report()
+        );
+
+        ECDSA_SIG_free(esig);
+        EVP_PKEY_free(pkey);
     }
 }

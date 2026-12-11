@@ -1603,6 +1603,14 @@ mod tests {
     use crate::x509::x_name::{X509Name, X509_NAME_new};
 
     /// A decoded string of `type_`, owned by the `GENERAL_NAME`/subtree that adopts it.
+    ///
+    /// # Safety
+    ///
+    /// `bytes` is readable for `bytes.len()` by the slice's own guarantee, and `type_` must be
+    /// an ASN.1 string type `ASN1_STRING_type_new` accepts. On success the returned
+    /// `ASN1_STRING` is a fresh allocation whose ownership transfers to the
+    /// `GENERAL_NAME`/subtree that adopts it; it must not be freed separately. Panics if
+    /// allocation fails.
     unsafe fn str_of(type_: c_int, bytes: &[u8]) -> *mut Asn1String {
         let s = ASN1_STRING_type_new(type_);
         assert!(!s.is_null());
@@ -1613,6 +1621,14 @@ mod tests {
     }
 
     /// A `GENERAL_NAME` of `selector` carrying `value`; the name owns the value.
+    ///
+    /// # Safety
+    ///
+    /// `value` must be a live object of exactly the arm `selector` selects (for example an
+    /// `ASN1_STRING*` for a DNS/email/IP name or an `X509_NAME*` for a directory name), and it
+    /// must not be owned elsewhere: `GENERAL_NAME_set0_value` installs it without copying and
+    /// the returned name releases it. Ownership transfers to the returned `GENERAL_NAME`,
+    /// which is caller-owned; panics on failure.
     unsafe fn general_name(selector: c_int, value: *mut c_void) -> *mut GeneralName {
         let g = GENERAL_NAME_new();
         assert!(!g.is_null());
@@ -1621,22 +1637,49 @@ mod tests {
         g
     }
 
+    /// A DNS `GENERAL_NAME` over an IA5 string of `bytes`, which the name owns.
+    ///
+    /// # Safety
+    ///
+    /// `bytes` is readable by the slice's own guarantee. The returned `GENERAL_NAME` is a
+    /// fresh caller-owned object that owns its `ASN1_STRING`; panics if either allocation
+    /// fails.
     unsafe fn dns_name(bytes: &[u8]) -> *mut GeneralName {
         // SAFETY: both halves are this frame's fresh allocations.
         unsafe { general_name(GEN_DNS, str_of(V_ASN1_IA5STRING, bytes).cast()) }
     }
 
+    /// An email `GENERAL_NAME` over an IA5 string of `bytes`, which the name owns.
+    ///
+    /// # Safety
+    ///
+    /// `bytes` is readable by the slice's own guarantee. The returned `GENERAL_NAME` is a
+    /// fresh caller-owned object that owns its `ASN1_STRING`; panics if either allocation
+    /// fails.
     unsafe fn email_name(bytes: &[u8]) -> *mut GeneralName {
         // SAFETY: both halves are this frame's fresh allocations.
         unsafe { general_name(GEN_EMAIL, str_of(V_ASN1_IA5STRING, bytes).cast()) }
     }
 
+    /// An IP `GENERAL_NAME` over an octet string of `bytes`, which the name owns.
+    ///
+    /// # Safety
+    ///
+    /// `bytes` is readable by the slice's own guarantee. The returned `GENERAL_NAME` is a
+    /// fresh caller-owned object that owns its `ASN1_STRING`; panics if either allocation
+    /// fails.
     unsafe fn ip_name(bytes: &[u8]) -> *mut GeneralName {
         // SAFETY: both halves are this frame's fresh allocations.
         unsafe { general_name(GEN_IPADD, str_of(V_ASN1_OCTET_STRING, bytes).cast()) }
     }
 
     /// A subtree over `base`; ownership of `base` transfers.
+    ///
+    /// # Safety
+    ///
+    /// `base` must be a live `GENERAL_NAME` owned by this frame, and ownership transfers to
+    /// the returned subtree (the caller must not free it separately). The returned
+    /// `GENERAL_SUBTREE` is caller-owned; panics if allocation fails.
     unsafe fn subtree(base: *mut GeneralName) -> *mut GeneralSubtree {
         let sub = GENERAL_SUBTREE_new();
         assert!(!sub.is_null());
@@ -1646,6 +1689,13 @@ mod tests {
     }
 
     /// A `NAME_CONSTRAINTS` over the two subtree lists.
+    ///
+    /// # Safety
+    ///
+    /// Every `*mut GeneralSubtree` in `permitted`/`excluded` must be a live subtree owned by
+    /// this frame, and all of them transfer to the returned `NAME_CONSTRAINTS`; the slices are
+    /// only read. The caller must not free any subtree separately after the call. The returned
+    /// constraints object is caller-owned; panics if any allocation or push fails.
     unsafe fn constraints(
         permitted: &[*mut GeneralSubtree],
         excluded: &[*mut GeneralSubtree],
@@ -1673,6 +1723,13 @@ mod tests {
     }
 
     /// Run `nc_match` and release the name, the constraints and every subtree/stack exactly once.
+    ///
+    /// # Safety
+    ///
+    /// `gen` and `nc` must each be live, uniquely owned objects (the order matches
+    /// `nc_match`), and they and everything they own are consumed here: the function frees both
+    /// exactly once after the match. The caller must not use or free either afterwards. Returns
+    /// the `X509_V_*` result of the match.
     unsafe fn check(gen: *mut GeneralName, nc: *mut NameConstraints) -> c_int {
         // SAFETY: both are live for this call; the frees below run after it returns.
         let r = unsafe { nc_match(gen, nc) };
@@ -1853,6 +1910,13 @@ mod tests {
         }
     }
 
+    /// A directory name built from `(field, value)` pairs.
+    ///
+    /// # Safety
+    ///
+    /// Every field/value is a valid C string by the `&CStr` in the slice. The returned
+    /// `X509_NAME` is a fresh caller-owned allocation (released with `X509_NAME_free`); panics
+    /// if allocation or entry insertion fails.
     unsafe fn dn(entries: &[(&CStr, &CStr)]) -> *mut X509Name {
         let n = X509_NAME_new();
         assert!(!n.is_null());

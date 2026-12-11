@@ -525,6 +525,14 @@ unsafe impl CtxDestroy for OsslCmpCtx {
     const LINE_ALLOC: c_int = 102;
     const LINE_FREE: c_int = 244;
 
+    /// `CtxDestroy::destroy_body` for `OsslCmpCtx`: the context's own strings,
+    /// certificate/name/store objects and the remaining owned members.
+    ///
+    /// # Safety
+    /// `ctx` must be a live `OsslCmpCtx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. Every member is NULL or owned by the
+    /// context and is released exactly once; the enclosing block is never
+    /// released here, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ctx: *mut OsslCmpCtx) {
         // SAFETY: `ctx` is a live context per the trait contract; each field is NULL or owned by the
         // context, and the `char` members came from this file's own `CRYPTO_strdup`.

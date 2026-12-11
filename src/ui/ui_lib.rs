@@ -299,6 +299,11 @@ const UI_CTRL_IS_REDOABLE: c_int = 2;
 // enclosing block. (b) holds: an all-zero string has `flags` 0, so no member is released -- what the
 // safe `OwnedCtx::new` leans on.
 unsafe impl CtxDestroy for UiString {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `UiString` at `size_of::<UiString>()`,
+    /// exclusively owned by this call and not used again. Releases the freeable `out_string`
+    /// and, for a boolean string, its three owned strings exactly once (NULL tolerant); never
+    /// the enclosing block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut UiString) {
         // SAFETY: `ptr` is a live object per the trait contract.
         unsafe {
@@ -339,6 +344,11 @@ unsafe impl CtxDestroy for UiString {
 // enclosing block. (b) holds: an all-zero `UI` has `flags` 0 and NULL members, so the body is the
 // authority's own all-empty teardown -- what the safe `OwnedCtx::new` leans on.
 unsafe impl CtxDestroy for Ui {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `Ui` at `size_of::<Ui>()`, exclusively owned
+    /// by this call and not used again. Releases the method's destroy-data result, the string
+    /// queue, the ex-data and the lock exactly once (NULL tolerant); never the enclosing
+    /// block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut Ui) {
         // SAFETY: `ptr` is a live object per the trait contract.
         unsafe {
@@ -369,6 +379,10 @@ unsafe impl CtxDestroy for Ui {
 // both members NULL/zero, so the body is the authority's own all-empty teardown -- what the safe
 // `OwnedCtx::new` leans on.
 unsafe impl CtxDestroy for UiMethod {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `UiMethod` at `size_of::<UiMethod>()`,
+    /// exclusively owned by this call and not used again. Releases the ex-data and the name
+    /// exactly once (NULL tolerant); never the enclosing block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut UiMethod) {
         // SAFETY: `ptr` is a live object per the trait contract and `ex_data` is its own.
         unsafe {

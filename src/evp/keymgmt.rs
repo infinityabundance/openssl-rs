@@ -324,6 +324,14 @@ unsafe impl CtxDestroy for EvpKeyMgmt {
     const LINE_ALLOC: c_int = LINE_ZALLOC_KEYMGMT;
     const LINE_FREE: c_int = LINE_FREE_KEYMGMT;
 
+    /// `CtxDestroy::destroy_body` for `EvpKeyMgmt`: the type name and the
+    /// provider reference.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpKeyMgmt` this crate allocated and not yet
+    /// released. `type_name` is NULL or the string this object owns and `prov` is
+    /// NULL or the reference it holds; each is released exactly once, never the
+    /// enclosing block.
     unsafe fn destroy_body(ptr: *mut EvpKeyMgmt) {
         // SAFETY: `ptr` is a live object per the trait contract; `type_name` is NULL or the string
         // this object owns and `prov` is NULL or the reference it holds.

@@ -74,6 +74,11 @@ on:
           built ssh. Off by default; a refusal is recorded, not failed.
         type: boolean
         default: false
+      families:
+        description: "Comma-separated downstream families for L4/L7 (subset of curl,openssh,nginx,haproxy,redis)"
+        required: false
+        default: "curl,openssh"
+        type: string
   # Called by `.github/workflows/release-assets.yml` so the assets attached to a
   # release are the bytes this job built and checked in that same run.
   workflow_call:
@@ -100,6 +105,10 @@ jobs:
     # kill a legitimate dispatch run. Push and pull-request runs still finish well
     # inside the old bound.
     timeout-minutes: 240
+    env:
+      # `inputs` is empty on push/pull_request, so the fallback reproduces
+      # today's behaviour (`curl,openssh`) for those triggers.
+      DOWNSTREAM_FAMILIES: ${{ inputs.families || 'curl,openssh' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -286,7 +295,7 @@ jobs:
           bash docker/openssl-rs-court.sh exec \
             env CARGO_BUILD_JOBS=4 \
             python3 forensics/tools/downstream_build_link.py \
-              --measure --only curl,openssh \
+              --measure --only "$DOWNSTREAM_FAMILIES" \
               --reuse-committed --reuse-previous-candidate
 
       - name: L7 functional — curl and OpenSSH against the split pair
@@ -300,7 +309,7 @@ jobs:
           bash docker/openssl-rs-court.sh exec \
             env CARGO_BUILD_JOBS=4 \
             python3 forensics/tools/downstream_runtime.py \
-              --measure --only curl,openssh \
+              --measure --only "$DOWNSTREAM_FAMILIES" \
               --reuse-committed --reuse-previous-candidate
 
       - name: Consumer closure — re-freeze the census inventory (compiler-backed)
@@ -333,10 +342,16 @@ jobs:
         # A refusal is an honest result, not a CI failure: record the verdict and
         # upload it below. This lane exists to make the closure reproducible from
         # retained inputs, not to assert a pass.
-        continue-on-error: true
+        #
+        # Exit 1 *with* the receipt is that honest refusal. Exit 1/2 *without* the
+        # receipt is a crash (run 48648016617 OOM'd in _section_bytes and a blanket
+        # `continue-on-error` reported the lane green while uploading a freeze-only
+        # artifact). The receipt is the lane's only product, so its absence must
+        # fail the job rather than be swallowed.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         run: |
           set -euo pipefail
+          status=0
           bash docker/openssl-rs-court.sh exec \
             env OPENSSL_RS_COURT_DATA=10000000 \
             python3 forensics/tools/consumer_closure.py \
@@ -345,7 +360,16 @@ jobs:
             --install artifacts/phase2/install \
             --inventory court/closure/v1-candidate-freeze.json \
             --output court/closure/openssh-closure.json \
-            --summary
+            --summary || status=$?
+          if [ ! -s court/closure/openssh-closure.json ]; then
+            echo "::error::consumer_closure.py exited $status without writing court/closure/openssh-closure.json"
+            exit 1
+          fi
+          if [ "$status" -gt 1 ]; then
+            echo "::error::consumer_closure.py exited $status after writing the receipt"
+            exit "$status"
+          fi
+          echo "consumer_closure.py exited $status (receipt written; 1 = refusal)"
 
       - name: Upload consumer-closure evidence (retained for reproduction)
         if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
@@ -355,6 +379,7 @@ jobs:
           path: |
             court/closure/v1-candidate-freeze.json
             court/closure/openssh-closure.json
+            court/tmp/v4-consumer-closure/edge-records.*.jsonl
             court/tmp/openssh-closure/*/install/bin/ssh
           if-no-files-found: warn
 
@@ -426,10 +451,11 @@ jobs:
               "phase2_courts.py",
           ]
           if os.environ.get("L4_L7_ENABLED") == "true":
+              families = os.environ.get("DOWNSTREAM_FAMILIES", "curl,openssh")
               checks += [
                   "rt-split/run-witnesses.sh (split pair)",
-                  "downstream_build_link.py --measure --only curl,openssh",
-                  "downstream_runtime.py --measure --only curl,openssh",
+                  f"downstream_build_link.py --measure --only {families}",
+                  f"downstream_runtime.py --measure --only {families}",
               ]
 
           doc = {

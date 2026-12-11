@@ -109,6 +109,13 @@ unsafe impl CtxDestroy for BioCoreGlobals {
     const LINE_ALLOC: c_int = LINE_ZALLOC;
     const LINE_FREE: c_int = LINE_FREE;
 
+    /// `CtxDestroy::destroy_body` for `BioCoreGlobals`: the type owns no member,
+    /// so there is nothing to release.
+    ///
+    /// # Safety
+    /// `_ptr` must be a live `BioCoreGlobals` this crate allocated and not yet
+    /// released; this body releases nothing and must never release the enclosing
+    /// block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(_ptr: *mut BioCoreGlobals) {}
 }
 

@@ -146,10 +146,16 @@ impl Md32 for Md4Ctx {
         self.data.as_mut_ptr().cast::<u8>()
     }
 
+    /// # Safety
+    /// `data` must be readable for `num * MD32_CBLOCK` bytes and disjoint from `self`, per
+    /// `Md32::block`'s contract; the call forwards to `md4_block_data_order`.
     unsafe fn block(&mut self, data: *const u8, num: usize) {
         md4_block_data_order(self, data, num);
     }
 
+    /// # Safety
+    /// `md` must be writable for sixteen bytes; the function writes the digest into that
+    /// range and reads only `self`.
     unsafe fn make_string(&self, md: *mut u8) -> c_int {
         // `HASH_MAKE_STRING` — `crypto/md4/md4_local.h`: four little-endian words.
         // SAFETY: the caller guaranteed sixteen writable bytes at `md`.

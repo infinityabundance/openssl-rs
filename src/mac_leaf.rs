@@ -63,6 +63,14 @@ unsafe impl CtxDestroy for HmacCtx {
     /// `HMAC_CTX_free`'s member body: reset the three contexts, forget the method, then release
     /// the three contexts. The block itself is released by `bio_owned_leaf::OwnedCtx`'s `Drop` at
     /// `LINE_FREE_CTX`.
+    /// `CtxDestroy::destroy_body` for `HmacCtx`: the three `EVP_MD_CTX`
+    /// members reset and released, in the authority's order.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `HmacCtx` this crate allocated through the `CRYPTO_*`
+    /// seam and not yet released. Each `EVP_MD_CTX` member is NULL or live and is
+    /// released exactly once; the enclosing block is never released here, which
+    /// `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut HmacCtx) {
         // SAFETY: `ptr` is a live context per the owner's contract; the three members are NULL
         // or live, and the order is the authority's (reset before forgetting the method).

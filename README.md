@@ -544,8 +544,11 @@ under "Implementation state"; this page types none of those counts. No symbol is
 of the current `libcrypto` (`0ba5490f…`) against a 3.6.4 authority build
 (`67371d71…`) measured parity within ~1% on SHA-256, AES-256-GCM, ECDSA-P256 and
 RSA-2048 ([`docs/PERFORMANCE-PROVISIONAL-2026-12-10.md`](docs/PERFORMANCE-PROVISIONAL-2026-12-10.md)).
-That is a timing-only parity observation, not the AWS-LC/BoringSSL/rustls
-frontier, which remains unmeasured (`CONS-03`, `BLOCKED`). Historical points at
+That is a timing-only parity observation; the primitive AWS-LC/BoringSSL
+frontier is now measured on one runner class
+([`docs/PERFORMANCE-FRONTIER-RUN-497cad836.md`](docs/PERFORMANCE-FRONTIER-RUN-497cad836.md)),
+while a rustls TLS-handshake comparison and performance parity remain open
+(`CONS-03`, `PERF-SPLIT`, `PARTIAL`). Historical points at
 an earlier candidate ([`docs/PERFORMANCE-FRONTIER.md`](docs/PERFORMANCE-FRONTIER.md) §1)
 measured P-256 ECDSA sign **34.71×** slower and RSA-2048 private **5.43×**
 slower; a later SHA-256 SHA-NI change measured **1.052×** (parity) at that point

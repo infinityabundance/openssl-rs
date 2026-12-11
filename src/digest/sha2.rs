@@ -520,12 +520,18 @@ impl Md32 for Sha256Ctx {
         self.data.as_mut_ptr().cast::<u8>()
     }
 
+    /// # Safety
+    /// `data` must be readable for `num * MD32_CBLOCK` bytes and disjoint from `self`, per
+    /// `Md32::block`'s contract; the call forwards to the shared block compressor.
     unsafe fn block(&mut self, data: *const u8, num: usize) {
         // SAFETY: per `Md32::block`'s contract, `data` is readable for `num * MD32_CBLOCK` bytes
         // and disjoint from `self`.
         unsafe { sha256_block(self, data, num) }
     }
 
+    /// # Safety
+    /// `md` must be writable for `self.md_len` bytes; the function writes the digest words
+    /// into that range and reads only `self`.
     unsafe fn make_string(&self, md: *mut u8) -> c_int {
         // `HASH_MAKE_STRING` — `crypto/sha/sha256.c:80-116`'s `switch ((c)->md_len)`.
         let words = match self.md_len {

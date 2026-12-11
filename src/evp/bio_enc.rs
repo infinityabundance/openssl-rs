@@ -250,6 +250,15 @@ impl<T: CtxDestroy> Drop for OwnedCtx<T> {
 // context, so the body is the authority's own all-empty teardown -- what the safe `OwnedCtx::zalloc`
 // leans on.
 unsafe impl CtxDestroy for BioB64Ctx {
+    /// `CtxDestroy::destroy_body` for `BioB64Ctx` — the base64 context release
+    /// without the enclosing block release.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `BioB64Ctx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. The embedded base64 context is NULL
+    /// only on the `b64_new` error path, where the release is the authority's own
+    /// no-op; the enclosing block is never released here — `OwnedCtx`'s `Drop`
+    /// handles it.
     unsafe fn destroy_body(ptr: *mut BioB64Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract; the base64 context is NULL only on
         // the `b64_new` error path, where `EVP_ENCODE_CTX_free(NULL)` is the authority's own no-op.
@@ -263,6 +272,15 @@ unsafe impl CtxDestroy for BioB64Ctx {
 // context, so the body is the authority's own all-empty teardown -- what the safe `OwnedCtx::zalloc`
 // leans on.
 unsafe impl CtxDestroy for BioEncCtx {
+    /// `CtxDestroy::destroy_body` for `BioEncCtx` — the cipher context release
+    /// without the enclosing block release.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `BioEncCtx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. The embedded cipher context is NULL
+    /// only on the `enc_new` error path, where the release is the authority's own
+    /// no-op; the enclosing block is never released here — `OwnedCtx`'s `Drop`
+    /// handles it.
     unsafe fn destroy_body(ptr: *mut BioEncCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; the cipher context is NULL only on
         // the `enc_new` error path, where `EVP_CIPHER_CTX_free(NULL)` is the authority's own no-op.

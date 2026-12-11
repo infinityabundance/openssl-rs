@@ -110,6 +110,14 @@ unsafe impl CtxDestroy for EcPreCompSt {
     /// `EC_ec_pre_comp_free`'s body minus the block release [`OwnedCtx`]'s `Drop` performs: the
     /// points array and the points it holds (`:90-98`). `group` is borrowed and `references` is a
     /// scalar, so neither is released here.
+    /// `CtxDestroy::destroy_body` for `EcPreCompSt`: every point in the
+    /// NULL-terminated point array, then the array itself.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EcPreCompSt` this crate allocated and not yet
+    /// released; `points` is NULL or this object's own NULL-terminated array of
+    /// owned points. Each point and the array are released exactly once, and the
+    /// enclosing block is never released here.
     unsafe fn destroy_body(ptr: *mut EcPreCompSt) {
         // SAFETY: `ptr` is a live precomputation per the trait contract; `points` is NULL or this
         // object's own array of owned points, terminated by a NULL pivot.
@@ -1076,6 +1084,24 @@ pub(crate) unsafe extern "C" fn ossl_ec_wNAF_mul(
                  * actually set and we always call the ladder version.
                  */
                 return ossl_ec_scalar_mul_ladder(group, r, *scalars, *points, ctx);
+            }
+            /*
+             * PFP-3 double-scalar arm: `g_scalar·G + p_scalar·Q`, the ECDSA
+             * verify computation. It is reachable only for the standard P-256
+             * group with the tracked generator; every other group, a point off
+             * the curve, the point at infinity or a non-canonical scalar returns
+             * `None` and falls through to the unchanged generic body below.
+             */
+            if !scalar.is_null() && num == 1 && !points.is_null() && !scalars.is_null() {
+                let point = *points;
+                let p_scalar = *scalars;
+                if !point.is_null() && !p_scalar.is_null() {
+                    if let Some(ret) = p256::fixed_base::try_double_scalar_mul(
+                        &*group, r, &*scalar, &*point, &*p_scalar, ctx,
+                    ) {
+                        return ret;
+                    }
+                }
             }
         }
 

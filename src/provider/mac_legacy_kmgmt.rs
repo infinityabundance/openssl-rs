@@ -264,6 +264,13 @@ unsafe impl CtxDestroy for MacKey {
 
     /// `ossl_mac_key_free`'s body, without the block release: the secure private key, the property
     /// query and the cipher.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `MacKey` this crate allocated through the `CRYPTO_*`
+    /// seam and not yet released. It releases exactly the key's own members —
+    /// the cleansed private key, the property query and the cipher, each
+    /// NULL/zero tolerant — and never the enclosing block, which `OwnedCtx`'s
+    /// `Drop` releases.
     unsafe fn destroy_body(ptr: *mut MacKey) {
         // SAFETY: `ptr` is a live key per the trait contract.
         unsafe {
@@ -771,6 +778,13 @@ unsafe impl CtxDestroy for MacGenCtx {
     const LINE_FREE: c_int = 524;
 
     /// `mac_gen_cleanup`'s body, without the block release: the secure private key and the cipher.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `MacGenCtx` this crate allocated through the
+    /// `CRYPTO_*` seam and not yet released. It releases exactly the generator's
+    /// own members — the cleansed private key and the cipher, each NULL/zero
+    /// tolerant — and never the enclosing block, which `OwnedCtx`'s `Drop`
+    /// releases.
     unsafe fn destroy_body(ptr: *mut MacGenCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {

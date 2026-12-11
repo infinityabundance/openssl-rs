@@ -325,6 +325,12 @@ pub(crate) struct Key2anyCtx {
 unsafe impl CtxDestroy for Key2anyCtx {
     /// `key2any_freectx`'s body minus the block release: clear the passphrase data, then free the
     /// cipher.
+    ///
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `Key2anyCtx` at `size_of::<Key2anyCtx>()`,
+    /// exclusively owned by this call and not used again. Releases `pwdata` and `cipher`
+    /// exactly once (both NULL/zero tolerant); never the enclosing block, which
+    /// `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut Key2anyCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {
@@ -974,6 +980,10 @@ unsafe extern "C" fn key_to_type_specific_pem_param_bio(
 /// `bp` a live BIO; `p8` live.
 unsafe fn i2d_PKCS8_bio(bp: *mut Bio, p8: *const X509Sig) -> c_int {
     // SAFETY: this wrapper restates `i2d_X509_SIG`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `X509Sig` the
+    /// enclosing wrapper's caller supplied, and `out` a valid output slot per
+    /// `I2dOfVoid`. Reinterprets `x`; no other pointee type is accepted.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract.
         unsafe { i2d_X509_SIG(x.cast::<X509Sig>(), out) }
@@ -989,6 +999,10 @@ unsafe fn i2d_PKCS8_bio(bp: *mut Bio, p8: *const X509Sig) -> c_int {
 /// `bp` a live BIO; `p8inf` live.
 unsafe fn i2d_PKCS8_PRIV_KEY_INFO_bio(bp: *mut Bio, p8inf: *const Pkcs8PrivKeyInfo) -> c_int {
     // SAFETY: this wrapper restates `i2d_PKCS8_PRIV_KEY_INFO`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `Pkcs8PrivKeyInfo`
+    /// the enclosing wrapper's caller supplied, and `out` a valid output slot per
+    /// `I2dOfVoid`. Reinterprets `x`; no other pointee type is accepted.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract.
         unsafe { i2d_PKCS8_PRIV_KEY_INFO(x.cast::<Pkcs8PrivKeyInfo>(), out) }
@@ -1004,6 +1018,10 @@ unsafe fn i2d_PKCS8_PRIV_KEY_INFO_bio(bp: *mut Bio, p8inf: *const Pkcs8PrivKeyIn
 /// `bp` a live BIO; `p8` live.
 unsafe fn PEM_write_bio_PKCS8(bp: *mut Bio, p8: *const X509Sig) -> c_int {
     // SAFETY: this wrapper restates `i2d_X509_SIG`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `X509Sig` the
+    /// enclosing wrapper's caller supplied, and `out` a valid output slot per
+    /// `I2dOfVoid`. Reinterprets `x`; no other pointee type is accepted.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract.
         unsafe { i2d_X509_SIG(x.cast::<X509Sig>(), out) }
@@ -1032,6 +1050,10 @@ unsafe fn PEM_write_bio_PKCS8(bp: *mut Bio, p8: *const X509Sig) -> c_int {
 /// `bp` a live BIO; `p8inf` live.
 unsafe fn PEM_write_bio_PKCS8_PRIV_KEY_INFO(bp: *mut Bio, p8inf: *const Pkcs8PrivKeyInfo) -> c_int {
     // SAFETY: this wrapper restates `i2d_PKCS8_PRIV_KEY_INFO`'s contract in `I2dOfVoid`'s terms.
+    /// # Safety
+    /// Installed as an `I2dOfVoid` trampoline: `x` must be the live `Pkcs8PrivKeyInfo`
+    /// the enclosing wrapper's caller supplied, and `out` a valid output slot per
+    /// `I2dOfVoid`. Reinterprets `x`; no other pointee type is accepted.
     unsafe extern "C" fn i2d_void(x: *const c_void, out: *mut *mut c_uchar) -> c_int {
         // SAFETY: the caller's contract.
         unsafe { i2d_PKCS8_PRIV_KEY_INFO(x.cast::<Pkcs8PrivKeyInfo>(), out) }

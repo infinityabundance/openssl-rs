@@ -435,6 +435,9 @@ struct DhGenCtx {
 // member (its `libctx` is borrowed) -- and never the enclosing block. (b) holds: an all-zero record
 // is valid with every release a no-op -- what the safe `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for KdfData {
+    /// # Safety
+    /// `_ptr` is ignored: the record owns no member (its `libctx` is borrowed), so any
+    /// pointer value is tolerated and no block, member or allocation is touched.
     unsafe fn destroy_body(_ptr: *mut KdfData) {}
 }
 
@@ -445,6 +448,11 @@ unsafe impl CtxDestroy for KdfData {
 // block. (b) holds: an all-zero context is valid with every release a no-op -- what the safe
 // `OwnedCtx::zalloc_at` leans on.
 unsafe impl CtxDestroy for DhGenCtx {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `DhGenCtx` at `size_of::<DhGenCtx>()`,
+    /// exclusively owned by this call and not used again. Releases the two owned names and
+    /// cleanses the seed at its recorded length exactly once (NULL/zero tolerant); never the
+    /// enclosing block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut DhGenCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `mdname`/`mdprops` are NULL or
         // this file's `CRYPTO_strdup` blocks and `seed` is NULL or a `CRYPTO_memdup` block.

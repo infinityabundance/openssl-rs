@@ -606,6 +606,11 @@ impl<T: CipherDestroy> Drop for OwnedRaw<T> {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesCtx {
     const FILE: *const c_char = FILE_AES;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesCtx` at `size_of::<ProvAesCtx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the context's TLS MAC (if installed) and zeroes the reusable AES state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block (`OwnedCtx::drop` does).
     unsafe fn destroy_body(ptr: *mut ProvAesCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -617,6 +622,11 @@ unsafe impl CipherDestroy for ProvAesCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvCamelliaCtx {
     const FILE: *const c_char = FILE_CAMELLIA;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvCamelliaCtx` at `size_of::<ProvCamelliaCtx>()`,
+    /// owned exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+    /// frees the TLS MAC (if installed) and zeroes the reusable Camellia state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvCamelliaCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -628,6 +638,11 @@ unsafe impl CipherDestroy for ProvCamelliaCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvTdesCtx {
     const FILE: *const c_char = FILE_TDES;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvTdesCtx` at `size_of::<ProvTdesCtx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the TLS MAC (if installed) and zeroes the reusable 3DES state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvTdesCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -639,6 +654,11 @@ unsafe impl CipherDestroy for ProvTdesCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesWrapCtx {
     const FILE: *const c_char = FILE_AES_WRAP;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesWrapCtx` at `size_of::<ProvAesWrapCtx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the TLS MAC (if installed) and zeroes the reusable AES-wrap state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesWrapCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -650,6 +670,11 @@ unsafe impl CipherDestroy for ProvAesWrapCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesXtsCtx {
     const FILE: *const c_char = FILE_AES_XTS;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesXtsCtx` at `size_of::<ProvAesXtsCtx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the TLS MAC (if installed) and zeroes the reusable AES-XTS state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesXtsCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -661,6 +686,11 @@ unsafe impl CipherDestroy for ProvAesXtsCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvSm4XtsCtx {
     const FILE: *const c_char = FILE_SM4_XTS;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvSm4XtsCtx` at `size_of::<ProvSm4XtsCtx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the TLS MAC (if installed) and zeroes the reusable SM4-XTS state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvSm4XtsCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -672,6 +702,11 @@ unsafe impl CipherDestroy for ProvSm4XtsCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesOcbCtx {
     const FILE: *const c_char = FILE_AES_OCB;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesOcbCtx` at `size_of::<ProvAesOcbCtx>()`, owned
+    /// exclusively by the caller. The body releases the OCB L-table through
+    /// `CRYPTO_ocb128_cleanup` and then runs the generic TLS-MAC/state reset; it never frees the
+    /// enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesOcbCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `aes_ocb_freectx` releases the
         // OCB L-table before the generic reset.
@@ -687,6 +722,10 @@ unsafe impl CipherDestroy for ProvAesOcbCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesCcmCtx {
     const FILE: *const c_char = FILE_CCM;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesCcmCtx` at `size_of::<ProvAesCcmCtx>()`, owned
+    /// exclusively by the caller. This unit's `*_freectx` releases only the block, so the body has
+    /// no member to release and must not dereference `ptr`; `OwnedCtx::drop` frees the block.
     unsafe fn destroy_body(_ptr: *mut ProvAesCcmCtx) {
         // `aes_ccm_freectx` releases the block alone; there is no member to release.
     }
@@ -697,6 +736,10 @@ unsafe impl CipherDestroy for ProvAesCcmCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAriaCcmCtx {
     const FILE: *const c_char = FILE_ARIA_CCM;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAriaCcmCtx` at `size_of::<ProvAriaCcmCtx>()`, owned
+    /// exclusively by the caller. This unit's `*_freectx` releases only the block, so the body has
+    /// no member to release and must not dereference `ptr`; `OwnedCtx::drop` frees the block.
     unsafe fn destroy_body(_ptr: *mut ProvAriaCcmCtx) {
         // `aria_ccm_freectx` releases the block alone; there is no member to release.
     }
@@ -707,6 +750,10 @@ unsafe impl CipherDestroy for ProvAriaCcmCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvSm4CcmCtx {
     const FILE: *const c_char = FILE_SM4_CCM;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvSm4CcmCtx` at `size_of::<ProvSm4CcmCtx>()`, owned
+    /// exclusively by the caller. This unit's `*_freectx` releases only the block, so the body has
+    /// no member to release and must not dereference `ptr`; `OwnedCtx::drop` frees the block.
     unsafe fn destroy_body(_ptr: *mut ProvSm4CcmCtx) {
         // `sm4_ccm_freectx` releases the block alone; there is no member to release.
     }
@@ -717,6 +764,11 @@ unsafe impl CipherDestroy for ProvSm4CcmCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesSivCtx {
     const FILE: *const c_char = FILE_SIV;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesSivCtx` at `size_of::<ProvAesSivCtx>()`, owned
+    /// exclusively by the caller; `hw` is NULL only for the zeroed block that `OwnedCtx` may drop
+    /// before `aes_siv_newctx` installs it. The body calls `hw->cleanup(ptr)` exactly once when
+    /// `hw` is set; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesSivCtx) {
         // SAFETY: `ptr` is a live context per the trait contract. A constructed context always has
         // `hw` installed by `aes_siv_newctx`; the NULL test covers the all-zero block that the safe
@@ -737,6 +789,10 @@ unsafe impl CipherDestroy for ProvAesSivCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvNullCtx {
     const FILE: *const c_char = FILE_NULL;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvNullCtx` at `size_of::<ProvNullCtx>()`, owned
+    /// exclusively by the caller. This unit's `*_freectx` releases only the block, so the body has
+    /// no member to release and must not dereference `ptr`; `OwnedCtx::drop` frees the block.
     unsafe fn destroy_body(_ptr: *mut ProvNullCtx) {
         // `null_freectx` releases the block alone; there is no member to release.
     }
@@ -747,6 +803,12 @@ unsafe impl CipherDestroy for ProvNullCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesHmacSha1Ctx {
     const FILE: *const c_char = FILE_CBC_HMAC;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesHmacSha1Ctx` at
+    /// `size_of::<ProvAesHmacSha1Ctx>()`, owned exclusively by the caller. The body runs this
+    /// unit's `*_freectx` member release: it frees the TLS MAC (if installed) and zeroes the
+    /// reusable AES-CBC-HMAC-SHA1 state through `ossl_cipher_generic_reset_ctx`; it never frees the
+    /// enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesHmacSha1Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -758,6 +820,12 @@ unsafe impl CipherDestroy for ProvAesHmacSha1Ctx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesHmacSha256Ctx {
     const FILE: *const c_char = FILE_CBC_HMAC;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesHmacSha256Ctx` at
+    /// `size_of::<ProvAesHmacSha256Ctx>()`, owned exclusively by the caller. The body runs this
+    /// unit's `*_freectx` member release: it frees the TLS MAC (if installed) and zeroes the
+    /// reusable AES-CBC-HMAC-SHA256 state through `ossl_cipher_generic_reset_ctx`; it never frees
+    /// the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesHmacSha256Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -769,6 +837,12 @@ unsafe impl CipherDestroy for ProvAesHmacSha256Ctx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAesGcmSivCtx {
     const FILE: *const c_char = FILE_GCM_SIV;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAesGcmSivCtx` at `size_of::<ProvAesGcmSivCtx>()`,
+    /// owned exclusively by the caller; `aad`/`aad_len` are the AAD allocation and its used length,
+    /// and `hw` is NULL only for the zeroed block dropped before the constructor installs it. The
+    /// body clear-frees the AAD and then calls `hw->clean_ctx(ptr)` exactly once when `hw` is set;
+    /// it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAesGcmSivCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; `ossl_aes_gcm_siv_freectx`
         // releases the AAD (over `aad_len`, the used length) and then the hardware context. The
@@ -792,6 +866,11 @@ unsafe impl CipherDestroy for ProvAesGcmSivCtx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvChacha20Ctx {
     const FILE: *const c_char = FILE_CHACHA20;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvChacha20Ctx` at `size_of::<ProvChacha20Ctx>()`,
+    /// owned exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+    /// frees the TLS MAC (if installed) and zeroes the reusable ChaCha20 state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvChacha20Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -803,6 +882,12 @@ unsafe impl CipherDestroy for ProvChacha20Ctx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvChacha20Poly1305Ctx {
     const FILE: *const c_char = FILE_CHACHA20_POLY1305;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvChacha20Poly1305Ctx` at
+    /// `size_of::<ProvChacha20Poly1305Ctx>()`, owned exclusively by the caller. The body runs this
+    /// unit's `*_freectx` member release: it frees the TLS MAC (if installed) and zeroes the
+    /// reusable ChaCha20-Poly1305 state through `ossl_cipher_generic_reset_ctx`; it never frees the
+    /// enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvChacha20Poly1305Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -814,6 +899,11 @@ unsafe impl CipherDestroy for ProvChacha20Poly1305Ctx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvSm4Ctx {
     const FILE: *const c_char = FILE_SM4;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvSm4Ctx` at `size_of::<ProvSm4Ctx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the TLS MAC (if installed) and zeroes the reusable SM4 state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvSm4Ctx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -825,6 +915,11 @@ unsafe impl CipherDestroy for ProvSm4Ctx {
 // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
 unsafe impl CipherDestroy for ProvAriaCtx {
     const FILE: *const c_char = FILE_ARIA;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `ProvAriaCtx` at `size_of::<ProvAriaCtx>()`, owned
+    /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it frees
+    /// the TLS MAC (if installed) and zeroes the reusable ARIA state through
+    /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut ProvAriaCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22236,6 +22331,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvCastCtx {
         const FILE: *const c_char = FILE_CAST5;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvCastCtx` at `size_of::<ProvCastCtx>()`, owned
+        /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable CAST5 state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvCastCtx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22247,6 +22347,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvBlowfishCtx {
         const FILE: *const c_char = FILE_BLOWFISH;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvBlowfishCtx` at `size_of::<ProvBlowfishCtx>()`,
+        /// owned exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable Blowfish state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvBlowfishCtx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22258,6 +22363,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvIdeaCtx {
         const FILE: *const c_char = FILE_IDEA;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvIdeaCtx` at `size_of::<ProvIdeaCtx>()`, owned
+        /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable IDEA state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvIdeaCtx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22269,6 +22379,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvSeedCtx {
         const FILE: *const c_char = FILE_SEED;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvSeedCtx` at `size_of::<ProvSeedCtx>()`, owned
+        /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable SEED state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvSeedCtx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22280,6 +22395,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvRc2Ctx {
         const FILE: *const c_char = FILE_RC2;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvRc2Ctx` at `size_of::<ProvRc2Ctx>()`, owned
+        /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable RC2 state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvRc2Ctx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22291,6 +22411,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvRc4Ctx {
         const FILE: *const c_char = FILE_RC4;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvRc4Ctx` at `size_of::<ProvRc4Ctx>()`, owned
+        /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable RC4 state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvRc4Ctx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22302,6 +22427,11 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvDesCtx {
         const FILE: *const c_char = FILE_DES;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvDesCtx` at `size_of::<ProvDesCtx>()`, owned
+        /// exclusively by the caller. The body runs this unit's `*_freectx` member release: it
+        /// frees the TLS MAC (if installed) and zeroes the reusable DES state through
+        /// `ossl_cipher_generic_reset_ctx`; it never frees the enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvDesCtx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };
@@ -22313,6 +22443,12 @@ pub(crate) mod legacy {
     // (b) holds: an all-zero context is valid with every release a no-op -- what `OwnedCtx::new` leans on.
     unsafe impl CipherDestroy for ProvRc4HmacMd5Ctx {
         const FILE: *const c_char = FILE_RC4_HMAC_MD5;
+        /// # Safety
+        /// `ptr` is a live, fully constructed `ProvRc4HmacMd5Ctx` at
+        /// `size_of::<ProvRc4HmacMd5Ctx>()`, owned exclusively by the caller. The body runs this
+        /// unit's `*_freectx` member release: it frees the TLS MAC (if installed) and zeroes the
+        /// reusable RC4-HMAC-MD5 state through `ossl_cipher_generic_reset_ctx`; it never frees the
+        /// enclosing block.
         unsafe fn destroy_body(ptr: *mut ProvRc4HmacMd5Ctx) {
             // SAFETY: `ptr` is a live context per the trait contract.
             unsafe { ossl_cipher_generic_reset_ctx(ptr.cast()) };

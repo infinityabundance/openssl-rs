@@ -397,13 +397,6 @@ fn ossl_gcm_ghash_4bit(xi: &mut u128, h: u128, data: &[u8]) {
 /// The largest aggregation width the independent-multiplication GHASH evaluates.
 const GHASH_MAX_WIDTH: usize = 8;
 
-/// Blocks per multi-block AES-CTR call on the stream path.
-///
-/// This is deliberately independent of [`GHASH_MAX_WIDTH`]: the stream wants enough blocks to
-/// hide AES round latency (eight on VAES-256, four on AES-NI), while GHASH is measured
-/// separately (see the PFP-62 width table).
-const GCM_CTR_CHUNK: usize = 8;
-
 /// The reflected `H << 1` carry step used by the multiplicative group form.
 ///
 /// In the reflected domain this is exactly a 128-bit left shift with the carry out of bit
@@ -469,9 +462,10 @@ impl GhashPowers {
 fn ghash_group(xi: u128, p: &GhashPowers, data: &[u8], width: usize) -> u128 {
     debug_assert!(width >= 2 && width <= p.max && data.len() == width * 16);
     #[cfg(target_arch = "x86_64")]
-    if crate::runtime::cpu::has_pclmul() {
-        // SAFETY: `has_pclmul` establishes `pclmulqdq`; `data` is `width * 16` bytes by the
-        // debug assertion and every caller's contract, and the selectors are public indices.
+    if crate::runtime::cpu::has_pclmul() && std::is_x86_feature_detected!("ssse3") {
+        // SAFETY: `has_pclmul` establishes `pclmulqdq` and the detector establishes `ssse3`;
+        // `data` is `width * 16` bytes by the debug assertion and every caller's contract, and
+        // the selectors are public indices.
         return unsafe { ghash_group_clmul(xi, &p.tw, data, width) };
     }
     ghash_group_serial(xi, &p.p, data, width)
@@ -499,14 +493,14 @@ fn ghash_group_serial(
 /// The group form on `pclmulqdq`, summing the 256-bit products and reducing once.
 ///
 /// `tw` holds *twisted* key powers; the message block is the untwisted operand, exactly as
-/// [`gf_mul_clmul`] uses them. `u128::from_be_bytes` is the byte shuffle that converts the
-/// stored block to the reflected operand; it is a `bswap`, not a bit reversal.
+/// [`gf_mul_clmul`] uses them. A `_mm_shuffle_epi8` byte reversal converts the stored block to
+/// the reflected operand; it is a `bswap`, not a bit reversal.
 ///
 /// # Safety
-/// The caller must have established `pclmulqdq`; `data.len() >= width * 16`; `tw` holds at
-/// least `width` twisted powers.
+/// The caller must have established `pclmulqdq` and `ssse3`; `data.len() >= width * 16`;
+/// `tw` holds at least `width` twisted powers.
 #[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "pclmulqdq")]
+#[target_feature(enable = "pclmulqdq,ssse3")]
 unsafe fn ghash_group_clmul(
     xi: u128,
     tw: &[u128; GHASH_MAX_WIDTH + 1],
@@ -517,15 +511,20 @@ unsafe fn ghash_group_clmul(
 
     let mut acc_lo = _mm_setzero_si128();
     let mut acc_hi = _mm_setzero_si128();
+    // The reflected operand is the stored big-endian block with its bytes reversed, exactly what
+    // `u128::from_be_bytes` + `_mm_set_epi64x` produced. A constant shuffle builds it directly
+    // from an unaligned load instead of materialising a scalar `u128` per block.
+    let bswap = _mm_set_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+    let xi_v = _mm_set_epi64x((xi >> 64) as i64, xi as i64);
     let mut j = 0usize;
     while j < width {
-        let mut blk = [0u8; 16];
-        blk.copy_from_slice(&data[j * 16..j * 16 + 16]);
-        let mut v = u128::from_be_bytes(blk);
+        // SAFETY: the contract guarantees `data.len() >= width * 16`, so the sixteen bytes at
+        // `j * 16` are in bounds; `_mm_loadu_si128` needs no alignment.
+        let loaded = unsafe { _mm_loadu_si128(data.as_ptr().add(j * 16).cast()) };
+        let mut a = _mm_shuffle_epi8(loaded, bswap);
         if j == 0 {
-            v ^= xi;
+            a = _mm_xor_si128(a, xi_v);
         }
-        let a = _mm_set_epi64x((v >> 64) as i64, v as i64);
         let hk = tw[width - j];
         let b = _mm_set_epi64x((hk >> 64) as i64, hk as i64);
 
@@ -980,7 +979,12 @@ unsafe fn crypt_core(
                 if let Some(stream) = stream {
                     let remaining_blocks = (len - i) / 16;
                     if remaining_blocks >= 1 {
-                        let nb = std::cmp::min(remaining_blocks, GCM_CTR_CHUNK);
+                        // One `stream` call may cover the whole update, but it must never wrap
+                        // the 32-bit counter internally: cap it at the blocks left before the
+                        // counter would pass `u32::MAX`. Counter arithmetic is public, so this
+                        // branch depends only on public data, not on key or plaintext.
+                        let blocks_until_wrap = u32::MAX as u64 - ctr as u64 + 1;
+                        let nb = std::cmp::min(remaining_blocks as u64, blocks_until_wrap) as usize;
                         let bytes = nb * 16;
                         let mut ivec = (*ctx).yi;
                         ivec[12..16].copy_from_slice(&ctr.to_be_bytes());

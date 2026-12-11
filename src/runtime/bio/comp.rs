@@ -119,6 +119,14 @@ pub use crate::evp_leaf::{CompCtx, CompMethod};
 // `OwnedCtx` releases; (b) `CompCtx` is a `#[repr(C)]` record of a raw pointer and integers, so an
 // all-zero block (NULL `meth`, no hook) is a valid `CompCtx` the body is sound on.
 unsafe impl CtxDestroy for CompCtx {
+    /// `COMP_CTX_free`'s body minus the block release.
+    ///
+    /// # Safety
+    /// `ptr` must be a live context whose block the caller owns the single release of (the
+    /// `CtxDestroy` contract), in either the fully initialised state or the all-zero state (NULL
+    /// `meth`, no hook). The body reads `meth` and, when it names a method with a `finish`
+    /// hook, runs that hook once on the still-live context; it never releases the enclosing
+    /// block, which `OwnedCtx::Drop` reclaims.
     unsafe fn destroy_body(ptr: *mut CompCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         let meth = unsafe { (*ptr).meth };
@@ -467,6 +475,10 @@ mod comp_api_tests {
         static NAME: &[u8] = b"identity\0";
         let mut seen: Vec<c_int> = Vec::new();
 
+        /// # Safety
+        /// A `CompMethod::compress` hook: `out` must point at `olen` writable bytes and `input`
+        /// at `ilen` readable bytes for the whole call; `_ctx` is the live context the dispatch
+        /// invokes the hook on and is not dereferenced here.
         unsafe extern "C" fn identity_compress(
             _ctx: *mut CompCtx,
             out: *mut c_uchar,
@@ -479,6 +491,10 @@ mod comp_api_tests {
             unsafe { core::ptr::copy_nonoverlapping(input, out, ilen.min(olen)) };
             ilen.min(olen) as isize
         }
+        /// # Safety
+        /// A `CompMethod::expand` hook with the same buffer contract as
+        /// [`identity_compress`]: `out` holds `olen` writable bytes, `input` holds `ilen`
+        /// readable bytes, and `ctx` is the live context it forwards.
         unsafe extern "C" fn identity_expand(
             ctx: *mut CompCtx,
             out: *mut c_uchar,
@@ -489,9 +505,15 @@ mod comp_api_tests {
             // SAFETY: the same contract as the function it forwards to.
             unsafe { identity_compress(ctx, out, olen, input, ilen) }
         }
+        /// # Safety
+        /// A `CompMethod::init` hook: `_ctx` is the live, correctly laid-out context the factory
+        /// is initialising and is not dereferenced here. Answers refusal.
         unsafe extern "C" fn rejects(_ctx: *mut CompCtx) -> c_int {
             0
         }
+        /// # Safety
+        /// A `CompMethod::finish` hook: `_ctx` is the live context being released and is not
+        /// dereferenced here; the hook runs at most once per context.
         unsafe extern "C" fn note_finish(_ctx: *mut CompCtx) {
             FINISHES_AFTER_FREE.fetch_add(1, Ordering::SeqCst);
         }
@@ -587,9 +609,15 @@ mod comp_api_tests {
         // `COMP_CTX_free(ctx)`, so `finish` must not observe a context whose `init`
         // refused. A finish hook that relies on state `init` would have built (which the
         // authority lets it do) makes running it here a fault, not just a divergence.
+        /// # Safety
+        /// A `CompMethod::init` hook: `_ctx` is the live, correctly laid-out context the factory
+        /// is initialising and is not dereferenced here. Answers refusal.
         unsafe extern "C" fn refuses(_ctx: *mut CompCtx) -> c_int {
             0
         }
+        /// # Safety
+        /// A `CompMethod::finish` hook: `_ctx` is the live context being released and is not
+        /// dereferenced here. It must not run for a context whose `init` refused.
         unsafe extern "C" fn note_finish(_ctx: *mut CompCtx) {
             FINISHES_AFTER_REFUSED_INIT.fetch_add(1, Ordering::SeqCst);
         }

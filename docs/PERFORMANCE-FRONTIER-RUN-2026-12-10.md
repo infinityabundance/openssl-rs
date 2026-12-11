@@ -1,5 +1,13 @@
 # Performance frontier run — corrected results (2026-12-10)
 
+> **Identity note (2026-12-10):** the numbers in this document were measured on the
+> **`v0.0.66` release assets**, not on the checkout at the commit named here. The
+> candidate-mode record
+> [`PERFORMANCE-FRONTIER-RUN-497cad836.md`](PERFORMANCE-FRONTIER-RUN-497cad836.md)
+> (run `48674683599`, headSha `497cad836`, loaded `libcrypto` `a54b69a4…`)
+> supersedes them for identity purposes. The body below is retained unchanged as
+> the asset-measurement record.
+
 **Status: one guard-passing run, medians of three repetitions, timing only. Not a
 competitive verdict beyond the operations listed. Not a correctness claim.**
 

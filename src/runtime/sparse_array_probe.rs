@@ -122,6 +122,13 @@ impl Values {
 
 static ORDER: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
+/// Records the visit order of a sparse-array walk (a test-only probe
+/// callback).
+///
+/// # Safety
+/// `arg` must be a live `*const Values` for the whole call, supplied by the
+/// harness that registers this callback; `val` is an element pointer from the
+/// walk. The callback borrows `arg` only for the call and must not retain it.
 unsafe fn order_note(_idx: OsslUintMax, val: *mut c_void, arg: *mut c_void) {
     // `arg` is the `Values`; record tag+1 so a null value is 0.
     // SAFETY: `arg` is the `*const Values` this harness passes.

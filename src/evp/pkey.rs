@@ -356,6 +356,14 @@ unsafe extern "C" fn free_x509_attribute(elem: *mut c_void) {
 // `keymgmt`, `CRYPTO_free_ex_data`/`CRYPTO_THREAD_lock_free` accept the zeroed ex-data and NULL
 // lock, and `OPENSSL_sk_pop_free(NULL, ..)` is a no-op.
 unsafe impl CtxDestroy for EvpPkey {
+    /// `CtxDestroy::destroy_body` for `EvpPkey`: the key internals, the
+    /// `ex_data` array, the lock and the attribute stack, in the authority's order.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EvpPkey` this crate allocated and not yet released;
+    /// only a completed `EVP_PKEY_new` reaches this body, so every member is set.
+    /// Each member is released exactly once, and the enclosing block is released
+    /// only by `OwnedCtx`'s `Drop`.
     unsafe fn destroy_body(ptr: *mut EvpPkey) {
         // SAFETY: `ptr` is a live record per the trait contract; every member is set because only a
         // completed `EVP_PKEY_new` reaches `EVP_PKEY_free`.

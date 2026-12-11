@@ -143,6 +143,10 @@ unsafe fn conf_strchr(s: *const c_char, sep: c_int) -> *mut c_char {
 /// The unchanged libc `strchr` path, compiled in every non-Miri build.
 #[cfg(not(miri))]
 #[inline]
+/// # Safety
+/// `s` must point to a NUL-terminated string valid for reads up to and
+/// including its NUL (a NULL `s` is not accepted); the returned pointer aliases
+/// `s` and stays valid only while `s` does.
 unsafe fn conf_strchr(s: *const c_char, sep: c_int) -> *mut c_char {
     // SAFETY: the caller guarantees `s` is NUL-terminated; `strchr` reads only up
     // to the terminator and answers a pointer inside `s` or NULL.

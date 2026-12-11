@@ -2750,6 +2750,12 @@ mod refcount_reentrancy_tests {
 
     /// An application `CRYPTO_EX_free` callback that re-enters `SSL_SESSION_free` with the
     /// same session. It is ignored for every other session.
+    ///
+    /// # Safety
+    /// Invoked by `CRYPTO_free_ex_data` for the session being destroyed: `obj` is that live
+    /// session, `_ptr`/`_ad` the registered values and arena, and `_idx` the registered index.
+    /// The callback must not access the session after returning. This body re-enters
+    /// `SSL_SESSION_free` on `obj` while the outer destructor is still running.
     unsafe extern "C" fn session_reenter_free(
         obj: *mut c_void,
         _ptr: *mut c_void,
@@ -2826,6 +2832,12 @@ mod alias_ownership_tests {
     /// The teardown-time `remove_session_cb`. It reads the context's ex_data through the public
     /// getter: that is the authority's ticket-#212 ordering contract, and it is what a regression
     /// that freed `ex_data` before the flush would break (the getter would answer NULL).
+    ///
+    /// # Safety
+    /// A `remove_session_cb`: `ctx` is the live context the callback was installed on and
+    /// `session` the live session being removed. Both are valid for the duration of the call;
+    /// `session` is only recorded by address here and `ctx` is read through the public ex-data
+    /// getter with an index the test registered before installing the callback.
     unsafe extern "C" fn record_remove_session(ctx: *mut SslCtx, session: *mut SslSession) {
         REMOVE_CALLS.fetch_add(1, Ordering::Relaxed);
         OBSERVED_CTX.store(ctx as usize, Ordering::Relaxed);
@@ -3328,6 +3340,10 @@ mod cache_lifecycle_tests {
     static EVICT_CALLS: AtomicUsize = AtomicUsize::new(0);
     static EVICT_LAST: AtomicUsize = AtomicUsize::new(0);
 
+    /// # Safety
+    /// A `remove_session_cb`: `_ctx` is the live context and `session` the live session being
+    /// evicted or expired. Only the session's address is recorded; neither pointer is
+    /// dereferenced, so any value the cache passes for a live removal is accepted.
     unsafe extern "C" fn record_eviction(_ctx: *mut SslCtx, session: *mut SslSession) {
         EVICT_CALLS.fetch_add(1, Ordering::Relaxed);
         EVICT_LAST.store(session as usize, Ordering::Relaxed);
@@ -3456,6 +3472,11 @@ mod cache_lifecycle_tests {
         }
     }
 
+    /// # Safety
+    /// A `remove_session_cb`: `ctx` is the live context and `_session` the live session being
+    /// removed. The callback may re-enter `SSL_CTX_remove_session`/`SSL_CTX_add_session` on the
+    /// same `ctx`; the cache must have released its lock before invoking it, and the test's
+    /// sessions stay live for the call.
     unsafe extern "C" fn reenter_on_remove(ctx: *mut SslCtx, _session: *mut SslSession) {
         let call = CB_CALLS.fetch_add(1, Ordering::Relaxed) + 1;
         CB_CTX.store(ctx as usize, Ordering::Relaxed);
@@ -3666,6 +3687,11 @@ mod cache_lifecycle_tests {
     /// ignore the instances registered by the other tests.
     static RELEASED_INDEX: AtomicI32 = AtomicI32::new(-1);
 
+    /// # Safety
+    /// Invoked by `CRYPTO_free_ex_data` for the object being destroyed: `obj` is that live
+    /// object, `_ptr`/`_ad` the registered values and arena, and `idx` the registered index.
+    /// Only `obj`'s address is compared; no pointer is dereferenced and the object is not
+    /// accessed after returning.
     unsafe extern "C" fn record_release(
         obj: *mut c_void,
         _ptr: *mut c_void,
@@ -3817,6 +3843,12 @@ mod cache_lifecycle_tests {
 
     /// A `new_session_cb` that can re-enter the cache, accept or refuse the reference it is
     /// offered, and reports whether it observed the cache lock as free.
+    ///
+    /// # Safety
+    /// A `new_session_cb`: `ssl` is the live `SSL` the session was negotiated on (possibly NULL)
+    /// and `session` the fresh session whose reference the cache offers; accepting transfers one
+    /// reference to the callback. This body reads `(*ssl).session_ctx` only when `ssl` is
+    /// non-NULL and may re-enter the cache on that live context.
     unsafe extern "C" fn reenter_on_new(ssl: *mut Ssl, session: *mut SslSession) -> c_int {
         NEW_CB_CALLS.fetch_add(1, Ordering::Relaxed);
         let ctx = if ssl.is_null() {

@@ -313,6 +313,14 @@ static DYNAMIC_EX_DATA_IDX: AtomicI32 = AtomicI32::new(-1);
 unsafe impl CtxDestroy for DynamicDataCtx {
     /// `dynamic_data_ctx_free_func`'s body (`:137-147`): the DSO, the two owned names and the
     /// `dirs` stack.
+    /// `CtxDestroy::destroy_body` for `DynamicDataCtx`: the loaded `DSO`, the
+    /// library/engine-id name strings and the directory stack.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `DynamicDataCtx` this crate allocated and not yet
+    /// released. The `DSO` is NULL or owned, each name is NULL or this file's own
+    /// `CRYPTO_strdup` block, and `dirs` is the stack the setter built; each is
+    /// released exactly once, never the enclosing block.
     unsafe fn destroy_body(ptr: *mut DynamicDataCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; the names are NULL or this
         // file's own `CRYPTO_strdup` blocks and `dirs` is the stack `dynamic_set_data_ctx` built.

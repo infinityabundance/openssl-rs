@@ -532,6 +532,12 @@ mod tests {
     }
 
     /// A row's `it` accessor that answers NULL: there is no item to decode with.
+    ///
+    /// # Safety
+    /// An `ASN1_ITEM_ref` accessor: it takes no arguments and answers the row's item, which the
+    /// dispatcher must not dereference before checking for NULL. Answering NULL is the defined
+    /// "no item" state, recorded as a failed resolution rather than a NULL item handed to
+    /// `ASN1_item_d2i`/`ASN1_item_free`.
     unsafe extern "C" fn null_item() -> *const Asn1Item {
         ptr::null()
     }
@@ -748,6 +754,11 @@ mod tests {
     static I2S_CALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
     /// The recording callback: it must never run for a value that failed to decode.
+    ///
+    /// # Safety
+    /// An `i2s` hook: `_method` is the live row the dispatcher resolved and `_value` the live
+    /// object that row's item decoded. Neither is dereferenced; a NULL answer means "no string",
+    /// which the dispatcher must not release.
     unsafe extern "C" fn recording_i2s(
         _method: *const X509V3ExtMethod,
         _value: *mut c_void,
@@ -917,6 +928,11 @@ mod tests {
 
     /// An `i2r` that keeps the print inside its use of the row long enough for a concurrent
     /// `X509V3_EXT_cleanup` to try to free it, and records whether that cleanup completed.
+    ///
+    /// # Safety
+    /// An `i2r` hook: `_method` is the live row whose read hold the dispatcher holds, `_value`
+    /// the live decoded object, `_out` the live BIO and `_indent` the print indent. None is
+    /// dereferenced; the body only observes atomics and waits within a bounded deadline.
     unsafe extern "C" fn blocking_i2r(
         _method: *const X509V3ExtMethod,
         _value: *mut c_void,
@@ -1018,6 +1034,11 @@ mod tests {
     /// dispatcher supplied and succeeds only when that tag is the one the audited callback
     /// casts to. Every item used with this probe is `ASN1_STRING`-shaped (`INTEGER`,
     /// `OCTET STRING`, `UTF8String`), so reading `type_` is valid for all of them.
+    ///
+    /// # Safety
+    /// An `i2r` hook: `_value` must point at the live object the row's item decoded, which for
+    /// this probe is always `ASN1_STRING`-shaped, so reading its `type_` field is valid.
+    /// `_method`/`_out` are not dereferenced.
     unsafe extern "C" fn tag_probe_i2r(
         _method: *const X509V3ExtMethod,
         value: *mut c_void,
@@ -1032,6 +1053,11 @@ mod tests {
 
     /// The `i2s` twin of [`tag_probe_i2r`]: same tag check, and on success it returns the one
     /// whole seam allocation the `i2s` contract owes the dispatcher.
+    ///
+    /// # Safety
+    /// An `i2s` hook: `_value` must point at the live, `ASN1_STRING`-shaped object the row's item
+    /// decoded. On success the answer is one fresh seam allocation the dispatcher releases
+    /// exactly once; on refusal it is NULL.
     unsafe extern "C" fn tag_probe_i2s(
         _method: *const X509V3ExtMethod,
         value: *mut c_void,
@@ -1050,6 +1076,12 @@ mod tests {
     /// The `i2v` twin of [`tag_probe_i2r`]: it checks the tag and, on success, answers a fresh
     /// `CONF_VALUE` stack whose ownership the dispatcher takes (it pops it free at
     /// `src/x509/v3_prn.rs:372`).
+    ///
+    /// # Safety
+    /// An `i2v` hook: `_value` must point at the live, `ASN1_STRING`-shaped object the row's item
+    /// decoded, and `_sink` is the dispatcher's stack slot (unused here). On success the answer
+    /// is a fresh `CONF_VALUE` stack whose ownership transfers to the dispatcher, which pops it
+    /// free once; on refusal it is NULL.
     unsafe extern "C" fn tag_probe_i2v(
         _method: *const X509V3ExtMethod,
         value: *mut c_void,

@@ -199,6 +199,12 @@ unsafe impl CtxDestroy for ChildProvGlobals {
     const LINE_ALLOC: c_int = L_GLOBALS;
     const LINE_FREE: c_int = L_GLOBALS_FREE;
 
+    /// `CtxDestroy::destroy_body` for `ChildProvGlobals`: the owned thread lock.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `ChildProvGlobals` this crate allocated and not yet
+    /// released. `lock` is NULL or the lock this object owns, released exactly
+    /// once; the enclosing block is never released here.
     unsafe fn destroy_body(ptr: *mut ChildProvGlobals) {
         // SAFETY: `ptr` is a live object per the trait contract; `lock` is NULL or the lock this
         // object owns.

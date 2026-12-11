@@ -220,6 +220,13 @@ unsafe impl CtxDestroy for EvpEncodeCtx {
     const LINE_ALLOC: c_int = LINE_ZALLOC_CTX;
     const LINE_FREE: c_int = LINE_FREE_CTX;
 
+    /// `CtxDestroy::destroy_body` for `EvpEncodeCtx`: the type owns no member, so
+    /// there is nothing to release.
+    ///
+    /// # Safety
+    /// `_ctx` must be a live `EvpEncodeCtx` this crate allocated and not yet
+    /// released; this body releases nothing and must never release the enclosing
+    /// block, which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(_ctx: *mut EvpEncodeCtx) {}
 }
 

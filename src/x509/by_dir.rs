@@ -278,6 +278,9 @@ impl Drop for RawDir {
 // `Drop` owns. (b) holds: `ByDirHash` is a `#[repr(C)]` record of two integers, so an all-zero block
 // is a valid value and the empty body is sound on it.
 unsafe impl CtxDestroy for ByDirHash {
+    /// # Safety
+    /// `_ptr` is ignored: `by_dir_hash_free` is a no-op, so the record owns no releasable
+    /// member and any pointer value is tolerated. Never the enclosing block.
     unsafe fn destroy_body(_ptr: *mut ByDirHash) {}
 }
 
@@ -288,6 +291,11 @@ unsafe impl CtxDestroy for ByDirHash {
 // `ByDirEntry` is a `#[repr(C)]` record of a pointer, an integer and a stack pointer, so an
 // all-zero block is a valid value and both releases accept NULL.
 unsafe impl CtxDestroy for ByDirEntry {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `ByDirEntry` at `size_of::<ByDirEntry>()`,
+    /// exclusively owned by this call and not used again. Releases `dir` and the `hashes`
+    /// stack exactly once (NULL tolerant); never the enclosing block, which `OwnedCtx::Drop`
+    /// frees.
     unsafe fn destroy_body(ptr: *mut ByDirEntry) {
         // SAFETY: `ptr` is a live record per the trait contract; `dir` is NULL or this file's
         // `CRYPTO_strndup` block, and `hashes` is NULL or this file's own stack.
@@ -305,6 +313,11 @@ unsafe impl CtxDestroy for ByDirEntry {
 // `ByDir` is a `#[repr(C)]` record of three raw pointers, so an all-zero block is a valid value and
 // `OPENSSL_sk_pop_free(NULL)`/`BUF_MEM_free(NULL)`/`CRYPTO_THREAD_lock_free(NULL)` are no-ops.
 unsafe impl CtxDestroy for ByDir {
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `ByDir` at `size_of::<ByDir>()`, exclusively
+    /// owned by this call and not used again. Releases the `dirs` stack, `buffer` and `lock`
+    /// exactly once (NULL tolerant); never the enclosing block, which `OwnedCtx::Drop`
+    /// frees.
     unsafe fn destroy_body(ptr: *mut ByDir) {
         // SAFETY: `ptr` is a live record per the trait contract; each member is NULL or owned by it.
         unsafe {

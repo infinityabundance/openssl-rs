@@ -343,6 +343,14 @@ unsafe impl CtxDestroy for OsslLibCtx {
 
     /// `OSSL_LIB_CTX_free`'s member body, without the block release: the child deregistration
     /// (skipped for the zeroed `ischild == 0` state) followed by [`context_deinit`].
+    ///
+    /// # Safety
+    /// `ptr` must be a live context whose block the caller owns the single release of (the
+    /// `CtxDestroy` contract), in either the fully initialised state or the authority's own
+    /// zeroed/partially initialised failed-`context_init` state: `ischild`, every slot and the
+    /// lock must be readable at the `OsslLibCtx` layout. The body deregisters the child at most
+    /// once and releases each slot exactly once; it never releases the enclosing block, which
+    /// `OwnedCtx::Drop` reclaims.
     unsafe fn destroy_body(ptr: *mut OsslLibCtx) {
         // SAFETY: `ptr` is a live context per the trait contract; the branch and the teardown
         // are the authority's own, and both accept a zeroed/partially built object.
@@ -1874,6 +1882,11 @@ mod tests {
     static REGISTER_CALLS: AtomicUsize = AtomicUsize::new(0);
     static DEREGISTER_CALLS: AtomicUsize = AtomicUsize::new(0);
 
+    /// # Safety
+    /// Called by `ossl_provider_init_as_child` through the core dispatch table. `_handle` is the
+    /// dispatch handle supplied by that caller and `_cbdata` its opaque data; both are accepted
+    /// without dereference here, so any C-valid values (including NULL) are allowed. The three
+    /// optional callbacks are only read by the init, not by this body.
     unsafe extern "C" fn parent_register_child_cb(
         _handle: *const c_void,
         _create: Option<CreateChildCbFn>,
@@ -1885,26 +1898,47 @@ mod tests {
         1
     }
 
+    /// # Safety
+    /// Called by the init through the core dispatch table with the handle it registered; this
+    /// body does not dereference `_handle`, so any C-valid value (including NULL) is allowed.
     unsafe extern "C" fn parent_deregister_child_cb(_handle: *const c_void) {
         DEREGISTER_CALLS.fetch_add(1, Ordering::SeqCst);
     }
 
     // The other seven upcalls the init requires; only stored, never invoked here.
+    /// # Safety
+    /// Stored in the dispatch table; this body dereferences neither `_handle` nor anything it
+    /// reaches, so any C-valid handle (including NULL) is accepted. It answers NULL.
     unsafe extern "C" fn parent_get_libctx(_handle: *const c_void) -> *mut c_void {
         ptr::null_mut()
     }
+    /// # Safety
+    /// Stored in the dispatch table; `_prov` is the provider handle and is not dereferenced.
+    /// The answer is a static NUL-terminated literal, valid for the process lifetime.
     unsafe extern "C" fn child_name(_prov: *const c_void) -> *const c_char {
         c"child".as_ptr()
     }
+    /// # Safety
+    /// Stored in the dispatch table; `_prov` is the provider handle and is not dereferenced.
+    /// It answers NULL.
     unsafe extern "C" fn child_get0_provider_ctx(_prov: *const c_void) -> *mut c_void {
         ptr::null_mut()
     }
+    /// # Safety
+    /// Stored in the dispatch table; `_prov` is the provider handle and is not dereferenced.
+    /// It answers NULL.
     unsafe extern "C" fn child_get0_dispatch(_prov: *const c_void) -> *const OsslDispatch {
         ptr::null()
     }
+    /// # Safety
+    /// Stored in the dispatch table; `_prov` is the provider handle and is not dereferenced.
+    /// It answers success unconditionally.
     unsafe extern "C" fn child_up_ref(_prov: *const c_void, _activate: c_int) -> c_int {
         1
     }
+    /// # Safety
+    /// Stored in the dispatch table; `_prov` is the provider handle and is not dereferenced.
+    /// It answers success unconditionally.
     unsafe extern "C" fn child_free(_prov: *const c_void, _deactivate: c_int) -> c_int {
         1
     }

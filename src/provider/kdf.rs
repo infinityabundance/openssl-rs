@@ -477,6 +477,11 @@ impl Drop for OwnedBuf {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfSskdf {
     const FILE: *const c_char = FILE_SSKDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfSskdf` at `size_of::<KdfSskdf>()`, owned
+    /// exclusively by the caller. The body runs `sskdf_reset`, this unit's `*_free` member release:
+    /// it frees the digest/MAC handles and clears the key material the context holds, exactly once;
+    /// it never frees the enclosing block (`OwnedCtx::drop` does).
     unsafe fn destroy_body(ptr: *mut KdfSskdf) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { sskdf_reset(ptr.cast()) };
@@ -488,6 +493,11 @@ unsafe impl KdfDestroy for KdfSskdf {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfX942 {
     const FILE: *const c_char = FILE_X942;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfX942` at `size_of::<KdfX942>()`, owned exclusively by
+    /// the caller. The body runs `x942kdf_reset`, this unit's `*_free` member release: it frees the
+    /// digest handle and clears the key material the context holds, exactly once; it never frees
+    /// the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfX942) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { x942kdf_reset(ptr.cast()) };
@@ -499,6 +509,11 @@ unsafe impl KdfDestroy for KdfX942 {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfPkcs12 {
     const FILE: *const c_char = FILE_PKCS12KDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfPkcs12` at `size_of::<KdfPkcs12>()`, owned
+    /// exclusively by the caller. The body runs `pkcs12kdf_cleanup`, this unit's `*_free` member
+    /// release: it frees the digest/MAC handles and clears the password material the context holds,
+    /// exactly once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfPkcs12) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { pkcs12kdf_cleanup(ptr) };
@@ -510,6 +525,11 @@ unsafe impl KdfDestroy for KdfPkcs12 {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfSshkdf {
     const FILE: *const c_char = FILE_SSHKDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfSshkdf` at `size_of::<KdfSshkdf>()`, owned
+    /// exclusively by the caller. The body runs `sshkdf_reset`, this unit's `*_free` member
+    /// release: it frees the digest handle and clears the key material the context holds, exactly
+    /// once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfSshkdf) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { sshkdf_reset(ptr.cast()) };
@@ -521,6 +541,11 @@ unsafe impl KdfDestroy for KdfSshkdf {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfPbkdf2 {
     const FILE: *const c_char = FILE_PBKDF2;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfPbkdf2` at `size_of::<KdfPbkdf2>()`, owned
+    /// exclusively by the caller. The body runs `pbkdf2_cleanup`, this unit's `*_free` member
+    /// release: it frees the digest/MAC handles and clears the password material the context holds,
+    /// exactly once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfPbkdf2) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { pbkdf2_cleanup(ptr) };
@@ -532,6 +557,11 @@ unsafe impl KdfDestroy for KdfPbkdf2 {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfHkdf {
     const FILE: *const c_char = FILE_HKDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfHkdf` at `size_of::<KdfHkdf>()`, owned exclusively
+    /// by the caller. The body runs `hkdf_reset_ex(ptr, 1)` (the authority's `hkdf_free` passes
+    /// `on_free = 1`), releasing the digest/MAC handles and key material exactly once; it never
+    /// frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfHkdf) {
         // SAFETY: `ptr` is a live context per the trait contract; `on_free` is 1, as `hkdf_free`
         // passes it.
@@ -544,6 +574,11 @@ unsafe impl KdfDestroy for KdfHkdf {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for Tls1Prf {
     const FILE: *const c_char = FILE_TLS1_PRF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `Tls1Prf` at `size_of::<Tls1Prf>()`, owned exclusively
+    /// by the caller. The body runs `tls1_prf_reset`, this unit's `*_free` member release: it frees
+    /// the digest/MAC handles and clears the secret and seed material the context holds, exactly
+    /// once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut Tls1Prf) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { tls1_prf_reset(ptr.cast()) };
@@ -555,6 +590,11 @@ unsafe impl KdfDestroy for Tls1Prf {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for Kbkdf {
     const FILE: *const c_char = FILE_KBKDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `Kbkdf` at `size_of::<Kbkdf>()`, owned exclusively by the
+    /// caller. The body runs `kbkdf_reset`, this unit's `*_free` member release: it frees the
+    /// digest/MAC handles and clears the key material the context holds, exactly once; it never
+    /// frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut Kbkdf) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { kbkdf_reset(ptr.cast()) };
@@ -566,6 +606,11 @@ unsafe impl KdfDestroy for Kbkdf {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfScrypt {
     const FILE: *const c_char = FILE_SCRYPT;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfScrypt` at `size_of::<KdfScrypt>()`, owned
+    /// exclusively by the caller. The body frees the property query (`propq`) and the copied SHA-256
+    /// digest (`sha256`), then runs `kdf_scrypt_reset` to clear the password/salt material, exactly
+    /// once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfScrypt) {
         // SAFETY: `ptr` is a live context per the trait contract; the property query and the copied
         // digest are released before the reset body, exactly as `kdf_scrypt_free` has them.
@@ -582,6 +627,11 @@ unsafe impl KdfDestroy for KdfScrypt {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for Krb5kdfCtx {
     const FILE: *const c_char = FILE_KRB5KDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `Krb5kdfCtx` at `size_of::<Krb5kdfCtx>()`, owned
+    /// exclusively by the caller. The body runs `krb5kdf_reset`, this unit's `*_free` member
+    /// release: it frees the digest/MAC handles and clears the key material the context holds,
+    /// exactly once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut Krb5kdfCtx) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { krb5kdf_reset(ptr.cast()) };
@@ -593,6 +643,11 @@ unsafe impl KdfDestroy for Krb5kdfCtx {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfHmacDrbg {
     const FILE: *const c_char = FILE_HMACDRBG_KDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfHmacDrbg` at `size_of::<KdfHmacDrbg>()`, owned
+    /// exclusively by the caller. The body runs `hmac_drbg_kdf_reset`, this unit's `*_free` member
+    /// release: it frees the MAC handle and clears the seed material the context holds, exactly
+    /// once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfHmacDrbg) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { hmac_drbg_kdf_reset(ptr.cast()) };
@@ -606,6 +661,12 @@ unsafe impl KdfDestroy for KdfHmacDrbg {
 // `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfArgon2 {
     const FILE: *const c_char = FILE_ARGON2;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfArgon2` at `size_of::<KdfArgon2>()`, owned
+    /// exclusively by the caller. `pwd`/`salt`/`secret`/`ad` are each the allocation named by its
+    /// own length (or NULL). The body releases the derivation matrix, clear-frees those four
+    /// buffers over their used lengths, frees the digest, MAC and property-query handles, and
+    /// zeroes the struct; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfArgon2) {
         // SAFETY: `ptr` is a live context per the trait contract; the four buffers are the
         // authority's `kdf_argon2_free` releases, each a clear-free over its own length.
@@ -648,6 +709,11 @@ unsafe impl KdfDestroy for KdfArgon2 {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfPbkdf1 {
     const FILE: *const c_char = FILE_PBKDF1;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfPbkdf1` at `size_of::<KdfPbkdf1>()`, owned
+    /// exclusively by the caller. The body runs `pbkdf1_cleanup`, this unit's `*_free` member
+    /// release: it frees the digest/MAC handles and clears the password material the context holds,
+    /// exactly once; it never frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfPbkdf1) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { pbkdf1_cleanup(ptr) };
@@ -659,6 +725,11 @@ unsafe impl KdfDestroy for KdfPbkdf1 {
 // all-zero context is valid with every release a no-op -- what the safe `OwnedCtx::new` leans on.
 unsafe impl KdfDestroy for KdfPvk {
     const FILE: *const c_char = FILE_PVKKDF;
+    /// # Safety
+    /// `ptr` is a live, fully constructed `KdfPvk` at `size_of::<KdfPvk>()`, owned exclusively by
+    /// the caller. The body runs `pvk_cleanup`, this unit's `*_free` member release: it frees the
+    /// digest handle and clears the passphrase material the context holds, exactly once; it never
+    /// frees the enclosing block.
     unsafe fn destroy_body(ptr: *mut KdfPvk) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe { pvk_cleanup(ptr) };

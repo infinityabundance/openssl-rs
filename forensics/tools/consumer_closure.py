@@ -87,11 +87,22 @@ try:  # pragma: no cover - package member vs standalone script
 except (ImportError, ValueError):  # pragma: no cover
     import git_blob_stream as _git_blob_stream  # type: ignore[no-redef]
 
+try:  # pragma: no cover - package member vs standalone script
+    from . import bounded_cache as _bounded_cache
+except (ImportError, ValueError):  # pragma: no cover
+    import bounded_cache as _bounded_cache  # type: ignore[no-redef]
+
 SCHEMA = "openssl-rs/campaign/safe-c33/consumer-closure/v2"
 TOOL = "forensics/tools/consumer_closure.py"
 OPENSYM = re.compile(r"^(?:libcrypto|libssl)\.so(?:\.\d+)*$")
 FUNC_TYPES = set("TtWw")
 V1_PARTITION_PRODUCTION = "production"
+# Section hashing streams in bounded chunks so a multi-megabyte section is
+# never materialised; the digest/size pair (a compact fact, never the bytes)
+# is memoised in a 256-entry cache that refuses content types.
+SECTION_READ_CHUNK = 256 * 1024
+SECTION_DIGEST_CACHE_ENTRIES = 256
+SECTION_DIGEST_CACHE_VALUE_BYTES = 4096
 
 
 # --------------------------------------------------------------------------- #
@@ -265,6 +276,42 @@ def classify_resolution(dynamic: dict, resolution: dict, install: Path) -> dict:
             "problems": problems}
 
 
+SPLIT_PAIR_SONAMES = ("libcrypto.so.3", "libssl.so.3")
+
+
+def _split_pair_digests(install: Path, classification: dict) -> dict:
+    """Both halves of the OpenSSL split pair, each with its discovery basis.
+
+    ``classify_resolution`` records only the sonames the consumer names in
+    ``DT_NEEDED``, so a consumer that links just one half (OpenSSH links
+    ``libcrypto`` but not ``libssl``) leaves the other half null even though
+    the admitted install ships both.  The companion is therefore also looked up
+    in the admitted install, and a library that is genuinely absent records
+    the reason instead of a bare null.
+    """
+    out: dict = {}
+    sonames = classification.get("openssl_sonames") or {}
+    for soname in SPLIT_PAIR_SONAMES:
+        key = soname.replace(".so.3", "") + "_so_3_sha256"
+        basis_key = key[:-len("_sha256")] + "_basis"
+        rec = sonames.get(soname) or {}
+        digest = rec.get("resolved_sha256")
+        if digest:
+            out[key] = digest
+            out[basis_key] = "loader-resolved DT_NEEDED"
+            continue
+        path = install / "lib" / soname
+        if path.is_file():
+            out[key] = sha256_file(path)
+            out[basis_key] = "admitted-install " + rel(path, install)
+        else:
+            out[key] = None
+            out[basis_key] = (
+                "not discoverable: not DT_NEEDED and "
+                + rel(path, install) + " is absent")
+    return out
+
+
 def undefined_symbols(path: Path) -> list[dict]:
     out = run(["nm", "-D", "--undefined-only", str(path)]).stdout
     result = []
@@ -325,6 +372,9 @@ class DsoGraph:
         self.taken_data = set()
         self.functions = []
         self.sections = self._elf_sections()
+        self._section_digest_cache = _bounded_cache.BoundedCache(
+            max_entries=SECTION_DIGEST_CACHE_ENTRIES,
+            max_value_bytes=SECTION_DIGEST_CACHE_VALUE_BYTES)
         self.relocs = self._elf_relocs()
         self.dynamic_defs = defined_symbols(path, dynamic=True)
         self.all_syms = self._all_symbols()
@@ -457,6 +507,12 @@ class DsoGraph:
         return targets, incomplete
 
     def _section_bytes(self, wanted: str):
+        """Whole section bytes for small, bounded reads only.
+
+        Callers that scan a potentially multi-megabyte section must use
+        :meth:`_section_chunks`/:meth:`_section_digest` instead; the returned
+        blob is never cached, so this helper retains nothing after it returns.
+        """
         sec = self.sections.get(wanted)
         if not sec:
             return b""
@@ -465,6 +521,44 @@ class DsoGraph:
             fh.seek(off)
             return fh.read(size)
 
+    def _section_chunks(self, wanted: str):
+        """Yield a section in bounded chunks, in file order.
+
+        The reader retains at most ``SECTION_READ_CHUNK`` bytes, so hashing or
+        scanning a section is O(chunk) rather than O(section size).
+        """
+        sec = self.sections.get(wanted)
+        if not sec:
+            return
+        _addr, off, size = sec
+        remaining = size
+        with open(self.path, "rb") as fh:
+            fh.seek(off)
+            while remaining > 0:
+                chunk = fh.read(min(SECTION_READ_CHUNK, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                yield chunk
+
+    def _section_digest(self, wanted: str) -> tuple[str, int]:
+        """Streaming sha256 and size of one section.
+
+        The digest and size are compact facts; their cache refuses bytes, so
+        no section content can be retained behind this call.
+        """
+        cached = self._section_digest_cache.get(wanted)
+        if cached is not None:
+            return cached
+        digest = hashlib.sha256()
+        size = 0
+        for chunk in self._section_chunks(wanted):
+            digest.update(chunk)
+            size += len(chunk)
+        fact = (digest.hexdigest(), size)
+        self._section_digest_cache.put(wanted, fact)
+        return fact
+
     def text_digest(self) -> tuple[str, int]:
         """sha256 and size of the executable ``.text`` bytes.
 
@@ -472,8 +566,7 @@ class DsoGraph:
         a comment-only or documentation-only source edit produces a different
         DSO file digest while ``.text`` stays byte-identical.
         """
-        blob = self._section_bytes(".text")
-        return hashlib.sha256(blob).hexdigest(), len(blob)
+        return self._section_digest(".text")
 
     def symbol_table_rows(self) -> list:
         """Defined symbols as ``[name, addr, size, kind]``, sorted.
@@ -563,7 +656,7 @@ class DsoGraph:
             if sec_type == "NOBITS":
                 digest = None
             else:
-                digest = hashlib.sha256(self._section_bytes(name)).hexdigest()
+                digest = self._section_digest(name)[0]
             out.append({
                 "name": name,
                 "type": sec_type,
@@ -2017,6 +2110,20 @@ class PrecisionResolver:
                 elif entry[s].merge(frame):
                     work.append(s)
 
+    def release_call_log(self) -> None:
+        """Drop the per-instruction call log once its consumer has run.
+
+        ``build_summary`` is the only reader of ``calls``/``call_stack_args``;
+        after the final pass the published ``sites`` are the retained result.
+        Keeping the log makes the retained state grow with every call
+        instruction in the image (measured: ~75 MB for 535k calls on
+        libcrypto), which is the accumulation that exhausted the ssh run.
+        A single-pass provenance resolver keeps its log because
+        ``_semantic_call_index`` consumes it next.
+        """
+        self.calls = []
+        self.call_stack_args = {}
+
     def run(self, passes=3):
         for pass_no in range(1, passes + 1):
             if pass_no >= 2:
@@ -2030,6 +2137,11 @@ class PrecisionResolver:
             self.call_stack_args = {}
             for fstart, insns in self.g.functions:
                 self.analyze_function(fstart, insns)
+        if passes > 1:
+            # The multi-pass resolver is done with the call log: build_summary
+            # has consumed every pass.  The semantic (single-pass) resolver
+            # keeps it for _semantic_call_index.
+            self.release_call_log()
         return self.sites
 
     def publish(self):
@@ -2071,6 +2183,9 @@ class PrecisionResolver:
         g.address_taken_union = (set(g.taken_code) | set(g.taken_data)
                                  | {v for vs in g.slot_funcs.values() for v in vs}
                                  | set(g.dynamic_reloc_targets))
+        # The call log is dead once the sites are published; releasing it here
+        # bounds the retained state (see release_call_log).
+        self.release_call_log()
         return g.sites
 
 
@@ -39490,8 +39605,7 @@ def build_receipt(args) -> dict:
             },
             "candidate_identity": {
                 "install_prefix": rel(install, repo),
-                "libcrypto_so_3_sha256": classification["openssl_sonames"].get(
-                    "libcrypto.so.3", {}).get("resolved_sha256"),
+                **_split_pair_digests(install, classification),
                 "all_openssl_under_install": classification["all_openssl_under_install"],
             },
             "loader_resolution": {
@@ -39628,8 +39742,7 @@ def build_receipt(args) -> dict:
                                   "sha256": artifact_sha},
             "candidate_identity": {
                 "install_prefix": rel(install, repo),
-                "libcrypto_so_3_sha256": classification["openssl_sonames"].get(
-                    "libcrypto.so.3", {}).get("resolved_sha256"),
+                **_split_pair_digests(install, classification),
             },
             "refusals": refusals + closure_refusals(closure),
             "precision": {
@@ -40092,10 +40205,7 @@ def build_receipt(args) -> dict:
         },
         "candidate_identity": {
             "install_prefix": rel(install, repo),
-            "libcrypto_so_3_sha256": classification["openssl_sonames"].get(
-                "libcrypto.so.3", {}).get("resolved_sha256"),
-            "libssl_so_3_sha256": classification["openssl_sonames"].get(
-                "libssl.so.3", {}).get("resolved_sha256"),
+            **_split_pair_digests(install, classification),
             "all_openssl_under_install": classification["all_openssl_under_install"],
         },
         "artifact_identity": {

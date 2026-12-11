@@ -94,6 +94,13 @@ unsafe impl CtxDestroy for X509Pkey {
     const LINE_ALLOC: c_int = LINE_ZALLOC;
     const LINE_FREE: c_int = LINE_FREE_RECORD;
 
+    /// `CtxDestroy::destroy_body` for `X509Pkey`: the algorithm, encrypted-key
+    /// and decoded-key slots plus the key data when `key_free` says it is owned.
+    ///
+    /// # Safety
+    /// `x` must be a live `X509Pkey` this crate allocated through the `CRYPTO_*`
+    /// seam and not yet released. Each pointer is NULL or owned by this record and
+    /// is released exactly once; the enclosing block is never released here.
     unsafe fn destroy_body(x: *mut X509Pkey) {
         // SAFETY: `x` is a live context per the trait contract; each pointer is NULL or owned by
         // this record.

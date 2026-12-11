@@ -235,10 +235,23 @@ impl Md32 for Sm3Ctx {
         self.data.as_mut_ptr().cast::<u8>()
     }
 
+    /// Compresses `num` blocks of `data` into this SM3 context — `Md32::block`.
+    ///
+    /// # Safety
+    /// `data` must point at `num * MD32_CBLOCK` readable bytes (a product that
+    /// must not overflow `usize`), live for the whole call and disjoint from
+    /// `self`; the trait contract forbids feeding the context's own staging
+    /// buffer back in.
     unsafe fn block(&mut self, data: *const u8, num: usize) {
         ossl_sm3_block_data_order(self, data, num);
     }
 
+    /// Writes the digest — `Md32::make_string`.
+    ///
+    /// # Safety
+    /// `md` must be writable for `SM3_DIGEST_LENGTH` (32) bytes and must not
+    /// overlap `self`; the receiver is a shared borrow, so a digest aimed at the
+    /// context's own storage is not expressible.
     unsafe fn make_string(&self, md: *mut u8) -> c_int {
         // `HASH_MAKE_STRING` — `crypto/sm3/sm3_local.h:24-43`: eight big-endian words.
         let words = [

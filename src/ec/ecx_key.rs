@@ -103,6 +103,15 @@ unsafe impl CtxDestroy for EcxKey {
     const LINE_ALLOC: c_int = 23;
     const LINE_FREE: c_int = 83;
 
+    /// `CtxDestroy::destroy_body` for `EcxKey`: the property-query string and
+    /// the securely-allocated private key, cleansed before release.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `EcxKey` this crate allocated and not yet released.
+    /// `propq` is NULL or this unit's own string and `privkey` is NULL or a
+    /// `CRYPTO_secure_zalloc` block whose extent is `keylen`; each is released
+    /// exactly once, and the enclosing block is released only by `OwnedCtx`'s
+    /// `Drop`.
     unsafe fn destroy_body(ptr: *mut EcxKey) {
         // SAFETY: `ptr` is a live `ECX_KEY` per the trait contract; `propq` is NULL or this unit's
         // own `CRYPTO_strdup` block and `privkey` NULL or a `CRYPTO_secure_zalloc` block.

@@ -383,6 +383,11 @@ pub(crate) struct CmacData {
 unsafe impl MacDestroy for CmacData {
     const FILE: *const c_char = self::FILE;
 
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `CmacData` at `size_of::<CmacData>()`,
+    /// exclusively owned by this call and not used again. The body releases each member
+    /// exactly once through `CMAC_CTX_free` and `ossl_prov_cipher_reset`, never the
+    /// enclosing block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut CmacData) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {
@@ -892,6 +897,11 @@ pub(crate) struct GmacData {
 unsafe impl MacDestroy for GmacData {
     const FILE: *const c_char = FILE_GMAC;
 
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `GmacData` at `size_of::<GmacData>()`,
+    /// exclusively owned by this call and not used again. The body releases each member
+    /// exactly once through `EVP_CIPHER_CTX_free` and `ossl_prov_cipher_reset`, never the
+    /// enclosing block, which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut GmacData) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {
@@ -1360,6 +1370,9 @@ pub(crate) struct SiphashData {
 unsafe impl MacDestroy for SiphashData {
     const FILE: *const c_char = FILE_SIPHASH;
 
+    /// # Safety
+    /// `_ptr` is ignored: this context owns no releasable member, so any pointer value is
+    /// tolerated and no block, member or allocation is touched.
     unsafe fn destroy_body(_ptr: *mut SiphashData) {}
 }
 
@@ -1804,6 +1817,12 @@ pub(crate) struct HmacData {
 unsafe impl MacDestroy for HmacData {
     const FILE: *const c_char = FILE_HMAC;
 
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `HmacData` at `size_of::<HmacData>()`,
+    /// exclusively owned by this call and not used again. The body releases each member
+    /// exactly once through `HMAC_CTX_free`, `ossl_prov_digest_reset` and
+    /// `CRYPTO_clear_free` (the key, at its recorded length), never the enclosing block,
+    /// which `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut HmacData) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {
@@ -2440,6 +2459,11 @@ macro_rules! blake2_mac_row {
             unsafe impl MacDestroy for MacData {
                 const FILE: *const c_char = FILE_BLAKE2_MAC;
 
+                /// # Safety
+                /// `ptr` must be a live, fully initialised `MacData` at
+                /// `size_of::<MacData>()`, exclusively owned by this call and not used
+                /// again. The body cleanses the fixed-width key exactly once and releases
+                /// no allocation; the enclosing block is freed by `OwnedCtx::Drop`.
                 unsafe fn destroy_body(ptr: *mut MacData) {
                     // SAFETY: `ptr` is a live context per the trait contract.
                     unsafe { cleanse((*ptr).key.as_mut_ptr(), b2::KEYBYTES) };
@@ -2891,6 +2915,9 @@ pub(crate) struct Poly1305Data {
 unsafe impl MacDestroy for Poly1305Data {
     const FILE: *const c_char = FILE_POLY1305;
 
+    /// # Safety
+    /// `_ptr` is ignored: this context owns no releasable member, so any pointer value is
+    /// tolerated and no block, member or allocation is touched.
     unsafe fn destroy_body(_ptr: *mut Poly1305Data) {}
 }
 
@@ -3345,6 +3372,12 @@ pub(crate) struct KmacData {
 unsafe impl MacDestroy for KmacData {
     const FILE: *const c_char = FILE_KMAC;
 
+    /// # Safety
+    /// `ptr` must be a live, fully initialised `KmacData` at `size_of::<KmacData>()`,
+    /// exclusively owned by this call and not used again. The body releases each member
+    /// exactly once through `EVP_MD_CTX_free`, `ossl_prov_digest_reset` and two `cleanse`
+    /// calls bounded by the recorded encoded lengths, never the enclosing block, which
+    /// `OwnedCtx::Drop` frees.
     unsafe fn destroy_body(ptr: *mut KmacData) {
         // SAFETY: `ptr` is a live context per the trait contract.
         unsafe {

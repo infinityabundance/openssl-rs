@@ -86,6 +86,13 @@ unsafe impl CtxDestroy for X509Info {
     const LINE_ALLOC: c_int = LINE_ZALLOC;
     const LINE_FREE: c_int = LINE_FREE_RECORD;
 
+    /// `CtxDestroy::destroy_body` for `X509Info`: the owned `X509`, `X509_CRL`,
+    /// `X509_PKEY` slots and the encoded-data buffer.
+    ///
+    /// # Safety
+    /// `x` must be a live `X509Info` this crate allocated through the `CRYPTO_*`
+    /// seam and not yet released. Each slot is NULL or owned by this record and is
+    /// released exactly once; the enclosing block is never released here.
     unsafe fn destroy_body(x: *mut X509Info) {
         // SAFETY: `x` is a live context per the trait contract; the three object slots are NULL or
         // owned by this record and `enc_data` is NULL or its own buffer.

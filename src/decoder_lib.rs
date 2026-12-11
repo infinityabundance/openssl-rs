@@ -109,6 +109,15 @@ const ERR_DATA_BUFFER: usize = 1024;
 // which `OwnedCtx` releases; (b) `OsslDecoderInstance` is a `#[repr(C)]` record of raw pointers and
 // integers, so an all-zero block is a valid `OsslDecoderInstance` the body is sound on.
 unsafe impl CtxDestroy for OsslDecoderInstance {
+    /// `CtxDestroy::destroy_body` for `OsslDecoderInstance`: the decoder's
+    /// context released through its `freectx` callback, then the decoder
+    /// reference dropped.
+    ///
+    /// # Safety
+    /// `ptr` must be a live `OsslDecoderInstance` this crate allocated and not yet
+    /// released. `decoder` and `decoderctx` may be NULL for a half-built instance;
+    /// only the instance's own members are released, never the enclosing block,
+    /// which `OwnedCtx`'s `Drop` frees.
     unsafe fn destroy_body(ptr: *mut OsslDecoderInstance) {
         // SAFETY: `ptr` is a live instance per the trait contract; `decoder` is NULL for a
         // half-built instance and the per-field tests are the authority's own.

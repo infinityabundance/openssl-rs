@@ -57,6 +57,7 @@ use std::sync::OnceLock;
 
 use crate::bn::bignum::BigNum;
 use crate::bn::ctx::BnCtx;
+use crate::ec::lib::{EC_POINT_is_at_infinity, EC_POINT_is_on_curve};
 use crate::ec::smpl::{
     declassify_coordinate_fixed_owned, ec_method_field_is_plain, ossl_ec_GFp_simple_ladder_step,
     store_coordinate_owned,
@@ -587,8 +588,128 @@ fn method_takes_precedence(group: &EcGroup, check_mul: bool) -> bool {
 #[cfg(test)]
 pub(crate) mod probe {
     use core::cell::{Cell, RefCell};
+    use core::sync::atomic::{AtomicU64, Ordering};
 
     use crate::bn::bignum::BigNum;
+
+    /// Which precondition refused the double-scalar arm. The discriminants are
+    /// the indices into [`DOUBLE_REASONS`], so a test can name the exact
+    /// precondition that turned the real verify route away instead of guessing.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(crate) enum DoubleDecline {
+        Disabled = 0,
+        NullResult,
+        GroupRejected,
+        ScalarU1,
+        ScalarU2,
+        PointAtInfinity,
+        PointNotOnCurve,
+        NullCoordinate,
+        CoordinateRejected,
+        KernelNotMont,
+    }
+
+    /// Every decline variant, in discriminant order.
+    pub(crate) const DOUBLE_DECLINES: [DoubleDecline; 10] = [
+        DoubleDecline::Disabled,
+        DoubleDecline::NullResult,
+        DoubleDecline::GroupRejected,
+        DoubleDecline::ScalarU1,
+        DoubleDecline::ScalarU2,
+        DoubleDecline::PointAtInfinity,
+        DoubleDecline::PointNotOnCurve,
+        DoubleDecline::NullCoordinate,
+        DoubleDecline::CoordinateRejected,
+        DoubleDecline::KernelNotMont,
+    ];
+
+    impl DoubleDecline {
+        pub(crate) const fn name(self) -> &'static str {
+            match self {
+                DoubleDecline::Disabled => "disabled by test seam",
+                DoubleDecline::NullResult => "null result point",
+                DoubleDecline::GroupRejected => "admits_group rejected",
+                DoubleDecline::ScalarU1 => "u1 rejected (sign/width/range)",
+                DoubleDecline::ScalarU2 => "u2 rejected (sign/width/range)",
+                DoubleDecline::PointAtInfinity => "Q is the point at infinity",
+                DoubleDecline::PointNotOnCurve => "EC_POINT_is_on_curve != 1",
+                DoubleDecline::NullCoordinate => "null coordinate BIGNUM",
+                DoubleDecline::CoordinateRejected => "Q coordinate rejected (sign/width)",
+                DoubleDecline::KernelNotMont => "field kernel is not Mont",
+            }
+        }
+    }
+
+    /// Process-global, relaxed, and compiled only under `cfg(test)`. The route a
+    /// benchmark-style caller exercises is one thread, but the counters are
+    /// shared so a test can observe a call made on whichever harness thread ran
+    /// it. Production has no counterpart: the whole module is `cfg(test)`.
+    static DOUBLE_HITS: AtomicU64 = AtomicU64::new(0);
+    static DOUBLE_DECLINE_TOTAL: AtomicU64 = AtomicU64::new(0);
+    static DOUBLE_REASONS: [AtomicU64; 10] = [
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+        AtomicU64::new(0),
+    ];
+
+    /// A snapshot of the double-scalar arm's admission decisions.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(crate) struct DoubleStats {
+        pub hits: u64,
+        pub declines: u64,
+        /// Indexed by `DoubleDecline as usize`.
+        pub reasons: [u64; 10],
+    }
+
+    impl DoubleStats {
+        /// A human-readable list of the non-zero decline counters, for a
+        /// failing assertion to name the precondition that refused the route.
+        pub(crate) fn decline_report(&self) -> String {
+            let mut report = String::new();
+            for reason in DOUBLE_DECLINES {
+                let count = self.reasons[reason as usize];
+                if count != 0 {
+                    report.push_str(&format!("  {} = {count}\n", reason.name()));
+                }
+            }
+            if report.is_empty() {
+                report.push_str("  (no declines recorded)\n");
+            }
+            report
+        }
+    }
+
+    pub(crate) fn double_stats() -> DoubleStats {
+        let mut reasons = [0u64; 10];
+        for (slot, counter) in reasons.iter_mut().zip(DOUBLE_REASONS.iter()) {
+            *slot = counter.load(Ordering::Relaxed);
+        }
+        DoubleStats {
+            hits: DOUBLE_HITS.load(Ordering::Relaxed),
+            declines: DOUBLE_DECLINE_TOTAL.load(Ordering::Relaxed),
+            reasons,
+        }
+    }
+
+    pub(crate) fn reset_double_stats() {
+        DOUBLE_HITS.store(0, Ordering::Relaxed);
+        DOUBLE_DECLINE_TOTAL.store(0, Ordering::Relaxed);
+        for counter in DOUBLE_REASONS.iter() {
+            counter.store(0, Ordering::Relaxed);
+        }
+    }
+
+    pub(super) fn record_double_decline(reason: DoubleDecline) {
+        DOUBLE_DECLINE_TOTAL.fetch_add(1, Ordering::Relaxed);
+        DOUBLE_REASONS[reason as usize].fetch_add(1, Ordering::Relaxed);
+    }
 
     thread_local! {
         static TAKEN: Cell<u64> = const { Cell::new(0) };
@@ -621,6 +742,13 @@ pub(crate) mod probe {
         // test can compare against the pre-change generic sequence in the same
         // build.
         static TYPED_DISABLED: Cell<bool> = const { Cell::new(false) };
+        // One successful write through the double-scalar arm, so a test can tell
+        // whether the fast path was reached or the generic path ran.
+        static DOUBLE_TAKEN: Cell<u64> = const { Cell::new(0) };
+        // Test-only control that makes the double-scalar arm unreachable, so a
+        // differential test can run the generic `ossl_ec_wNAF_mul` body in the
+        // same build as the fast arm.
+        static DOUBLE_DISABLED: Cell<bool> = const { Cell::new(false) };
     }
 
     pub(super) fn record() {
@@ -735,6 +863,42 @@ pub(crate) mod probe {
     pub(crate) fn typed_disabled() -> bool {
         TYPED_DISABLED.with(|c| c.get())
     }
+
+    pub(super) fn record_double() {
+        DOUBLE_TAKEN.with(|c| c.set(c.get() + 1));
+        DOUBLE_HITS.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The number of successful double-scalar writes on this thread.
+    pub(crate) fn double_count() -> u64 {
+        DOUBLE_TAKEN.with(|c| c.get())
+    }
+
+    /// Disable (`true`) or restore (`false`) the double-scalar arm for this
+    /// thread.
+    pub(crate) fn set_double_disabled(disabled: bool) {
+        DOUBLE_DISABLED.with(|c| c.set(disabled));
+    }
+
+    pub(crate) fn double_disabled() -> bool {
+        DOUBLE_DISABLED.with(|c| c.get())
+    }
+
+    /// Restores the double-scalar arm when dropped, including on panic.
+    pub(crate) struct DoubleDisableGuard;
+
+    impl DoubleDisableGuard {
+        pub(crate) fn new() -> Self {
+            set_double_disabled(true);
+            Self
+        }
+    }
+
+    impl Drop for DoubleDisableGuard {
+        fn drop(&mut self) {
+            set_double_disabled(false);
+        }
+    }
 }
 
 /// Attempt `k·G` on the fixed-base comb.
@@ -829,6 +993,298 @@ pub(crate) unsafe fn try_fixed_base_mul(
     probe::record();
 
     Some(1)
+}
+
+/// Attempt `u1·G + u2·Q` on the fixed-width P-256 engine — the ECDSA verify
+/// computation.
+///
+/// `None` means *no* precondition below is established, and the caller must run
+/// the unchanged generic `ossl_ec_wNAF_mul` body. Never an approximation and
+/// never a dropped term: the identity arm is represented explicitly when a
+/// scalar is zero.
+///
+/// Admission (all required):
+///
+/// - the group is the standard P-256 group [`admits_group`] accepts;
+/// - both scalars are non-negative, at most four limbs and **below the group
+///   order** (a non-canonical or negative scalar keeps the generic semantics);
+/// - `Q` is not the point at infinity and `EC_POINT_is_on_curve` answers exactly
+///   `1` — the same predicate the key-import path uses, so an off-curve point is
+///   never fed to this arithmetic;
+/// - `Q`'s Jacobian coordinates are non-negative and at most four limbs, and its
+///   `Z` is non-zero (a stronger statement than non-infinity for `z_is_one == 0`).
+///
+/// The fixed-base comb supplies `u1·G`; a window-4 variable-base scan supplies
+/// `u2·Q`; complete Renes–Costello–Batina addition combines them and a single
+/// affine export writes the result. Every selection is a full-table masked
+/// scan, so the scalar bits choose a mask, never a branch or an index.
+///
+/// ## Public data
+///
+/// In ECDSA verification `u1 = m·s⁻¹` and `u2 = r·s⁻¹` are functions of the
+/// signature `(r, s)`, the message digest and the public key — all public — and
+/// so is `Q`. Verification has no secret input. The generic path this arm
+/// replaces is itself variable-time in the scalar bits (wNAF digit schedule and
+/// digit branches), so this arm introduces no new secret-dependent operation;
+/// the masked scan above keeps it independent of the bits in any case.
+///
+/// # Safety
+///
+/// `group` is live and `r` is a live, uniquely owned point compatible with it.
+/// `g_scalar` and `p_scalar` are live; `point` is a live compatible point; `ctx`
+/// is NULL or live. `r` may alias `point`: every coordinate is copied out before
+/// the write-back begins.
+pub(crate) unsafe fn try_double_scalar_mul(
+    group: &EcGroup,
+    r: *mut EcPoint,
+    g_scalar: &BigNum,
+    point: &EcPoint,
+    p_scalar: &BigNum,
+    ctx: *mut BnCtx,
+) -> Option<c_int> {
+    #[cfg(test)]
+    if probe::double_disabled() {
+        probe::record_double_decline(probe::DoubleDecline::Disabled);
+        return None;
+    }
+
+    if r.is_null() {
+        #[cfg(test)]
+        probe::record_double_decline(probe::DoubleDecline::NullResult);
+        return None;
+    }
+    if !admits_group(group) {
+        #[cfg(test)]
+        probe::record_double_decline(probe::DoubleDecline::GroupRejected);
+        return None;
+    }
+
+    let u1 = match admit_public_scalar(g_scalar) {
+        Some(value) => value,
+        None => {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::ScalarU1);
+            return None;
+        }
+    };
+    let u2 = match admit_public_scalar(p_scalar) {
+        Some(value) => value,
+        None => {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::ScalarU2);
+            return None;
+        }
+    };
+
+    // SAFETY: `point` is live and compatible per this function's contract; its
+    // three coordinate owners are distinct live `BIGNUM`s. `EC_POINT_is_at_infinity`
+    // and `EC_POINT_is_on_curve` only read them.
+    unsafe {
+        if EC_POINT_is_at_infinity(group, point) != 0 {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::PointAtInfinity);
+            return None;
+        }
+        if EC_POINT_is_on_curve(group, point, ctx) != 1 {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::PointNotOnCurve);
+            return None;
+        }
+        if point.x.is_null() || point.y.is_null() || point.z.is_null() {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::NullCoordinate);
+            return None;
+        }
+        let x = match admit_coordinate(&*point.x) {
+            Some(value) => value,
+            None => {
+                #[cfg(test)]
+                probe::record_double_decline(probe::DoubleDecline::CoordinateRejected);
+                return None;
+            }
+        };
+        let y = match admit_coordinate(&*point.y) {
+            Some(value) => value,
+            None => {
+                #[cfg(test)]
+                probe::record_double_decline(probe::DoubleDecline::CoordinateRejected);
+                return None;
+            }
+        };
+        let z = match admit_coordinate(&*point.z) {
+            Some(value) => value,
+            None => {
+                #[cfg(test)]
+                probe::record_double_decline(probe::DoubleDecline::CoordinateRejected);
+                return None;
+            }
+        };
+
+        let SelectedFieldKernel::Mont(kernel) = select_field_kernel() else {
+            #[cfg(test)]
+            probe::record_double_decline(probe::DoubleDecline::KernelNotMont);
+            return None;
+        };
+        let ca = P256Field::from_canonical(&kernel, &p_minus_3());
+        let cb = P256Field::from_canonical(&kernel, &tracked_b());
+
+        // The point's Jacobian coordinates denote `(X/Z², Y/Z³)`. Homogeneous
+        // coordinates denote `(X/Z, Y/Z)`, so `(Xj·Zj : Yj : Zj³)` is the same
+        // point with no inversion. `z_is_one` keeps the authority's affine
+        // short-cut, where `X` and `Y` already are the affine coordinates.
+        let q = if point.z_is_one != 0 {
+            P256Projective::new(
+                P256Field::from_canonical(&kernel, &x),
+                P256Field::from_canonical(&kernel, &y),
+                one(&kernel),
+            )
+        } else {
+            let zj = P256Field::from_canonical(&kernel, &z);
+            let z2 = fsqr(&kernel, &zj);
+            let z3 = fmul(&kernel, &z2, &zj);
+            let xj = fmul(&kernel, &P256Field::from_canonical(&kernel, &x), &zj);
+            P256Projective::new(xj, P256Field::from_canonical(&kernel, &y), z3)
+        };
+
+        let a = table_mul(&kernel, &ca, &cb, mont_table(), &u1);
+        let b = variable_base_window_mul(&kernel, &ca, &cb, &q, &u2);
+        let sum = rcb_add(&kernel, &cb, &a, &b);
+        let affine = to_affine(&kernel, &sum);
+
+        // Affine write-back, the same representation `try_fixed_base_mul`
+        // writes: `Z = 1` for a finite result and `0` for infinity. Each
+        // coordinate is a distinct owner, so the exclusive borrows below do not
+        // conflict. `r`'s old contents are not read after the coordinate copies
+        // above, so `r == point` is safe.
+        let z_value: Limb = 1 & !affine.infinity;
+        let out = &mut *r;
+        if out.x.is_null() || out.y.is_null() || out.z.is_null() {
+            return Some(0);
+        }
+        if !store_coordinate_owned(&mut *out.x, affine.x.as_limbs())
+            || !store_coordinate_owned(&mut *out.y, affine.y.as_limbs())
+            || !store_coordinate_owned(&mut *out.z, core::slice::from_ref(&z_value))
+        {
+            return Some(0);
+        }
+        out.z_is_one = (!affine.infinity & 1) as c_int;
+    }
+
+    #[cfg(test)]
+    probe::record_double();
+
+    Some(1)
+}
+
+/// Admit a public scalar: non-negative, at most four limbs, below the group
+/// order. `None` keeps the caller on the generic path.
+fn admit_public_scalar(bn: &BigNum) -> Option<[Limb; LIMBS]> {
+    if bn.neg != 0 {
+        return None;
+    }
+    let limbs = super::limbs_from_slice(&bn.d)?;
+    if ct_ge(&limbs, &ORDER_MODULUS) != 0 {
+        return None;
+    }
+    Some(limbs)
+}
+
+/// Admit a point coordinate: non-negative and at most four limbs. A coordinate
+/// is reduced modulo `p` by [`P256Field::from_canonical`], exactly as the
+/// authority's field operations reduce it.
+fn admit_coordinate(bn: &BigNum) -> Option<[Limb; LIMBS]> {
+    if bn.neg != 0 {
+        return None;
+    }
+    super::limbs_from_slice(&bn.d)
+}
+
+/// `k·Q` for a public scalar by a fixed window-4 schedule.
+///
+/// 256 doublings and 64 additions, with the 16-entry table built by 15 complete
+/// additions and scanned in full for every digit, so no scalar bit selects an
+/// index or a branch.
+fn variable_base_window_mul<K: FieldKernel<FieldDomain>>(
+    k: &K,
+    ca: &P256Field<K>,
+    cb: &P256Field<K>,
+    q: &P256Projective<K>,
+    scalar: &[Limb; LIMBS],
+) -> P256Projective<K> {
+    const VWINDOW: usize = 4;
+    const VTABLE: usize = 1 << VWINDOW;
+
+    let mut table: [P256Projective<K>; VTABLE] = core::array::from_fn(|_| {
+        P256Projective::new(P256Field::zero(), P256Field::zero(), P256Field::zero())
+    });
+    table[0] = P256Projective::infinity(k);
+    table[1] = projective_copy(q);
+    let mut v = 2;
+    while v < VTABLE {
+        // `split_at_mut` keeps the read of `table[v - 1]` disjoint from the write
+        // to `table[v]`; there is no raw pointer here.
+        let (built, rest) = table.split_at_mut(v);
+        rest[0] = rcb_add(k, cb, &built[v - 1], q);
+        v += 1;
+    }
+
+    let mut acc = P256Projective::infinity(k);
+    let mut w = COLUMNS;
+    while w > 0 {
+        w -= 1;
+        acc = rcb_double(k, ca, cb, &acc);
+        acc = rcb_double(k, ca, cb, &acc);
+        acc = rcb_double(k, ca, cb, &acc);
+        acc = rcb_double(k, ca, cb, &acc);
+
+        let mut digit: Limb = 0;
+        let mut j = 0;
+        while j < VWINDOW {
+            let index = w * VWINDOW + j;
+            let bit = (scalar[index / 64] >> (index % 64)) & 1;
+            digit |= bit << j;
+            j += 1;
+        }
+        let selected = select_variable_point(k, &table, digit);
+        acc = rcb_add(k, cb, &acc, &selected);
+    }
+    acc
+}
+
+/// A copy of a projective point, since the field owners have no `Clone`.
+fn projective_copy<K>(p: &P256Projective<K>) -> P256Projective<K> {
+    let mut x = P256Field::zero();
+    x.copy_from(&p.x);
+    let mut y = P256Field::zero();
+    y.copy_from(&p.y);
+    let mut z = P256Field::zero();
+    z.copy_from(&p.z);
+    P256Projective::new(x, y, z)
+}
+
+/// Select a window table entry by a full masked scan. `col` is derived from a
+/// public verification scalar; it still never indexes the table, so the same
+/// code is correct for any scalar.
+fn select_variable_point<K: FieldKernel<FieldDomain>>(
+    k: &K,
+    table: &[P256Projective<K>; 1 << 4],
+    col: Limb,
+) -> P256Projective<K> {
+    let mut x = P256Field::zero();
+    x.copy_from(&table[0].x);
+    let mut y = P256Field::zero();
+    y.copy_from(&table[0].y);
+    let mut z = P256Field::zero();
+    z.copy_from(&table[0].z);
+    let mut v = 1usize;
+    while v < table.len() {
+        let mask = ct_eq_u64(v as Limb, col);
+        x = fselect(k, mask, &table[v].x, &x);
+        y = fselect(k, mask, &table[v].y, &y);
+        z = fselect(k, mask, &table[v].z, &z);
+        v += 1;
+    }
+    P256Projective::new(x, y, z)
 }
 
 /// Attempt `k⁻¹ mod n` on the fixed-width order engine.
