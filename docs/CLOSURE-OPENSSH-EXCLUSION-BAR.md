@@ -129,9 +129,9 @@ even conceivable; it is not itself proof.
 
 ## 6. The sound route
 
-**One class-level bound for `materialised` / `reg-top`.** It would clear 134 of
-143 failing rows if and only if it is genuinely proven per site. There are two
-acceptable proof forms:
+**One class-level bound for `materialised` / `reg-top`** — enumerated in §6.1 as
+**two contracts plus two sites**. It would clear 134 of 143 failing rows if and
+only if it is genuinely proven per site. There are two acceptable proof forms:
 
 1. **A per-call-site-witness `ABI_CONTRACT_*`.** The contract registry entry must
    connect *this specific* reg-top dispatch slot to *this specific* documented
@@ -156,6 +156,50 @@ The remaining **9** rows need per-site work, not a class argument:
 - 1 `COV` truncation (2,391 unrecorded reachable sites).
 
 `134 + 9 = 143`.
+
+## 6.1 Enumeration of the 134 `materialised` / `reg-top` sites
+
+Recorded 2026-12-10 at `staging` `a1e7988b1`, from the CI-built pair in run
+`48688359679` (source `3a14163a8`, libcrypto
+`d816b9fcd70868ebed62cebf2f83f023141fc0c11daad81726964673d51d3e32`). All **134**
+`materialised` / `reg-top` rows were classified mechanically, not sampled. `.text`
+VMA equals file offset in these DSOs, so each recorded function address is valid
+as both a virtual address and a file offset.
+
+**132 sites are `mov reg, [rip+slot]` loads**, split by slot:
+
+| slot | sites | what the slot is | writer | source |
+|---|---:|---|---|---|
+| `0x90dd60` | **114** | `runtime::mem::FREE_FN` — a BSS function-pointer slot | `CRYPTO_set_mem_functions` stores the caller's free hook; a conditional `lea 0x3f2a00` supplies the `runtime::mem::default_free` fallback | `src/runtime/mem.rs:1238` (writer), `mem.rs:490` (`free_fn()` / `default_free` fallback) |
+| `0x90da88` | **18** | `runtime::dso_shared::OBJ_NID2SN` — a lazily resolved sibling symbol pointer | `shared_obj_nid2sn` via `LazySymbol::resolve("OBJ_nid2sn")`; resolves the sibling's exported `OBJ_nid2sn@@OPENSSL_3.0.0`, otherwise null so the local body runs | `src/runtime/dso_shared.rs:1367` (helper), `:1318` (`shared_obj`) |
+
+**2 sites are `mov reg, [reg+off]` struct-field loads**, both inside
+`OSSL_STORE_open_ex`, at `0xb8(%r14)` and `0x50(%r14)`. These are not a global
+slot; they are fields of a store-method structure, so their origin must be traced
+from the method table rather than from a named writer.
+
+**Verdict.** The earlier "one class-level bound" is corrected: the class is **two
+contracts plus two sites**, not 134 independent analyses.
+
+- **Contract A — allocator hook (114 sites).** The `FREE_FN` slot is written by
+  `CRYPTO_set_mem_functions` (`mem.rs:1238`) and falls back to
+  `runtime::mem::default_free` (`mem.rs:490`). One contract with a per-slot writer
+  witness (`FREE_FN`) and the documented `CRYPTO_set_mem_functions` interface
+  covers all 114, provided every reader row cites that witness.
+- **Contract B — sibling export (18 sites).** The `OBJ_NID2SN` slot resolves to
+  **exactly one named symbol**, `OBJ_nid2sn@@OPENSSL_3.0.0`, through
+  `shared_obj_nid2sn` (`dso_shared.rs:1367`) and `shared_obj` (`dso_shared.rs:1318`),
+  which returns null for the local body. One contract, one target.
+- **Two sites — store-method fields.** `OSSL_STORE_open_ex` `0xb8(%r14)` and
+  `0x50(%r14)` need a field-origin trace through the store-method table.
+
+The full cost is therefore **two slot writers to audit plus one field-origin
+trace**, not 134 independent analyses. `114 + 18 + 2 = 134`.
+
+**Limitation.** This is instruction-pattern classification, not a semantic proof.
+The resolver must still accept a per-slot writer witness, and every reader row
+should cite it; a reader whose slot is not one of the two named here is not
+covered by these contracts.
 
 ## 7. What is refused, and why
 
@@ -220,4 +264,19 @@ Recorded for this documentation change:
 - `python3` recount of `docs/TODO-LEDGER.json` `summary` against the `items`
   statuses — unchanged at 176 items (DONE 124 / OPEN 30 / PARTIAL 10 / CLOSED 5 /
   NOT_RUN 3 / BLOCKED 4).
+- `git --no-pager diff --stat` — see the session report.
+
+### Enumeration section (2026-12-10, `staging` `a1e7988b1`)
+
+Recorded for the §6.1 change:
+
+- `python3 forensics/tools/render_docs.py --check` — clean.
+- `python3 -m forensics.tools.docs_consistency` — exit 1, **1 `FAIL`**: the sole
+  failure is `instrument-controls-baseline` (a STALE baseline over evidence
+  `FREEZE_TIME` edges), which reads `evidence/` and the instrument tool and is
+  unrelated to these docs edits; `todo-ledger-consistency` reports only its two
+  curated-alias notes and the rendered blocks are clean.
+- `python3` recount of `docs/TODO-LEDGER.json` `summary` against the `items`
+  statuses — unchanged at 176 items (DONE 124 / OPEN 30 / PARTIAL 10 / CLOSED 5 /
+  NOT_RUN 3 / BLOCKED 4); `DS-SAFECOMPAT-OPENSSH` remains `OPEN`.
 - `git --no-pager diff --stat` — see the session report.
