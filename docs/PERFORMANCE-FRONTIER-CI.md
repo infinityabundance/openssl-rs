@@ -6,10 +6,34 @@ runner class. It publishes no claim and is not a required check; it exists so
 the frontier the project has never measured becomes reproducible on a venue that
 is not the maintainer's workstation.
 
+## Subject selection (`subject`, `asset_tag`)
+
+The workflow takes two dispatch inputs:
+
+| input | default | meaning |
+|---|---|---|
+| `subject` | `candidate` | build the split pair from the dispatched commit through the canonical path, load that build, and pass the loaded-DSO sha256 in as the expected digest |
+| `asset_tag` | `v0.0.66` | used only when `subject=release`: download that tag's release assets and benchmark them |
+
+`candidate` is the default because a performance number must describe the code
+under test. `release` retains the earlier asset-download behaviour and is an
+asset-measurement mode, not a measurement of the checkout.
+
+### Rule: a perf result names the DSO it loaded
+
+Every perf result must name the **sha256 of the DSO it actually loaded**. In
+`candidate` mode the workflow passes that digest in as the expected digest and
+the harness verifies it in-process; a mismatch is a failure, not a footnote. A
+number without its loaded-DSO sha256 is not attributable and must not be cited
+as a measurement of that commit.
+
 ## What it runs
 
 All three columns use the **same harness** (`forensics/bench/microbench.c`) so
-units are identical (sign+verify pair, seal+open, one digest of 8 KiB):
+units are identical (sign+verify pair, seal+open, one digest of 8 KiB). The
+table below describes `subject=release`; under the default `subject=candidate`
+the openssl-rs column is the split pair built from the dispatched commit and
+loaded from that build:
 
 | column | subject | harness |
 |---|---|---|
@@ -55,3 +79,10 @@ remains `NOT_RUN` in the ledger (`CONS-03`) until a run uploads result files.
 A later dispatch will reveal any further per-project build specifics (for
 example a `bssl speed` flag or a Go toolchain requirement). This document and the
 workflow do not move `CONS-03`; only a run artifact with real numbers does.
+
+**Candidate mode (2026-12-10).** The first `subject=candidate` run,
+`48674683599` (headSha `497cad836`), built and loaded the split pair and recorded
+`libcrypto` sha256 `a54b69a4…`; its numbers are in
+[`PERFORMANCE-FRONTIER-RUN-497cad836.md`](PERFORMANCE-FRONTIER-RUN-497cad836.md).
+The `subject=release` runs before it measured the `v0.0.66` assets, not the
+dispatched commit.
