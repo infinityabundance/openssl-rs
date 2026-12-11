@@ -145,6 +145,69 @@ static void report_sig(const char *name, long iters, double elapsed_ns,
 }
 
 /*
+ * Record the CPU identity from /proc/cpuinfo (model string, vendor and the
+ * number of logical CPUs) so a measurement record can name the machine class
+ * it was taken on. The AES-GCM ratio is CPU-class dependent: a host with
+ * AVX-512 + VAES applies wide kernels that an AVX2-only host cannot, and a
+ * bare `aes=1 ... avx2=1` feature line cannot tell those hosts apart.
+ */
+static void report_cpu_identity(void)
+{
+    FILE *f = fopen("/proc/cpuinfo", "r");
+    char line[512];
+    char vendor[192] = "unknown";
+    char model[256] = "unknown";
+    int logical = 0;
+    int have_vendor = 0, have_model = 0;
+
+    if (f != NULL) {
+        while (fgets(line, sizeof line, f) != NULL) {
+            if (strncmp(line, "processor", 9) == 0) {
+                logical++;
+            } else if (!have_vendor && strncmp(line, "vendor_id", 9) == 0) {
+                char *p = strchr(line, ':');
+                if (p != NULL) {
+                    size_t n;
+                    p++;
+                    while (*p == ' ' || *p == '\t')
+                        p++;
+                    n = strlen(p);
+                    while (n > 0 && (p[n - 1] == '\n' || p[n - 1] == '\r'
+                                     || p[n - 1] == ' ' || p[n - 1] == '\t'))
+                        n--;
+                    if (n >= sizeof vendor)
+                        n = sizeof vendor - 1;
+                    memcpy(vendor, p, n);
+                    vendor[n] = '\0';
+                    have_vendor = 1;
+                }
+            } else if (!have_model && strncmp(line, "model name", 10) == 0) {
+                char *p = strchr(line, ':');
+                if (p != NULL) {
+                    size_t n;
+                    p++;
+                    while (*p == ' ' || *p == '\t')
+                        p++;
+                    n = strlen(p);
+                    while (n > 0 && (p[n - 1] == '\n' || p[n - 1] == '\r'
+                                     || p[n - 1] == ' ' || p[n - 1] == '\t'))
+                        n--;
+                    if (n >= sizeof model)
+                        n = sizeof model - 1;
+                    memcpy(model, p, n);
+                    model[n] = '\0';
+                    have_model = 1;
+                }
+            }
+        }
+        fclose(f);
+    }
+    printf("# cpu_model=%s\n", model);
+    printf("# cpu_vendor=%s\n", vendor);
+    printf("# cpu_logical=%d\n", logical);
+}
+
+/*
  * SHA-256 known-answer test (FIPS 180): SHA-256("abc") =
  * ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.
  * Refuses a build whose SHA-256 is wrong before any timing.
@@ -366,8 +429,9 @@ int main(int argc, char **argv)
         || RAND_bytes(iv, (int)sizeof(iv)) != 1)
         die("RAND_bytes");
 
-    /* Pin to one CPU to reduce scheduling variance; record CPU features so the
-     * AES-GCM / SHA-256 gaps can be read against what the runner actually has. */
+    /* Pin to one CPU to reduce scheduling variance; record CPU identity and
+     * features so the AES-GCM / SHA-256 gaps can be read against what the
+     * runner actually has and attributed to a CPU class. */
     {
         cpu_set_t set;
         CPU_ZERO(&set);
@@ -377,14 +441,36 @@ int main(int argc, char **argv)
         else
             printf("# affinity=unset\n");
     }
+    report_cpu_identity();
 #if defined(__x86_64__) || defined(__i386__)
     __builtin_cpu_init();
-    printf("# cpu_features aes=%d pclmul=%d sha=%d avx2=%d bmi2=%d\n",
-           __builtin_cpu_supports("aes") ? 1 : 0,
-           __builtin_cpu_supports("pclmul") ? 1 : 0,
-           __builtin_cpu_supports("sha") ? 1 : 0,
-           __builtin_cpu_supports("avx2") ? 1 : 0,
-           __builtin_cpu_supports("bmi2") ? 1 : 0);
+    {
+        int aes = __builtin_cpu_supports("aes") ? 1 : 0;
+        int pclmul = __builtin_cpu_supports("pclmul") ? 1 : 0;
+        int sha = __builtin_cpu_supports("sha") ? 1 : 0;
+        int avx2 = __builtin_cpu_supports("avx2") ? 1 : 0;
+        int bmi2 = __builtin_cpu_supports("bmi2") ? 1 : 0;
+        int vaes = __builtin_cpu_supports("vaes") ? 1 : 0;
+        int vpclmul = __builtin_cpu_supports("vpclmulqdq") ? 1 : 0;
+        int avx512f = __builtin_cpu_supports("avx512f") ? 1 : 0;
+        int avx512vl = __builtin_cpu_supports("avx512vl") ? 1 : 0;
+        const char *cpu_class;
+
+        /* cpu_class names the widest kernel family this host can apply. */
+        if (avx512f && vaes)
+            cpu_class = "avx512_vaes";
+        else if (vaes && avx2)
+            cpu_class = "avx2_vaes";
+        else if (aes)
+            cpu_class = "aesni";
+        else
+            cpu_class = "portable";
+
+        printf("# cpu_features aes=%d pclmulqdq=%d sha_ni=%d avx2=%d bmi2=%d "
+               "vaes=%d vpclmulqdq=%d avx512f=%d avx512vl=%d\n",
+               aes, pclmul, sha, avx2, bmi2, vaes, vpclmul, avx512f, avx512vl);
+        printf("# cpu_class=%s\n", cpu_class);
+    }
 #endif
 
     /* Known-answer test before any measurement. */

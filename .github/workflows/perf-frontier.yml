@@ -8,20 +8,36 @@
 # raw measurement files only; it publishes no claim and is not a required check.
 # Comparison is done by reading the uploaded artifact.
 #
-# Measurement identity (see docs/EARNED-TRUST.md art. 1/2: a claim may never
-# exceed its evidence, and evidence is bound to an exact identity):
+# CPU identity (see docs/EARNED-TRUST.md art. 1/2): the AES-256-GCM ratio is
+# CPU-class dependent. A host with AVX-512 + VAES applies wide kernels an
+# AVX2-only host cannot, and a bare `aes=1 ... avx2=1` line cannot tell the two
+# apart. The job therefore records the model string, vendor, logical-CPU count
+# and the vaes/vpclmulqdq/avx512f/avx512vl/avx2/aes/pclmulqdq/sha_ni/bmi2 flags
+# as explicit 0/1 fields, derives `cpu_class`, and uploads them with the results.
+#
+# Measurement identity:
 #
 #   subject=candidate (default)
 #       Builds the split pair from the commit being dispatched, via the same
 #       canonical lane `release-evidence.yml` runs (`build_phase2.sh` inside the
-#       memory-capped court), and benchmarks that freshly built libcrypto.so.3.
-#       The binary's sha256 is recorded and passed to the harness self-check, so
-#       a dispatch at commit X can never silently measure an older asset.
+#       memory-capped court). The freshly built libcrypto's sha256 is the
+#       expected digest for the candidate column.
+#       If `asset_tag` is NON-EMPTY (default v0.0.66), the job ALSO downloads and
+#       verifies that release asset and benchmarks BOTH binaries in the SAME job
+#       on the SAME host. The ordering is ABBA per round (candidate, release,
+#       release, candidate) over 3 rounds, so each subject gets 6 samples and
+#       first-order linear drift (thermal ramp, page cache) cancels within a
+#       round. Both go through the same loaded-DSO digest verification: the
+#       candidate's expected digest is the freshly built library's, the
+#       release's is the downloaded asset's; a mismatch fails the job.
+#       If `asset_tag` is empty, only the candidate is measured and the job says
+#       so.
 #
 #   subject=release
 #       Downloads and verifies the published assets of `asset_tag` (default
-#       v0.0.66) and benchmarks that tag. The tag is named explicitly in the
-#       output so the measured identity is visible.
+#       v0.0.66) and benchmarks that tag only (the original release-only path).
+#       The tag is named explicitly in the output so the measured identity is
+#       visible.
 #
 # No silent fallback: if the candidate build fails, the job fails.
 #
@@ -45,7 +61,7 @@ on:
           - release
         default: candidate
       asset_tag:
-        description: "published release tag to download when subject=release"
+        description: "published release tag: A/B counterpart when subject=candidate, sole subject when subject=release; empty to skip A/B"
         type: string
         default: v0.0.66
 
@@ -64,6 +80,110 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      # --- CPU identity: recorded once, uploaded with the results -------------
+      # The flags that decide which AES kernel family applies are explicit 0/1
+      # fields so two `aes=1 avx2=1` hosts can still be told apart by cpu_class.
+      - name: Record CPU identity
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/cpu-identity.txt"
+          json="$RUNNER_TEMP/cpu-identity.json"
+
+          cpu_model="$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | sed 's/[[:space:]]*$//')"
+          cpu_vendor="$(awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo)"
+          cpu_logical="$(grep -c '^processor' /proc/cpuinfo || true)"
+          flags="$(awk -F': ' '/^flags/{print $2; exit}' /proc/cpuinfo)"
+
+          has() { case " $flags " in *" $1 "*) echo 1 ;; *) echo 0 ;; esac; }
+          vaes=$(has vaes)
+          vpclmulqdq=$(has vpclmulqdq)
+          avx512f=$(has avx512f)
+          avx512vl=$(has avx512vl)
+          avx2=$(has avx2)
+          aes=$(has aes)
+          pclmulqdq=$(has pclmulqdq)
+          sha_ni=$(has sha_ni)
+          bmi2=$(has bmi2)
+
+          if [ "$avx512f" = 1 ] && [ "$vaes" = 1 ]; then
+            cpu_class=avx512_vaes
+          elif [ "$vaes" = 1 ] && [ "$avx2" = 1 ]; then
+            cpu_class=avx2_vaes
+          elif [ "$aes" = 1 ]; then
+            cpu_class=aesni
+          else
+            cpu_class=portable
+          fi
+
+          {
+            echo "cpu_model=$cpu_model"
+            echo "cpu_vendor=$cpu_vendor"
+            echo "cpu_logical=$cpu_logical"
+            echo "cpu_class=$cpu_class"
+            echo "flags vaes=$vaes vpclmulqdq=$vpclmulqdq avx512f=$avx512f avx512vl=$avx512vl avx2=$avx2 aes=$aes pclmulqdq=$pclmulqdq sha_ni=$sha_ni bmi2=$bmi2"
+          } | tee "$out"
+
+          python3 - "$out" "$json" <<'PY'
+          import json, sys
+          data = {"flags": {}}
+          for line in open(sys.argv[1]):
+              line = line.strip()
+              if not line:
+                  continue
+              if line.startswith("flags "):
+                  for kv in line.split()[1:]:
+                      k, v = kv.split("=", 1)
+                      data["flags"][k] = int(v)
+              else:
+                  k, v = line.split("=", 1)
+                  data[k] = int(v) if k == "cpu_logical" else v
+          with open(sys.argv[2], "w") as f:
+              json.dump(data, f, indent=2, sort_keys=True)
+              f.write("\n")
+          PY
+
+          {
+            echo "## CPU identity"
+            echo ""
+            echo "- cpu_class: \`$cpu_class\`"
+            echo "- cpu_model: \`$cpu_model\`"
+            echo "- cpu_vendor: \`$cpu_vendor\`"
+            echo "- cpu_logical: $cpu_logical"
+            echo "- flags: vaes=$vaes vpclmulqdq=$vpclmulqdq avx512f=$avx512f avx512vl=$avx512vl avx2=$avx2 aes=$aes pclmulqdq=$pclmulqdq sha_ni=$sha_ni bmi2=$bmi2"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # --- Decide which binaries this dispatch will measure -------------------
+      - name: Decide measurement mode
+        id: mode
+        env:
+          SUBJECT: ${{ inputs.subject }}
+          ASSET_TAG: ${{ inputs.asset_tag }}
+        run: |
+          set -euo pipefail
+          case "$SUBJECT" in
+            candidate)
+              if [ -n "$ASSET_TAG" ]; then
+                echo "ab=true" >> "$GITHUB_OUTPUT"
+                echo "download_release=true" >> "$GITHUB_OUTPUT"
+                echo "label=candidate A/B $ASSET_TAG" >> "$GITHUB_OUTPUT"
+              else
+                echo "ab=false" >> "$GITHUB_OUTPUT"
+                echo "download_release=false" >> "$GITHUB_OUTPUT"
+                echo "label=candidate only (no asset_tag)" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            release)
+              echo "ab=false" >> "$GITHUB_OUTPUT"
+              echo "download_release=true" >> "$GITHUB_OUTPUT"
+              echo "label=release $ASSET_TAG" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::unknown subject '$SUBJECT' (want candidate or release)"
+              exit 1
+              ;;
+          esac
 
       - name: Toolchain
         run: |
@@ -122,9 +242,9 @@ jobs:
             exit 1
           }
 
-      # --- release lane: the published tagged assets -------------------------
+      # --- release asset: A/B counterpart (candidate mode) or sole subject ----
       - name: Download ${{ inputs.asset_tag }} release assets and verify
-        if: ${{ inputs.subject == 'release' }}
+        if: ${{ steps.mode.outputs.download_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ASSET_TAG: ${{ inputs.asset_tag }}
@@ -135,24 +255,51 @@ jobs:
             -p 'SHA256SUMS' -p 'libcrypto-*' -p 'libssl-*' -p 'split-pair-identity-*'
           ( cd "$RUNNER_TEMP/assets" && sha256sum -c SHA256SUMS )
 
-      # --- bind the selected subject to one exact libcrypto ------------------
-      # Stages the intended DSO, records its sha256, and creates the dev symlink
-      # the harness link needs (see the microbench step).
-      - name: Stage the selected libcrypto and record its identity
+      # --- bind each measured binary to one exact libcrypto -------------------
+      # Stages every subject this dispatch measures, records each sha256 as the
+      # expected digest for that column, and creates the dev symlink the harness
+      # link needs (see the microbench step).
+      - name: Stage libcrypto(s) and record identity
         id: identity
         env:
           SUBJECT: ${{ inputs.subject }}
           ASSET_TAG: ${{ inputs.asset_tag }}
+          AB: ${{ steps.mode.outputs.ab }}
           COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/rs/lib"
+          mkdir -p "$RUNNER_TEMP"
+          : > "$RUNNER_TEMP/subjects.tsv"
+          : > "$RUNNER_TEMP/subject-identity.txt"
+
+          stage() { # subject libsrc resultkey label identity
+            key="$1"; src="$2"; rkey="$3"; label="$4"; ident="$5"
+            dir="$RUNNER_TEMP/rs-$key"
+            mkdir -p "$dir/lib"
+            cp "$src" "$dir/lib/libcrypto.so.3"
+            # `-lcrypto` searches for libcrypto.so (or libcrypto.a), not
+            # libcrypto.so.3. Without this dev symlink the LINK would resolve the
+            # system libcrypto while rpath loads the staged file at run time -- a
+            # split identity. The symlink makes link-time and load-time the same
+            # file, matching the canonical install layout's own libcrypto.so.
+            ln -sfn libcrypto.so.3 "$dir/lib/libcrypto.so"
+            digest="$(sha256sum "$dir/lib/libcrypto.so.3" | awk '{print $1}')"
+            printf '%s\n' "$digest" > "$RUNNER_TEMP/expected-$key.txt"
+            printf '%s\n' "$ident" > "$RUNNER_TEMP/subject-identity-$key.txt"
+            printf '%s|%s|%s\n' "$key" "$dir/lib" "$rkey" >> "$RUNNER_TEMP/subjects.tsv"
+            echo "$ident" >> "$RUNNER_TEMP/subject-identity.txt"
+            echo "$label libcrypto sha256=$digest"
+            echo "$label libcrypto sha256: \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          }
+
           if [ "$SUBJECT" = candidate ]; then
             SRC="artifacts/phase2/install/lib/libcrypto.so.3"
             [ -f "$SRC" ] || { echo "::error::candidate build produced no $SRC"; exit 1; }
-            label="candidate ${COMMIT:0:12}"
-            identity="subject=candidate commit=$COMMIT"
-          elif [ "$SUBJECT" = release ]; then
+            stage candidate "$SRC" openssl-rs "candidate ${COMMIT:0:12}" \
+              "subject=candidate commit=$COMMIT"
+          fi
+
+          if [ -f "$RUNNER_TEMP/assets/SHA256SUMS" ]; then
             shopt -s nullglob
             srcs=("$RUNNER_TEMP"/assets/libcrypto-*.so.3)
             shopt -u nullglob
@@ -160,42 +307,67 @@ jobs:
               echo "::error::expected exactly one libcrypto asset for tag $ASSET_TAG, found ${#srcs[@]}"
               exit 1
             }
-            SRC="${srcs[0]}"
-            label="release $ASSET_TAG"
-            identity="subject=release tag=$ASSET_TAG"
-          else
-            echo "::error::unknown subject '$SUBJECT' (want candidate or release)"
+            if [ "$AB" = true ]; then rkey=release; else rkey=openssl-rs; fi
+            stage release "${srcs[0]}" "$rkey" "release $ASSET_TAG" \
+              "subject=release tag=$ASSET_TAG"
+          fi
+
+          if [ ! -s "$RUNNER_TEMP/subjects.tsv" ]; then
+            echo "::error::nothing was staged"
             exit 1
           fi
-          cp "$SRC" "$RUNNER_TEMP/rs/lib/libcrypto.so.3"
-          # `-lcrypto` searches for libcrypto.so (or libcrypto.a), not
-          # libcrypto.so.3. Without this dev symlink the LINK would resolve the
-          # system libcrypto while rpath loads the staged file at run time -- a
-          # split identity. The symlink makes link-time and load-time the same
-          # file, matching the canonical install layout's own libcrypto.so.
-          ln -sfn libcrypto.so.3 "$RUNNER_TEMP/rs/lib/libcrypto.so"
-          digest="$(sha256sum "$RUNNER_TEMP/rs/lib/libcrypto.so.3" | awk '{print $1}')"
-          printf '%s\n' "$digest" > "$RUNNER_TEMP/expected-digest.txt"
-          printf '%s\n' "$identity" > "$RUNNER_TEMP/subject-identity.txt"
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "label=$label" >> "$GITHUB_OUTPUT"
-          echo "libcrypto identity: $identity" >> "$GITHUB_STEP_SUMMARY"
-          echo "libcrypto sha256: $digest" >> "$GITHUB_STEP_SUMMARY"
-          echo "$label libcrypto sha256=$digest"
+          cat "$RUNNER_TEMP/subjects.tsv"
 
-      - name: openssl-rs microbench (${{ steps.identity.outputs.label }})
+      - name: openssl-rs microbench (${{ steps.mode.outputs.label }})
+        env:
+          AB: ${{ steps.mode.outputs.ab }}
         run: |
           set -euo pipefail
-          cc -O2 -I artifacts/phase2/install/include forensics/bench/microbench.c \
-             -o "$RUNNER_TEMP/rs/bench" \
-             -L"$RUNNER_TEMP/rs/lib" -lcrypto -ldl -Wl,-rpath,"$RUNNER_TEMP/rs/lib"
-          "$RUNNER_TEMP/rs/bench" > /dev/null
-          : > "$RUNNER_TEMP/results-openssl-rs.txt"
-          for i in 1 2 3; do
-            echo "# run $i" >> "$RUNNER_TEMP/results-openssl-rs.txt"
-            "$RUNNER_TEMP/rs/bench" >> "$RUNNER_TEMP/results-openssl-rs.txt"
+          INC="artifacts/phase2/install/include"
+          bin() { echo "$RUNNER_TEMP/bench-$1"; }
+          resultfile() { echo "$RUNNER_TEMP/results-$1.txt"; }
+
+          # Compile one harness per staged subject; each links/rpaths its own DSO.
+          while IFS='|' read -r key libdir rkey; do
+            [ -n "$key" ] || continue
+            cc -O2 -I "$INC" forensics/bench/microbench.c \
+               -o "$(bin "$key")" \
+               -L"$libdir" -lcrypto -ldl -Wl,-rpath,"$libdir"
+            # Untimed warm-up (discarded), as before.
+            "$(bin "$key")" > /dev/null
+            : > "$(resultfile "$rkey")"
+          done < "$RUNNER_TEMP/subjects.tsv"
+
+          run_one() { # subject resultkey label
+            printf '# run %s\n' "$3" >> "$(resultfile "$2")"
+            "$(bin "$1")" >> "$(resultfile "$2")"
+          }
+
+          if [ "$AB" = true ]; then
+            # ABBA per round: candidate, release, release, candidate. Two samples
+            # per subject per round, and the mirrored order cancels a first-order
+            # linear drift (thermal ramp, page cache) that a fixed C,R order
+            # would bias toward the first-measured binary.
+            for r in 1 2 3; do
+              run_one candidate openssl-rs "r${r}-candidate-1"
+              run_one release   release    "r${r}-release-1"
+              run_one release   release    "r${r}-release-2"
+              run_one candidate openssl-rs "r${r}-candidate-2"
+            done
+          else
+            # Single subject: the original three repetitions.
+            key="$(awk -F'\t' 'NR==1{print $1}' "$RUNNER_TEMP/subjects.tsv")"
+            rkey="$(awk -F'\t' 'NR==1{print $3}' "$RUNNER_TEMP/subjects.tsv")"
+            for i in 1 2 3; do
+              run_one "$key" "$rkey" "$i"
+            done
+          fi
+
+          for f in "$RUNNER_TEMP"/results-*.txt; do
+            [ -e "$f" ] || continue
+            echo "### $f"
+            cat "$f"
           done
-          cat "$RUNNER_TEMP/results-openssl-rs.txt"
 
       - name: system OpenSSL (distro, optimized) microbench
         continue-on-error: true
@@ -264,8 +436,8 @@ jobs:
         run: |
           set -euo pipefail
           ok=0
-          for f in openssl-rs.txt system-openssl.txt boringssl.txt aws-lc.txt; do
-            p="$RUNNER_TEMP/results-$f"
+          for f in openssl-rs release system-openssl boringssl aws-lc; do
+            p="$RUNNER_TEMP/results-$f.txt"
             if [ -s "$p" ]; then
               echo "OK   $f ($(wc -c <"$p") bytes)"
               ok=$((ok + 1))
@@ -273,7 +445,7 @@ jobs:
               echo "MISS $f (not produced in this environment)"
             fi
           done
-          echo "result sets: $ok/3"
+          echo "result sets: $ok"
           [ "$ok" -ge 2 ] || { echo "::error::fewer than two result sets"; exit 1; }
 
       - name: Verify benchmark self-consistency (siglen + loaded DSO)
@@ -282,24 +454,43 @@ jobs:
           python3 - <<'PY'
           import glob, hashlib, os, re, sys
           temp = os.environ["RUNNER_TEMP"]
-          # The exact subject this run measured (candidate commit or release
-          # tag) and the sha256 of the libcrypto that column must actually load.
-          identity = open(os.path.join(temp, "subject-identity.txt")).read().strip()
-          expected = open(os.path.join(temp, "expected-digest.txt")).read().strip()
-          if not expected:
-              print("no expected digest was recorded")
-              sys.exit(1)
-          expect = {"openssl-rs": expected}
+
+          # subjects.tsv: subject|libdir|resultkey. expected-<subject>.txt holds
+          # the sha256 that subject's column must actually load.
+          staged = {}          # resultkey -> subject
+          subject_ident = {}   # subject -> identity text
+          subject_expect = {}  # subject -> expected digest
+          for line in open(os.path.join(temp, "subjects.tsv")):
+              line = line.strip()
+              if not line:
+                  continue
+              subject, libdir, rkey = line.split("|")
+              staged[rkey] = subject
+          for p in glob.glob(os.path.join(temp, "expected-*.txt")):
+              subj = os.path.basename(p)[len("expected-"):-len(".txt")]
+              subject_expect[subj] = open(p).read().strip()
+          for p in glob.glob(os.path.join(temp, "subject-identity-*.txt")):
+              subj = os.path.basename(p)[len("subject-identity-"):-len(".txt")]
+              subject_ident[subj] = open(p).read().strip()
+
           bad = []
           seen = 0
-          print(f"subject: {identity}")
+          cpu_classes = set()
+          for subj in sorted(staged.values()):
+              if not subject_expect.get(subj):
+                  bad.append(f"{subj}: no expected digest recorded")
+              print(f"subject {subj}: {subject_ident.get(subj, '(no identity)')}")
+
           for path in sorted(glob.glob(temp + "/results-*.txt")):
               label = os.path.basename(path)
+              key = label[len("results-"):-len(".txt")]
               loaded = None
               for line in open(path):
                   line = line.strip()
                   if line.startswith("# loaded="):
                       loaded = line.split("=", 1)[1]
+                  elif line.startswith("# cpu_class="):
+                      cpu_classes.add(line.split("=", 1)[1])
                   m = re.match(r"^(ecdsa_p256|rsa2048)_(sign|verify)\s+\d+\s+[\d.]+\s+\d+\s+keytype=\d+\s+siglen=(\d+)$", line)
                   if not m:
                       continue
@@ -309,14 +500,28 @@ jobs:
                       bad.append(f"{label}: {algo}_{kind} siglen={siglen} (want 256)")
                   if algo == "ecdsa_p256" and not (1 <= siglen <= 72):
                       bad.append(f"{label}: {algo}_{kind} siglen={siglen} (want 1..72)")
-              if loaded and os.path.exists(loaded):
-                  h = hashlib.sha256(open(loaded, "rb").read()).hexdigest()
-                  print(f"{label}: loaded={loaded} sha256={h}")
-                  key = label[len("results-"):-len(".txt")]
-                  if key in expect and h != expect[key]:
-                      bad.append(f"{label}: loaded DSO {h} != expected {expect[key]} for {identity}")
-              else:
-                  bad.append(f"{label}: no # loaded= line or path unreadable")
+
+              if key in staged:
+                  subj = staged[key]
+                  expected = subject_expect.get(subj)
+                  if not (loaded and os.path.exists(loaded)):
+                      bad.append(f"{label}: no # loaded= line or path unreadable")
+                  else:
+                      h = hashlib.sha256(open(loaded, "rb").read()).hexdigest()
+                      print(f"{label}: subject={subj} loaded={loaded} sha256={h}")
+                      if expected and h != expected:
+                          bad.append(f"{label}: loaded DSO {h} != expected {expected} for {subj}")
+
+          # Every staged subject must have produced its result file.
+          for rkey, subj in staged.items():
+              p = os.path.join(temp, f"results-{rkey}.txt")
+              if not os.path.exists(p) or os.path.getsize(p) == 0:
+                  bad.append(f"staged subject {subj} produced no results-{rkey}.txt")
+
+          # All columns must report the same host's CPU class.
+          if len(cpu_classes) > 1:
+              bad.append(f"cpu_class differs across result files: {sorted(cpu_classes)} (not one host?)")
+
           if seen == 0:
               bad.append("no signature result lines found (format regression?)")
           if bad:
@@ -324,7 +529,120 @@ jobs:
               for b in bad:
                   print("  " + b)
               sys.exit(1)
-          print(f"self-consistency: PASS ({seen} signature lines)")
+          print(f"self-consistency: PASS ({seen} signature lines; cpu_class={sorted(cpu_classes)})")
+          PY
+
+      - name: Comparison table (median ops/s)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, os, statistics
+
+          temp = os.environ["RUNNER_TEMP"]
+          ops_order = ["sha256_8k", "aes256gcm_8k", "ecdsa_p256_sign",
+                       "ecdsa_p256_verify", "rsa2048_sign", "rsa2048_verify"]
+
+          # subject -> result key (candidate->openssl-rs, release->release in A/B;
+          # a single subject is always written to results-openssl-rs.txt).
+          staged = {}
+          for line in open(os.path.join(temp, "subjects.tsv")):
+              line = line.strip()
+              if not line:
+                  continue
+              subject, libdir, rkey = line.split("|")
+              staged[subject] = rkey
+
+          data = {}  # result key -> op -> [ops_per_sec]
+          cpu = {}
+
+          def parse(key):
+              path = os.path.join(temp, f"results-{key}.txt")
+              if not os.path.exists(path):
+                  return
+              for line in open(path):
+                  line = line.strip()
+                  if line.startswith("# cpu_class="):
+                      cpu.setdefault("cpu_class", line.split("=", 1)[1])
+                  elif line.startswith("# cpu_model="):
+                      cpu.setdefault("cpu_model", line.split("=", 1)[1])
+                  elif line.startswith("# cpu_vendor="):
+                      cpu.setdefault("cpu_vendor", line.split("=", 1)[1])
+                  elif line.startswith("# cpu_logical="):
+                      cpu.setdefault("cpu_logical", line.split("=", 1)[1])
+                  elif line.startswith("# cpu_features "):
+                      cpu.setdefault("cpu_features", line[len("# cpu_features "):])
+                  elif line.startswith("#") or not line:
+                      continue
+                  else:
+                      parts = line.split()
+                      if len(parts) < 4:
+                          continue
+                      try:
+                          ops = float(parts[2])
+                      except ValueError:
+                          continue
+                      data.setdefault(key, {}).setdefault(parts[0], []).append(ops)
+
+          for key in ["openssl-rs", "release", "system-openssl", "boringssl", "aws-lc"]:
+              parse(key)
+
+          def med(key, op):
+              vals = data.get(key, {}).get(op)
+              return statistics.median(vals) if vals else None
+
+          def fmt(v):
+              return f"{v:,.0f}" if v is not None else "n/a"
+
+          cand_key = staged.get("candidate")
+          rel_key = staged.get("release")
+
+          header = ["operation", "candidate", "release", "cand/release",
+                    "system-openssl", "boringssl", "aws-lc"]
+          lines = ["| " + " | ".join(header) + " |",
+                   "|" + "|".join(["---"] * len(header)) + "|"]
+          for op in ops_order:
+              cand = med(cand_key, op) if cand_key else None
+              rel = med(rel_key, op) if rel_key else None
+              ratio = cand / rel if (cand is not None and rel not in (None, 0)) else None
+              lines.append("| " + " | ".join([
+                  op,
+                  fmt(cand),
+                  fmt(rel),
+                  f"{ratio:.3f}" if ratio is not None else "n/a",
+                  fmt(med("system-openssl", op)),
+                  fmt(med("boringssl", op)),
+                  fmt(med("aws-lc", op)),
+              ]) + " |")
+
+          summary = [
+              "## Same-run benchmark comparison (median ops/s)",
+              "",
+              f"- cpu_class: `{cpu.get('cpu_class', 'unknown')}`",
+              f"- cpu_model: `{cpu.get('cpu_model', 'unknown')}`",
+              f"- cpu_vendor: `{cpu.get('cpu_vendor', 'unknown')}`",
+              f"- cpu_logical: {cpu.get('cpu_logical', 'unknown')}",
+              f"- flags: `{cpu.get('cpu_features', 'unknown')}`",
+              "",
+          ]
+          if cand_key and rel_key:
+              summary.append(
+                  f"- A/B mode: candidate=`{cand_key}`, release=`{rel_key}` "
+                  "(ABBA, 3 rounds, 6 samples each); ratio = candidate/release")
+          elif rel_key:
+              summary.append(f"- release-only mode: `{rel_key}` (results-openssl-rs.txt)")
+          elif cand_key:
+              summary.append(
+                  f"- candidate-only mode: `{cand_key}` (no asset_tag); no release column")
+          summary.append("")
+          summary.append("\n".join(lines))
+          summary.append("")
+
+          out = "\n".join(summary)
+          print(out)
+          with open(os.path.join(temp, "comparison.md"), "w") as f:
+              f.write(out + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(out + "\n")
           PY
 
       - name: Upload results
@@ -334,8 +652,12 @@ jobs:
           name: perf-frontier-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/results-*
-            ${{ runner.temp }}/subject-identity.txt
-            ${{ runner.temp }}/expected-digest.txt
+            ${{ runner.temp }}/subjects.tsv
+            ${{ runner.temp }}/subject-identity*.txt
+            ${{ runner.temp }}/expected-*.txt
+            ${{ runner.temp }}/cpu-identity.txt
+            ${{ runner.temp }}/cpu-identity.json
+            ${{ runner.temp }}/comparison.md
           if-no-files-found: warn
 
       - name: Stop the court container
