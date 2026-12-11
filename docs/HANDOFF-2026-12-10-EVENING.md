@@ -137,3 +137,60 @@ already cost time.
 - **Ledger counts:** 173 = DONE 122 / OPEN 29 / PARTIAL 10 / CLOSED 5 /
   NOT_RUN 3 / BLOCKED 4. Statuses and counts unchanged by this edit (docs only;
   a refreeze follows).
+
+## Late session update — 2026-12-10 (perf, contracts, closure predicate)
+
+### Landed today
+
+- **P-256 two-scalar ECDSA verify** (`06969ddc8`): verification now takes
+  `u1*G + u2*Q` through the fixed-base comb plus a window-4 driver instead of
+  generic wNAF/`BN_mod_mul`. In the candidate-mode frontier run the system
+  baseline was stable, so the attributable delta is **ECDSA P-256 verify
+  +34.8 %** vs the `v0.0.66` asset (rs/OpenSSL 3.5.5 ratio **0.081**).
+- **AES-256-GCM** (`23d33324a`): one CTR call per update (chunk removed) and
+  direct unaligned SIMD GHASH loads with `_mm_shuffle_epi8`. Attributable delta
+  **AES-256-GCM +30.8 %** (rs/OpenSSL ratio **0.755**). Both figures are in
+  `docs/PERFORMANCE-FRONTIER-RUN-497cad836.md` (run `48674683599`, loaded
+  `libcrypto a54b69a4…`), one runner class, timing only; RSA and P-256 remain
+  far from parity.
+- **333 Safety contracts** across the unsafe-fn backlog (batches through
+  `6c2f5de95` and `f31ce8228`).
+- **Closure producer memory bounded** (`72daca73d`): call logs released when
+  publication is done, section hashing streamed, byte-identical receipts.
+- **Fail-closed closure upload** (`497969bbc`): the lane fails when the receipt
+  is absent rather than uploading nothing and staying green.
+- **Derived `safe_compatible`** (`22530f01f`): the field is the AND of five
+  recorded conditions with the failing one named; current failing condition is
+  `no_failing_exclusions` at **143/247**.
+- **ABI fingerprint regenerated** (`607184a60`) after documentation-only drift;
+  PR #132 (`ff5e19be6`) merged as a **development admission**, not a green
+  release.
+
+### Open
+
+- **143/247 exclusion bar** (`no_failing_exclusions`) — the remaining obstacle
+  to an OpenSSH `SAFE_COMPATIBLE` claim; no such claim is made.
+- **A13 pin identity** (`EVID-A13-PIN-IDENTITY`, OPEN): `evidence/a13/ARTEFACT.json`
+  names `baseCommit 6b33f1caa` (abandoned lineage, 528 files from the candidate)
+  while `pin_resolvability --advance` binds the pin to HEAD. No SAFE_COMPATIBLE
+  claim may rely on A13 until resolved.
+- **Two pre-existing test failures** (`test_sarif_adapter`,
+  `test_evidence_preservation`) reading committed `SAFETY-SITES.json` totals;
+  unrelated to the closure predicate, not repaired here.
+- **FRC-5/FRC-6 schema split** still open.
+
+### Process rules that cost time this session
+
+1. **Refreeze before baseline classification.** Classifying or reporting an
+   instrument/ABI baseline against uncommitted docs produces a baseline that the
+   refreeze then invalidates; run the refreeze chain first.
+2. **Docs edits to files pinned by `frc3`/`frc4` create baseline drift.** Those
+   build-input records pin the bytes they describe and stay untouched; the
+   resulting findings are recorded as documentation-only drift, not repaired by
+   re-hashing.
+3. **Perf runs must name the DSO digest they loaded.** Earlier runs benchmarked
+   stale binaries and their differences were runner variance; a ratio without a
+   loaded-DSO digest and a candidate identity is not attributable.
+
+**Ledger now:** 176 = DONE 124 / OPEN 30 / PARTIAL 10 / CLOSED 5 / NOT_RUN 3 /
+BLOCKED 4 (adds `EVID-A13-PIN-IDENTITY`).
