@@ -28,6 +28,7 @@ import contextlib
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -529,6 +530,140 @@ class SplitPairIdentityControls(unittest.TestCase):
             identity = cc._split_pair_digests(install, classification)
             self.assertIsNone(identity["libssl_so_3_sha256"])
             self.assertIn("not discoverable", identity["libssl_so_3_basis"])
+
+
+class SafeCompatiblePredicateControls(unittest.TestCase):
+    """``safe_compatible`` is a conjunction of five observed conditions.
+
+    It must never be a literal: each condition is independently load-bearing,
+    an unavailable observation fails rather than passes, and the build-relevant
+    dirty check ignores evidence-lane rewrites of the downstream atlases.
+    """
+
+    @staticmethod
+    def _adjudicate(**overrides):
+        import consumer_closure as cc
+
+        inputs = {
+            "refusals": [],
+            "counts": {"BLOCKED": 0, "UNKNOWN": 0},
+            "closure_discipline": {"exclusions_failing": 0},
+            "disposition_conflicts": {"enforced": False},
+            "dirty_state": {"tracked_tree_dirty_build_relevant": False},
+        }
+        inputs.update(overrides)
+        return cc.safe_compatible_adjudication(**inputs)
+
+    def test_all_five_conditions_suffice(self) -> None:
+        verdict = self._adjudicate()
+        self.assertTrue(verdict["safe_compatible"])
+        self.assertEqual(verdict["failing_conditions"], [])
+
+    def test_each_condition_is_independently_necessary(self) -> None:
+        cases = {
+            "no_refusals": {"refusals": [{"code": "X", "detail": "d"}]},
+            "no_blocked_or_unknown_obligations": {
+                "counts": {"BLOCKED": 1, "UNKNOWN": 0}},
+            "no_blocked_or_unknown_obligations (UNKNOWN)": {
+                "counts": {"BLOCKED": 0, "UNKNOWN": 1}},
+            "no_failing_exclusions": {
+                "closure_discipline": {"exclusions_failing": 143}},
+            "disposition_conflicts_not_enforced": {
+                "disposition_conflicts": {"enforced": True}},
+            "build_relevant_tree_clean": {
+                "dirty_state": {"tracked_tree_dirty_build_relevant": True}},
+        }
+        for expected, override in cases.items():
+            with self.subTest(condition=expected):
+                verdict = self._adjudicate(**override)
+                self.assertFalse(verdict["safe_compatible"])
+                name = expected.split(" (")[0]
+                self.assertIn(name, verdict["failing_conditions"])
+
+    def test_the_condition_map_is_ordered_and_carries_observations(self) -> None:
+        import consumer_closure as cc
+
+        verdict = self._adjudicate(
+            refusals=[{"code": "X", "detail": "d"}],
+            closure_discipline={"exclusions_failing": 143})
+        conditions = verdict["conditions"]
+        self.assertEqual(list(conditions), list(cc.SAFE_COMPATIBLE_CONDITION_NAMES))
+        for name, condition in conditions.items():
+            with self.subTest(condition=name):
+                self.assertEqual(set(condition), {"value", "observed"})
+        self.assertEqual(conditions["no_refusals"]["observed"], 1)
+        self.assertEqual(
+            conditions["no_failing_exclusions"]["observed"], 143)
+        self.assertEqual(
+            verdict["failing_conditions"],
+            ["no_refusals", "no_failing_exclusions"])
+
+    def test_an_unavailable_observation_never_passes(self) -> None:
+        verdict = self._adjudicate(closure_discipline=None)
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+        self.assertIsNone(verdict["conditions"]["no_failing_exclusions"]["observed"])
+
+    def test_the_reason_names_the_failing_conditions(self) -> None:
+        import consumer_closure as cc
+
+        verdict = self._adjudicate(closure_discipline={"exclusions_failing": 143})
+        reason = cc._compose_verdict_reason(
+            "no refusal condition fired", verdict["failing_conditions"])
+        self.assertIn("no_failing_exclusions", reason)
+
+
+def _git(cwd: Path, *argv: str) -> None:
+    subprocess.run(["git", *argv], cwd=cwd, check=True, capture_output=True)
+
+
+class BuildRelevantDirtyControls(unittest.TestCase):
+    """Only build-relevant tracked paths feed the verdict's cleanliness."""
+
+    def test_atlas_dirt_is_not_build_relevant_but_src_is(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            atlas = repo / "forensics" / "downstream" / "build-link-atlas.json"
+            atlas.parent.mkdir(parents=True)
+            src = repo / "src" / "foo.rs"
+            src.parent.mkdir(parents=True)
+            atlas.write_text("{}\n")
+            src.write_text("pub fn f() {}\n")
+            _git(repo, "init", "-q")
+            _git(repo, "add", "-A")
+            _git(repo, "-c", "user.name=t", "-c", "user.email=t@t",
+                 "commit", "-qm", "init")
+
+            # The evidence lane rewrites an atlas: tracked tree dirty, but no
+            # build-relevant input changed.
+            atlas.write_text("{\"updated\": true}\n")
+            state = cc.tracked_tree_dirty_state(repo)
+            self.assertTrue(state["tracked_tree_dirty"])
+            self.assertFalse(state["tracked_tree_dirty_build_relevant"])
+            self.assertEqual(state["build_relevant_dirty_path_count"], 0)
+            self.assertEqual(
+                state["tracked_dirty_paths"],
+                ["forensics/downstream/build-link-atlas.json"])
+
+            # A source edit is build-relevant.
+            src.write_text("pub fn f() { let _ = 1; }\n")
+            state = cc.tracked_tree_dirty_state(repo)
+            self.assertTrue(state["tracked_tree_dirty_build_relevant"])
+            self.assertEqual(state["build_relevant_dirty_paths"], ["src/foo.rs"])
+
+    def test_both_dirty_booleans_are_recorded(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _git(repo, "init", "-q")
+            state = cc.tracked_tree_dirty_state(repo)
+            self.assertIn("tracked_tree_dirty", state)
+            self.assertIn("tracked_tree_dirty_build_relevant", state)
+            self.assertFalse(state["tracked_tree_dirty"])
+            self.assertFalse(state["tracked_tree_dirty_build_relevant"])
 
 
 if __name__ == "__main__":

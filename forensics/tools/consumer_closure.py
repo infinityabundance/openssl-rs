@@ -39421,6 +39421,129 @@ def closure_verdict_state(refusals, obligations) -> str:
     return "ACCEPTED" if not refusals and not unsupporting else "REFUSED"
 
 
+#: The ordered conditions that together mean ``safe_compatible``.  Each is a
+#: necessary condition; the verdict is the conjunction of all five.  The names
+#: are stable so a reader (and a test) can name the condition that failed.
+SAFE_COMPATIBLE_CONDITION_NAMES = (
+    "no_refusals",
+    "no_blocked_or_unknown_obligations",
+    "no_failing_exclusions",
+    "disposition_conflicts_not_enforced",
+    "build_relevant_tree_clean",
+)
+
+
+def build_relevant_pathspecs() -> tuple[str, ...]:
+    """The repository's own definition of a build-relevant input path.
+
+    Reused from :mod:`evidence_currency` (AGENTS.md section 22 defines the
+    frozen candidate ``S`` by this set) so the closure's dirty test and the
+    candidate-freeze identity cannot silently drift apart.  It covers ``src/``,
+    ``Cargo.toml``, ``Cargo.lock``, ``build.rs`` at any depth, and the evidence
+    build script that derives the evidence.  Anything else -- in particular the
+    L4/L7 lane's rewrite of ``forensics/downstream/*-atlas.json`` -- is evidence,
+    not a build-relevant input.
+    """
+    import evidence_currency  # same directory; lazy to avoid an import cycle
+
+    return tuple(evidence_currency.BUILD_RELEVANT_PATHS)
+
+
+def _porcelain_dirty_paths(repo: Path, pathspecs=None) -> list[str]:
+    """Tracked, modified paths from ``git status`` (untracked files excluded)."""
+    argv = ["git", "-C", str(repo), "status", "--porcelain",
+            "--untracked-files=no"]
+    if pathspecs:
+        argv.extend(["--", *pathspecs])
+    out = run(argv).stdout
+    return [line[3:] for line in out.splitlines() if line.strip()]
+
+
+def tracked_tree_dirty_state(repo: Path) -> dict:
+    """Two dirty views: every tracked path, and build-relevant tracked paths.
+
+    ``tracked_tree_dirty`` preserves the historical all-tracked-path answer.
+    ``tracked_tree_dirty_build_relevant`` restricts the same query to
+    :func:`build_relevant_pathspecs`, so an evidence-lane rewrite of the
+    downstream atlases does not present itself as a candidate change.  Both
+    path lists are bounded (count plus first 20) so the evidence is inspectable
+    without unbounded receipt growth.
+    """
+    repo = Path(repo)
+    pathspecs = build_relevant_pathspecs()
+    all_paths = _porcelain_dirty_paths(repo)
+    build_paths = _porcelain_dirty_paths(repo, pathspecs)
+    return {
+        "tracked_tree_dirty": bool(all_paths),
+        "tracked_tree_dirty_build_relevant": bool(build_paths),
+        "tracked_dirty_path_count": len(all_paths),
+        "tracked_dirty_paths": all_paths[:20],
+        "build_relevant_pathspecs": list(pathspecs),
+        "build_relevant_dirty_path_count": len(build_paths),
+        "build_relevant_dirty_paths": build_paths[:20],
+    }
+
+
+def safe_compatible_conditions(refusals, counts, closure_discipline,
+                               disposition_conflicts, dirty_state) -> dict:
+    """Derive ``safe_compatible`` as an evidenced conjunction, not a literal.
+
+    Returns an ordered mapping ``condition name -> {"value", "observed"}``.
+    An unavailable observation (``None``) is never treated as satisfying its
+    condition: a condition that cannot be evaluated fails.
+    """
+    counts = counts or {}
+    refusal_count = None if refusals is None else len(refusals)
+    blocked = counts.get("BLOCKED")
+    unknown = counts.get("UNKNOWN")
+    exclusions_failing = (closure_discipline or {}).get("exclusions_failing")
+    enforced = (disposition_conflicts or {}).get("enforced")
+    build_dirty = (dirty_state or {}).get("tracked_tree_dirty_build_relevant")
+    return {
+        "no_refusals": {
+            "value": refusal_count == 0,
+            "observed": refusal_count,
+        },
+        "no_blocked_or_unknown_obligations": {
+            "value": blocked == 0 and unknown == 0,
+            "observed": {"BLOCKED": blocked, "UNKNOWN": unknown},
+        },
+        "no_failing_exclusions": {
+            "value": exclusions_failing == 0,
+            "observed": exclusions_failing,
+        },
+        "disposition_conflicts_not_enforced": {
+            "value": enforced is False,
+            "observed": enforced,
+        },
+        "build_relevant_tree_clean": {
+            "value": build_dirty is False,
+            "observed": build_dirty,
+        },
+    }
+
+
+def safe_compatible_adjudication(refusals, counts, closure_discipline,
+                                 disposition_conflicts, dirty_state) -> dict:
+    """Conjoin the five conditions and name every failing one."""
+    conditions = safe_compatible_conditions(
+        refusals, counts, closure_discipline, disposition_conflicts, dirty_state)
+    failing = [name for name, condition in conditions.items()
+               if not condition["value"]]
+    return {
+        "safe_compatible": not failing,
+        "conditions": conditions,
+        "failing_conditions": failing,
+    }
+
+
+def _compose_verdict_reason(base: str, failing: list[str]) -> str:
+    if failing:
+        return (f"{base}; safe-compatible conditions failing: "
+                + ", ".join(failing))
+    return f"{base}; all safe-compatible conditions hold"
+
+
 def closure_discipline_section(receipt: dict) -> dict:
     """ETP-T10: audit the receipt's omissions and opaque operations.
 
@@ -39593,11 +39716,29 @@ def build_receipt(args) -> dict:
                                            "admitted install"})
 
     if getattr(args, "skip_graph_on_refusal", False) and refusals:
+        dirty_state = tracked_tree_dirty_state(repo)
+        early_counts = {"reachable_files": 0, "reachable_production_obligations": 0,
+                        "DISCHARGED": 0, "BLOCKED": 0, "UNKNOWN": 0}
+        # The graph was skipped, so the exclusion audit has no result: an
+        # unavailable observation never satisfies its condition.
+        adjudication = safe_compatible_adjudication(
+            refusals, early_counts, None,
+            {"enforced": enforce_conflicts}, dirty_state)
+        early_reason = "closure refused: " + "; ".join(
+            f"{r['code']} ({r['detail']})" for r in refusals)
         return {
             "schema": SCHEMA,
             "tool": tool_identity,
             "generated_utc": now_utc(),
             "family": args.family,
+            "source_identity": {
+                "repository_head": run(
+                    ["git", "-C", str(repo), "rev-parse", "HEAD"]).stdout.strip(),
+                "branch": run(
+                    ["git", "-C", str(repo), "rev-parse", "--abbrev-ref",
+                     "HEAD"]).stdout.strip(),
+                **dirty_state,
+            },
             "artifact_identity": {
                 "path": rel(artifact, repo),
                 "sha256": artifact_sha,
@@ -39616,12 +39757,14 @@ def build_receipt(args) -> dict:
             "refusals": refusals,
             "verdict": {
                 "state": "REFUSED",
-                "safe_compatible": False,
-                "reason": "closure refused: " + "; ".join(
-                    f"{r['code']} ({r['detail']})" for r in refusals),
+                "safe_compatible": adjudication["safe_compatible"],
+                "safe_compatible_conditions": adjudication["conditions"],
+                "safe_compatible_failing_conditions": adjudication[
+                    "failing_conditions"],
+                "reason": _compose_verdict_reason(
+                    early_reason, adjudication["failing_conditions"]),
             },
-            "counts": {"reachable_files": 0, "reachable_production_obligations": 0,
-                       "DISCHARGED": 0, "BLOCKED": 0, "UNKNOWN": 0},
+            "counts": early_counts,
             "note": "graph evaluation skipped by --skip-graph-on-refusal; the refusal is "
                     "itself the control result",
             "non_claims": [
@@ -40177,10 +40320,14 @@ def build_receipt(args) -> dict:
     # ---- 9. receipt ------------------------------------------------------- #
     source_head = run(["git", "-C", str(repo), "rev-parse", "HEAD"]).stdout.strip()
     branch = run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
-    dirty = bool(run(["git", "-C", str(repo), "status", "--porcelain",
-                      "--untracked-files=no"]).stdout.strip())
+    dirty_state = tracked_tree_dirty_state(repo)
 
     verdict_state = closure_verdict_state(refusals, obligations)
+    verdict_base_reason = (
+        "no refusal condition fired"
+        if not refusals else
+        "closure refused: " + "; ".join(
+            f"{r['code']} ({r['detail']})" for r in refusals))
     receipt = {
         "schema": SCHEMA,
         "tool": tool_identity,
@@ -40189,7 +40336,9 @@ def build_receipt(args) -> dict:
         "source_identity": {
             "repository_head": source_head,
             "branch": branch,
-            "tracked_tree_dirty": dirty,
+            # ``tracked_tree_dirty`` is retained unchanged for continuity; the
+            # build-relevant view is the one the verdict condition uses.
+            **dirty_state,
             "inventory_path": rel(inventory_path, repo),
             "inventory_source_head": inventory_head,
             "span_source_commit": _EVIDENCE_ENV.get("source_commit"),
@@ -41011,12 +41160,7 @@ def build_receipt(args) -> dict:
         "refusals": refusals,
         "verdict": {
             "state": verdict_state,
-            "safe_compatible": False,
-            "reason": (
-                "no refusal condition fired"
-                if not refusals else
-                "closure refused: " + "; ".join(
-                    f"{r['code']} ({r['detail']})" for r in refusals)),
+            "reason": verdict_base_reason,
         },
         "notes": notes,
         "non_claims": [
@@ -41046,6 +41190,19 @@ def build_receipt(args) -> dict:
         ],
     }
     receipt["closure_discipline"] = closure_discipline_section(receipt)
+    # ``safe_compatible`` is derived here, once every input it depends on
+    # exists (the exclusion audit is part of the finished receipt).  It is
+    # never a literal: each condition and its observed value is recorded so a
+    # reader can see exactly which one blocks a promotion.
+    adjudication = safe_compatible_adjudication(
+        receipt["refusals"], receipt["counts"], receipt["closure_discipline"],
+        receipt["disposition_conflicts"], dirty_state)
+    receipt["verdict"]["safe_compatible"] = adjudication["safe_compatible"]
+    receipt["verdict"]["safe_compatible_conditions"] = adjudication["conditions"]
+    receipt["verdict"]["safe_compatible_failing_conditions"] = adjudication[
+        "failing_conditions"]
+    receipt["verdict"]["reason"] = _compose_verdict_reason(
+        verdict_base_reason, adjudication["failing_conditions"])
     return receipt
 
 
