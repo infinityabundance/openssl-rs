@@ -1051,8 +1051,12 @@ class PValue:
 
     def union(self, other):
         other = _as_value(other)
-        if self.s is None or other.s is None:
-            return PValue()
+        if self.s is None:
+            return self
+        if other.s is None:
+            return other
+        if self.s is other.s:
+            return self
         u = self.s | other.s
         if len(u) > MAX_SET:
             return PValue()
@@ -1097,15 +1101,29 @@ class _Frame:
     def merge(self, other):
         changed = False
         for r, v in other.regs.items():
-            cur = _as_value(self.regs.get(r))
+            cur = self.regs.get(r)
+            # Frames are shallow copies, so an untouched register is the *same*
+            # PValue object in both frames.  Skipping it avoids materialising a
+            # fresh union set for every register on every edge -- the dominant
+            # cost of the resolver's dataflow loop.
+            if cur is v:
+                continue
+            if cur is None:
+                continue
             u = cur.union(v)
             if u.s != cur.s:
                 self.regs[r] = u
                 changed = True
         for k, v in other.stack.items():
             cur = self.stack.get(k)
-            u = _as_value(v) if cur is None else cur.union(v)
-            if cur is None or u.s != cur.s:
+            if cur is v:
+                continue
+            if cur is None:
+                self.stack[k] = _as_value(v)
+                changed = True
+                continue
+            u = cur.union(v)
+            if u.s != cur.s:
                 self.stack[k] = u
                 changed = True
         if not other.escaped <= self.escaped:
@@ -1333,15 +1351,54 @@ class PrecisionResolver:
         # and let summary_vals union it in rather than duplicating it into all
         # six argument slots of every exported function.
         self.summary_base = frozenset(consumer_obtainable)
-        changed, rounds = True, 0
-        while changed and rounds < 8:
-            changed = False
+        # A top argument contributes no value to any summary; its only effect
+        # is to mark the callee's slot open.  Mark those once and then drive the
+        # fixpoint over the non-top arguments alone.  The summary updates and
+        # the order in which they happen are identical -- top arguments never
+        # touched ``summary`` -- but the inner loop no longer revisits the ~73%
+        # of call arguments that are top on every round.
+        #
+        # Each live entry is classified once: an entry whose value mentions no
+        # in-range ``("arg", k)`` symbol contributes the same resolved set on
+        # every round, and an entry that does mention one can only change when
+        # ``summary[caller]`` grows.  The fixpoint is therefore driven as a
+        # worklist keyed on the caller: a call is re-resolved only when its
+        # caller's summary grew in the previous round, and a static call is
+        # resolved in the first round only.  Union-growth is monotone, so this
+        # reaches the same least fixpoint as the full sweep without allocating
+        # per-argument dependency sets (which alone exceeded the memory cap).
+        work = []
+        for caller, callee, args, _call_site in self.calls:
+            if callee is None:
+                continue
+            live = []
+            has_deps = False
+            for k, vs in enumerate(args):
+                if vs.is_top():
+                    self.summary_open[callee].add(k)
+                else:
+                    vals = vs.s
+                    if not has_deps and any(
+                            isinstance(b, tuple) and b[0] == "arg"
+                            and 0 <= b[1] < len(_ARGREGS) for b in vals):
+                        has_deps = True
+                    live.append((k, vals))
+            if live:
+                work.append((caller, callee, live, has_deps))
+        rounds = 0
+        dirty = None  # first round: every call is live
+        while rounds < 8:
             rounds += 1
-            for caller, callee, args, _call_site in self.calls:
-                if callee is None:
-                    continue
-                for k, vs in enumerate(args):
-                    vals = None if vs.is_top() else vs.s
+            if dirty is None:
+                items = work
+            else:
+                items = [it for it in work if it[3] and it[0] in dirty]
+                if not items:
+                    break
+            next_dirty = set()
+            changed = False
+            for caller, callee, live, _has_deps in items:
+                for k, vals in live:
                     res, bad = self.resolve_set(caller, vals)
                     if bad:
                         self.summary_open[callee].add(k)
@@ -1360,6 +1417,10 @@ class PrecisionResolver:
                     if need:
                         stored |= need
                         changed = True
+                        next_dirty.add(callee)
+            dirty = next_dirty
+            if not changed:
+                break
         return rounds
 
     # ---- intraprocedural abstract interpretation ------------------------- #
