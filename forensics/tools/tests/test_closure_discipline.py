@@ -33,6 +33,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 if str(TOOLS) not in sys.path:
@@ -273,6 +274,138 @@ class ResidualSampleBoundControls(unittest.TestCase):
         self.assertEqual(
             bound["population_size"],
             receipt["precision"]["totals"]["reachable_unresolved_sites"])
+
+
+class SlotContractControls(unittest.TestCase):
+    """A registered slot passes only on the observation its contract requires.
+
+    The controls are negative by construction: an unregistered slot, a
+    mismatched export set and a second writer all keep the residual row
+    failing.  Only the exact observed shape (one reader load, one named writer,
+    the declared export set) yields the checkable result.
+    """
+
+    DIGEST = "b" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    SLOT = cd.SLOT_CONTRACTS[0x90DA88]["slot"]
+    TARGET = "OBJ_nid2sn@@OPENSSL_3.0.0"
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+
+    @classmethod
+    def _functions(cls, slot, writers=((0x400100, "shared_obj_nid2sn", True),)):
+        reader = [
+            (0x400000, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
+             % slot),
+            (0x400007, "test   %rax,%rax"),
+            (0x40000a, "call   *%rax"),
+        ]
+        functions = [(0x400000, reader)]
+        funcs = {0x400000: "caller"}
+        for start, name, attributed in writers:
+            body = []
+            if attributed:
+                body.append((start, "call  3a5780 <resolve_shared_symbol>"))
+            body.append((start + 0x10,
+                         "mov    %%rax,0x50d000(%%rip)        # %x <slot>"
+                         % slot))
+            functions.append((start, body))
+            funcs[start] = name
+        return functions, funcs
+
+    @classmethod
+    def _site(cls):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": "0x400000",
+            "call_site": "0x40000a",
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+
+    @classmethod
+    def _observe(cls, *, slot=None,
+                 writers=((0x400100, "shared_obj_nid2sn", True),),
+                 exports=None):
+        functions, funcs = cls._functions(
+            cls.SLOT if slot is None else slot, writers)
+        graph = cls._FakeGraph(functions, funcs, cls.DIGEST)
+        return mock.patch.multiple(
+            cd,
+            _slot_dso_path=mock.Mock(return_value=Path("/fake/libcrypto.so.3")),
+            _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+            _slot_graph=mock.Mock(return_value=graph),
+            _dynamic_exports=mock.Mock(
+                return_value={cls.TARGET} if exports is None else set(exports)),
+        )
+
+    @classmethod
+    def _row(cls):
+        receipt = {"precision": {"residual_sites": [cls._site()]}}
+        return cd._residual_rows(
+            receipt, "synthetic", cls.IDENTITY, {"available": True})[0]
+
+    @staticmethod
+    def _passes(row):
+        return cd._evaluate_bar(row["edge"], row["reason"], row["check"])
+
+    def test_the_registry_records_the_slot_contract(self) -> None:
+        contract = cd.SLOT_CONTRACTS[0x90DA88]
+        for key in ("slot", "symbol", "writer", "writer_source", "interface",
+                    "targets"):
+            self.assertIn(key, contract)
+        self.assertEqual(contract["targets"], frozenset({self.TARGET}))
+
+    def test_an_unregistered_slot_still_fails(self) -> None:
+        with self._observe(slot=0x123456):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_mismatched_observed_target_set_fails(self) -> None:
+        with self._observe(exports={"OBJ_nid2sn@@OPENSSL_9.9.9"}):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_second_writer_site_fails(self) -> None:
+        with self._observe(writers=(
+                (0x400100, "shared_obj_nid2sn", True),
+                (0x400200, "other_writer", False))):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_positive_case_records_the_observation(self) -> None:
+        with self._observe():
+            row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertEqual(row["reason"], "abi-contract:slot:OBJ_NID2SN")
+        result = row["check"]["result"]
+        self.assertEqual(result["observed_targets"], [self.TARGET])
+        self.assertEqual(result["writer_functions"], ["shared_obj_nid2sn"])
+        self.assertEqual(result["slot"], hex(0x90DA88))
+        self.assertTrue(result["null_means_local_body"])
+        self.assertIn("slot-contract", row["check"]["procedure"])
 
 
 class OpaqueContractControls(unittest.TestCase):
