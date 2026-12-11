@@ -169,6 +169,43 @@ SLOT_CONTRACTS = {
             "where null is not the documented local-body case, or a target "
             "outside the declared set"),
     },
+    0x90DD60: {
+        # Contract A -- the user-installable allocator free hook.  Unlike
+        # Contract B this is NOT a closed target set: the target is whatever
+        # hook CRYPTO_set_mem_functions installed, or runtime::mem::default_free
+        # when no hook is registered.  No enumeration of targets is possible or
+        # claimed; the checkable obligation is the slot load, the materialised
+        # default_free fallback, and a single attributable writer.
+        "kind": "hook",
+        "id": "abi-contract:slot:FREE_FN",
+        "slot": 0x90DD60,
+        "symbol": "runtime::mem::FREE_FN",
+        "slot_symbol_re": r"runtime3mem7FREE_FN",
+        "writer": "CRYPTO_set_mem_functions",
+        "writer_source": "src/runtime/mem.rs:1238",
+        "writer_inline_pattern": r"cmov[a-z]+\s+%",
+        "fallback": "default_free",
+        "fallback_source": "runtime::mem::default_free (src/runtime/mem.rs:490)",
+        "interface": (
+            "free-function hook void (*)(void *ptr, const char *file, int line), "
+            "installed by CRYPTO_set_mem_functions"),
+        "target_set": (
+            "open: the registered hook, or runtime::mem::default_free when the "
+            "slot holds null; no target enumeration is possible or claimed"),
+        "assumption": (
+            "the slot is the CRYPTO_set_mem_functions free hook; every reader "
+            "selects the loaded hook when non-null and materialised "
+            "default_free when null; its only writer is CRYPTO_set_mem_functions"),
+        "scope": (
+            "one reader load of this slot reconciled against the cmov/branch "
+            "fallback whose alternative arm is default_free, every store to the "
+            "slot attributable to the named writer or an inlined copy of it, and "
+            "the documented CRYPTO_set_mem_functions free-hook interface"),
+        "falsifier": (
+            "a reader whose reaching definition is not the slot load, a fallback "
+            "that is not default_free, a store not attributable to the writer, or "
+            "more than one writer function"),
+    },
 }
 
 _SLOT_GRAPH_CACHE: dict[tuple[str, str], object] = {}
@@ -714,13 +751,113 @@ def _as_address(value) -> int:
     return int(str(value), 0)
 
 
+def _insn_comment_symbol(text: str) -> str | None:
+    m = re.search(r"#\s*(?:0x)?[0-9a-f]+\s*<([^>]+)>", text)
+    return m.group(1) if m else None
+
+
+def _reg_of(op: str) -> str:
+    return op.strip().lstrip("%").lower()
+
+
+def _def_before(before, index, reg):
+    """The last instruction before ``index`` that writes ``reg``.
+
+    Returns ``(position, address, text)`` or ``None``.  The scan refuses at a
+    call, jump or return so a definition is never attributed across control
+    flow.
+    """
+    for pos in range(index - 1, -1, -1):
+        addr, text = before[pos]
+        mn, _ops = _instruction_parts(text)
+        if mn.startswith(("call", "ret")) or mn.startswith("j"):
+            return None
+        if _writes_register(text, reg):
+            return pos, addr, text
+    return None
+
+
+def _plain_slot_load(addr: int, text: str, reg: str) -> dict | None:
+    mn, ops = _instruction_parts(text)
+    if mn != "mov" or len(ops) < 2:
+        return None
+    src, dest = ops[0].strip(), ops[-1].strip()
+    if _reg_of(dest) not in _reg_family(reg):
+        return None
+    if not _memory_operand(src):
+        return None
+    slot = _insn_comment_addr(text)
+    if slot is None:
+        m2 = re.fullmatch(r"0x([0-9a-f]+)", src)
+        if m2:
+            slot = int(m2.group(1), 16)
+    if slot is None:
+        return None
+    return {
+        "slot": slot,
+        "load_site": addr,
+        "register": "%" + reg,
+        "slot_symbol": _insn_comment_symbol(text),
+        "fallback_site": None,
+        "fallback_symbol": None,
+        "shape": "load",
+    }
+
+
+def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None:
+    """A cmov-shaped load whose alternative arm is a materialised ``lea``.
+
+    Two compiled shapes occur: the slot is loaded into the call register and a
+    ``lea default_free`` is selected into the other operand, or the slot is
+    loaded into a scratch register and the ``lea`` is selected into the call
+    register.  Exactly one operand must resolve to a slot load and the other to
+    a ``lea``; anything else fails closed.
+    """
+    src_reg, dest_reg = _reg_of(ops[0]), _reg_of(ops[-1])
+    if dest_reg not in _reg_family(reg):
+        return None
+    slot_def = fallback_def = None
+    slot_reg = fallback_reg = None
+    for candidate in (src_reg, dest_reg):
+        found = _def_before(before, index, candidate)
+        if found is None:
+            continue
+        _pos, addr, text = found
+        mn, c_ops = _instruction_parts(text)
+        if mn == "mov" and len(c_ops) >= 2 and _memory_operand(c_ops[0]):
+            if slot_def is not None:
+                return None
+            slot_def, slot_reg = (addr, text), candidate
+        elif mn == "lea" and len(c_ops) >= 2:
+            if fallback_def is not None:
+                return None
+            fallback_def, fallback_reg = (addr, text), candidate
+        else:
+            return None
+    if slot_def is None or fallback_def is None or slot_reg == fallback_reg:
+        return None
+    slot_info = _plain_slot_load(slot_def[0], slot_def[1], slot_reg)
+    if slot_info is None:
+        return None
+    slot_info.update({
+        "load_site": slot_def[0],
+        "register": "%" + reg,
+        "fallback_site": fallback_def[0],
+        "fallback_symbol": _insn_comment_symbol(fallback_def[1]),
+        "shape": "fallback",
+    })
+    return slot_info
+
+
 def _slot_load(site: dict, graph) -> dict | None:
     """The registered-slot load reaching an indirect call, or ``None``.
 
-    The scan is deliberately conservative: it accepts only a ``mov`` from a
-    RIP-relative (or absolute) slot into the call register, and refuses as soon
-    as any other instruction defines that register or a call precedes the
-    load.  A refused scan leaves the residual row failing.
+    The scan is deliberately conservative.  It accepts a ``mov`` from a
+    RIP-relative (or absolute) slot into the call register, or the ``cmov``
+    form in which one operand is that load and the other is a materialised
+    ``lea`` (Contract A's ``default_free`` fallback).  It refuses as soon as
+    any other instruction defines the call register, or a call precedes the
+    definition.  A refused scan leaves the residual row failing.
     """
     try:
         fstart = _as_address(site.get("function"))
@@ -737,35 +874,34 @@ def _slot_load(site: dict, graph) -> dict | None:
     if not m:
         return None
     reg = m.group(1)
-    for addr, text in reversed([i for i in insns if i[0] < call_site]):
+    before = [i for i in insns if i[0] < call_site]
+    for index in range(len(before) - 1, -1, -1):
+        addr, text = before[index]
         mn, ops = _instruction_parts(text)
         if mn.startswith(("call", "jmp")):
             return None
         if not _writes_register(text, reg):
             continue
-        if mn != "mov" or len(ops) < 2:
-            return None
-        src, dest = ops[0].strip(), ops[-1].strip()
-        if dest.lstrip("%").lower() not in _reg_family(reg):
-            return None
-        if not _memory_operand(src):
-            return None
-        slot = _insn_comment_addr(text)
-        if slot is None:
-            m2 = re.fullmatch(r"0x([0-9a-f]+)", src)
-            if m2:
-                slot = int(m2.group(1), 16)
-        if slot is None:
-            return None
-        return {"slot": slot, "load_site": addr, "register": "%" + reg}
+        if mn == "mov" and len(ops) >= 2:
+            return _plain_slot_load(addr, text, reg)
+        if mn.startswith("cmov") and len(ops) >= 2:
+            return _cmov_slot_load(before, index, ops, reg)
+        return None
     return None
 
 
-def _slot_writer_records(graph) -> dict[int, list[dict]]:
-    cached = getattr(graph, "_closure_slot_writers", None)
-    if cached is not None:
-        return cached
+def _slot_writer_records(graph, slots=None) -> dict[int, list[dict]]:
+    """Every store to a watched slot, keyed by slot address.
+
+    ``slots`` extends the registry's keys with the address actually loaded by a
+    site, so a contract matched by slot symbol still finds the stores in a
+    candidate whose absolute address differs from the recorded one.
+    """
     wanted = set(SLOT_CONTRACTS)
+    if slots:
+        wanted |= set(slots)
+    if getattr(graph, "_closure_slot_writers_wanted", None) == wanted:
+        return graph._closure_slot_writers
     records: dict[int, list[dict]] = {slot: [] for slot in wanted}
     func_names = getattr(graph, "funcs", {})
     for fstart, insns in graph.functions:
@@ -783,6 +919,7 @@ def _slot_writer_records(graph) -> dict[int, list[dict]]:
                 "text": text,
             })
     graph._closure_slot_writers = records
+    graph._closure_slot_writers_wanted = wanted
     return records
 
 
@@ -840,9 +977,133 @@ def _writer_matches(observed: str, declared: str) -> bool:
 
 def _observe_slot_contract(contract: dict, load: dict, graph, digest: str,
                            dso_path: Path) -> dict | None:
-    writers = _slot_writer_records(graph).get(contract["slot"], [])
+    slot = load["slot"]
+    writers = _slot_writer_records(graph, {slot}).get(slot, [])
     if not writers:
         return None
+    if contract.get("kind") == "hook":
+        return _observe_hook_contract(
+            contract, load, writers, graph, digest, dso_path)
+    return _observe_sibling_contract(
+        contract, load, writers, graph, digest, dso_path)
+
+
+def _dso_rel(dso_path: Path) -> str:
+    try:
+        return str(dso_path.resolve().relative_to(REPO_ROOT.resolve()))
+    except ValueError:
+        return str(dso_path)
+
+
+def _observe_hook_contract(contract: dict, load: dict, writers, graph,
+                           digest: str, dso_path: Path) -> dict | None:
+    """Contract A: the user-installable free hook and its default fallback.
+
+    The target set is deliberately open -- the registered hook or
+    ``default_free`` -- so nothing here enumerates targets.  The checkable
+    obligation is structural: the reader selects the loaded slot against a
+    materialised ``default_free``, and every store to the slot is attributable
+    to the single writer (or an inlined copy of it).  Any deviation fails.
+    """
+    if load.get("fallback_symbol") is None:
+        return None
+    if contract["fallback"] not in load["fallback_symbol"]:
+        return None
+    if not any(_writer_matches(w["function"], contract["writer"])
+               for w in writers):
+        return None
+    attributed = [w for w in writers if _hook_writer_attributed(w, contract, graph)]
+    if len(attributed) != len(writers):
+        return None
+    writer_functions = sorted({w["function"] for w in writers if w["function"]})
+    if not writer_functions:
+        return None
+    dso_rel = _dso_rel(dso_path)
+    load_site = int(str(load["load_site"]), 0)
+    fallback_site = int(str(load["fallback_site"]), 0)
+    return {
+        "procedure": (
+            "slot-contract %s: disassemble the recorded candidate DSO with "
+            "forensics/tools/consumer_closure.py's DsoGraph; at %s confirm the "
+            "indirect call register %s is selected by a cmov/branch whose slot "
+            "load is %#x (load at %s) and whose alternative arm is the "
+            "materialised %s (lea at %s); confirm every store to slot %#x is "
+            "attributable to %s (%s) and record the store/attribution counts; "
+            "the target set is the registered hook or %s, so no target "
+            "enumeration is performed or claimed" % (
+                contract["id"], hex(load_site), load["register"],
+                load["slot"], hex(load_site), contract["fallback"],
+                hex(fallback_site), load["slot"], contract["writer"],
+                contract["writer_source"], contract["fallback"])
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "slot": hex(load["slot"]),
+            "slot_symbol": load.get("slot_symbol") or contract["symbol"],
+            "load_site": hex(load_site),
+            "call_register": load["register"],
+            "fallback_symbol": load["fallback_symbol"],
+            "fallback_source": contract["fallback_source"],
+            "fallback_site": hex(fallback_site),
+            "writer": contract["writer"],
+            "writer_source": contract["writer_source"],
+            "writer_functions": writer_functions,
+            "writer_sites": [hex(w["store_site"]) for w in writers],
+            "store_count": len(writers),
+            "attributed_store_count": len(attributed),
+            "writer_site_count": len(writers),
+            "writer_function_count": len(writer_functions),
+            "interface": contract["interface"],
+            "target_set": contract["target_set"],
+            "assumption": contract["assumption"],
+            "scope": contract["scope"],
+            "falsifier": contract["falsifier"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
+def _hook_writer_attributed(record: dict, contract: dict, graph) -> bool:
+    """Whether a slot store is the named writer or an inlined copy of it.
+
+    The same pattern-matching approach as Contract B: the out-of-line writer is
+    matched by name, and an inlined copy is the writer's compiled store shape (a
+    ``cmov`` selecting the hook in the instructions immediately before the
+    store) as declared by ``writer_inline_pattern``.  An unattributed store is a
+    different writer.
+    """
+    if _writer_matches(record.get("function", ""), contract["writer"]):
+        return True
+    pattern = contract.get("writer_inline_pattern")
+    if not pattern:
+        return False
+    value_reg = record.get("value_register", "").lstrip("%").lower()
+    if not value_reg:
+        return False
+    family = _reg_family(value_reg)
+    insns = _function_insns(graph, record["function_start"]) or []
+    start = max(0, record["index"] - 6)
+    for _addr, text in insns[start:record["index"]]:
+        mn, ops = _instruction_parts(text)
+        if not mn.startswith("cmov") or not ops:
+            continue
+        if not re.search(pattern, text):
+            continue
+        # The writer's compiled shape selects the hook into the same register
+        # that is then stored; require that binding so an unrelated cmov cannot
+        # be mistaken for an inlined writer copy.
+        if _reg_of(ops[-1]) in family:
+            return True
+    return False
+
+
+def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
+                              digest: str, dso_path: Path) -> dict | None:
     if not any(_writer_matches(w["function"], contract["writer"])
                for w in writers):
         return None
@@ -859,10 +1120,7 @@ def _observe_slot_contract(contract: dict, load: dict, graph, digest: str,
         if name.split("@", 1)[0] == contract["interface"])
     if frozenset(observed) != contract["targets"]:
         return None
-    try:
-        dso_rel = str(dso_path.resolve().relative_to(REPO_ROOT.resolve()))
-    except ValueError:
-        dso_rel = str(dso_path)
+    dso_rel = _dso_rel(dso_path)
     load_site = int(str(load["load_site"]), 0)
     return {
         "procedure": (
@@ -902,6 +1160,22 @@ def _observe_slot_contract(contract: dict, load: dict, graph, digest: str,
     }
 
 
+def _contract_for_slot_symbol(symbol: str | None) -> dict | None:
+    """The contract whose slot is identified by this load's symbol comment.
+
+    A candidate built from a different commit may place a BSS slot at a
+    different absolute address; the mangled symbol name is the stable
+    identity, so it is used only when the literal address has no entry.
+    """
+    if not symbol:
+        return None
+    for contract in SLOT_CONTRACTS.values():
+        pattern = contract.get("slot_symbol_re")
+        if pattern and re.search(pattern, symbol):
+            return contract
+    return None
+
+
 def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
     """A passing check for a registered-slot residual, or ``None``.
 
@@ -929,7 +1203,8 @@ def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
     load = _slot_load(site, graph)
     if load is None:
         return None
-    contract = SLOT_CONTRACTS.get(load["slot"])
+    contract = (SLOT_CONTRACTS.get(load["slot"])
+                or _contract_for_slot_symbol(load.get("slot_symbol")))
     if contract is None:
         return None
     try:

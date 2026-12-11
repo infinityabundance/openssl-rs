@@ -408,6 +408,155 @@ class SlotContractControls(unittest.TestCase):
         self.assertIn("slot-contract", row["check"]["procedure"])
 
 
+class AllocatorHookSlotContractControls(unittest.TestCase):
+    """Contract A: the user-installable free hook plus default_free fallback.
+
+    The target set is open by construction, so these controls test the
+    checkable structure instead: a slot load reaching the indirect call through
+    a fallback to ``default_free`` and a single attributable writer.  Every
+    deviation keeps the residual row failing.
+    """
+
+    DIGEST = "c" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    SLOT = cd.SLOT_CONTRACTS[0x90DD60]["slot"]
+    FALLBACK_ADDR = 0x3AAA40
+    WRITER = "CRYPTO_set_mem_functions"
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+
+    @classmethod
+    def _graph(cls, *, slot=None, fallback_symbol="default_free",
+               reader="fallback", writers=None):
+        slot = cls.SLOT if slot is None else slot
+        if reader == "fallback":
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "test   %rcx,%rcx"),
+                (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (cls.FALLBACK_ADDR, fallback_symbol)),
+                (0x500011, "cmovne %rcx,%rax"),
+                (0x500014, "call   *%rax"),
+            ]
+        else:  # a call whose reaching definition is not a slot load
+            reader_insns = [
+                (0x500000, "mov    $0xdeadbeef,%rax"),
+                (0x500005, "call   *%rax"),
+            ]
+        functions = [(0x500000, reader_insns)]
+        funcs = {0x500000: "caller"}
+        if writers is None:
+            writers = [(0x501000, cls.WRITER, [
+                (0x501000, "cmovne %rdx,%rcx"),
+                (0x501004, "mov    %%rcx,0x50d000(%%rip)        # %x <FREE_FN>"
+                 % slot),
+            ])]
+        for start, name, body in writers:
+            functions.append((start, body))
+            funcs[start] = name
+        return cls._FakeGraph(functions, funcs, cls.DIGEST)
+
+    @classmethod
+    def _observe(cls, *, site=None, **kwargs):
+        graph = cls._graph(**kwargs)
+        return mock.patch.multiple(
+            cd,
+            _slot_dso_path=mock.Mock(return_value=Path("/fake/libcrypto.so.3")),
+            _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+            _slot_graph=mock.Mock(return_value=graph),
+        ), site or cls._site()
+
+    @classmethod
+    def _site(cls, call_site="0x500014"):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": "0x500000",
+            "call_site": call_site,
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+
+    @classmethod
+    def _row(cls, *, site=None, **kwargs):
+        ctx, real_site = cls._observe(site=site, **kwargs)
+        with ctx:
+            receipt = {"precision": {"residual_sites": [real_site]}}
+            return cd._residual_rows(
+                receipt, "synthetic", cls.IDENTITY, {"available": True})[0]
+
+    @staticmethod
+    def _passes(row):
+        return cd._evaluate_bar(row["edge"], row["reason"], row["check"])
+
+    def test_the_registry_entry_is_a_hook_contract(self) -> None:
+        contract = cd.SLOT_CONTRACTS[0x90DD60]
+        self.assertEqual(contract["kind"], "hook")
+        self.assertNotIn("targets", contract)
+        for key in ("assumption", "scope", "falsifier", "fallback",
+                    "writer_source", "interface", "target_set"):
+            self.assertIn(key, contract)
+        self.assertIn("open", contract["target_set"].lower())
+
+    def test_an_unregistered_slot_still_fails(self) -> None:
+        row = self._row(slot=0x123456)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_reaching_definition_that_is_not_a_slot_load_fails(self) -> None:
+        row = self._row(reader="immediate",
+                        site=self._site(call_site="0x500005"))
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_fallback_that_is_not_default_free_fails(self) -> None:
+        row = self._row(fallback_symbol="some_other_free")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_an_unattributed_second_writer_fails(self) -> None:
+        writers = [
+            (0x501000, self.WRITER, [
+                (0x501000, "cmovne %rdx,%rcx"),
+                (0x501004, "mov    %%rcx,0x50d000(%%rip)        # %x <FREE_FN>"
+                 % self.SLOT),
+            ]),
+            (0x502000, "other_writer", [
+                (0x502000, "mov    %%rax,0x50d000(%%rip)        # %x <FREE_FN>"
+                 % self.SLOT),
+            ]),
+        ]
+        row = self._row(writers=writers)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_positive_case_records_the_observation(self) -> None:
+        row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertEqual(row["reason"], "abi-contract:slot:FREE_FN")
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["writer"], self.WRITER)
+        self.assertEqual(result["writer_source"], "src/runtime/mem.rs:1238")
+        self.assertEqual(result["store_count"], 1)
+        self.assertEqual(result["attributed_store_count"], 1)
+        self.assertEqual(result["writer_functions"], [self.WRITER])
+        self.assertIn("default_free", result["fallback_symbol"])
+        self.assertIn("CRYPTO_set_mem_functions", result["interface"])
+        self.assertIn("open", result["target_set"].lower())
+        self.assertIn("slot-contract", row["check"]["procedure"])
+
+
 class OpaqueContractControls(unittest.TestCase):
     """A contract is scoped only with an assumption, a scope and a falsifier."""
 
