@@ -1,6 +1,6 @@
 # Session TODO — 2026-12-11
 
-Branch `staging`, HEAD `d476e9477`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
+Branch `staging`, HEAD `5dea0d177`. Status: `TODO` / `DONE` / `IN PROGRESS` / `BLOCKED`.
 One line per item. Evidence is a commit or a run where landed.
 
 ## PERFORMANCE MEASUREMENT
@@ -36,14 +36,14 @@ One line per item. Evidence is a commit or a run where landed.
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 10 | Re-execute constant-time gate against optimised candidate binary, not old release asset | TODO | Gate currently fails closed `UNCLASSIFIED` on the new digest `963e7fda…` — correct behaviour; needs recorded witnesses before it can certify |
-| 11 | Fresh CT evidence bound to new libcrypto digest | TODO | Blocked on the same `963e7fda…` witness requirement; no certification until witnesses are recorded |
+| 10 | Re-execute constant-time gate against optimised candidate binary, not old release asset | DONE | Run `48738555165` at `5dea0d177` (workflow_dispatch, ~7 min): conclusion success, `verdict=PASS`, exit 0, `required_entries=13`; libcrypto `f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff`. Predecessor run `48737563669` at `01eb45aa` failed closed with 16 unclassified (witness table lacked the digest); the table was committed and the gate re-run. See `docs/CT-CERTIFICATION-2026-12-11.md` |
+| 11 | Fresh CT evidence bound to new libcrypto digest | DONE | Same run `48738555165`: subject libcrypto `f5f99035…` / libssl `f52a3528…`, canary `3e9e2868…`, artifact `16498651347`; 13/13 entries PASS; controls constant-time comparison PASS, naive comparison FIRED, length-taint PASS, recombination SILENT (expected, `BN_sub`/`BN_mul` absent from that context), canary B FIRED; 0 unclassified. A certified matrix at that identity, not a whole-library proof |
 
 ## CLOSURE
 
 | # | Item | Status | Evidence |
 |---|------|--------|----------|
-| 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | IN PROGRESS | `48720837625` has been in its analysis step for well over an hour; no artifact yet, no adjudication recorded |
+| 12 | Adjudicate Contract A+B closure run (`48720837625` at `982af8bb6` or successor) and record real `exclusions_failing` | IN PROGRESS | `48720837625` has been in its `consumer_closure.py` step for over two hours; no artifact yet, no adjudication recorded. Pre-existing analysis cost (not a stall signature): earlier commits measured 76 / 90 / 129 min for the same step. A wedged step would be recorded as a timeout, not a verdict |
 | 13 | Resolve indirect-call residuals: 2 struct-field sites in `OSSL_STORE_open_ex`, 3 analysis-limit rows, 1 coverage-truncation row (2391/2591 unrecorded) | IN PROGRESS | Slot contracts `d74cd537d` (allocator hook, up to 114 rows), `e13ee6ecd` (sibling-export dispatch, 18 rows), `0047b30e8`; store `p_close` dispatch contract and one recorded refusal (`closefn`) at `280ab8581`; about 10 rows remain: 5 field, 3 analysis-limit, 1 coverage truncation, 1 refused `closefn` |
 | 14 | curl closure execution against the split pair | TODO | — |
 

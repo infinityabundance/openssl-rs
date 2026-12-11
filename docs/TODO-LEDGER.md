@@ -350,6 +350,21 @@ committed documentation audits). Evidence for each MEM status is in `TODO-LEDGER
 and `docs/TASKS-2026-12-08-MEMORY-RELEASE.md` §1–§6 (with §6.1 maturity, §6.2
 targets, §6.3 invariants, §6.4 identity drift).
 
+**2026-12-11 constant-time certification.** The CT gate was re-executed at
+`staging` @ `5dea0d177` (run `48738555165`, workflow_dispatch, ~7 min,
+conclusion success, `verdict=PASS`, exit 0, `required_entries=13`), bound to
+libcrypto `f5f99035…` / libssl `f52a3528…` / canary `3e9e2868…` (artifact
+`16498651347`); **13/13 entries PASS**, 0 unclassified, controls constant-time
+comparison PASS, naive comparison FIRED, length-taint PASS, recombination
+SILENT (expected, `BN_sub`/`BN_mul` absent from that context), canary B FIRED.
+The predecessor run `48737563669` at `01eb45aa` failed closed with 16
+unclassified because the witness table lacked the digest; the delta (39 subject
++ 3 canary, no context refused) was derived from that run, replayed locally
+clean, committed, and re-run in CI. This updates `REL-01` and
+`SPLIT-EVIDENCE-REBIND-CT`. It is a certified 13-entry matrix at that identity,
+**not** a whole-library constant-time proof and not a claim that residue is
+clean. See `docs/CT-CERTIFICATION-2026-12-11.md`.
+
 | ID | Status | Requirement | Venue |
 |---|---|---|---|
 | MEM-01 | DONE | Remove unbounded raw-blob caching in `evidence/a16/build_evidence.py` | none |
