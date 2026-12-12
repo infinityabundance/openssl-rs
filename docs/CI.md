@@ -367,6 +367,46 @@ byte-for-byte. Ingesting the uploaded registers — and teaching
 `RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` to accept the measured
 `candidate` — remains a separate, reviewed step.
 
+## Consumer-closure artifact retention
+
+`split-build.yml`'s consumer-closure lane uploads artifact
+`consumer-closure-<run_id>`. The analysed consumer must be retained **as bytes**,
+not only as a recorded digest, so an external reviewer can hash the exact binary
+the receipt analysed.
+
+Retention per family, after the 2026-12-12 fix:
+
+| family | consumer binary | retained path in the artifact | note |
+|---|---|---|---|
+| `openssh` | `install/bin/ssh` | `tmp/openssh-closure/<tag>/install/bin/ssh` | Non-hidden path, so it was already retained. A `RETENTION.json` now sits beside the build tree recording the resolved path, digest and size. |
+| `curl` | `lib/.libs/libcurl.so.4.8.0` | `tmp/curl-closure/<tag>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` | **Now retained.** The DSO is built under the *hidden* directory `lib/.libs/`; `actions/upload-artifact@v4` excludes hidden files by default, so runs 48986416926 and 48994948946 kept only `build-record.json` and dropped the binary. The upload step sets `include-hidden-files: true`. A `RETENTION.json` beside the build tree records the resolved path, digest and size. |
+
+Build layout, traced from the drivers (not guessed):
+
+- `forensics/tools/build_curl_closure.sh` runs with `WORK=/work/court/tmp/curl-closure`
+  (the checkout is mounted at `/work`), sets `ROOT=$WORK/$TAG`,
+  `SRC=$ROOT/curl-8.10.1`, `ARTIFACT=$SRC/lib/.libs/libcurl.so.4.8.0`. With
+  `TAG=closure-<run_id>` the checkout-relative path is
+  `court/tmp/curl-closure/closure-<run_id>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0`.
+  The upload glob `court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0`
+  matches it, with the run tag as the only wildcard segment.
+- `forensics/tools/build_openssh_closure.sh` runs with
+  `WORK=/work/court/tmp/openssh-closure`, `ROOT=$WORK/$TAG`, `PREFIX=$ROOT/install`,
+  so `ssh` is at `court/tmp/openssh-closure/closure-<run_id>/install/bin/ssh`; the
+  glob matches and the path has no hidden component, which is why `ssh` was
+  already retained.
+
+Guard: a dedicated step resolves the family's consumer with the same glob,
+requires exactly one match, `test -f`'s it (dereferencing symlinks) and fails the
+job (`::error::…; exit 1`) if it is absent, before the upload runs. It writes a
+small `RETENTION.json` next to the build tree containing the source glob, the
+resolved checkout-relative and absolute paths, the sha256 and the size.
+
+**A retained binary is not a safety or compatibility result.** It only makes the
+receipt's `artifact_identity.sha256` independently checkable. The two curl runs on
+record predate the fix and their binaries remain unretained; the **next closure
+run** (curl and/or openssh) is the proof that retention works.
+
 ## Workflow concurrency — a queued dispatch survives pushes
 
 The heavy workflows key their runs to a concurrency group and set

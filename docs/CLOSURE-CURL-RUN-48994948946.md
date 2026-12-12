@@ -298,3 +298,19 @@ rows remain failing and G11 is open. Clearing the claim requires bounding those
 three `materialised`/`reg-top` sites or streaming the exclusion audit over the full
 population and confirming zero — and, until G11 is settled, the figure must be
 read as "among the embedded 200".
+
+## 12. Retention change (post-run — not a fact about this run)
+
+This run did **not** retain the analysed `libcurl.so.4.8.0`; the limitation in §1
+stands and its digest remains recorded-only. The cause is not a glob mismatch:
+the driver builds the DSO under the **hidden** directory `lib/.libs/`
+(`court/tmp/curl-closure/<tag>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0`), and
+`actions/upload-artifact@v4` excludes hidden files by default. The upload
+therefore dropped the binary while the non-hidden `build-record.json` survived.
+
+`split-build.yml` now sets `include-hidden-files: true` on the upload, adds a
+guard step that resolves the consumer with the same glob and fails the job if it
+is absent, and writes a `RETENTION.json` beside the build tree (resolved path,
+sha256, size). The **next curl closure run is the proof**; this record's
+`libcurl` digest is still not independently verified. See `docs/CI.md`
+§"Consumer-closure artifact retention".

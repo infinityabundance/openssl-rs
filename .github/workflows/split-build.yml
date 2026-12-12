@@ -646,6 +646,97 @@ jobs:
           esac
           exit 0
 
+      - name: Consumer closure — assert the consumer binary exists and record retention (${{ github.event.inputs.closure_family || 'openssh' }})
+        # The analysed consumer must be retained as bytes so an external reviewer
+        # can hash the exact binary the receipt analysed, not just check a
+        # recorded digest. curl's shared object is built under the *hidden*
+        # directory lib/.libs/, which actions/upload-artifact@v4 excludes unless
+        # include-hidden-files is set (the upload step below sets it). This step
+        # proves the resolved path before the upload and fails the job if the
+        # binary is absent, so a retention regression cannot pass as a warning.
+        #
+        # The path is derived from the driver, not guessed:
+        #   build_curl_closure.sh: WORK=court/tmp/curl-closure, ROOT=$WORK/$TAG,
+        #     SRC=$ROOT/curl-8.10.1, ARTIFACT=$SRC/lib/.libs/libcurl.so.4.8.0
+        #   build_openssh_closure.sh: WORK=court/tmp/openssh-closure,
+        #     ROOT=$WORK/$TAG, PREFIX=$ROOT/install  ->  install/bin/ssh
+        # The glob's only variable segment is the run tag, so it matches.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              # Already retained at a non-hidden path; do not stage a copy.
+              pattern="court/tmp/openssh-closure/*/install/bin/ssh"
+              suffix="/install/bin/ssh"
+              ;;
+            curl)
+              # Hidden component lib/.libs/ is why the binary was dropped before.
+              pattern="court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+              suffix="/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 1
+              ;;
+          esac
+          shopt -s nullglob
+          matches=( $pattern )
+          shopt -u nullglob
+          if [ "${#matches[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one consumer binary for '$CLOSURE_FAMILY' matching '$pattern'; found ${#matches[@]}"
+            if [ "${#matches[@]}" -gt 0 ]; then
+              printf '  matched: %s\n' "${matches[@]}"
+            fi
+            exit 1
+          fi
+          artifact="${matches[0]}"
+          if [ ! -f "$artifact" ]; then
+            echo "::error::$CLOSURE_FAMILY consumer binary '$artifact' is missing (broken symlink or absent)"
+            exit 1
+          fi
+          artifact_real="$(readlink -f "$artifact")"
+          sha="$(sha256sum "$artifact_real" | cut -d' ' -f1)"
+          size="$(stat -c %s "$artifact_real")"
+          root="${artifact%"$suffix"}"
+          retention="$root/RETENTION.json"
+          python3 - "$retention" "$CLOSURE_FAMILY" "$RUN_ID" "$artifact" \
+              "$artifact_real" "$sha" "$size" "$pattern" <<'PY'
+          import json
+          import os
+          import sys
+
+          (out, family, run_id, rel, real, sha, size, pattern) = sys.argv[1:9]
+          record = {
+              "schema": "openssl-rs/closure-retention/v1",
+              "family": family,
+              "run_id": run_id,
+              "source_glob": pattern,
+              "artifact_rel_in_checkout": rel,
+              "artifact_resolved": real,
+              "sha256": sha,
+              "size_bytes": int(size),
+              "retained_in_artifact": True,
+              "note": ("resolved at the guard step; the aggregate upload sets "
+                       "include-hidden-files: true so curl's lib/.libs/ path "
+                       "is retained"),
+          }
+          os.makedirs(os.path.dirname(out), exist_ok=True)
+          with open(out, "w", encoding="utf-8") as fh:
+              json.dump(record, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          PY
+          echo "::notice::retained $CLOSURE_FAMILY consumer '$artifact' ($sha, $size bytes); retention record '$retention'"
+          {
+            echo "artifact=$artifact"
+            echo "retention=$retention"
+            echo "sha256=$sha"
+          } >> "$GITHUB_OUTPUT"
+        id: consumer-retention
+
       - name: Upload consumer-closure evidence (retained for reproduction)
         if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         uses: actions/upload-artifact@v4
@@ -657,11 +748,18 @@ jobs:
             court/closure/read-set-trace.json
             court/tmp/v4-consumer-closure/edge-records.*.jsonl
             court/tmp/openssh-closure/*/install/bin/ssh
+            court/tmp/openssh-closure/*/RETENTION.json
             court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0
+            court/tmp/curl-closure/*/RETENTION.json
             court/tmp/curl-closure/*/build-record.json
             court/closure/split/*.stripped
             court/closure/split/*.debug
             court/closure/split/*.split-report.json
+          # libcurl.so.4.8.0 is built under lib/.libs/, a hidden directory. v4
+          # excludes hidden files by default, which silently dropped the
+          # analysed binary in runs 48986416926 and 48994948946 while the
+          # non-hidden build-record.json survived. This is the root-cause fix.
+          include-hidden-files: true
           if-no-files-found: warn
 
       - name: Assemble the artifact directory and record both digests
