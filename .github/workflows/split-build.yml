@@ -86,6 +86,19 @@ on:
           - openssh
           - curl
         default: openssh
+      closure_debug:
+        description: >-
+          Build the closure pair with crate debug info (`debug = 2`) and split
+          it so the stripped same-link DSO is the closure subject and the
+          detached DWARF sidecar is retained for LIMIT-0001 inlined-range
+          attribution. `none` keeps today's undebugged build byte-for-byte;
+          `split` fails the job if the split or its build-id check fails. Ignored
+          unless `closure` is true.
+        type: choice
+        options:
+          - none
+          - split
+        default: none
       families:
         description: "Comma-separated downstream families for L4/L7 (subset of curl,openssh,nginx,haproxy,redis)"
         required: false
@@ -121,6 +134,10 @@ jobs:
       # `inputs` is empty on push/pull_request, so the fallback reproduces
       # today's behaviour (`curl,openssh`) for those triggers.
       DOWNSTREAM_FAMILIES: ${{ inputs.families || 'curl,openssh' }}
+      # `split` only when a dispatch explicitly asks for the debug-bearing
+      # closure subject; every other trigger (push, pull_request, workflow_call)
+      # and `closure_debug: none` keep the undebugged build byte-for-byte.
+      CLOSURE_DEBUG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && github.event.inputs.closure_debug == 'split' && 'split' || 'none' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -180,10 +197,64 @@ jobs:
         # not inherit it, so it is set explicitly (as in qualification.yml). This
         # step also runs the phase-2 ABI courts once. `OPENSSL_RS_MONOLITHIC=1`
         # would restore the old one-archive link for comparison.
-        run: >
-          bash docker/openssl-rs-court.sh exec
-          env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4
-          bash forensics/tools/build_phase2.sh
+        #
+        # `closure_debug: split` adds `CARGO_PROFILE_RELEASE_DEBUG=2` so the
+        # crate archive carries crate DWARF; the split step below detaches it.
+        # `none` passes no debug env, so the build is byte-identical to today's.
+        run: |
+          set -euo pipefail
+          debug_env=()
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            debug_env+=(CARGO_PROFILE_RELEASE_DEBUG=2)
+            echo "closure_debug=split: building with CARGO_PROFILE_RELEASE_DEBUG=2"
+          fi
+          bash docker/openssl-rs-court.sh exec \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 "${debug_env[@]}" \
+            bash forensics/tools/build_phase2.sh
+
+      - name: Split the closure subject and retain its DWARF sidecar (closure_debug=split)
+        # One debug build, split so the stripped same-link DSO is the closure
+        # subject while its DWARF lives in the detached sidecar. `split_strip.py`
+        # exits 1 unless the split *is* a split: every retained executable
+        # section is byte-identical, the only removals are debug sections, and
+        # the GNU build-id is identical across unstripped/stripped/sidecar. The
+        # job fails here rather than falling back to the undebugged path.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && github.event.inputs.closure_debug == 'split'
+        run: |
+          set -euo pipefail
+          mkdir -p court/closure/split
+          for lib in libcrypto libssl; do
+            if ! bash docker/openssl-rs-court.sh exec \
+                 python3 evidence/frc4/split_strip.py \
+                 "artifacts/phase2/${lib}.so.3" \
+                 --out-dir court/closure/split \
+                 --report "court/closure/split/${lib}.split-report.json"; then
+              echo "::error::split_strip.py refused ${lib}.so.3; the closure subject is not a verified split"
+              exit 1
+            fi
+            for out in "${lib}.so.3.stripped" "${lib}.so.3.debug"; do
+              if [ ! -s "court/closure/split/${out}" ]; then
+                echo "::error::split produced no ${out}"
+                exit 1
+              fi
+            done
+            subject_id="$(bash docker/openssl-rs-court.sh exec readelf -n "court/closure/split/${lib}.so.3.stripped" | sed -n 's/.*Build ID: //p')"
+            sidecar_id="$(bash docker/openssl-rs-court.sh exec readelf -n "court/closure/split/${lib}.so.3.debug" | sed -n 's/.*Build ID: //p')"
+            if [ -z "$subject_id" ] || [ "$subject_id" != "$sidecar_id" ]; then
+              echo "::error::build-id mismatch for ${lib}: subject '$subject_id' sidecar '$sidecar_id'"
+              exit 1
+            fi
+          done
+          {
+            echo "### Closure debug subject (closure_debug=split)"
+            echo '```'
+            for lib in libcrypto libssl; do
+              sha256sum \
+                "court/closure/split/${lib}.so.3.stripped" \
+                "court/closure/split/${lib}.so.3.debug"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Split artifact check (five link properties, --scope split)
         run: >
@@ -397,6 +468,14 @@ jobs:
               exit 1
               ;;
           esac
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            # The debug-bearing closure subject is the stripped same-link DSO;
+            # its crate DWARF is the retained sidecar, bound to it by GNU
+            # build-id (a mismatch is a refusal before analysis).
+            artifact="court/closure/split/libcrypto.so.3.stripped"
+            output="court/closure/${CLOSURE_FAMILY}-split-debug-closure.json"
+            extra=(--debug-file "court/closure/split/libcrypto.so.3.debug")
+          fi
           bash docker/openssl-rs-court.sh exec \
             env OPENSSL_RS_COURT_DATA=10000000 \
             python3 forensics/tools/consumer_closure.py \
@@ -429,6 +508,9 @@ jobs:
             court/tmp/openssh-closure/*/install/bin/ssh
             court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0
             court/tmp/curl-closure/*/build-record.json
+            court/closure/split/*.stripped
+            court/closure/split/*.debug
+            court/closure/split/*.split-report.json
           if-no-files-found: warn
 
       - name: Assemble the artifact directory and record both digests
