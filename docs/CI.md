@@ -325,6 +325,41 @@ locally, and nothing else about it is evidence. The dominant execution risk is
 the timing-tools image build; if that does not fit a hosted runner, the job
 fails in that step and needs the qualified venue, not a cheaper approximation.
 
+### `downstream-corpus` — opt-in producer for the Phase-17 registers, not required
+
+The courts `RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` read
+`forensics/atlas/downstream-corpus.json` and
+`courts/phase17/downstream/<program>/result.json`. Only
+`courts/phase17/downstream/run_all.sh` writes them; the split-build L4/L7 lane
+writes a different pair of atlases and cannot refresh them. This lane is a
+separate workflow, `.github/workflows/downstream-corpus.yml`, not a job in
+`ci.yml`. It triggers on `workflow_dispatch` only (never on push or a pull
+request) and is explicitly **not a required check**.
+
+What the workflow does:
+
+1. builds the court image and starts the memory-capped container, then acquires
+   and builds the pinned authority (the L4/L7 probes drive it);
+2. builds the canonical split pair with the same
+   `forensics/tools/build_phase2.sh` invocation split-build uses, so the Phase-2
+   ABI courts run as a precondition;
+3. runs `run_all.sh --build`, which builds each downstream program, captures its
+   harness transcript and writes the per-program `result.json`, the aggregate
+   corpus and the generated `EVIDENCE.md`/`README.md` prose;
+4. uploads exactly those register paths as artifact
+   `downstream-corpus-<run_id>` with 14-day retention, and never commits them.
+   A separate, reviewed step ingests them.
+
+**A green run is a bounded L4/L7 corpus result, not a compatibility or safety
+claim.** The driver has no family selector: `families` is validated against the
+fixed set (`curl,git,haproxy,nginx,openssh,python`; there is no `redis`) and
+recorded, but every harness runs. The driver also links the downstream programs
+against the **frozen** prefix `artifacts/install-2ec587d7-adc238f3/`, while
+`record.py` stamps the register's `candidate` field from `Cargo.toml`; the run
+summary states both the frozen prefix's source commit and the run HEAD, so the
+regeneration is not mistaken for a rebind to the canonical pair. Rebinding is a
+reviewed driver change, not a workflow knob.
+
 ## What this gate does not prove
 
 - It does not prove parity. A court that passes means the candidate matched the

@@ -100,6 +100,13 @@ prediction.
       `courts/phase17/downstream/*/result.json`, which only
       `run_all.sh` produces — and no workflow runs it. Witnesses remain at
       `0.0.54`; retention was patched (`eaff6e55a`) but refresh needs that lane.
+      The lane now exists: `.github/workflows/downstream-corpus.yml`
+      (dispatch-only; uploads `downstream-corpus-<run_id>`, 14-day retention,
+      never commits). Remaining: dispatch it and ingest the registers in a
+      reviewed step. Caveat: the driver measures the frozen prefix
+      `artifacts/install-2ec587d7-adc238f3` while `record.py` stamps
+      `candidate` from `Cargo.toml`, so the run refreshes the freshness key but
+      does not rebind the measured binaries to the canonical pair.
 - [ ] **D3 Rustls TLS-level benchmark** (separate column; aws-lc-rs is not the
       primitive library column).
 

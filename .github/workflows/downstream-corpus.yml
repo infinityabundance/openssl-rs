@@ -1,0 +1,218 @@
+name: downstream-corpus
+
+# Opt-in producer for the Phase-17 downstream registers that the two courts
+# `RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` read:
+#
+#   forensics/atlas/downstream-corpus.json
+#   courts/phase17/downstream/<program>/result.json
+#
+# Those files are written only by `courts/phase17/downstream/run_all.sh`. The
+# split-build L4/L7 lane writes a *different* pair of atlases
+# (`forensics/downstream/{build-link,runtime-functional}-atlas.json`), so it
+# cannot refresh these registers.
+#
+# **A green run is a bounded L4/L7 corpus result, not a compatibility or safety
+# claim.** Ingesting the uploaded registers into the tree is a separate,
+# reviewed step; this workflow never commits them.
+#
+# **The driver measures the frozen prefix
+# `artifacts/install-2ec587d7-adc238f3/`**, not the canonical pair built in this
+# run (`artifacts/phase2/install/`). `run_all.sh` hardcodes that prefix, and
+# `lib/record.py` asserts the link path against it; `record.py` stamps the
+# register's `candidate` field from `Cargo.toml`. So this lane refreshes the
+# register's freshness key but does not rebind the measured binaries to the
+# pair it builds. The `Note the measured binary pair` step records that
+# divergence in the run summary. Rebinding is a reviewed driver change, not a
+# workflow knob.
+
+on:
+  workflow_dispatch:
+    inputs:
+      families:
+        description: >-
+          Comma-separated downstream families (subset of the driver's fixed
+          set: curl,git,haproxy,nginx,openssh,python). `run_all.sh` has no
+          selector, so it measures the full set; a subset is validated and
+          recorded but cannot skip harnesses.
+        required: false
+        default: "curl,git,haproxy,nginx,openssh,python"
+        type: string
+
+# Keyed to the ref. `cancel-in-progress: false`: a superseded run's registers are
+# evidence, so a newer dispatch queues rather than discarding an in-flight run.
+concurrency:
+  group: downstream-corpus-${{ github.ref }}
+  cancel-in-progress: false
+
+# Least privilege: read the checkout and upload artifacts. No contents: write.
+permissions:
+  contents: read
+
+jobs:
+  corpus:
+    name: "downstream-corpus: build pair + refresh registers"
+    runs-on: ubuntu-latest
+    # The driver runs six multi-minute upstream builds plus their live TLS
+    # harnesses and the authority/canonical-pair builds. This mirrors the
+    # split-build dispatch bound rather than leaving the run unbounded.
+    timeout-minutes: 240
+    env:
+      # `run_all.sh` has no family selector; this is validated and recorded, not
+      # used to skip harnesses (see the "Resolve the family set" step).
+      REQUESTED_FAMILIES: ${{ inputs.families }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Shallow: the build reads the working tree, not history.
+          fetch-depth: 1
+
+      - name: Record the exact candidate identity
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          echo "source commit: \`$commit\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::the checkout is not clean before the run"
+            git status --porcelain
+            exit 1
+          fi
+
+      - name: Prepare the shared scratch directory
+        run: mkdir -p court
+
+      - name: Build the court image (installs the pinned Rust toolchain)
+        run: bash docker/openssl-rs-court.sh build
+
+      - name: Start the court container (memory-capped)
+        env:
+          OPENSSL_RS_COURT_MEM: 8g
+          OPENSSL_RS_COURT_MEMSWAP: 8g
+        run: bash docker/openssl-rs-court.sh up
+
+      - name: Court preconditions
+        run: bash docker/openssl-rs-court.sh verify
+
+      - name: Assert the pinned Rust toolchain is present
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec cargo --version | tee court/toolchain.txt
+          bash docker/openssl-rs-court.sh exec rustc --version | tee -a court/toolchain.txt
+
+      - name: Acquire the authority
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_acquire.py --all
+
+      - name: Build the authority
+        run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
+
+      - name: Build the canonical split pair (reuse split-build's script)
+        # Same canonical build as `.github/workflows/split-build.yml`; this runs
+        # the Phase-2 ABI courts and installs `artifacts/phase2/install`. It is a
+        # precondition of the lane, even though `run_all.sh` measures the frozen
+        # prefix (see the header).
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 \
+            bash forensics/tools/build_phase2.sh
+
+      - name: Resolve the family set
+        # `run_all.sh` enumerates a fixed set unconditionally, so this input can
+        # only be validated and recorded, never used to skip a harness. An
+        # unknown name (e.g. `redis`, which is not in the driver) fails here
+        # rather than being silently ignored.
+        run: |
+          set -euo pipefail
+          driver_set="curl,git,haproxy,nginx,openssh,python"
+          requested="$(printf '%s' "${REQUESTED_FAMILIES:-$driver_set}" | tr -d ' ')"
+          for f in $(printf '%s' "$requested" | tr ',' ' '); do
+            case ",$driver_set," in
+              *",$f,"*) ;;
+              *) echo "::error::unknown family '$f'; run_all.sh measures: $driver_set"
+                 exit 1 ;;
+            esac
+          done
+          echo "requested families: \`$requested\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "driver measures: \`$driver_set\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$requested" != "$driver_set" ]; then
+            echo "::warning::run_all.sh has no family selector; it will measure the full set: $driver_set"
+          fi
+
+      - name: Note the measured binary pair versus the frozen prefix
+        # Makes the header's caveat visible in every run: the driver links
+        # against the frozen prefix, whose INSTALL-IDENTITY names an earlier
+        # source commit, while the register's `candidate` comes from Cargo.toml.
+        run: |
+          set -euo pipefail
+          frozen="$(python3 -c \
+            'import json; print(json.load(open("artifacts/install-2ec587d7-adc238f3/INSTALL-IDENTITY.json"))["frozen_pair"]["source_commit"])')"
+          head="$(git rev-parse HEAD)"
+          {
+            echo ""
+            echo "measured downstream prefix: \`artifacts/install-2ec587d7-adc238f3\`"
+            echo "- frozen source commit: \`$frozen\`"
+            echo "- this run HEAD: \`$head\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$frozen" != "$head" ]; then
+            echo "::warning::run_all.sh measures the frozen prefix built at $frozen, not this run's HEAD or artifacts/phase2/install; record.py stamps 'candidate' from Cargo.toml. Rebinding is a reviewed driver change."
+          fi
+
+      - name: Run the downstream driver (--build)
+        # `--build` runs each program's build.sh when its binary is absent (a
+        # fresh court container has none). `run_all.sh` sets `set -u`, never
+        # `set -e`: a failing harness is recorded as its own evidence.
+        run: |
+          set -euo pipefail
+          bash docker/openssl-rs-court.sh exec \
+            sh /work/courts/phase17/downstream/run_all.sh --build
+
+      - name: Summarise the refreshed registers
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          base = Path("courts/phase17/downstream")
+          print("\n| program | build | link | start | functional |")
+          print("|---|---|---|---|---|")
+          for p in ["curl", "git", "haproxy", "nginx", "openssh", "python"]:
+              r = json.loads((base / p / "result.json").read_text(encoding="utf-8"))
+              cells = ["PASS" if r[k]["ok"] else "FAIL"
+                       for k in ("build", "link", "start", "functional")]
+              print(f"| {p} | {' | '.join(cells)} |")
+          PY
+
+      - name: Upload the refreshed registers (uploaded only; never committed)
+        # The driver rewrites *tracked* register files, but this lane is a
+        # producer venue, not a commit venue: the bytes are uploaded for a
+        # separate reviewed ingestion. Upload only the driver's known outputs,
+        # never the whole tree.
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-corpus-${{ github.run_id }}
+          path: |
+            forensics/atlas/downstream-corpus.json
+            courts/phase17/downstream/**/result.json
+            courts/phase17/downstream/**/EVIDENCE.md
+            courts/phase17/downstream/README.md
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Confirm no tracked source was edited (registers are evidence)
+        # Same discipline as split-build: the canonical scripts regenerate
+        # tracked *evidence*, which is expected. What must never happen is an
+        # edit to the crate source or the CI definitions; fail on that and log
+        # the regenerated set.
+        run: |
+          set -euo pipefail
+          git status --porcelain >> "$GITHUB_STEP_SUMMARY" || true
+          if ! git diff --quiet -- src Cargo.toml build.rs rust-toolchain.toml .github; then
+            echo "::error::a tracked source file changed during the run"
+            git diff --stat -- src Cargo.toml build.rs rust-toolchain.toml .github
+            exit 1
+          fi
+          echo "no tracked source file changed; the regenerated registers are uploaded, not committed"
+
+      - name: Stop the court container
+        if: always()
+        run: bash docker/openssl-rs-court.sh down
