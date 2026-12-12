@@ -2,8 +2,21 @@
 
 ## What is closed — do not reopen
 
-**OpenSSH is `SAFE_COMPATIBLE = true`** at candidate source `734ab3827`, established
-by closure run **48970797497**:
+**The OpenSSH graduation claim is REFUTED.** Commit `8541600c3` was subject-lined
+"milestone: OpenSSH SAFE_COMPATIBLE"; that claim did not survive its own
+re-execution. At the frozen source the closure reported **35 failing residual
+rows** (run `48986414219`), then **3 in the 200-row embedded sample** (run
+`48994945569`), and the **population-wide** audit shows **1,898 of 2,515 residual
+sites failing**. Neither OpenSSH nor curl is graduated. Do not cite
+`8541600c3` as a safety result.
+
+Records: `docs/CLOSURE-OPENSSH-RUN-48986414219.md`,
+`docs/CLOSURE-OPENSSH-RUN-48994945569.md`, `docs/CLOSURE-CURL-RUN-48994948946.md`.
+The v1 receipt (`docs/CLOSURE-OPENSSH-RUN-48970797497.md`) is refused by verifier
+v2 because its records carry no artifact digest.
+
+The historical `734ab3827` measurement (0/246 on the 200-row sample) remains
+valid **for that sample and identity only**:
 
 | field | value |
 |---|---|

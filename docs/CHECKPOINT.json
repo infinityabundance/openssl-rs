@@ -8,9 +8,10 @@
     "openssh_safe_compatible_source_commit": "734ab3827",
     "closure_run": 48970797497
   },
-  "active_obligation": "Refresh the downstream witness registers (RT-DOWNSTREAM-CORPUS / RT-SUBSTITUTION-WITNESS) by running the new downstream-corpus lane; then re-run the two courts.",
+  "active_obligation": "Resolve or explicitly scope the 1,898 of 2,515 materialised residual sites; the exclusion bar is now population-wide (G12).",
   "completed_claims": [
-    "OpenSSH SAFE_COMPATIBLE at 734ab3827 (closure run 48970797497: 0/246 failing, 405,073/405,073 attributed, read-set complete, non-claim LIMIT-0003 non-material)",
+    "the exclusion audit is population-wide: pass+fail+scoped=population, and an embedded-sample fallback can never graduate (47dfc98b1)",
+    "the fused P-256 arm is restricted to public operands; secret paths use the CT-evidenced generic arm (753430324)",
     "LIMIT-0001 passes by attribution (DWARF DW_AT_specification, 95b23deb6)",
     "analysis read-set witness (71ab24627)",
     "non-claim/failing-row partition with material_limit gate (c75c78efe)",
@@ -24,7 +25,8 @@
     "downstream L4/L7 success for curl, openssh, nginx, haproxy, redis (run 48956792363)"
   ],
   "blocked_claims": [
-    "Promotion to main: red on Evidence determinism (844 unwired_function_in_the_current_stratum) and Active-stratum courts (7 unsafe-footprint rows; stale downstream witnesses). No protection override applied.",
+    "OpenSSH SAFE_COMPATIBLE: REFUTED. The 734ab3827 graduation (run 48970797497) was sample-based; verifier v2 refuses that receipt; the frozen-source run 48986414219 had 35 failing rows, run 48994945569 had 3 in the 200-row sample, and the population-wide audit shows 1,898 of 2,515 residual sites failing.",
+    "curl SAFE_COMPATIBLE: not established; the same 1,898 population-wide residual sites apply (run 48994948946).",
     "corpus lane dispatch: workflow must exist on the default branch before workflow_dispatch is accepted",
     "curl closure: no completed run",
     "fused P-256 CT: unrunnable under valgrind 3.19 (named SKIP); no CT pass claimed",
