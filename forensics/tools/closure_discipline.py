@@ -1054,8 +1054,45 @@ def _fallback_def_unique(before, index: int, reg: str):
     return (pos, addr, text) if mn == "lea" else None
 
 
+def _fallback_def_reaching(graph, fstart, call_addr, reg):
+    """The single ``lea`` that reaches the use of ``reg``, or ``None``.
+
+    A sound complement to :func:`_fallback_def_unique`.  That linear heuristic
+    counts every earlier write to a callee-saved register, so a register reused
+    as scratch in an earlier loop defeats it even when the writes do not reach
+    this use.  This resolves the definition through the closure engine's
+    kill-aware reaching-definition analysis and accepts only a lone ``lea``.
+    Two reaching definitions, a non-``lea`` definition, an entry definition, or
+    an analysis that cannot answer all fail closed.
+    """
+    if graph is None or fstart is None or call_addr is None:
+        return None
+    if getattr(graph, "precision", None) is None:
+        return None
+    insns = getattr(graph.precision, "insns_by_func", {}).get(fstart)
+    if not insns:
+        return None
+    try:
+        idx = next(i for i, (a, _t) in enumerate(insns) if a == call_addr)
+        cc = _closure_engine()
+        defs = cc._reaching_defs(graph, fstart, idx, reg)
+    except Exception:  # noqa: BLE001 -- an unobservable use fails closed
+        return None
+    if defs is None or len(defs) != 1:
+        return None
+    k = next(iter(defs))
+    if not isinstance(k, int) or not 0 <= k < len(insns):
+        return None
+    addr, text = insns[k]
+    mn, _ops = _instruction_parts(text)
+    if mn != "lea":
+        return None
+    return (0, addr, text)
+
+
 def _slot_load_through_copies(before, index: int, src: str,
-                              call_reg: str) -> dict | None:
+                              call_reg: str, *, graph=None, fstart=None,
+                              call_addr=None) -> dict | None:
     """Resolve ``call_reg`` through a bounded chain of ``mov reg,reg`` copies.
 
     ``index`` is the copy that writes the call register and ``src`` the
@@ -1089,7 +1126,9 @@ def _slot_load_through_copies(before, index: int, src: str,
         if mn == "mov" and len(ops) >= 2:
             info = _plain_slot_load(addr, text, current)
         elif mn.startswith("cmov") and len(ops) >= 2:
-            info = _cmov_slot_load(before, dpos, ops, current)
+            info = _cmov_slot_load(before, dpos, ops, current,
+                                   graph=graph, fstart=fstart,
+                                   call_addr=call_addr)
         else:
             info = None
         if info is None:
@@ -1126,7 +1165,8 @@ def _plain_slot_load(addr: int, text: str, reg: str) -> dict | None:
     }
 
 
-def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None:
+def _cmov_slot_load(before, index: int, ops: list[str], reg: str, *,
+                    graph=None, fstart=None, call_addr=None) -> dict | None:
     """A cmov-shaped load whose alternative arm is a materialised ``lea``.
 
     Two compiled shapes occur: the slot is loaded into the call register and a
@@ -1149,6 +1189,14 @@ def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None
             # The slot arm stays strict -- only the fallback is resolved this
             # way.
             found = _fallback_def_unique(before, index, candidate)
+            if found is None and graph is not None:
+                # The linear heuristic counts every earlier write, so a
+                # callee-saved register reused as scratch in an earlier loop
+                # defeats it.  Fall back to the engine's reaching-definition
+                # analysis, which is kill-aware: it accepts only a single
+                # ``lea`` that actually reaches the use.
+                found = _fallback_def_reaching(
+                    graph, fstart, call_addr, candidate)
             if found is None:
                 continue
             if fallback_def is not None:
@@ -1220,10 +1268,13 @@ def _slot_load(site: dict, graph) -> dict | None:
         if mn == "mov" and len(ops) >= 2:
             copy_src = _register_copy_source(text, reg)
             if copy_src is not None:
-                return _slot_load_through_copies(before, index, copy_src, reg)
+                return _slot_load_through_copies(
+                    before, index, copy_src, reg, graph=graph, fstart=fstart,
+                    call_addr=call_site)
             return _plain_slot_load(addr, text, reg)
         if mn.startswith("cmov") and len(ops) >= 2:
-            return _cmov_slot_load(before, index, ops, reg)
+            return _cmov_slot_load(before, index, ops, reg, graph=graph,
+                                   fstart=fstart, call_addr=call_site)
         return None
     return None
 

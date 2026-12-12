@@ -18281,6 +18281,33 @@ REGISTRATION_ATEXIT_DRAIN = "run_atexit_handlers"
 # witnesses.  A second `call *(%reg)` in the same function is a different site.
 REGISTRATION_ATEXIT_CALL_SITE = 0x2D9C94
 REGISTRATION_ATEXIT_CALL_SITE_PIN = ('OPENSSL_cleanup', 0x64)
+# A second, separately inlined drain of the same `STOP_HANDLERS` list.  The
+# compiler inlines `run_atexit_handlers` into both the exported shim's cleanup
+# path and the runtime's own `local_openssl_cleanup`; the binary site in the
+# latter is `call *(%rbx)` at `local_openssl_cleanup + 0x97`.  It is the same
+# mechanism, proved by the same source witness (one `OPENSSL_atexit` writer,
+# one list publication, the drain reading `(*curr).handler`).  Each entry is a
+# `(recorded literal, (symbol leaf, offset))` pin re-derived per image; a site
+# that is neither the primary nor a re-derived extra still refuses.
+REGISTRATION_ATEXIT_EXTRA_CALL_SITES = (
+    (0x19D067, ('local_openssl_cleanup', 0x97)),
+)
+
+
+def _registration_atexit_extra_site(g, addr):
+    """The enumerated extra drain site matching ``addr`` in this image, or None."""
+    if addr is None:
+        return None
+    vintage = _site_pin_vintage(g)
+    for literal, pin in REGISTRATION_ATEXIT_EXTRA_CALL_SITES:
+        resolved = _pin_site_addr(g, pin)
+        if resolved is None and vintage is None:
+            # A synthetic test graph cannot re-derive the pin; fall back to the
+            # recorded literal, matching the scalar-pin behaviour.
+            resolved = literal
+        if resolved is not None and addr == resolved:
+            return {"literal": literal, "pin": pin, "address": addr}
+    return None
 
 
 def _registration_atexit_refusal(name: str, site: dict, reason: str,
@@ -18460,12 +18487,22 @@ def registration_atexit_witness(g: "DsoGraph", site: dict, name: str):
     enumerated site.  Six independent conditions must hold; each failure has
     its own reason.
     """
-    if (site.get("addr") != _pinned_site("REGISTRATION_ATEXIT_CALL_SITE", g)
-            and "e7-atexit-site-address" not in _MUTED):
-        return None, None
-    base = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
-    if base != REGISTRATION_ATEXIT_SITE:
-        return None, None
+    addr = site.get("addr")
+    primary = _pinned_site("REGISTRATION_ATEXIT_CALL_SITE", g)
+    extra = None
+    if addr != primary and "e7-atexit-site-address" not in _MUTED:
+        extra = _registration_atexit_extra_site(g, addr)
+        if extra is None:
+            return None, None
+    if extra is None:
+        base = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
+        if base != REGISTRATION_ATEXIT_SITE:
+            return None, None
+    else:
+        # The extra site's identity is carried by its (symbol, offset) pin; a
+        # different leaf in the same image never matches the pin.
+        if _external_function_leaf(name) != extra["pin"][0]:
+            return None, None
     opnd = _registration_atexit_site_shape(site)
     if not opnd:
         return None, None
@@ -18666,11 +18703,13 @@ def registration_atexit_witness(g: "DsoGraph", site: dict, name: str):
                 "other list writes are the drain's NULL swap/store"),
         interface=(f"int {REGISTRATION_ATEXIT_SYMBOL}(void (*handler)(void)); "
                    f"-- {cb['declaration']}"),
-        basis=("the enumerated `OPENSSL_cleanup` site reads the node's first "
-               "field at offset 0; a scan of `src/` finds exactly one "
-               "handler-field writer (OPENSSL_atexit, forwarding its parameter "
-               "unchanged), exactly one non-NULL list publication "
-               "(OPENSSL_atexit), and no other writer; the admitted header "
+        basis=("each enumerated drain site reads the node's first field at "
+               "offset 0 (the exported shim's `OPENSSL_cleanup` and the "
+               "inlined `local_openssl_cleanup`); a scan of `src/` finds "
+               "exactly one handler-field writer (OPENSSL_atexit, forwarding "
+               "its parameter unchanged), exactly one non-NULL list "
+               "publication (OPENSSL_atexit), and no other writer; the "
+               "admitted header "
                "declares the interface; "
                + ("the entry point is in .dynsym" if export is not None else
                   "the entry point is not in .dynsym, but a localised "
@@ -30190,6 +30229,16 @@ E7DSO_CELLS = (
     ("dso_shared12CONF_SSL_GET", "conf_ssl_get"),
     ("dso_shared16CONF_SSL_GET_CMD", "conf_ssl_get_cmd"),
     ("dso_shared19OPENSSL_INIT_CRYPTO", "OPENSSL_init_crypto"),
+    # Two further LazySymbol cells reachable from the OpenSSH closure.  Each is
+    # the same publication shape as the cells above (a resolve that stores
+    # `dlsym(RTLD_DEFAULT, <export>)` into the cell and publishes the PRESENT
+    # state; the resolve helper may be inlined or the out-of-line
+    # `resolve_shared_symbol`); the export is a documented process-global
+    # libcrypto entry point, so the target is the other DSO's implementation.
+    # This is an enumeration extension, not a class widening: the same witness
+    # and the same writer/defect rules apply and an unlisted cell is refused.
+    ("dso_shared15OPENSSL_CLEANUP", "OPENSSL_cleanup"),
+    ("dso_shared10OBJ_NID2LN", "OBJ_nid2ln"),
 )
 
 
@@ -30275,14 +30324,23 @@ def _e7_direct_callers_raw(g, target):
     return out
 
 
-def _e7dso_literal(g, insns, call_idx):
-    """The literal C string passed to the call, or None (negative control)."""
+def _e7dso_literal(g, insns, call_idx, *, arg_reg="rsi"):
+    """The literal C string passed to the call, or None (negative control).
+
+    ``dlsym(RTLD_DEFAULT, name)`` passes the name in ``%rsi``; the in-image
+    ``dso_shared::resolve_shared_symbol(name, flags)`` helper passes it in
+    ``%rdi``.  The caller names which argument register the callee uses.
+    """
+    if arg_reg == "rdi":
+        wanted = ("%rdi", "%edi")
+    else:
+        wanted = ("%rsi", "%esi")
     for k in range(call_idx - 1, max(-1, call_idx - 8), -1):
         text = insns[k][1]
         mn, _rest, ops = _insn_parts(text)
         if not ops:
             continue
-        if ops[-1] in ("%rsi", "%esi"):
+        if ops[-1] in wanted:
             tgt = _insn_comment_addr(text)
             if tgt is not None:
                 name = g.cstring_at(tgt)
@@ -30330,13 +30388,22 @@ def _e7dso_store_signature(g, insns, idx):
         # The candidate begins inside the call instruction's bytes: this is a
         # linear-sweep artifact, never an independently executed store.
         return "overlap", None, None, {"text": text, "call": call_text}
-    if E7DSO_DLSYM not in call_text:
+    # Two compiled shapes resolve the LazySymbol: the resolve helper is inlined
+    # (a direct `dlsym(RTLD_DEFAULT, name)` call, name in `%rsi`) or it is an
+    # out-of-line call to the in-image `dso_shared::resolve_shared_symbol`
+    # (name in `%rdi`).  Both are the same documented resolver; any other
+    # callee is refused, so this does not admit an arbitrary `call`-then-store.
+    if E7DSO_DLSYM in call_text:
+        arg_reg = "rsi"
+    elif "resolve_shared_symbol" in call_text:
+        arg_reg = "rdi"
+    else:
         return "refuse", None, "cell-store-caller-is-not-dlsym", {
             "call": call_text}
     if state is None:
         return "refuse", None, "cell-store-does-not-publish-the-state", {
             "text": text}
-    literal = _e7dso_literal(g, insns, call_idx)
+    literal = _e7dso_literal(g, insns, call_idx, arg_reg=arg_reg)
     if literal is None:
         return "refuse", None, "dlsym-symbol-is-not-a-literal", {
             "call": call_text}

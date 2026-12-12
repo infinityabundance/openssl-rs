@@ -704,6 +704,7 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
             self.sha256 = digest
             self.functions = functions
             self.funcs = funcs
+            self.precision = None
 
     @classmethod
     def _graph(cls, *, slot=None, fallback_symbol="default_free",
@@ -760,6 +761,23 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
                 (0x500015, "test   %rax,%rax"),
                 (0x500018, "cmove  %r15,%rax"),
                 (0x50001F, "call   *%rax"),
+            ]
+        elif reader == "reused_scratch":
+            # The real build's shape: `%r15` is scratch in an earlier loop, then
+            # the fallback `lea` is the preheader definition.  The linear
+            # unique-def heuristic counts all three writes and refuses; the
+            # kill-aware reaching analysis sees only the `lea` (index 2).
+            reader_insns = [
+                (0x500000, "mov    $0x1,%r15"),
+                (0x500003, "mov    $0x2,%r15"),
+                (0x500006, "lea    0x2a000(%%rip),%%r15        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500010, "je     0x500017"),
+                (0x500017, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
+                 % slot),
+                (0x50001E, "test   %rax,%rax"),
+                (0x500021, "cmove  %r15,%rax"),
+                (0x500028, "call   *%rax"),
             ]
         elif reader == "hoisted_ambiguous":  # two leas of the fallback register
             reader_insns = [
@@ -826,6 +844,7 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
             "copy_load": 0x50000E,
             "hoisted": 0x500022,
             "prologue": 0x50001F,
+            "reused_scratch": 0x500028,
             "hoisted_ambiguous": 0x50002C,
             "not_slot": 0x50000C,
             "overlong": 0x500025,
@@ -994,6 +1013,47 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
         self.assertEqual(result["slot"], hex(self.SLOT))
         self.assertEqual(result["fallback_site"], "0x500000")
         self.assertIn("default_free", result["fallback_symbol"])
+
+    # -- a fallback whose linear unique-def scan is defeated by scratch reuse --
+
+    def _reused_scratch_graph(self):
+        graph = self._graph(reader="reused_scratch")
+        graph.precision = SimpleNamespace(
+            insns_by_func={0x500000: graph.functions[0][1]})
+        return graph
+
+    def _load_for_reused_scratch(self, engine):
+        graph = self._reused_scratch_graph()
+        with mock.patch.object(cd, "_closure_engine", return_value=engine):
+            return cd._slot_load(
+                self._site(call_site=hex(self._call_for("reused_scratch"))),
+                graph)
+
+    def test_a_fallback_resolved_by_reaching_defs_passes(self) -> None:
+        engine = SimpleNamespace(_reaching_defs=lambda g, f, i, r: {2})
+        load = self._load_for_reused_scratch(engine)
+        self.assertIsNotNone(load)
+        self.assertEqual(load["slot"], self.SLOT)
+        self.assertEqual(load["fallback_site"], 0x500006)
+        self.assertIn("default_free", load["fallback_symbol"])
+
+    def test_without_the_reaching_analysis_the_reused_scratch_shape_fails(self) -> None:
+        # No precision/CFG on the graph: the reaching fallback cannot run, so
+        # the linear heuristic's refusal stands.  This is the negative control
+        # proving the new rule is load-bearing rather than a widening.
+        graph = self._graph(reader="reused_scratch")
+        load = cd._slot_load(
+            self._site(call_site=hex(self._call_for("reused_scratch"))),
+            graph)
+        self.assertIsNone(load)
+
+    def test_two_reaching_fallback_definitions_still_fail(self) -> None:
+        engine = SimpleNamespace(_reaching_defs=lambda g, f, i, r: {0, 2})
+        self.assertIsNone(self._load_for_reused_scratch(engine))
+
+    def test_a_reaching_fallback_that_is_not_a_lea_still_fails(self) -> None:
+        engine = SimpleNamespace(_reaching_defs=lambda g, f, i, r: {1})
+        self.assertIsNone(self._load_for_reused_scratch(engine))
 
 
 class StructFieldDispatchContractControls(unittest.TestCase):
@@ -2688,6 +2748,125 @@ class InlinedRangeSideTableControls(unittest.TestCase):
         self.assertFalse(row["bar"]["passes"])
         self.assertEqual(row["source"], "graph.limits[0]")
         self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ADMITTED)
+
+
+class DsoResolverRuleControls(unittest.TestCase):
+    """The `dso_shared` LazySymbol publication resolver.
+
+    The new rule is narrow: the store to the enumerated cell must come from the
+    documented resolver -- an inlined `dlsym` (name in `%rsi`) or the in-image
+    `resolve_shared_symbol` helper (name in `%rdi`) -- and the name literal must
+    be the cell's declared export.  A different callee, a different stored
+    register, or a foreign literal is still refused, and an unlisted cell is not
+    recognised at all.
+    """
+
+    CELL = 0x9000
+    STRING = 0x5000
+    CLEANUP = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10dso_shared15"
+               "OPENSSL_CLEANUP.llvm.1")
+    UNLISTED = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10dso_shared11"
+                "SOME_OTHER.llvm.1")
+
+    class _Fake:
+        def __init__(self, insns, symbol, literal):
+            self.functions = [(0x1000, insns)]
+            self.funcs = {0x1000: "f"}
+            self.names_at = {0x9000: [symbol]}
+            self._literal = literal
+
+        def cstring_at(self, addr):
+            return self._literal if addr == 0x5000 else None
+
+    @classmethod
+    def _insns(cls, *, callee="resolve_shared_symbol", value="%rax",
+               cell=0x9000, symbol=None):
+        symbol = cls.CLEANUP if symbol is None else symbol
+        if callee == "resolve_shared_symbol":
+            head = [
+                (0x1000, "lea    0x5000(%rip),%rdi        # 5000 <anon>"),
+                (0x1007, "xor    %esi,%esi"),
+                (0x1009, "call   2000 <_RNdso_shared21resolve_shared_symbol>")
+                ,
+            ]
+        elif callee == "dlsym":
+            head = [
+                (0x1000, "xor    %edi,%edi"),
+                (0x1002, "lea    0x5000(%rip),%rsi        # 5000 <anon>"),
+                (0x1009, "call   2000 <dlsym@plt>"),
+            ]
+        else:
+            head = [
+                (0x1000, "lea    0x5000(%rip),%rdi        # 5000 <anon>"),
+                (0x1007, "xor    %esi,%esi"),
+                (0x1009, "call   2000 <some_other_helper>"),
+            ]
+        tail = [
+            (0x100e, "test   %rax,%rax"),
+            (0x1011, "je     0x1020"),
+            (0x1013, "mov    %s,0x9000(%%rip)        # %x <%s>"
+             % (value, cell, symbol)),
+            (0x101a, "movb   $0x2,0x9008(%%rip)        # %x <state>"
+             % (cell + 8,)),
+        ]
+        return head + tail
+
+    @classmethod
+    def _graph(cls, **kw):
+        symbol = kw.get("symbol") or cls.CLEANUP
+        literal = kw.pop("literal", "OPENSSL_cleanup")
+        return cls._Fake(cls._insns(**kw), symbol, literal)
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    def test_the_cleanup_cell_is_enumerated(self) -> None:
+        graph = self._graph()
+        cell = self.cc._e7dso_cell(graph, self.CELL)
+        self.assertIsNotNone(cell)
+        self.assertEqual(cell["export"], "OPENSSL_cleanup")
+
+    def test_an_unlisted_cell_is_not_recognised(self) -> None:
+        graph = self._graph(symbol=self.UNLISTED)
+        self.assertIsNone(self.cc._e7dso_cell(graph, self.CELL))
+
+    def test_the_resolve_helper_publication_is_a_writer(self) -> None:
+        graph = self._graph(callee="resolve_shared_symbol")
+        kind, info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "writer")
+        self.assertEqual(info["export"], "OPENSSL_cleanup")
+        self.assertEqual(why, "OPENSSL_cleanup")
+
+    def test_the_inlined_dlsym_publication_is_a_writer(self) -> None:
+        graph = self._graph(callee="dlsym")
+        kind, info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "writer")
+        self.assertEqual(why, info["export"])
+
+    def test_a_different_callee_is_still_refused(self) -> None:
+        graph = self._graph(callee="other")
+        kind, _info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "refuse")
+        self.assertEqual(why, "cell-store-caller-is-not-dlsym")
+
+    def test_a_different_stored_register_is_still_refused(self) -> None:
+        graph = self._graph(value="%rdx")
+        kind, _info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "refuse")
+        self.assertEqual(why, "cell-store-value-is-not-the-dlsym-return")
+
+    def test_a_foreign_literal_is_a_writer_defect(self) -> None:
+        graph = self._Fake(self._insns(callee="resolve_shared_symbol"),
+                           self.CLEANUP, "EVP_something_else")
+        writers, _artifacts, defects = self.cc._e7dso_cell_writers(
+            graph, self.CELL)
+        self.assertEqual(writers, [])
+        self.assertTrue(any(d["reason"] == "dlsym-literal-is-not-the-export"
+                            for d in defects), defects)
 
 
 if __name__ == "__main__":
