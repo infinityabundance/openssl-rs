@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T05:19:05-05:00",
+  "generated_utc": "2026-12-12T06:50:32-05:00",
   "candidate": {
-    "commit": "58a66d890feba1c45ec5eca947b2160bce73ffe6",
+    "commit": "734ab3827c08b11ada6a9436bce47f1fe1650d16",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "668d7fc454d81fa3506f9f42adb1f71f9854c9a5",
+    "tree": "7e63d5bdb341eb18590239f630e0af81fae5cd40",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29229,
+    "tracked_file_count_at_commit": 29248,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 58a66d890feba1c45ec5eca947b2160bce73ffe6 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 734ab3827c08b11ada6a9436bce47f1fe1650d16 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2191,
+  "input_count": 2209,
   "inputs": [
     {
       "path": ".git",
@@ -1485,8 +1485,8 @@
     {
       "path": "courts/phase18/timing/ecdsa_ct.c",
       "role": "tool",
-      "bytes": 5470,
-      "sha256": "c1240b3ec94573b42c953bcbd151fb07b8645a9a9cdbfa7c7ec39b5afe0fd648"
+      "bytes": 12449,
+      "sha256": "6531eafdfcb628820c6594e6f920b30b84d1aeff60ec152eb1ed4fcb5ac5bccb"
     },
     {
       "path": "courts/phase18/timing/ecdsa_dudect.c",
@@ -2277,8 +2277,8 @@
     {
       "path": "docs/CI.md",
       "role": "doc",
-      "bytes": 21969,
-      "sha256": "1b3feb8b514ccca1ef6de217a04f92d6c512495b55456c3392b52e76030bee5c"
+      "bytes": 24553,
+      "sha256": "f3b684cdb315023a9c75a6a6a4bbade987b9a5f87d03b11dc39dca2a67a4a6ae"
     },
     {
       "path": "docs/CLOSURE-DISCIPLINE.md",
@@ -2327,6 +2327,12 @@
       "role": "doc",
       "bytes": 8665,
       "sha256": "5595e83ed45b8348fe4ac7a61a0144f447cae0e0eff30e8fe7e7833f01318ae4"
+    },
+    {
+      "path": "docs/CLOSURE-OPENSSH-RUN-48962491254.md",
+      "role": "doc",
+      "bytes": 12599,
+      "sha256": "685d595df04a0fe57ad60e078a894c74e50a9844bd1052dc7f25b8b785b5e7c3"
     },
     {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
@@ -2629,6 +2635,12 @@
       "sha256": "8f2bc60acb7bf4868e50da9f54e8c6446c0a46e41f1a2186bb79acb79ea1b358"
     },
     {
+      "path": "docs/INCIDENT-CONTEXT-2026-12-12.md",
+      "role": "doc",
+      "bytes": 1891,
+      "sha256": "14dbceb16a09b9a42efda8cfbf4742e27de30fe35087ca77fa1a2e59015f9d88"
+    },
+    {
       "path": "docs/INDEPENDENCE.md",
       "role": "doc",
       "bytes": 13565,
@@ -2727,8 +2739,8 @@
     {
       "path": "docs/OWNERSHIP-DELEGATION-CLASSIFICATION-2026-12-12.md",
       "role": "doc",
-      "bytes": 4507,
-      "sha256": "3614467f2e7b5bc45c3b3074a86cf413668dd3fc7f2da026133237a873fd041b"
+      "bytes": 5678,
+      "sha256": "d94af7bfc91f5d4b43222aadd5219f573bf40c480d8d2426397ed34b260d3620"
     },
     {
       "path": "docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md",
@@ -2747,6 +2759,12 @@
       "role": "doc",
       "bytes": 4416,
       "sha256": "a3fc424c6330e23f270058a62e3ab26b1c1c8f3fda7c5d9ec573a51454e1e1a9"
+    },
+    {
+      "path": "docs/P256-FUSED-CIOS-2026-12-12.md",
+      "role": "doc",
+      "bytes": 6529,
+      "sha256": "1164305c24dd0f81ceec3b88229198a10cceaad3f3f0b4c2aa7c001cc6580952"
     },
     {
       "path": "docs/P256-OPTIMISATION-ATTEMPTS-2026-12-11.md",
@@ -3297,8 +3315,8 @@
     {
       "path": "docs/RELEASE_GATES.md",
       "role": "doc",
-      "bytes": 47318,
-      "sha256": "ae8e710f34796ce273e676b1c3c640618bf6e6b21e636a96e7546f835bcbcb21"
+      "bytes": 49565,
+      "sha256": "058b6eef64c3e2eb631d12e3b9b5704352e92fabb30a530686b6de10b80162ab"
     },
     {
       "path": "docs/REMAINING-TODOS-2026-12-08.md",
@@ -3375,8 +3393,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 6626,
-      "sha256": "de824418e551674bd2eeb51a36cfb4dcbf8d32f4426f7cbf1935ecbda31ca900"
+      "bytes": 9762,
+      "sha256": "e5b6c2d089a7e239866056d0e0ce28659abf962ed899bffdacd8a2e5559dd23f"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -4275,14 +4293,14 @@
     {
       "path": "forensics/tools/ci_ct_release_gate.sh",
       "role": "tool",
-      "bytes": 4270,
-      "sha256": "5d0727877285e147fcb8d34f24a9bef4a048abf4ee96b93369abff4283106a15"
+      "bytes": 4357,
+      "sha256": "5e86236cba3e03e1bd7dd26d8ff06566eaa19cde15cbe19420187c4a3d0ccd32"
     },
     {
       "path": "forensics/tools/closure_discipline.py",
       "role": "tool",
-      "bytes": 175902,
-      "sha256": "643e6e335420fe0e9894de2976246dd35f1a811ec57ebdc14233d615691a9fae"
+      "bytes": 178330,
+      "sha256": "d80cd14c03e0ae47d46876eee8646b6848a685481370678f987c5712e079330e"
     },
     {
       "path": "forensics/tools/code_scanning_export.py",
@@ -4317,8 +4335,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2398851,
-      "sha256": "657e499900db6cb1fa625a8b8094d155bab4b4a75adaeed58ed3cc8971a6356d"
+      "bytes": 2402302,
+      "sha256": "c58651ddba6f713136163c753c5ab7d7dda750f8fc8d10adaf497591ffd0c26c"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -4353,8 +4371,8 @@
     {
       "path": "forensics/tools/ct_release_gate.py",
       "role": "tool",
-      "bytes": 614783,
-      "sha256": "5554494398d261f82e501fda9f76fa61c0af704d534bbfff13472e180dce9948"
+      "bytes": 626702,
+      "sha256": "77e35cd8c54a92d8bb16197bc1edc515dab345934d53ca8ed3525b70441ad786"
     },
     {
       "path": "forensics/tools/ct_witness_record.py",
@@ -6451,6 +6469,84 @@
       "sha256": "58553db0c3b14ed851026b7dbebe987db7523b26ffd53e49941ed4e428dc43a5"
     },
     {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/expected/curl/result.json",
+      "role": "evidence",
+      "bytes": 910,
+      "sha256": "81bb73bc9d3f6e2bf5c2eaa3607497cf497fc5cc6b87bc3d9a72b5c6c8d06472"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/expected/git/result.json",
+      "role": "evidence",
+      "bytes": 1166,
+      "sha256": "809b3315384f4a0ddf9f4002d3d72ded4e7bbfe112715bafc44f92cf0e308cfe"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/expected/haproxy/result.json",
+      "role": "evidence",
+      "bytes": 1053,
+      "sha256": "8469a6b5893811dcdabe355997165188e5bf50b1869b2637d6bfc271880d2595"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/expected/nginx/result.json",
+      "role": "evidence",
+      "bytes": 1059,
+      "sha256": "7f98af0c685d20bbe217ac255e0d236cea954023c04a8b325187bdd480b3f989"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/expected/openssh/result.json",
+      "role": "evidence",
+      "bytes": 1178,
+      "sha256": "f6a3940e40ebfe9ebc6f61b3ae18505c11fed2b40e5296904af8dc4dfe45ef86"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/expected/python/result.json",
+      "role": "evidence",
+      "bytes": 1005,
+      "sha256": "ee595a671a958fdfe7e25f6f02488863f7b374598823354220cdf55556746d88"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/curl/build.sh",
+      "role": "tool",
+      "bytes": 183,
+      "sha256": "7f08daaea6492d1bfce3d59d4573544c47637ab792e78ecc8e877a76de8ed555"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/git/build.sh",
+      "role": "tool",
+      "bytes": 178,
+      "sha256": "bc2f89213a5df6c65001a5ec6ea5bfe48ae2b24dbad0843e96bd7a13118fbee0"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/haproxy/build.sh",
+      "role": "tool",
+      "bytes": 198,
+      "sha256": "74f699fed33b7aa8cbe83eaac5fcd9f762560230d9efc4e371827387814ce089"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/history.json",
+      "role": "evidence",
+      "bytes": 3,
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/nginx/build.sh",
+      "role": "tool",
+      "bytes": 188,
+      "sha256": "abede88e7a6922dcd6effb5cea066f8cb99c4177429ba134c065e41a9770fb11"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/openssh/build.sh",
+      "role": "tool",
+      "bytes": 198,
+      "sha256": "c5c73e4b89bc11c3631b6216f0eaa21d2df50b0bb2f4977a7c3b67d3cbdf2f66"
+    },
+    {
+      "path": "forensics/tools/tests/fixtures/downstream_legacy/inputs/python/build.sh",
+      "role": "tool",
+      "bytes": 195,
+      "sha256": "883f2eb8f393e6a99a39c938b16acf020d94e36ba97584488949b77673299a02"
+    },
+    {
       "path": "forensics/tools/tests/test_a11_identity.py",
       "role": "tool",
       "bytes": 8338,
@@ -6609,8 +6705,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 120369,
-      "sha256": "4cbee5f4c07f1be50e0ab4563026d9c11c17f17e5bbb6a9ba17e8d4188a8f993"
+      "bytes": 128271,
+      "sha256": "c7eac76aa108303e9c3c0ad9b632185899fd973669aadf29b433895e52e5d797"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
@@ -6639,8 +6735,8 @@
     {
       "path": "forensics/tools/tests/test_ct_release_gate.py",
       "role": "tool",
-      "bytes": 14080,
-      "sha256": "a5c14a12a8c27f36c10a060a5f656d1f3b51b80acf9dfa3a75bcf12a0ce51ba6"
+      "bytes": 23310,
+      "sha256": "1f3f661e28e194c7a92fcd67d2524afa0f733973b85a90982dc779b1f59c81bf"
     },
     {
       "path": "forensics/tools/tests/test_ct_witness_delta.py",
@@ -6665,6 +6761,12 @@
       "role": "tool",
       "bytes": 4445,
       "sha256": "e50d0da68cc9ce730ecfc0244aa80c274527cd5fea860342f1c561e6f838f1b5"
+    },
+    {
+      "path": "forensics/tools/tests/test_downstream_corpus_identity.py",
+      "role": "tool",
+      "bytes": 10100,
+      "sha256": "90a2f8a0399dda0e3e0eb580b37bede248648f1040ad82ddc300f4a67c741a64"
     },
     {
       "path": "forensics/tools/tests/test_downstream_runtime_output.py",
@@ -9367,6 +9469,12 @@
       "sha256": "d1774148aea6be1f33ef46d17210ea2173a8793bc787c5351eaa894927e35964"
     },
     {
+      "path": "src/ec/p256/cios.rs",
+      "role": "source",
+      "bytes": 27406,
+      "sha256": "86448f1141df32336241dbb019ada1787d02b87bfcaf055dd378d662a726fcc4"
+    },
+    {
       "path": "src/ec/p256/fixed_base.rs",
       "role": "source",
       "bytes": 121160,
@@ -9381,8 +9489,8 @@
     {
       "path": "src/ec/p256.rs",
       "role": "source",
-      "bytes": 62132,
-      "sha256": "0ddeff62bb7bd5d80b9a18fbe76dd5ce53ff24bbd7f53e338971843b54f7f651"
+      "bytes": 64669,
+      "sha256": "9ca3b78116a3600cabb46b11c9376ca8b89247fc0e0aad92b376f8fa5a0cd836"
     },
     {
       "path": "src/ec/p384.rs",
