@@ -457,3 +457,16 @@ verification step must confirm the shards are in the artifact.
 **Prediction.** A run at `867ccdf2c` should report `exclusions_failing` 2, with
 `COV-0001` passing on the index and `LIMIT-0001` and `LIMIT-0004` remaining.
 That is a **prediction**, not an observation.
+
+### LIMIT-0001 build-profile finding (2026-12-11)
+
+`LIMIT-0001` cannot be closed for the current candidate by parser work. The candidate
+DSO carries DWARF v4 (`.debug_info` 1,405,537 B; 19,759 `DW_TAG_subprogram` and 53,927
+`DW_TAG_inlined_subroutine` DIEs), but all 644 CUs are std/core/alloc/
+compiler-builtins/hashbrown/libc/memchr and none is a crate CU, so no inlined range for a
+crate file exists to attribute. The limit is a property of the **build profile**, not of
+the analysis: the closure candidate must be built with crate debug info
+(`CARGO_PROFILE_RELEASE_DEBUG=1`, detached, as PFP-54 does) before PFP-54's parsers plus
+`.debug_line` file-table resolution can attribute inlined ranges per file. The read-set
+witness for `LIMIT-0004` landed at `6dec56de8` with a stated scope. Full record:
+`docs/LIMIT-0001-DWARF-2026-12-11.md`.
