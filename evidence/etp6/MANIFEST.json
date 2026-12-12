@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T20:53:06-05:00",
+  "generated_utc": "2026-12-11T21:35:07-05:00",
   "candidate": {
-    "commit": "7c27c315d37ee14a30579c09b83d9e8ac605a510",
+    "commit": "f9973bf48712d98c1e05e7b263e6fee982b77249",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "b802d7fdf83cfbe1602f3a30e608bd4e30f4b0b6",
+    "tree": "37fab41d66b89e658557662a398a86c782ae8a1d",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29218,
+    "tracked_file_count_at_commit": 29219,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 7c27c315d37ee14a30579c09b83d9e8ac605a510 -- <paths> (never a copy of the working tree)",
+    "method": "git archive f9973bf48712d98c1e05e7b263e6fee982b77249 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2181,
+  "input_count": 2182,
   "inputs": [
     {
       "path": ".git",
@@ -2283,8 +2283,8 @@
     {
       "path": "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md",
       "role": "doc",
-      "bytes": 22548,
-      "sha256": "d7aa4079fe1f8082d4c10cf2a5ebd378c50525baa21641f1d0336ce1d17b4429"
+      "bytes": 25285,
+      "sha256": "147e97ddf20387fae491cf9c1920a12370285de669b4b0c7db0d33d294e7a1a5"
     },
     {
       "path": "docs/CLOSURE-OPENSSH-RUN-48672696591.md",
@@ -2315,6 +2315,12 @@
       "role": "doc",
       "bytes": 14112,
       "sha256": "df9717000a8387bd06174e92717faa3173c86b93f540de4fd6f6be4abb4b364b"
+    },
+    {
+      "path": "docs/CLOSURE-OPENSSH-RUN-48908178554.md",
+      "role": "doc",
+      "bytes": 8665,
+      "sha256": "5595e83ed45b8348fe4ac7a61a0144f447cae0e0eff30e8fe7e7833f01318ae4"
     },
     {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
@@ -3315,8 +3321,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-11.md",
       "role": "doc",
-      "bytes": 13602,
-      "sha256": "4816182f5c8285fbbe0f956b9dbbbafe0b00a5c0150a7a10abf2eae96fef1db5"
+      "bytes": 14021,
+      "sha256": "491b46f8ce3b77e42916a4733af682e67391de3cdffd63c12c2ec5951b943f2b"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -3363,14 +3369,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 327940,
-      "sha256": "7f36eb8e0e11ea554927a9d865c2fc9ccdc6b3cef6ad40d3925e25df95ae30d1"
+      "bytes": 332013,
+      "sha256": "65d432f84c4ae2df21c48b28c5619647532b1527c9ae89e22af9d78e0366b00a"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 231259,
-      "sha256": "cbcd70dee5bd7b18de781880c62d8262e784c9b1150fb3e0329669769377a3b1"
+      "bytes": 233927,
+      "sha256": "a36c5018cd25aeecd2fb48b45466fc78fa3723d86006a7a611ef023278f0501a"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -13238,8 +13244,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4611,
-    "tracked_textual_occurrences": 357510,
+    "tracked_files_referencing_court_tmp": 4614,
+    "tracked_textual_occurrences": 357517,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
