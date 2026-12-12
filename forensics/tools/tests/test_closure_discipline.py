@@ -3155,6 +3155,77 @@ class SiblingAllocatorRuleControls(unittest.TestCase):
     def test_a_missing_is_shared_guard_is_refused(self) -> None:
         self.assertIsNone(self._witness(guard=False))
 
+    def _tail_graph(self, *, open_target=False):
+        # The load and the is_shared guard sit in a predecessor block; the site
+        # block ends in the indirect tail jump and contains no definition.  The
+        # source block's predecessors are closed, so the load still dominates
+        # the jump.  `open_target` inserts an earlier jump to an unaccounted
+        # address, which makes the site block a known fallthrough of an open
+        # source block; its incoming state is then not proven and it must
+        # refuse.
+        insns = [
+            (0x1000, "lea    0x8(%rsp),%rdi"),
+            (0x1007, self.ALLOC),
+        ]
+        if open_target:
+            insns += [
+                (0x100C, "je     9000 <outside>"),
+                (0x100E, "mov    0x8(%rsp),%rax"),
+                (0x1012, "test   %rax,%rax"),
+                (0x1015, "je     1030 <join>"),
+                (0x1017, "mov    %rbx,%rcx"),
+                (0x101A, "jmp    *%rax"),
+                (0x1030, "ret"),
+            ]
+            site = 0x101A
+        else:
+            insns += [
+                (0x100C, "mov    0x8(%rsp),%rax"),
+                (0x1010, "test   %rax,%rax"),
+                (0x1013, "je     1030 <join>"),
+                (0x1015, "mov    %rbx,%rcx"),
+                (0x1018, "jmp    *%rax"),
+                (0x1030, "ret"),
+            ]
+            site = 0x1018
+        g = _SynthGraph({self.FSTART: insns},
+                        {self.FSTART: "malloc_request"})
+        text = [t for a, t in insns if a == site][0]
+        return g, {"kind": "jmp", "func": self.FSTART, "addr": site,
+                   "text": text}
+
+    def test_a_tail_call_with_the_load_in_a_predecessor_resolves(self) -> None:
+        g, site = self._tail_graph()
+        w = self.cc.sibling_allocator_witness(
+            g, site, g.funcs[self.FSTART])
+        self.assertIsNotNone(w)
+        self.assertIn("Allocator.malloc", w["slot"])
+
+    def test_a_tail_call_site_reached_from_an_open_edge_is_refused(self) -> None:
+        # The site block is the known fallthrough of a jump to an unaccounted
+        # address, so its incoming state is not proven; the load above it must
+        # not be credited.
+        g, site = self._tail_graph(open_target=True)
+        self.assertIsNone(self.cc.sibling_allocator_witness(
+            g, site, g.funcs[self.FSTART]))
+
+    def test_a_tail_call_on_a_non_frame_load_register_is_refused(self) -> None:
+        insns = [
+            (0x1000, "lea    0x8(%rsp),%rdi"),
+            (0x1007, self.ALLOC),
+            (0x100C, "mov    0x8(%rsp),%rax"),
+            (0x1010, "test   %rax,%rax"),
+            (0x1013, "je     1030 <join>"),
+            (0x1015, "jmp    *%rdx"),
+            (0x1030, "ret"),
+        ]
+        g = _SynthGraph({self.FSTART: insns},
+                        {self.FSTART: "malloc_request"})
+        site = {"kind": "jmp", "func": self.FSTART, "addr": 0x1015,
+                "text": "jmp    *%rdx"}
+        self.assertIsNone(self.cc.sibling_allocator_witness(
+            g, site, g.funcs[self.FSTART]))
+
 
 class E7SFShapeSelectionControls(unittest.TestCase):
     """`Inner.free_thunk` selection is shape-derived, not a call-site pin.
@@ -3363,6 +3434,51 @@ class PrivateParameterChainControls(unittest.TestCase):
         guard = self.cc._e7pk12_null_guard(g, self.FSTART, 0, 5, "%rdx")
         self.assertIsNotNone(guard)
         self.assertEqual(guard["test"], "0x1007")
+
+    def _separated_graph(self, gap):
+        # The scheduled code places a `mov` between the NULL test and the
+        # branch that consumes its flags; `gap` lets a control substitute a
+        # flag-clobbering instruction or remove the conditional branch.
+        insns = [
+            (0x1000, "mov    0x10(%rsp),%rdx"),
+            (0x1007, "test   %rdx,%rdx"),
+            (0x100A, gap),
+            (0x100D, "je     1020 <join>"),
+            (0x100F, "mov    %rdx,%r10"),
+            (0x1012, "call   *%r10"),
+            (0x1020, "ret"),
+        ]
+        return _SynthGraph({self.FSTART: insns},
+                           {self.FSTART: "pkcs12_gen_mac"})
+
+    def test_a_flag_preserving_move_between_test_and_branch_is_accepted(
+            self) -> None:
+        g = self._separated_graph("mov    %r15,%r13")
+        guard = self.cc._e7pk12_null_guard(g, self.FSTART, 0, 5, "%rdx")
+        self.assertIsNotNone(guard)
+        self.assertEqual(guard["test"], "0x1007")
+        self.assertEqual(guard["branch"], "0x100d")
+
+    def test_a_flag_clobber_between_test_and_branch_is_refused(self) -> None:
+        g = self._separated_graph("add    $0x1,%ebx")
+        self.assertIsNone(
+            self.cc._e7pk12_null_guard(g, self.FSTART, 0, 5, "%rdx"))
+
+    def test_a_test_without_a_conditional_branch_is_refused(self) -> None:
+        # `setne`/`cmov` records the comparison without branching; the call is
+        # then not proven to lie on the non-NULL edge.
+        insns = [
+            (0x1000, "mov    0x10(%rsp),%rdx"),
+            (0x1007, "test   %rdx,%rdx"),
+            (0x100A, "setne  %al"),
+            (0x100D, "mov    %rdx,%r10"),
+            (0x1010, "call   *%r10"),
+            (0x1020, "ret"),
+        ]
+        g = _SynthGraph({self.FSTART: insns},
+                        {self.FSTART: "pkcs12_gen_mac"})
+        self.assertIsNone(
+            self.cc._e7pk12_null_guard(g, self.FSTART, 0, 4, "%rdx"))
 
 
 if __name__ == "__main__":

@@ -6452,8 +6452,31 @@ def _function_cfg(g: "DsoGraph", fstart: int) -> dict:
             if s not in open_reach:
                 open_reach.add(s)
                 work.append(s)
+    # ``open_blocks`` are the jump *sources* whose outgoing edges are not
+    # resolved; ``open_targets`` is their forward closure over the known
+    # edges.  A source block's own incoming state is still determined by its
+    # predecessors (it is not reached from the unresolved jump), so the two
+    # sets are reported separately: a query may derive a source's incoming
+    # state from closed predecessors, but a block reached from an unresolved
+    # edge is refused.  ``open_reach`` is retained unchanged for the callers
+    # that treat the union as opaque.
+    open_sources = set(open_blocks)
+    open_targets = set()
+    work = []
+    for bi in open_sources:
+        for s in succ.get(bi, ()):
+            if s not in open_targets:
+                open_targets.add(s)
+                work.append(s)
+    while work:
+        bi = work.pop()
+        for s in succ.get(bi, ()):
+            if s not in open_targets:
+                open_targets.add(s)
+                work.append(s)
     cfg = {"insns": insns, "blocks": blocks, "block_of": block_of,
-           "succ": succ, "open_reach": open_reach}
+           "succ": succ, "open_reach": open_reach,
+           "open_sources": open_sources, "open_targets": open_targets}
     cache[fstart] = cfg
     return cfg
 
@@ -6536,6 +6559,61 @@ def _reaching_table(g: "DsoGraph", fstart: int, cfg: dict):
     return inb
 
 
+def _reaching_defs_into_source(cfg: dict, bi: int, reg: str):
+    """Reaching definitions for a jump-source block with closed predecessors.
+
+    A block whose terminator is an unresolved indirect jump (or a jump out of
+    this function) is a *source* of unknown successors, not a block reached
+    from one: its own incoming state is still determined by its predecessors.
+    When no definition lies in the block itself, walk the predecessor edges
+    backwards and collect definitions.  Refuse (None) if the walk reaches a
+    block that is an unresolved-jump *target*, because that block's incoming
+    state is genuinely unknown.  A unique definition is still required by the
+    caller.
+    """
+    sources = cfg.get("open_sources")
+    targets = cfg.get("open_targets")
+    if sources is None or targets is None or bi not in sources:
+        return None
+    if bi in targets:
+        return None
+    preds = cfg.get("_pred_blocks")
+    if preds is None:
+        preds = {}
+        for b, succs in cfg["succ"].items():
+            for s in succs:
+                preds.setdefault(s, []).append(b)
+        cfg["_pred_blocks"] = preds
+    insns = cfg["insns"]
+    found = set()
+    seen = set()
+    work = [bi]
+    while work:
+        b = work.pop()
+        if b in seen:
+            continue
+        seen.add(b)
+        if b in targets:
+            return None
+        lo, hi = cfg["blocks"][b]
+        local = None
+        for k in range(hi - 1, lo - 1, -1):
+            if reg in _defined_regs_at(insns[k][1]):
+                local = k
+                break
+        if local is not None:
+            found.add(local)
+            continue
+        if b == 0:
+            found.add(_ENTRY_DEF)
+            continue
+        ps = preds.get(b, ())
+        if not ps:
+            return None
+        work.extend(ps)
+    return found
+
+
 def _reaching_defs(g: "DsoGraph", fstart: int, idx: int, reg: str):
     """Definitions of ``reg`` that reach instruction ``idx``.
 
@@ -6553,7 +6631,11 @@ def _reaching_defs(g: "DsoGraph", fstart: int, idx: int, reg: str):
         if reg in _defined_regs_at(cfg["insns"][k][1]):
             return {k}
     if bi in cfg["open_reach"]:
-        return None
+        # The block is a jump source, or reached from one.  A source whose
+        # predecessors are all closed still has a determined incoming state;
+        # derive it backwards instead of refusing every tail-call site whose
+        # definition sits in a predecessor block.
+        return _reaching_defs_into_source(cfg, bi, reg)
     inb = _reaching_table(g, fstart, cfg)
     if inb[bi] is None:
         return None
@@ -24881,15 +24963,34 @@ def _e7pk12_dominates(cfg, dom: int, target: int) -> bool:
     return not _e7pk12_block_reachable(cfg, 0, target, blocked={dom})
 
 
+# Mnemonics that leave the flags untouched.  The compiler may schedule one of
+# these between a `test`/`cmp` and the conditional branch that consumes its
+# result (this image emits `test rcx,rcx; mov r15,r13; je ...`).  `cmov`/`setcc`
+# read the flags without writing them, so they are flag-preserving too.  Any
+# other instruction clobbers or reads-and-replaces the flags and therefore ends
+# the scan: the branch is then not proven to test the preceding `test`/`cmp`.
+_E7PK12_FLAG_PRESERVING = frozenset((
+    "mov", "movq", "movl", "movzbl", "movzwl", "movslq", "movsbq",
+    "movswq", "movsxd", "lea", "push", "pop", "nop", "endbr64",
+))
+
+
+def _e7pk12_flag_preserving(text: str) -> bool:
+    mn, _rest, _ops = _insn_parts(text.split("#", 1)[0].strip())
+    return (mn in _E7PK12_FLAG_PRESERVING
+            or mn.startswith(("cmov", "set")))
+
+
 def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
     """Prove the indirect call is reached only on a non-NULL path.
 
-    A guard is a ``test reg,reg`` (or ``cmp $0,reg``) that is immediately
-    followed by a conditional branch and sits in a block that dominates the
-    call block.  The branch's zero edge must not reach the call block, and the
-    non-zero edge must.  The reaching definition of ``reg`` at both the guard
-    and the call must be the one parameter load, so the guard tests the exact
-    value the call consumes (no redefinition lies on any path between them).
+    A guard is a ``test reg,reg`` (or ``cmp $0,reg``) that feeds a
+    conditional branch (with only flag-preserving instructions in between) and
+    sits in a block that dominates the call block.  The branch's zero edge must
+    not reach the call block, and the non-zero edge must.  The reaching
+    definition of ``reg`` at both the guard and the call must be the one
+    parameter load, so the guard tests the exact value the call consumes (no
+    redefinition lies on any path between them).
 
     Returns the guard record, or None when the non-NULL path is not proven.
     """
@@ -24903,8 +25004,19 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
     for gb, (lo, hi) in enumerate(cfg["blocks"]):
         if hi - lo < 2:
             continue
-        k = hi - 2
-        mn, _rest, ops = _insn_parts(insns[k][1].split("#", 1)[0].strip())
+        # The terminator is the conditional branch; the test/cmp that feeds it
+        # may be separated from it by flag-preserving instructions.
+        k = hi - 1
+        bmn, brest, _bops = _insn_parts(
+            insns[k][1].split("#", 1)[0].strip())
+        if bmn not in ("je", "jz", "jne", "jnz"):
+            continue
+        t = k - 1
+        while t >= lo and _e7pk12_flag_preserving(insns[t][1]):
+            t -= 1
+        if t < lo:
+            continue
+        mn, _rest, ops = _insn_parts(insns[t][1].split("#", 1)[0].strip())
         if mn == "test":
             if not (len(ops) == 2 and _canon(ops[0]) == reg
                     and _canon(ops[1]) == reg):
@@ -24914,10 +25026,6 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
                     and _canon(ops[1]) == reg):
                 continue
         else:
-            continue
-        bmn, brest, _bops = _insn_parts(
-            insns[k + 1][1].split("#", 1)[0].strip())
-        if bmn not in ("je", "jz", "jne", "jnz"):
             continue
         m = re.match(r"^([0-9a-f]+)", brest)
         if not m:
@@ -24932,9 +25040,9 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
             zero_edge, nonzero_edge = ft, tb
         if not _e7pk12_dominates(cfg, gb, cb):
             continue
-        if def_idx >= k:
+        if def_idx >= t:
             continue
-        if _reaching_defs(g, fstart, k, reg) != {def_idx}:
+        if _reaching_defs(g, fstart, t, reg) != {def_idx}:
             continue
         # The call may use a register copy of this value; `_e7pk12_parameter`
         # proved the call operand traces to the same parameter load.  The guard
@@ -24945,10 +25053,10 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
             continue
         return {
             "register": reg,
-            "test": hex(insns[k][0]),
-            "text": insns[k][1].strip(),
-            "branch": hex(insns[k + 1][0]),
-            "branch_text": insns[k + 1][1].strip(),
+            "test": hex(insns[t][0]),
+            "text": insns[t][1].strip(),
+            "branch": hex(insns[k][0]),
+            "branch_text": insns[k][1].strip(),
             "zero_edge": zero_edge,
             "nonzero_edge": nonzero_edge,
             "call_block": cb,
