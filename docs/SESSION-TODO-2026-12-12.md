@@ -119,6 +119,31 @@ prediction.
       unresolved indirect sites); its single failing condition was
       `no_failing_exclusions` (`observed: 7`). Superseded `MemoryError` run:
       48955190539, fixed by streaming (`58a66d890`).
+      **STATUS (2026-12-12 — population-wide exclusion bar, runs 49026130670 /
+      49026133446 at `47dfc98b1`): still does NOT graduate.** OpenSSH
+      (`ci/closure`, run **49026130670**) and curl (`ci/curl`, run
+      **49026133446**), both SUCCESS at head **`47dfc98b1`** (the commit that
+      computes the exclusion bar over the streamed population). `verdict.state`
+      **ACCEPTED**, `safe_compatible` **false**; the single failing condition is
+      `no_failing_exclusions` (`observed: 27`); all other conditions true.
+      Population-wide counts, identical for both runs: `exclusion_population`
+      **`streamed-population`**, `population_wide` **true**, `population_covered`
+      **2,514**, `exclusions_passing_total` **2,447**, `exclusions_failing` =
+      `exclusions_failing_total` **27**, `exclusions_scoped_total` **40**;
+      invariant **2,447 + 27 + 40 = 2,514** (`exclusion_invariant_holds`
+      **true**). The 27 are `method-store-callsite-caller` refutation admissions,
+      all `RESID:libcrypto.so.3:*`. Attribution 404,504/404,504 (0 unattributed);
+      read-set complete (`all_match: true`, `traced: false`, strace absent).
+      **Expected `1,898 / 2,515` was NOT reproduced**: that is the prior
+      frozen-build figure (run 48994945569, source `6838a666f`, `578 pass /
+      1,898 fail / 39 scoped = 2,515`); at `47dfc98b1` the population is 2,514 and
+      failing fell to **27**. Ledger `DS-SAFECOMPAT-OPENSSH` stays **`PARTIAL`**.
+      Note the receipt's embedded `residual_sites` list is still a 200-row prefix
+      (`TRUNCATED_BOUNDED`), but the *exclusion bar* is over the full streamed
+      population. `47dfc98b1` predates the public-only P-256 policy
+      `753430324`, so a final run at the frozen source `97faa8acf` is in progress
+      (runs **49033307252** / **49033310136**). Receipt:
+      `docs/CLOSURE-POPULATION-WIDE-2026-12-12.md`.
 
 ## B. Contracts / memory safety (P0–P1)
 
