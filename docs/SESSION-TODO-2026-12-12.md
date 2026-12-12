@@ -20,8 +20,13 @@ prediction.
 - [x] **A2 Ingest debug-split closure run** — 48946062340 cancelled as
       superseded (it predated the A1 fix); re-dispatched at `82031234c` as
       **48947609141**. Awaiting result.
-- [ ] **A3 LIMIT-0001 passes by attribution** (not by admission) once A1 lands;
+- [x] **A3 LIMIT-0001 passes by attribution** (not by admission) once A1 lands;
       re-run closure and record the row.
+      DONE: run **48962491254** (`58a66d890`) — `EX-OPENSSH-LIMIT-0001` is
+      absent from `closure_discipline.failing_ids`; `analysis-limit-omissions`
+      is 3 rows / 2 passing / 0 failing / 1 non-claim (`LIMIT-0003`); inlined
+      attribution is **398,757/398,757** with **0 unattributed**. Recorded in
+      `docs/CLOSURE-OPENSSH-RUN-48962491254.md`.
 - [x] **A4 Analysis read-set witness** — DONE `71ab24627`: `ReadSetRecorder`
       streams `{path,size,sha256}` per input, domain-separated root, candidate
       binding against installed+inventory digests; incomplete/extra/unbound
@@ -44,12 +49,20 @@ prediction.
       `docs/OPENSSH-CLAIM-IMPACT-2026-12-12.md`.
       resolve non-claim / failing-row double counting by deriving one from the
       other (limitation appears once, once only, as a named non-claim).
-- [x] **A7 Adjudicate: re-run OpenSSH closure to a final measured
+- [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
-      *In progress:* run 48955190539 died with `MemoryError` (readelf dump
-      >4 GiB); fixed by streaming (`58a66d890`); re-dispatched as **48962491254**
-      on the isolated `ci/closure` ref.
+      *Measured, **not done**:* run **48962491254** (split-build, head
+      `58a66d890`, `closure=true`, `closure_debug=split`) succeeded —
+      `verdict.state` **ACCEPTED**, `safe_compatible` **false**, `refusals []`,
+      5/5 production obligations `DISCHARGED`, `exclusions_failing` **7 of 246**
+      (all `EX-OPENSSH-RESID-*`: `reg-top` unresolved indirect sites in
+      libcrypto), attribution 398,757/398,757 (0 unattributed), read-set complete
+      (`all_match: true`). The single failing condition is `no_failing_exclusions`
+      (`observed: 7`); the other four are `true`. **`SAFE_COMPATIBLE` is not
+      established.** Receipt cited, not committed:
+      `docs/CLOSURE-OPENSSH-RUN-48962491254.md`. Superseded `MemoryError` run:
+      48955190539, fixed by streaming (`58a66d890`).
 
 ## B. Contracts / memory safety (P0–P1)
 
