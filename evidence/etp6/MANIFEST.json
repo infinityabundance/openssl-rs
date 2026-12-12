@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T02:26:49-05:00",
+  "generated_utc": "2026-12-12T02:45:16-05:00",
   "candidate": {
-    "commit": "95b23deb6c999f4b1d12fb44a18ac83432892941",
+    "commit": "71ab2462701fe79e8b78fd3aa13cb57b335f7688",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "ae64cf967bd39f1e006c458a805c19b025f9d825",
+    "tree": "4fc5b7c1259ee41ac91eb8026acbcbe9db4a3c46",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29225,
+    "tracked_file_count_at_commit": 29226,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 95b23deb6c999f4b1d12fb44a18ac83432892941 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 71ab2462701fe79e8b78fd3aa13cb57b335f7688 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2188,
+  "input_count": 2189,
   "inputs": [
     {
       "path": ".git",
@@ -2713,6 +2713,12 @@
       "sha256": "c5192db09fdd844f53c4dfc5204267430a3fa0467be1e8a92bd6b80d7c4263d7"
     },
     {
+      "path": "docs/OPENSSH-CLAIM-IMPACT-2026-12-12.md",
+      "role": "doc",
+      "bytes": 9234,
+      "sha256": "b0fc18d0e21f4fede04995dc0fe9bb8ee4dc2f6543e90a571f126817e6b63df8"
+    },
+    {
       "path": "docs/OPENSSH-COHORT.md",
       "role": "doc",
       "bytes": 6552,
@@ -4263,8 +4269,8 @@
     {
       "path": "forensics/tools/closure_discipline.py",
       "role": "tool",
-      "bytes": 167807,
-      "sha256": "e0c6f8d802e1343ac575ab6778d315da06fa3b81f99049bce453bf1cdf3804a2"
+      "bytes": 175902,
+      "sha256": "643e6e335420fe0e9894de2976246dd35f1a811ec57ebdc14233d615691a9fae"
     },
     {
       "path": "forensics/tools/code_scanning_export.py",
@@ -4299,8 +4305,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2384851,
-      "sha256": "8a27cfae4adda6df1f0a9ecb6ca804aa61fc234549e0875a11cdd3339a99a53b"
+      "bytes": 2395107,
+      "sha256": "9395b3a3b3a5177b334dcfa71fa877fa55b10de4d1b0cbc2be4f94cbd4909338"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6591,8 +6597,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 105959,
-      "sha256": "45fb6a74dfbb01d40beafb48ccb88e884b0dc6891b07e9a8a4acddbedaa08637"
+      "bytes": 116704,
+      "sha256": "28c863597783a73b23117169030c3c6983ed2a7232f10ea069cba3f4017a5788"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
