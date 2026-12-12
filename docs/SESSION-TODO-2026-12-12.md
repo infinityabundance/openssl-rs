@@ -324,3 +324,43 @@ prediction.
       control: an unresolved site beyond position 200 must fail.
       Until then, `exclusions_failing = 0` means "0 among the embedded 200",
       and must be reported that way.
+
+## K. 12 December 20:45 assessment — follow-up items
+
+- [ ] **G12 Full-population exclusion adjudication (closes G11).**
+      Derive the aggregate verdict from the streamed residual population:
+      `N_pass + N_fail + N_explicitly_scoped = N_population`, with the
+      sidecar/shard identity and no dependence on the 200-row embed. The
+      embed becomes presentation-only. Emit `exclusion_population:
+      "streamed-population"` and `population_covered`. Old receipts without
+      shards fall back and are labelled `embedded-sample`.
+- [ ] **G13 Failing-site-beyond-position-200 control.** A control proving an
+      unresolved site at position >200 fails the bar (non-vacuous).
+- [ ] **G14 Resolve the 3 shared libcrypto sites** (`0x1a01b4` PKCS12 call,
+      `0x1a521f`, `0x1a533e` allocator slots) so OpenSSH and curl both clear.
+- [ ] **G15 Repair the latest failing unit tests** (CI run 49003305083 static
+      gates failed during unit tests; identify and fix, or record honestly).
+- [ ] **G16 Correct stale graduation claims.** PR #134 body, the evening
+      handoff, README/release notes and the ledger must point at the
+      refutation (`48986414219` / `48994945569`), not the 8541600c3 milestone
+      subject. Add a claim-consistency check that a `SAFE_COMPATIBLE` mention
+      is backed by a receipt whose `safe_compatible` is true and current.
+- [ ] **G17 Fused P-256 interim CT policy.** Dispatch the fused arm only for
+      **public operands** (verification) until it is instrumented; secret
+      operands (signing, ECDH, keygen) stay on the generic arm, which has CT
+      evidence. Encode the restriction in the dispatch predicate + tests.
+- [ ] **G18 Fused-kernel CT instrument gap.** Try a newer valgrind; if its
+      virtualised CPUID still hides ADX, use the binary-branch/address audit
+      plus a dudect run on real hardware as this kernel's gate entry.
+- [ ] **G19 Retain the exact curl consumer binary** (`libcurl.so.4.8.0`) in
+      the closure artifact so an external reviewer can hash it.
+- [ ] **G20 Refresh downstream witness registers** (blocked until the corpus
+      lane exists on the default branch; the measured-pair binding is ready).
+- [ ] **G21 Reframe the asm! admission bar.** Correctness proof is the gate;
+      a smaller-than-2x improvement is admissible if it is machine-checked
+      and improves end-to-end. Update `docs/P256-ASM-DECISION-2026-12-12.md`.
+- [ ] **G22 Record the runtime-memory frontier.** Candidate peak RSS 9.89 MiB
+      vs OpenSSL 7.64 / BoringSSL 5.50 / AWS-LC 5.13 MiB; record as a
+      measured frontier, not a claim.
+- [ ] **G23 Reachability soundness** remains not established; keep the scope
+      marker and state what evidence would establish it.
