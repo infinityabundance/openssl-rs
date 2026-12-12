@@ -41,6 +41,23 @@ not a per-callee reading proof. Exported symbols in (a) additionally owe an
 external-caller ABI statement, which is a written contract rather than a
 per-callee read.
 
+**Correction from the reentrancy audit (`docs/REENTRANCY-EDGE-AUDIT-2026-12-12.md`).**
+The dump labelled a row `c_callback` when the *enclosing* function is a
+method-table entry. That is **inbound dispatch**, not the outbound callback
+AGENTS §21.3 governs. Five of the seven make no function-pointer call at all;
+their slots live in crate `static` method tables written only by crate code, so
+an application cannot install through them. The genuine outbound edge is the
+provider `KeymgmtImportFn`, installed from `OSSL_FUNC_KEYMGMT_IMPORT` and
+invoked at five sites (`dh`, `dsa`, `ec`, `ecx`, `rsa`); three of those
+`*_export_to` functions contain no adoption site at all, which is why the audit
+never saw them. That edge is **SAFE**: the sole lock is released before the
+callback and re-taken after, no `&mut` of an owned context is live across it,
+and the failure path is rolled back. So class (c) is **not** an adoption
+trust boundary; the correct count of outbound application-controlled callbacks
+is one family (five sites), and it is now covered by
+the reentrancy court added in `014caa248` (five tests, including a double-free
+canary and its sensitivity check).
+
 **Consequence:** the honest remaining obligation is not "459 opaque C-ABI
 delegations". It is (i) 7 callback edges needing a reentrancy court, (ii) a
 written external-caller ABI statement for the 63 exported adopters, and (iii) the
