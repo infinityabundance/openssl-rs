@@ -470,3 +470,43 @@ the analysis: the closure candidate must be built with crate debug info
 `.debug_line` file-table resolution can attribute inlined ranges per file. The read-set
 witness for `LIMIT-0004` landed at `6dec56de8` with a stated scope. Full record:
 `docs/LIMIT-0001-DWARF-2026-12-11.md`.
+
+### Exact-set coverage verifier (`5a07dc541`, 2026-12-11)
+
+The shard-chain verifier proved that the committed bytes were the bytes it
+committed to. It did **not** prove that those bytes covered every reachable
+site: a duplicate record could meet the total count while omitting a genuine
+site, a well-formed record for a different site would pass, and a malformed or
+foreign-candidate record would also pass. Integrity was being accepted as
+completeness.
+
+The verifier now establishes four things before a coverage row passes:
+
+1. **Well-formedness** — every shard and sidecar record carries a module, a
+   function and a call site as `0x`-hex addresses; a malformed record is a
+   refusal, not a skip.
+2. **Uniqueness** — no two records share a site identity, named on failure.
+3. **Exact set equality** — the shard identities must equal the identities the
+   edge-record sidecar independently reports as unresolved, with the first
+   omitted and the first unexpected identity both named, plus a count-drift
+   refusal.
+4. **Candidate binding** — a record whose module is not the receipt's candidate
+   fails, so one candidate's evidence cannot be presented as another's.
+
+The comparison runs through a temporary on-disk SQLite index with the journal
+off and the temp store on file, so both streams are inserted and differenced
+without building a population-sized set. Peak memory is flat: **25,600 KB at
+2,545 records across three shards and 26,624 KB at 100,000** (a four percent
+difference, not a proportional one).
+
+**Controls.** Five: duplicated record with a genuine record omitted; a
+substituted well-formed record; a malformed address; a foreign candidate
+module; and the unmodified shards verifying with the identity count, shard count
+and root. **101 tests pass.**
+
+**Scope.** This makes the coverage check a completeness check rather than a
+digest check; it does not by itself make a closure run pass, and the `COV-0001`
+row still depends on the records the producer actually emits. One strengthening
+falls out: population equality is taken from the sidecar's unresolved records,
+which is stricter than the producer's reachable subset, so a sidecar carrying
+non-reachable unresolved records now refuses.

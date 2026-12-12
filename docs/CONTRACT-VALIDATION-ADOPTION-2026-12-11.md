@@ -134,6 +134,24 @@ every family because it is 0 overall.
    would shrink the delegation surface. No defect was found in this audit, but
    that surface is 493 sites wide.
 
+## Follow-up — the delegated audit (cross-reference, 2026-12-12)
+
+The 493 delegated sites were the next step. That audit is recorded in
+`docs/CONTRACT-VALIDATION-DELEGATED-2026-12-12.md` and is **not restated here**:
+it re-derives 927 raw constructor sites, 532 inside `unsafe fn`/`extern "C"`/
+`unsafe impl` (the 493 gap is test-only `CtxDestroy` probes) landing in 390
+distinct file-qualified functions; 14 sites are verified at the exact
+implementation, 58 through a shared mechanism, **459 remain unverified
+(86.3%)**, and one defect was found and fixed.
+
+**Defect and fix (cross-reference).** `ASN1_item_dup` leaked the duplicate when
+an `ASN1_AUX.asn1_cb` callback vetoed `ASN1_OP_DUP_POST`: a leak, not UB,
+reachable only by a C caller installing the callback. Upstream OpenSSL frees
+there, so this was a divergence, not parity. Fixed at `74fb44b80` using the
+crate's own `ASN1_item_free(ret, it)` on the slot the callback was handed, with a
+child-process allocator-seam test whose negative control fails without the fix.
+The evidence and the coverage caveat are in the delegated record.
+
 ## What this does not establish
 
 - It is **not** `SAFETY_DISCHARGED`. §7 conditions — every remaining unsafe
