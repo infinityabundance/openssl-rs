@@ -26,9 +26,10 @@
 #   * the distribution libcrypto/libssl pair built from this checkout, with the
 #     gate checking the SHA-256 the job itself computed;
 #   * the mandatory matrix the gate defines (REQUIRED_ENTRIES): BN modexp, the
-#     five RSA CRT modes, RSA non-CRT, ECDSA signing, ML-KEM decapsulation at
-#     512/768/1024, plus the gate's negative/sensitivity controls and the
-#     memory-borne canary;
+#     five RSA CRT modes, RSA non-CRT, ECDSA signing, AES-256-GCM encryption and
+#     its forced-off `aes-gcm-portable` fallback (AES-NI bit cleared through
+#     OPENSSL_ia32cap), ML-KEM decapsulation at 512/768/1024, plus the gate's
+#     negative/sensitivity controls and the memory-borne canary;
 #   * the raw valgrind logs, summary and machine report, retained and uploaded.
 #
 # WHAT IT DOES NOT COVER

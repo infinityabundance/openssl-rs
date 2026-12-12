@@ -423,19 +423,43 @@ was built from a different commit than the checkout running the gate.
 
 The required set is not advisory; a run that omits any of it fails with
 `RG_CT_MATRIX_INCOMPLETE`. The current set is: `bn-modexp`; RSA `crt`,
-`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing; and ML-KEM
-decapsulation at **512, 768 and 1024** (`MLKEM_PARAMS` in the script). Both
-drivers already supported these modes, so no C instrument was added: `ct_rsa.c`
-has `crt_dec`, and `pfp31_mlkem.c` accepts `--param 512|768|1024`.
+`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing;
+`aes-gcm` and its forced-off `aes-gcm-portable` fallback; and ML-KEM
+decapsulation at **512, 768 and 1024** (`MLKEM_PARAMS` in the script).
 
-### Drivers reused (nothing new)
+`aes-gcm` is the bulk-symmetric path a fused VAES kernel will optimise. It
+must have its own gate entry and its own fallback measurement before such a
+kernel ships: `aesgcm_ct.c` encrypts a fixed 256-byte plaintext with a fixed
+IV under a tainted AES-256 key through `EVP_EncryptInit_ex` /
+`EVP_EncryptUpdate` / `EVP_EncryptFinal_ex`. The `aes-gcm-portable` row runs
+the same driver with `OPENSSL_ia32cap=~0x0200000000000000`, clearing the
+AES-NI bit (logical vector 0, bit 57) that `src/runtime/cpu.rs` honours; the
+dispatcher gates VAES on `has_aes()` as well, so the hardware path is fully
+off. The driver reads the same bit back and exits non-zero if the override is
+not in force, so the fallback cannot be silently skipped. The row's driver is
+new (`courts/phase18/timing/aesgcm_ct.c`); the other rows reuse their drivers
+unchanged.
 
-| entry point | existing driver | taint |
+### Drivers used
+
+| entry point | driver | taint |
 |---|---|---|
 | BN exponentiation | `courts/phase18/timing/ct_bn.c` (`modexp`) | exponent contents |
 | RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `crt_dec`, `noncrt`) | the five taint modes |
 | ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint --param 512|768|1024`) | FIPS 203 seed |
 | ECDSA signing | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa`) | message digest |
+| AES-256-GCM (`aes-gcm`, `aes-gcm-portable`) | `courts/phase18/timing/aesgcm_ct.c` (`gcm`, `gcm-portable`) | AES key (plaintext/IV public) |
+
+On its first measured execution the new AES-GCM rows have no witnesses and no
+residue attribution. The hardware (`aes-gcm`) row is expected to be silent (the
+AES-NI/VAES arms are branch- and address-independent of the key); the
+`aes-gcm-portable` row is expected to surface the portable arm's secret-indexed
+S-box/T-table accesses, which have no classification yet, so it fails closed as
+`UNCLASSIFIED` (exit 3). That is the correct first result. The witness-delta
+step must then run `forensics/tools/ct_witness_record.py` over the retained run,
+add the portable AES S-box/T-table classes to `SYMBOL_REGISTRY` (they are
+deliberately empty in the script until then), record `WITNESSES`, and re-run.
+No witness is fabricated before that measurement.
 
 The gate also runs the drivers' own controls (`cmpcmp` must be silent,
 `cmpnaive` must fire, `modexp_len` must fire without a carrier), a

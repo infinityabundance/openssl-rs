@@ -316,6 +316,18 @@ class MatrixTest(unittest.TestCase):
         self.assertIn("rsa-noncrt", gate.REQUIRED_ENTRIES)
         self.assertIn("bn-modexp", gate.REQUIRED_ENTRIES)
 
+    def test_aes_gcm_and_its_forced_off_fallback_are_required(self):
+        self.assertIn("aes-gcm", gate.REQUIRED_ENTRIES)
+        self.assertIn("aes-gcm-portable", gate.REQUIRED_ENTRIES)
+        # The fallback literal must actually clear the AES-NI bit (lv0 bit 57);
+        # otherwise the "portable" row would silently measure the hardware arm.
+        mask = int(gate.AESGCM_PORTABLE_IA32CAP[1:], 16)
+        self.assertTrue(mask & (1 << 57))
+
+    def test_new_aes_profiles_have_no_fabricated_attribution(self):
+        self.assertEqual(gate.SYMBOL_REGISTRY.get("aesgcm"), [])
+        self.assertEqual(gate.SYMBOL_REGISTRY.get("aesgcm_portable"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

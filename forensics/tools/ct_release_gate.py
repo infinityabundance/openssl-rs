@@ -15,7 +15,7 @@ It takes an **already-built** ``libcrypto.so.3``/``libssl.so.3`` pair and the
 SHA-256 digests it was told to expect.  It refuses to run against a path whose
 digest it was not given; there is no implicit "current build".
 
-It reuses the project's existing ctgrind drivers unchanged:
+It reuses the project's ctgrind drivers, adding one for AES-GCM:
 
   * ``courts/phase18/timing/ct_bn.c``        -- ``modexp`` (and the existing
     ``modexp_len`` / ``cmpcmp`` / ``cmpnaive`` controls);
@@ -25,7 +25,11 @@ It reuses the project's existing ctgrind drivers unchanged:
     blinding on, so the unblinding multiply is inside the measured path;
   * ``evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c`` --
     ML-KEM decapsulation at **all three parameter sets** (512/768/1024);
-  * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``).
+  * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``);
+  * ``courts/phase18/timing/aesgcm_ct.c``    -- AES-256-GCM encryption through
+    the EVP API (``gcm``), plus a forced ``gcm-portable`` fallback run that
+    clears the AES-NI bit through ``OPENSSL_ia32cap`` so the portable AES arm
+    is measured even on a host that has the hardware path.
 
 It also runs the **memory-borne canary** (``--canary-dso``, the ``memory``
 build from ``forensics/mlkem-ct/build_canary.sh``).  A run in which the canary
@@ -36,8 +40,10 @@ Required matrix (mandatory, not optional)
 -----------------------------------------
 ``REQUIRED_ENTRIES`` below names every measurement that must be present.  A run
 that omits one fails with ``RG_CT_MATRIX_INCOMPLETE``; the matrix cannot shrink
-silently.  The three ML-KEM parameter sets, RSA ``crt_dec`` and the two
-blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``) are part of it.
+silently.  The three ML-KEM parameter sets, RSA ``crt_dec``, the two
+blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``) and the two
+AES-256-GCM rows (``aes-gcm`` and its forced-off ``aes-gcm-portable`` fallback)
+are part of it.
 
 Context classification (the default is refusal)
 -----------------------------------------------
@@ -140,6 +146,7 @@ RSA_FIXTURE_SHA256 = (
 CT_BN = REPO_ROOT / "courts/phase18/timing/ct_bn.c"
 CT_RSA = REPO_ROOT / "courts/phase18/timing/ct_rsa.c"
 CT_ECDSA = REPO_ROOT / "courts/phase18/timing/ecdsa_ct.c"
+CT_AESGCM = REPO_ROOT / "courts/phase18/timing/aesgcm_ct.c"
 MLKEM_HARNESS = (
     REPO_ROOT / "evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c"
 )
@@ -159,11 +166,20 @@ REQUIRED_ENTRIES = (
     "rsa-noncrt",
     "rsa-noncrt-blind",
     "ecdsa-sign",
+    "aes-gcm",
+    "aes-gcm-portable",
     "mlkem-decap-512",
     "mlkem-decap-768",
     "mlkem-decap-1024",
 )
 MLKEM_PARAMS = (512, 768, 1024)
+
+# The forced portable-AES fallback: clear logical-vector-0 bit 57, the
+# ``OPENSSL_ia32cap`` AES-NI bit (`CPUID.(EAX=1).ECX` bit 25).  `src/runtime/cpu.rs`
+# reads this mask; clearing it makes `has_aes()` false, which also disables the
+# VAES dispatch (that arm is gated on `has_aes()` too), so the per-block portable
+# AES arm runs.  The driver checks the same bit and fails closed if it is still set.
+AESGCM_PORTABLE_IA32CAP = "~0x0200000000000000"
 
 # A memcheck error block's first frame.  Only the classes named here are fatal
 # before classification.
@@ -209,11 +225,11 @@ DECAP_RE = re.compile(r"ml_kem::key::decap")
 # itself.  A frame's portable offset is its valgrind client address minus the
 # base of the image that contains it; the digest still binds the DSO.
 DSO_BASE_RE = re.compile(
-    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|pfp31)\.base=(0x[0-9A-Fa-f]+)\b",
+    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|aesgcm_ct|pfp31)\.base=(0x[0-9A-Fa-f]+)\b",
     re.MULTILINE,
 )
 EXE_BASE_RE = re.compile(
-    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|pfp31)\.exe_base=(0x[0-9A-Fa-f]+)\b",
+    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|aesgcm_ct|pfp31)\.exe_base=(0x[0-9A-Fa-f]+)\b",
     re.MULTILINE,
 )
 
@@ -254,6 +270,14 @@ SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
         (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
          "public-signature export: fixed-width result encoding"),
     ],
+    # The AES-GCM rows are deliberately empty until the first measured execution.
+    # The default row is expected silent on the hardware arm; the portable row is
+    # expected to surface the portable AES S-box/T-table accesses.  Attributing
+    # those classes (and recording witnesses) is the witness-delta step run
+    # `forensics/tools/ct_witness_record.py` AFTER that first execution; no
+    # witness or attribution is fabricated here.
+    "aesgcm": [],
+    "aesgcm_portable": [],
     "ecdsa": [
         (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
          "ECDSA nonce setup (recorded PFP-7 baseline)"),
@@ -4715,13 +4739,16 @@ def layout_preload() -> str:
 
 
 def run_valgrind(binary: Path, args: list[str], libdir: Optional[Path],
-                 log: Path, stdout: Path, timeout: int) -> int:
+                 log: Path, stdout: Path, timeout: int,
+                 env_extra: Optional[dict[str, str]] = None) -> int:
     cmd = [
         "valgrind", "--tool=memcheck", "--error-exitcode=99",
         "--leak-check=no", "--error-limit=no", "--num-callers=8",
         f"--log-file={log}", str(binary), *args,
     ]
     env = os.environ.copy()
+    if env_extra:
+        env.update(env_extra)
     preload = layout_preload()
     if preload:
         existing = env.get("LD_PRELOAD", "")
@@ -4771,10 +4798,12 @@ def subject_rows(workdir: Path, libdir: Path,
         "ct_bn": out / "ct_bn",
         "ct_rsa": out / "ct_rsa",
         "ecdsa_ct": out / "ecdsa_ct",
+        "aesgcm_ct": out / "aesgcm_ct",
     }
     compile_driver(CT_BN, bins["ct_bn"], include, libdir, [])
     compile_driver(CT_RSA, bins["ct_rsa"], include, libdir, [])
     compile_driver(CT_ECDSA, bins["ecdsa_ct"], include, libdir, [])
+    compile_driver(CT_AESGCM, bins["aesgcm_ct"], include, libdir, [])
     for b in bins.values():
         check_link(b, libdir, Path(libdir / "libcrypto.so.3").resolve())
     return bins
@@ -4795,7 +4824,8 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
     rows: list[Row] = []
 
     def entry(row: Row, args: list[str], use_libdir: Optional[Path],
-              marker: str) -> Row:
+              marker: str,
+              env_extra: Optional[dict[str, str]] = None) -> Row:
         log = logs / f"{row.name}.log"
         stdout = logs / f"{row.name}.stdout"
         binary = bins[row.driver] if row.driver in bins else mlkem
@@ -4803,6 +4833,7 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
         row.stdout = str(stdout)
         row.exit_code = run_valgrind(
             binary, args, use_libdir, log, stdout, timeout,
+            env_extra=env_extra,
         )
         expect_marker(stdout, marker, row.name)
         row.errors, row.contexts = parse_summary(log)
@@ -4867,6 +4898,23 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
               "ECDSA_do_sign, message digest", profile="ecdsa"),
           ["ecdsa"], libdir,
           r"^ecdsa_ct\.ecdsa\.returned=1$")
+
+    # AES-256-GCM through the EVP API: the key is the tainted secret and the
+    # plaintext/IV are fixed and public.  The default row measures whichever arm
+    # the host selects; the forced-off row clears the AES-NI bit so the portable
+    # arm is always measured, and the driver fails closed if the override is not
+    # in force.  Both rows are required: the matrix cannot silently drop the
+    # fallback measurement on a host that has the hardware path.
+    entry(Row("entry", "aes-gcm", "aesgcm_ct", "gcm",
+              "AES-256-GCM encryption, 256-bit key", profile="aesgcm"),
+          ["gcm"], libdir,
+          r"^aesgcm_ct\.gcm\.returned=1$")
+    entry(Row("entry", "aes-gcm-portable", "aesgcm_ct", "gcm-portable",
+              "AES-256-GCM, portable AES arm (AES-NI/VAES cleared)",
+              profile="aesgcm_portable"),
+          ["gcm-portable"], libdir,
+          r"^aesgcm_ct\.gcm-portable\.returned=1$",
+          env_extra={"OPENSSL_ia32cap": AESGCM_PORTABLE_IA32CAP})
 
     # All three FIPS 203 parameter sets are required.  The driver already
     # accepts --param; no new instrument is introduced.
