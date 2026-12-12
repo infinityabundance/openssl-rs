@@ -1940,36 +1940,91 @@ def _shard_record_identity(record):
 
 
 def _sidecar_record_identity(record):
-    """The identity and disposition carried by an edge-record sidecar line."""
+    """The identity, disposition and demotion an edge-record sidecar line carries."""
     if not isinstance(record, dict):
-        return None, None, "record is not a JSON object"
+        return None, None, None, "record is not a JSON object"
     disposition = record.get("disposition")
     if not isinstance(disposition, str) or not disposition:
-        return None, None, "record has no disposition"
+        return None, None, None, "record has no disposition"
+    demotion = record.get("disposition_demotion")
+    if demotion is not None and not isinstance(demotion, str):
+        return None, disposition, None, "record has a non-text demotion"
     semantic = record.get("semantic_identity")
     if not isinstance(semantic, dict):
-        return None, disposition, "record has no semantic_identity"
+        return None, disposition, demotion, "record has no semantic_identity"
     witness = semantic.get("artifact_local_witness")
     if not isinstance(witness, dict):
-        return None, disposition, "record has no artifact_local_witness"
+        return None, disposition, demotion, "record has no artifact_local_witness"
     module = witness.get("module")
     if not isinstance(module, str) or not module:
-        return None, disposition, "witness has no module"
+        return None, disposition, demotion, "witness has no module"
     function = witness.get("function_address")
     if not isinstance(function, str) or not function:
-        return None, disposition, "witness has no function_address"
+        return None, disposition, demotion, "witness has no function_address"
     site = witness.get("site_address")
     if not isinstance(site, str) or not site:
-        return None, disposition, "witness has no site_address"
+        return None, disposition, demotion, "witness has no site_address"
     function_value = _parse_address(function)
     if function_value is None:
-        return None, disposition, \
+        return None, disposition, demotion, \
             f"function_address {function!r} is not a hex address"
     site_value = _parse_address(site)
     if site_value is None:
-        return None, disposition, \
+        return None, disposition, demotion, \
             f"site_address {site!r} is not a hex address"
-    return (module, function_value, site_value), disposition, None
+    return (module, function_value, site_value), disposition, demotion, None
+
+
+_REACHABLE_ENTRY = re.compile(r"^([^:]+):(0x[0-9a-f]+):(.*)$")
+
+
+def _function_key(module: str, function: int) -> str:
+    """A stable on-disk key for a ``(module, function)`` reachability edge."""
+    return json.dumps([module, hex(function)], sort_keys=True)
+
+
+def _reachable_functions(receipt: dict):
+    """The receipt's declared reachable function set, or a refusal detail.
+
+    The shard writer emits a row only for a residual site whose containing
+    function is in the closure's reachable set.  That set is persisted with the
+    receipt as sorted ``module:hex_address:name`` entries with a digest, kept
+    separately from the shards, so the verifier can derive which sidecar
+    records belong to the population without reading the shards.  The sidecar
+    alone cannot make this distinction: its records carry a function address
+    and a disposition but no reachability field, and both reachable and
+    unreachable unresolved sites use the same shape.
+    """
+    closure = (receipt.get("graph") or {}).get("closure") or {}
+    entries = closure.get("reachable_functions")
+    if not isinstance(entries, list) or not entries:
+        return None, ("graph.closure.reachable_functions names no reachable "
+                      "function set; the reachable residual population cannot "
+                      "be derived from the sidecar without it")
+    pairs = []
+    for entry in entries:
+        if not isinstance(entry, str):
+            return None, ("graph.closure.reachable_functions has a non-string "
+                          "entry")
+        match = _REACHABLE_ENTRY.match(entry)
+        if match is None:
+            return None, (f"graph.closure.reachable_functions entry {entry!r} "
+                          "is not module:hex_address:name")
+        module, address, _name = match.groups()
+        value = _parse_address(address)
+        if value is None:
+            return None, (f"graph.closure.reachable_functions entry {entry!r} "
+                          "carries a non-hex address")
+        pairs.append((module, value))
+    digest = closure.get("reachable_functions_sha256")
+    if isinstance(digest, str) and digest:
+        recomputed = hashlib.sha256()
+        for entry in sorted(entries):
+            recomputed.update(entry.encode() + b"\n")
+        if recomputed.hexdigest() != digest:
+            return None, ("graph.closure.reachable_functions hashes to "
+                          f"{recomputed.hexdigest()}, not the recorded {digest}")
+    return pairs, None
 
 
 def _candidate_mismatch(module, digest, modules):
@@ -2008,9 +2063,18 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
       temporary SQLite unique index rather than an in-memory set;
     * candidate binding: every record's module is a module of the receipt's
       ``candidate_identity`` (and any explicit digest matches it);
-    * exact set equality: the shard identities equal the identities of the
-      sidecar's ``UNRESOLVED`` records, which is the reachable residual
-      population declared by ``precision.totals.reachable_unresolved_sites``.
+    * exact set equality: the shard identities equal the reachable residual
+      sites the sidecar records, derived independently from the shards.  The
+      producer writes a shard row only for a site whose containing function is
+      in the closure's reachable set, so the population is *not* every
+      ``UNRESOLVED`` sidecar record: an unreachable function can carry an
+      unresolved site, and a record demoted to ``UNRESOLVED`` from a proved set
+      was graph-resolved.  The population is therefore the sidecar records
+      whose disposition is ``UNRESOLVED`` (with no ``disposition_demotion``) or
+      ``CONTRACT_BOUNDED`` *and* whose ``(module, function_address)`` is in the
+      receipt's separately declared reachable-function ledger
+      (``graph.closure.reachable_functions``); that ledger and its digest are
+      checked rather than assumed.
 
     Each of the shard and sidecar stream is inserted into the same on-disk
     SQLite index, so peak memory stays flat regardless of population.  The
@@ -2034,6 +2098,8 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
         "shards_verified": 0,
         "identity_count": 0,
         "population_identities": 0,
+        "reachable_functions": 0,
+        "population_basis": None,
         "duplicate_identities": [],
         "missing_identities": [],
         "unexpected_identities": [],
@@ -2135,6 +2201,17 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     provenance = receipt.get("edge_provenance") or {}
     records_path = provenance.get("records_path")
     modules = _candidate_modules(receipt)
+    reachable, reachability_problem = _reachable_functions(receipt)
+    if reachability_problem is not None:
+        refuse("CD_RESIDUAL_INDEX_REACHABILITY", reachability_problem,
+               "graph.closure.reachable_functions")
+        return result
+    result["reachable_functions"] = len(reachable)
+    result["population_basis"] = (
+        "reachable unresolved residual sites: sidecar records whose "
+        "disposition is UNRESOLVED with no disposition_demotion, or "
+        "CONTRACT_BOUNDED, and whose containing function is in "
+        "graph.closure.reachable_functions")
     if not isinstance(records_path, str) or not records_path:
         refuse("CD_RESIDUAL_INDEX_SIDECAR",
                "edge_provenance.records_path names no sidecar; the shard total "
@@ -2164,6 +2241,7 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
             connection.execute("PRAGMA cache_size=-2048")
             connection.execute("CREATE TABLE shard(id TEXT PRIMARY KEY)")
             connection.execute("CREATE TABLE population(id TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE reachable(id TEXT PRIMARY KEY)")
 
             def insert(table: str, identity) -> bool:
                 before = connection.total_changes
@@ -2171,6 +2249,11 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                     f"INSERT OR IGNORE INTO {table}(id) VALUES (?)",
                     (_identity_text(identity),))
                 return connection.total_changes != before
+
+            for module, function in reachable:
+                connection.execute(
+                    "INSERT OR IGNORE INTO reachable(id) VALUES (?)",
+                    (_function_key(module, function),))
 
             # Pass A: the shards.  A malformed record is a refusal, never a skip.
             for ordinal in range(shard_count):
@@ -2218,7 +2301,7 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                                f"sidecar line {lineno} is not JSON",
                                f"sidecar:{lineno}")
                         continue
-                    identity, disposition, problem = \
+                    identity, disposition, demotion, problem = \
                         _sidecar_record_identity(record)
                     if problem is not None:
                         refuse("CD_RESIDUAL_INDEX_SIDECAR_MALFORMED",
@@ -2232,7 +2315,17 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                                f"sidecar line {lineno}: {mismatch}",
                                f"sidecar:{lineno}")
                         continue
-                    if disposition == "UNRESOLVED":
+                    # A residual site is graph-unresolved and in a reachable
+                    # function.  A demoted record was proven and then demoted,
+                    # so it was not part of the producer's residual mapping.
+                    if demotion is None and disposition in ("UNRESOLVED",
+                                                           "CONTRACT_BOUNDED"):
+                        reachable_hit = connection.execute(
+                            "SELECT 1 FROM reachable WHERE id=?",
+                            (_function_key(identity[0], identity[1]),)
+                        ).fetchone()
+                        if reachable_hit is None:
+                            continue
                         if not insert("population", identity):
                             if len(duplicate_seen) < 5:
                                 duplicate_seen.append(_identity_text(identity))
@@ -2297,11 +2390,15 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     result["check"] = {
         "procedure": (
             "re-hash each residual-site shard file, count its records and "
-            "recompute the ordered shard-digest chain; then stream the shards "
-            "and the edge-record sidecar into one on-disk SQLite unique index "
-            "and require the shard identities to equal the sidecar's "
-            "UNRESOLVED identities exactly"),
-        "inputs": [pattern, str(sidecar)],
+            "recompute the ordered shard-digest chain; verify the receipt's "
+            "separately declared reachable-function ledger and its digest; "
+            "then stream the shards and the edge-record sidecar into one "
+            "on-disk SQLite unique index and require the shard identities to "
+            "equal exactly the sidecar's reachable unresolved residual sites "
+            "(UNRESOLVED with no demotion, or CONTRACT_BOUNDED, in a "
+            "reachable function)"),
+        "inputs": ([pattern, str(sidecar),
+                   "graph.closure.reachable_functions"]),
         "candidate_identity": _candidate_identity(receipt),
         "available": True,
         "absent_inputs": [],
@@ -2313,6 +2410,8 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
             "shards_verified": shard_count,
             "identity_count": result["identity_count"],
             "population_identities": result["population_identities"],
+            "reachable_functions": result["reachable_functions"],
+            "population_basis": result["population_basis"],
         },
     }
     return result
@@ -2365,7 +2464,10 @@ def _coverage_rows(receipt, consumer, repo: Path = REPO_ROOT) -> list:
                 reason=("the shard files re-hash to the recorded ordered chain "
                         "root, their line counts sum to the recorded total, and "
                         "their distinct site identities equal the edge-record "
-                        "sidecar's UNRESOLVED identities exactly"))
+                        "sidecar's reachable unresolved residual identities "
+                        "exactly (the receipt's reachable-function ledger "
+                        "distinguishes them from unresolved sites in "
+                        "unreachable functions)"))
         else:
             add(
                 f"{reachable - len(sites)} of {reachable} reachable unresolved indirect "

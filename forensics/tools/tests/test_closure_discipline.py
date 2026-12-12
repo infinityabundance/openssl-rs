@@ -1722,9 +1722,24 @@ class ResidualSiteIndexControls(unittest.TestCase):
         index = stream.residual_index.summary(pattern)
         return stream, index
 
-    def _receipt(self, index, population, embedded=1):
+    def _reachable_ledger(self, population, extra=()):
+        entries = sorted(
+            [f"libcrypto.so.3:{hex(0x100 + i)}:f{i}" for i in range(population)]
+            + list(extra))
+        digest = hashlib.sha256()
+        for entry in entries:
+            digest.update(entry.encode() + b"\n")
+        return {
+            "reachable_functions": entries,
+            "reachable_functions_sha256": digest.hexdigest(),
+        }
+
+    def _receipt(self, index, population, embedded=1, ledger=None):
         return {
             "candidate_identity": {"libcrypto_so_3_sha256": "a" * 64},
+            "graph": {"closure": (
+                self._reachable_ledger(population)
+                if ledger is None else ledger)},
             "precision": {
                 "totals": {"reachable_unresolved_sites": population},
                 "residual_sites": [
@@ -1737,6 +1752,21 @@ class ResidualSiteIndexControls(unittest.TestCase):
                 "residual_site_index": index,
             },
         }
+
+    def _append_sidecar_line(self, tmp, *, function, site, disposition,
+                             demotion=None, module="libcrypto.so.3"):
+        path = Path(tmp) / "edge-records.abcdef0123456789.jsonl"
+        record = {
+            "edge_id": "extra-sidecar-record",
+            "disposition": disposition,
+            "disposition_demotion": demotion,
+            "semantic_identity": {"artifact_local_witness": {
+                "module": module,
+                "function_address": function,
+                "site_address": site}},
+        }
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, sort_keys=True) + "\n")
 
     def test_the_index_round_trips_and_the_root_verifies(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1887,6 +1917,71 @@ class ResidualSiteIndexControls(unittest.TestCase):
             candidate = self._first_code(result, "CD_RESIDUAL_INDEX_CANDIDATE")
             self.assertTrue(candidate, result["refusals"])
             self.assertIn("libother.so.3", candidate[0]["detail"])
+
+    def test_an_unresolved_site_outside_the_reachable_set_is_not_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            # Function 0x900 is not in the receipt's reachable-function ledger,
+            # so this unresolved site is not in the shard population and its
+            # absence must not be reported as an omission.
+            self._append_sidecar_line(
+                tmp, function="0x900", site="0x9000",
+                disposition="UNRESOLVED")
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(result["verified"], result["refusals"])
+            self.assertEqual(result["population_identities"], 10)
+
+    def test_a_demoted_unresolved_site_is_not_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            # A record demoted to UNRESOLVED from a proved set was
+            # graph-resolved, so it is not a residual site even though its
+            # containing function is reachable.
+            self._append_sidecar_line(
+                tmp, function="0x100", site="0xffff",
+                disposition="UNRESOLVED", demotion="empty-target-set")
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(result["verified"], result["refusals"])
+            self.assertEqual(result["population_identities"], 10)
+
+    def test_an_omitted_reachable_site_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            # The function is reachable and the record is not demoted, so this
+            # is a genuine population member; its absent shard row is an
+            # omission, not an unreachable site.
+            self._append_sidecar_line(
+                tmp, function="0x100", site="0xffff",
+                disposition="UNRESOLVED")
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_OMITTED"), result["refusals"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_POPULATION"), result["refusals"])
+
+    def test_a_moved_reachable_ledger_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            receipt["graph"]["closure"]["reachable_functions_sha256"] = "0" * 64
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
+
+    def test_a_missing_reachable_ledger_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            del receipt["graph"]
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
 
     def test_the_writer_streams_shards_and_holds_no_records(self):
         import consumer_closure as cc
