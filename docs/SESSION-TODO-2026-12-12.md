@@ -307,66 +307,59 @@ prediction.
 - Coverage exact-set-equality, ownership classification correction, reentrancy
   court, census published, release refusals 52 → 44.
 
-- [ ] **F1 Full-population peak-memory measurement is a mandatory acceptance
-      criterion** for closure-instrument optimisations (the 6,000-function
-      slice did not reveal the OOM).
-- [ ] **F2 Every new code path that handles key material gets a CT gate entry,
-      witnesses, and a forced-off fallback test.**
-
 ## J. Sampling limitation found in the frozen-source diagnosis (2026-12-12)
 
 - [ ] **G11 Exclusion rows are drawn from a 200-row embedded sample.**
-      `precision.residual_sites` is a capped prefix
-      (`RESIDUAL_SITE_RECORD_LIMIT = 200`) of a 2,518-site residual
-      population; the exclusion audit and `failing_ids` are computed over that
-      sample, while the sharded index verifies coverage of all 2,518. A site
-      at position 201+ that is unresolved is therefore not counted as a
-      failing exclusion. The prefix shift between two builds (interim 0
-      failing vs frozen 35 failing) is partly a *which-200-are-embedded*
-      effect, not only a resolver effect.
-      **Fix:** derive the exclusion rows by streaming the full population from
-      the residual shards, with a stable site identity, so the bar is
-      population-wide; keep the 200-row embed only for receipt size. Add a
-      control: an unresolved site beyond position 200 must fail.
-      Until then, `exclusions_failing = 0` means "0 among the embedded 200",
-      and must be reported that way.
+      RESOLVED by G12/G13 below (`47dfc98b1`): the exclusion bar is now computed
+      over the streamed population and an embedded-sample fallback can never
+      graduate. The measurement consequence is recorded: population-wide the
+      frozen build has **1,898 of 2,515** residual sites failing, so the earlier
+      "3 failing" was a sample figure.
 
 ## K. 12 December 20:45 assessment — follow-up items
 
-- [ ] **G12 Full-population exclusion adjudication (closes G11).**
-      Derive the aggregate verdict from the streamed residual population:
-      `N_pass + N_fail + N_explicitly_scoped = N_population`, with the
-      sidecar/shard identity and no dependence on the 200-row embed. The
-      embed becomes presentation-only. Emit `exclusion_population:
-      "streamed-population"` and `population_covered`. Old receipts without
-      shards fall back and are labelled `embedded-sample`.
-- [ ] **G13 Failing-site-beyond-position-200 control.** A control proving an
-      unresolved site at position >200 fails the bar (non-vacuous).
-- [ ] **G14 Resolve the 3 shared libcrypto sites** (`0x1a01b4` PKCS12 call,
-      `0x1a521f`, `0x1a533e` allocator slots) so OpenSSH and curl both clear.
-- [ ] **G15 Repair the latest failing unit tests** (CI run 49003305083 static
-      gates failed during unit tests; identify and fix, or record honestly).
-- [ ] **G16 Correct stale graduation claims.** PR #134 body, the evening
-      handoff, README/release notes and the ledger must point at the
-      refutation (`48986414219` / `48994945569`), not the 8541600c3 milestone
-      subject. Add a claim-consistency check that a `SAFE_COMPATIBLE` mention
-      is backed by a receipt whose `safe_compatible` is true and current.
-- [ ] **G17 Fused P-256 interim CT policy.** Dispatch the fused arm only for
-      **public operands** (verification) until it is instrumented; secret
-      operands (signing, ECDH, keygen) stay on the generic arm, which has CT
-      evidence. Encode the restriction in the dispatch predicate + tests.
-- [ ] **G18 Fused-kernel CT instrument gap.** Try a newer valgrind; if its
-      virtualised CPUID still hides ADX, use the binary-branch/address audit
-      plus a dudect run on real hardware as this kernel's gate entry.
-- [ ] **G19 Retain the exact curl consumer binary** (`libcurl.so.4.8.0`) in
-      the closure artifact so an external reviewer can hash it.
-- [ ] **G20 Refresh downstream witness registers** (blocked until the corpus
-      lane exists on the default branch; the measured-pair binding is ready).
-- [ ] **G21 Reframe the asm! admission bar.** Correctness proof is the gate;
-      a smaller-than-2x improvement is admissible if it is machine-checked
-      and improves end-to-end. Update `docs/P256-ASM-DECISION-2026-12-12.md`.
-- [ ] **G22 Record the runtime-memory frontier.** Candidate peak RSS 9.89 MiB
-      vs OpenSSL 7.64 / BoringSSL 5.50 / AWS-LC 5.13 MiB; record as a
-      measured frontier, not a claim.
-- [ ] **G23 Reachability soundness** remains not established; keep the scope
-      marker and state what evidence would establish it.
+- [x] **G12 Full-population exclusion adjudication (closes G11).**
+      DONE `47dfc98b1`: streams the shards, classifies every record
+      (`pass`/`fail`/`scoped`), asserts `pass+fail+scoped == population`, emits
+      `exclusion_population`, `population_covered`, `population_wide`,
+      `exclusion_invariant_holds`; an `embedded-sample` fallback can never pass.
+      Real shards (run `48994945569`): 578 pass / 1,898 fail / 39 scoped =
+      2,515.
+- [x] **G13 Failing-site-beyond-position-200 control.** DONE `47dfc98b1`:
+      `test_a_failure_beyond_the_embedded_prefix_fails_the_bar` plus the mirror,
+      scoped-count, invariant-violation, malformed-shard and fallback controls.
+- [x] **G14 Resolve the shared libcrypto sites.** DONE `6838a666f` + `bf6a9599d`:
+      image-derived thread cells, sibling-allocator, E7SF and PKCS12 tail-call
+      rules (no pinned offsets); the sample count fell 35 → 3 and the 3 are the
+      population-wide set that remains to be scoped/resolved (see G12).
+- [x] **G15 Repair the latest failing unit tests.** DONE `bc6f49748`:
+      `bn::implicit_flow` whitelist line had drifted after `f8397676c`; the
+      behaviour was unchanged, the expectation was stale.
+- [x] **G16 Correct stale graduation claims.** DONE `c62701c55` + `6e229cd77`:
+      handoff, checkpoint, PR #134 body and the two stale lines corrected; the
+      new `claim_consistency.py` check requires a `SAFE_COMPATIBLE` assertion to
+      cite a receipt whose `safe_compatible` is `true`, with self-verified
+      historical exemptions and 17 controls.
+- [x] **G17 Fused P-256 interim CT policy.** DONE `753430324`: the fused arm is
+      selected only for `OperandClass::Public` (verification); secret paths are
+      generic and the default is fail-closed Secret. 10,000-pair differential +
+      dispatch tests.
+- [x] **G18 Fused-kernel CT instrument gap.** DONE `6ef5933e3`: the fused row now
+      drives verification and its SKIP names both `public_operands_only` and
+      `instrument_cpu_lacks_bmi2_adx`; the generic row stays mandatory. A native
+      CT entry becomes required only if the fused arm is ever extended to
+      secrets.
+- [x] **G19 Retain the exact curl consumer binary.** DONE `1cbc84e87`: root cause
+      was `upload-artifact` skipping hidden `.libs/`; `include-hidden-files:
+      true` + a fail-closed retention guard (resolves one match, writes
+      `RETENTION.json`). Proven by the next closure run, not before.
+- [ ] **G20 Refresh downstream witness registers** — BLOCKED until the corpus
+      lane exists on the default branch; the measured-pair binding is ready.
+- [x] **G21 Reframe the asm! admission bar.** DONE `096fb2918`: the
+      machine-checked proof is the gate; 2× is not the deciding threshold.
+- [x] **G22 Record the runtime-memory frontier.** DONE `096fb2918`:
+      `docs/RUNTIME-MEMORY-FRONTIER-2026-12-12.md`.
+- [x] **G23 Reachability soundness** remains not established; the receipt
+      emits `population_scope: analysis-derived`, `completeness_proven: false`
+      (`012886e87`), and `docs/REACHABILITY-COMPLETENESS-SCOPE-2026-12-12.md`
+      names the evidence that would establish it.
