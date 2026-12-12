@@ -661,6 +661,59 @@ jobs:
           path: court/artifact/
           if-no-files-found: error
 
+      - name: Stage the downstream witness registers this run rewrote
+        # Retention gap: the L4/L7 lane writes the two tracked atlases, but the
+        # two courts that fail on a stale candidate (`RT-DOWNSTREAM-CORPUS`,
+        # `RT-SUBSTITUTION-WITNESS`) read a *different* register -- the per-program
+        # `courts/phase17/downstream/<program>/result.json` records and their
+        # aggregate `forensics/atlas/downstream-corpus.json`, written only by
+        # `courts/phase17/downstream/run_all.sh`. This job never runs that driver,
+        # so those records are not in this run's evidence today.
+        #
+        # Only files this run actually rewrote are staged. A static path entry
+        # would upload the committed (older-candidate) records on every dispatch
+        # and bind them to this run's identity, which is a false witness; the
+        # `git diff`/`git ls-files --others` reads below stage a file only when
+        # its bytes changed (a rewritten atlas) or it is new (a record the driver
+        # added), never when it is merely committed.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false'
+        run: |
+          set -euo pipefail
+          rm -rf court/downstream-witnesses
+          mkdir -p court/downstream-witnesses
+          changed="$(
+            {
+              git diff --name-only -- \
+                forensics/downstream/build-link-atlas.json \
+                forensics/downstream/runtime-functional-atlas.json \
+                forensics/atlas/downstream-corpus.json \
+                courts/phase17/downstream
+              git ls-files --others --exclude-standard -- courts/phase17/downstream
+            } | sort -u
+          )"
+          if [ -z "$changed" ]; then
+            echo "no downstream witness register was rewritten by this run"
+            exit 0
+          fi
+          printf '%s\n' "$changed" | while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            mkdir -p "court/downstream-witnesses/$(dirname "$f")"
+            cp "$f" "court/downstream-witnesses/$f"
+            echo "staged $f"
+          done
+
+      - name: Upload the downstream witness registers (if this run rewrote them)
+        # Uploads only `court/downstream-witnesses/`, never the whole `court/`
+        # tree. `if-no-files-found: ignore` is deliberate: a run whose L4/L7 lane
+        # wrote only the atlases (already in `split-pair`) or wrote nothing has no
+        # new witness record, and that absence is reported rather than failed.
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-witnesses-${{ github.run_id }}
+          path: court/downstream-witnesses/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Confirm no tracked source was edited (build outputs are evidence)
         # The canonical scripts regenerate tracked build evidence; that is
         # expected and identical to the `qualification: courts` job. What must
