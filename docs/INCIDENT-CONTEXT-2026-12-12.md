@@ -62,3 +62,20 @@ validation; none is reported as passing.
 
 Reduced replacement: one bounded validation dispatch that (a) runs the named
 test module only and (b) greps the emitted field names — no source reading.
+
+## Third incident (same day) — stale-claims subagent
+
+A subagent asked to find and correct every stale `SAFE_COMPATIBLE` claim
+failed with a context-length error (`22,361,557` requested). It had begun
+reading the handoff, checkpoint, session TODO, release notes and closure
+records in one thread. No edits were made.
+
+Reduced replacement, applied immediately: the small factual corrections
+(handoff, checkpoint, release notes) are made directly by the orchestrator as
+documentation edits, one file at a time, and the claim-consistency checker is
+dispatched separately with a rule that forbids reading whole documents — it
+may only `grep` for the claim token and write a new tool file.
+
+The general lesson is unchanged and now recorded three times: a brief that
+names several documents to "read" is defective; it must name a `grep` and a
+single target.
