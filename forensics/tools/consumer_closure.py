@@ -32081,6 +32081,33 @@ RESIDUAL_SITE_SELECTION_RULE = (
     "census and never a sample drawn to be representative. The whole population "
     "is written to the --edge-records JSONL sidecar")
 
+# The sidecar is a 1.4 GB stream when it holds every indirect site.  The reachable
+# unresolved subset is much smaller, so it is additionally indexed into fixed-size
+# shards while the sidecar is written.  The receipt names the root, shard count,
+# total and shard pattern; a third party re-hashes the shard files to check the
+# root, so every residual site is verifiable without materialising the sidecar.
+RESIDUAL_SITE_INDEX_SCHEMA = (
+    "openssl-rs/campaign/safe-c33/residual-site-index/v1")
+RESIDUAL_SITE_INDEX_ALGORITHM = "sha256-ordered-digest-chain/v1"
+RESIDUAL_SITE_INDEX_DOMAIN = b"openssl-rs/residual-site-index/v1\n"
+RESIDUAL_SITE_SHARD_SIZE = 1000
+
+
+def residual_index_root(shard_digests) -> str:
+    """The ordered digest chain over the shard digests (the index root).
+
+    ``root = sha256(DOMAIN || digest_0 || digest_1 || ...)`` where each digest is
+    the raw 32-byte sha256 of that shard's exact bytes, in shard order.  Re-hashing
+    each shard reproduces it, so the root binds every shard's content and order
+    without embedding the shards (or their digests) in the receipt.
+    ``closure_discipline`` reimplements this to verify it independently.
+    """
+    h = hashlib.sha256()
+    h.update(RESIDUAL_SITE_INDEX_DOMAIN)
+    for digest in shard_digests:
+        h.update(bytes.fromhex(digest))
+    return h.hexdigest()
+
 
 def residual_sites_bound(population: int, sample: int) -> dict:
     """Describe `precision.residual_sites` as a sample of a population.
@@ -34576,6 +34603,92 @@ def _sample_view(rec: dict, cap: int = 32) -> dict:
     }
 
 
+class ResidualSiteIndexWriter:
+    """Write the reachable residual sites to fixed-size shards in one pass.
+
+    Each residual record appended here is also a line of the receipt's sidecar;
+    this writer keeps a second, compact copy in shards so a reader can enumerate
+    and verify the residual population without streaming the whole sidecar.  Only
+    the current shard file and a list of closed-shard digests are retained: no
+    shard's records are held in memory, so the writer's footprint is independent
+    of the population size.
+
+    A shard is closed at ``shard_size`` records.  ``close`` records the digest and
+    line count of every closed shard and returns the index (root, shard count,
+    total, path pattern).
+    """
+
+    schema = RESIDUAL_SITE_INDEX_SCHEMA
+    algorithm = RESIDUAL_SITE_INDEX_ALGORITHM
+
+    def __init__(self, directory, filename_template: str,
+                 shard_size: int = RESIDUAL_SITE_SHARD_SIZE):
+        self.directory = Path(directory)
+        self.filename_template = filename_template
+        self.shard_size = int(shard_size)
+        self._fh = None
+        self._hash = None
+        self._count = 0
+        self._ordinal = -1
+        self._shards = []
+        self.total = 0
+        self.root = None
+
+    def _open(self) -> None:
+        self._ordinal += 1
+        name = self.filename_template.format(ordinal=self._ordinal)
+        self._fh = open(self.directory / name, "w")
+        self._hash = hashlib.sha256()
+        self._count = 0
+
+    def _close_shard(self) -> None:
+        if self._fh is None:
+            return
+        self._fh.flush()
+        self._fh.close()
+        self._fh = None
+        if self._count:
+            self._shards.append({"file": self.filename_template.format(
+                ordinal=self._ordinal), "sha256": self._hash.hexdigest(),
+                "records": self._count})
+        self._hash = None
+        self._count = 0
+
+    def add(self, row: dict) -> None:
+        if self._fh is None:
+            self._open()
+        line = json.dumps(row, sort_keys=True) + "\n"
+        self._fh.write(line)
+        self._hash.update(line.encode())
+        self._count += 1
+        self.total += 1
+        if self._count >= self.shard_size:
+            self._close_shard()
+
+    def close(self) -> None:
+        self._close_shard()
+        self.root = residual_index_root(
+            [s["sha256"] for s in self._shards])
+
+    def summary(self, shard_pattern: str | None = None) -> dict:
+        return {
+            "schema": self.schema,
+            "algorithm": self.algorithm,
+            "shard_size": self.shard_size,
+            "shard_count": len(self._shards),
+            "total_records": self.total,
+            "root": self.root,
+            "shard_pattern": (shard_pattern if shard_pattern is not None
+                              else self.filename_template),
+            "rule": (
+                "the reachable unresolved indirect sites are written to shards "
+                "of shard_size records while the sidecar streams; each closed "
+                "shard's sha256 and record count are chained into root in shard "
+                "order, so the shard files plus this root verify every residual "
+                "site without re-reading the sidecar"),
+        }
+
+
 class EdgeRecordStream:
     """Validate, audit and persist edge records in one bounded pass.
 
@@ -34586,12 +34699,25 @@ class EdgeRecordStream:
     """
 
     def __init__(self, oracle=None, path=None, sample_cap=None,
-                 reachable_residual=()):
+                 reachable_residual=(), shard_size=None):
         self.oracle = oracle
         self.validator = EdgeRecordValidator(oracle)
         self.sample_cap = (EDGE_RECORD_SAMPLE_DEFAULT if sample_cap is None
                            else int(sample_cap))
+        # ``reachable_residual`` is either a set of (module, site_address) keys
+        # or a mapping from that key to the compact receipt row.  The set is kept
+        # for membership (unchanged); the mapping, when present, supplies the
+        # indexed row.  The index is written only when the sidecar has a path.
+        residual_rows = reachable_residual if isinstance(reachable_residual, dict) else None
         self.reachable_residual = set(reachable_residual)
+        self._residual_rows = residual_rows
+        self.residual_index = None
+        if path is not None:
+            self.residual_index = ResidualSiteIndexWriter(
+                Path(path).parent,
+                Path(path).stem + ".residual-{ordinal:05d}.jsonl",
+                shard_size=(RESIDUAL_SITE_SHARD_SIZE if shard_size is None
+                            else int(shard_size)))
         self.count = 0
         self.dispositions = collections.Counter()
         self.reasons = collections.Counter()
@@ -34642,6 +34768,13 @@ class EdgeRecordStream:
                     "demotion": demotion,
                 })
         self.defects.extend(self.validator.feed(record))
+        if self.residual_index is not None and self._residual_rows is not None:
+            ident = record.get("semantic_identity") or {}
+            witness = ident.get("artifact_local_witness") or {}
+            key = (witness.get("module"), witness.get("site_address"))
+            row = self._residual_rows.get(key)
+            if row is not None:
+                self.residual_index.add(dict(row, sidecar_line=self._written))
         admissions = record.get("unattributed_admissions") or ()
         if isinstance(admissions, list):
             self.unattributed_total += len(admissions)
@@ -34712,6 +34845,8 @@ class EdgeRecordStream:
             self._fh.close()
             self._fh = None
         self.records_sha256 = self._hash.hexdigest()
+        if self.residual_index is not None:
+            self.residual_index.close()
 
     def summary(self) -> dict:
         return {
@@ -40091,8 +40226,14 @@ def build_receipt(args) -> dict:
     # and then json.dumps()ed it, which OOMed the ssh closure at 4 GiB.
     records_path = _edge_records_path(args, repo, artifact_sha, workdir)
     records_path.parent.mkdir(parents=True, exist_ok=True)
-    residual_sites = {(d, hex(s.get("addr", 0)))
-                      for d, _a, s in closure["reachable_residual_sites"]}
+    residual_sites = {
+        (d, hex(s.get("addr", 0))): {
+            "dso": d, "function": hex(f),
+            "call_site": hex(s.get("addr", 0)),
+            "reason": s["reason"], "class": s["class"],
+            "text": s["text"][:160],
+        }
+        for d, f, s in closure["reachable_residual_sites"]}
     stream = EdgeRecordStream(
         oracle, path=records_path,
         sample_cap=getattr(args, "max_record_sample",
@@ -41218,6 +41359,11 @@ def build_receipt(args) -> dict:
             "records_sha256": stream.records_sha256,
             "records_bytes": (records_path.stat().st_size
                               if records_path.is_file() else None),
+            "residual_site_index": (
+                stream.residual_index.summary(str(Path(
+                    rel(records_path.parent, repo))
+                    / stream.residual_index.filename_template))
+                if stream.residual_index is not None else None),
             "sidecar_lines": stream.count,
             "validator_sha256": tool_sha,
             "admissibility": _admissibility(

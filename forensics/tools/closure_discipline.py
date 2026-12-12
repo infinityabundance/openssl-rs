@@ -89,6 +89,7 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -1843,7 +1844,176 @@ def _residual_rows(receipt, consumer, identity, install,
     return rows
 
 
-def _coverage_rows(receipt, consumer) -> list:
+RESIDUAL_INDEX_SCHEMA = "openssl-rs/campaign/safe-c33/residual-site-index/v1"
+RESIDUAL_INDEX_ALGORITHM = "sha256-ordered-digest-chain/v1"
+RESIDUAL_INDEX_DOMAIN = b"openssl-rs/residual-site-index/v1\n"
+
+
+def _residual_index_root(shard_digests) -> str:
+    """Recompute the producer's ordered shard-digest chain, independently.
+
+    ``consumer_closure.residual_index_root`` uses the same construction; it is
+    reimplemented here so the verifier does not share the producer's code path.
+    """
+    h = hashlib.sha256()
+    h.update(RESIDUAL_INDEX_DOMAIN)
+    for digest in shard_digests:
+        h.update(bytes.fromhex(digest))
+    return h.hexdigest()
+
+
+def _sha256_and_lines(path: Path) -> tuple[str, int]:
+    """Digest a shard and count its records, streaming in bounded chunks."""
+    h = hashlib.sha256()
+    lines = 0
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+            lines += chunk.count(b"\n")
+    return h.hexdigest(), lines
+
+
+def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
+    """Verify the receipt's residual-site index over its shard files.
+
+    The index (``edge_provenance.residual_site_index``) names the root, the
+    shard count, the total record count and the shard path pattern.  A pass
+    requires the total to equal ``precision.totals.reachable_unresolved_sites``
+    and the root to recompute from the shard files: each shard is streamed once
+    for its sha256 and line count, the line counts must sum to the total, and
+    the ordered chain of shard digests must equal the recorded root.  A missing
+    shard, a digest/root mismatch, a count mismatch or a malformed index refuses.
+    """
+    provenance = receipt.get("edge_provenance") or {}
+    index = provenance.get("residual_site_index")
+    totals = (receipt.get("precision") or {}).get("totals") or {}
+    population = totals.get("reachable_unresolved_sites")
+    result = {
+        "schema": RESIDUAL_INDEX_SCHEMA,
+        "present": isinstance(index, dict),
+        "verified": False,
+        "root": None,
+        "recomputed_root": None,
+        "shard_count": None,
+        "total_records": None,
+        "population_size": population if isinstance(population, int) else None,
+        "matches_population": False,
+        "shard_pattern": None,
+        "shards_verified": 0,
+        "check": None,
+        "refusals": [],
+    }
+    if not isinstance(index, dict):
+        return result
+
+    def refuse(code: str, detail: str, source: str) -> None:
+        result["refusals"].append({"code": code, "detail": detail,
+                                   "source": source})
+
+    result["root"] = index.get("root")
+    result["shard_count"] = index.get("shard_count")
+    result["total_records"] = index.get("total_records")
+    result["shard_pattern"] = index.get("shard_pattern")
+
+    if index.get("schema") != RESIDUAL_INDEX_SCHEMA:
+        refuse("CD_RESIDUAL_INDEX_SCHEMA",
+               f"edge_provenance.residual_site_index.schema is "
+               f"{index.get('schema')!r}, not {RESIDUAL_INDEX_SCHEMA!r}",
+               "edge_provenance.residual_site_index.schema")
+    if index.get("algorithm") != RESIDUAL_INDEX_ALGORITHM:
+        refuse("CD_RESIDUAL_INDEX_ALGORITHM",
+               f"edge_provenance.residual_site_index.algorithm is "
+               f"{index.get('algorithm')!r}, not {RESIDUAL_INDEX_ALGORITHM!r}",
+               "edge_provenance.residual_site_index.algorithm")
+
+    total = index.get("total_records")
+    if not isinstance(total, int) or not isinstance(population, int):
+        refuse("CD_RESIDUAL_INDEX_TOTAL",
+               "the index total and precision.totals.reachable_unresolved_sites "
+               "must both be integers",
+               "edge_provenance.residual_site_index.total_records")
+    elif total != population:
+        refuse("CD_RESIDUAL_INDEX_TOTAL",
+               f"the index records {total} site(s) but the receipt reports "
+               f"{population} reachable unresolved site(s)",
+               "edge_provenance.residual_site_index.total_records against "
+               "precision.totals.reachable_unresolved_sites")
+    else:
+        result["matches_population"] = True
+
+    shard_count = index.get("shard_count")
+    pattern = index.get("shard_pattern")
+    root = index.get("root")
+    if not isinstance(shard_count, int) or shard_count < 1:
+        refuse("CD_RESIDUAL_INDEX_SHARDS",
+               f"edge_provenance.residual_site_index.shard_count is "
+               f"{shard_count!r}; a populated index has at least one shard",
+               "edge_provenance.residual_site_index.shard_count")
+    if not isinstance(pattern, str) or not pattern:
+        refuse("CD_RESIDUAL_INDEX_PATTERN",
+               "edge_provenance.residual_site_index.shard_pattern names no path",
+               "edge_provenance.residual_site_index.shard_pattern")
+    if result["refusals"]:
+        return result
+
+    digests = []
+    lines_total = 0
+    for ordinal in range(shard_count):
+        try:
+            name = pattern.format(ordinal=ordinal)
+        except (KeyError, IndexError, ValueError):
+            refuse("CD_RESIDUAL_INDEX_PATTERN",
+                   f"shard_pattern {pattern!r} does not accept an ordinal",
+                   "edge_provenance.residual_site_index.shard_pattern")
+            return result
+        path = Path(name)
+        if not path.is_absolute():
+            path = repo / path
+        if not path.is_file():
+            refuse("CD_RESIDUAL_INDEX_SHARD_MISSING",
+                   f"shard {ordinal} is absent at {path}",
+                   "edge_provenance.residual_site_index.shard_pattern")
+            return result
+        digest, lines = _sha256_and_lines(path)
+        digests.append(digest)
+        lines_total += lines
+        result["shards_verified"] = ordinal + 1
+
+    recomputed = _residual_index_root(digests)
+    result["recomputed_root"] = recomputed
+    if root != recomputed:
+        refuse("CD_RESIDUAL_INDEX_ROOT",
+               f"the shard digests chain to {recomputed} but the receipt records "
+               f"root {root}",
+               "edge_provenance.residual_site_index.root")
+    if lines_total != total:
+        refuse("CD_RESIDUAL_INDEX_TOTAL",
+               f"the shard files hold {lines_total} record(s) but the index "
+               f"records {total}",
+               "edge_provenance.residual_site_index.total_records")
+    if result["refusals"]:
+        return result
+
+    result["verified"] = True
+    result["check"] = {
+        "procedure": ("re-hash each residual-site shard file, count its records "
+                      "and recompute the ordered shard-digest chain"),
+        "inputs": [pattern],
+        "candidate_identity": _candidate_identity(receipt),
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "covered",
+            "root": root,
+            "shard_count": shard_count,
+            "total_records": total,
+            "shards_verified": shard_count,
+        },
+    }
+    return result
+
+
+def _coverage_rows(receipt, consumer, repo: Path = REPO_ROOT) -> list:
     """Omissions the receipt records as counts or lists rather than per edge."""
     rows = []
     precision = receipt.get("precision") or {}
@@ -1852,27 +2022,48 @@ def _coverage_rows(receipt, consumer) -> list:
     reachable = totals.get("reachable_unresolved_sites")
     ordinal = 0
 
-    def add(statement, source, category=CATEGORY_RESIDUAL):
+    def add(statement, source, category=CATEGORY_RESIDUAL, *, check=None,
+            edge=None, reason=""):
         nonlocal ordinal
         ordinal += 1
         rows.append({
             "id": _row_id(f"EX-{consumer.upper()}-COV", ordinal),
             "consumer": consumer,
             "category": category,
-            "edge": None,
+            "edge": edge,
             "statement": statement,
-            "reason": "",
-            "check": None,
+            "reason": reason,
+            "check": check,
             "source": source,
         })
-        rows[-1]["bar"] = _evaluate_bar(None, "", None)
-        rows[-1]["bar"]["disposition"] = DISPOSITION_ASSERTION
+        rows[-1]["bar"] = _evaluate_bar(edge, reason, check)
+        if check is None:
+            rows[-1]["bar"]["disposition"] = DISPOSITION_ASSERTION
 
     if isinstance(reachable, int) and len(sites) < reachable:
-        add(
-            f"{reachable - len(sites)} of {reachable} reachable unresolved indirect "
-            f"site(s) have no per-site record (the receipt records {len(sites)})",
-            "precision.residual_sites against precision.totals.reachable_unresolved_sites")
+        # The embedded list is a bounded sample.  The omitted members are in the
+        # indexed sidecar; when that index verifies, every reachable site has a
+        # per-site record and the omission is covered, otherwise it stays a
+        # failing count (the A0-F01 reading).
+        index = residual_site_index(receipt, repo)
+        if index["verified"]:
+            add(
+                f"all {reachable} reachable unresolved indirect site(s) have a "
+                f"per-site record in the indexed sidecar (index root "
+                f"{index['root']}, {index['shard_count']} shard(s), "
+                f"{index['total_records']} records)",
+                "edge_provenance.residual_site_index against "
+                "precision.totals.reachable_unresolved_sites",
+                check=index["check"],
+                edge={"identity": f"residual-site-index:{index['root']}"},
+                reason=("the shard files re-hash to the recorded ordered chain "
+                        "root and their line counts sum to the recorded total, "
+                        "which equals the reachable unresolved population"))
+        else:
+            add(
+                f"{reachable - len(sites)} of {reachable} reachable unresolved indirect "
+                f"site(s) have no per-site record (the receipt records {len(sites)})",
+                "precision.residual_sites against precision.totals.reachable_unresolved_sites")
     unclassified = precision.get("unclassified_reachable_sites") or []
     if unclassified:
         add(
@@ -2181,7 +2372,7 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         receipt, consumer, commit, repo, identity, install)
     rows.extend(dropped)
     rows.extend(_residual_rows(receipt, consumer, identity, install, repo))
-    rows.extend(_coverage_rows(receipt, consumer))
+    rows.extend(_coverage_rows(receipt, consumer, repo))
     rows.extend(_analysis_rows(receipt, consumer))
 
     for row in rows:

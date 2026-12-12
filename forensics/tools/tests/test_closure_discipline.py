@@ -1547,5 +1547,149 @@ class SlotGraphCacheControls(unittest.TestCase):
         self.assertEqual(engine.constructions, 2)
 
 
+class ResidualSiteIndexControls(unittest.TestCase):
+    """The residual-site index makes the coverage row adjudicable from shards.
+
+    The coverage row used to be an unarguable count: 2,345 of 2,545 reachable
+    unresolved sites had no per-site record because only 200 were embedded.  The
+    index writes every residual site to fixed-size shards while the sidecar
+    streams, and the coverage row passes only when the shard files re-hash to the
+    recorded root and their line counts sum to the reachable population.
+    """
+
+    SHARD_SIZE = 4
+
+    def _produce(self, tmp, n, shard_size=None):
+        import consumer_closure as cc
+
+        path = Path(tmp) / "edge-records.abcdef0123456789.jsonl"
+        rows = {("libcrypto.so.3", hex(0x1000 + i)): {
+            "dso": "libcrypto.so.3", "function": hex(0x100 + i),
+            "call_site": hex(0x1000 + i), "reason": "r%d" % i,
+            "class": "field", "text": "t%d" % i}
+            for i in range(n)}
+        stream = cc.EdgeRecordStream(
+            None, path=path, sample_cap=10, reachable_residual=rows,
+            shard_size=shard_size)
+        for i in range(n):
+            stream({
+                "edge_id": "edge-%d" % i,
+                "disposition": cc.DISPOSITION_UNRESOLVED,
+                "semantic_identity": {"artifact_local_witness": {
+                    "module": "libcrypto.so.3",
+                    "site_address": hex(0x1000 + i)}},
+            })
+        # A few non-residual records must not enter the index.
+        for j in range(3):
+            stream({
+                "edge_id": "other-%d" % j,
+                "disposition": cc.DISPOSITION_UNRESOLVED,
+                "semantic_identity": {"artifact_local_witness": {
+                    "module": "libcrypto.so.3",
+                    "site_address": hex(0x9000 + j)}},
+            })
+        stream.close()
+        pattern = str(Path(tmp) / stream.residual_index.filename_template)
+        index = stream.residual_index.summary(pattern)
+        return stream, index
+
+    def _receipt(self, index, population, embedded=1):
+        return {
+            "candidate_identity": {"libcrypto_so_3_sha256": "a" * 64},
+            "precision": {
+                "totals": {"reachable_unresolved_sites": population},
+                "residual_sites": [
+                    {"dso": "libcrypto.so.3", "function": "0x100",
+                     "call_site": "0x1000", "reason": "r", "class": "field",
+                     "text": "t"} for _ in range(embedded)],
+            },
+            "edge_provenance": {"residual_site_index": index},
+        }
+
+    def test_the_index_round_trips_and_the_root_verifies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self.assertEqual(index["total_records"], 10)
+            self.assertEqual(index["shard_count"], 3)  # 4 + 4 + 2
+            verified = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(verified["verified"], verified["refusals"])
+            self.assertEqual(verified["recomputed_root"], index["root"])
+            # Each shard's line count is what the index records.
+            for ordinal, shard in enumerate(stream.residual_index._shards):
+                path = Path(tmp) / shard["file"]
+                self.assertEqual(path.read_bytes().count(b"\n"),
+                                 shard["records"])
+
+    def test_the_producer_and_verifier_agree_on_the_root(self):
+        import consumer_closure as cc
+
+        digests = ["%064x" % i for i in range(5)]
+        self.assertEqual(cc.residual_index_root(digests),
+                         cd._residual_index_root(digests))
+
+    def test_the_coverage_row_passes_from_the_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            rows = cd._coverage_rows(receipt, "consumer", Path(tmp))
+            cov = [r for r in rows if r["id"] == "EX-CONSUMER-COV-0001"][0]
+            self.assertTrue(cov["bar"]["passes"], cov["bar"])
+            self.assertEqual(cov["bar"]["disposition"],
+                             cd.DISPOSITION_ARGUMENT)
+            self.assertEqual(cov["check"]["result"]["root"], index["root"])
+            self.assertEqual(cov["check"]["result"]["shard_count"],
+                             index["shard_count"])
+            self.assertEqual(cov["check"]["result"]["total_records"], 10)
+
+    def test_a_truncated_index_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            truncated = dict(index, total_records=9)
+            rows = cd._coverage_rows(self._receipt(truncated, 10),
+                                     "consumer", Path(tmp))
+            cov = rows[0]
+            self.assertFalse(cov["bar"]["passes"])
+            self.assertIn("have no per-site record", cov["statement"])
+            result = cd.residual_site_index(self._receipt(truncated, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertIn("CD_RESIDUAL_INDEX_TOTAL",
+                          [r["code"] for r in result["refusals"]])
+
+    def test_a_shard_whose_digest_does_not_match_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            shard = Path(index["shard_pattern"].format(ordinal=1))
+            data = shard.read_bytes()
+            shard.write_bytes(data.replace(b"{", b"[", 1))
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertIn("CD_RESIDUAL_INDEX_ROOT",
+                          [r["code"] for r in result["refusals"]])
+
+    def test_the_writer_streams_shards_and_holds_no_records(self):
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            writer = cc.ResidualSiteIndexWriter(
+                Path(tmp), "shard-{ordinal:05d}.jsonl", shard_size=3)
+            # Lazy: no shard file exists until the first record is added.
+            self.assertIsNone(writer._fh)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [])
+            for i in range(7):
+                writer.add({"dso": "d", "call_site": hex(i),
+                            "reason": "r", "class": "field", "text": "t"})
+                # At most one shard file is open, and closed shards are digests only.
+                self.assertEqual(sum(1 for p in Path(tmp).iterdir()
+                                     if p.name.endswith(".jsonl")),
+                                 min(3, (i // 3) + 1))
+                for shard in writer._shards:
+                    self.assertEqual(set(shard), {"file", "sha256", "records"})
+            writer.close()
+            self.assertEqual(writer.total, 7)
+            self.assertEqual([s["records"] for s in writer._shards], [3, 3, 1])
+            self.assertEqual(len(writer.summary()["root"]), 64)
+
+
 if __name__ == "__main__":
     unittest.main()
