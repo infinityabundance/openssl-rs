@@ -44,6 +44,7 @@ if str(TOOLS) not in sys.path:
 import closure_discipline as cd  # noqa: E402
 
 EVIDENCE = cd.EVIDENCE_DIR
+REPO = TOOLS.parents[1]
 
 
 def check_record(procedure="proc", identity=None, absent=None) -> dict:
@@ -3005,6 +3006,363 @@ class DsoResolverRuleControls(unittest.TestCase):
         self.assertEqual(writers, [])
         self.assertTrue(any(d["reason"] == "dlsym-literal-is-not-the-export"
                             for d in defects), defects)
+
+
+class _SynthGraph:
+    """A minimal graph the witness helpers can run against.
+
+    It carries exactly the attributes `_has_insns`, `_function_cfg`,
+    `_reaching_table`, `_external_insn_index`, `_e7sf_installer_store` and
+    `_e7sf_materialised_adapter` read, so the controls exercise the real code
+    paths rather than a reimplementation.
+    """
+
+    def __init__(self, insns_by_func, funcs, *, source_root=None):
+        self.precision = SimpleNamespace(insns_by_func=insns_by_func)
+        self.funcs = dict(funcs)
+        self.start_set = set(funcs)
+        self.functions = [(f, list(v)) for f, v in insns_by_func.items()]
+        self.source_root = source_root
+        self.names_at = {}
+        self.taken_code = set()
+        self.taken_data = set()
+        self.slot_func_targets = set()
+        self.slot_funcs = {}
+        self.dynamic_defs = {}
+        self.dlsym_literals = {}
+
+    def containing(self, a):
+        return max((f for f in self.funcs if f <= a), default=None)
+
+    def section_of(self, a):
+        return ".text"
+
+    def static_slot(self, a):
+        return None
+
+
+class ThreadCellEnumerationControls(unittest.TestCase):
+    """The four project-internal thread LazySymbol cells, by name.
+
+    The rule is image-derived: the cell is recognised by the symbol comment at
+    the address the image presents, and every publication is still checked by
+    `_e7dso_store_signature`.  A stale address (no such symbol in the image) and
+    an unlisted cell are both refused.
+    """
+
+    CELLS = {
+        0x91B520: ("dso_shared16THREAD_EVENT_KEY",
+                   "openssl_rs_thread_event_key"),
+        0x91B580: ("dso_shared21THREAD_EVENT_REGISTER",
+                   "openssl_rs_thread_event_register"),
+        0x91B550: ("dso_shared19THREAD_GET_LOCAL_EX",
+                   "openssl_rs_thread_local_get_ex"),
+        0x91B560: ("dso_shared19THREAD_SET_LOCAL_EX",
+                   "openssl_rs_thread_local_set_ex"),
+    }
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    @staticmethod
+    def _graph(addr, symbol):
+        return SimpleNamespace(
+            funcs={}, names_at={addr: [symbol + ".llvm.1"]},
+            cstring_at=lambda a: None)
+
+    def test_each_thread_cell_is_enumerated(self) -> None:
+        for addr, (frag, export) in self.CELLS.items():
+            graph = self._graph(addr, frag)
+            cell = self.cc._e7dso_cell(graph, addr)
+            self.assertIsNotNone(cell, frag)
+            self.assertEqual(cell["export"], export)
+            self.assertEqual(cell["fragment"], frag)
+
+    def test_a_stale_image_address_is_refused(self) -> None:
+        # The same absolute address in an image that does not carry the symbol
+        # is not a cell: the rule reads the symbol, not a recorded address.
+        graph = self._graph(0xDEAD0000,
+                            "dso_shared16THREAD_EVENT_KEY")
+        self.assertIsNone(self.cc._e7dso_cell(graph, 0x91B520))
+
+    def test_an_unlisted_thread_cell_is_refused(self) -> None:
+        graph = self._graph(0x91B520, "dso_shared12THREAD_OTHER")
+        self.assertIsNone(self.cc._e7dso_cell(graph, 0x91B520))
+
+
+class SiblingAllocatorRuleControls(unittest.TestCase):
+    """The `dso_shared::allocator()` seam is image- and shape-derived.
+
+    A positive site reads a member of the `Allocator` returned by the in-image
+    `allocator()` and is guarded by `is_shared`.  A load from another base, a
+    member outside the triple, or a missing guard is not selected, so an
+    unrelated frame-loaded call is never absorbed.
+    """
+
+    FSTART = 0x1000
+    CALL = 0x1018
+    ALLOC = ("call   2000 <_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10"
+             "dso_shared9allocator.llvm.1>")
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    def _graph(self, *, out_off=8, load_off=8, base="%rsp", guard=True):
+        insns = [
+            (0x1000, f"lea    {out_off:#x}(%rsp),%rdi"),
+            (0x1007, self.ALLOC),
+            (0x100C, f"mov    {load_off:#x}({base}),%rax"),
+        ]
+        if guard:
+            insns.append((0x1010, "test   %rax,%rax"))
+            insns.append((0x1013, "je     1020 <join>"))
+        insns.append((self.CALL, "call   *%rax"))
+        insns.append((0x1020, "ret"))
+        funcs = {self.FSTART: "malloc_request"}
+        return _SynthGraph({self.FSTART: insns}, funcs)
+
+    def _site(self):
+        return {"kind": "call", "func": self.FSTART, "addr": self.CALL,
+                "text": "call   *%rax"}
+
+    def _witness(self, **kw):
+        g = self._graph(**kw)
+        return self.cc.sibling_allocator_witness(
+            g, self._site(), g.funcs[self.FSTART])
+
+    def test_a_member_load_on_the_allocator_return_resolves(self) -> None:
+        w = self._witness()
+        self.assertIsNotNone(w)
+        self.assertEqual(w["class"], self.cc.ABI_CONTRACT_SIBLING_ALLOCATOR)
+        self.assertIn("Allocator.malloc", w["slot"])
+
+    def test_the_member_offset_is_derived_from_the_image(self) -> None:
+        # The out-pointer and the load move together; the rule follows the
+        # image's offsets instead of a literal 0x8.
+        w = self._witness(out_off=0x10, load_off=0x10)
+        self.assertIsNotNone(w)
+        self.assertIn("Allocator.malloc", w["slot"])
+        w2 = self._witness(out_off=0x10, load_off=0x18)
+        self.assertIsNotNone(w2)
+        self.assertIn("Allocator.realloc", w2["slot"])
+
+    def test_a_load_from_another_base_is_refused(self) -> None:
+        self.assertIsNone(self._witness(out_off=8, load_off=8, base="%rbp"))
+
+    def test_a_member_outside_the_triple_is_refused(self) -> None:
+        self.assertIsNone(self._witness(out_off=0, load_off=0x18))
+
+    def test_a_missing_is_shared_guard_is_refused(self) -> None:
+        self.assertIsNone(self._witness(guard=False))
+
+
+class E7SFShapeSelectionControls(unittest.TestCase):
+    """`Inner.free_thunk` selection is shape-derived, not a call-site pin.
+
+    A site is selected only when the operand is a field load at the installer's
+    *measured* store offset, NULL-guarded, with a materialised adapter that the
+    source passes to `OPENSSL_sk_pop_free`.  A different register-set pattern
+    on the same function is not selected.
+    """
+
+    FSTART = 0x1000
+    CALL = 0x1010
+    INSTALLER = 0x4000
+    ADAPTER = 0x2000
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    def _graph(self, *, installer_off=0x20, load_off=0x20, guard=True,
+               adapter="conf_value_free_thunk"):
+        cand = [
+            (0x1000, f"mov    {load_off:#x}(%r14),%r12"),
+            (0x1004, "test   %r12,%r12"),
+        ]
+        if guard:
+            cand.append((0x1007, "je     1020 <join>"))
+        cand += [
+            (0x1009, f"lea    {self.ADAPTER:#x}(%rip),%rdi        "
+                     f"# {self.ADAPTER:x} <thunk>"),
+            (self.CALL, "call   *%r12"),
+            (0x1020, "ret"),
+        ]
+        installer = [(self.INSTALLER,
+                      f"mov    %rsi,{installer_off:#x}(%rax)")]
+        funcs = {self.FSTART: "do_ext_nconf",
+                 self.INSTALLER: "OPENSSL_sk_set_thunks",
+                 self.ADAPTER: adapter}
+        return _SynthGraph({self.FSTART: cand, self.INSTALLER: installer},
+                           funcs, source_root=str(REPO))
+
+    def _site(self):
+        return {"kind": "call", "func": self.FSTART, "addr": self.CALL,
+                "text": "call   *%r12"}
+
+    def _selected(self, **kw):
+        g = self._graph(**kw)
+        return self.cc._e7sf_selected(g, self._site(),
+                                      g.funcs[self.FSTART])
+
+    def test_the_free_thunk_shape_is_selected(self) -> None:
+        self.assertIsNotNone(self._selected())
+
+    def test_the_installer_offset_is_image_derived(self) -> None:
+        # Move the installer store and the load together: the site follows the
+        # measured offset, so this is not a literal 0x20 pin.
+        self.assertIsNotNone(self._selected(installer_off=0x28,
+                                            load_off=0x28))
+
+    def test_a_load_at_a_stale_offset_is_refused(self) -> None:
+        # The installer still writes 0x20 but the call reads 0x28.
+        self.assertIsNone(self._selected(installer_off=0x20, load_off=0x28))
+
+    def test_an_unguarded_load_is_refused(self) -> None:
+        self.assertIsNone(self._selected(guard=False))
+
+    def test_a_non_pop_free_adapter_is_refused(self) -> None:
+        self.assertIsNone(self._selected(adapter="some_other_thunk"))
+
+    def test_a_guard_in_a_later_block_is_accepted(self) -> None:
+        # The inlined `sk_pop_free` detaches the stack between the `free_thunk`
+        # load and the NULL guard, so the two are in different blocks.  The
+        # guard is still on the loaded value: no redefinition between them.
+        cand = [
+            (0x1000, "mov    0x20(%r14),%r12"),
+            (0x1004, "mov    0x8(%r14),%r13"),
+            (0x1008, "test   %r13,%r13"),
+            (0x100B, "je     1030 <detach>"),
+            (0x100D, "test   %r12,%r12"),
+            (0x1010, "je     1020 <join>"),
+            (0x1012, f"lea    {self.ADAPTER:#x}(%rip),%rdi        "
+                     f"# {self.ADAPTER:x} <thunk>"),
+            (0x1019, "call   *%r12"),
+            (0x1020, "ret"),
+            (0x1030, "ret"),
+        ]
+        installer = [(self.INSTALLER, "mov    %rsi,0x20(%rax)")]
+        funcs = {self.FSTART: "do_ext_nconf",
+                 self.INSTALLER: "OPENSSL_sk_set_thunks",
+                 self.ADAPTER: "conf_value_free_thunk"}
+        g = _SynthGraph({self.FSTART: cand, self.INSTALLER: installer},
+                        funcs, source_root=str(REPO))
+        site = {"kind": "call", "func": self.FSTART, "addr": 0x1019,
+                "text": "call   *%r12"}
+        self.assertIsNotNone(self.cc._e7sf_selected(
+            g, site, g.funcs[self.FSTART]))
+
+    def test_a_null_edge_that_reaches_the_call_is_refused(self) -> None:
+        # A `test` whose NULL edge falls into the call is not a guard: the
+        # null value would be called.
+        cand = [
+            (0x1000, "mov    0x20(%r14),%r12"),
+            (0x1004, "test   %r12,%r12"),
+            (0x1007, "je     100d <skip>"),
+            (0x1009, "jmp    1030 <elsewhere>"),
+            (0x100D, "lea    0x2000(%rip),%rdi        "
+                     "# 2000 <conf_value_free_thunk>"),
+            (0x1014, "call   *%r12"),
+            (0x1030, "ret"),
+        ]
+        installer = [(self.INSTALLER, "mov    %rsi,0x20(%rax)")]
+        funcs = {self.FSTART: "do_ext_nconf",
+                 self.INSTALLER: "OPENSSL_sk_set_thunks",
+                 self.ADAPTER: "conf_value_free_thunk"}
+        g = _SynthGraph({self.FSTART: cand, self.INSTALLER: installer},
+                        funcs, source_root=str(REPO))
+        site = {"kind": "call", "func": self.FSTART, "addr": 0x1014,
+                "text": "call   *%r12"}
+        self.assertIsNone(self.cc._e7sf_selected(g, site,
+                                                g.funcs[self.FSTART]))
+
+
+class PrivateParameterSelectionControls(unittest.TestCase):
+    """E7-PKCS12 selects by symbol leaf, not a literal call-site offset.
+
+    The previous literal (function, call-site, reload) pins retired the
+    witness on a re-freeze.  A call at a *new* offset in `pkcs12_gen_mac` is
+    now selected; a call in another function is not.
+    """
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    @staticmethod
+    def _graph():
+        return SimpleNamespace(
+            precision=SimpleNamespace(insns_by_func={0x1000: []}))
+
+    @staticmethod
+    def _site():
+        return {"kind": "call", "func": 0x1000, "addr": 0x1ABC,
+                "text": "call   *%r10"}
+
+    def test_a_new_call_offset_is_selected(self) -> None:
+        self.assertTrue(self.cc._e7pk12_site_selected(
+            self._graph(), self._site(),
+            "_RNvNtNtCshtNhG5WbMty_10openssl_rs6pkcs128p12_mutl"
+            "14pkcs12_gen_mac.llvm.1"))
+
+    def test_a_different_function_is_not_selected(self) -> None:
+        self.assertFalse(self.cc._e7pk12_site_selected(
+            self._graph(), self._site(), "openssl_rs::other::function"))
+
+    def test_a_same_leaf_in_another_module_is_not_selected(self) -> None:
+        self.assertFalse(self.cc._e7pk12_site_selected(
+            self._graph(), self._site(),
+            "_RNvNtCs1234_10openssl_rs6other14pkcs12_gen_mac"))
+
+
+class PrivateParameterChainControls(unittest.TestCase):
+    """The parameter load may be copied through a register before the call.
+
+    The current codegen loads the incoming parameter from its entry slot, tests
+    that register for NULL, copies it to the call register, then reuses the
+    load register.  The witness must follow the copy and accept the guard on
+    the load register, while the zero edge still cannot reach the call.
+    """
+
+    FSTART = 0x1000
+    CALL = 0x1017
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    def _graph(self):
+        insns = [
+            (0x1000, "mov    0x10(%rsp),%rdx"),
+            (0x1007, "test   %rdx,%rdx"),
+            (0x100A, "je     1020 <join>"),
+            (0x100C, "mov    %rdx,%r10"),
+            (0x100F, "mov    0x98(%rsp),%rdx"),
+            (self.CALL, "call   *%r10"),
+            (0x1020, "ret"),
+        ]
+        return _SynthGraph({self.FSTART: insns},
+                           {self.FSTART: "pkcs12_gen_mac"})
+
+    def test_the_copy_chain_reaches_the_parameter_load(self) -> None:
+        g = self._graph()
+        param = {"kind": "param", "index": 7, "stack_offset": 0x10,
+                 "provenance": []}
+        with mock.patch.object(self.cc, "_stack_param",
+                               mock.Mock(return_value=param)):
+            got, reason, _detail = self.cc._e7pk12_parameter(
+                g, self.FSTART, 5, "%r10")
+        self.assertIsNotNone(got, reason)
+        self.assertEqual(got["index"], 7)
+        self.assertEqual(got["load_register"], "%rdx")
+        self.assertEqual(got["def_index"], 0)
+        self.assertTrue(got.get("copy_chain"))
+
+    def test_the_guard_on_the_load_register_is_accepted(self) -> None:
+        # The call operand is a copy; the load register is reused before the
+        # call, but the guard still dominates the call and the zero edge does
+        # not reach it.
+        g = self._graph()
+        guard = self.cc._e7pk12_null_guard(g, self.FSTART, 0, 5, "%rdx")
+        self.assertIsNotNone(guard)
+        self.assertEqual(guard["test"], "0x1007")
 
 
 if __name__ == "__main__":

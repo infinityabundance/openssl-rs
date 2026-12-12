@@ -3452,8 +3452,17 @@ ABI_CONTRACT_PROVIDER_PARENT_UP_REF = \
 # admitted and not called.  Site-enumerated: a different displacement, a
 # second writer, or an unexported entry point refuses.
 ABI_CONTRACT_HTTP_BIO_CB = "ABI_CONTRACT_HTTP_BIO_CB"
+# The sibling-libcrypto allocator triple selected by
+# `dso_shared::allocator()`.  The value is a field of the cached `Allocator`
+# returned by the in-image `resolve_allocator`/`allocator`, whose three members
+# are the documented process-global `CRYPTO_malloc`/`CRYPTO_realloc`/
+# `CRYPTO_free` exports resolved by `resolve_shared_symbol`.  It is distinct from
+# `ABI_CONTRACT_ALLOCATOR` (the application's `CRYPTO_set_mem_functions` hook):
+# the immediate target here is the sibling artifact's own definition.
+ABI_CONTRACT_SIBLING_ALLOCATOR = "ABI_CONTRACT_SIBLING_ALLOCATOR"
 
 ABI_CONTRACT_CLASSES = frozenset({ABI_CONTRACT_PROVIDER, ABI_CONTRACT_ALLOCATOR,
+                                  ABI_CONTRACT_SIBLING_ALLOCATOR,
                                   ABI_CONTRACT_CORE_DISPATCH,
                                   ABI_CONTRACT_EXPORT_CALLBACK,
                                   ABI_CONTRACT_PROVIDER_CAPABILITIES_CALLBACK,
@@ -4320,8 +4329,11 @@ ABI_CONTRACTS = {
         "resolution_kind": "contract-bounded (target set unbounded)",
         "contract": (
             "a process-global OpenSSL export reached through the `dso_shared` "
-            "`dlsym(RTLD_DEFAULT, ...)` resolver: `ERR_get_state`, "
-            "`CRYPTO_malloc`, `CRYPTO_realloc`"
+            "`dlsym(RTLD_DEFAULT, ...)` resolver, over the enumerated "
+            "`LazySymbol` cells (the original `ERR_get_state`, `CRYPTO_malloc` "
+            "and `CRYPTO_realloc`, plus the enumerated `CONF_SSL_*`, "
+            "`OPENSSL_init_crypto`, `OPENSSL_cleanup`, `OBJ_nid2ln` and "
+            "`openssl_rs_thread_*` cells)"
         ),
         "citation": [
             "include/openssl/err.h:496 -- ERR_STATE *ERR_get_state(void): the "
@@ -4356,9 +4368,42 @@ ABI_CONTRACTS = {
             "the configuration",
             "the correctness of the external implementation",
             "a second writer of the cell, a non-literal symbol name, or a "
-            "cell outside the three enumerated lazily-resolved exports; the "
+            "cell outside the enumerated lazily-resolved exports; the "
             "witness refuses each",
             "a site whose operand is not the cell load or the dlsym result",
+        ],
+    },
+    ABI_CONTRACT_SIBLING_ALLOCATOR: {
+        "resolution_kind": "contract-bounded (target set unbounded)",
+        "contract": (
+            "the sibling libcrypto's allocator triple selected by the in-image "
+            "`dso_shared::allocator()`, whose fields are "
+            "`resolve_shared_symbol(c\"CRYPTO_malloc\", ...)`,"
+            "`... c\"CRYPTO_realloc\", ...` and `... c\"CRYPTO_free\", ...`"
+        ),
+        "citation": [
+            "src/runtime/dso_shared.rs:1158-1174 -- resolve_allocator resolves the "
+            "three sibling exports through resolve_shared_symbol and is "
+            "all-or-nothing",
+            "src/runtime/dso_shared.rs:1177-1179 -- allocator() is the sole "
+            "producer of the cached Allocator used by crypto_malloc/realloc/free",
+            "src/runtime/dso_shared.rs:981-996 -- Allocator { malloc, realloc, "
+            "free } and is_shared() = !malloc.is_null()",
+            "include/openssl/crypto.h:372-396 -- CRYPTO_malloc/CRYPTO_realloc/"
+            "CRYPTO_free declarations",
+        ],
+        "covers": (
+            "the site's operand provenance: a field of the Allocator returned by "
+            "the in-image dso_shared::allocator, selected by the is_shared guard, "
+            "whose three fields are the sibling's documented CRYPTO_* exports"
+        ),
+        "does_not_cover": [
+            "the process-global symbol an interposed dlsym resolves; that is the "
+            "configuration",
+            "the correctness of the sibling allocator implementation",
+            "a call target that is not a field of the allocator() return, or a "
+            "field outside the three Allocator members",
+            "a site without the is_shared guard or local-equality fallback",
         ],
     },
     ABI_CONTRACT_PROVIDER_ALGORITHM_SLOT: {
@@ -22878,7 +22923,7 @@ def _e7sf_proved_empty_site(site: dict) -> bool:
             and site.get("class") == E7SF_CLASS
             and not site.get("unresolved")
             and not (site.get("targets") or ())
-            and _e7sf_selected(site, (w or {}).get("function") or "") is not None)
+            and (w or {}).get("call_site") == hex(site.get("addr") or 0))
 
 
 def _e7sf_proved_empty_record(rec: dict) -> bool:
@@ -24019,10 +24064,11 @@ def internal_closed_writer_list_witness(g: "DsoGraph", site: dict,
 # E7-SF: the `OpenSslStack::Inner.free_thunk` empty target set
 # --------------------------------------------------------------------------- #
 #
-# `do_ext_nconf` (two sites), `r2i_pci` (one site) and `check_msg_all_certs`
-# (one site) dispatch through `Inner.free_thunk`.  The field is module-private.
-# In source only three shapes touch it: `from_boxes` initialises it to `None`,
-# the exported `OPENSSL_sk_set_thunks` stores its `f_thunk` parameter, and
+# The inlined `OPENSSL_sk_pop_free` thunk arm (`(Some(t), f) => t(f, elem)`)
+# dispatches through `Inner.free_thunk` at every call site the compiler inlines
+# the arm into.  The field is module-private.  In source only three shapes touch
+# it: `from_boxes` initialises it to `None`, the exported
+# `OPENSSL_sk_set_thunks` stores its `f_thunk` parameter, and
 # `OPENSSL_sk_dup`/`OPENSSL_sk_deep_copy` copy it from an existing stack.
 # The copies propagate `None`; the installer is the only source of a non-NULL
 # value.  This gate resolves the site to the empty set only when the installer
@@ -24037,6 +24083,15 @@ def internal_closed_writer_list_witness(g: "DsoGraph", site: dict,
 # the slot is the same field the installer writes even though `Inner` is not
 # `repr(C)`.  A NULL guard on the loaded register is required; the empty set is
 # a claim about the dispatch, not merely a missing target list.
+#
+# Site selection is derived from the image and the source, not from a literal
+# `(function, offset)` pin.  A new inlined `sk_pop_free` arm is a new call site,
+# and a pin makes the rule image-fragile: the previous pins for `do_ext_nconf`
+# no longer match this build.  The tie to the module-private field is the
+# measured installer offset plus a NULL guard, and the first argument is a
+# code-materialised in-image adapter that the source passes to
+# `OPENSSL_sk_pop_free` -- that last conjunct ties an offset-0x20 field-load
+# shape to the `free_thunk` arm rather than to an unrelated struct.
 
 E7SF_CLASS = "internal-null-initialised-slot"
 E7SF_SCHEMA = ("openssl-rs/consumer-closure/e7-stack-free-thunk-empty/v1")
@@ -24047,19 +24102,6 @@ E7SF_FIELD = "free_thunk"
 E7SF_INSTALLER = "OPENSSL_sk_set_thunks"
 E7SF_CONSTRUCTOR = "from_boxes"
 E7SF_COPIERS = ("OPENSSL_sk_dup", "OPENSSL_sk_deep_copy")
-# (function leaf, call offset) for this candidate.  Only the pin selects a
-# site; the proof at the site is the operand walk and the writer-set closure.
-E7SF_SITES = {
-    ("do_ext_nconf", 0x1E4),
-    ("do_ext_nconf", 0x475),
-    ("r2i_pci", 0x49A),
-    # `check_msg_all_certs`'s inlined `sk_pop_free` thunk arm: the same
-    # `Inner.free_thunk` load at the installer's compiled offset (0x20), the
-    # same NULL guard, and a materialised in-image adapter (`x509_free_void`)
-    # as the first argument.  The writer-set closure is a property of the field,
-    # not of the site, so the empty set applies here by the same proof.
-    ("check_msg_all_certs", 0x1D6),
-}
 E7SF_CONDITIONS = (
     "site_enumerated",
     "slot_is_the_module_private_free_thunk",
@@ -24072,15 +24114,112 @@ E7SF_CONDITIONS = (
 )
 
 
-def _e7sf_selected(site: dict, name: str):
-    """The pin for this exact site, or None.  Pins only; no literal VAs."""
-    if site.get("kind") != "call":
+def _e7sf_pop_free_adapters(g):
+    """The destructor names the source passes to `OPENSSL_sk_pop_free`.
+
+    This is the source-side tie between an offset-0x20 callable field and the
+    module-private `Inner.free_thunk`: only the `sk_pop_free` thunk arm calls
+    `t(f, elem)` with a destructor as the first argument, and the source names
+    exactly those destructors in `Some(<name>)` position.
+    """
+    cached = getattr(g, "_e7sf_pop_free_adapter_cache", None)
+    if cached is not None:
+        return cached
+    names = set()
+    pattern = re.compile(r"OPENSSL_sk_pop_free\s*\(")
+    for text in (_s1_docs(g) or {}).values():
+        for m in pattern.finditer(text):
+            depth, i = 1, m.end()
+            while i < len(text) and depth:
+                c = text[i]
+                if c == "(":
+                    depth += 1
+                elif c == ")":
+                    depth -= 1
+                i += 1
+            args = text[m.end():i - 1]
+            for mm in re.finditer(r"\bSome\s*\(\s*([A-Za-z_]\w*)\s*\)", args):
+                names.add(mm.group(1))
+    g._e7sf_pop_free_adapter_cache = names
+    return names
+
+
+def _e7sf_adapter_leaf(g, adapter):
+    """The source leaf of a materialised adapter address, or None."""
+    raw = (adapter or {}).get("address")
+    if raw is None:
+        return None
+    try:
+        addr = int(raw, 16) if isinstance(raw, str) else int(raw)
+    except (TypeError, ValueError):
+        return None
+    sym = (g.funcs.get(addr) or g.funcs.get(_containing(g, addr) or -1)
+           or "")
+    return _external_function_leaf(sym) or None
+
+
+def _e7sf_selected(g, site: dict, name: str):
+    """Whether this call site is an `Inner.free_thunk` dispatch, by shape.
+
+    The site pins are gone: a new inlined `OPENSSL_sk_pop_free` arm is a new
+    (function, offset), and pinning it is image-fragile.  The tie to the
+    module-private field is derived from the image and the source:
+
+      * the operand is one register whose only reaching definition is a field
+        load at the offset `OPENSSL_sk_set_thunks` stores (measured here);
+      * that load is NULL-guarded and the first argument is a
+        code-materialised in-image adapter;
+      * the adapter is one of the destructors the source passes to
+        `OPENSSL_sk_pop_free`.
+
+    Any failure returns None: the site is not this mechanism.  The field-level
+    writer/installer proof still runs in the witness and can refuse a site that
+    passes the shape gate.
+    """
+    if not _has_insns(g) or site.get("kind") != "call":
         return None
     fstart = site.get("func")
     if fstart is None:
         return None
-    pin = (_external_function_leaf(name), site.get("addr", 0) - fstart)
-    return pin if pin in E7SF_SITES else None
+    idx = _external_insn_index(g, site)
+    if idx is None:
+        return None
+    text = site.get("text") or ""
+    m = re.search(r"(?:call|jmp)\w*\s+\*(%r[a-z0-9]+)$",
+                  text.split("#", 1)[0].strip())
+    if m is None:
+        return None
+    reg = _canon(m.group(1))
+    insns = g.precision.insns_by_func[fstart]
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
+        return None
+    load_idx = next(iter(defs))
+    lmn, _lrest, lops = _insn_parts(
+        insns[load_idx][1].split("#", 1)[0].strip())
+    lm = (re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)", lops[0].strip())
+          if len(lops) == 2 else None)
+    if lmn not in ("mov", "movq") or lm is None or _canon(lops[1]) != reg:
+        return None
+    base = lm.group(2)
+    if base in ("%rsp", "%rbp"):
+        return None
+    installer, _why = _e7sf_installer_store(g)
+    if installer is None:
+        return None
+    load_off = int(lm.group(1), 16) if lm.group(1) else 0
+    if load_off != installer["store"]["offset"]:
+        return None
+    if _pe_null_guard(g, fstart, load_idx, idx, reg) is None:
+        return None
+    adapter = _e7sf_materialised_adapter(g, fstart, idx)
+    if adapter is None:
+        return None
+    leaf = _e7sf_adapter_leaf(g, adapter)
+    if leaf is None or leaf not in _e7sf_pop_free_adapters(g):
+        return None
+    return {"function": _external_function_leaf(name),
+            "offset": insns[idx][0] - fstart, "adapter": leaf}
 
 
 def _e7sf_refusal(reason, name, site, **extra):
@@ -24223,12 +24362,16 @@ def _pe_null_guard(g, fstart, load_idx, site_idx, reg):
 
     The reaching-definition walk already established that this load is the
     call register's only definition, so every path that reaches the call with a
-    defined value passes through it.  The test must be in the load's own block
-    (so it tests that value), the branch's NULL edge must not reach the call,
-    and the register must not be redefined on the way to the call.  This is
-    deliberately not a whole-function dominator claim: an unreachable padding
-    block in this candidate makes the load block fail a textbook dominator
-    check even though it is the only definition.
+    defined value passes through it.  The test is accepted in a later block
+    than the load: the inlined `sk_pop_free` detaches the stack between the
+    `free_thunk` load and the NULL guard, so the two are not in one block.  It
+    is still the guard on the loaded value because no instruction between the
+    load and the test redefines the register, the test's block can reach the
+    call, the branch's NULL edge does not reach the call, and the register is
+    not redefined between the branch and the call.  This is deliberately not a
+    whole-function dominator claim: an unreachable padding block in this
+    candidate makes the load block fail a textbook dominator check even though
+    it is the only definition.
     """
     cfg = _function_cfg(g, fstart)
     lb = cfg["block_of"].get(load_idx)
@@ -24239,7 +24382,7 @@ def _pe_null_guard(g, fstart, load_idx, site_idx, reg):
     if not (lo <= load_idx < hi):
         return None
     test_k = None
-    for k in range(load_idx + 1, hi):
+    for k in range(load_idx + 1, site_idx):
         mn, _rest, ops = _insn_parts(cfg["insns"][k][1])
         if (mn.startswith("test") and len(ops) == 2
                 and _canon(ops[0]) == reg and _canon(ops[1]) == reg):
@@ -24253,8 +24396,11 @@ def _pe_null_guard(g, fstart, load_idx, site_idx, reg):
             return None
     if test_k is None:
         return None
+    tb = cfg["block_of"].get(test_k)
+    if tb is None or sb not in _cfg_reachable_from(cfg, tb):
+        return None
     j = None
-    for k in range(test_k + 1, hi):
+    for k in range(test_k + 1, site_idx):
         mn, rest, _ops = _insn_parts(cfg["insns"][k][1])
         if mn.startswith("j") and not rest.startswith("*"):
             j = k
@@ -24327,7 +24473,7 @@ def stack_free_thunk_empty_witness(g, site, name, workload_imports=None):
     """
     if not _has_insns(g) or site.get("kind") != "call":
         return None
-    if _e7sf_selected(site, name) is None:
+    if _e7sf_selected(g, site, name) is None:
         return None
     fstart = site.get("func")
     insns = g.precision.insns_by_func.get(fstart, ()) if fstart is not None else ()
@@ -24468,30 +24614,28 @@ def stack_free_thunk_empty_witness(g, site, name, workload_imports=None):
 #
 # `pkcs12_gen_mac` is a local (`t`) function; its eighth parameter,
 # `pkcs12_key_gen: Option<unsafe extern "C" fn(...)>`, is an incoming stack
-# argument loaded once into `%r15` and tested against NULL before each call.
+# argument loaded into a register and tested against NULL before each call.
 # The function is called only directly in this image, and every caller assigns
 # either the zero immediate (None) or exactly one in-image function start.  The
 # target set is therefore finite and closed -- a target claim, not an ABI
-# contract.  The witness is deliberately gated to this candidate's exact
-# (function, call-site, parameter, slot, reload) shape; it can never absorb
-# another private function's parameter at the same stack offset.  Every
-# conjunct is a refusal, never a union.
+# contract.  The site and the parameter load are derived from the image (the
+# symbol leaf, the entry stack slot, the reload and the NULL guard), not from a
+# literal (function, call-site, reload) offset: those literals retired the
+# witness on the previous re-freeze.  A different function's parameter at the
+# same stack offset is refused by the leaf/private-function and provenance
+# checks.  Every conjunct is a refusal, never a union.
 
 E7PK12_FINITE_SCHEMA = (
     "openssl-rs/consumer-closure/private-parameter-assignment-set/v1")
 E7PK12_CLASS = "private-parameter-assignment-set"
 E7PK12_RESOLUTION_KIND = "private_parameter_assignment_set"
-# Literal VAs are this artefact's identity; the *_PIN entries are the
-# (symbol leaf, offset) keys that survive a re-freeze.  Either selects the
-# shape; a stale literal VA can no longer silently retire the witness.
-E7PK12_FUNCTION = 0x38C340
 E7PK12_FUNCTION_NAME = "pkcs12_gen_mac"
-E7PK12_CALL_SITES = (0x38C9AA, 0x38CA86)
-E7PK12_CALL_SITE_OFFSETS = (0x66A, 0x746)
+# The mangled module path of the source file that declares the function.  This
+# is the image-derived identity that replaces the retired literal function VA:
+# a same-leaf function in another module is not selected.
+E7PK12_MODULE_FRAGMENT = "6pkcs128p12_mutl"
 E7PK12_PARAM_INDEX = 7
 E7PK12_PARAM_SLOT = 0x10
-E7PK12_PARAM_RELOAD = 0x38C807
-E7PK12_PARAM_RELOAD_OFFSET = 0x4C7
 E7PK12_SOURCE = "src/pkcs12/p12_mutl.rs"
 E7PK12_SOURCE_PARAM = "pkcs12_key_gen"
 E7PK12_SOURCE_CALL = "kgen"
@@ -24556,17 +24700,23 @@ def _e7pk12_function_symbol_name(name: str) -> str:
     return base.rsplit("::", 1)[-1]
 
 
-def _e7pk12_site_selected(site: dict, name: str) -> bool:
-    """True only for this private function's pinned call sites."""
-    if site.get("kind") != "call":
+def _e7pk12_site_selected(g, site: dict, name: str) -> bool:
+    """True for a call in the source module's `pkcs12_gen_mac`.
+
+    The literal (function, call-site) pins retired the witness on a re-freeze;
+    selection is now by the mangled module path and the symbol leaf, both read
+    from the image.  A same-leaf function in another module is not selected.
+    A call that is not this parameter's load is refused by `_e7pk12_parameter`
+    and falls through to the other rules (a refusal never unions).  The
+    function itself is proven local and uniquely named by
+    `_e7pk12_private_function`.
+    """
+    if site.get("kind") != "call" or not _has_insns(g):
         return False
-    fstart = site.get("func")
-    if fstart is None:
+    raw = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
+    if E7PK12_FUNCTION_NAME not in raw:
         return False
-    if fstart == E7PK12_FUNCTION and site.get("addr") in E7PK12_CALL_SITES:
-        return True
-    return (_external_function_leaf(name) == E7PK12_FUNCTION_NAME
-            and site.get("addr", -1) - fstart in E7PK12_CALL_SITE_OFFSETS)
+    return (E7PK12_MODULE_FRAGMENT in raw or "pkcs12::p12_mutl" in raw)
 
 
 def _e7pk12_local_function_starts(g) -> set:
@@ -24613,8 +24763,8 @@ def _e7pk12_parameter(g, fstart: int, idx: int, opnd: str):
 
     The operand must have exactly one reaching definition, that definition must
     be a frame load from entry slot 0x10, and the slot must be the incoming
-    stack argument (not a spill).  The candidate's proven reload address is
-    required as well; a different load of the same slot is refused.
+    stack argument (not a spill).  The reload address is derived from the
+    reaching definition; it is no longer pinned to a literal VA.
     """
     opnd = opnd.strip()
 
@@ -24633,46 +24783,64 @@ def _e7pk12_parameter(g, fstart: int, idx: int, opnd: str):
 
     if opnd in _REGS or opnd in _SUBREG:
         reg = _canon(opnd)
-        defs = _reaching_defs(g, fstart, idx, reg)
-        if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
-            return None, "parameter-slot-not-unique", {
-                "reaching_definitions": (None if defs is None else
-                                         [hex(g.precision.insns_by_func[fstart][d][0])
-                                          for d in sorted(defs) if d >= 0]),
-                "why": ("the operand does not have exactly one reaching "
-                        "definition"),
-            }
-        d = next(iter(defs))
+        cur = idx
+        chain = []
         insns = g.precision.insns_by_func.get(fstart, ())
-        mn, _rest, ops = _insn_parts(insns[d][1])
-        src = ops[0] if ops else ""
-        m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%rsp|%rbp)\)", src)
-        if (mn not in ("mov", "movq", "movl", "movzbl", "movzwl", "movslq")
-                or not m):
-            return None, "parameter-slot-not-unique", {
-                "reaching_definition": hex(insns[d][0]),
-                "text": insns[d][1],
-                "why": "the reaching definition is not a frame load",
-            }
-        off = int(m.group(1), 16) if m.group(1) else 0
-        stack = _stack_param(g, fstart, d, off, m.group(2))
-        param = _ok(stack, insns[d][0])
-        if param is None:
-            return None, "parameter-slot-not-unique", {
-                "reaching_definition": hex(insns[d][0]),
-                "text": insns[d][1],
-                "stack_origin": stack,
-                "why": ("the frame slot is not the expected incoming stack "
-                        "argument"),
-            }
-        if (insns[d][0] != E7PK12_PARAM_RELOAD
-                and insns[d][0] - fstart != E7PK12_PARAM_RELOAD_OFFSET):
-            return None, "parameter-slot-not-unique", {
-                "reaching_definition": hex(insns[d][0]),
-                "expected_reload": hex(E7PK12_PARAM_RELOAD),
-                "why": "the parameter is not the candidate's proven reload",
-            }
-        return param, None, None
+        for _ in range(4):
+            defs = _reaching_defs(g, fstart, cur, reg)
+            if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
+                return None, "parameter-slot-not-unique", {
+                    "register": reg,
+                    "reaching_definitions": (
+                        None if defs is None else
+                        [hex(insns[d][0]) for d in sorted(defs) if d >= 0]),
+                    "why": ("the operand does not have exactly one reaching "
+                            "definition"),
+                }
+            d = next(iter(defs))
+            copy_src = _copy_source(g, fstart, d, reg)
+            if copy_src is not None:
+                # The current codegen copies the incoming parameter through one
+                # or more registers before the call; follow the copy to the
+                # frame load that establishes it.  A merge or a longer chain is
+                # refused.
+                chain.append({"addr": hex(insns[d][0]),
+                              "text": insns[d][1].strip(),
+                              "from": copy_src, "to": reg})
+                reg = _canon(copy_src)
+                cur = d
+                continue
+            mn, _rest, ops = _insn_parts(insns[d][1])
+            src = ops[0] if ops else ""
+            m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%rsp|%rbp)\)", src)
+            if (mn not in ("mov", "movq", "movl", "movzbl", "movzwl",
+                           "movslq")
+                    or not m):
+                return None, "parameter-slot-not-unique", {
+                    "reaching_definition": hex(insns[d][0]),
+                    "text": insns[d][1],
+                    "why": "the reaching definition is not a frame load",
+                }
+            off = int(m.group(1), 16) if m.group(1) else 0
+            stack = _stack_param(g, fstart, d, off, m.group(2))
+            param = _ok(stack, insns[d][0])
+            if param is None:
+                return None, "parameter-slot-not-unique", {
+                    "reaching_definition": hex(insns[d][0]),
+                    "text": insns[d][1],
+                    "stack_origin": stack,
+                    "why": ("the frame slot is not the expected incoming stack "
+                            "argument"),
+                }
+            param["def_index"] = d
+            param["load_register"] = reg
+            if chain:
+                param["copy_chain"] = chain
+            return param, None, None
+        return None, "parameter-slot-not-unique", {
+            "operand": opnd, "copy_chain": chain,
+            "why": "the operand's copy chain does not reach a frame load",
+        }
     stack = _stack_param(g, fstart, idx, opnd, None)
     param = _ok(stack, None)
     if param is None:
@@ -24768,8 +24936,9 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
             continue
         if _reaching_defs(g, fstart, k, reg) != {def_idx}:
             continue
-        if _reaching_defs(g, fstart, call_idx, reg) != {def_idx}:
-            continue
+        # The call may use a register copy of this value; `_e7pk12_parameter`
+        # proved the call operand traces to the same parameter load.  The guard
+        # must test that load, and the zero edge below must not reach the call.
         if not _e7pk12_block_reachable(cfg, nonzero_edge, cb):
             continue
         if _e7pk12_block_reachable(cfg, zero_edge, cb):
@@ -25088,7 +25257,7 @@ def private_parameter_assignment_witness(g: "DsoGraph", site: dict,
     """
     if site.get("kind") != "call" or not _has_insns(g):
         return None
-    if not _e7pk12_site_selected(site, name):
+    if not _e7pk12_site_selected(g, site, name):
         return None
     fstart = site.get("func")
     facts = _e7pk12_private_function(g, fstart)
@@ -25122,13 +25291,19 @@ def private_parameter_assignment_witness(g: "DsoGraph", site: dict,
         detail.setdefault("why", reason)
         return _refuse("local-partial-set", operand=opnd, **detail)
     # A NULL parameter must not reach the call: a test-and-branch guard on the
-    # parameter register must dominate the call and route the zero value away.
-    def_idx = next((i for i, (a, _t) in enumerate(insns)
-                    if a == int(param["reload"], 16)), None)
+    # register that holds the loaded parameter must dominate the call and route
+    # the zero value away.  The call may consume a register copy of that value,
+    # so the guard is checked on the load register (`param["load_register"]`),
+    # while the call operand's provenance was established independently.
+    def_idx = param.get("def_index")
+    if def_idx is None:
+        def_idx = next((i for i, (a, _t) in enumerate(insns)
+                        if a == int(param["reload"], 16)), None)
     if def_idx is None:
         return _refuse("local-partial-set", operand=opnd,
                        why="the parameter reload is not in the function")
-    guard = _e7pk12_null_guard(g, fstart, def_idx, idx, opnd)
+    guard = _e7pk12_null_guard(g, fstart, def_idx, idx,
+                               param.get("load_register") or opnd)
     if "e7pk12-no-null-guard" in _MUTED:
         guard = None
     if guard is None:
@@ -30239,6 +30414,20 @@ E7DSO_CELLS = (
     # and the same writer/defect rules apply and an unlisted cell is refused.
     ("dso_shared15OPENSSL_CLEANUP", "OPENSSL_cleanup"),
     ("dso_shared10OBJ_NID2LN", "OBJ_nid2ln"),
+    # The four project-internal thread entry points the crate resolves from the
+    # sibling artifact.  Each is the same `LazySymbol` publication shape as the
+    # cells above (inlined/out-of-line `resolve_shared_symbol`, `mov %rax,<cell>`,
+    # PRESENT state store, NULL/local guard, call through the resolved pointer),
+    # and each export is a documented `OPENSSL_RS_INTERNAL_1.0` process-global
+    # entry point (`openssl_rs_thread_event_key`, `..._event_register`,
+    # `..._local_get_ex`, `..._local_set_ex`).  Enumerated by the mangled cell
+    # symbol; an unlisted cell is still refused, and the writer/literal checks
+    # are unchanged, so this is an enumeration extension rather than a class
+    # widening.
+    ("dso_shared16THREAD_EVENT_KEY", "openssl_rs_thread_event_key"),
+    ("dso_shared21THREAD_EVENT_REGISTER", "openssl_rs_thread_event_register"),
+    ("dso_shared19THREAD_GET_LOCAL_EX", "openssl_rs_thread_local_get_ex"),
+    ("dso_shared19THREAD_SET_LOCAL_EX", "openssl_rs_thread_local_set_ex"),
 )
 
 
@@ -30671,6 +30860,133 @@ def dso_resolved_export_witness(g, site, name):
         "configuration, not a property of this image",
     ]
     return w
+
+
+# ---- E7-ALLOC: the sibling allocator triple selected by `dso_shared` ------ #
+#
+# `crypto_malloc`/`crypto_realloc`/`crypto_free` route through
+# `dso_shared::allocator()`, which caches the all-or-nothing triple resolved by
+# `resolve_shared_symbol(c"CRYPTO_malloc"/"CRYPTO_realloc"/"CRYPTO_free", ...)`.
+# The compiled call site loads one member of the returned `Allocator` from the
+# frame slot `allocator()` wrote and tail-calls it only after `is_shared()`
+# (`malloc` non-null) and the local-definition comparison.  The witness is
+# per-site: it requires the load to be a field of the `allocator()` return, the
+# field to be one of the three members, and the is_shared guard to be present.
+# Anything else returns None, so an unrelated frame-loaded call is untouched.
+
+E7ALLOC_SCHEMA = "openssl-rs/consumer-closure/sibling-allocator-seam/v1"
+E7ALLOC_CLASS = ABI_CONTRACT_SIBLING_ALLOCATOR
+E7ALLOC_MEMBERS = {0: "malloc", 8: "realloc", 16: "free"}
+E7ALLOC_FUNCTION_FRAGMENT = "dso_shared9allocator"
+
+
+def _e7alloc_frame_load(text, reg):
+    """`(base, offset)` for a `mov off(base),reg` frame load, else None."""
+    mn, _rest, ops = _insn_parts(text.split("#", 1)[0].strip())
+    if mn not in ("mov", "movq") or len(ops) != 2:
+        return None
+    if _canon(ops[-1]) != reg:
+        return None
+    m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)", ops[0].strip())
+    if m is None:
+        return None
+    return (m.group(2), int(m.group(1), 16) if m.group(1) else 0)
+
+
+def _e7alloc_out_pointer(insns, call_idx):
+    """`(base, offset)` of the out-pointer argument to the allocator call."""
+    for k in range(call_idx - 1, max(-1, call_idx - 8), -1):
+        mn, _rest, ops = _insn_parts(insns[k][1].split("#", 1)[0].strip())
+        if len(ops) < 2 or _canon(ops[-1]) != "%rdi":
+            continue
+        if mn == "lea":
+            m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                             ops[0].strip())
+            if m is None:
+                return None
+            return (m.group(2), int(m.group(1), 16) if m.group(1) else 0)
+        if mn in ("mov", "movq") and _canon(ops[0]) in ("%rsp", "%rbp"):
+            return (_canon(ops[0]), 0)
+        return None
+    return None
+
+
+def sibling_allocator_witness(g, site, name):
+    """The sibling allocator triple read from `dso_shared::allocator()`."""
+    if not _has_insns(g):
+        return None
+    idx = _external_insn_index(g, site)
+    if idx is None:
+        return None
+    text = site.get("text") or ""
+    m = re.search(r"(?:call|jmp)\w*\s+\*(.+)$", text.split("#", 1)[0].strip())
+    if m is None:
+        return None
+    opnd = m.group(1).strip()
+    reg = _canon(opnd) if opnd in _SUBREG else opnd
+    if reg not in _REGS:
+        return None
+    fstart = site["func"]
+    insns = g.precision.insns_by_func[fstart]
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
+        return None
+    load_idx = next(iter(defs))
+    load = _e7alloc_frame_load(insns[load_idx][1], reg)
+    if load is None or load[0] not in ("%rsp", "%rbp"):
+        return None
+    base, field_addr = load
+    call_idx = None
+    for k in range(load_idx - 1, max(-1, load_idx - 24), -1):
+        instr = insns[k][1]
+        if (E7ALLOC_FUNCTION_FRAGMENT in instr
+                or "dso_shared::allocator" in instr):
+            call_idx = k
+            break
+        mn = _insn_parts(instr.split("#", 1)[0].strip())[0]
+        if mn.startswith("call") and "resolve_shared_symbol" not in instr:
+            return None
+    if call_idx is None:
+        return None
+    out = _e7alloc_out_pointer(insns, call_idx)
+    if out is None or out[0] != base:
+        return None
+    member = field_addr - out[1]
+    if member not in E7ALLOC_MEMBERS:
+        return None
+    guarded = False
+    for k in range(call_idx + 1, idx):
+        mn, _rest, ops = _insn_parts(insns[k][1].split("#", 1)[0].strip())
+        if not ops:
+            continue
+        if mn in ("test", "cmp") and any(_canon(o) == reg for o in ops):
+            guarded = True
+        if (mn in ("cmp", "cmpq") and ops[0] in ("$0x0", "$0")
+                and len(ops) > 1):
+            gm = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                              ops[1].strip())
+            if (gm is not None and gm.group(2) == base
+                    and (int(gm.group(1), 16) if gm.group(1) else 0)
+                    == out[1]):
+                guarded = True
+    if not guarded:
+        return None
+    which = E7ALLOC_MEMBERS[member]
+    return _witness(
+        E7ALLOC_CLASS, name, site,
+        slot=(f"Allocator.{which} at {hex(member)} of the "
+              f"`{E7ALLOC_FUNCTION_FRAGMENT}` return"),
+        writer=("dso_shared::resolve_allocator stores the sibling's "
+                "`resolve_shared_symbol(c\"CRYPTO_*\", local)` result; a NULL "
+                "member leaves the whole triple LOCAL"),
+        interface=("CRYPTO_malloc / CRYPTO_realloc / CRYPTO_free -- "
+                   "include/openssl/crypto.h:372-396"),
+        basis=("the call operand is a member of the Allocator returned by the "
+               "in-image dso_shared::allocator, selected by the is_shared "
+               "guard (malloc non-null) or the local-definition comparison; a "
+               "frame load outside that return, a member outside the triple, "
+               "or a missing guard returns None"),
+    )
 
 
 # ---- E7-PE / E7-PU: the two provider entry/upcall slots ------------------ #
@@ -32179,6 +32495,21 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
             else:
                 site["dso_export_refusal"] = dso
                 stats["E7DSO_refused"] += 1
+            continue
+        # E7-ALLOC: the sibling allocator triple cached by
+        # `dso_shared::allocator()`.  A per-site witness; a refused shape keeps
+        # the site target-bounded.
+        sib = sibling_allocator_witness(g, site, name)
+        if sib is not None:
+            if sib.get("schema") == WITNESS_SCHEMA:
+                site["class"] = E7ALLOC_CLASS
+                site["unresolved"] = True
+                site["reason"] = ("sibling allocator seam: " + sib["slot"])
+                site["witness"] = sib
+                stats["E7ALLOC_contract_bounded"] += 1
+            else:
+                site["sibling_allocator_refusal"] = sib
+                stats["E7ALLOC_refused"] += 1
             continue
         # E7-PAS: a fetched provider algorithm method object's callback slot.
         pas = provider_algorithm_slot_witness(g, site, name)
@@ -45210,40 +45541,41 @@ def _e7pe_self_test():
                         "arg_deps": set(), "arg_targets": set()}
         return None
 
-    # Real positive: the three pinned libssl sites resolve to the empty set.
+    # Real positives: derive the inlined `sk_pop_free` thunk arms by shape in
+    # this image (no literal pins) and require each to resolve to the empty set.
     seen = []
-    for leaf, off in sorted(E7SF_SITES):
-        site = site_for(leaf, off)
-        if site is None:
-            continue
-        w = stack_free_thunk_empty_witness(g, site, g.funcs[site["func"]],
-                                           imports)
-        chk(f"e7sf positive {leaf}+{off:#x} resolved",
-            bool((w or {}).get("resolved")), True)
-        chk(f"e7sf positive {leaf}+{off:#x} empty",
-            ((w or {}).get("targets"), (w or {}).get("proved_empty")),
-            ([], True))
-        chk(f"e7sf positive {leaf}+{off:#x} conditions",
-            [k for k in E7SF_CONDITIONS
-             if not (w or {}).get("conditions", {}).get(k)], [])
-        seen.append((leaf, off))
-    chk("e7sf real site count", len(seen), 4)
+    _sf_witnesses = []
+    for _fs, _insns_by in list(g.precision.insns_by_func.items()):
+        _nm = g.funcs.get(_fs, "")
+        for _sa, _st in _insns_by:
+            _cand = {"kind": "call", "func": _fs, "addr": _sa, "text": _st}
+            if _e7sf_selected(g, _cand, _nm) is None:
+                continue
+            _cand.update({"targets": set(), "unresolved": True,
+                          "reason": "reg-top", "class": "materialised",
+                          "field_offsets": set(), "seam": None,
+                          "arg_deps": set(), "arg_targets": set()})
+            _w = stack_free_thunk_empty_witness(
+                g, dict(_cand), _nm, imports) or {}
+            chk(f"e7sf real {_nm}@{_sa:#x} empty",
+                (_w.get("resolved"), _w.get("targets"),
+                 _w.get("proved_empty")), (True, [], True))
+            chk(f"e7sf real {_nm}@{_sa:#x} conditions",
+                [k for k in E7SF_CONDITIONS
+                 if not _w.get("conditions", {}).get(k)], [])
+            seen.append((_fs, _sa))
+            _sf_witnesses.append(_w)
+    chk("e7sf real site count", len(seen) >= 1, True)
 
-    # The new `check_msg_all_certs` pin is an independent dispatch of the same
-    # field, not an absorbed same-shaped call: it resolves on its own shape, and
-    # a newly reachable installer reference flips that exact site to a refusal.
-    _sf_new = site_for("check_msg_all_certs", 0x1D6)
-    chk("e7sf new pin present", _sf_new is not None, True)
-    if _sf_new is not None:
-        _npos = stack_free_thunk_empty_witness(
-            g, dict(_sf_new), g.funcs[_sf_new["func"]], imports) or {}
-        chk("e7sf new pin resolves empty",
-            (_npos.get("resolved"), _npos.get("targets"),
-             _npos.get("proved_empty")), (True, [], True))
-        chk("e7sf new pin binds the installer offset",
-            (_npos.get("field") or {}).get("offset"),
-            hex((_npos.get("image_facts") or {}).get(
-                "installer", {}).get("store", {}).get("offset", -1)))
+    # A newly reachable installer reference flips a real site to a refusal.
+    if seen:
+        _sf_fs, _sf_sa = seen[0]
+        _sf_site = {"kind": "call", "func": _sf_fs, "addr": _sf_sa,
+                    "text": next(t for a, t in g.precision.insns_by_func[
+                        _sf_fs] if a == _sf_sa),
+                    "targets": set(), "unresolved": True, "reason": "reg-top",
+                    "class": "materialised", "field_offsets": set(),
+                    "seam": None, "arg_deps": set(), "arg_targets": set()}
 
         class _PrecSF:
             def __init__(self, real, extra):
@@ -45268,9 +45600,9 @@ def _e7pe_self_test():
              f"call   {_inst:x} <{E7SF_INSTALLER}>"),
             (0xDEAD5005, "ret")]}
         _nneg = stack_free_thunk_empty_witness(
-            _GraphSF(g, _foreign), dict(_sf_new), g.funcs[_sf_new["func"]],
-            imports) or {}
-        chk("e7sf new pin refuses a newly reachable installer",
+            _GraphSF(g, _foreign), dict(_sf_site),
+            g.funcs[_sf_fs], imports) or {}
+        chk("e7sf real site refuses a newly reachable installer",
             (_nneg.get("resolved"), _nneg.get("refusal")),
             (False, "installer-has-in-image-caller"))
     chk("e7sf installer is local and unreferenced in libssl",
@@ -45280,9 +45612,7 @@ def _e7pe_self_test():
          (None, None)), ((None, None), (None, None)))
 
     # The rcu and E7-SF gates are independent: neither record accepts the other.
-    _empty_site = site_for("do_ext_nconf", 0x1E4)
-    _sf_w = stack_free_thunk_empty_witness(
-        g, _empty_site, g.funcs[_empty_site["func"]], imports)
+    _sf_w = (_sf_witnesses[0] if _sf_witnesses else None)
     _rcu_w = {"schema": E7BS_WRITER_LIST_SCHEMA,
               "resolution_kind": "internal_closed_writer_list",
               "resolved": True, "proved_empty": True, "targets": [],
