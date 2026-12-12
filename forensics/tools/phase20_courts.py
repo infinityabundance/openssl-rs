@@ -211,26 +211,29 @@ earlier strata wrote:
     aggregated from `courts/phase17/downstream/<program>/result.json` (curl, git, haproxy, nginx,
     openssh, python), which the court re-establishes as current and functional rather than assuming:
     for each program it re-derives the record's required fields, its `functional` verdict and its
-    `candidate` identity against the current release `Cargo.toml` names, and re-checks that the
+    candidate identity against the pair the court measures (a measured `sha256:` digest, both
+    measured fields, or a legacy `Cargo.toml` version string), and re-checks that the
     aggregate entry still equals the per-program record. The six harnesses include multi-minute
     builds and live TLS servers and `courts/phase17/downstream/run_all.sh` has no cheap
     verify/currency mode -- it re-runs the programs -- so the court does **not** re-run them in the
     gate path: it re-derives currency and functional status from the machine-owned records and
     proves currency by candidate identity, and says exactly that in its `reestablishment` block.
 
-**Honesty.** A witness is a `finding` when it is not functional, when its candidate identity is not
-the current release, when its record is absent or has drifted from the aggregate, or when a required
-field is missing. On the current tree every witness is current and functional, so the court records
-**zero findings**; a stale or non-functional witness is a finding and a `fail`, not a verdict the
-court talks itself out of. A passing `RT-SUBSTITUTION-WITNESS` is an instrument plus this re-derived
-chain: it is not a re-run of the harnesses, and the three non-claims of section 0 still bound it.
+**Honesty.** A witness is a `finding` when it is not functional, when its candidate identity does
+not match the pair the court measures, when its record is absent or has drifted from the aggregate,
+or when a required field is missing. On the current tree every witness is current and functional, so
+the court records **zero findings**; a stale or non-functional witness is a finding and a `fail`,
+not a verdict the court talks itself out of. A passing `RT-SUBSTITUTION-WITNESS` is an instrument
+plus this re-derived chain: it is not a re-run of the harnesses, and the three non-claims of section
+0 still bound it.
 
 The instrument sensitivity control
 ----------------------------------
 Section 3.2's rule again: a control that cannot fail is not evidence. Beside the real derivation the
 court derives three **synthetic evidence views** and requires the witness derivation to react to
-each: a downstream witness whose `candidate` identity is moved off the current release must surface
-as a stale finding, a downstream witness whose `functional` verdict is set `FAIL` must surface as a
+each: a downstream witness whose recorded candidate identity is moved off the current candidate
+pair (label and measured fields) must surface as a stale finding, a downstream witness whose
+`functional` verdict is set `FAIL` must surface as a
 non-functional finding, and an ABI-substitution witness whose verdict is set `fail` must surface as
 a non-functional finding. The control is honest only when the real view is closed (every witness
 current and functional) *and* all three injections are detected; otherwise a court that cannot tell
@@ -290,7 +293,9 @@ from atlas_common import (  # noqa: E402
     REPO_ROOT,
     SEAL_DOCS,
     InputRef,
+    candidate_record_is_current,
     envelope,
+    measured_candidate_identity,
     rel,
     resolve_authority,
     sha256_file,
@@ -2321,6 +2326,7 @@ def read_witness_evidence() -> dict:
         prog: read_json(f"courts/phase17/downstream/{prog}/result.json")
         for prog in WITNESS_PROGRAMS
     }
+    identity = measured_candidate_identity(CANDIDATE_INSTALL)
     registry = read_json("artifacts/phase2/COURTS.json")
     registry_body = (registry or {}).get("body", registry or {})
     verdicts = {str(c["court"]): str(c["verdict"])
@@ -2331,6 +2337,8 @@ def read_witness_evidence() -> dict:
     }
     return {
         "candidate": gen_frf_courts.CANDIDATE_VERSION,
+        "candidate_digest": identity["digest"],
+        "candidate_commit": identity["commit"],
         "authority": PRODUCTION_AUTHORITY,
         "install": rel(CANDIDATE_INSTALL),
         "corpus": {"present": corpus is not None, "programs": programs},
@@ -2468,11 +2476,13 @@ def derive_witnesses(ev: dict) -> dict:
 
     A pure function of the evidence view, so the sensitivity control can inject a stale or
     non-functional witness and re-derive. A witness is a `finding` when it is not functional, when
-    its candidate identity is not the current release, or when its record is absent, has drifted
-    from the aggregate or is missing a required field; a non-empty list is a `fail`, not a verdict
-    the court talks itself out of.
+    its recorded candidate identity does not match the candidate pair the court measured, or when
+    its record is absent, has drifted from the aggregate or is missing a required field; a non-empty
+    list is a `fail`, not a verdict the court talks itself out of.
     """
     current = str(ev.get("candidate") or "")
+    digest = ev.get("candidate_digest")
+    commit = ev.get("candidate_commit")
     install = str(ev.get("install") or rel(CANDIDATE_INSTALL))
     witnesses: list[dict] = []
     findings: list[str] = []
@@ -2547,7 +2557,8 @@ def derive_witnesses(ev: dict) -> dict:
         rec = rows.get(prog)
         per = per_program.get(prog)
         candidate = str((rec or {}).get("candidate") or "")
-        is_current = candidate == current
+        is_current, why = candidate_record_is_current(
+            rec or {}, version=current, digest=digest, commit=commit)
         functional = witness_downstream_functional(rec)
         observation = witness_downstream_observation(rec)
         witnesses.append({
@@ -2560,8 +2571,7 @@ def derive_witnesses(ev: dict) -> dict:
             "functional": bool(functional),
             "candidate": candidate or None,
             "current": bool(is_current),
-            "currency": ("current" if is_current
-                         else f"stale: candidate {candidate!r} != current {current!r}"),
+            "currency": ("current" if is_current else f"stale: {why}"),
             "source": f"courts/phase17/downstream/{prog}/result.json",
         })
         totals["downstream"] += 1
@@ -2587,8 +2597,7 @@ def derive_witnesses(ev: dict) -> dict:
                     f"the downstream witness {prog!r} is not functional: {observation!r}")
             if not is_current:
                 findings.append(
-                    f"the downstream witness {prog!r} is stale: candidate {candidate!r} != "
-                    f"current {current!r}")
+                    f"the downstream witness {prog!r} is stale: {why}")
 
     for row in witnesses:
         totals["witnesses"] += 1
@@ -2637,7 +2646,8 @@ def witnesses_sensitivity_control(ev: dict) -> dict:
     """Prove the witness chain can fail: inject a stale and two non-functional witnesses.
 
     Three synthetic evidence views are derived beside the real one: a downstream witness whose
-    `candidate` identity is moved off the current release, a downstream witness whose `functional`
+    candidate identity (label and measured fields) is moved off the current candidate pair, a
+    downstream witness whose `functional`
     verdict is set `FAIL`, and an ABI-substitution witness whose verdict is set `fail`. The control
     is honest only when the real view is closed (every witness current and functional) *and* all
     three injections are detected; otherwise a court that cannot tell a current, functional witness
@@ -2668,6 +2678,11 @@ def witnesses_sensitivity_control(ev: dict) -> dict:
 
     def make_stale(rec: dict) -> None:
         rec["candidate"] = "0.0.0"
+        # Move every identity field, not only the label: a record whose measured
+        # digest and commit still match is current by those fields, so a label-only
+        # change would not inject the staleness the control means to test.
+        rec.pop("candidate_libcrypto_sha256", None)
+        rec.pop("candidate_source_commit", None)
 
     def break_functional(rec: dict) -> None:
         rec.setdefault("functional", {})["ok"] = False
@@ -2730,8 +2745,10 @@ def substitution_witness_court(name: str) -> dict:
             "own (docs/PHASE-20-SUBPHASES.md section 3.5). For each witness it records "
             "`{witness, built_against, run_id_or_mode, observation, functional}`; the court "
             "re-establishes the corpus as current and functional rather than assuming it, "
-            "re-deriving each program's required fields, `functional` verdict and `candidate` "
-            "identity against the current release and re-checking the aggregate against the "
+            "re-deriving each program's required fields, `functional` verdict and candidate "
+            "identity against the pair the court measures (a measured sha256 digest, both "
+            "measured fields, or a legacy version string), and re-checking the aggregate against "
+            "the "
             "per-program record. The Phase-17 driver has no cheap verify/currency mode -- it "
             "re-runs multi-minute builds and live TLS servers -- so the court re-derives rather "
             "than re-runs and proves currency by candidate identity, which it says in its "
