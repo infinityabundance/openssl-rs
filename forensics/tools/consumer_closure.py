@@ -31924,9 +31924,31 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                     + (" (proved empty)" if lcp.get("proved_empty") else ""))
                 site["local_copy_parameter_witness"] = lcp
                 stats["E7LCP_local_copy_parameter_resolved"] += 1
-            else:
-                site["local_copy_parameter_refusal"] = lcp
-                stats["E7LCP_local_copy_parameter_refused"] += 1
+                continue
+            site["local_copy_parameter_refusal"] = lcp
+            stats["E7LCP_local_copy_parameter_refused"] += 1
+            # An exported entry point has no closed in-image caller set: the C
+            # ABI lets an arbitrary application supply the callback, so the
+            # local-copy bound cannot hold.  The pin is a candidate-bound
+            # offset and may be stale; the refusal is a property of the
+            # function, not of the offset.  Do not short-circuit -- fall
+            # through to the export-callback ABI witness for this exact
+            # parameter.  A private-but-address-taken function keeps the
+            # local-not-private bound and stops here.
+            if (lcp.get("refusal") == "local-not-private"
+                    and (lcp.get("function_facts") or {}).get("export")):
+                cb, cb_refusal = export_callback_witness(g, site, name)
+                if cb is not None:
+                    site["class"] = ABI_CONTRACT_EXPORT_CALLBACK
+                    site["unresolved"] = True
+                    site["reason"] = ("exported-callback ABI contract: "
+                                      + cb["slot"])
+                    site["witness"] = cb
+                    stats["S2_export_callback_contract_bounded"] += 1
+                    continue
+                if cb_refusal:
+                    site["export_callback_refusal"] = cb_refusal
+                    stats["S2_export_callback_unresolved"] += 1
             continue
         # E7-LEW: a local copy's NULL-guarded dispatch through a field whose
         # only non-NULL writer has no reference in this image.  The field is
