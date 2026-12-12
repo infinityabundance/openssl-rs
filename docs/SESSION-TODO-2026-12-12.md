@@ -337,9 +337,11 @@ prediction.
 - [ ] **G11 Exclusion rows are drawn from a 200-row embedded sample.**
       RESOLVED by G12/G13 below (`47dfc98b1`): the exclusion bar is now computed
       over the streamed population and an embedded-sample fallback can never
-      graduate. The measurement consequence is recorded: population-wide the
-      frozen build has **1,898 of 2,515** residual sites failing, so the earlier
-      "3 failing" was a sample figure.
+      graduate. The measurement consequence is recorded: live population-wide
+      the source `47dfc98b1` has **27 failing of 2,514** (2,447 pass + 40
+      scoped; runs `49026130670`/`49026133446`). An earlier 1,898 figure came
+      from a read-only replay whose scratch root lacked the installed pair and
+      is withdrawn.
 
 ## K. 12 December 20:45 assessment — follow-up items
 

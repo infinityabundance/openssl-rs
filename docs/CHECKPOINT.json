@@ -8,7 +8,7 @@
     "openssh_safe_compatible_source_commit": "734ab3827",
     "closure_run": 48970797497
   },
-  "active_obligation": "Resolve or explicitly scope the 1,898 of 2,515 materialised residual sites; the exclusion bar is now population-wide (G12).",
+  "active_obligation": "Resolve or explicitly scope the 27 population-wide residual failing sites (of 2,514) so a consumer closure can reach 0; the exclusion bar is population-wide (G12).",
   "completed_claims": [
     "the exclusion audit is population-wide: pass+fail+scoped=population, and an embedded-sample fallback can never graduate (47dfc98b1)",
     "the fused P-256 arm is restricted to public operands; secret paths use the CT-evidenced generic arm (753430324)",
@@ -25,7 +25,7 @@
     "downstream L4/L7 success for curl, openssh, nginx, haproxy, redis (run 48956792363)"
   ],
   "blocked_claims": [
-    "OpenSSH SAFE_COMPATIBLE: REFUTED. The 734ab3827 graduation (run 48970797497) was sample-based; verifier v2 refuses that receipt; the frozen-source run 48986414219 had 35 failing rows, run 48994945569 had 3 in the 200-row sample, and the population-wide audit shows 1,898 of 2,515 residual sites failing.",
+    "OpenSSH SAFE_COMPATIBLE: REFUTED. The 734ab3827 graduation (run 48970797497) was sample-based; verifier v2 refuses that receipt; the frozen-source run 48986414219 had 35 failing rows, run 48994945569 had 3 in the 200-row sample, and the live population-wide audit at 47dfc98b1 has 27 failing of 2,514 (2,447 pass + 40 scoped; runs 49026130670/49026133446). An earlier 1,898 figure was a replay artefact (missing installed pair) and is withdrawn.",
     "curl SAFE_COMPATIBLE: not established; the same 1,898 population-wide residual sites apply (run 48994948946).",
     "corpus lane dispatch: workflow must exist on the default branch before workflow_dispatch is accepted",
     "curl closure: no completed run",

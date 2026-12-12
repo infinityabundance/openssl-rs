@@ -6,9 +6,14 @@
 "milestone: OpenSSH SAFE_COMPATIBLE"; that claim did not survive its own
 re-execution. At the frozen source the closure reported **35 failing residual
 rows** (run `48986414219`), then **3 in the 200-row embedded sample** (run
-`48994945569`), and the **population-wide** audit shows **1,898 of 2,515 residual
-sites failing**. Neither OpenSSH nor curl is graduated. Do not cite
-`8541600c3` as a safety result.
+`48994945569`), and the **live population-wide** audit at `47dfc98b1` reports
+**27 failing of 2,514** (2,447 pass + 40 scoped, invariant holds; run
+`49026130670` for OpenSSH, `49026133446` for curl). An earlier **1,898** figure
+come from a read-only replay whose scratch root lacked the installed pair, so
+the slot/field contracts could not be applied; **that figure is withdrawn**.
+
+Neither OpenSSH nor curl is graduated (`safe_compatible: false`; 27 population-wide
+failing rows). Do not cite `8541600c3` as a safety result.
 
 Records: `docs/CLOSURE-OPENSSH-RUN-48986414219.md`,
 `docs/CLOSURE-OPENSSH-RUN-48994945569.md`, `docs/CLOSURE-CURL-RUN-48994948946.md`.
