@@ -368,6 +368,9 @@ class DeclaredNonClaimControls(unittest.TestCase):
         receipt = self._limit_receipt()
         audit = self._audit(receipt)
         self.assertEqual(audit["exclusions_failing"], 0)
+        self.assertEqual(
+            audit["exclusions_explained_by_declaration"],
+            {"count": 1, "ids": ["EX-SYNTHETIC-LIMIT-0001"]})
         self.assertEqual([d["id"] for d in audit["declared_non_claims"]],
                          ["LIMIT-0003"])
         self.assertEqual(receipt["verdict"]["declared_non_claims"],
@@ -395,9 +398,43 @@ class DeclaredNonClaimControls(unittest.TestCase):
         with self._patched("0x50"):
             audit = self._audit(receipt)
         self.assertEqual(audit["exclusions_failing"], 0)
+        self.assertEqual(
+            audit["exclusions_explained_by_declaration"]["ids"],
+            ["EX-SYNTHETIC-RESID-0001"])
         self.assertEqual([d["id"] for d in audit["declared_non_claims"]],
                          ["RESID-0114"])
         self.assertIn("RESID-0114", receipt["verdict"]["reason"])
+
+    def test_a_recorded_declaration_explains_its_row_on_a_later_audit(self) -> None:
+        receipt = self._limit_receipt()
+        first = self._audit(receipt)
+        self.assertEqual(first["exclusions_failing"], 0)
+        recorded = receipt["verdict"]["declared_non_claims"]
+        # A historical audit does not re-emit into the receipt, but the
+        # limitation is still counted once, as explained, never as failing.
+        later = cd.audit_receipt_dict(receipt, consumer="synthetic")
+        self.assertEqual(later["exclusions_failing"], 0)
+        self.assertEqual(
+            later["exclusions_explained_by_declaration"],
+            {"count": 1, "ids": ["EX-SYNTHETIC-LIMIT-0001"]})
+        self.assertEqual(receipt["verdict"]["declared_non_claims"], recorded)
+        self.assertEqual(receipt["verdict"]["reason"].count(
+            "declared non-claims:"), 1)
+
+    def test_a_recorded_declaration_does_not_explain_a_different_observation(self) -> None:
+        receipt = self._closefn_receipt()
+        with self._patched("0x50"):
+            self._audit(receipt)
+        self.assertEqual(
+            [d["id"] for d in receipt["verdict"]["declared_non_claims"]],
+            ["RESID-0114"])
+        # The same receipt, but offset 0xb8 observed: the declaration no longer
+        # matches the evidence, so the row is counted failing despite row_id.
+        with self._patched("0xb8"):
+            later = cd.audit_receipt_dict(receipt, consumer="synthetic")
+        self.assertEqual(later["exclusions_failing"], 1)
+        self.assertEqual(
+            later["exclusions_explained_by_declaration"]["count"], 0)
 
     def test_an_unobserved_field_is_not_declared(self) -> None:
         receipt = self._closefn_receipt()
@@ -405,6 +442,36 @@ class DeclaredNonClaimControls(unittest.TestCase):
             audit = self._audit(receipt)
         self.assertEqual(audit["declared_non_claims"], [])
         self.assertEqual(audit["exclusions_failing"], 1)
+
+
+class FailingRowPartitionControls(unittest.TestCase):
+    """Every failing row is counted once: either explained or failing."""
+
+    def _row(self, rid, *, passes=False, non_claim=None,
+             disposition=cd.DISPOSITION_ASSERTION):
+        return {"id": rid, "bar": {"passes": passes,
+                                   "disposition": disposition},
+                **({"non_claim": non_claim} if non_claim else {})}
+
+    def test_the_partition_splits_and_never_overlaps(self) -> None:
+        failing, explained = cd._partition_failing([
+            self._row("A"),
+            self._row("B", non_claim={"id": "N"},
+                     disposition=cd.DISPOSITION_NON_CLAIM),
+            self._row("C", passes=True),
+        ])
+        self.assertEqual([r["id"] for r in failing], ["A"])
+        self.assertEqual([r["id"] for r in explained], ["B"])
+
+    def test_a_duplicate_failing_id_is_refused(self) -> None:
+        with self.assertRaises(cd.ClosureDisciplineError):
+            cd._partition_failing([self._row("DUP"), self._row("DUP")])
+
+    def test_a_non_claim_without_the_disposition_is_refused(self) -> None:
+        with self.assertRaises(cd.ClosureDisciplineError):
+            cd._partition_failing([
+                self._row("A", non_claim={"id": "N"},
+                          disposition=cd.DISPOSITION_ASSERTION)])
 
 
 class SlotContractControls(unittest.TestCase):
@@ -1662,6 +1729,27 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
         reason = cc._compose_verdict_reason(
             "no refusal condition fired", verdict["failing_conditions"])
         self.assertIn("no_failing_exclusions", reason)
+
+    def test_a_material_non_claim_keeps_no_failing_exclusions_false(self) -> None:
+        verdict = self._adjudicate(closure_discipline={
+            "exclusions_failing": 0,
+            "declared_non_claims": [
+                {"id": "MAT-0001", "material_limit": True}],
+        })
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+        self.assertEqual(
+            verdict["conditions"]["no_failing_exclusions"]["observed"], 0)
+        self.assertEqual(verdict["material_non_claims"], ["MAT-0001"])
+
+    def test_a_non_material_non_claim_does_not_block_graduation(self) -> None:
+        verdict = self._adjudicate(closure_discipline={
+            "exclusions_failing": 0,
+            "declared_non_claims": [
+                {"id": "NONMAT-0001", "material_limit": False}],
+        })
+        self.assertTrue(verdict["safe_compatible"])
+        self.assertEqual(verdict["material_non_claims"], [])
 
 
 def _git(cwd: Path, *argv: str) -> None:

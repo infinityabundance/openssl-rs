@@ -40459,19 +40459,30 @@ def tracked_tree_dirty_state(repo: Path) -> dict:
     }
 
 
+def _material_non_claim_ids(closure_discipline) -> list[str]:
+    """Declared non-claims that narrow the claim enough to block graduation."""
+    declared = (closure_discipline or {}).get("declared_non_claims") or []
+    return sorted({str(d.get("id")) for d in declared
+                   if isinstance(d, dict) and d.get("material_limit")})
+
+
 def safe_compatible_conditions(refusals, counts, closure_discipline,
                                disposition_conflicts, dirty_state) -> dict:
     """Derive ``safe_compatible`` as an evidenced conjunction, not a literal.
 
     Returns an ordered mapping ``condition name -> {"value", "observed"}``.
     An unavailable observation (``None``) is never treated as satisfying its
-    condition: a condition that cannot be evaluated fails.
+    condition: a condition that cannot be evaluated fails.  A declared
+    non-claim that *materially limits* the claim keeps ``no_failing_exclusions``
+    false even when no row is counted failing: naming a limitation does not
+    discharge it.
     """
     counts = counts or {}
     refusal_count = None if refusals is None else len(refusals)
     blocked = counts.get("BLOCKED")
     unknown = counts.get("UNKNOWN")
     exclusions_failing = (closure_discipline or {}).get("exclusions_failing")
+    material = _material_non_claim_ids(closure_discipline)
     enforced = (disposition_conflicts or {}).get("enforced")
     build_dirty = (dirty_state or {}).get("tracked_tree_dirty_build_relevant")
     return {
@@ -40484,7 +40495,7 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
             "observed": {"BLOCKED": blocked, "UNKNOWN": unknown},
         },
         "no_failing_exclusions": {
-            "value": exclusions_failing == 0,
+            "value": exclusions_failing == 0 and not material,
             "observed": exclusions_failing,
         },
         "disposition_conflicts_not_enforced": {
@@ -40509,6 +40520,7 @@ def safe_compatible_adjudication(refusals, counts, closure_discipline,
         "safe_compatible": not failing,
         "conditions": conditions,
         "failing_conditions": failing,
+        "material_non_claims": _material_non_claim_ids(closure_discipline),
     }
 
 
@@ -40522,6 +40534,11 @@ def _compose_verdict_reason(base: str, failing: list[str],
     if declared:
         reason += ("; declared non-claims: "
                    + ", ".join(str(d.get("id")) for d in declared))
+        material = [d.get("id") for d in declared
+                    if isinstance(d, dict) and d.get("material_limit")]
+        if material:
+            reason += (" (materially limiting the claim: "
+                       + ", ".join(str(i) for i in material) + ")")
     return reason
 
 
@@ -40545,6 +40562,8 @@ def closure_discipline_section(receipt: dict) -> dict:
         "bar": closure_discipline.BAR_REQUIREMENTS,
         "exclusion_rows": exclusions["exclusion_rows"],
         "exclusions_failing": exclusions["exclusions_failing"],
+        "exclusions_explained_by_declaration": exclusions[
+            "exclusions_explained_by_declaration"],
         "failing_ids": exclusions["failing_ids"],
         "declared_non_claims": exclusions.get("declared_non_claims") or [],
         "refused_non_claims": exclusions.get("refused_non_claims") or [],
@@ -40563,7 +40582,10 @@ def closure_discipline_section(receipt: dict) -> dict:
         "rule": (
             "AGENTS.md section 7: a SAFE_COMPATIBLE verdict requires that no "
             "exclusion in its dependency closure fails the independently "
-            "checkable bar.  A failing row is recorded, never dropped."),
+            "checkable bar.  A failing row is recorded, never dropped; a row "
+            "covered by a declared non-claim is reported once, under "
+            "exclusions_explained_by_declaration, and excluded from "
+            "exclusions_failing."),
     }
 
 
@@ -42237,6 +42259,8 @@ def build_receipt(args) -> dict:
     receipt["verdict"]["safe_compatible_conditions"] = adjudication["conditions"]
     receipt["verdict"]["safe_compatible_failing_conditions"] = adjudication[
         "failing_conditions"]
+    receipt["verdict"]["material_non_claims"] = adjudication[
+        "material_non_claims"]
     receipt["verdict"]["reason"] = _compose_verdict_reason(
         verdict_base_reason, adjudication["failing_conditions"],
         receipt["verdict"].get("declared_non_claims"))

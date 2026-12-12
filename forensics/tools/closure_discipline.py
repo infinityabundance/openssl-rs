@@ -323,6 +323,16 @@ FIELD_CONTRACT_REFUSALS = {
 # row it names stays failing: marking a row "non-claim" is not a way to remove
 # it from the accounting.
 #
+# A declaration is a *named limitation*, never a pass.  ``material_limit``
+# records whether the limitation narrows the claim enough that a
+# ``SAFE_COMPATIBLE`` graduation may not be issued while it stands.  Both
+# registry entries below are outside the claim rather than narrowing it: the
+# may-bound over-approximates (it cannot hide a reachable target) and the
+# application-supplied callback is an identified external boundary the claim
+# does not purport to close.  A future declaration that *does* narrow the claim
+# must set ``material_limit`` true, and then ``no_failing_exclusions`` stays
+# false even with zero failing rows.
+#
 # The registry is deliberately closed.  Only a limitation that is *provably*
 # outside the claim is declared here.  The inlining limit (LIMIT-0001), the
 # analysis-input-completeness limit (LIMIT-0004) and the coverage truncation
@@ -342,6 +352,7 @@ DECLARED_NON_CLAIMS = (
         "falsifier": (
             "a reachable function found with no materialised-address source "
             "admitted by the bound."),
+        "material_limit": False,
     },
     {
         "id": "RESID-0114",
@@ -356,6 +367,7 @@ DECLARED_NON_CLAIMS = (
             "its target set is closed"),
         "falsifier": (
             "an in-image writer of offset 0x50 that the analysis missed."),
+        "material_limit": False,
     },
 )
 
@@ -366,6 +378,10 @@ DISPOSITION_ARGUMENT = "ARGUMENT"
 DISPOSITION_ASSERTION = "ASSERTION"
 DISPOSITION_ADMITTED = "ADMITTED_LIMITATION"
 DISPOSITION_NON_CLAIM = "NON_CLAIM"
+
+
+class ClosureDisciplineError(RuntimeError):
+    """The failing-row accounting invariant did not hold; refuse the report."""
 
 # Section 1c: states an aggregate row may carry.
 BLOCKED_STATES = frozenset({
@@ -2863,9 +2879,81 @@ def _non_claim_record(declaration: dict, row: dict) -> dict:
         "statement": declaration["statement"],
         "claim_impact": declaration["claim_impact"],
         "falsifier": declaration["falsifier"],
+        "material_limit": bool(declaration.get("material_limit")),
+        "selector": dict(declaration.get("selector") or {}),
         "row_id": row.get("id"),
         "source": row.get("source"),
     }
+
+
+def _recorded_declarations(receipt: dict) -> list:
+    """The declarations a receipt already carries, newest surface first."""
+    for surface in ("verdict", "closure_discipline"):
+        recorded = (receipt.get(surface) or {}).get("declared_non_claims") or []
+        if recorded:
+            return list(recorded)
+    return []
+
+
+def _explain_only_declarations(receipt: dict) -> tuple[list, list]:
+    """Resolve a receipt's recorded declarations to evidence selectors.
+
+    A recorded declaration is re-derived from the closed registry's selector
+    when its id is known, so matching stays on observed evidence (limit kind,
+    observed field offset) and never on a row ordinal.  A recorded id the
+    registry does not know, and that carries no selector of its own, is
+    unresolved: it is reported and explains nothing.
+    """
+    by_id = {d["id"]: d for d in DECLARED_NON_CLAIMS}
+    declarations: list = []
+    unresolved: list = []
+    for recorded in _recorded_declarations(receipt):
+        known = by_id.get(recorded.get("id"))
+        if known is not None:
+            declarations.append(known)
+        elif recorded.get("selector"):
+            declarations.append(recorded)
+        else:
+            unresolved.append({
+                "id": recorded.get("id"),
+                "reason": (
+                    "recorded declaration has no observed-evidence selector "
+                    "and is not in the closed registry"),
+            })
+    return declarations, unresolved
+
+
+def _partition_failing(rows: list) -> tuple[list, list]:
+    """Split failing rows into (unexplained, explained) without overlap.
+
+    Every row that fails the bar appears in exactly one set: a row covered by
+    a declared non-claim is *explained*, and every other failing row is
+    counted.  Overlap or omission is an accounting defect, so the audit
+    refuses rather than emitting a double count.
+    """
+    failing: list = []
+    explained: list = []
+    for row in rows:
+        if row["bar"]["passes"]:
+            continue
+        if row.get("non_claim"):
+            if row["bar"].get("disposition") != DISPOSITION_NON_CLAIM:
+                raise ClosureDisciplineError(
+                    f"row {row.get('id')!r} carries a non-claim without the "
+                    f"{DISPOSITION_NON_CLAIM} disposition")
+            explained.append(row)
+        else:
+            failing.append(row)
+    accounted = [r.get("id") for r in failing] + [r.get("id") for r in explained]
+    failing_ids = [r.get("id") for r in rows if not r["bar"]["passes"]]
+    if sorted(accounted) != sorted(failing_ids):
+        raise ClosureDisciplineError(
+            "a failing exclusion row is in neither the counted nor the "
+            "explained set")
+    if len(set(accounted)) != len(accounted):
+        raise ClosureDisciplineError(
+            "a row id appears in both the counted and the explained set")
+    return failing, explained
 
 
 def _evaluate_declared_non_claims(rows: list, declarations,
@@ -2947,11 +3035,13 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
     """Audit a closure receipt's omissions against the exclusion bar.
 
     ``emit_declarations`` is off by default: an audit of a historical receipt
-    does not retroactively reclassify its rows.  A live closure claim passes
-    ``True`` so the declared non-claims are emitted into ``receipt.verdict`` and
-    its reason.  ``declared_non_claims`` overrides the registry (tests use it to
-    exercise a malformed declaration); it defaults to
-    :data:`DECLARED_NON_CLAIMS`.
+    does not write new declarations into it.  A receipt that already recorded a
+    declared non-claim still has that row explained on re-audit, matched on the
+    same observed evidence, so the limitation is never counted both as a
+    non-claim and as a failing row.  A live closure claim passes ``True`` so the
+    declarations are emitted into ``receipt.verdict`` and its reason.
+    ``declared_non_claims`` overrides the registry (tests use it to exercise a
+    malformed declaration); it defaults to :data:`DECLARED_NON_CLAIMS`.
     """
     identity = _candidate_identity(receipt)
     install = _install_status(receipt, commit, repo)
@@ -2973,6 +3063,13 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
             row["bar"] = _evaluate_bar(
                 row.get("edge"), row.get("reason"), row.get("check"))
 
+    field_observations = {}
+    for row in rows:
+        if (row.get("category") == CATEGORY_RESIDUAL
+                and row.get("site_class") in ("materialised", "field")):
+            field_observations[row["id"]] = _field_contract_refusal(
+                _residual_site_from_row(row), identity, repo)
+
     emitted: list = []
     refused: list = []
     unmatched: list = []
@@ -2980,18 +3077,22 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         declarations = (tuple(DECLARED_NON_CLAIMS)
                         if declared_non_claims is None
                         else tuple(declared_non_claims))
-        field_observations = {}
-        for row in rows:
-            if (row.get("category") == CATEGORY_RESIDUAL
-                    and row.get("site_class") in ("materialised", "field")):
-                field_observations[row["id"]] = _field_contract_refusal(
-                    _residual_site_from_row(row), identity, repo)
         emitted, refused, unmatched = _evaluate_declared_non_claims(
             rows, declarations, field_observations)
         _record_declared_non_claims(receipt, emitted)
+    else:
+        # A receipt that already recorded a declared non-claim explains the
+        # same row on re-audit: the limitation is counted once, as the named
+        # non-claim, not again as a failing exclusion.  The recorded id is
+        # resolved back to the registry's observed-evidence selector; the
+        # receipt's row ordinal is never trusted.
+        declarations, unmatched = _explain_only_declarations(receipt)
+        if declarations:
+            emitted, refused, extra = _evaluate_declared_non_claims(
+                rows, declarations, field_observations)
+            unmatched = unmatched + extra
 
-    failing = [r for r in rows
-               if not r["bar"]["passes"] and not r.get("non_claim")]
+    failing, explained = _partition_failing(rows)
     categories = {}
     for name in EXCLUSION_CATEGORIES:
         members = [r for r in rows if r["category"] == name]
@@ -3004,6 +3105,11 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         non_claim = sum(1 for r in members if r.get("non_claim"))
         if non_claim:
             entry["non_claim"] = non_claim
+        explained_members = sum(
+            1 for r in members
+            if not r["bar"]["passes"] and r.get("non_claim"))
+        if explained_members:
+            entry["explained_by_declaration"] = explained_members
         categories[name] = entry
     target_drop_rows = [r for r in rows if r["category"] == CATEGORY_TARGET_DROP]
     sampled_target_drops = {
@@ -3016,6 +3122,10 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         "exclusion_rows": len(rows),
         "exclusions_failing": len(failing),
         "failing_ids": [r["id"] for r in failing],
+        "exclusions_explained_by_declaration": {
+            "count": len(explained),
+            "ids": [r["id"] for r in explained],
+        },
         "declared_non_claims": emitted,
         "refused_non_claims": refused,
         "unmatched_non_claims": unmatched,
@@ -3491,6 +3601,9 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
         if audit.get("declared_non_claims"):
             per_consumer[consumer]["declared_non_claims"] = audit[
                 "declared_non_claims"]
+        explained = audit["exclusions_explained_by_declaration"]
+        if explained["count"]:
+            per_consumer[consumer]["exclusions_explained_by_declaration"] = explained
 
     totals = {}
     for name in EXCLUSION_CATEGORIES:
@@ -3501,6 +3614,36 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
             "failing": sum(1 for r in members
                            if not r["bar"]["passes"] and not r.get("non_claim")),
         }
+        explained = sum(1 for r in members
+                        if not r["bar"]["passes"] and r.get("non_claim"))
+        if explained:
+            totals[name]["explained_by_declaration"] = explained
+    explained_rows = [r for r in exclusions
+                      if not r["bar"]["passes"] and r.get("non_claim")]
+    failing_rows = [r for r in exclusions
+                    if not r["bar"]["passes"] and not r.get("non_claim")]
+    if (sorted([r["id"] for r in explained_rows] + [r["id"] for r in failing_rows])
+            != sorted(r["id"] for r in exclusions if not r["bar"]["passes"])):
+        raise ClosureDisciplineError(
+            "the document failing rows do not partition into counted and "
+            "explained sets")
+    non_claims = [
+        "A failing row is not repaired or removed by this record; it names "
+        "an omission that must be closed or accepted explicitly.",
+    ]
+    if explained_rows:
+        non_claims.append(
+            "A row covered by a declared non-claim appears once: it is counted "
+            "in exclusions_explained_by_declaration and excluded from "
+            "exclusions_failing.  A declared non-claim is a named limitation, "
+            "not a pass.")
+    non_claims.extend([
+        "A passing row establishes that the procedure can be run against the "
+        "recorded identity; it does not establish that the procedure was "
+        "re-run for this record.",
+        "The audit reads closure receipts; it does not re-run the closure "
+        "engine or rebuild the candidate.",
+    ])
     exclusions_doc = {
         "schema": EXCLUSIONS_SCHEMA,
         "item": "ETP-T10 of docs/ETP-TODO.md",
@@ -3521,20 +3664,15 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
         "totals_by_category": totals,
         "exclusion_rows": len(exclusions),
         "exclusions_passing": sum(1 for r in exclusions if r["bar"]["passes"]),
-        "exclusions_failing": sum(1 for r in exclusions
-                                  if not r["bar"]["passes"]
-                                  and not r.get("non_claim")),
+        "exclusions_failing": len(failing_rows),
         "rows": exclusions,
-        "non_claims": [
-            "A failing row is not repaired or removed by this record; it names "
-            "an omission that must be closed or accepted explicitly.",
-            "A passing row establishes that the procedure can be run against the "
-            "recorded identity; it does not establish that the procedure was "
-            "re-run for this record.",
-            "The audit reads closure receipts; it does not re-run the closure "
-            "engine or rebuild the candidate.",
-        ],
+        "non_claims": non_claims,
     }
+    if explained_rows:
+        exclusions_doc["exclusions_explained_by_declaration"] = {
+            "count": len(explained_rows),
+            "ids": [r["id"] for r in explained_rows],
+        }
 
     opaque_totals = {
         "operation_rows": len(opaque),
