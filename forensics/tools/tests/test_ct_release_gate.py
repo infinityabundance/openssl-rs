@@ -13,11 +13,14 @@ Run directly (`python3 forensics/tools/tests/test_ct_release_gate.py`) or with
 
 from __future__ import annotations
 
+import contextlib
+import json
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -407,6 +410,106 @@ class MatrixTest(unittest.TestCase):
         self.assertIn("reason=instrument_cpu_lacks_bmi2_adx", src)
         self.assertIn("return 77;", src)
         self.assertIn("override_clears_capability", src)
+
+
+class RetentionOnAbortTest(unittest.TestCase):
+    """A matrix abort must retain the rows and raw output produced so far."""
+
+    def _run_aborting_matrix(self, tmp: Path) -> list[gate.Row]:
+        workdir = tmp / "work"
+        workdir.mkdir()
+        calls = {"n": 0}
+
+        def fake_stage(name, libcrypto, libssl, workdir):
+            libdir = workdir / name / "lib"
+            libdir.mkdir(parents=True)
+            return libdir
+
+        def fake_subject_rows(workdir, libdir, include):
+            return {name: Path("/bin/true")
+                    for name in ("ct_bn", "ct_rsa", "ecdsa_ct", "aesgcm_ct")}
+
+        def fake_run_valgrind(binary, args, libdir, log, stdout, timeout,
+                              env_extra=None, skip_exit=None):
+            calls["n"] += 1
+            Path(log).write_text(
+                "==1== ERROR SUMMARY: %d errors from 1 contexts\n"
+                % (0 if calls["n"] == 1 else 1))
+            if calls["n"] == 1:
+                Path(stdout).write_text("ok: first subject ran\n")
+                return 0
+            # The second subject exits 2 before it can produce a measurement.
+            Path(stdout).write_text("boom: second subject exited 2\n")
+            raise gate.Failure("RG_CT_VALGRIND_EXIT",
+                               "second subject exited 2", exit_code=2)
+
+        rows: list[gate.Row] = []
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(gate, "stage_subject", fake_stage))
+            stack.enter_context(mock.patch.object(
+                gate, "subject_rows", fake_subject_rows))
+            stack.enter_context(mock.patch.object(
+                gate, "compile_driver", lambda *a, **k: None))
+            stack.enter_context(mock.patch.object(
+                gate, "run_valgrind", fake_run_valgrind))
+            stack.enter_context(mock.patch.object(
+                gate, "expect_marker", lambda *a, **k: None))
+            stack.enter_context(mock.patch.object(
+                gate, "parse_summary", lambda log: (0, 0)))
+            stack.enter_context(mock.patch.object(
+                gate, "load_bases", lambda stdout: (0x400000, 0x100000)))
+            stack.enter_context(mock.patch.object(
+                gate.Row, "measure", lambda self, *a, **k: None))
+            with self.assertRaises(gate.Failure):
+                gate.run_subject(
+                    "subject", tmp / "libcrypto.so.3",
+                    tmp / "libssl.so.3", tmp / "include", tmp / "canary.so.3",
+                    tmp / "rsa.der", workdir, 1, DIGEST, OTHER, rows)
+        return rows
+
+    def test_abort_retains_successful_and_failing_rows(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            rows = self._run_aborting_matrix(tmp)
+            self.assertEqual([r.name for r in rows], ["bn-modexp", "rsa-crt"])
+
+            report = gate.Report(
+                subject={"libcrypto": "libcrypto.so.3",
+                         "libssl": "libssl.so.3",
+                         "libcrypto_sha256": DIGEST, "libssl_sha256": DIGEST,
+                         "workdir": str(tmp / "work"),
+                         "rsa_fixture": "rsa.der",
+                         "rsa_fixture_sha256": DIGEST},
+                canary={"path": "canary.so.3", "sha256": OTHER},
+                rows=rows, verdict="FAIL", exit_code=1,
+                failure={"code": "RG_CT_VALGRIND_EXIT",
+                         "detail": "second subject exited 2"},
+            )
+            identity = {"gate_identity": "test", "retain_dir": "test"}
+            dest = tmp / "runs" / "test"
+            # The table is empty because judge() never ran on the aborted matrix.
+            gate.retain_records(dest, identity, rows, "", report)
+
+            record = json.loads((dest / "report.json").read_text())
+            self.assertEqual([r["name"] for r in record["rows"]],
+                             ["bn-modexp", "rsa-crt"])
+            ok, failed = record["rows"]
+            self.assertEqual(ok["verdict"], "PASS")
+            self.assertEqual(ok["exit"], 0)
+            self.assertEqual(failed["exit"], 2)
+            self.assertEqual(failed["verdict"], "FAIL")
+            self.assertEqual(failed["reason"], "RG_CT_VALGRIND_EXIT")
+
+            # Raw output for both the successful and the aborting subject is
+            # retained, and the report points at the durable relative copies.
+            self.assertEqual((dest / ok["stdout"]).read_text(),
+                             "ok: first subject ran\n")
+            self.assertEqual((dest / failed["stdout"]).read_text(),
+                             "boom: second subject exited 2\n")
+            self.assertTrue((dest / failed["log"]).is_file())
+            for row in record["rows"]:
+                self.assertFalse(Path(row["stdout"]).is_absolute())
+                self.assertFalse(Path(row["log"]).is_absolute())
 
 
 if __name__ == "__main__":

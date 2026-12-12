@@ -4318,12 +4318,19 @@ class Refusal(Exception):
 
 
 class Failure(Exception):
-    """A gate failure: exit 1."""
+    """A gate failure: exit 1.
 
-    def __init__(self, code: str, detail: str):
+    ``exit_code`` carries the driver/valgrind exit status when the failure was
+    raised because a subject exited abnormally, so the partial report can still
+    record what the process returned.
+    """
+
+    def __init__(self, code: str, detail: str,
+                 exit_code: Optional[int] = None):
         super().__init__(f"{code}: {detail}")
         self.code = code
         self.detail = detail
+        self.exit_code = exit_code
 
 
 @dataclass
@@ -4350,6 +4357,7 @@ class Row:
     exit_code: Optional[int] = None
     verdict: str = "NOT_RUN"
     skip_reason: str = ""
+    reason: str = ""
     log: str = ""
     stdout: str = ""
 
@@ -4431,9 +4439,11 @@ class Row:
             "dso_image_size": self.dso_image_size,
             "exe_image_size": self.exe_image_size,
             "witness_hits": [list(k) for k in self.witness_hits],
+            "exit": self.exit_code,
             "valgrind_exit": self.exit_code,
             "verdict": self.verdict,
             "skip_reason": self.skip_reason,
+            "reason": self.reason,
             "log": self.log,
             "stdout": self.stdout,
         }
@@ -4860,6 +4870,7 @@ def run_valgrind(binary: Path, args: list[str], libdir: Optional[Path],
             "RG_CT_VALGRIND_EXIT",
             f"{binary.name} {' '.join(args)} exited {proc.returncode} "
             f"(expected 0 or 99); see {stdout}",
+            exit_code=proc.returncode,
         )
     return proc.returncode
 
@@ -4893,19 +4904,49 @@ def subject_rows(workdir: Path, libdir: Path,
     return bins
 
 
+def mark_attempt_failed(row: Row, exc: BaseException) -> None:
+    """Record an attempted-but-aborted subject in its row.
+
+    A matrix abort must not lose diagnostics: the row keeps the driver's exit
+    code (when the failure carried one) and a path-free machine ``reason`` so
+    ``retain_records`` can persist the partial report and its raw output.
+    """
+    if row.exit_code is None:
+        exit_code = getattr(exc, "exit_code", None)
+        if isinstance(exit_code, int):
+            row.exit_code = exit_code
+    row.verdict = "FAIL" if isinstance(exc, Failure) else "ERROR"
+    row.reason = getattr(exc, "code", None) or type(exc).__name__
+
+
 def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                 canary: Path, rsa_key: Path, workdir: Path,
                 timeout: int, subject_digest: str,
-                canary_digest: str) -> list[Row]:
-    libdir = stage_subject(name, libcrypto, libssl, workdir)
-    bins = subject_rows(workdir, libdir, include)
-    # The ML-KEM harness dlopen()s the library explicitly; compile it once.
-    mlkem = workdir / "bin" / "pfp31_mlkem"
-    compile_driver(MLKEM_HARNESS, mlkem, include, libdir, [])
-    logs = workdir / name
-    logs.mkdir(parents=True, exist_ok=True)
+                canary_digest: str, rows: list[Row]) -> list[Row]:
+    """Run the mandatory matrix, appending every attempt to ``rows``.
 
-    rows: list[Row] = []
+    ``rows`` is the caller's report accumulator.  Each row is appended *before*
+    its subject runs, so an abort retains the rows and raw output produced so
+    far rather than discarding them with the exception.  The same list is
+    returned for convenience.
+    """
+    logs = workdir / name
+    try:
+        libdir = stage_subject(name, libcrypto, libssl, workdir)
+        bins = subject_rows(workdir, libdir, include)
+        # The ML-KEM harness dlopen()s the library explicitly; compile it once.
+        mlkem = workdir / "bin" / "pfp31_mlkem"
+        compile_driver(MLKEM_HARNESS, mlkem, include, libdir, [])
+        logs.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        # Setup failed before any subject ran, but its diagnostics still need a
+        # retained row; otherwise retention is gated on a measurement that never
+        # happened.
+        setup = Row("entry", "matrix-setup", "setup", "setup",
+                    "matrix setup (staging/compilation)")
+        mark_attempt_failed(setup, e)
+        rows.append(setup)
+        raise
 
     def entry(row: Row, args: list[str], use_libdir: Optional[Path],
               marker: str,
@@ -4917,34 +4958,43 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
         binary = bins[row.driver] if row.driver in bins else mlkem
         row.log = str(log)
         row.stdout = str(stdout)
-        row.exit_code = run_valgrind(
-            binary, args, use_libdir, log, stdout, timeout,
-            env_extra=env_extra,
-            skip_exit=CT_SKIP_EXIT if skip_marker is not None else None,
-        )
-        if skip_marker is not None and row.exit_code == CT_SKIP_EXIT:
-            # The driver declared a capability skip.  Verify the named reason;
-            # record SKIP (never PASS), and do not treat it as a measurement.
-            expect_marker(stdout, skip_marker, row.name)
-            row.skip_reason = skip_reason
-            row.verdict = "SKIP"
-            rows.append(row)
-            return row
-        expect_marker(stdout, marker, row.name)
-        row.errors, row.contexts = parse_summary(log)
-        dso_base, exe_base = load_bases(stdout)
-        if dso_base is None or exe_base is None:
-            raise Failure(
-                "RG_CT_LOAD_BASE_MISSING",
-                f"{row.name}: driver did not report both load bases "
-                f"(dso={dso_base!r}, exe={exe_base!r}); a witness cannot be "
-                "tested against absolute addresses",
-            )
-        row.measure(log, dso_sha256=subject_digest,
-                    dso_base=dso_base, exe_base=exe_base,
-                    dso_path=libcrypto, exe_path=binary)
+        # Record the attempt before it can fail.  If the driver exits
+        # abnormally, the row (and its stdout/valgrind log) is already in the
+        # accumulator that the run's finally clause retains.
         rows.append(row)
-        return row
+        try:
+            row.exit_code = run_valgrind(
+                binary, args, use_libdir, log, stdout, timeout,
+                env_extra=env_extra,
+                skip_exit=CT_SKIP_EXIT if skip_marker is not None else None,
+            )
+            if skip_marker is not None and row.exit_code == CT_SKIP_EXIT:
+                # The driver declared a capability skip.  Verify the named
+                # reason; record SKIP (never PASS), and do not treat it as a
+                # measurement.
+                expect_marker(stdout, skip_marker, row.name)
+                row.skip_reason = skip_reason
+                row.reason = skip_reason
+                row.verdict = "SKIP"
+                return row
+            expect_marker(stdout, marker, row.name)
+            row.errors, row.contexts = parse_summary(log)
+            dso_base, exe_base = load_bases(stdout)
+            if dso_base is None or exe_base is None:
+                raise Failure(
+                    "RG_CT_LOAD_BASE_MISSING",
+                    f"{row.name}: driver did not report both load bases "
+                    f"(dso={dso_base!r}, exe={exe_base!r}); a witness cannot be "
+                    "tested against absolute addresses",
+                )
+            row.measure(log, dso_sha256=subject_digest,
+                        dso_base=dso_base, exe_base=exe_base,
+                        dso_path=libcrypto, exe_path=binary)
+            row.verdict = "PASS"
+            return row
+        except Exception as e:
+            mark_attempt_failed(row, e)
+            raise
 
     # --- secret entry points (the mandatory matrix) --------------------------
     entry(Row("entry", "bn-modexp", "ct_bn", "modexp",
@@ -5043,7 +5093,11 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
             None,
             rf"^RESULT mode=taint param={bits} ok=1(?: |$)",
         )
-        check_loaded(Path(row.stdout), libcrypto, row.name)
+        try:
+            check_loaded(Path(row.stdout), libcrypto, row.name)
+        except Exception as e:
+            mark_attempt_failed(row, e)
+            raise
 
     # --- controls ------------------------------------------------------------
     entry(Row("control", "control-bn-cmpcmp", "ct_bn", "cmpcmp",
@@ -5075,28 +5129,33 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
     canary_stdout = logs / "control-canary-B.stdout"
     canary_row.log = str(canary_log)
     canary_row.stdout = str(canary_stdout)
-    canary_row.exit_code = run_valgrind(
-        mlkem,
-        ["--lib", str(canary), "--mode", "taint", "--param", "512"],
-        None, canary_log, canary_stdout, timeout,
-    )
-    expect_marker(canary_stdout, r"^TAINT name=kem-seed bytes=64$",
-                  "control-canary-B")
-    expect_marker(canary_stdout, r"^RESULT mode=taint .* ok=1(?: |$)",
-                  "control-canary-B")
-    check_loaded(canary_stdout, canary, "control-canary-B")
-    canary_row.errors, canary_row.contexts = parse_summary(canary_log)
-    dso_base, exe_base = load_bases(canary_stdout)
-    if dso_base is None or exe_base is None:
-        raise Failure(
-            "RG_CT_LOAD_BASE_MISSING",
-            f"control-canary-B: driver did not report both load bases "
-            f"(dso={dso_base!r}, exe={exe_base!r})",
-        )
-    canary_row.measure(canary_log, dso_sha256=canary_digest,
-                       dso_base=dso_base, exe_base=exe_base,
-                       dso_path=canary, exe_path=mlkem)
     rows.append(canary_row)
+    try:
+        canary_row.exit_code = run_valgrind(
+            mlkem,
+            ["--lib", str(canary), "--mode", "taint", "--param", "512"],
+            None, canary_log, canary_stdout, timeout,
+        )
+        expect_marker(canary_stdout, r"^TAINT name=kem-seed bytes=64$",
+                      "control-canary-B")
+        expect_marker(canary_stdout, r"^RESULT mode=taint .* ok=1(?: |$)",
+                      "control-canary-B")
+        check_loaded(canary_stdout, canary, "control-canary-B")
+        canary_row.errors, canary_row.contexts = parse_summary(canary_log)
+        dso_base, exe_base = load_bases(canary_stdout)
+        if dso_base is None or exe_base is None:
+            raise Failure(
+                "RG_CT_LOAD_BASE_MISSING",
+                f"control-canary-B: driver did not report both load bases "
+                f"(dso={dso_base!r}, exe={exe_base!r})",
+            )
+        canary_row.measure(canary_log, dso_sha256=canary_digest,
+                           dso_base=dso_base, exe_base=exe_base,
+                           dso_path=canary, exe_path=mlkem)
+        canary_row.verdict = "PASS"
+    except Exception as e:
+        mark_attempt_failed(canary_row, e)
+        raise
     return rows
 
 
@@ -5330,6 +5389,9 @@ def retain_records(dest: Path, identity: dict, rows: list[Row], table: str,
                 continue
             src_path = Path(src)
             if not src_path.is_file():
+                # No raw output was produced.  Do not retain an absolute
+                # scratch path in the durable report.
+                setattr(row, attr, "")
                 continue
             target = dest / "logs" / f"{row.name}{suffix}"
             shutil.copy2(src_path, target)
@@ -5429,12 +5491,12 @@ def run(args: argparse.Namespace) -> Report:
             print(f"ct-release-gate: identity={report.identity['gate_identity']} "
                   f"retain={report.identity['retain_dir']}", file=sys.stderr)
 
-        rows = run_subject(
+        rows = report.rows
+        run_subject(
             "subject", libcrypto, libssl, include, canary, rsa_key,
             workdir, args.timeout, report.subject["libcrypto_sha256"],
-            report.canary["sha256"],
+            report.canary["sha256"], rows,
         )
-        report.rows = rows
         judge(rows)
         table = format_table(rows)
         print(table)
@@ -5515,11 +5577,24 @@ def run(args: argparse.Namespace) -> Report:
         report.failure = {"code": e.code, "detail": e.detail}
         print(f"FAIL {e.code} {e.detail}", file=sys.stderr)
         return report
+    except Exception as e:
+        # An unexpected exception is still a run whose partial output (rows,
+        # logs, stdout) must survive; recording it as an error report keeps the
+        # finally clause's retention reachable and lets --json be written.
+        report.verdict = "ERROR"
+        report.exit_code = 2
+        report.failure = {
+            "code": "RG_CT_UNEXPECTED",
+            "detail": f"{type(e).__name__}: {e}",
+        }
+        print(f"ERROR RG_CT_UNEXPECTED {type(e).__name__}: {e}", file=sys.stderr)
+        return report
     finally:
         report.finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        # An early failure that produced no measurement did not consume the
-        # identity: there is no raw output to retain, and a corrected retry at
-        # the same identity is still possible.
+        # Retain whenever a subject was attempted (report.rows is appended to
+        # before each run), not only on a completed measurement.  An early
+        # refusal before any attempt still produces no rows and does not consume
+        # the identity, so a corrected retry at the same identity is possible.
         if retain is not None and report.rows:
             dest, identity = retain
             try:
