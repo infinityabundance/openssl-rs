@@ -276,6 +276,135 @@ class ResidualSampleBoundControls(unittest.TestCase):
             receipt["precision"]["totals"]["reachable_unresolved_sites"])
 
 
+MAY_BOUND_LIMIT = (
+    "the residual bound is class-independent and therefore monotone, but it "
+    "is still a may-bound: a function that no materialised-address source "
+    "names is not admitted, so monotonicity is not completeness")
+
+
+class DeclaredNonClaimControls(unittest.TestCase):
+    """A non-claim is admitted only with a claim impact and a falsifier."""
+
+    DIGEST = "c" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest):
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+
+    def _limit_receipt(self) -> dict:
+        return {
+            "family": "synthetic",
+            "verdict": {"reason": "base"},
+            "graph": {"limits": [MAY_BOUND_LIMIT]},
+        }
+
+    def _closefn_receipt(self) -> dict:
+        return {
+            "family": "synthetic",
+            "verdict": {"reason": "base"},
+            "candidate_identity": self.IDENTITY,
+            "precision": {"residual_sites": [{
+                "dso": "libcrypto.so.3",
+                "function": "0x600000",
+                "call_site": "0x600008",
+                "reason": "reg-top",
+                "class": "materialised",
+                "text": "call   *%rax",
+            }]},
+        }
+
+    def _graph(self, offset: str):
+        reader = [
+            (0x600000, "mov    %s(%%r14),%%rax" % offset),
+            (0x600005, "test   %rax,%rax"),
+            (0x600008, "call   *%rax"),
+        ]
+        return self._FakeGraph([(0x600000, reader)],
+                               {0x600000: "OSSL_STORE_open_ex"}, self.DIGEST)
+
+    def _patched(self, offset: str):
+        return mock.patch.multiple(
+            cd,
+            _slot_dso_path=mock.Mock(return_value=Path("/fake/libcrypto.so.3")),
+            _slot_dso_digest=mock.Mock(return_value=self.DIGEST),
+            _slot_graph=mock.Mock(return_value=self._graph(offset)))
+
+    def _audit(self, receipt, **kwargs):
+        return cd.audit_receipt_dict(
+            receipt, consumer="synthetic", emit_declarations=True, **kwargs)
+
+    def test_a_non_claim_without_a_claim_impact_is_refused(self) -> None:
+        declaration = dict(cd.DECLARED_NON_CLAIMS[0])
+        declaration.pop("claim_impact")
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt, declared_non_claims=[declaration])
+        self.assertEqual(audit["exclusions_failing"], 1)
+        self.assertEqual(audit["declared_non_claims"], [])
+        self.assertEqual(audit["refused_non_claims"][0]["missing"],
+                         ["claim_impact"])
+        self.assertFalse(any(r.get("non_claim") for r in audit["rows"]))
+        self.assertEqual(receipt["verdict"].get("declared_non_claims"), [])
+
+    def test_a_non_claim_without_a_falsifier_is_refused(self) -> None:
+        declaration = dict(cd.DECLARED_NON_CLAIMS[0])
+        declaration.pop("falsifier")
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt, declared_non_claims=[declaration])
+        self.assertEqual(audit["exclusions_failing"], 1)
+        self.assertEqual(audit["declared_non_claims"], [])
+        self.assertEqual(audit["refused_non_claims"][0]["missing"],
+                         ["falsifier"])
+        self.assertFalse(any(r.get("non_claim") for r in audit["rows"]))
+
+    def test_a_valid_non_claim_is_emitted_once_and_not_counted(self) -> None:
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt)
+        self.assertEqual(audit["exclusions_failing"], 0)
+        self.assertEqual([d["id"] for d in audit["declared_non_claims"]],
+                         ["LIMIT-0003"])
+        self.assertEqual(receipt["verdict"]["declared_non_claims"],
+                         audit["declared_non_claims"])
+        self.assertIn("declared non-claims: LIMIT-0003",
+                      receipt["verdict"]["reason"])
+        emitted = [r for r in audit["rows"] if r.get("non_claim")]
+        self.assertEqual([r["id"] for r in emitted],
+                         ["EX-SYNTHETIC-LIMIT-0001"])
+        self.assertEqual(emitted[0]["bar"]["disposition"],
+                         cd.DISPOSITION_NON_CLAIM)
+
+    def test_marking_a_row_non_claim_without_the_statement_keeps_it_failing(self) -> None:
+        declaration = dict(cd.DECLARED_NON_CLAIMS[0])
+        declaration["non_claim"] = True
+        declaration.pop("claim_impact")
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt, declared_non_claims=[declaration])
+        self.assertEqual(audit["exclusions_failing"], 1)
+        self.assertFalse(any(r.get("non_claim") for r in audit["rows"]))
+        self.assertEqual(receipt["verdict"].get("declared_non_claims"), [])
+
+    def test_the_closefn_field_is_declared_and_not_counted(self) -> None:
+        receipt = self._closefn_receipt()
+        with self._patched("0x50"):
+            audit = self._audit(receipt)
+        self.assertEqual(audit["exclusions_failing"], 0)
+        self.assertEqual([d["id"] for d in audit["declared_non_claims"]],
+                         ["RESID-0114"])
+        self.assertIn("RESID-0114", receipt["verdict"]["reason"])
+
+    def test_an_unobserved_field_is_not_declared(self) -> None:
+        receipt = self._closefn_receipt()
+        with self._patched("0xb8"):
+            audit = self._audit(receipt)
+        self.assertEqual(audit["declared_non_claims"], [])
+        self.assertEqual(audit["exclusions_failing"], 1)
+
+
 class SlotContractControls(unittest.TestCase):
     """A registered slot passes only on the observation its contract requires.
 

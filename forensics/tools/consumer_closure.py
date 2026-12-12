@@ -39677,11 +39677,17 @@ def safe_compatible_adjudication(refusals, counts, closure_discipline,
     }
 
 
-def _compose_verdict_reason(base: str, failing: list[str]) -> str:
+def _compose_verdict_reason(base: str, failing: list[str],
+                            declared=None) -> str:
     if failing:
-        return (f"{base}; safe-compatible conditions failing: "
-                + ", ".join(failing))
-    return f"{base}; all safe-compatible conditions hold"
+        reason = (f"{base}; safe-compatible conditions failing: "
+                  + ", ".join(failing))
+    else:
+        reason = f"{base}; all safe-compatible conditions hold"
+    if declared:
+        reason += ("; declared non-claims: "
+                   + ", ".join(str(d.get("id")) for d in declared))
+    return reason
 
 
 def closure_discipline_section(receipt: dict) -> dict:
@@ -39697,7 +39703,7 @@ def closure_discipline_section(receipt: dict) -> dict:
 
     consumer = receipt.get("family") or "unknown"
     exclusions = closure_discipline.audit_receipt_dict(
-        receipt, consumer=consumer)
+        receipt, consumer=consumer, emit_declarations=True)
     opaque = closure_discipline.audit_opaque_dict(receipt, consumer=consumer)
     return {
         "schema": closure_discipline.EXCLUSIONS_SCHEMA,
@@ -39705,6 +39711,8 @@ def closure_discipline_section(receipt: dict) -> dict:
         "exclusion_rows": exclusions["exclusion_rows"],
         "exclusions_failing": exclusions["exclusions_failing"],
         "failing_ids": exclusions["failing_ids"],
+        "declared_non_claims": exclusions.get("declared_non_claims") or [],
+        "refused_non_claims": exclusions.get("refused_non_claims") or [],
         "categories": exclusions["categories"],
         "candidate_install_available": exclusions[
             "candidate_install"]["available"],
@@ -41342,7 +41350,8 @@ def build_receipt(args) -> dict:
     receipt["verdict"]["safe_compatible_failing_conditions"] = adjudication[
         "failing_conditions"]
     receipt["verdict"]["reason"] = _compose_verdict_reason(
-        verdict_base_reason, adjudication["failing_conditions"])
+        verdict_base_reason, adjudication["failing_conditions"],
+        receipt["verdict"].get("declared_non_claims"))
     return receipt
 
 

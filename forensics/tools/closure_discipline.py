@@ -49,6 +49,21 @@ record carrying the shorter list without that block is refused with
 ``CD_RESIDUAL_SAMPLE_UNBOUNDED``.  Declaring the bound does not close the omitted
 members: the failing row for the unrecorded remainder still fires.
 
+Declared non-claims
+-------------------
+A limitation that is *provably* outside the claim may be declared a non-claim
+instead of counted as a failed exclusion.  The declaration must carry a
+``claim_impact`` (what it does and does not assert about the claim) and a
+``falsifier`` (the evidence that would overturn it).  A declaration missing
+either is refused and the row it names stays failing: marking a row non-claim is
+never, by itself, a way to remove it.  The emitted non-claims are listed in
+``receipt.verdict.declared_non_claims`` and named in ``receipt.verdict.reason``.
+
+The registry is closed: only ``LIMIT-0003`` (the residual may-bound) and
+``RESID-0114`` (the application-supplied ``OsslStoreLoader::closefn`` boundary)
+are declared.  The inlining limit, the analysis-input-completeness limit and the
+coverage truncation are closable only by real work and are not declared.
+
 Aggregation rule
 ----------------
 A summary may not be stronger than its members.  An aggregate document that
@@ -292,6 +307,54 @@ FIELD_CONTRACT_REFUSALS = {
             "and a contract would be a relabel"),
     },
 }
+
+# --------------------------------------------------------------------------- #
+# declared non-claims
+# --------------------------------------------------------------------------- #
+#
+# A declared non-claim is a limitation the closure records as *not* part of the
+# claim, rather than as a failed exclusion.  It is admissible only when the
+# declaration states what the limitation is, what it does and does not assert
+# about the claim (``claim_impact``), and what evidence would overturn it
+# (``falsifier``).  A declaration missing either statement is refused and the
+# row it names stays failing: marking a row "non-claim" is not a way to remove
+# it from the accounting.
+#
+# The registry is deliberately closed.  Only a limitation that is *provably*
+# outside the claim is declared here.  The inlining limit (LIMIT-0001), the
+# analysis-input-completeness limit (LIMIT-0004) and the coverage truncation
+# (COV-0001) are closable only by real work and are not declared.
+
+DECLARED_NON_CLAIM_REQUIRED = ("id", "statement", "claim_impact", "falsifier")
+
+DECLARED_NON_CLAIMS = (
+    {
+        "id": "LIMIT-0003",
+        "selector": {"kind": "analysis", "limit_kind": "residual-may-bound"},
+        "statement": (
+            "the residual bound is a may-bound, not a completeness proof"),
+        "claim_impact": (
+            "an over-approximation admits more targets and cannot remove a "
+            "reachable one, so it cannot hide reachable code"),
+        "falsifier": (
+            "a reachable function found with no materialised-address source "
+            "admitted by the bound."),
+    },
+    {
+        "id": "RESID-0114",
+        "selector": {"kind": "residual", "field": "closefn"},
+        "statement": (
+            "OsslStoreLoader::closefn is an application-supplied callback, "
+            "written only by OSS_STORE_LOADER_set_close"),
+        "claim_impact": (
+            "the callback is an external trust boundary supplied by the "
+            "application through the public `OSS_STORE_LOADER_set_close`; the "
+            "claim asserts the boundary is identified and documented, not that "
+            "its target set is closed"),
+        "falsifier": (
+            "an in-image writer of offset 0x50 that the analysis missed."),
+    },
+)
 
 _SLOT_GRAPH_CACHE: dict[tuple[str, str], object] = {}
 _SLOT_DSO_DIGEST_CACHE: dict[str, str | None] = {}
@@ -1664,6 +1727,47 @@ def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
         return None
 
 
+def _field_contract_refusal(site: dict, identity: dict,
+                            repo: Path) -> tuple[bool, dict | None]:
+    """Whether a residual site is a recorded struct-field refusal.
+
+    Returns ``(observed, record)``.  ``observed`` is True when the candidate
+    DSO graph was built and the call register was resolved (to a slot or a
+    field); that makes the answer authoritative even when ``record`` is None.
+    ``record`` is the matching ``FIELD_CONTRACT_REFUSALS`` entry, or ``None``.
+
+    The distinction matters for a declared non-claim: the legacy
+    ``OsslStoreLoader::closefn`` callback is identified by its *observed* field
+    offset, never by a row ordinal.  When the candidate DSO is unavailable the
+    answer is ``(False, None)`` and no declaration may attach to the row.
+    """
+    if site.get("class") not in ("materialised", "field"):
+        return False, None
+    dso_name = site.get("dso") or ""
+    digest = _library_digest(identity, dso_name)
+    if not digest:
+        return False, None
+    dso_path = _slot_dso_path(identity, dso_name, repo)
+    if dso_path is None:
+        return False, None
+    if _slot_dso_digest(dso_path) != digest:
+        return False, None
+    try:
+        graph = _slot_graph(dso_path, digest)
+    except Exception:  # noqa: BLE001 -- an unobservable candidate is not a match
+        return False, None
+    if graph is None or getattr(graph, "sha256", None) != digest:
+        return False, None
+    if _slot_load(site, graph) is not None:
+        # A named slot load is not a struct-field callback.
+        return True, None
+    field = _field_load(site, graph)
+    if field is None:
+        return True, None
+    record = FIELD_CONTRACT_REFUSALS.get(field.get("offset"))
+    return True, (dict(record, offset=field.get("offset")) if record else None)
+
+
 def _residual_site_scoped(site_class: str) -> bool:
     """Whether a residual site's target set is bounded by a stated argument.
 
@@ -1919,9 +2023,152 @@ def _analysis_rows(receipt, consumer) -> list:
     return rows
 
 
+def _residual_site_from_row(row: dict) -> dict:
+    """The site shape :func:`_field_contract_refusal` observes, from a row."""
+    edge = row.get("edge") or {}
+    return {
+        "dso": edge.get("dso"),
+        "function": edge.get("function"),
+        "call_site": edge.get("call_site"),
+        "text": edge.get("text"),
+        "class": row.get("site_class"),
+    }
+
+
+def _non_claim_missing(declaration: dict) -> list[str]:
+    """The required statements a declaration does not carry."""
+    missing = []
+    for field in DECLARED_NON_CLAIM_REQUIRED:
+        value = declaration.get(field)
+        if not (isinstance(value, str) and value.strip()):
+            missing.append(field)
+    return sorted(missing)
+
+
+def _row_matches_non_claim(declaration: dict, row: dict,
+                           field_observations: dict) -> bool:
+    """Whether a declaration names this row.
+
+    An analysis limit is matched by its limit kind.  A residual field is matched
+    only by the field offset *observed* in the candidate DSO, so a declaration
+    can never attach itself to a row by ordinal alone.
+    """
+    selector = declaration.get("selector") or {}
+    kind = selector.get("kind")
+    if kind == "analysis":
+        return (row.get("category") == CATEGORY_ANALYSIS
+                and row.get("limit_kind") == selector.get("limit_kind"))
+    if kind == "residual":
+        if row.get("category") != CATEGORY_RESIDUAL:
+            return False
+        wanted = selector.get("field")
+        if wanted:
+            observed, record = field_observations.get(
+                row.get("id"), (False, None))
+            if not observed:
+                return False
+            return (record or {}).get("field") == wanted
+        return True
+    return False
+
+
+def _non_claim_record(declaration: dict, row: dict) -> dict:
+    """The emitted declaration, bound to the row it was derived from."""
+    return {
+        "id": declaration["id"],
+        "statement": declaration["statement"],
+        "claim_impact": declaration["claim_impact"],
+        "falsifier": declaration["falsifier"],
+        "row_id": row.get("id"),
+        "source": row.get("source"),
+    }
+
+
+def _evaluate_declared_non_claims(rows: list, declarations,
+                                  field_observations: dict
+                                  ) -> tuple[list, list, list]:
+    """Derive non-claim rows from declarations, refusing incomplete ones.
+
+    Returns ``(emitted, refused, unmatched)``.  A declaration missing a
+    required statement is recorded in ``refused`` and its row is left exactly
+    as it was: the row stays failing.  An emitted non-claim marks its row with
+    ``DISPOSITION_NON_CLAIM``; the row is still present, but it is no longer
+    counted among the failing exclusions.
+    """
+    emitted: list = []
+    refused: list = []
+    unmatched: list = []
+    seen: set = set()
+    for declaration in declarations:
+        missing = _non_claim_missing(declaration)
+        matches = [r for r in rows
+                   if _row_matches_non_claim(declaration, r, field_observations)]
+        if not matches:
+            unmatched.append({
+                "id": declaration.get("id"),
+                "reason": "no audit row matches the declaration",
+            })
+            continue
+        for row in matches:
+            key = (declaration.get("id"), row.get("id"))
+            if key in seen:
+                continue
+            seen.add(key)
+            if missing:
+                refused.append({
+                    "id": declaration.get("id"),
+                    "row_id": row.get("id"),
+                    "missing": missing,
+                    "reason": (
+                        "the declaration does not carry the statement a "
+                        "non-claim requires; the row stays failing"),
+                })
+                continue
+            record = _non_claim_record(declaration, row)
+            row["non_claim"] = record
+            row["bar"]["disposition"] = DISPOSITION_NON_CLAIM
+            emitted.append(record)
+    return emitted, refused, unmatched
+
+
+def _record_declared_non_claims(receipt: dict, emitted: list) -> None:
+    """Put the emitted non-claims in ``receipt.verdict`` and its reason."""
+    verdict = receipt.setdefault("verdict", {})
+    verdict["declared_non_claims"] = emitted
+    if not emitted:
+        return
+    names = ", ".join(str(d.get("id")) for d in emitted)
+    marker = "declared non-claims:"
+    reason = verdict.get("reason") or ""
+    if marker in reason:
+        reason = reason.split(marker, 1)[0].rstrip("; ")
+    verdict["reason"] = (
+        (reason + "; ") if reason else "") + f"{marker} {names}"
+
+
+def apply_declared_non_claims(receipt: dict, audit: dict | None = None) -> list:
+    """Record declared non-claims in ``receipt.verdict``; return them."""
+    if audit is None:
+        audit = audit_receipt_dict(
+            receipt, consumer=receipt.get("family") or "unknown",
+            emit_declarations=True)
+    emitted = audit.get("declared_non_claims") or []
+    _record_declared_non_claims(receipt, emitted)
+    return emitted
+
+
 def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
-                       repo: Path = REPO_ROOT) -> dict:
-    """Audit a closure receipt's omissions against the exclusion bar."""
+                       repo: Path = REPO_ROOT, emit_declarations: bool = False,
+                       declared_non_claims=None) -> dict:
+    """Audit a closure receipt's omissions against the exclusion bar.
+
+    ``emit_declarations`` is off by default: an audit of a historical receipt
+    does not retroactively reclassify its rows.  A live closure claim passes
+    ``True`` so the declared non-claims are emitted into ``receipt.verdict`` and
+    its reason.  ``declared_non_claims`` overrides the registry (tests use it to
+    exercise a malformed declaration); it defaults to
+    :data:`DECLARED_NON_CLAIMS`.
+    """
     identity = _candidate_identity(receipt)
     install = _install_status(receipt, commit, repo)
     inventory = _inventory_status(receipt, commit, repo)
@@ -1942,15 +2189,38 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
             row["bar"] = _evaluate_bar(
                 row.get("edge"), row.get("reason"), row.get("check"))
 
-    failing = [r for r in rows if not r["bar"]["passes"]]
+    emitted: list = []
+    refused: list = []
+    unmatched: list = []
+    if emit_declarations:
+        declarations = (tuple(DECLARED_NON_CLAIMS)
+                        if declared_non_claims is None
+                        else tuple(declared_non_claims))
+        field_observations = {}
+        for row in rows:
+            if (row.get("category") == CATEGORY_RESIDUAL
+                    and row.get("site_class") in ("materialised", "field")):
+                field_observations[row["id"]] = _field_contract_refusal(
+                    _residual_site_from_row(row), identity, repo)
+        emitted, refused, unmatched = _evaluate_declared_non_claims(
+            rows, declarations, field_observations)
+        _record_declared_non_claims(receipt, emitted)
+
+    failing = [r for r in rows
+               if not r["bar"]["passes"] and not r.get("non_claim")]
     categories = {}
     for name in EXCLUSION_CATEGORIES:
         members = [r for r in rows if r["category"] == name]
-        categories[name] = {
+        entry = {
             "rows": len(members),
             "passing": sum(1 for r in members if r["bar"]["passes"]),
-            "failing": sum(1 for r in members if not r["bar"]["passes"]),
+            "failing": sum(1 for r in members
+                           if not r["bar"]["passes"] and not r.get("non_claim")),
         }
+        non_claim = sum(1 for r in members if r.get("non_claim"))
+        if non_claim:
+            entry["non_claim"] = non_claim
+        categories[name] = entry
     target_drop_rows = [r for r in rows if r["category"] == CATEGORY_TARGET_DROP]
     sampled_target_drops = {
         "rows_in_receipt_sample": len(target_drop_rows),
@@ -1962,6 +2232,9 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         "exclusion_rows": len(rows),
         "exclusions_failing": len(failing),
         "failing_ids": [r["id"] for r in failing],
+        "declared_non_claims": emitted,
+        "refused_non_claims": refused,
+        "unmatched_non_claims": unmatched,
         "categories": categories,
         "target_drop_sample": sampled_target_drops,
         "sample_bound": residual_sample_bound(receipt),
@@ -1973,11 +2246,16 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
 
 
 def audit_receipt_path(path: Path, *, consumer: str | None = None,
-                       commit=None, repo: Path = REPO_ROOT) -> dict:
+                       commit=None, repo: Path = REPO_ROOT,
+                       emit_declarations: bool = False,
+                       declared_non_claims=None) -> dict:
     receipt = json.loads(Path(path).read_text(encoding="utf-8"))
     if consumer is None:
         consumer = receipt.get("family") or Path(path).stem
-    return audit_receipt_dict(receipt, consumer=consumer, commit=commit, repo=repo)
+    return audit_receipt_dict(
+        receipt, consumer=consumer, commit=commit, repo=repo,
+        emit_declarations=emit_declarations,
+        declared_non_claims=declared_non_claims)
 
 
 # --------------------------------------------------------------------------- #
@@ -2426,6 +2704,9 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
             "opaque_unscoped_rows": opaque_audit["unscoped_contract_rows"],
             "opaque_unscoped_sites": opaque_audit["unscoped_contract_sites"],
         }
+        if audit.get("declared_non_claims"):
+            per_consumer[consumer]["declared_non_claims"] = audit[
+                "declared_non_claims"]
 
     totals = {}
     for name in EXCLUSION_CATEGORIES:
@@ -2433,7 +2714,8 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
         totals[name] = {
             "rows": len(members),
             "passing": sum(1 for r in members if r["bar"]["passes"]),
-            "failing": sum(1 for r in members if not r["bar"]["passes"]),
+            "failing": sum(1 for r in members
+                           if not r["bar"]["passes"] and not r.get("non_claim")),
         }
     exclusions_doc = {
         "schema": EXCLUSIONS_SCHEMA,
@@ -2455,7 +2737,9 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
         "totals_by_category": totals,
         "exclusion_rows": len(exclusions),
         "exclusions_passing": sum(1 for r in exclusions if r["bar"]["passes"]),
-        "exclusions_failing": sum(1 for r in exclusions if not r["bar"]["passes"]),
+        "exclusions_failing": sum(1 for r in exclusions
+                                  if not r["bar"]["passes"]
+                                  and not r.get("non_claim")),
         "rows": exclusions,
         "non_claims": [
             "A failing row is not repaired or removed by this record; it names "
