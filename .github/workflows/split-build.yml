@@ -272,6 +272,22 @@ jobs:
               echo "::error::installed ${lib}.so.3 build-id '$installed_id' != sidecar '$sidecar_id'"
               exit 1
             fi
+
+            # Retain content equality alongside the build-id assertion: the
+            # sidecar must describe the same executable sections and carry the
+            # digest the split report recorded.  A different build that shares
+            # (or forges) the build-id is refused here, before any analysis.
+            if ! bash docker/openssl-rs-court.sh exec \
+                 python3 forensics/tools/debug_sidecar_binding.py \
+                 --stripped "court/closure/split/${lib}.so.3.stripped" \
+                 --sidecar "court/closure/split/${lib}.so.3.debug" \
+                 --input "artifacts/phase2/${lib}.so.3" \
+                 --receipt "court/closure/split/${lib}.split-report.json" \
+                 --receipt-key "whole_file.debug.sha256" \
+                 --report "court/closure/split/${lib}.sidecar-binding.json"; then
+              echo "::error::debug sidecar binding refused for ${lib}; a shared build-id is not executable-section equality"
+              exit 1
+            fi
           done
           {
             echo "### Closure debug subject (closure_debug=split)"
@@ -281,7 +297,8 @@ jobs:
                 "court/closure/split/${lib}.so.3.stripped" \
                 "court/closure/split/${lib}.so.3.debug" \
                 "artifacts/phase2/install/lib/${lib}.so.3" \
-                "artifacts/phase2/install/lib/${lib}.so"
+                "artifacts/phase2/install/lib/${lib}.so" \
+                "court/closure/split/${lib}.sidecar-binding.json"
             done
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
