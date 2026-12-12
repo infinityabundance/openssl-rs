@@ -74,8 +74,12 @@ on:
       - 'release/**'
   workflow_dispatch:
 
+# Dispatch runs get their own group: GitHub keeps only one pending run per group,
+# and a push that shared the group would evict a queued `workflow_dispatch` run
+# before it started. `cancel-in-progress: false`: a superseded run's retained gate
+# output is evidence, so a newer run queues rather than discarding it.
 concurrency:
-  group: ct-release-gate-${{ github.ref }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('ct-release-gate-dispatch-{0}', github.ref) || format('ct-release-gate-{0}', github.ref) }}
   cancel-in-progress: false
 
 permissions:

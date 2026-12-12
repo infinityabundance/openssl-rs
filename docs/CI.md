@@ -367,6 +367,38 @@ byte-for-byte. Ingesting the uploaded registers — and teaching
 `RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` to accept the measured
 `candidate` — remains a separate, reviewed step.
 
+## Workflow concurrency — a queued dispatch survives pushes
+
+The heavy workflows key their runs to a concurrency group and set
+`cancel-in-progress: false`, so a superseded run's digests or transcripts remain
+evidence and a newer run queues rather than discarding the one in flight. GitHub
+keeps at most **one pending run per group**, however, and evicts that pending run
+when a third arrives. A group shared between a push (or pull request) and a
+`workflow_dispatch` therefore lets an ordinary push evict a deliberately started
+closure or qualification run before it ever starts; runs 48949598201 and
+48946062340 were lost that way after tens of minutes of work.
+
+The rule: **a `workflow_dispatch` run must never share a concurrency group with a
+push or pull-request run.** Workflows that can start either way split the group by
+event, keeping `cancel-in-progress: false`:
+
+```yaml
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('split-build-dispatch-{0}', github.ref) || format('split-build-{0}', github.ref) }}
+  cancel-in-progress: false
+```
+
+This preserves serialisation *within* the push/PR runs and *within* the dispatch
+runs, while a push can no longer evict a queued dispatch.
+`.github/workflows/split-build.yml` and `.github/workflows/ct-gate.yml` apply it
+to `github.ref`; `.github/workflows/qualification.yml` keeps its candidate-commit
+key and adds the same event split. `.github/workflows/downstream-corpus.yml` and
+`.github/workflows/perf-frontier.yml` are dispatch-only and need no split, and
+`.github/workflows/container.yml` / `.github/workflows/release-evidence.yml` have
+no concurrency block at all. `.github/workflows/ci.yml` intentionally keeps
+`cancel-in-progress: true` over a single group: it is the cheap every-push FAST
+gate, where a newer push is meant to supersede an older run.
+
 ## What this gate does not prove
 
 - It does not prove parity. A court that passes means the candidate matched the

@@ -108,11 +108,14 @@ on:
   # release are the bytes this job built and checked in that same run.
   workflow_call:
 
-# Keyed to the ref. `cancel-in-progress: false`: this is a build-and-check venue,
-# and a superseded run's digests are evidence, so a newer push queues rather than
-# silently discarding an in-flight build.
+# Keyed to the ref and the trigger. `cancel-in-progress: false`: this is a
+# build-and-check venue, and a superseded run's digests are evidence, so a newer
+# run queues rather than silently discarding an in-flight build. Dispatch runs get
+# their own group because GitHub keeps only one pending run per group: a push that
+# shared a group would evict a queued `workflow_dispatch` closure run before it
+# started (runs 48949598201 and 48946062340 were lost this way).
 concurrency:
-  group: split-build-${{ github.ref }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('split-build-dispatch-{0}', github.ref) || format('split-build-{0}', github.ref) }}
   cancel-in-progress: false
 
 # Least privilege: read the checkout and upload artifacts. No contents: write, no

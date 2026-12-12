@@ -56,9 +56,11 @@ on:
 # Keyed to the candidate, never to the ref: a later commit has a different SHA
 # and therefore a different group, so it cannot cancel a frozen candidate. The
 # only way two runs share a group is re-qualifying the same commit, and that
-# queues rather than supersedes.
+# queues rather than supersedes. Dispatch runs get their own group: GitHub keeps
+# only one pending run per group, and a tag push that shared the group would
+# evict a queued `workflow_dispatch` run before it started.
 concurrency:
-  group: qualification-${{ inputs.commit || github.sha }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('qualification-dispatch-{0}', inputs.commit || github.sha) || format('qualification-{0}', inputs.commit || github.sha) }}
   cancel-in-progress: false
 
 permissions:
