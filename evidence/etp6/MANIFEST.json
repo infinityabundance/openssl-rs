@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T08:45:54-05:00",
+  "generated_utc": "2026-12-12T08:52:43-05:00",
   "candidate": {
-    "commit": "6ffe945530b6978d20aa8f09cc098ed58555aa3b",
+    "commit": "1a7374c4d1b26aeef1bdc2cf82a1ab7ea0e15b8e",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "439031f4a1314c227c2c23fdbca44878bd84132a",
+    "tree": "e8b391d6efc84b5d9d10382623ecfd0e55869781",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29251,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 6ffe945530b6978d20aa8f09cc098ed58555aa3b -- <paths> (never a copy of the working tree)",
+    "method": "git archive 1a7374c4d1b26aeef1bdc2cf82a1ab7ea0e15b8e -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -5823,8 +5823,8 @@
     {
       "path": "forensics/tools/phase20_courts.py",
       "role": "tool",
-      "bytes": 177607,
-      "sha256": "0fd31485ab6f89ab3df0380c19c6789775ef32be3143671fa12191f672eff64f"
+      "bytes": 179081,
+      "sha256": "9eea9a54b03bb7a579d9ff6274d7b59bd58f1211012ef75bebfbcad99411913b"
     },
     {
       "path": "forensics/tools/phase20_obligations.py",
@@ -6747,8 +6747,8 @@
     {
       "path": "forensics/tools/tests/test_court_candidate_freshness.py",
       "role": "tool",
-      "bytes": 14635,
-      "sha256": "4878542ace79f719af24cfda559811cac23a0b573384c10d56765595f8c1c135"
+      "bytes": 17796,
+      "sha256": "b436c748696d628b20adb13f8622d86be97ae3236837194f1695aa6e7a7100d3"
     },
     {
       "path": "forensics/tools/tests/test_ct_release_gate.py",
