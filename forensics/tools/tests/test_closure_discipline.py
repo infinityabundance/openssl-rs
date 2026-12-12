@@ -1577,15 +1577,17 @@ class ResidualSiteIndexControls(unittest.TestCase):
                 "disposition": cc.DISPOSITION_UNRESOLVED,
                 "semantic_identity": {"artifact_local_witness": {
                     "module": "libcrypto.so.3",
+                    "function_address": hex(0x100 + i),
                     "site_address": hex(0x1000 + i)}},
             })
         # A few non-residual records must not enter the index.
         for j in range(3):
             stream({
                 "edge_id": "other-%d" % j,
-                "disposition": cc.DISPOSITION_UNRESOLVED,
+                "disposition": cc.DISPOSITION_PROVED,
                 "semantic_identity": {"artifact_local_witness": {
                     "module": "libcrypto.so.3",
+                    "function_address": hex(0x900 + j),
                     "site_address": hex(0x9000 + j)}},
             })
         stream.close()
@@ -1603,7 +1605,10 @@ class ResidualSiteIndexControls(unittest.TestCase):
                      "call_site": "0x1000", "reason": "r", "class": "field",
                      "text": "t"} for _ in range(embedded)],
             },
-            "edge_provenance": {"residual_site_index": index},
+            "edge_provenance": {
+                "records_path": "edge-records.abcdef0123456789.jsonl",
+                "residual_site_index": index,
+            },
         }
 
     def test_the_index_round_trips_and_the_root_verifies(self):
@@ -1615,6 +1620,14 @@ class ResidualSiteIndexControls(unittest.TestCase):
                 self._receipt(index, 10), Path(tmp))
             self.assertTrue(verified["verified"], verified["refusals"])
             self.assertEqual(verified["recomputed_root"], index["root"])
+            # The unmodified shards report the distinct identity count, the
+            # shard count and the root on the checkable result.
+            self.assertEqual(verified["identity_count"], 10)
+            self.assertEqual(verified["population_identities"], 10)
+            result = verified["check"]["result"]
+            self.assertEqual(result["identity_count"], 10)
+            self.assertEqual(result["shard_count"], 3)
+            self.assertEqual(result["root"], index["root"])
             # Each shard's line count is what the index records.
             for ordinal, shard in enumerate(stream.residual_index._shards):
                 path = Path(tmp) / shard["file"]
@@ -1666,6 +1679,87 @@ class ResidualSiteIndexControls(unittest.TestCase):
             self.assertFalse(result["verified"])
             self.assertIn("CD_RESIDUAL_INDEX_ROOT",
                           [r["code"] for r in result["refusals"]])
+
+    def _rewrite_line(self, index, ordinal, line_index, replacement):
+        path = Path(index["shard_pattern"].format(ordinal=ordinal))
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines[line_index] = json.dumps(replacement, sort_keys=True) + "\n"
+        path.write_text("".join(lines), encoding="utf-8")
+
+    def _retie_root(self, index):
+        digests = []
+        for ordinal in range(index["shard_count"]):
+            path = Path(index["shard_pattern"].format(ordinal=ordinal))
+            digests.append(hashlib.sha256(path.read_bytes()).hexdigest())
+        return dict(index, root=cd._residual_index_root(digests))
+
+    def _first_code(self, result, code):
+        return [r for r in result["refusals"] if r["code"] == code]
+
+    def test_a_duplicated_site_with_an_omitted_identity_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            shard = Path(index["shard_pattern"].format(ordinal=0))
+            records = [json.loads(line) for line in
+                       shard.read_text(encoding="utf-8").splitlines()]
+            # Duplicate the second record over the first: the total is unchanged
+            # and one genuine identity is omitted.
+            self._rewrite_line(index, 0, 0, records[1])
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            duplicate = self._first_code(result, "CD_RESIDUAL_INDEX_DUPLICATE")
+            omitted = self._first_code(result, "CD_RESIDUAL_INDEX_OMITTED")
+            self.assertTrue(duplicate, result["refusals"])
+            self.assertTrue(omitted, result["refusals"])
+            self.assertIn("0x1001", duplicate[0]["detail"])
+            self.assertIn("0x1000", omitted[0]["detail"])
+
+    def test_a_record_replaced_by_a_different_site_fails_set_equality(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self._rewrite_line(index, 0, 0, {
+                "dso": "libcrypto.so.3", "function": "0xdead",
+                "call_site": "0xdead", "reason": "r", "class": "field",
+                "text": "t", "sidecar_line": 1})
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            unexpected = self._first_code(
+                result, "CD_RESIDUAL_INDEX_UNEXPECTED")
+            omitted = self._first_code(result, "CD_RESIDUAL_INDEX_OMITTED")
+            self.assertTrue(unexpected, result["refusals"])
+            self.assertTrue(omitted, result["refusals"])
+            self.assertIn("0xdead", unexpected[0]["detail"])
+            self.assertIn("0x1000", omitted[0]["detail"])
+
+    def test_a_malformed_record_fails_rather_than_being_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self._rewrite_line(index, 0, 0, {
+                "dso": "libcrypto.so.3", "function": "not-hex",
+                "call_site": "0x1000", "reason": "r", "class": "field",
+                "text": "t", "sidecar_line": 1})
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            malformed = self._first_code(result, "CD_RESIDUAL_INDEX_MALFORMED")
+            self.assertTrue(malformed, result["refusals"])
+            self.assertIn("not-hex", malformed[0]["detail"])
+
+    def test_a_record_from_another_candidate_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self._rewrite_line(index, 0, 0, {
+                "dso": "libother.so.3", "function": "0x100",
+                "call_site": "0x1000", "reason": "r", "class": "field",
+                "text": "t", "sidecar_line": 1})
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            candidate = self._first_code(result, "CD_RESIDUAL_INDEX_CANDIDATE")
+            self.assertTrue(candidate, result["refusals"])
+            self.assertIn("libother.so.3", candidate[0]["detail"])
 
     def test_the_writer_streams_shards_and_holds_no_records(self):
         import consumer_closure as cc

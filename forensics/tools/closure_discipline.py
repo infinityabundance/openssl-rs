@@ -92,8 +92,10 @@ import argparse
 import hashlib
 import json
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import finding_identity
@@ -1873,16 +1875,146 @@ def _sha256_and_lines(path: Path) -> tuple[str, int]:
     return h.hexdigest(), lines
 
 
+_HEX_ADDRESS = re.compile(r"^0x[0-9a-f]+$")
+
+
+def _module_token(value: str) -> str:
+    """A module-name token that ignores punctuation and case.
+
+    The receipt keys the candidate digests as ``libcrypto_so_3_sha256`` while a
+    record names the same module ``libcrypto.so.3``; the token makes the two
+    directly comparable without a hand-written alias table.
+    """
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def _candidate_modules(receipt: dict) -> dict:
+    """Map a normalised module token to the receipt's recorded digest."""
+    candidate = receipt.get("candidate_identity") or {}
+    out = {}
+    for key, digest in candidate.items():
+        if not isinstance(key, str):
+            continue
+        match = re.fullmatch(r"(.+)_sha256", key)
+        if match is None:
+            continue
+        token = _module_token(match.group(1))
+        if token:
+            out[token] = digest if isinstance(digest, str) else None
+    return out
+
+
+def _parse_address(value):
+    """Return the integer value of a ``0x`` hex address, or ``None``."""
+    if not isinstance(value, str) or _HEX_ADDRESS.match(value) is None:
+        return None
+    return int(value, 16)
+
+
+def _identity_text(identity) -> str:
+    """A stable, unambiguous on-disk key for a ``(module, function, site)``."""
+    module, function, site = identity
+    return json.dumps([module, hex(function), hex(site)], sort_keys=True)
+
+
+def _shard_record_identity(record):
+    """The ``(module, function, site)`` identity a shard record must carry."""
+    if not isinstance(record, dict):
+        return None, "record is not a JSON object"
+    module = record.get("dso")
+    if not isinstance(module, str) or not module:
+        return None, "record has no dso"
+    function = record.get("function")
+    if not isinstance(function, str) or not function:
+        return None, "record has no function"
+    site = record.get("call_site")
+    if not isinstance(site, str) or not site:
+        return None, "record has no call_site"
+    function_value = _parse_address(function)
+    if function_value is None:
+        return None, f"function {function!r} is not a hex address"
+    site_value = _parse_address(site)
+    if site_value is None:
+        return None, f"call_site {site!r} is not a hex address"
+    return (module, function_value, site_value), None
+
+
+def _sidecar_record_identity(record):
+    """The identity and disposition carried by an edge-record sidecar line."""
+    if not isinstance(record, dict):
+        return None, None, "record is not a JSON object"
+    disposition = record.get("disposition")
+    if not isinstance(disposition, str) or not disposition:
+        return None, None, "record has no disposition"
+    semantic = record.get("semantic_identity")
+    if not isinstance(semantic, dict):
+        return None, disposition, "record has no semantic_identity"
+    witness = semantic.get("artifact_local_witness")
+    if not isinstance(witness, dict):
+        return None, disposition, "record has no artifact_local_witness"
+    module = witness.get("module")
+    if not isinstance(module, str) or not module:
+        return None, disposition, "witness has no module"
+    function = witness.get("function_address")
+    if not isinstance(function, str) or not function:
+        return None, disposition, "witness has no function_address"
+    site = witness.get("site_address")
+    if not isinstance(site, str) or not site:
+        return None, disposition, "witness has no site_address"
+    function_value = _parse_address(function)
+    if function_value is None:
+        return None, disposition, \
+            f"function_address {function!r} is not a hex address"
+    site_value = _parse_address(site)
+    if site_value is None:
+        return None, disposition, \
+            f"site_address {site!r} is not a hex address"
+    return (module, function_value, site_value), disposition, None
+
+
+def _candidate_mismatch(module, digest, modules):
+    """Return ``None`` when a record's module belongs to the candidate.
+
+    A record is bound to the candidate by its module token; when it carries an
+    explicit digest it must equal the receipt's recorded digest for that module.
+    """
+    if not modules:
+        return None
+    token = _module_token(module)
+    if token not in modules:
+        return f"module {module!r} is not a module of the receipt candidate"
+    expected = modules[token]
+    if isinstance(digest, str) and expected and digest != expected:
+        return (f"module {module!r} carries digest {digest}, not the receipt's "
+                f"{expected}")
+    return None
+
+
 def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     """Verify the receipt's residual-site index over its shard files.
 
     The index (``edge_provenance.residual_site_index``) names the root, the
-    shard count, the total record count and the shard path pattern.  A pass
-    requires the total to equal ``precision.totals.reachable_unresolved_sites``
-    and the root to recompute from the shard files: each shard is streamed once
-    for its sha256 and line count, the line counts must sum to the total, and
-    the ordered chain of shard digests must equal the recorded root.  A missing
-    shard, a digest/root mismatch, a count mismatch or a malformed index refuses.
+    shard count, the total record count and the shard path pattern.  Integrity
+    relative to the receipt is necessary but not sufficient: it does not show
+    that the shards cover the reachable population, because duplicated records
+    can satisfy the total, an omitted record can be replaced by a duplicate,
+    and a malformed or foreign record can be skipped.  The verifier therefore
+    establishes, in bounded memory and against the edge-record sidecar:
+
+    * well-formedness: every shard and sidecar record carries a ``dso``/module,
+      a function and a call site, each an ``0x`` hex address (a malformed record
+      is a refusal, never a skip);
+    * uniqueness: no two shard records share a site identity, enforced by a
+      temporary SQLite unique index rather than an in-memory set;
+    * candidate binding: every record's module is a module of the receipt's
+      ``candidate_identity`` (and any explicit digest matches it);
+    * exact set equality: the shard identities equal the identities of the
+      sidecar's ``UNRESOLVED`` records, which is the reachable residual
+      population declared by ``precision.totals.reachable_unresolved_sites``.
+
+    Each of the shard and sidecar stream is inserted into the same on-disk
+    SQLite index, so peak memory stays flat regardless of population.  The
+    ordered shard-digest chain root is re-derived as before.
     """
     provenance = receipt.get("edge_provenance") or {}
     index = provenance.get("residual_site_index")
@@ -1900,6 +2032,11 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
         "matches_population": False,
         "shard_pattern": None,
         "shards_verified": 0,
+        "identity_count": 0,
+        "population_identities": 0,
+        "duplicate_identities": [],
+        "missing_identities": [],
+        "unexpected_identities": [],
         "check": None,
         "refusals": [],
     }
@@ -1994,11 +2131,177 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     if result["refusals"]:
         return result
 
+    # ---- reachable-population completeness against the edge-record sidecar ---
+    provenance = receipt.get("edge_provenance") or {}
+    records_path = provenance.get("records_path")
+    modules = _candidate_modules(receipt)
+    if not isinstance(records_path, str) or not records_path:
+        refuse("CD_RESIDUAL_INDEX_SIDECAR",
+               "edge_provenance.records_path names no sidecar; the shard total "
+               "cannot be shown to cover the reachable population without the "
+               "full record stream",
+               "edge_provenance.records_path")
+        return result
+    sidecar = Path(records_path)
+    if not sidecar.is_absolute():
+        sidecar = repo / sidecar
+    if not sidecar.is_file():
+        refuse("CD_RESIDUAL_INDEX_SIDECAR",
+               f"the edge-record sidecar is absent at {sidecar}",
+               "edge_provenance.records_path")
+        return result
+
+    duplicate_seen = []
+    missing_seen = []
+    unexpected_seen = []
+
+    with tempfile.TemporaryDirectory(prefix="cd-residual-") as tmp:
+        connection = sqlite3.connect(str(Path(tmp) / "identities.sqlite3"))
+        try:
+            connection.execute("PRAGMA journal_mode=OFF")
+            connection.execute("PRAGMA synchronous=OFF")
+            connection.execute("PRAGMA temp_store=FILE")
+            connection.execute("PRAGMA cache_size=-2048")
+            connection.execute("CREATE TABLE shard(id TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE population(id TEXT PRIMARY KEY)")
+
+            def insert(table: str, identity) -> bool:
+                before = connection.total_changes
+                connection.execute(
+                    f"INSERT OR IGNORE INTO {table}(id) VALUES (?)",
+                    (_identity_text(identity),))
+                return connection.total_changes != before
+
+            # Pass A: the shards.  A malformed record is a refusal, never a skip.
+            for ordinal in range(shard_count):
+                path = Path(pattern.format(ordinal=ordinal))
+                if not path.is_absolute():
+                    path = repo / path
+                with open(path, "rb") as fh:
+                    for lineno, raw in enumerate(fh, 1):
+                        try:
+                            record = json.loads(raw)
+                        except (ValueError, UnicodeDecodeError):
+                            refuse("CD_RESIDUAL_INDEX_MALFORMED",
+                                   f"shard {ordinal} line {lineno} is not JSON",
+                                   f"shard:{ordinal}:{lineno}")
+                            continue
+                        identity, problem = _shard_record_identity(record)
+                        if problem is not None:
+                            refuse("CD_RESIDUAL_INDEX_MALFORMED",
+                                   f"shard {ordinal} line {lineno}: {problem}",
+                                   f"shard:{ordinal}:{lineno}")
+                            continue
+                        mismatch = _candidate_mismatch(
+                            identity[0], record.get("dso_sha256"), modules)
+                        if mismatch is not None:
+                            refuse("CD_RESIDUAL_INDEX_CANDIDATE",
+                                   f"shard {ordinal} line {lineno}: {mismatch}",
+                                   f"shard:{ordinal}:{lineno}")
+                            continue
+                        if not insert("shard", identity):
+                            if len(duplicate_seen) < 5:
+                                duplicate_seen.append(_identity_text(identity))
+                            refuse("CD_RESIDUAL_INDEX_DUPLICATE",
+                                   "the site identity "
+                                   f"{_identity_text(identity)} appears more "
+                                   f"than once (shard {ordinal} line {lineno})",
+                                   f"shard:{ordinal}:{lineno}")
+
+            # Pass B: the sidecar, streamed again for the independent population.
+            with open(sidecar, "rb") as fh:
+                for lineno, raw in enumerate(fh, 1):
+                    try:
+                        record = json.loads(raw)
+                    except (ValueError, UnicodeDecodeError):
+                        refuse("CD_RESIDUAL_INDEX_SIDECAR_MALFORMED",
+                               f"sidecar line {lineno} is not JSON",
+                               f"sidecar:{lineno}")
+                        continue
+                    identity, disposition, problem = \
+                        _sidecar_record_identity(record)
+                    if problem is not None:
+                        refuse("CD_RESIDUAL_INDEX_SIDECAR_MALFORMED",
+                               f"sidecar line {lineno}: {problem}",
+                               f"sidecar:{lineno}")
+                        continue
+                    mismatch = _candidate_mismatch(
+                        identity[0], record.get("dso_sha256"), modules)
+                    if mismatch is not None:
+                        refuse("CD_RESIDUAL_INDEX_CANDIDATE",
+                               f"sidecar line {lineno}: {mismatch}",
+                               f"sidecar:{lineno}")
+                        continue
+                    if disposition == "UNRESOLVED":
+                        if not insert("population", identity):
+                            if len(duplicate_seen) < 5:
+                                duplicate_seen.append(_identity_text(identity))
+                            refuse("CD_RESIDUAL_INDEX_SIDECAR_DUPLICATE",
+                                   "the sidecar records the site identity "
+                                   f"{_identity_text(identity)} more than once "
+                                   f"(line {lineno})",
+                                   f"sidecar:{lineno}")
+
+            result["identity_count"] = connection.execute(
+                "SELECT COUNT(*) FROM shard").fetchone()[0]
+            result["population_identities"] = connection.execute(
+                "SELECT COUNT(*) FROM population").fetchone()[0]
+            result["duplicate_identities"] = duplicate_seen
+
+            missing_rows = connection.execute(
+                "SELECT id FROM population EXCEPT SELECT id FROM shard")
+            for (identity,) in missing_rows:
+                if len(missing_seen) < 5:
+                    missing_seen.append(identity)
+            missing_count = connection.execute(
+                "SELECT COUNT(*) FROM (SELECT id FROM population EXCEPT "
+                "SELECT id FROM shard)").fetchone()[0]
+            result["missing_identities"] = missing_seen
+
+            unexpected_rows = connection.execute(
+                "SELECT id FROM shard EXCEPT SELECT id FROM population")
+            for (identity,) in unexpected_rows:
+                if len(unexpected_seen) < 5:
+                    unexpected_seen.append(identity)
+            unexpected_count = connection.execute(
+                "SELECT COUNT(*) FROM (SELECT id FROM shard EXCEPT "
+                "SELECT id FROM population)").fetchone()[0]
+            result["unexpected_identities"] = unexpected_seen
+        finally:
+            connection.close()
+
+    if result["population_identities"] != population:
+        refuse("CD_RESIDUAL_INDEX_POPULATION",
+               "the edge-record sidecar declares "
+               f"{result['population_identities']} reachable unresolved "
+               f"site(s) but the receipt reports {population}",
+               "edge_provenance.records_path against "
+               "precision.totals.reachable_unresolved_sites")
+    if missing_count:
+        refuse("CD_RESIDUAL_INDEX_OMITTED",
+               f"{missing_count} reachable site(s) have no shard record; "
+               f"first omitted identity: {missing_seen[0] if missing_seen else '?'}",
+               "edge_provenance.residual_site_index against "
+               "edge_provenance.records_path")
+    if unexpected_count:
+        refuse("CD_RESIDUAL_INDEX_UNEXPECTED",
+               f"{unexpected_count} shard record(s) are not in the sidecar's "
+               f"reachable population; first unexpected identity: "
+               f"{unexpected_seen[0] if unexpected_seen else '?'}",
+               "edge_provenance.residual_site_index against "
+               "edge_provenance.records_path")
+    if result["refusals"]:
+        return result
+
     result["verified"] = True
     result["check"] = {
-        "procedure": ("re-hash each residual-site shard file, count its records "
-                      "and recompute the ordered shard-digest chain"),
-        "inputs": [pattern],
+        "procedure": (
+            "re-hash each residual-site shard file, count its records and "
+            "recompute the ordered shard-digest chain; then stream the shards "
+            "and the edge-record sidecar into one on-disk SQLite unique index "
+            "and require the shard identities to equal the sidecar's "
+            "UNRESOLVED identities exactly"),
+        "inputs": [pattern, str(sidecar)],
         "candidate_identity": _candidate_identity(receipt),
         "available": True,
         "absent_inputs": [],
@@ -2008,6 +2311,8 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
             "shard_count": shard_count,
             "total_records": total,
             "shards_verified": shard_count,
+            "identity_count": result["identity_count"],
+            "population_identities": result["population_identities"],
         },
     }
     return result
@@ -2051,14 +2356,16 @@ def _coverage_rows(receipt, consumer, repo: Path = REPO_ROOT) -> list:
                 f"all {reachable} reachable unresolved indirect site(s) have a "
                 f"per-site record in the indexed sidecar (index root "
                 f"{index['root']}, {index['shard_count']} shard(s), "
+                f"{index['identity_count']} distinct site identities, "
                 f"{index['total_records']} records)",
                 "edge_provenance.residual_site_index against "
                 "precision.totals.reachable_unresolved_sites",
                 check=index["check"],
                 edge={"identity": f"residual-site-index:{index['root']}"},
                 reason=("the shard files re-hash to the recorded ordered chain "
-                        "root and their line counts sum to the recorded total, "
-                        "which equals the reachable unresolved population"))
+                        "root, their line counts sum to the recorded total, and "
+                        "their distinct site identities equal the edge-record "
+                        "sidecar's UNRESOLVED identities exactly"))
         else:
             add(
                 f"{reachable - len(sites)} of {reachable} reachable unresolved indirect "
