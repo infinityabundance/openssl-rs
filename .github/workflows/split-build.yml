@@ -546,6 +546,106 @@ jobs:
           fi
           echo "consumer_closure.py exited $status (receipt written; 1 = refusal)"
 
+      - name: Consumer closure — independent read-set trace (best effort)
+        # The read-set witness records the inputs the derivation *believes* it
+        # read. This step challenges it with an independent process-level
+        # openat/open trace and compares the two. Best effort: an absent strace
+        # is NOT_RUN (never a pass), and a disagreement is surfaced as a
+        # warning with the receipt annotated `traced: true` and the exact
+        # status. The lane never fails here; a silent pass is impossible
+        # because the tool's NOT_RUN/UNREADABLE statuses are never a match.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
+          # A full closure is documented at ~42 min / 4.45 GiB; wrapping it under
+          # strace is not cheap (syscall amplification + a large trace), so it is
+          # opt-in. The default traces the short element-7-only invocation, which
+          # reads the same whole-file inputs (artifact, DSOs, inventory, state,
+          # status, debug sidecar) and emits the read set.
+          READ_SET_TRACE_FULL: '0'
+        run: |
+          set -uo pipefail
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              artifact="court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh"
+              output="court/closure/openssh-closure.json"
+              ;;
+            curl)
+              artifact="court/tmp/curl-closure/closure-${{ github.run_id }}/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+              output="court/closure/curl-closure.json"
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 0
+              ;;
+          esac
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            output="court/closure/${CLOSURE_FAMILY}-split-debug-closure.json"
+          fi
+          trace="court/closure/read-set-trace.raw"
+          report="court/closure/read-set-trace.json"
+          # The court PATH may be minimal, so fall back to the usual absolute
+          # locations before declaring strace absent.
+          strace_bin="$(bash docker/openssl-rs-court.sh exec sh -c 'command -v strace 2>/dev/null || for p in /usr/bin/strace /bin/strace /usr/local/bin/strace; do [ -x "$p" ] && { echo "$p"; break; }; done' || true)"
+          annotate_not_run() {
+            bash docker/openssl-rs-court.sh exec \
+              python3 forensics/tools/read_set_trace.py \
+              --receipt "$output" --not-run --reason "$1" \
+              --annotate-receipt --json "$report" >/dev/null 2>&1 || true
+          }
+          if [ -z "$strace_bin" ]; then
+            echo "::notice::read-set trace NOT_RUN (strace absent)"
+            annotate_not_run "strace absent"
+            exit 0
+          fi
+          rm -f "$trace" "$report"
+          extra=(--family "$CLOSURE_FAMILY"
+                 --artifact "$artifact"
+                 --install artifacts/phase2/install
+                 --inventory court/closure/v1-candidate-freeze.json)
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            extra+=(--debug-file court/closure/split/libcrypto.so.3.debug)
+          fi
+          if [ "$CLOSURE_FAMILY" = "curl" ]; then
+            extra+=(--build-record "court/tmp/curl-closure/closure-${{ github.run_id }}/build-record.json")
+          fi
+          captured=""
+          if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then
+            captured="court/closure/read-set-trace-closure.json"
+            bash docker/openssl-rs-court.sh exec \
+              env OPENSSL_RS_COURT_DATA=10000000 \
+              "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+              python3 forensics/tools/consumer_closure.py \
+              "${extra[@]}" --output "$captured" --summary || true
+          else
+            captured="court/closure/read-set-trace-element7.json"
+            bash docker/openssl-rs-court.sh exec \
+              env OPENSSL_RS_COURT_DATA=10000000 \
+              "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+              python3 forensics/tools/consumer_closure.py \
+              "${extra[@]}" --output "$captured" --element7-only --summary \
+              || true
+          fi
+          if [ ! -s "$captured" ]; then
+            echo "::notice::read-set trace NOT_RUN (representative invocation produced no output)"
+            annotate_not_run "representative invocation produced no output"
+            exit 0
+          fi
+          status=0
+          bash docker/openssl-rs-court.sh exec \
+            python3 forensics/tools/read_set_trace.py \
+            --receipt "$output" --trace "$trace" --json "$report" \
+            --annotate-receipt --summary || status=$?
+          case "$status" in
+            0) echo "::notice::read-set trace TRACE_MATCHES (scoped; see the tool's SCOPE)" ;;
+            2) echo "::warning::read-set trace TRACE_UNREADABLE (fail closed; NOT a pass)" ;;
+            3) echo "::warning::read-set trace TRACE_MISSING_INPUT" ;;
+            4) echo "::warning::read-set trace TRACE_UNDECLARED_ROOT" ;;
+            5) echo "::warning::read-set trace TRACE_NOT_OPENED" ;;
+            *) echo "::warning::read-set trace exited $status" ;;
+          esac
+          exit 0
+
       - name: Upload consumer-closure evidence (retained for reproduction)
         if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         uses: actions/upload-artifact@v4
@@ -554,6 +654,7 @@ jobs:
           path: |
             court/closure/v1-candidate-freeze.json
             court/closure/*-closure.json
+            court/closure/read-set-trace.json
             court/tmp/v4-consumer-closure/edge-records.*.jsonl
             court/tmp/openssh-closure/*/install/bin/ssh
             court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0
