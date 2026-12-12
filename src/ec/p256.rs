@@ -403,6 +403,11 @@ pub(crate) trait Domain: 'static {
     const R2: [Limb; LIMBS];
     /// A stable name for diagnostics and tests.
     const LABEL: &'static str;
+    /// Whether [`cios`] may replace the generic multiply for this domain.
+    ///
+    /// The fused kernel has been measured only for the P-256 field, so the order
+    /// domain keeps the generic schedule until it earns its own evidence.
+    const FUSED_CIOS: bool;
 }
 
 /// The field domain, modulo P-256's prime.
@@ -413,6 +418,7 @@ impl Domain for FieldDomain {
     const N0: Limb = FIELD_N0;
     const R2: [Limb; LIMBS] = FIELD_R2;
     const LABEL: &'static str = "p256-field";
+    const FUSED_CIOS: bool = true;
 }
 
 /// The order domain, modulo P-256's group order.
@@ -423,6 +429,7 @@ impl Domain for OrderDomain {
     const N0: Limb = ORDER_N0;
     const R2: [Limb; LIMBS] = ORDER_R2;
     const LABEL: &'static str = "p256-order";
+    const FUSED_CIOS: bool = false;
 }
 
 /// The one interface the three field kernels implement.
@@ -777,16 +784,41 @@ fn mont_reduce_into(
 ///
 /// This matches the authority's representation, so a domain conversion is one
 /// Montgomery multiply rather than a division.
+///
+/// `mul` and `sqr` take the fused CIOS kernel in [`cios`] when the instance was
+/// built on a CPU with BMI2 and ADX (and the domain admits it); the generic
+/// nine-limb product plus reduction remains the fallback and the only path for
+/// every other CPU. Both paths produce the same canonical residue.
 pub(crate) struct Mont<D: Domain> {
     _domain: PhantomData<D>,
+    /// Whether the multiply runs the fused CIOS kernel. Established once, from
+    /// the domain's contract and the CPU capability bits, never from a value.
+    fused: bool,
 }
 
 impl<D: Domain> Default for Mont<D> {
     fn default() -> Self {
         Self {
             _domain: PhantomData,
+            fused: fused_default::<D>(),
         }
     }
+}
+
+/// Whether this process may use the fused kernel for `D`.
+///
+/// Tests can force either arm through the test-only override; every production
+/// build reads the CPU capability bits. The predicate is CPU-wide and cached, so
+/// the decision is made once and not per operation.
+#[cfg(test)]
+fn fused_default<D: Domain>() -> bool {
+    D::FUSED_CIOS && test_force::fused().unwrap_or_else(cios::supported)
+}
+
+/// Whether this process may use the fused kernel for `D`.
+#[cfg(not(test))]
+fn fused_default<D: Domain>() -> bool {
+    D::FUSED_CIOS && cios::supported()
 }
 
 impl<D: Domain> Mont<D> {
@@ -818,13 +850,20 @@ impl<D: Domain> FieldKernel<D> for Mont<D> {
     }
 
     fn mul(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]) {
+        if cios::mul_if_supported::<D>(out, a, b, self.fused) {
+            return;
+        }
         Self::mont_mul(out, a, b);
     }
 
     fn sqr(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS]) {
         // The full product rather than a symmetry-expanded square: it is exact for
         // every input, including a long run of identical limbs, and PFP-2 does not
-        // claim a dedicated squaring (PFP-6 compares those schedules).
+        // claim a dedicated squaring (PFP-6 compares those schedules). The fused
+        // kernel is the same multiply, so `a·a` takes it when it is enabled.
+        if cios::mul_if_supported::<D>(out, a, a, self.fused) {
+            return;
+        }
         let mut acc = SecretWords::<9>::zero();
         wide_mul_into(&mut acc.0, a, a);
         mont_reduce_into(out, &mut acc.0, &D::MODULUS, D::N0, 1);
@@ -1168,6 +1207,7 @@ pub(crate) mod test_force {
 
     thread_local! {
         static FORCED: Cell<Option<KernelId>> = const { Cell::new(None) };
+        static FUSED: Cell<Option<bool>> = const { Cell::new(None) };
     }
 
     pub(crate) fn set(id: Option<KernelId>) {
@@ -1176,6 +1216,33 @@ pub(crate) mod test_force {
 
     pub(crate) fn forced() -> Option<KernelId> {
         FORCED.with(|f| f.get())
+    }
+
+    /// Force the fused CIOS arm on (`Some(true)`), off (`Some(false)`) or let
+    /// the CPU capability bits decide (`None`).
+    pub(crate) fn set_fused(on: Option<bool>) {
+        FUSED.with(|f| f.set(on));
+    }
+
+    pub(crate) fn fused() -> Option<bool> {
+        FUSED.with(|f| f.get())
+    }
+
+    /// Force one arm of the fused-kernel dispatch for as long as it lives.
+    pub(crate) struct FusedGuard(Option<bool>);
+
+    impl FusedGuard {
+        pub(crate) fn new(on: bool) -> Self {
+            let previous = fused();
+            set_fused(Some(on));
+            Self(previous)
+        }
+    }
+
+    impl Drop for FusedGuard {
+        fn drop(&mut self) {
+            set_fused(self.0);
+        }
     }
 
     /// Restore the default when dropped, including during an unwind.
@@ -1364,6 +1431,7 @@ pub(crate) struct P256Scalar {
 impl P256Scalar {
     const KERNEL: Mont<OrderDomain> = Mont {
         _domain: PhantomData,
+        fused: false,
     };
 
     /// The additive identity.
@@ -1727,6 +1795,7 @@ fn limbs_to_be(limbs: &[Limb; LIMBS]) -> [u8; 32] {
 // Tests
 // ---------------------------------------------------------------------------
 
+pub(crate) mod cios;
 pub(crate) mod fixed_base;
 
 #[cfg(test)]
