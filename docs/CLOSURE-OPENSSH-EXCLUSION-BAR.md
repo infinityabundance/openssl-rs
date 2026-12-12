@@ -410,3 +410,50 @@ what the limitation does **not** assert and what would overturn it, and the
 limitation remains named in the verdict. Against a run carrying `fef26c7d5` the
 expected count is **5 → 3** (`COV-0001`, `LIMIT-0001`, `LIMIT-0004`), with
 `safe_compatible` still `false`. That is a **prediction**, not an observation.
+
+### Progression to 3 and the streamed index (2026-12-11, run `48908178554` at `f7082dac9`)
+
+| run | head | rows | passing | failing |
+|---|---|---:|---:|---:|
+| `48688359679` | `3a14163a8` | 247 | 104 | **143** |
+| `48720837625` | `982af8bb6` | 246 | 226 | **20** |
+| `48748026235` | `c13c3fce5` | 246 | 235 | **11** |
+| `48891495261` | `526ba13ec` | 246 | 241 | **5** |
+| `48908178554` | `f7082dac9` | 246 | 243 | **3** |
+
+The progression is **143 → 20 → 11 → 5 → 3**. (The brief for this record
+described the first figure as 149; the committed record and this table say 143
+of 247, and `149` appears elsewhere only as a substring of run id `48891495261`.)
+
+Run `48908178554` is the first production run of the declared non-claim
+mechanism (`fef26c7d5`): `verdict.declared_non_claims` is exactly
+`["LIMIT-0003", "RESID-0114"]`, both ids are named in `verdict.reason`, and the
+three remaining failing rows are `COV-0001`, `LIMIT-0001`, `LIMIT-0004`.
+`verdict.state` is `ACCEPTED`, `refusals` is `[]`, 5/5 production obligations are
+`DISCHARGED` (0 `BLOCKED`, 0 `UNKNOWN`), and `safe_compatible` is still `false`
+solely on `no_failing_exclusions`. The predicted 5 → 3 held exactly. Full record:
+`docs/CLOSURE-OPENSSH-RUN-48908178554.md`.
+
+**The streamed residual-site index (`7c27c315d`).** The sidecar writer emits
+residual sites into fixed-size shards as it streams, recording each shard's
+digest and count and a domain-separated chain root, and retaining only the open
+shard plus one entry per closed shard. The receipt gains one additive field,
+`edge_provenance.residual_site_index` (`schema`, `algorithm`, `shard_size`,
+`shard_count`, `total_records`, `root`, `shard_pattern`, `rule`). The discipline
+re-derives the root by streaming the shards, requires `total_records` to equal
+the reachable count and the shard line counts to sum to it, and only then passes
+the coverage row with a checkable result; a truncated index or a moved shard
+digest still fails by name. Peak RSS on the record-production path at the
+recorded scale was 34,980 → 35,456 KB (+1.4%); the existing receipt fields are
+unchanged (self-test and sidecar summary byte-identical), so the change is
+additive.
+
+**Upload-glob caveat.** The CI upload path list contains
+`court/tmp/v4-consumer-closure/edge-records.*.jsonl`, which matches
+`edge-records.<sha>.residual-NNNNN.jsonl` only if the producer writes the shards
+into that directory; `if-no-files-found: warn` makes a miss silent. A
+verification step must confirm the shards are in the artifact.
+
+**Prediction.** A run at `867ccdf2c` should report `exclusions_failing` 2, with
+`COV-0001` passing on the index and `LIMIT-0001` and `LIMIT-0004` remaining.
+That is a **prediction**, not an observation.
