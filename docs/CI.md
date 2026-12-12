@@ -266,8 +266,9 @@ developer's machine and fails in CI, CI is right and the commit is not.
 `docs/RELEASE_GATES.md` §8a) takes an already-built
 `libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests, reuses the
 existing ctgrind drivers over BN exponentiation, the five RSA CRT taint modes
-(including `crt_dec`), ML-KEM decapsulation at **512/768/1024** and ECDSA
-signing, and requires the memory-borne canary to fire. The matrix is mandatory:
+(including `crt_dec`), ML-KEM decapsulation at **512/768/1024**, ECDSA
+signing, and the P-256 fused-CIOS field multiply with its forced-off generic
+fallback, and requires the memory-borne canary to fire. The matrix is mandatory:
 a missing entry is `RG_CT_MATRIX_INCOMPLETE`. Every non-carrier context must be
 classified as authorised-boundary, inherent fault decision or
 known-and-attributed residue; anything else exits **3** (`UNCLASSIFIED`), so a

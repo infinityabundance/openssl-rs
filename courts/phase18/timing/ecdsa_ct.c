@@ -12,7 +12,16 @@
  * cmpnaive (early-exit comparison; MUST fire).  A run where cmpnaive does not
  * fire is not evidence.
  *
- * Modes: ecdsa | cmpcmp | cmpnaive
+ * P-256 fused-CIOS subject.  ECDSA signing multiplies scalar-derived field
+ * coordinates, so it is the public entry point through which the fused
+ * 4-limb CIOS kernel (`Domain::FUSED_CIOS`) is measured.  `ecdsa-fused`
+ * requires that the fused predicate is selectable and fails closed otherwise;
+ * `ecdsa-generic` requires `OPENSSL_ia32cap` to clear BMI2 and ADX (logical
+ * vector 1, bits 8 and 19) so the generic Montgomery schedule runs, and fails
+ * closed if the override is not in force.  The driver mirrors the crate's
+ * `src/runtime/cpu.rs` predicate; it never fabricates a capability.
+ *
+ * Modes: ecdsa | ecdsa-fused | ecdsa-generic | cmpcmp | cmpnaive
  */
 #include <stdio.h>
 #include <stdint.h>
@@ -123,6 +132,79 @@ static int do_cmpcmp(void)
     return 1;
 }
 
+/* Parse the ASCII prefix of `OPENSSL_ia32cap` exactly as
+ * `src/runtime/cpu.rs::parse_u64` does: `0x`/`0X` hexadecimal, a leading `0`
+ * octal, otherwise decimal, stopping at the first non-digit. */
+static unsigned long long cap_parse_u64(const char *p)
+{
+    unsigned long long v = 0;
+    int base = 10;
+
+    if (p[0] == '0') {
+        base = 8;
+        p++;
+        if (p[0] == 'x' || p[0] == 'X') {
+            base = 16;
+            p++;
+        }
+    }
+    for (; *p != '\0'; p++) {
+        int d;
+        if (*p >= '0' && *p <= '9')
+            d = *p - '0';
+        else if (*p >= 'a' && *p <= 'f')
+            d = *p - 'a' + 10;
+        else if (*p >= 'A' && *p <= 'F')
+            d = *p - 'A' + 10;
+        else
+            break;
+        if (d >= base)
+            break;
+        v = v * (unsigned long long)base + (unsigned long long)d;
+    }
+    return v;
+}
+
+/* Mirror `src/runtime/cpu.rs`'s decision for one bit of logical vector 1
+ * (CPUID.(EAX=7,ECX=0).EBX).  `NULL` means the CPU decides; a missing LV1
+ * field is the authority's zeroing rule; an empty field leaves the CPU value;
+ * `~mask` clears; anything else is a value-set. */
+static int lv1_permits(const char *spec, int bit)
+{
+    const char *p;
+    unsigned long long v;
+    int clear;
+
+    if (spec == NULL)
+        return 1;
+    p = strchr(spec, ':');
+    if (p == NULL)
+        return 0;                /* no LV1 field: the authority zeroes it */
+    p++;
+    if (*p == '\0')
+        return 0;                /* value ended: LV1 zeroed */
+    if (*p == ':')
+        return 1;                /* empty field: leave LV1 at the CPU value */
+    clear = (*p == '~');
+    v = cap_parse_u64(p + (clear ? 1 : 0));
+    return clear ? (v & (1ULL << bit)) == 0 : (v & (1ULL << bit)) != 0;
+}
+
+/* `cios::supported()`: BMI2 and ADX, each intersected with the override in the
+ * same way `has_bmi2()` / `has_adx()` do.  Returns 1 only when the fused
+ * kernel would actually be selected. */
+static int cios_active(void)
+{
+#if defined(__GNUC__) || defined(__clang__)
+    const char *cap = getenv("OPENSSL_ia32cap");
+
+    return __builtin_cpu_supports("bmi2") && lv1_permits(cap, 8)
+        && __builtin_cpu_supports("adx") && lv1_permits(cap, 19);
+#else
+    return 0;
+#endif
+}
+
 /* Positive control: deliberately leaky comparison, early exit on the first
  * mismatching byte.  memcheck must report a conditional jump on the secret. */
 static int do_cmpnaive(void)
@@ -175,12 +257,53 @@ int main(int argc, char **argv)
         }
         ok = do_ecdsa();
         EC_KEY_free(g_eck);
+    } else if (strcmp(mode, "ecdsa-fused") == 0) {
+        if (!cios_active()) {
+            fprintf(stderr,
+                    "ecdsa_ct.ecdsa-fused.cios_unavailable "
+                    "(BMI2/ADX not selectable; OPENSSL_ia32cap=%s)\n",
+                    getenv("OPENSSL_ia32cap") ? getenv("OPENSSL_ia32cap")
+                                              : "(unset)");
+            return 2;
+        }
+        if (!setup_key()) {
+            fprintf(stderr, "ecdsa_ct.setup_key failed\n");
+            return 2;
+        }
+        ok = do_ecdsa();
+        EC_KEY_free(g_eck);
+        fprintf(stderr, "ecdsa_ct.ecdsa-fused.returned=%d cios=1\n", ok);
+        return ok ? 0 : 1;
+    } else if (strcmp(mode, "ecdsa-generic") == 0) {
+        const char *cap = getenv("OPENSSL_ia32cap");
+
+        if (cap == NULL || lv1_permits(cap, 8) || lv1_permits(cap, 19)) {
+            fprintf(stderr,
+                    "ecdsa_ct.ecdsa-generic.override_not_in_force="
+                    "%s\n", cap ? cap : "(unset)");
+            return 2;
+        }
+        if (cios_active()) {
+            fprintf(stderr,
+                    "ecdsa_ct.ecdsa-generic.cios_still_active=%s\n", cap);
+            return 2;
+        }
+        if (!setup_key()) {
+            fprintf(stderr, "ecdsa_ct.setup_key failed\n");
+            return 2;
+        }
+        ok = do_ecdsa();
+        EC_KEY_free(g_eck);
+        fprintf(stderr, "ecdsa_ct.ecdsa-generic.returned=%d cios=0\n", ok);
+        return ok ? 0 : 1;
     } else if (strcmp(mode, "cmpcmp") == 0) {
         ok = do_cmpcmp();
     } else if (strcmp(mode, "cmpnaive") == 0) {
         ok = do_cmpnaive();
     } else {
-        fprintf(stderr, "usage: %s ecdsa|cmpcmp|cmpnaive\n", argv[0]);
+        fprintf(stderr,
+                "usage: %s ecdsa|ecdsa-fused|ecdsa-generic|cmpcmp|cmpnaive\n",
+                argv[0]);
         return 2;
     }
     fprintf(stderr, "ecdsa_ct.%s.returned=%d\n", mode, ok);

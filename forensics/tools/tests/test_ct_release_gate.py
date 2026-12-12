@@ -13,6 +13,7 @@ Run directly (`python3 forensics/tools/tests/test_ct_release_gate.py`) or with
 
 from __future__ import annotations
 
+import re
 import sys
 import tempfile
 import unittest
@@ -327,6 +328,45 @@ class MatrixTest(unittest.TestCase):
     def test_new_aes_profiles_have_no_fabricated_attribution(self):
         self.assertEqual(gate.SYMBOL_REGISTRY.get("aesgcm"), [])
         self.assertEqual(gate.SYMBOL_REGISTRY.get("aesgcm_portable"), [])
+
+    def test_p256_fused_cios_and_forced_off_fallback_are_required(self):
+        self.assertIn("p256-fused-mul", gate.REQUIRED_ENTRIES)
+        self.assertIn("p256-fused-mul-generic", gate.REQUIRED_ENTRIES)
+        # The fallback literal must clear LV1 bits 8 (BMI2) and 19 (ADX);
+        # otherwise the "generic" row would silently measure the fused arm.
+        fields = gate.P256_CIOS_GENERIC_IA32CAP.split(":")
+        self.assertEqual(len(fields), 5)
+        mask = int(fields[1][1:], 16)
+        self.assertTrue(mask & (1 << 8))
+        self.assertTrue(mask & (1 << 19))
+
+    def test_p256_fused_subject_cannot_inherit_another_profiles_witness(self):
+        # A witness is keyed by profile as well as digest and offset.  A recorded
+        # ECDSA witness must not cover the new subject merely because the public
+        # entry point is the same.
+        witness = gate.Witness(
+            DIGEST, "ecdsa", r"\bBN_bin2bn\b", gate.KNOWN_RESIDUE, "x",
+            0x100, 0x100, ())
+        frames = [gate.RelFrame(0x100, "BN_bin2bn (in /work/libcrypto.so.3)")]
+        for profile in ("p256_fused", "p256_generic"):
+            covered, reason = gate.witness_for(profile, frames, DIGEST,
+                                               (witness,))
+            self.assertIsNone(covered)
+            self.assertEqual(reason, "no-witness-symbol")
+
+    def test_p256_fused_kernel_context_has_no_registry_attribution(self):
+        # The fused kernel itself is not an accepted residue.  A context whose
+        # top frame is the kernel must be unclassified until a witness measured
+        # on that DSO records it; the registry must not absorb it.
+        top = "openssl_rs::ec::p256::cios::mul (in /work/libcrypto.so.3)"
+        for profile in ("p256_fused", "p256_generic"):
+            self.assertFalse(any(re.search(pattern, top)
+                                 for pattern, _category, _why in
+                                 gate.SYMBOL_REGISTRY.get(profile, ())))
+        frames = [gate.RelFrame(0x500, top)]
+        covered, reason = gate.witness_for("p256_fused", frames, DIGEST, ())
+        self.assertIsNone(covered)
+        self.assertEqual(reason, "no-witness-symbol")
 
 
 if __name__ == "__main__":

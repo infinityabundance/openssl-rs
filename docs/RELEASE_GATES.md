@@ -448,6 +448,7 @@ unchanged.
 | RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `crt_dec`, `noncrt`) | the five taint modes |
 | ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint --param 512|768|1024`) | FIPS 203 seed |
 | ECDSA signing | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa`) | message digest |
+| P-256 fused CIOS (`p256-fused-mul`, `p256-fused-mul-generic`) | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa-fused`, `ecdsa-generic`) | message digest |
 | AES-256-GCM (`aes-gcm`, `aes-gcm-portable`) | `courts/phase18/timing/aesgcm_ct.c` (`gcm`, `gcm-portable`) | AES key (plaintext/IV public) |
 
 On its first measured execution the new AES-GCM rows have no witnesses and no
@@ -460,6 +461,22 @@ step must then run `forensics/tools/ct_witness_record.py` over the retained run,
 add the portable AES S-box/T-table classes to `SYMBOL_REGISTRY` (they are
 deliberately empty in the script until then), record `WITNESSES`, and re-run.
 No witness is fabricated before that measurement.
+
+The P-256 fused-CIOS rows are the same shape. `p256-fused-mul` drives ECDSA
+signing (which multiplies scalar-derived field coordinates) and requires the
+fused predicate (`has_bmi2() && has_adx()`, logical vector 1 bits 8 and 19) to
+be selectable, failing closed on a runner that cannot select it.
+`p256-fused-mul-generic` runs the same measurement with
+`OPENSSL_ia32cap=:~0x80100:::`, clearing those bits so `Mont<FieldDomain>`
+takes the generic Montgomery schedule; the driver reads the mask back and exits
+non-zero if the override is not in force. Both rows have distinct profiles and
+initially no witnesses: their `SYMBOL_REGISTRY` entries repeat only the already
+recorded ECDSA-path residues, and the fused kernel itself has no attribution,
+so a context from it is `UNCLASSIFIED`. The first measured execution is
+expected to exit 3; the witness delta must be derived from that retained run
+with `ct_witness_record.py` and re-reviewed before the rows can pass. No
+witness is fabricated. The Rust forced-off control is
+`ec::p256::cios::tests::cios_forced_fallback_matches`.
 
 The gate also runs the drivers' own controls (`cmpcmp` must be silent,
 `cmpnaive` must fire, `modexp_len` must fire without a carrier), a

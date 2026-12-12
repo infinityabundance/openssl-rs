@@ -25,7 +25,8 @@ It reuses the project's ctgrind drivers, adding one for AES-GCM:
     blinding on, so the unblinding multiply is inside the measured path;
   * ``evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c`` --
     ML-KEM decapsulation at **all three parameter sets** (512/768/1024);
-  * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``);
+  * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``),
+    plus the P-256 fused-CIOS subject (``ecdsa-fused`` / ``ecdsa-generic``);
   * ``courts/phase18/timing/aesgcm_ct.c``    -- AES-256-GCM encryption through
     the EVP API (``gcm``), plus a forced ``gcm-portable`` fallback run that
     clears the AES-NI bit through ``OPENSSL_ia32cap`` so the portable AES arm
@@ -41,9 +42,10 @@ Required matrix (mandatory, not optional)
 ``REQUIRED_ENTRIES`` below names every measurement that must be present.  A run
 that omits one fails with ``RG_CT_MATRIX_INCOMPLETE``; the matrix cannot shrink
 silently.  The three ML-KEM parameter sets, RSA ``crt_dec``, the two
-blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``) and the two
+blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``), the two
 AES-256-GCM rows (``aes-gcm`` and its forced-off ``aes-gcm-portable`` fallback)
-are part of it.
+and the two P-256 fused-CIOS rows (``p256-fused-mul`` and its forced-off
+``p256-fused-mul-generic`` fallback) are part of it.
 
 Context classification (the default is refusal)
 -----------------------------------------------
@@ -166,6 +168,8 @@ REQUIRED_ENTRIES = (
     "rsa-noncrt",
     "rsa-noncrt-blind",
     "ecdsa-sign",
+    "p256-fused-mul",
+    "p256-fused-mul-generic",
     "aes-gcm",
     "aes-gcm-portable",
     "mlkem-decap-512",
@@ -180,6 +184,15 @@ MLKEM_PARAMS = (512, 768, 1024)
 # VAES dispatch (that arm is gated on `has_aes()` too), so the per-block portable
 # AES arm runs.  The driver checks the same bit and fails closed if it is still set.
 AESGCM_PORTABLE_IA32CAP = "~0x0200000000000000"
+
+# The forced-off P-256 fused-CIOS fallback: clear logical-vector-1 bits 8 and 19,
+# the ``OPENSSL_ia32cap`` BMI2 and ADX bits (`CPUID.(EAX=7,ECX=0).EBX` bits 8 and
+# 19).  `src/runtime/cpu.rs` reads this mask through `has_bmi2()` / `has_adx()`,
+# so `cios::supported()` is false and `Mont<FieldDomain>` takes the generic
+# Montgomery schedule.  The leading `:` defers LV0 to the CPU; the empty LV2..4
+# fields leave those vectors unchanged.  The driver checks the same mask and
+# fails closed if the override is not in force.
+P256_CIOS_GENERIC_IA32CAP = ":~0x80100:::"
 
 # A memcheck error block's first frame.  Only the classes named here are fatal
 # before classification.
@@ -289,6 +302,37 @@ SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
          "ECDSA nonce derivation (recorded residue)"),
         (r"bignum::from_bytes\b", KNOWN_RESIDUE,
          "ECDSA nonce import (recorded residue)"),
+    ],
+    # The P-256 fused-CIOS rows drive the same ECDSA signing entry point, so the
+    # only contexts they are expected to surface are the ECDSA path's already
+    # recorded residues.  Those attributions are repeated here so the witness
+    # recorder can bind them to these profiles.  The fused kernel itself has NO
+    # entry: a context from `cios`/its multiply is unattributed and therefore
+    # UNCLASSIFIED (exit 3).  Witnesses for these profiles are recorded only from
+    # a measured retained run; none is fabricated here.
+    "p256_fused": [
+        (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
+         "ECDSA nonce setup (same recorded residue as the ecdsa profile)"),
+        (r"fixed_base::typed_base_mul_x\b", KNOWN_RESIDUE,
+         "ECDSA fixed-base multiplication (same recorded residue)"),
+        (r"sign_sig_impl\b", KNOWN_RESIDUE,
+         "ECDSA signature assembly (same recorded residue)"),
+        (r"ossl_bn_gen_dsa_nonce_fixed_top_be32\b", KNOWN_RESIDUE,
+         "ECDSA nonce derivation (same recorded residue)"),
+        (r"bignum::from_bytes\b", KNOWN_RESIDUE,
+         "ECDSA nonce import (same recorded residue)"),
+    ],
+    "p256_generic": [
+        (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
+         "ECDSA nonce setup (same recorded residue as the ecdsa profile)"),
+        (r"fixed_base::typed_base_mul_x\b", KNOWN_RESIDUE,
+         "ECDSA fixed-base multiplication (same recorded residue)"),
+        (r"sign_sig_impl\b", KNOWN_RESIDUE,
+         "ECDSA signature assembly (same recorded residue)"),
+        (r"ossl_bn_gen_dsa_nonce_fixed_top_be32\b", KNOWN_RESIDUE,
+         "ECDSA nonce derivation (same recorded residue)"),
+        (r"bignum::from_bytes\b", KNOWN_RESIDUE,
+         "ECDSA nonce import (same recorded residue)"),
     ],
     "mlkem": [
         (r"matrix_expand\b", KNOWN_RESIDUE,
@@ -4898,6 +4942,24 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
               "ECDSA_do_sign, message digest", profile="ecdsa"),
           ["ecdsa"], libdir,
           r"^ecdsa_ct\.ecdsa\.returned=1$")
+
+    # P-256 field multiply through the fused CIOS kernel.  ECDSA signing
+    # multiplies scalar-derived field coordinates, so the tainted message reaches
+    # the fused 4-limb multiply.  The default row requires that the fused
+    # predicate is selectable (`cios=1`) and fails closed on a host that cannot
+    # select it; the forced-off row clears BMI2/ADX (LV1 bits 8 and 19), measures
+    # the generic Montgomery schedule, and the driver verifies the override.
+    entry(Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
+              "ECDSA P-256 sign through the fused CIOS field multiply",
+              profile="p256_fused"),
+          ["ecdsa-fused"], libdir,
+          r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1$")
+    entry(Row("entry", "p256-fused-mul-generic", "ecdsa_ct", "ecdsa-generic",
+              "ECDSA P-256 sign, fused CIOS forced off (BMI2/ADX cleared)",
+              profile="p256_generic"),
+          ["ecdsa-generic"], libdir,
+          r"^ecdsa_ct\.ecdsa-generic\.returned=1 cios=0$",
+          env_extra={"OPENSSL_ia32cap": P256_CIOS_GENERIC_IA32CAP})
 
     # AES-256-GCM through the EVP API: the key is the tainted secret and the
     # plaintext/IV are fixed and public.  The default row measures whichever arm

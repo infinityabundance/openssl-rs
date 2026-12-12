@@ -28,6 +28,17 @@ candidate still PASSes; the pre-fix recombination DSO still fails `RECOMB`; the
 legacy DSO still exits 3; and a scratch build with an extra branch inside
 `BN_bn2binpad` exits 3. No existing rule was relaxed.
 
+**2026-12-12 P-256 fused-CIOS subject declared:** the mandatory matrix gains
+`p256-fused-mul` and `p256-fused-mul-generic`, both driving
+`courts/phase18/timing/ecdsa_ct.c`. The fused row requires the BMI2/ADX
+predicate (`cios=1`); the forced-off row clears logical-vector-1 bits 8 and 19
+with `OPENSSL_ia32cap=:~0x80100:::` and requires `cios=0`. Neither row has a
+witness, and none was fabricated: the first measured execution is expected to
+be `UNCLASSIFIED` (exit 3) for its digest, after which
+`ct_witness_record.py` derives the delta from the retained run and a reviewed
+table is committed. **Status: `NOT_RUN`** locally (no `valgrind`); the next
+CT-gate CI run is the first measurement. No CT pass is claimed.
+
 ## 1. Interface
 
 ```
