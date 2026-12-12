@@ -49,19 +49,26 @@ prediction.
       `docs/OPENSSH-CLAIM-IMPACT-2026-12-12.md`.
       resolve non-claim / failing-row double counting by deriving one from the
       other (limitation appears once, once only, as a named non-claim).
-- [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
+- [x] **A7 Adjudicate: re-run OpenSSH closure to a final measured
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
-      *Measured, **not done**:* run **48962491254** (split-build, head
-      `58a66d890`, `closure=true`, `closure_debug=split`) succeeded —
-      `verdict.state` **ACCEPTED**, `safe_compatible` **false**, `refusals []`,
-      5/5 production obligations `DISCHARGED`, `exclusions_failing` **7 of 246**
-      (all `EX-OPENSSH-RESID-*`: `reg-top` unresolved indirect sites in
-      libcrypto), attribution 398,757/398,757 (0 unattributed), read-set complete
-      (`all_match: true`). The single failing condition is `no_failing_exclusions`
-      (`observed: 7`); the other four are `true`. **`SAFE_COMPATIBLE` is not
-      established.** Receipt cited, not committed:
-      `docs/CLOSURE-OPENSSH-RUN-48962491254.md`. Superseded `MemoryError` run:
+      *DONE at run **48970797497*** (split-build, head `734ab3827`,
+      `closure=true`, `closure_debug=split`, `l4_l7=false`): `verdict.state`
+      **ACCEPTED**, `safe_compatible` **true**, `refusals []`,
+      5/5 production obligations `DISCHARGED`, `BLOCKED`/`UNKNOWN` 0/0,
+      `exclusions_failing` **0 of 246** (`failing_ids []`), attribution
+      405,073/405,073 (0 unattributed), read-set complete (`all_match: true`).
+      All five recorded conditions hold; the seven `reg-top`
+      `EX-OPENSSH-RESID-*` rows that failed in `48962491254` are resolved by the
+      resolver rules at `734ab3827`. Graduated **`SAFE_COMPATIBLE`** with the one
+      named non-material non-claim `LIMIT-0003`; identity `libcrypto
+      f334726806e5…` / `libssl ee88148ca1e3…` / `ssh 952a4a421734…`. Receipt
+      cited, not committed: `docs/CLOSURE-OPENSSH-RUN-48970797497.md`.
+      *Superseded earlier measurement (preserved):* run 48962491254 (head
+      `58a66d890`) was ACCEPTED with `safe_compatible` **false**,
+      `exclusions_failing` 7 of 246 (all `EX-OPENSSH-RESID-*`, `reg-top`
+      unresolved indirect sites); its single failing condition was
+      `no_failing_exclusions` (`observed: 7`). Superseded `MemoryError` run:
       48955190539, fixed by streaming (`58a66d890`).
 
 ## B. Contracts / memory safety (P0–P1)
