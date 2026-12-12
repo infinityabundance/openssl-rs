@@ -1,125 +1,57 @@
 {
-  "schema": "openssl-rs/checkpoint/v1",
-  "written": "2026-12-10",
-  "source_commit": "1fe86d061",
-  "branch": "staging",
-  "main_commit": "96bd02c8d",
-  "published_release": {
-    "version": "0.0.66",
-    "source_commit": "8433fd45de287485bfcd5967ad6401601e19822b",
-    "crate_sha256": "82bffd933c7e9ce44033693386eff59326a155fea7d30099d398024971a89afc",
-    "github_tag": "v0.0.66",
-    "libcrypto_sha256": "c98ebb0ac0947a35914c0c00442b71ca33a7961101a1c99e91773c666ef2678b",
-    "libssl_sha256": "ac675ab3565e423549f92a69613e2b97ca5efb5890d212c792e1bef8d85ef721",
-    "assets_verified": "sha256sum -c SHA256SUMS exit 0 (2026-12-10)"
-  },
+  "source_commit": "e5809fa6a",
   "candidate_digest": {
-    "etp6_manifest_sha256": "1eb12f9e39351ba23e7d28eca8fe2d923aa6dd6533e54a6b42892297d7e4d014",
-    "etp_t9_sha256": "b51890024244f5158cdb5844c20503c96d691754664a0b1545a54f8a29d78b7f",
-    "etp_t12_sha256": "428d461e0e87bd4f384dabe4b913914d97ca30696ef7ac7e3ec532cb5e208b7d",
-    "a13_base_commit": "da1e498132c9a1be40cba52728bce19edf5248ef",
-    "on_disk_libcrypto_sha256": "0ba5490f8e1a2d7b070714efd614b21fb7682a67f6e3a792091a3f37c2d7f3a9",
-    "a13_historical_dso_sha256": "fd25cc9e6424ea79aaaff05df22b3f6e1d46aa22d5666cfe7589dce95ffd88a9"
+    "libcrypto_so_3_installed_sha256": "0ba5490f8e1a2d7b070714efd614b21fb7682a67f6e3a792091a3f37c2d7f3a9",
+    "openssh_safe_compatible_libcrypto_stripped_sha256": "f3347268",
+    "openssh_safe_compatible_libssl_stripped_sha256": "ee88148c",
+    "openssh_safe_compatible_ssh_sha256": "952a4a42",
+    "openssh_safe_compatible_source_commit": "734ab3827",
+    "closure_run": 48970797497
   },
-  "latest_frontier_run": {
-    "id": "48607187105",
-    "runner": "ubuntu-latest",
-    "harness": "microbench.c, fresh MD_CTX, 3 reps, sign/verify split",
-    "guarded": "siglen RSA=256/ECDSA 70-72 + loaded-DSO sha256; self-consistency PASS",
-    "cpu_features": "aes=1 pclmul=1 sha=1 avx2=1 bmi2=1",
-    "affinity": "cpu0",
-    "ratios": {
-      "vs_system_openssl": "sha0.76 aes0.21 ecdsa_s0.098 ecdsa_v0.059 rsa_s0.25 rsa_v0.31",
-      "vs_boringssl": "sha0.74 aes0.20 ecdsa_s0.082 ecdsa_v0.047 rsa_s0.51 rsa_v0.26",
-      "vs_aws_lc": "sha0.72 aes0.21 ecdsa_s0.070 ecdsa_v0.046 rsa_s0.24 rsa_v0.25"
-    },
-    "doc": "docs/PERFORMANCE-FRONTIER-RUN-2026-12-10.md"
-  },
-  "ledger": {
-    "total": 173,
-    "DONE": 121,
-    "OPEN": 30,
-    "PARTIAL": 10,
-    "CLOSED": 5,
-    "NOT_RUN": 3,
-    "BLOCKED": 4
-  },
-  "active_obligation": "DS-SAFECOMPAT-OPENSSH",
-  "split_link": {
-    "flag_removed": true,
-    "std_shell": true,
-    "abi_courts": "11/11",
-    "duplicates": 0,
-    "downstream": "run 48566139293: curl+OpenSSH L4-linked + L7-functional; witnesses 9/9"
-  },
+  "active_obligation": "Refresh the downstream witness registers (RT-DOWNSTREAM-CORPUS / RT-SUBSTITUTION-WITNESS) by running the new downstream-corpus lane; then re-run the two courts.",
   "completed_claims": [
-    "main promoted through PRs #110, #111, #112; staging fast-forwarded",
-    "stale release/0.0.55 branch retired with record preserved",
-    "README refreshed and re-checked twice against 0.0.66 identities",
-    "0.0.66 GitHub release body rewritten as split-pair milestone",
-    "ledger exit conditions added for evidence-determinism, docs-consistency, regression-guard",
-    "deterministic census delta generator; census published at 941 (118/15/786/22)",
-    "consumer_closure.py --self-test no longer aborts; complete honest failure list",
-    "docs/RELEASE-GATE-EXIT-CONDITIONS.md records 42 refusals with exit conditions",
-    "provisional performance parity openssl-rs 0ba5490f vs authority 67371d71 (~1%)",
-    "re-freeze chain run after every docs change; all local gates green",
-    "perf(ec) P-256 two-scalar verify path (06969ddc8): candidate-mode ECDSA P-256 verify +34.8% vs the v0.0.66 asset; rs/OpenSSL 3.5.5 ratio 0.081",
-    "perf(gcm) one CTR call per update + direct SIMD GHASH loads (23d33324a): AES-256-GCM +30.8% vs the v0.0.66 asset; rs/OpenSSL ratio 0.755",
-    "333 Safety contracts across the unsafe-fn backlog (batches through 6c2f5de95 and f31ce8228)",
-    "closure producer memory bounded instead of exhausting RLIMIT_DATA (72daca73d): call logs released, section hashing streamed, byte-identical receipts",
-    "closure lane made fail-closed when the closure record is missing (497969bbc)",
-    "safe_compatible derived from five recorded conditions with the failing one named (22530f01f); current failing condition no_failing_exclusions 143/247",
-    "ABI surface fingerprint regenerated after documentation-only drift (607184a60); PR #132 merged as a development admission (ff5e19be6), not a green release",
-    "slot contract for the sibling export (CLOSURE-CONTRACT-B) registered in closure_discipline.py: OBJ_NID2SN slot 0x90da88 with exactly one target OBJ_nid2sn@@OPENSSL_3.0.0; negative controls (SlotContractControls) keep an unregistered slot, a mismatched export set and a second writer failing",
-    "EVID-A13-PIN-IDENTITY resolved at bfcb898ab: build_evidence.py now defaults the source commit to git rev-parse HEAD (BASE_COMMIT marked historical); A13 regenerated at HEAD with baseCommit bfcb898ab, claims unchanged (notRebuilt 5 / reproducible 0 / reproducibilityClaimed false); pin re-advanced, --strict resolved=10"
+    "OpenSSH SAFE_COMPATIBLE at 734ab3827 (closure run 48970797497: 0/246 failing, 405,073/405,073 attributed, read-set complete, non-claim LIMIT-0003 non-material)",
+    "LIMIT-0001 passes by attribution (DWARF DW_AT_specification, 95b23deb6)",
+    "analysis read-set witness (71ab24627)",
+    "non-claim/failing-row partition with material_limit gate (c75c78efe)",
+    "fused CIOS P-256 multiply, mul -31.7%, kG -17.1% (3e071f8d8)",
+    "benchmark CPU identity + per-CPU-class AES + per-op RSS (92a859100)",
+    "941-file census published, delta re-derived (bfd332816)",
+    "unsafe-footprint 46 -> 7 after attribution; 5 avoidable unsafe ops removed (810cda378, f8397676c)",
+    "reentrancy-edge audit + court, no STOP (014caa248)",
+    "delegated-contract classification: 97% in-crate, 0 external C-ABI adoption (f37d1ec86)",
+    "release-gate refusals 52 -> 44 (a7e435b47)",
+    "downstream L4/L7 success for curl, openssh, nginx, haproxy, redis (run 48956792363)"
   ],
   "blocked_claims": [
-    {
-      "id": "DS-SAFECOMPAT-OPENSSH",
-      "blocker": "consumer artifact court/tmp/openssh-closure/client-b86/openssh-9.9p1/ssh absent; no census binds the 0.0.66 pair; FRC-6 0 EXECUTED; 41 obligations blocked"
-    },
-    {
-      "id": "DS-SAFECOMPAT-CURL",
-      "blocker": "no curl 8.22.0 artifact; install pair matches no census"
-    },
-    {
-      "id": "CONS-03",
-      "blocker": "PARTIAL: AWS-LC compared at pinned commits (perf-frontier run 48531211446); BoringSSL outstanding (its pinned bssl exposes no speed subcommand), rustls and run-to-run variance outstanding"
-    },
-    {
-      "id": "GATE-EVIDENCE-DETERMINISM",
-      "blocker": "prerequisite_gate.py exits 1 on 844 unwired findings + OSSL_provider_init->phase13"
-    },
-    {
-      "id": "GATE-REGRESSION-GUARD",
-      "blocker": "27 regressions + stale proposed baseline at this candidate"
-    },
-
-    {
-      "id": "CLOSURE-NO-FAILING-EXCLUSIONS",
-      "blocker": "no_failing_exclusions 143/247 is the remaining bar to an OpenSSH SAFE_COMPATIBLE claim; open rows are 114 allocator-hook (Contract A), 18 sibling-export (Contract B, verification bound to run 48717352111), 2 struct-field, and 9 other (5 field, 3 analysis-limit, 1 COV truncation of 2,391 unrecorded reachable sites)"
-    }
+    "Promotion to main: red on Evidence determinism (844 unwired_function_in_the_current_stratum) and Active-stratum courts (7 unsafe-footprint rows; stale downstream witnesses). No protection override applied.",
+    "corpus lane dispatch: workflow must exist on the default branch before workflow_dispatch is accepted",
+    "curl closure: no completed run",
+    "fused P-256 CT: unrunnable under valgrind 3.19 (named SKIP); no CT pass claimed",
+    "release gates: 44 refusals, 3 structurally solo-impossible"
   ],
   "evidence_applicability": {
-    "policy": "evidence bound to an earlier candidate is historically valid for that candidate; it is not evidence about the current candidate",
-    "note": "A16/A11 are FREEZE_TIME between releases; a release admission must re-emit them with freeze_all --reemit --release-candidate",
-    "docs_UNSAFE_md": "carries a historical 877-file figure pinned in frc3/frc4 build-input records; do not re-hash without a build refreeze"
+    "note": "All receipts below are bound to the exact identities named in them and are historically valid for those identities.",
+    "docs/CLOSURE-OPENSSH-RUN-48970797497.md": "valid for source 734ab3827 and the three DSOs it names",
+    "docs/CLOSURE-OPENSSH-RUN-48962491254.md": "superseded by 48970797497; valid for 58a66d890",
+    "docs/P256-FUSED-CIOS-2026-12-12.md": "kernel measurements are host-local; CI A/B re-measurement NOT_RUN",
+    "docs/REENTRANCY-EDGE-AUDIT-2026-12-12.md": "valid for the source at 080aa2c4f; court added at 014caa248",
+    "docs/CENSUS-RECONCILIATION-2026-12-10.md": "addendum valid for census c09eef8b9 at source f37d1ec86"
   },
   "next_task": {
-    "id": "CLOSURE-CONTRACT-B-VERIFY",
     "inputs": [
-      "GitHub Actions closure run 48717352111 - dispatched at 1fe86d061 with closure=true and l4_l7=false",
-      "its uploaded closure artifact (receipt, sidecar edge-record jsonl, built ssh binary and inventory)",
-      "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md sections 6.1 (134-site enumeration) and 7 (refusal discipline)",
-      "the slot-contract registry SLOT_CONTRACTS in forensics/tools/closure_discipline.py (OBJ_NID2SN slot 0x90da88)"
+      ".github/workflows/downstream-corpus.yml",
+      "courts/phase17/downstream/run_all.sh",
+      "forensics/tools/phase17_courts.py",
+      "forensics/tools/phase20_courts.py"
     ],
     "acceptance_criteria": [
-      "read `counts` and `closure_discipline.exclusions_failing` from the real artifact; do not report the 18 sibling-export rows as an outcome before the artifact exists",
-      "confirm whether the 18 sibling-export rows cleared (expected ~125 failing if they did, from the 143 baseline)",
-      "if fewer cleared, name each still-failing row and why it fails (unregistered slot, unattributed writer, or target set outside OBJ_nid2sn@@OPENSSL_3.0.0)",
-      "bind the observed values to run 48717352111 and source 1fe86d061; make no SAFE_COMPATIBLE claim"
+      "downstream-corpus run completed on an isolated ref and its registers ingested",
+      "RT-DOWNSTREAM-CORPUS passes with the measured candidate identity OR its remaining findings are named and justified",
+      "RT-SUBSTITUTION-WITNESS passes or its remaining findings are named",
+      "docs_consistency 0 FAIL after the refreeze chain"
     ],
-    "context_budget": "one subagent at a time; read paths not contents; <100 KB per artifact read; report <600 words",
-    "memory_cap": "the closure step needs a measured cap, not the 4 GiB default (closure OOM'd at 4 GiB, incident 2026-12-10-1; CI lane ran at ~8 GiB); derive cap = min(8G, available-16G) with floor 2G per AGENTS.md 6.1/24.4, systemd-run scope, /var/tmp scratch, one heavy command at a time"
+    "context_budget": "read only the four inputs plus the two court functions; keep tool output under 100 KB; use jq for receipts",
+    "memory_cap": "python min(4, available-8) GiB floor 2; rust min(8, available-12) GiB floor 4; one heavy command at a time"
   }
 }
