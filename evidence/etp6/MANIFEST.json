@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T22:00:06-05:00",
+  "generated_utc": "2026-12-11T22:11:17-05:00",
   "candidate": {
-    "commit": "5e6c381be5bd65e1bf154a29aaf29024201c33a3",
+    "commit": "b49de61beee7316fe1ce65379825220b5320f181",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "719d1196bf714a322664962ea28314b8a36abfcb",
+    "tree": "975d05bb7e92c05be3b4fc523bc5bbc5b4c7ab60",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29220,
+    "tracked_file_count_at_commit": 29221,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 5e6c381be5bd65e1bf154a29aaf29024201c33a3 -- <paths> (never a copy of the working tree)",
+    "method": "git archive b49de61beee7316fe1ce65379825220b5320f181 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2183,
+  "input_count": 2184,
   "inputs": [
     {
       "path": ".git",
@@ -1421,6 +1421,12 @@
       "role": "evidence",
       "bytes": 4366,
       "sha256": "7638710e267fc7721cb83bdfeae8bd7ef80d7c1e70b53e7cb9336e57dc528d76"
+    },
+    {
+      "path": "courts/phase18/timing/aesgcm_ct.c",
+      "role": "tool",
+      "bytes": 7417,
+      "sha256": "b8721eed64289e76d06ea3a317d678f31abb4736344b5b44beb1bc08a0d711b1"
     },
     {
       "path": "courts/phase18/timing/alloc_probe.c",
@@ -3255,8 +3261,8 @@
     {
       "path": "docs/RELEASE_GATES.md",
       "role": "doc",
-      "bytes": 45707,
-      "sha256": "6b1b2c20140c8a3bf0ef4ff99252a35ea45445d0f295bb26c28537b1d1bc470a"
+      "bytes": 47318,
+      "sha256": "ae8e710f34796ce273e676b1c3c640618bf6e6b21e636a96e7546f835bcbcb21"
     },
     {
       "path": "docs/REMAINING-TODOS-2026-12-08.md",
@@ -4305,8 +4311,8 @@
     {
       "path": "forensics/tools/ct_release_gate.py",
       "role": "tool",
-      "bytes": 612030,
-      "sha256": "dfe0a3543d5331fd3232fa795c030c1b44421081b4f967136760df2b3ef86d9f"
+      "bytes": 614783,
+      "sha256": "5554494398d261f82e501fda9f76fa61c0af704d534bbfff13472e180dce9948"
     },
     {
       "path": "forensics/tools/ct_witness_record.py",
@@ -6591,8 +6597,8 @@
     {
       "path": "forensics/tools/tests/test_ct_release_gate.py",
       "role": "tool",
-      "bytes": 13422,
-      "sha256": "61699d76b9b80d7525681e48d707fd964f932f85f92cbf12947748e2b28ced8f"
+      "bytes": 14080,
+      "sha256": "a5c14a12a8c27f36c10a060a5f656d1f3b51b80acf9dfa3a75bcf12a0ce51ba6"
     },
     {
       "path": "forensics/tools/tests/test_ct_witness_delta.py",
