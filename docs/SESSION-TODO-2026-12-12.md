@@ -272,3 +272,21 @@ prediction.
       slice did not reveal the OOM).
 - [ ] **F2 Every new code path that handles key material gets a CT gate entry,
       witnesses, and a forced-off fallback test.**
+
+## J. Sampling limitation found in the frozen-source diagnosis (2026-12-12)
+
+- [ ] **G11 Exclusion rows are drawn from a 200-row embedded sample.**
+      `precision.residual_sites` is a capped prefix
+      (`RESIDUAL_SITE_RECORD_LIMIT = 200`) of a 2,518-site residual
+      population; the exclusion audit and `failing_ids` are computed over that
+      sample, while the sharded index verifies coverage of all 2,518. A site
+      at position 201+ that is unresolved is therefore not counted as a
+      failing exclusion. The prefix shift between two builds (interim 0
+      failing vs frozen 35 failing) is partly a *which-200-are-embedded*
+      effect, not only a resolver effect.
+      **Fix:** derive the exclusion rows by streaming the full population from
+      the residual shards, with a stable site identity, so the bar is
+      population-wide; keep the 200-row embed only for receipt size. Add a
+      control: an unresolved site beyond position 200 must fail.
+      Until then, `exclusions_failing = 0` means "0 among the embedded 200",
+      and must be reported that way.
