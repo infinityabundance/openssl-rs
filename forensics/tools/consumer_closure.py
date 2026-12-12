@@ -589,6 +589,36 @@ def resolve_file_index(dies: list, index: int, file_index: int,
     return path or None
 
 
+def _decl_file_through_specification(dies: list, by_offset: dict,
+                                    index: int | None, attr_int, attr_ref,
+                                    max_depth: int = 4
+                                    ) -> tuple[int | None, int | None]:
+    """The first ``DW_AT_decl_file`` along a DIE's specification chain.
+
+    A concrete or abstract DIE often omits ``DW_AT_decl_file`` and inherits it
+    through ``DW_AT_specification`` instead.  Return ``(file_index,
+    die_index)`` for the first DIE on the bounded chain that carries the
+    attribute, where ``die_index`` is that DIE (its unit's line table gives the
+    index meaning), or ``(None, None)`` when the chain has no file.  The depth
+    bound and the seen-set keep a malformed or cyclic sidecar terminating.
+    """
+    seen: set[int] = set()
+    remaining = max_depth
+    while (index is not None and index not in seen and remaining >= 0
+           and 0 <= index < len(dies)):
+        seen.add(index)
+        die = dies[index]
+        file_index = attr_int(die.attrs.get("DW_AT_decl_file"))
+        if file_index is not None:
+            return file_index, index
+        ref = attr_ref(die.attrs.get("DW_AT_specification"))
+        if ref is None:
+            return None, None
+        index = by_offset.get(ref)
+        remaining -= 1
+    return None, None
+
+
 def _instance_spans(die, range_map: dict, attr_int) -> list[tuple[int, int]]:
     """Address ranges recorded for one ``DW_TAG_inlined_subroutine``."""
     ranges_off = attr_int(die.attrs.get("DW_AT_ranges"))
@@ -617,7 +647,9 @@ def inlined_range_side_table(debug_file: Path, debug_identity: dict,
     """Build the per-file inlined-range side table from a DWARF sidecar.
 
     An inlined instance's code is attributed to the source file of its abstract
-    origin (``DW_AT_decl_file``); ``DW_AT_call_file`` is resolved as well, so a
+    origin (``DW_AT_decl_file``).  When the origin omits the attribute the
+    bounded ``DW_AT_specification`` chain is followed, because that is where
+    the file usually lives; ``DW_AT_call_file`` is resolved as well, so a
     call-file index that cannot be resolved is a named refusal rather than a
     silent omission.  The table records the file set, each file's unioned
     ranges, and an explicit unattributed count whose non-zero value is a
@@ -633,6 +665,9 @@ def inlined_range_side_table(debug_file: Path, debug_identity: dict,
 
     attributed: dict[str, dict] = {}
     breakdown = {
+        # No DW_AT_decl_file anywhere on the DIE/origin/specification chain.
+        "unresolvable_decl_file": 0,
+        # A file index exists but names no entry in the unit's line table.
         "unresolvable_file_index": 0,
         "unresolvable_call_file": 0,
         "abstract_origin_missing": 0,
@@ -666,14 +701,19 @@ def inlined_range_side_table(debug_file: Path, debug_identity: dict,
         file_index = None
         file_die_index = None
         if origin_index is not None:
-            file_index = attr_int(dies[origin_index].attrs.get("DW_AT_decl_file"))
-            file_die_index = origin_index
+            file_index, file_die_index = _decl_file_through_specification(
+                dies, by_offset, origin_index, attr_int, attr_ref)
         if file_index is None:
-            file_index = attr_int(die.attrs.get("DW_AT_decl_file"))
-            file_die_index = index
+            # The instance itself may carry the file, directly or through its
+            # own specification chain.
+            file_index, file_die_index = _decl_file_through_specification(
+                dies, by_offset, index, attr_int, attr_ref)
+        if file_index is None:
+            unattributed("unresolvable_decl_file", die, origin)
+            continue
         name = (resolve_file_index(dies, file_die_index, file_index, tables,
                                   attr_int)
-                if file_index is not None and file_die_index is not None
+                if file_die_index is not None
                 else None)
         if name is None:
             unattributed("unresolvable_file_index", die, origin)
@@ -739,8 +779,9 @@ def inlined_range_side_table(debug_file: Path, debug_identity: dict,
     return {
         "schema": INLINED_RANGE_SCHEMA,
         "source": "DW_TAG_inlined_subroutine",
-        "attribution": ("abstract DW_AT_decl_file index resolved through the "
-                        "containing unit's .debug_line file-name table; "
+        "attribution": ("abstract DW_AT_decl_file index, with a bounded "
+                        "DW_AT_specification fallback, resolved through the "
+                        "carrying unit's .debug_line file-name table; "
                         "DW_AT_call_file resolved as a completeness check"),
         "debug_file": {
             "path": debug_identity.get("path"),

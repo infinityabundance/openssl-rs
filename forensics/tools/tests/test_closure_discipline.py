@@ -34,6 +34,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -1475,6 +1476,111 @@ class DebugSidecarIdentityControls(unittest.TestCase):
         self.assertFalse(doc["candidate_is_self_contained"])
         self.assertTrue(doc["candidate_is_stripped_same_link"])
         self.assertEqual(doc["debug_file"], identity)
+
+
+class InlinedDeclFileAttributionControls(unittest.TestCase):
+    """DWARF file attribution follows a bounded DW_AT_specification chain.
+
+    A DIE whose abstract origin has no ``DW_AT_decl_file`` is not unattributed
+    when the file is one (or a few) specification hops away.  A chain with no
+    file anywhere, and a cyclic chain, are both refused under the
+    ``unresolvable_decl_file`` label; a file index that exists but is absent
+    from the unit's line table keeps the distinct ``unresolvable_file_index``
+    label.
+    """
+
+    @staticmethod
+    def _die(offset, tag, attrs, parent=None, depth=0):
+        return SimpleNamespace(offset=offset, depth=depth, tag=tag,
+                               attrs=attrs, parent=parent)
+
+    def _table(self, dies, *, files=None, ranges=None):
+        import consumer_closure as cc
+
+        tables = {0: {"directories": {}, "files": files or {1: (0, "src/foo.rs")}}}
+        parser = SimpleNamespace(
+            parse_debug_info=lambda text: dies,
+            parse_debug_ranges=lambda text: ranges or {})
+        with mock.patch.object(cc, "_readelf_dump",
+                               side_effect=lambda debug_file, mode: mode), \
+             mock.patch.object(cc, "_dwarf_parsers", return_value=parser), \
+             mock.patch.object(cc, "parse_line_file_tables", return_value=tables):
+            return cc.inlined_range_side_table(
+                Path("subject.debug"), {}, {}, Path("."))
+
+    def _dies(self, origin_attrs, spec_attrs=None, instance_attrs=None):
+        dies = [self._die(0x00, "DW_TAG_compile_unit",
+                          {"DW_AT_stmt_list": "(sec_offset) 0x0"})]
+        dies.append(self._die(0x10, "DW_TAG_subprogram", origin_attrs,
+                              parent=0, depth=1))
+        if spec_attrs is not None:
+            dies.append(self._die(0x30, "DW_TAG_subprogram", spec_attrs,
+                                  parent=0, depth=1))
+        attrs = {"DW_AT_abstract_origin": "(ref4) <0x10>",
+                 "DW_AT_ranges": "(sec_offset) 0x40"}
+        attrs.update(instance_attrs or {})
+        dies.append(self._die(0x50, "DW_TAG_inlined_subroutine", attrs,
+                              parent=1, depth=2))
+        return dies
+
+    def test_one_specification_hop_attributes_the_file(self) -> None:
+        dies = self._dies({"DW_AT_specification": "(ref4) <0x30>"},
+                          {"DW_AT_decl_file": "(data1) 1"})
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        self.assertEqual(table["files"], {
+            "src/foo.rs": {"inlined_instances": 1, "range_count": 1,
+                           "ranges": [[0x1000, 0x1010]]}})
+        self.assertEqual(table["totals"]["attributed_instances"], 1)
+        self.assertEqual(table["totals"]["unattributed_instances"], 0)
+
+    def test_the_chain_takes_the_first_file_found(self) -> None:
+        dies = [
+            self._die(0x00, "DW_TAG_compile_unit",
+                      {"DW_AT_stmt_list": "(sec_offset) 0x0"}),
+            self._die(0x10, "DW_TAG_subprogram",
+                      {"DW_AT_specification": "(ref4) <0x30>"},
+                      parent=0, depth=1),
+            self._die(0x30, "DW_TAG_subprogram",
+                      {"DW_AT_specification": "(ref4) <0x40>"},
+                      parent=0, depth=1),
+            self._die(0x40, "DW_TAG_subprogram",
+                      {"DW_AT_decl_file": "(data1) 1"},
+                      parent=0, depth=1),
+            self._die(0x50, "DW_TAG_inlined_subroutine",
+                      {"DW_AT_abstract_origin": "(ref4) <0x10>",
+                       "DW_AT_ranges": "(sec_offset) 0x40"},
+                      parent=1, depth=2),
+        ]
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        self.assertEqual(set(table["files"]), {"src/foo.rs"})
+        self.assertEqual(table["totals"]["unattributed_instances"], 0)
+
+    def test_no_file_anywhere_is_refused_as_unresolvable_decl_file(self) -> None:
+        dies = self._dies({})
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        breakdown = table["totals"]["unattributed_breakdown"]
+        self.assertEqual(breakdown["unresolvable_decl_file"], 1)
+        self.assertEqual(breakdown["unresolvable_file_index"], 0)
+        self.assertEqual(table["totals"]["attributed_instances"], 0)
+        self.assertEqual(table["totals"]["unattributed_samples"][0]["reason"],
+                         "unresolvable_decl_file")
+
+    def test_an_out_of_range_file_index_keeps_its_own_label(self) -> None:
+        dies = self._dies({"DW_AT_specification": "(ref4) <0x30>"},
+                          {"DW_AT_decl_file": "(data1) 9"})
+        table = self._table(dies, files={1: (0, "src/foo.rs")},
+                            ranges={0x40: [(0x1000, 0x1010)]})
+        breakdown = table["totals"]["unattributed_breakdown"]
+        self.assertEqual(breakdown["unresolvable_file_index"], 1)
+        self.assertEqual(breakdown["unresolvable_decl_file"], 0)
+
+    def test_a_cyclic_specification_chain_terminates_and_refuses(self) -> None:
+        dies = self._dies({"DW_AT_specification": "(ref4) <0x30>"},
+                          {"DW_AT_specification": "(ref4) <0x10>"})
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        breakdown = table["totals"]["unattributed_breakdown"]
+        self.assertEqual(breakdown["unresolvable_decl_file"], 1)
+        self.assertEqual(table["totals"]["attributed_instances"], 0)
 
 
 class SafeCompatiblePredicateControls(unittest.TestCase):
