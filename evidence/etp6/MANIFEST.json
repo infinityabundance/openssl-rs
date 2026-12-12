@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T02:45:16-05:00",
+  "generated_utc": "2026-12-12T04:16:37-05:00",
   "candidate": {
-    "commit": "71ab2462701fe79e8b78fd3aa13cb57b335f7688",
+    "commit": "f8397676c55109665f0d15a0eb41dbadf6ce0b9d",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "4fc5b7c1259ee41ac91eb8026acbcbe9db4a3c46",
+    "tree": "1c5172cc46aa2fbc223751b870b87a11bb596a70",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29226,
+    "tracked_file_count_at_commit": 29227,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 71ab2462701fe79e8b78fd3aa13cb57b335f7688 -- <paths> (never a copy of the working tree)",
+    "method": "git archive f8397676c55109665f0d15a0eb41dbadf6ce0b9d -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2189,
+  "input_count": 2190,
   "inputs": [
     {
       "path": ".git",
@@ -2259,8 +2259,8 @@
     {
       "path": "docs/CENSUS-RECONCILIATION-2026-12-10.md",
       "role": "doc",
-      "bytes": 6255,
-      "sha256": "429c04414185f557ffb9af46f27e0132df564dbf2c3184bc8fb7b792e6293ef7"
+      "bytes": 6793,
+      "sha256": "2f40b400ec987f798114e987275d7393d37c56463774c66864e82d3e9909c01b"
     },
     {
       "path": "docs/CHECKPOINT.json",
@@ -2723,6 +2723,12 @@
       "role": "doc",
       "bytes": 6552,
       "sha256": "e82f849271fd8994dbb0fa6684b1aac51e998f52146a345743ec82db401fabc8"
+    },
+    {
+      "path": "docs/OWNERSHIP-DELEGATION-CLASSIFICATION-2026-12-12.md",
+      "role": "doc",
+      "bytes": 4507,
+      "sha256": "3614467f2e7b5bc45c3b3074a86cf413668dd3fc7f2da026133237a873fd041b"
     },
     {
       "path": "docs/OWNERSHIP-INHERENT-REVIEW-2026-12-08.md",
@@ -3363,8 +3369,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 4803,
-      "sha256": "79524485382c055d6769f78d0270a2164ef05b80143fc4fbedc3bf295192a98b"
+      "bytes": 6626,
+      "sha256": "de824418e551674bd2eeb51a36cfb4dcbf8d32f4426f7cbf1935ecbda31ca900"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -3789,8 +3795,8 @@
     {
       "path": "forensics/memory-safety/campaign/safe-c33/CAMPAIGN-STATUS.json",
       "role": "evidence",
-      "bytes": 282579,
-      "sha256": "879f91aa63b641b15f0462a2c2fed758a9cdf0bb949b7ed9f57090f47225a079"
+      "bytes": 283985,
+      "sha256": "a730196a3ebe75601ac728ccf848cfff70a2440da35e913edefe51bea59ec46f"
     },
     {
       "path": "forensics/multitrack/abi-facades.json",
@@ -8307,8 +8313,8 @@
     {
       "path": "src/bn/bignum.rs",
       "role": "source",
-      "bytes": 168601,
-      "sha256": "a92357db2690f80eca5823d9deda7af9b59204acb53c9b3255cc053ec2b7e4c6"
+      "bytes": 168467,
+      "sha256": "933351b6979a1bfdacfd6637601bdb094b52c8e4c1aca6a40320f71e0a2b10fd"
     },
     {
       "path": "src/bn/blinding.rs",
@@ -8445,8 +8451,8 @@
     {
       "path": "src/bn/rand.rs",
       "role": "source",
-      "bytes": 72456,
-      "sha256": "d87419182b096f3c90505ff220b0d47cdf9f914bf0c4b8122ee76ec7cc3d153a"
+      "bytes": 72503,
+      "sha256": "7923fbcaa25f160eb76527a5e9c1cf7c408388e59be2e7edd843e8ad88b6c5ff"
     },
     {
       "path": "src/bn/recp.rs",
@@ -10455,8 +10461,8 @@
     {
       "path": "src/owned_leaf/owned_str.rs",
       "role": "source",
-      "bytes": 21370,
-      "sha256": "9d2698ae0f5f58a85f5e7a1a916b775a888c1a8bde2eb860cc72140eca567d6a"
+      "bytes": 22665,
+      "sha256": "a69e31786316a237e2f18c7d6e1566cb29c71f3f237104c55a3c9054ea361a07"
     },
     {
       "path": "src/owned_leaf/secret.rs",
@@ -12615,8 +12621,8 @@
     {
       "path": "src/ui/ui_lib.rs",
       "role": "source",
-      "bytes": 96628,
-      "sha256": "e1a6c2e8c6b1c8565f63a4ce1b97d8cd3681d211b2ce5ceac3410f5625b41ed2"
+      "bytes": 96417,
+      "sha256": "77aafd8af2fc9ef25b4c0bcd2e0515555a38b4c0d6ed3ee11b72c2f932b3c210"
     },
     {
       "path": "src/ui/ui_null.rs",
