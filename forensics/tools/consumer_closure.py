@@ -342,6 +342,125 @@ def defined_symbols(path: Path, *, dynamic: bool = False) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# analysis read-set witness (LIMIT-0004)
+# --------------------------------------------------------------------------- #
+#
+# ``analysis_identity`` binds the inputs it *enumerates*; it cannot prove that
+# the derivation read nothing else.  The witness below records, per read, a
+# stable identity only -- (module, section, byte range) for a section read and
+# (path, digest) for a whole-file read.  No bytes are retained.  Comparing the
+# recorded set with the identity's declaration turns "the enumeration is
+# complete" from a claim into a property of the executed derivation: a read
+# outside the declaration leaves the identity incomplete and is named.
+
+ANALYSIS_READ_SET_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set/v1"
+
+
+class AnalysisReadSet:
+    """Identity-only record of the inputs one analysis pass actually read."""
+
+    __slots__ = ("_sections", "_files")
+
+    def __init__(self) -> None:
+        self._sections: set[tuple] = set()
+        self._files: set[tuple] = set()
+
+    def record_section(self, module, section, *, start=None, end=None) -> None:
+        self._sections.add((str(module), str(section), start, end))
+
+    def record_file(self, path, *, digest=None) -> None:
+        self._files.add((str(path), digest))
+
+    def section_identities(self) -> set[tuple[str, str]]:
+        return {(module, section)
+                for module, section, _start, _end in self._sections}
+
+    def file_paths(self) -> set[str]:
+        return {path for path, _digest in self._files}
+
+    def observed(self) -> list[dict]:
+        out = [{"kind": "section", "module": module, "section": section,
+                "byte_range": ([start, end]
+                               if start is not None and end is not None else None)}
+               for module, section, start, end in self._sections]
+        out += [{"kind": "file", "path": path, "sha256": digest}
+                for path, digest in self._files]
+        return sorted(out, key=lambda row: json.dumps(row, sort_keys=True))
+
+    def is_empty(self) -> bool:
+        return not self._sections and not self._files
+
+
+def analysis_read_set_summary(recorder: AnalysisReadSet, identity: dict) -> dict:
+    """Compare the observed read-set with the identity's declaration.
+
+    The comparison is over identities only; it opens no input.  ``declared``
+    is the identity's per-module section descriptor set (with the union in
+    ``included_sections`` as a fallback) plus the module set whose DSO digest
+    the identity records as a whole-file (non-identity) input.
+    """
+    modules = (identity or {}).get("modules") or {}
+    declared_sections = {
+        module: {row.get("name") for row in (rec or {}).get("sections") or []}
+        for module, rec in modules.items()
+    }
+    declared_union = set((identity or {}).get("included_sections") or ())
+    observed_sections = recorder.section_identities()
+    observed_files = recorder.file_paths()
+
+    undeclared = []
+    for module, section in sorted(observed_sections):
+        declared = declared_sections.get(module)
+        if declared is None:
+            if section not in declared_union:
+                undeclared.append({"kind": "section", "module": module,
+                                   "section": section})
+        elif section not in declared:
+            undeclared.append({"kind": "section", "module": module,
+                               "section": section})
+    for path in sorted(observed_files):
+        if Path(path).name not in set(modules):
+            undeclared.append({"kind": "file", "path": path})
+
+    observed_section_rows = [{"module": module, "section": section}
+                             for module, section in sorted(observed_sections)]
+    observed_by_module = collections.defaultdict(set)
+    for module, section in observed_sections:
+        observed_by_module[module].add(section)
+    declared_not_observed = [
+        {"module": module, "section": section}
+        for module, names in sorted(declared_sections.items())
+        for section in sorted(names - observed_by_module.get(module, set()))]
+    nonempty = bool(observed_sections or observed_files)
+    within_declared = not undeclared
+    return {
+        "schema": ANALYSIS_READ_SET_SCHEMA,
+        "declared_sections": sorted(declared_union),
+        "declared_union_section_count": len(declared_union),
+        "declared_per_module": {module: sorted(names)
+                                for module, names in declared_sections.items()},
+        "declared_files": sorted(modules),
+        "observed_sections": observed_section_rows,
+        "observed_files": sorted(observed_files),
+        "observed_section_count": len(observed_sections),
+        "observed_file_count": len(observed_files),
+        "undeclared": undeclared,
+        "first_undeclared": undeclared[0] if undeclared else None,
+        "declared_not_observed": declared_not_observed,
+        "nonempty": nonempty,
+        "within_declared": within_declared,
+        "declaration_covers_observed": within_declared,
+        "note": (
+            "this proves that the executed derivation read no input outside the "
+            "identity's declaration; it does not prove the declaration is "
+            "exhaustive over hypothetical future code.  Derived caches (the "
+            "objdump text keyed by the recorded DSO digest) are a function of "
+            "the recorded DSO bytes, not an independent input, and are not "
+            "recorded"),
+    }
+
+
+# --------------------------------------------------------------------------- #
 # conservative static call graph
 # --------------------------------------------------------------------------- #
 
@@ -358,10 +477,13 @@ class DsoGraph:
     Unresolved indirect calls (``call *%reg``) are counted, not guessed.
     """
 
-    def __init__(self, path: Path, workdir: Path):
+    def __init__(self, path: Path, workdir: Path, read_set=None):
         self.path = path
         self.name = path.name
+        self._read_set = read_set
         self.sha256 = sha256_file(path)
+        if read_set is not None:
+            read_set.record_file(path, digest=self.sha256)
         self.workdir = workdir
         self.funcs = self._function_symbols()
         self.starts = sorted(self.funcs)
@@ -525,6 +647,10 @@ class DsoGraph:
         if not sec:
             return b""
         _addr, off, size = sec
+        read_set = getattr(self, "_read_set", None)
+        if read_set is not None:
+            read_set.record_section(self.name, wanted,
+                                    start=off, end=off + size)
         with open(self.path, "rb") as fh:
             fh.seek(off)
             return fh.read(size)
@@ -539,6 +665,10 @@ class DsoGraph:
         if not sec:
             return
         _addr, off, size = sec
+        read_set = getattr(self, "_read_set", None)
+        if read_set is not None:
+            read_set.record_section(self.name, wanted,
+                                    start=off, end=off + size)
         remaining = size
         with open(self.path, "rb") as fh:
             fh.seek(off)
@@ -860,6 +990,11 @@ class DsoGraph:
             a, off, size = self.sections[sec]
             result = frozenset({0})
             if 0 <= addr - a <= size - 8:
+                read_set = getattr(self, "_read_set", None)
+                if read_set is not None:
+                    start = off + (addr - a)
+                    read_set.record_section(self.name, sec,
+                                            start=start, end=start + 8)
                 with open(self.path, "rb") as fh:
                     fh.seek(off + (addr - a))
                     v = struct.unpack("<Q", fh.read(8))[0]
@@ -40056,8 +40191,9 @@ def build_receipt(args) -> dict:
             ],
         }
 
+    analysis_read_set = AnalysisReadSet()
     for p in dso_paths.values():
-        graphs[p.name] = DsoGraph(p, workdir)
+        graphs[p.name] = DsoGraph(p, workdir, read_set=analysis_read_set)
 
     import_nodes = set()
     for imp in imported:
@@ -40137,6 +40273,8 @@ def build_receipt(args) -> dict:
     reachable_functions_per_module = collections.Counter(
         entry.split(":", 1)[0] for entry in reachable_functions)
     analysis_ident = analysis_identity(graphs)
+    analysis_read_witness = analysis_read_set_summary(
+        analysis_read_set, analysis_ident)
 
     # ---- element-7-only fast path (development feedback, never a receipt) - #
     # The element-7 predicate needs exactly the graph, the precision resolver,
@@ -40176,6 +40314,7 @@ def build_receipt(args) -> dict:
                 "reachable_residual_sites": len(
                     closure["reachable_residual_sites"]),
                 "predicate_element_7": e7,
+                "analysis_read_set": analysis_read_witness,
                 "totals": {
                     "indirect_sites": sum(len(g.sites) for g in graphs.values()),
                     "resolved_sites": sum(1 for g in graphs.values()
@@ -40818,6 +40957,7 @@ def build_receipt(args) -> dict:
                 "replace the global address-taken collapse with per-site, "
                 "evidence-bound target sets; every residual site states why it remains "
                 "unresolved"),
+            "analysis_read_set": analysis_read_witness,
             "totals": {
                 "indirect_sites": sum(len(getattr(g, "sites", {})) for g in graphs.values()),
                 "resolved_sites": sum(

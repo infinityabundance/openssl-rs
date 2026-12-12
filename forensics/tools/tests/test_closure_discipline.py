@@ -1691,5 +1691,149 @@ class ResidualSiteIndexControls(unittest.TestCase):
             self.assertEqual(len(writer.summary()["root"]), 64)
 
 
+ANALYSIS_COMPLETENESS_LIMIT = (
+    "the analysis identity binds the enumerated analysis inputs "
+    "(sections, relocations, defined and dynamic symbol tables, loader "
+    "entries); it is not a proof of input completeness: a derivation that "
+    "starts reading a new section must extend the enumeration, and two "
+    "candidates with identical enumerated inputs but a different "
+    "unenumerated fact would collide")
+
+
+def _read_set_receipt(read_set: dict) -> dict:
+    return {
+        "family": "synthetic",
+        "candidate_identity": {
+            "install_prefix": "artifacts/install",
+            "libcrypto_so_3_sha256": "a" * 64,
+        },
+        "source_identity": {
+            "repository_head": "0" * 40,
+            "inventory_path": "does/not/exist.json",
+        },
+        "graph": {"limits": [ANALYSIS_COMPLETENESS_LIMIT]},
+        "precision": {"analysis_read_set": read_set},
+    }
+
+
+def _declared_read_set(*, observed_sections, undeclared=None) -> dict:
+    undeclared = undeclared or []
+    return {
+        "schema": "openssl-rs/campaign/safe-c33/analysis-read-set/v1",
+        "declared_sections": [".text", ".rodata"],
+        "declared_files": ["libcrypto.so.3"],
+        "observed_sections": observed_sections,
+        "observed_files": ["/artifacts/install/lib/libcrypto.so.3"],
+        "observed_section_count": len(observed_sections),
+        "observed_file_count": 1,
+        "undeclared": undeclared,
+        "first_undeclared": undeclared[0] if undeclared else None,
+        "nonempty": bool(observed_sections),
+        "within_declared": not undeclared,
+        "declaration_covers_observed": not undeclared,
+    }
+
+
+def _analysis_limit_row(receipt: dict):
+    audit = cd.audit_receipt_dict(receipt, consumer="synthetic")
+    rows = [r for r in audit["rows"]
+            if r.get("limit_kind") == "analysis-input-completeness"]
+    assert len(rows) == 1, rows
+    return rows[0]
+
+
+class AnalysisReadSetWitnessControls(unittest.TestCase):
+    """LIMIT-0004 is derivable from the executed derivation's read-set."""
+
+    def test_the_recorder_captures_a_real_subject(self) -> None:
+        import consumer_closure as cc
+
+        subject = Path("/bin/true")
+        if not subject.is_file():
+            self.skipTest("/bin/true is unavailable")
+        recorder = cc.AnalysisReadSet()
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = cc.DsoGraph(subject, Path(tmp), read_set=recorder)
+        identity = cc.analysis_identity({graph.name: graph})
+        summary = cc.analysis_read_set_summary(recorder, identity)
+        self.assertTrue(summary["nonempty"])
+        self.assertTrue(summary["within_declared"], summary["undeclared"])
+        self.assertGreater(summary["observed_section_count"], 0)
+        self.assertIn({"module": graph.name, "section": ".text"},
+                      summary["observed_sections"])
+        self.assertIn(".text", summary["declared_sections"])
+
+    def test_an_undeclared_section_is_detected(self) -> None:
+        import consumer_closure as cc
+
+        recorder = cc.AnalysisReadSet()
+        recorder.record_section("libcrypto.so.3", ".text")
+        recorder.record_section("libcrypto.so.3", ".debug_info",
+                                start=0, end=16)
+        identity = {
+            "included_sections": [".text"],
+            "modules": {"libcrypto.so.3": {
+                "sections": [{"name": ".text"}],
+                "dso_sha256": "b" * 64,
+            }},
+        }
+        summary = cc.analysis_read_set_summary(recorder, identity)
+        self.assertFalse(summary["within_declared"])
+        self.assertEqual(summary["first_undeclared"], {
+            "kind": "section", "module": "libcrypto.so.3",
+            "section": ".debug_info"})
+
+    def test_an_empty_read_set_fails(self) -> None:
+        read_set = _declared_read_set(observed_sections=[])
+        row = _analysis_limit_row(_read_set_receipt(read_set))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("empty", row["reason"])
+
+    def test_an_undeclared_observed_input_fails(self) -> None:
+        undeclared = [{"kind": "section", "module": "libcrypto.so.3",
+                       "section": ".debug_info"}]
+        read_set = _declared_read_set(
+            observed_sections=[{"module": "libcrypto.so.3",
+                                "section": ".debug_info"}],
+            undeclared=undeclared)
+        row = _analysis_limit_row(_read_set_receipt(read_set))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn(".debug_info", row["reason"])
+        self.assertIn("does not declare", row["reason"])
+
+    def test_a_declared_and_covered_read_set_passes(self) -> None:
+        read_set = _declared_read_set(
+            observed_sections=[{"module": "libcrypto.so.3",
+                                "section": ".text"}])
+        row = _analysis_limit_row(_read_set_receipt(read_set))
+        self.assertTrue(row["bar"]["passes"], row["bar"])
+        self.assertEqual(row["bar"]["disposition"],
+                         cd.DISPOSITION_ARGUMENT)
+        self.assertEqual(row["check"]["result"]["decision"],
+                         "read-set-within-declared")
+
+    def test_a_read_set_that_disagrees_with_the_identity_fails(self) -> None:
+        read_set = _declared_read_set(
+            observed_sections=[{"module": "libcrypto.so.3",
+                                "section": ".text"}])
+        receipt = _read_set_receipt(read_set)
+        receipt["graph"]["closure"] = {"analysis_identity": {
+            "included_sections": [".text", ".rodata", ".data"]}}
+        row = _analysis_limit_row(receipt)
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("disagrees", row["reason"])
+        self.assertIn(".data", row["reason"])
+
+    def test_an_absent_read_set_keeps_the_limit_failing(self) -> None:
+        receipt = _read_set_receipt({})
+        receipt["precision"].pop("analysis_read_set")
+        row = _analysis_limit_row(receipt)
+        self.assertFalse(row["bar"]["passes"])
+        # A receipt that predates the witness keeps its historical row shape.
+        self.assertEqual(row["source"], "graph.limits[0]")
+        self.assertEqual(row["bar"]["disposition"],
+                         cd.DISPOSITION_ADMITTED)
+
+
 if __name__ == "__main__":
     unittest.main()

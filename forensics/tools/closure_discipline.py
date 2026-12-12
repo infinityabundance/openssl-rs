@@ -2191,6 +2191,64 @@ def residual_sample_bound(receipt: dict) -> dict:
     return result
 
 
+def _analysis_read_set_arguments(read_set, candidate_identity,
+                                 identity_sections=None):
+    """Derive the LIMIT-0004 bar from a present ``analysis_read_set`` record.
+
+    The row passes only when the executed derivation recorded a non-empty
+    read-set, every observed input is declared, the declaration covers every
+    observed input, and (when the receipt carries the identity) the read-set's
+    declaration agrees with ``analysis_identity.included_sections``.  Otherwise
+    it returns ``check=None`` and a reason that names the first undeclared input
+    (or the empty read-set).
+    """
+    if not isinstance(read_set, dict):
+        return None, ""
+    if read_set.get("nonempty") is not True:
+        return None, ("the analysis read-set is empty: no input read was "
+                      "recorded, so input completeness is not witnessed")
+    if isinstance(identity_sections, list):
+        declared = set(read_set.get("declared_sections") or [])
+        identity = set(identity_sections)
+        if identity != declared:
+            return None, (
+                "precision.analysis_read_set.declared_sections disagrees with "
+                "graph.closure.analysis_identity.included_sections (only in "
+                f"the identity: {sorted(identity - declared)}; only in the "
+                f"read-set: {sorted(declared - identity)})")
+    if (read_set.get("within_declared") is not True
+            or read_set.get("declaration_covers_observed") is not True):
+        first = read_set.get("first_undeclared")
+        named = (json.dumps(first, sort_keys=True)
+                 if isinstance(first, dict) else "an unnamed input")
+        return None, ("the analysis read-set contains an input the identity "
+                      f"does not declare: {named}")
+    check = {
+        "procedure": (
+            "compare precision.analysis_read_set.observed_sections and "
+            "observed_files with graph.closure.analysis_identity.included_sections "
+            "and the identity's per-module section descriptors; every recorded "
+            "read is an identity (module, section, byte range) or (path, digest), "
+            "never input bytes"),
+        "inputs": ["precision.analysis_read_set",
+                   "graph.closure.analysis_identity"],
+        "candidate_identity": candidate_identity,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "read-set-within-declared",
+            "observed_sections": read_set.get("observed_section_count"),
+            "observed_files": read_set.get("observed_file_count"),
+            "declared_sections": read_set.get("declared_sections"),
+        },
+    }
+    reason = (
+        f"the derivation read {read_set.get('observed_section_count')} "
+        f"section(s) and {read_set.get('observed_file_count')} whole file(s); "
+        "every observed input is declared by the analysis identity")
+    return check, reason
+
+
 def _analysis_rows(receipt, consumer) -> list:
     rows = []
     limits = (receipt.get("graph") or {}).get("limits") or []
@@ -2198,7 +2256,7 @@ def _analysis_rows(receipt, consumer) -> list:
         kind = _analysis_limit_kind(text)
         if kind == "non-claim":
             continue
-        rows.append({
+        row = {
             "id": _row_id(f"EX-{consumer.upper()}-LIMIT", ordinal),
             "consumer": consumer,
             "category": CATEGORY_ANALYSIS,
@@ -2208,9 +2266,37 @@ def _analysis_rows(receipt, consumer) -> list:
             "check": None,
             "source": f"graph.limits[{ordinal - 1}]",
             "limit_kind": kind,
-        })
-        rows[-1]["bar"] = _evaluate_bar(None, "", None)
-        rows[-1]["bar"]["disposition"] = DISPOSITION_ADMITTED
+        }
+        if kind == "analysis-input-completeness":
+            # LIMIT-0004 is derivable from the executed derivation's read-set.
+            # A receipt that predates the witness keeps its historical row
+            # (still failing, as an admitted limitation).
+            read_set = (receipt.get("precision") or {}).get(
+                "analysis_read_set")
+            if isinstance(read_set, dict):
+                row["source"] = "precision.analysis_read_set"
+                identity = (((receipt.get("graph") or {}).get("closure") or {})
+                            .get("analysis_identity") or {})
+                check, reason = _analysis_read_set_arguments(
+                    read_set, _candidate_identity(receipt),
+                    identity.get("included_sections"))
+                if check is not None:
+                    row["edge"] = {"identity": (
+                        "analysis-read-set:"
+                        + str(read_set.get("schema") or ""))}
+                    row["reason"] = reason
+                    row["check"] = check
+                else:
+                    row["reason"] = reason
+        rows.append(row)
+        rows[-1]["bar"] = _evaluate_bar(
+            row.get("edge"), row.get("reason"), row.get("check"))
+        if row.get("edge") is None:
+            # No edge identity: an unargued limit stays admitted; a limit that
+            # offers a reason but no checkable procedure is an assertion.
+            rows[-1]["bar"]["disposition"] = (
+                DISPOSITION_ASSERTION if row.get("reason")
+                else DISPOSITION_ADMITTED)
     return rows
 
 
