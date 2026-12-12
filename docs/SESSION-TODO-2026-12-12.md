@@ -52,6 +52,25 @@ prediction.
 - [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
+      **STATUS (2026-12-12, later — re-run 48994945569 at `6838a666f`): still
+      does NOT graduate.** Fixed image-derived resolver. `exclusions_failing`
+      **3** (down from 35), all three pre-existing libcrypto `materialised`/
+      `reg-top` sites `0x1a01b4` / `0x1a521f` / `0x1a533e` (prior ids
+      0101/0152/0153; site-level: 29 of the prior 35 now contract-bounded, 3
+      absent from the residual population, 3 still `materialised`; no new
+      failing site). `verdict.state` **ACCEPTED**, `safe_compatible` **false**,
+      failing condition `no_failing_exclusions` (`observed: 3`); all other
+      conditions true; 5/5 production obligations `DISCHARGED`, 0/0
+      BLOCKED/UNKNOWN. Attribution 404,504/404,504 (0 unattributed); read-set
+      complete (`all_match: true`, `traced: false`); residual population 2,515
+      (3 shards, 1000+1000+515); verifier re-run **`NOT_RUN`** (python admission:
+      `available` 9 GiB ⇒ cap 1 GiB < 2 GiB floor). **Sampling caveat (G11)
+      still open**: `exclusions_failing` is over the embedded 200-row prefix
+      (`residual_sites_bound: TRUNCATED_BOUNDED`, omitted 2,315;
+      `exclusion_population` absent), so the figure is not population-wide.
+      Ledger `DS-SAFECOMPAT-OPENSSH` stays **`PARTIAL`**. Receipt:
+      `docs/CLOSURE-OPENSSH-RUN-48994945569.md`.
+      *Prior frozen run (a34bc679b, 48986414219): 35 failing — preserved below.*
       **STATUS (2026-12-12): frozen-source v2 re-run does NOT graduate.**
       *Frozen-source adjudication (authoritative for `a34bc679b`):* run
       **48986414219** (workflow `split-build`, head **`a34bc679b`**, contains the
@@ -216,9 +235,24 @@ prediction.
       (`instrument_cpu_lacks_bmi2_adx`; a SKIP is **not** a CT pass).
       `aes-gcm` and `aes-gcm-portable` both `PASS`; `p256-fused-mul-generic`
       `PASS`. Record `docs/CT-CERTIFICATION-2026-12-12-B.md`.
-- [ ] **G6 Complete a curl closure execution** and adjudicate it.
+- [x] **G6 Complete a curl closure execution** and adjudicate it. DONE run
+      **48994948946** (`6838a666f`, ref `ci/curl`, conclusion success):
+      `verdict.state` **ACCEPTED**, `safe_compatible` **false**, 3 failing
+      (`EX-CURL-RESID-0098/0149/0150`, `materialised`/`reg-top`, down from 35;
+      same three libcrypto sites as OpenSSH), all other conditions true,
+      attribution 404,504/404,504 (0 unattributed), read-set complete
+      (`all_match: true`, `traced: false`), residual population 2,515. **Not
+      graduated**: 3 pre-existing rows remain and G11 is open. The analysed
+      `libcurl.so.4.8.0` is not retained in the artifact (digest `7dfe9b54…4d59`
+      recorded only, not independently hashed). Receipt:
+      `docs/CLOSURE-CURL-RUN-48994948946.md`.
 - [ ] **G7 Finish the strndup/memdup adoption tranche** (18 sites identified)
-      once the Rust memory floor permits.
+      once the Rust memory floor permits. **Unaffected by the 2026-12-12 closure
+      re-runs**: the `a34bc679b..6838a666f` range contains no strndup/memdup/adopt
+      commit (its head is the image-derived resolver), so the tranche is neither
+      implemented nor verified by runs 48994945569 / 48994948946. `free -g` at
+      adjudication shows `available` ≈ 9 GiB (still below the build floor), so
+      the blocker is unchanged.
 - [ ] **G8 Record the independent-adjudication limitation** for the OpenSSH
       `SAFE_COMPATIBLE` result: author-adjudicated, not independently
       adjudicated.
