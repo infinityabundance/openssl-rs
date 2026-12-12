@@ -84,6 +84,20 @@ measurement; it means no data was collected. `p256-fused-mul-generic` (fused CIO
 forced off) **did** run and **PASS**ed at 6 contexts, but it exercises the generic
 kernel, not the fused one.
 
+**Policy (2026-12-12): the fused arm is public-only.** The fused CIOS kernel is
+selected only for public operands (ECDSA verification); signing, keygen and ECDH
+are Secret and take the generic schedule. No secret operand reaches the fused
+arm, so **no constant-time requirement attaches to `p256-fused-mul` while this
+policy holds**, and no CT pass is claimed for it. This run predates the
+re-pointing: its `ecdsa-fused` driver still drove signing, and its reason string
+named only the instrument. The updated row drives ECDSA verification and its SKIP
+reason is `public_operands_only+instrument_cpu_lacks_bmi2_adx`, recording both
+the policy and the instrument limit. If the fused arm is ever extended to secret
+operands, a native CT gate entry becomes mandatory first — a newer instrument
+whose guest CPUID exposes BMI2/ADX, or a binary branch/address audit plus dudect
+on real hardware. The mandatory `p256-fused-mul-generic` row (secret signing,
+generic arm) is unaffected and cannot be skipped.
+
 ## Scope — exactly what is certified
 
 - **One runner.** GitHub-hosted `ubuntu-26.04` (runner image
@@ -99,7 +113,9 @@ kernel, not the fused one.
   clean.
 - **The fused P-256 arm is not measured under this instrument.** No constant-time
   claim is made for `p256-fused-mul` at this identity (or any identity) on the
-  strength of this run.
+  strength of this run. The fused arm is public-only by policy (2026-12-12), so
+  no constant-time requirement attaches to it while that policy holds; extending
+  it to secret operands would require a native CT gate entry first.
 - **Not a compatibility, memory-safety, or functional result.** Those are
   separate evidence axes.
 

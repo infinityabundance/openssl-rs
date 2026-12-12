@@ -56,10 +56,18 @@ supply the capability the row needs, only for a row named in
 driver.  The driver reports this on exit 77 with a named marker; the gate
 verifies the marker and records ``SKIP`` -- never ``PASS``, and never a
 substitute for the row's CT result.  The gate then reports ``PASS_WITH_SKIP``
-(exit 0) and names the skip in the table, the summary and the JSON.  Under
-valgrind 3.19 the P-256 fused row is such a skip: valgrind's virtual CPU never
-exposes BMI2 or ADX, so the fused arm cannot be selected or executed under the
-instrument.  The forced-off generic row still runs and is still required.
+(exit 0) and names the skip in the table, the summary and the JSON.
+
+The P-256 fused row (``p256-fused-mul``) is re-pointed to ECDSA **verification**
+(the double-scalar ``u1*G + u2*Q`` path): under the interim operand-class policy
+the fused CIOS kernel is selected only for public operands, so signing, ECDH and
+keygen are generic.  The row is therefore a *selection* proof with no tainted
+secret -- no constant-time requirement attaches to it while that policy holds --
+and its skip reason records both facts: ``public_operands_only`` (the policy) and
+``instrument_cpu_lacks_bmi2_adx`` (valgrind 3.19's virtual CPU never exposes
+BMI2 or ADX, so the arm cannot be selected or executed).  The forced-off
+``p256-fused-mul-generic`` row remains the secret signing workload and is still
+required; it cannot be skipped.
 
 Context classification (the default is refusal)
 -----------------------------------------------
@@ -232,6 +240,40 @@ def aesgcm_portable_path_proven(text: str) -> tuple[bool, str]:
     return False, "portable_path_marker_missing"
 
 
+# The fused P-256 row is a *selection* proof, not a secret-dependence
+# measurement: under the interim operand-class policy the fused CIOS kernel is
+# selected only for public operands (ECDSA verification's double-scalar
+# multiply).  Acceptance requires the verification-workload line naming both the
+# fused selection and the public-operand policy.  A signing-driven line is the
+# superseded shape -- signing is Secret and takes the generic arm -- so it is
+# refused rather than silently attesting the wrong workload.
+P256_FUSED_SUCCESS_MARKER = re.compile(
+    r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1 public_operands_only=1 "
+    r"workload=verify$", re.MULTILINE)
+P256_FUSED_SIGNING_MARKER = re.compile(
+    r"^ecdsa_ct\.ecdsa-fused\.returned=\d+ cios=1$", re.MULTILINE)
+P256_FUSED_REFUSAL_MARKER = re.compile(
+    r"^ecdsa_ct\.ecdsa-fused\.(?:override_clears_capability|cios_unavailable)\b",
+    re.MULTILINE)
+
+
+def p256_fused_selection_proven(text: str) -> tuple[bool, str]:
+    """Whether a ``p256-fused-mul`` transcript proves the public/fused arm.
+
+    Silence is not proof and neither is the capability literal: the superseded
+    signing driver printed the same ``cios=1`` shape.  Acceptance requires the
+    verification-workload line, which names the public-operand policy.  A
+    signing-driven line is refused; so is an explicit refusal/skip marker.
+    """
+    if P256_FUSED_SIGNING_MARKER.search(text):
+        return False, "signing_workload_refused"
+    if P256_FUSED_REFUSAL_MARKER.search(text):
+        return False, "fused_selection_not_proven"
+    if P256_FUSED_SUCCESS_MARKER.search(text):
+        return True, ""
+    return False, "fused_selection_marker_missing"
+
+
 # The forced-off P-256 fused-CIOS fallback: clear logical-vector-1 bits 8 and 19,
 # the ``OPENSSL_ia32cap`` BMI2 and ADX bits (`CPUID.(EAX=7,ECX=0).EBX` bits 8 and
 # 19).  `src/runtime/cpu.rs` reads this mask through `has_bmi2()` / `has_adx()`,
@@ -248,12 +290,14 @@ P256_CIOS_GENERIC_IA32CAP = ":~0x80100:::"
 CT_SKIP_EXIT = 77
 
 # The only required rows permitted to skip, with the exact machine reason the
-# driver must print.  Under valgrind 3.19 the virtual CPU exposes neither BMI2
-# nor ADX (`coregrind/m_machine.c` knows BMI1 and AVX2 only), so the fused P-256
-# arm cannot be selected; the row is a capability skip, not a failure and not a
-# pass.  Fixing the reason string without fixing the driver does not widen this.
+# driver must print.  The reason encodes both facts for the fused row: the
+# subject is public-only by policy (no secret-dependence result is possible),
+# and valgrind 3.19's virtual CPU exposes neither BMI2 nor ADX, so the arm
+# cannot be selected or executed under the instrument.  Fixing the reason
+# string without fixing the driver does not widen this; the forced-off generic
+# row is not listed and therefore cannot be skipped.
 JUSTIFIED_SKIPS = {
-    "p256-fused-mul": "instrument_cpu_lacks_bmi2_adx",
+    "p256-fused-mul": "public_operands_only+instrument_cpu_lacks_bmi2_adx",
 }
 
 # A memcheck error block's first frame.  Only the classes named here are fatal
@@ -368,25 +412,12 @@ SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
         (r"bignum::from_bytes\b", KNOWN_RESIDUE,
          "ECDSA nonce import (recorded residue)"),
     ],
-    # The P-256 fused-CIOS rows drive the same ECDSA signing entry point, so the
-    # only contexts they are expected to surface are the ECDSA path's already
-    # recorded residues.  Those attributions are repeated here so the witness
-    # recorder can bind them to these profiles.  The fused kernel itself has NO
-    # entry: a context from `cios`/its multiply is unattributed and therefore
-    # UNCLASSIFIED (exit 3).  Witnesses for these profiles are recorded only from
-    # a measured retained run; none is fabricated here.
-    "p256_fused": [
-        (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
-         "ECDSA nonce setup (same recorded residue as the ecdsa profile)"),
-        (r"fixed_base::typed_base_mul_x\b", KNOWN_RESIDUE,
-         "ECDSA fixed-base multiplication (same recorded residue)"),
-        (r"sign_sig_impl\b", KNOWN_RESIDUE,
-         "ECDSA signature assembly (same recorded residue)"),
-        (r"ossl_bn_gen_dsa_nonce_fixed_top_be32\b", KNOWN_RESIDUE,
-         "ECDSA nonce derivation (same recorded residue)"),
-        (r"bignum::from_bytes\b", KNOWN_RESIDUE,
-         "ECDSA nonce import (same recorded residue)"),
-    ],
+    # The fused row now drives ECDSA verification with public operands, so no
+    # secret is tainted and no context is expected.  The superseded signing
+    # attributions are removed: a signing context under this profile must be
+    # unclassified (it would mean the wrong workload ran), not absorbed.  Any
+    # context that does surface is witnessed only after a measured run.
+    "p256_fused": [],
     "p256_generic": [
         (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
          "ECDSA nonce setup (same recorded residue as the ecdsa profile)"),
@@ -5453,6 +5484,23 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                         "row for a measurement that may have selected the "
                         "hardware AES arm",
                     )
+            if row.name == "p256-fused-mul":
+                # The capability literal and the fused predicate are not proof
+                # of the *workload*: the superseded signing driver printed the
+                # same ``cios=1`` shape.  Require the verification-workload
+                # selection marker; refuse a signing-driven line or an explicit
+                # refusal.  The row proves selection for public operands, not
+                # secret-dependence.
+                proven, why = p256_fused_selection_proven(
+                    stdout.read_text(errors="replace"))
+                if not proven:
+                    raise Refusal(
+                        "RG_CT_P256_FUSED_SELECTION_NOT_PROVEN",
+                        f"{row.name}: {why}; refusing to record a fused-arm "
+                        "selection proof for a transcript that did not prove "
+                        "the public verification workload selected the fused "
+                        "CIOS arm",
+                    )
             expect_marker(stdout, marker, row.name)
             row.errors, row.contexts = parse_summary(log)
             dso_base, exe_base = load_bases(stdout)
@@ -5520,22 +5568,30 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
           ["ecdsa"], libdir,
           r"^ecdsa_ct\.ecdsa\.returned=1$")
 
-    # P-256 field multiply through the fused CIOS kernel.  ECDSA signing
-    # multiplies scalar-derived field coordinates, so the tainted message reaches
-    # the fused 4-limb multiply.  The default row requires that the fused
-    # predicate is selectable (`cios=1`) and fails closed on a host that cannot
-    # select it; the forced-off row clears BMI2/ADX (LV1 bits 8 and 19), measures
-    # the generic Montgomery schedule, and the driver verifies the override.
+    # P-256 field multiply through the fused CIOS kernel -- verification only.
+    # Under the interim operand-class policy the fused arm is selected only for
+    # public operands, i.e. ECDSA verification's double-scalar multiply
+    # (try_double_scalar_mul).  The row proves that selection; it carries no
+    # secret to taint, so no constant-time requirement attaches to it while the
+    # policy holds.  On an instrument that exposes BMI2/ADX it must print the
+    # verification-workload selection line; under valgrind 3.19 it exits 77 with
+    # a reason naming both the policy and the missing capability.  The
+    # forced-off generic row below is the secret signing workload and cannot be
+    # skipped.
     entry(Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
-              "ECDSA P-256 sign through the fused CIOS field multiply",
+              "ECDSA P-256 verify through the fused CIOS multiply "
+              "(public operands only; selection proof, not a CT taint)",
               profile="p256_fused"),
           ["ecdsa-fused"], libdir,
-          r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1$",
+          r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1 "
+          r"public_operands_only=1 workload=verify$",
           skip_marker=(r"^ecdsa_ct\.ecdsa-fused\.cios_unavailable "
-                       r"reason=instrument_cpu_lacks_bmi2_adx\b"),
-          skip_reason="instrument_cpu_lacks_bmi2_adx")
+                       r"reason=public_operands_only[+]"
+                       r"instrument_cpu_lacks_bmi2_adx\b"),
+          skip_reason="public_operands_only+instrument_cpu_lacks_bmi2_adx")
     entry(Row("entry", "p256-fused-mul-generic", "ecdsa_ct", "ecdsa-generic",
-              "ECDSA P-256 sign, fused CIOS forced off (BMI2/ADX cleared)",
+              "ECDSA P-256 sign (secret), fused CIOS forced off "
+              "(BMI2/ADX cleared)",
               profile="p256_generic"),
           ["ecdsa-generic"], libdir,
           r"^ecdsa_ct\.ecdsa-generic\.returned=1 cios=0$",

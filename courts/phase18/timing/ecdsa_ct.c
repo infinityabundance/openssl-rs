@@ -12,24 +12,36 @@
  * cmpnaive (early-exit comparison; MUST fire).  A run where cmpnaive does not
  * fire is not evidence.
  *
- * P-256 fused-CIOS subject.  ECDSA signing multiplies scalar-derived field
- * coordinates, so it is the public entry point through which the fused
- * 4-limb CIOS kernel (`Domain::FUSED_CIOS`) is measured.  `ecdsa-fused`
- * requires that the fused predicate is selectable; `ecdsa-generic` requires
- * `OPENSSL_ia32cap` to clear BMI2 and ADX (logical vector 1, bits 8 and 19)
- * so the generic Montgomery schedule runs, and fails closed if the override
- * is not in force.  The driver mirrors the crate's `src/runtime/cpu.rs`
- * predicate; it never fabricates a capability.
+ * P-256 fused-CIOS subject (public operands only).  Under the operand-class
+ * policy the fused 4-limb CIOS kernel (`Domain::FUSED_CIOS`) is selected only
+ * for *public* operands: ECDSA verification's `u1*G + u2*Q` double-scalar
+ * multiply (`try_double_scalar_mul`, the only production caller that passes
+ * `OperandClass::Public`).  Signing, key generation and ECDH are classified
+ * Secret and take the generic Montgomery schedule, so `ecdsa-fused` now drives
+ * ECDSA **verification**, not signing.  `ecdsa-generic` remains the secret
+ * signing workload with `OPENSSL_ia32cap` clearing BMI2 and ADX (logical vector
+ * 1, bits 8 and 19) so the generic schedule runs.  The driver mirrors the
+ * crate's `src/runtime/cpu.rs` predicate (`cios::supported()`); it never
+ * fabricates a capability.
+ *
+ * Because the fused row's operands are public, the row is a *selection* proof,
+ * not a secret-dependence measurement: no secret is tainted and no
+ * constant-time requirement attaches to it while the policy holds.  On an
+ * instrument that can expose the arm, `ecdsa-fused` must print the
+ * verification-workload selection line
+ * (`returned=1 cios=1 public_operands_only=1 workload=verify`); the gate
+ * refuses a signing-driven line.
  *
  * Instrument capability versus host capability.  The predicate is evaluated
  * against the *instrument's* CPUID.  valgrind 3.19 models neither BMI2 nor
  * ADX (`coregrind/m_machine.c::VG_(machine_get_hwcaps)` knows BMI1 and AVX2
- * only), so under ctgrind memcheck both bits read 0 even on a capable host,
- * the fused arm cannot be selected or executed, and `cios=1` is
- * unsatisfiable.  `ecdsa-fused` therefore exits 77 with a named
- * `cios_unavailable reason=instrument_cpu_lacks_bmi2_adx` marker: a
- * declared, recorded SKIP, not a CT result and not a pass.  It still exits 2
- * (fail closed) if the CPU has both bits but the inherited `OPENSSL_ia32cap`
+ * only), so under ctgrind memcheck both bits read 0 even on a capable host and
+ * the fused arm cannot be selected or executed.  `ecdsa-fused` therefore exits
+ * 77 with a named marker whose reason records **both** facts:
+ * `reason=public_operands_only+instrument_cpu_lacks_bmi2_adx` -- the subject is
+ * public-only by policy, and the instrument cannot run the arm regardless.  It
+ * is a declared, recorded SKIP, not a CT result and not a pass.  It still exits
+ * 2 (fail closed) if the CPU has both bits but the inherited `OPENSSL_ia32cap`
  * clears one, so a stray override can never silently downgrade the row.
  *
  * Exit codes: 0 measured-ok | 1 measurement failed | 2 fail closed |
@@ -123,6 +135,26 @@ static int do_ecdsa(void)
         return 0;
     ECDSA_SIG_free(s);
     return 1;
+}
+
+/* Verification workload: fixed key and message, signature produced once and
+ * then checked through ECDSA_do_verify.  Verification reaches the double-scalar
+ * multiply (`try_double_scalar_mul`) with public operands, so on a capable
+ * instrument this is the workload that selects the fused CIOS arm.  Nothing is
+ * tainted: the operands are public by construction and the row proves
+ * selection, not secret-dependence. */
+static int do_ecdsa_verify(void)
+{
+    ECDSA_SIG *s;
+    int ok;
+
+    memset(g_msg, 0, sizeof(g_msg));
+    s = ECDSA_do_sign(g_msg, (int)sizeof(g_msg), g_eck);
+    if (s == NULL)
+        return 0;
+    ok = (ECDSA_do_verify(g_msg, (int)sizeof(g_msg), s, g_eck) == 1);
+    ECDSA_SIG_free(s);
+    return ok;
 }
 
 /* Negative control: the library's constant-time comparison. */
@@ -295,6 +327,7 @@ int main(int argc, char **argv)
                  * override: fail closed. */
                 fprintf(stderr,
                         "ecdsa_ct.ecdsa-fused.override_clears_capability "
+                        "policy=public_operands_only "
                         "bmi2=%d adx=%d env_bmi2=%d env_adx=%d ia32cap=%s "
                         "valgrind=%d\n",
                         bmi2, adx, env_bmi2, env_adx,
@@ -302,12 +335,13 @@ int main(int argc, char **argv)
                 return 2;
             }
             /* The instrument's virtual CPU does not expose BMI2 and ADX
-             * (valgrind 3.19 models neither), so the fused arm cannot be
-             * selected or executed.  This is a named capability skip, not a
-             * CT result and not a pass; the gate records it as SKIP. */
+             * (valgrind 3.19 models neither).  The subject is also public-only
+             * by policy, so no secret-dependence result is possible for it in
+             * any case.  Record both facts in the named skip; the gate records
+             * SKIP, never PASS. */
             fprintf(stderr,
                     "ecdsa_ct.ecdsa-fused.cios_unavailable "
-                    "reason=instrument_cpu_lacks_bmi2_adx "
+                    "reason=public_operands_only+instrument_cpu_lacks_bmi2_adx "
                     "bmi2=%d adx=%d env_bmi2=%d env_adx=%d ia32cap=%s "
                     "valgrind=%d\n",
                     bmi2, adx, env_bmi2, env_adx,
@@ -318,9 +352,11 @@ int main(int argc, char **argv)
             fprintf(stderr, "ecdsa_ct.setup_key failed\n");
             return 2;
         }
-        ok = do_ecdsa();
+        ok = do_ecdsa_verify();
         EC_KEY_free(g_eck);
-        fprintf(stderr, "ecdsa_ct.ecdsa-fused.returned=%d cios=1\n", ok);
+        fprintf(stderr,
+                "ecdsa_ct.ecdsa-fused.returned=%d cios=1 "
+                "public_operands_only=1 workload=verify\n", ok);
         return ok ? 0 : 1;
     } else if (strcmp(mode, "ecdsa-generic") == 0) {
         const char *cap = getenv("OPENSSL_ia32cap");

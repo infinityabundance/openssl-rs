@@ -423,7 +423,9 @@ was built from a different commit than the checkout running the gate.
 
 The required set is not advisory; a run that omits any of it fails with
 `RG_CT_MATRIX_INCOMPLETE`. The current set is: `bn-modexp`; RSA `crt`,
-`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing;
+`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing; the two
+P-256 fused-CIOS rows (`p256-fused-mul`, a public-operand verification selection
+proof, and its mandatory forced-off `p256-fused-mul-generic` signing fallback);
 `aes-gcm` and its forced-off `aes-gcm-portable` fallback; and ML-KEM
 decapsulation at **512, 768 and 1024** (`MLKEM_PARAMS` in the script).
 
@@ -454,7 +456,7 @@ unchanged.
 | RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `crt_dec`, `noncrt`) | the five taint modes |
 | ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint --param 512|768|1024`) | FIPS 203 seed |
 | ECDSA signing | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa`) | message digest |
-| P-256 fused CIOS (`p256-fused-mul`, `p256-fused-mul-generic`) | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa-fused`, `ecdsa-generic`) | message digest |
+| P-256 fused CIOS (`p256-fused-mul`, `p256-fused-mul-generic`) | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa-fused` = verification selection, `ecdsa-generic` = secret signing) | none (public verification) / message digest (secret signing) |
 | AES-256-GCM (`aes-gcm`, `aes-gcm-portable`) | `courts/phase18/timing/aesgcm_ct.c` (`gcm`, `gcm-portable`) | AES key (plaintext/IV public) |
 
 On its first measured execution the new AES-GCM rows have no witnesses and no
@@ -471,20 +473,35 @@ add the measured classes to `SYMBOL_REGISTRY` (they are deliberately empty in
 the script until then), record `WITNESSES`, and re-run. No witness is
 fabricated before that measurement.
 
-The P-256 fused-CIOS rows are the same shape. `p256-fused-mul` drives ECDSA
-signing (which multiplies scalar-derived field coordinates) and requires the
-fused predicate (`has_bmi2() && has_adx()`, logical vector 1 bits 8 and 19) to
-be selectable. `p256-fused-mul-generic` runs the same measurement with
-`OPENSSL_ia32cap=:~0x80100:::`, clearing those bits so `Mont<FieldDomain>`
-takes the generic Montgomery schedule; the driver reads the mask back and exits
-non-zero if the override is not in force. Both rows have distinct profiles and
-initially no witnesses: their `SYMBOL_REGISTRY` entries repeat only the already
-recorded ECDSA-path residues, and the fused kernel itself has no attribution,
-so a context from it is `UNCLASSIFIED`. The first measured execution is
-expected to exit 3; the witness delta must be derived from that retained run
-with `ct_witness_record.py` and re-reviewed before the rows can pass. No
-witness is fabricated. The Rust forced-off control is
+The P-256 fused-CIOS rows have opposite subjects. `p256-fused-mul` drives ECDSA
+**verification** (`ECDSA_do_verify`) through the double-scalar `u1·G + u2·Q`
+multiply — the only production caller that passes `OperandClass::Public`. The
+operands are public, so nothing is tainted and the row proves *selection*, not
+secret-dependence: the driver prints
+`returned=1 cios=1 public_operands_only=1 workload=verify`, backed by the
+`cios::supported()` predicate (`has_bmi2() && has_adx()`, logical vector 1 bits 8
+and 19), and the gate refuses a signing-driven line. `p256-fused-mul-generic`
+drives the secret **signing** workload with `OPENSSL_ia32cap=:~0x80100:::`,
+clearing those bits so `Mont<FieldDomain>` takes the generic Montgomery
+schedule; the driver reads the mask back and exits non-zero if the override is
+not in force. This row is mandatory and cannot be skipped.
+
+Both rows have distinct profiles and initially no witnesses. The `p256_fused`
+registry is empty because the verification row taints no secret (a signing
+context there would mean the wrong workload ran); the `p256_generic` registry
+repeats the recorded ECDSA signing-path residues. The fused kernel itself has no
+attribution, so a context from it is `UNCLASSIFIED`. On the first measured
+execution a context-free row needs no witness; any context must be derived from
+the retained run with `ct_witness_record.py` and re-reviewed before the row can
+pass. No witness is fabricated. The Rust forced-off control is
 `ec::p256::cios::tests::cios_forced_fallback_matches`.
+
+**The fused arm is public-only (2026-12-12).** Because the fused row's operands
+are public and the policy keeps them so, **no constant-time requirement attaches
+to `p256-fused-mul` while the policy holds**, and no CT pass is claimed for it.
+If the fused arm is ever extended to secret operands, a native CT gate entry is
+mandatory before it ships: a newer instrument whose guest CPUID exposes BMI2/ADX,
+or a binary branch/address audit plus dudect on real hardware.
 
 **Instrument capability versus host capability (2026-12-12).** The fused
 predicate is evaluated against the *instrument's* CPUID, not the physical host.
@@ -494,14 +511,15 @@ under this gate's ctgrind run both bits read 0 on any runner and the fused arm
 cannot be selected or executed. A hard `cios=1` requirement there is
 unsatisfiable and reads as a CT failure when it is not one. `ecdsa-fused`
 therefore exits **77** with a named
-`cios_unavailable reason=instrument_cpu_lacks_bmi2_adx` marker; the gate
-verifies the marker and records the row as **`SKIP`** (never `PASS`), still
-running the forced-off generic row. The run verdict becomes
+`cios_unavailable reason=public_operands_only+instrument_cpu_lacks_bmi2_adx`
+marker that records both the public-operand policy and the instrument limit; the
+gate verifies the marker and records the row as **`SKIP`** (never `PASS`), still
+running the mandatory forced-off generic row. The run verdict becomes
 `PASS_WITH_SKIP`. It still exits 2 if the CPU has both bits but the inherited
 `OPENSSL_ia32cap` clears one, so a stray override cannot silently downgrade the
 row, and it exits 2 for any fused row that runs on a capable instrument without
-the `cios=1` marker. No CT evidence is claimed for the fused arm while it is
-skipped.
+the `cios=1 public_operands_only=1 workload=verify` marker. No CT evidence is
+claimed for the fused arm while it is skipped.
 
 The gate also runs the drivers' own controls (`cmpcmp` must be silent,
 `cmpnaive` must fire, `modexp_len` must fire without a carrier), a

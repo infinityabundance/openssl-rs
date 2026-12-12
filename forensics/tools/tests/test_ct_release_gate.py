@@ -463,11 +463,79 @@ class MatrixTest(unittest.TestCase):
 
     def test_driver_reports_the_instrument_capability_skip(self):
         # The gate's skip contract and the driver must agree on the sentinel
-        # and the reason string, or the SKIP could be fabricated.
+        # and the exact reason, which now encodes both the policy and the
+        # missing instrument capability.
         src = (TOOLS.parents[1] / "courts/phase18/timing/ecdsa_ct.c").read_text()
-        self.assertIn("reason=instrument_cpu_lacks_bmi2_adx", src)
+        self.assertIn(
+            "reason=public_operands_only+instrument_cpu_lacks_bmi2_adx", src)
+        self.assertEqual(
+            gate.JUSTIFIED_SKIPS["p256-fused-mul"],
+            "public_operands_only+instrument_cpu_lacks_bmi2_adx")
         self.assertIn("return 77;", src)
         self.assertIn("override_clears_capability", src)
+
+    def test_fused_subject_is_repointed_to_verification(self):
+        # The fused row must drive ECDSA verification (public operands), not
+        # signing (Secret, generic).  The driver proves the workload, not just
+        # that the kernel ran.
+        src = (TOOLS.parents[1] / "courts/phase18/timing/ecdsa_ct.c").read_text()
+        self.assertIn("ECDSA_do_verify", src)
+        self.assertIn("workload=verify", src)
+        self.assertIn("public_operands_only=1", src)
+
+    def test_verification_workload_success_line_is_accepted(self):
+        text = (
+            "ecdsa_ct.base=0x1 ecdsa_do_sign=0x2 off=0x3\n"
+            "ecdsa_ct.ecdsa-fused.returned=1 cios=1 "
+            "public_operands_only=1 workload=verify\n"
+        )
+        self.assertEqual(gate.p256_fused_selection_proven(text), (True, ""))
+
+    def test_signing_driven_line_is_refused(self):
+        # The superseded signing line has the same cios=1 shape but names no
+        # public-operand verification workload; accepting it would attest the
+        # wrong subject.
+        text = "ecdsa_ct.ecdsa-fused.returned=1 cios=1\n"
+        accepted, why = gate.p256_fused_selection_proven(text)
+        self.assertFalse(accepted)
+        self.assertEqual(why, "signing_workload_refused")
+
+    def test_refusal_marker_is_not_a_selection_proof(self):
+        text = (
+            "ecdsa_ct.ecdsa-fused.cios_unavailable "
+            "reason=public_operands_only+instrument_cpu_lacks_bmi2_adx\n"
+        )
+        accepted, why = gate.p256_fused_selection_proven(text)
+        self.assertFalse(accepted)
+        self.assertEqual(why, "fused_selection_not_proven")
+
+    def test_skip_with_wrong_reason_is_refused(self):
+        # A skip that drops either half of the reason is not the declared skip.
+        for wrong in ("instrument_cpu_lacks_bmi2_adx",
+                      "public_operands_only",
+                      "public_operands_only+something_else"):
+            row = gate.Row("entry", "p256-fused-mul", "ecdsa_ct",
+                           "ecdsa-fused", "x", profile="p256_fused")
+            row.exit_code = gate.CT_SKIP_EXIT
+            row.verdict = "SKIP"
+            row.skip_reason = wrong
+            self.assertFalse(gate.skip_is_justified(row))
+
+    def test_fused_generic_row_cannot_be_skipped(self):
+        # The generic row is the arm that handles secrets; a skip is refused
+        # even with the fused row's exact reason and sentinel.
+        self.assertNotIn("p256-fused-mul-generic", gate.JUSTIFIED_SKIPS)
+        row = gate.Row("entry", "p256-fused-mul-generic", "ecdsa_ct",
+                       "ecdsa-generic", "x", profile="p256_generic")
+        row.exit_code = gate.CT_SKIP_EXIT
+        row.verdict = "SKIP"
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        self.assertFalse(gate.skip_is_justified(row))
+
+    def test_fused_profile_no_longer_absorbs_signing_contexts(self):
+        # The re-pointed row taints no secret; a signing context would mean the
+        # wrong workload ran, so the registry must not classify it.
+        self.assertEqual(gate.SYMBOL_REGISTRY.get("p256_fused"), [])
 
 
 class RetentionOnAbortTest(unittest.TestCase):
