@@ -49,6 +49,21 @@ record carrying the shorter list without that block is refused with
 ``CD_RESIDUAL_SAMPLE_UNBOUNDED``.  Declaring the bound does not close the omitted
 members: the failing row for the unrecorded remainder still fires.
 
+Streamed population (G12/G13)
+-----------------------------
+The exclusion verdict is adjudicated over the *population*, not the bounded
+prefix.  ``streamed_residual_population`` streams the digest-checked residual
+shards and classifies every record as ``pass`` (an ABI-contract bound),
+``explicitly_scoped`` (an enumerated closed target set, or a declared
+non-claim observed on the candidate) or ``fail`` (no bound).  Only counters and
+at most 20 example ids per category are retained.  The result is readable
+population-wide only when ``passing + failing + scoped == population`` and the
+shard digests chain to the recorded root; ``no_failing_exclusions`` requires
+``exclusion_population = "streamed-population"``, the invariant, and zero
+failing sites.  When the shards are absent the embedded prefix is used as
+``embedded-sample`` with ``population_wide: false``; a zero-failure sample is
+never a population-wide pass.
+
 Declared non-claims
 -------------------
 A limitation that is *provably* outside the claim may be declared a non-claim
@@ -2685,6 +2700,368 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     return result
 
 
+# --------------------------------------------------------------------------- #
+# streamed exclusion population (G12/G13)
+# --------------------------------------------------------------------------- #
+#
+# ``precision.residual_sites`` is a bounded *prefix* of the reachable residual
+# population, so an exclusion verdict computed from it answers "do the first
+# RESIDUAL_SITE_RECORD_LIMIT sites pass?", not "does the population pass?".
+# The sharded index covers every site; this section classifies that population
+# from the shards, one record at a time, and exposes counters rather than the
+# rows.  The verdict then reads the streamed totals, and the embedded prefix is
+# presentation only.
+#
+# A record is classified exactly as the per-row audit classifies the embedded
+# row (``_residual_site_scoped`` plus the registered slot/field observations):
+#
+#   * ``pass``               -- a per-site ABI-contract bound (external target
+#                               set the contract registry knows and scopes);
+#   * ``explicitly_scoped``  -- an enumerated in-image set (``CLOSED_TARGET_SET_*``
+#                               or an ABI class the closure engine reports as a
+#                               closed target set) or a residual field covered by
+#                               a complete declared non-claim;
+#   * ``fail``               -- no bound of either kind.
+#
+# Every record lands in exactly one category, so
+# ``passing + failing + scoped == population`` is the invariant the aggregate
+# must satisfy before it may be read population-wide.
+
+EXCLUSION_POPULATION_STREAMED = "streamed-population"
+EXCLUSION_POPULATION_EMBEDDED = "embedded-sample"
+EXCLUSION_POPULATION_SCHEMA = (
+    "openssl-rs/etp-t10/streamed-exclusion-population/v1")
+RESIDUAL_POPULATION_EXAMPLE_LIMIT = 20
+
+
+def _residual_record_site(record: dict) -> dict:
+    """The site shape the per-row observation helpers read, from a shard row."""
+    return {
+        "dso": record.get("dso"),
+        "function": record.get("function"),
+        "call_site": record.get("call_site"),
+        "reason": record.get("reason"),
+        "class": record.get("class"),
+        "text": record.get("text"),
+    }
+
+
+def _residual_record_id(record: dict, ordinal: int) -> str:
+    """A stable example id derived from the site identity, never the ordinal."""
+    module = record.get("dso")
+    function = record.get("function")
+    call_site = record.get("call_site")
+    if all(isinstance(v, str) and v for v in (module, function, call_site)):
+        return f"RESID:{module}:{function}:{call_site}"
+    return f"RESID:ordinal:{ordinal}"
+
+
+def _residual_declared_non_claim(field_record) -> bool:
+    """Whether a complete declared residual non-claim names this observed field."""
+    if not isinstance(field_record, dict):
+        return False
+    field = field_record.get("field")
+    for declaration in DECLARED_NON_CLAIMS:
+        selector = declaration.get("selector") or {}
+        if selector.get("kind") != "residual":
+            continue
+        if selector.get("field") and selector.get("field") != field:
+            continue
+        if _non_claim_missing(declaration):
+            continue
+        return True
+    return False
+
+
+def _streamed_residual_category(record: dict, identity: dict,
+                                repo: Path) -> str:
+    """Classify one residual record as ``pass`` / ``fail`` / ``explicitly_scoped``.
+
+    The class-based decision is the per-row rule.  For a ``materialised`` or
+    ``field`` record the registered slot/field observations are attempted, but
+    only when the recorded candidate resolves; an unresolvable candidate makes
+    the observation return ``None`` and the record is never silently promoted.
+    """
+    cls = record.get("class")
+    if not isinstance(cls, str) or not cls:
+        return "fail"
+    if cls.startswith(CLOSED_TARGET_SET_PREFIX):
+        return "explicitly_scoped"
+    try:
+        bound_kind = _closure_engine().classify_bound_kind(cls)
+    except Exception:  # noqa: BLE001 -- an unavailable classifier is not a pass
+        bound_kind = None
+    if bound_kind == "closed-target-set":
+        return "explicitly_scoped"
+    if cls in ("materialised", "field"):
+        site = _residual_record_site(record)
+        slot = _slot_contract_check(site, identity, repo)
+        if (isinstance(slot, dict)
+                and (slot.get("result") or {}).get("decision") == "bounded"):
+            return "pass"
+        observed, field_record = _field_contract_refusal(site, identity, repo)
+        if observed and _residual_declared_non_claim(field_record):
+            return "explicitly_scoped"
+    if _residual_site_scoped(cls):
+        return "pass"
+    return "fail"
+
+
+def _residual_population_result() -> dict:
+    return {
+        "schema": EXCLUSION_POPULATION_SCHEMA,
+        "population": EXCLUSION_POPULATION_EMBEDDED,
+        "population_covered": None,
+        "population_size": None,
+        "population_wide": False,
+        "invariant_holds": False,
+        "passing_total": 0,
+        "failing_total": 0,
+        "scoped_total": 0,
+        "passing_ids": [],
+        "failing_ids": [],
+        "scoped_ids": [],
+        "passing_ids_truncated": False,
+        "failing_ids_truncated": False,
+        "scoped_ids_truncated": False,
+        "index_present": False,
+        "index_verified": False,
+        "streamed_attempted": False,
+        "streamed_refused": False,
+        "root": None,
+        "recomputed_root": None,
+        "shard_count": None,
+        "total_records": None,
+        "refusals": [],
+    }
+
+
+def _accumulate_residual(result: dict, category: str,
+                         record: dict, ordinal: int) -> None:
+    key = {"pass": "passing", "fail": "failing",
+           "explicitly_scoped": "scoped"}[category]
+    result[f"{key}_total"] += 1
+    ids = result[f"{key}_ids"]
+    if len(ids) < RESIDUAL_POPULATION_EXAMPLE_LIMIT:
+        ids.append(_residual_record_id(record, ordinal))
+
+
+def _finalise_example_lists(result: dict) -> None:
+    for key in ("passing", "failing", "scoped"):
+        result[f"{key}_ids_truncated"] = (
+            result[f"{key}_total"] > len(result[f"{key}_ids"]))
+
+
+def _classify_embedded_population(receipt: dict, identity: dict,
+                                 repo: Path, result: dict) -> None:
+    """Classify the bounded embedded prefix (the fallback presentation)."""
+    precision = receipt.get("precision") or {}
+    sites = precision.get("residual_sites")
+    sites = sites if isinstance(sites, list) else []
+    totals = precision.get("totals") or {}
+    declared = totals.get("reachable_unresolved_sites")
+    for ordinal, record in enumerate(sites, 1):
+        if not isinstance(record, dict):
+            result["refusals"].append({
+                "code": "CD_EXCLUSION_POPULATION_MALFORMED",
+                "detail": f"precision.residual_sites[{ordinal - 1}] is not an object",
+                "source": "precision.residual_sites",
+            })
+            continue
+        _accumulate_residual(
+            result, _streamed_residual_category(record, identity, repo),
+            record, ordinal)
+    result["population_covered"] = len(sites)
+    result["population_size"] = declared if isinstance(declared, int) else len(sites)
+    # The embedded list is bounded and classified completely, so its own
+    # accounting is internally consistent; it is still not the population.
+    accounted = (result["passing_total"] + result["failing_total"]
+                 + result["scoped_total"])
+    result["invariant_holds"] = (
+        not result["refusals"] and accounted == len(sites))
+    _finalise_example_lists(result)
+
+
+def _resolve_shard_path(name: str, repo: Path,
+                        shard_root: Path | None) -> Path:
+    """Resolve one shard path; ``shard_root`` names a retained copy by basename."""
+    path = Path(name)
+    if path.is_absolute():
+        return path
+    candidate = repo / path
+    if candidate.is_file() or shard_root is None:
+        return candidate
+    return Path(shard_root) / path.name
+
+
+def streamed_residual_population(receipt: dict, *, identity: dict | None = None,
+                                 repo: Path = REPO_ROOT,
+                                 shard_root: Path | None = None) -> dict:
+    """Classify the residual population from the shards, in bounded memory.
+
+    The population is streamed one JSONL record at a time; only counters and at
+    most :data:`RESIDUAL_POPULATION_EXAMPLE_LIMIT` example ids per category are
+    retained.  The population size is the digest-checked index's
+    ``total_records``, cross-checked against the shard line count and
+    ``precision.totals.reachable_unresolved_sites``.  The result is readable
+    population-wide only when ``population == "streamed-population"`` and
+    ``invariant_holds`` is true, which requires
+    ``passing + failing + scoped == population``.
+
+    When the index is absent, or the shards cannot be read or do not verify,
+    the embedded prefix is classified instead and the result is labelled
+    ``embedded-sample`` with ``population_wide: false``.  A fallback is never a
+    pass: the verdict only accepts ``streamed-population`` with the invariant.
+    """
+    result = _residual_population_result()
+    identity = identity if identity is not None else _candidate_identity(receipt)
+    provenance = receipt.get("edge_provenance") or {}
+    index = provenance.get("residual_site_index")
+    precision = receipt.get("precision") or {}
+    totals = precision.get("totals") or {}
+    declared_population = totals.get("reachable_unresolved_sites")
+
+    if not isinstance(index, dict):
+        _classify_embedded_population(receipt, identity, repo, result)
+        return result
+
+    result["index_present"] = True
+    result["streamed_attempted"] = True
+    result["root"] = index.get("root")
+    result["shard_count"] = index.get("shard_count")
+    result["total_records"] = index.get("total_records")
+
+    def fall_back(code: str, detail: str, source: str) -> dict:
+        result["refusals"].append(
+            {"code": code, "detail": detail, "source": source})
+        result["streamed_refused"] = True
+        result["invariant_holds"] = False
+        result["population_wide"] = False
+        result["population"] = EXCLUSION_POPULATION_EMBEDDED
+        _classify_embedded_population(receipt, identity, repo, result)
+        return result
+
+    if index.get("schema") != RESIDUAL_INDEX_SCHEMA:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_INDEX_SCHEMA",
+            f"edge_provenance.residual_site_index.schema is "
+            f"{index.get('schema')!r}, not {RESIDUAL_INDEX_SCHEMA!r}",
+            "edge_provenance.residual_site_index.schema")
+    if index.get("algorithm") != RESIDUAL_INDEX_ALGORITHM:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_INDEX_ALGORITHM",
+            f"edge_provenance.residual_site_index.algorithm is "
+            f"{index.get('algorithm')!r}, not {RESIDUAL_INDEX_ALGORITHM!r}",
+            "edge_provenance.residual_site_index.algorithm")
+    shard_count = index.get("shard_count")
+    pattern = index.get("shard_pattern")
+    total = index.get("total_records")
+    if not isinstance(shard_count, int) or shard_count < 1:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_SHARDS",
+            f"edge_provenance.residual_site_index.shard_count is "
+            f"{shard_count!r}; a populated index has at least one shard",
+            "edge_provenance.residual_site_index.shard_count")
+    if not isinstance(pattern, str) or not pattern:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_PATTERN",
+            "edge_provenance.residual_site_index.shard_pattern names no path",
+            "edge_provenance.residual_site_index.shard_pattern")
+    if not isinstance(total, int) or total < 0:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_TOTAL",
+            f"edge_provenance.residual_site_index.total_records is {total!r}",
+            "edge_provenance.residual_site_index.total_records")
+    if isinstance(declared_population, int) and declared_population != total:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_TOTAL",
+            f"the index records {total} site(s) but "
+            f"precision.totals.reachable_unresolved_sites is "
+            f"{declared_population}",
+            "edge_provenance.residual_site_index.total_records against "
+            "precision.totals.reachable_unresolved_sites")
+
+    paths = []
+    digests = []
+    lines_total = 0
+    for ordinal in range(shard_count):
+        try:
+            name = pattern.format(ordinal=ordinal)
+        except (KeyError, IndexError, ValueError):
+            return fall_back(
+                "CD_EXCLUSION_POPULATION_PATTERN",
+                f"shard_pattern {pattern!r} does not accept an ordinal",
+                "edge_provenance.residual_site_index.shard_pattern")
+        path = _resolve_shard_path(name, repo, shard_root)
+        if not path.is_file():
+            return fall_back(
+                "CD_EXCLUSION_POPULATION_SHARD_MISSING",
+                f"shard {ordinal} is absent at {path}",
+                "edge_provenance.residual_site_index.shard_pattern")
+        digest, lines = _sha256_and_lines(path)
+        paths.append(path)
+        digests.append(digest)
+        lines_total += lines
+
+    recomputed = _residual_index_root(digests)
+    result["recomputed_root"] = recomputed
+    if index.get("root") != recomputed:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_ROOT",
+            f"the shard digests chain to {recomputed} but the receipt records "
+            f"root {index.get('root')}",
+            "edge_provenance.residual_site_index.root")
+    if lines_total != total:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_TOTAL",
+            f"the shard files hold {lines_total} record(s) but the index "
+            f"records {total}",
+            "edge_provenance.residual_site_index.total_records")
+    result["index_verified"] = True
+
+    ordinal = 0
+    for path in paths:
+        with open(path, "rb") as fh:
+            for lineno, raw in enumerate(fh, 1):
+                ordinal += 1
+                try:
+                    record = json.loads(raw)
+                except (ValueError, UnicodeDecodeError):
+                    return fall_back(
+                        "CD_EXCLUSION_POPULATION_MALFORMED",
+                        f"{path.name} line {lineno} is not JSON",
+                        f"shard:{path.name}:{lineno}")
+                _identity, problem = _shard_record_identity(record)
+                if problem is not None:
+                    return fall_back(
+                        "CD_EXCLUSION_POPULATION_MALFORMED",
+                        f"{path.name} line {lineno}: {problem}",
+                        f"shard:{path.name}:{lineno}")
+                _accumulate_residual(
+                    result, _streamed_residual_category(record, identity, repo),
+                    record, ordinal)
+
+    population = result["passing_total"] + result["failing_total"] \
+        + result["scoped_total"]
+    if ordinal != total or population != total:
+        return fall_back(
+            "CD_EXCLUSION_POPULATION_INVARIANT",
+            f"the exclusion invariant does not hold: passing "
+            f"{result['passing_total']} + failing {result['failing_total']} + "
+            f"explicitly_scoped {result['scoped_total']} = {population}, but "
+            f"the digest-checked population is {total} and {ordinal} record(s) "
+            "were streamed",
+            "edge_provenance.residual_site_index.total_records")
+
+    _finalise_example_lists(result)
+    result["population"] = EXCLUSION_POPULATION_STREAMED
+    result["population_covered"] = population
+    result["population_size"] = total
+    result["population_wide"] = True
+    result["invariant_holds"] = True
+    return result
+
+
 def _coverage_rows(receipt, consumer, repo: Path = REPO_ROOT) -> list:
     """Omissions the receipt records as counts or lists rather than per edge."""
     rows = []
@@ -3316,7 +3693,8 @@ def apply_declared_non_claims(receipt: dict, audit: dict | None = None) -> list:
 
 def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
                        repo: Path = REPO_ROOT, emit_declarations: bool = False,
-                       declared_non_claims=None) -> dict:
+                       declared_non_claims=None,
+                       shard_root: Path | None = None) -> dict:
     """Audit a closure receipt's omissions against the exclusion bar.
 
     ``emit_declarations`` is off by default: an audit of a historical receipt
@@ -3402,14 +3780,52 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         "declared_in_exclusion_reasons": declared,
         "complete": len(target_drop_rows) == declared,
     }
+
+    # The residual population is classified from the shards (G12/G13), not from
+    # the bounded embedded prefix.  When the shards verify, the residual
+    # category and the aggregate are population-wide; otherwise the embedded
+    # prefix is presentation only and ``population_wide`` is false, so a
+    # zero-failure sample is never read as a population-wide pass.
+    streamed = streamed_residual_population(
+        receipt, identity=identity, repo=repo, shard_root=shard_root)
+    streamed_ok = (streamed["population"] == EXCLUSION_POPULATION_STREAMED
+                   and streamed["invariant_holds"])
+    if streamed_ok:
+        other_failing = [r for r in failing
+                         if r["category"] != CATEGORY_RESIDUAL]
+        other_explained = [r for r in explained
+                           if r["category"] != CATEGORY_RESIDUAL]
+        exclusions_failing = len(other_failing) + streamed["failing_total"]
+        # The streamed residual failures are the ones this change makes
+        # population-wide, so they lead the example list.
+        failing_ids = (list(streamed["failing_ids"])
+                       + [r["id"] for r in other_failing])
+        explained_count = len(other_explained)
+        explained_ids = [r["id"] for r in other_explained]
+        categories[CATEGORY_RESIDUAL] = {
+            "rows": streamed["population_covered"],
+            "passing": streamed["passing_total"],
+            "failing": streamed["failing_total"],
+            "population": EXCLUSION_POPULATION_STREAMED,
+        }
+        if streamed["scoped_total"]:
+            categories[CATEGORY_RESIDUAL]["non_claim"] = streamed["scoped_total"]
+    else:
+        exclusions_failing = len(failing)
+        failing_ids = [r["id"] for r in failing]
+        explained_count = len(explained)
+        explained_ids = [r["id"] for r in explained]
+    failing_ids_truncated = exclusions_failing > len(failing_ids)
     return {
         "consumer": consumer,
         "exclusion_rows": len(rows),
-        "exclusions_failing": len(failing),
-        "failing_ids": [r["id"] for r in failing],
+        "exclusions_failing": exclusions_failing,
+        "failing_ids": failing_ids[:RESIDUAL_POPULATION_EXAMPLE_LIMIT],
+        "failing_ids_total": exclusions_failing,
+        "failing_ids_truncated": failing_ids_truncated,
         "exclusions_explained_by_declaration": {
-            "count": len(explained),
-            "ids": [r["id"] for r in explained],
+            "count": explained_count,
+            "ids": explained_ids[:RESIDUAL_POPULATION_EXAMPLE_LIMIT],
         },
         "declared_non_claims": emitted,
         "refused_non_claims": refused,
@@ -3417,6 +3833,16 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         "categories": categories,
         "target_drop_sample": sampled_target_drops,
         "sample_bound": residual_sample_bound(receipt),
+        "exclusion_population": streamed["population"],
+        "population_covered": streamed["population_covered"],
+        "population_size": streamed["population_size"],
+        "population_wide": streamed["population_wide"],
+        "exclusion_invariant_holds": streamed["invariant_holds"],
+        "exclusions_passing_total": streamed["passing_total"],
+        "exclusions_failing_total": streamed["failing_total"],
+        "exclusions_scoped_total": streamed["scoped_total"],
+        "exclusion_population_refusals": streamed["refusals"],
+        "residual_population": streamed,
         "candidate_identity": identity,
         "candidate_install": install,
         "inventory_availability": inventory,
@@ -3427,14 +3853,15 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
 def audit_receipt_path(path: Path, *, consumer: str | None = None,
                        commit=None, repo: Path = REPO_ROOT,
                        emit_declarations: bool = False,
-                       declared_non_claims=None) -> dict:
+                       declared_non_claims=None,
+                       shard_root: Path | None = None) -> dict:
     receipt = json.loads(Path(path).read_text(encoding="utf-8"))
     if consumer is None:
         consumer = receipt.get("family") or Path(path).stem
     return audit_receipt_dict(
         receipt, consumer=consumer, commit=commit, repo=repo,
         emit_declarations=emit_declarations,
-        declared_non_claims=declared_non_claims)
+        declared_non_claims=declared_non_claims, shard_root=shard_root)
 
 
 # --------------------------------------------------------------------------- #
@@ -4037,7 +4464,14 @@ def closure_receipt_failure(path: Path, *, repo: Path = REPO_ROOT,
         "bound_commit": commit,
         "exclusions_failing": audit["exclusions_failing"],
         "failing_ids": audit["failing_ids"][:20],
-        "failure_total": len(audit["failing_ids"]),
+        "failure_total": audit["failing_ids_total"],
+        "exclusion_population": audit["exclusion_population"],
+        "population_covered": audit["population_covered"],
+        "population_wide": audit["population_wide"],
+        "exclusion_invariant_holds": audit["exclusion_invariant_holds"],
+        "exclusions_passing_total": audit["exclusions_passing_total"],
+        "exclusions_failing_total": audit["exclusions_failing_total"],
+        "exclusions_scoped_total": audit["exclusions_scoped_total"],
     }
 
 

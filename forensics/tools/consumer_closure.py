@@ -41281,6 +41281,17 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
     blocked = counts.get("BLOCKED")
     unknown = counts.get("UNKNOWN")
     exclusions_failing = (closure_discipline or {}).get("exclusions_failing")
+    exclusion_population = (closure_discipline or {}).get("exclusion_population")
+    exclusion_invariant = (closure_discipline or {}).get(
+        "exclusion_invariant_holds")
+    population_wide = bool((closure_discipline or {}).get("population_wide"))
+    # A zero-failure *sample* is not a zero-failure *population*: the exclusion
+    # condition holds only when the residual population was streamed from the
+    # digest-checked shards and the pass+fail+scoped invariant held (G12/G13).
+    exclusions_population_wide = (
+        exclusion_population == "streamed-population"
+        and exclusion_invariant is True
+        and population_wide)
     material = _material_non_claim_ids(closure_discipline)
     enforced = (disposition_conflicts or {}).get("enforced")
     build_dirty = (dirty_state or {}).get("tracked_tree_dirty_build_relevant")
@@ -41294,7 +41305,8 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
             "observed": {"BLOCKED": blocked, "UNKNOWN": unknown},
         },
         "no_failing_exclusions": {
-            "value": exclusions_failing == 0 and not material,
+            "value": (exclusions_failing == 0 and not material
+                      and exclusions_population_wide),
             "observed": exclusions_failing,
         },
         "disposition_conflicts_not_enforced": {
@@ -41320,6 +41332,12 @@ def safe_compatible_adjudication(refusals, counts, closure_discipline,
         "conditions": conditions,
         "failing_conditions": failing,
         "material_non_claims": _material_non_claim_ids(closure_discipline),
+        "exclusion_population": (closure_discipline or {}).get(
+            "exclusion_population"),
+        "population_wide": bool((closure_discipline or {}).get(
+            "population_wide")),
+        "exclusion_invariant_holds": (closure_discipline or {}).get(
+            "exclusion_invariant_holds"),
     }
 
 
@@ -41361,9 +41379,17 @@ def closure_discipline_section(receipt: dict) -> dict:
         "bar": closure_discipline.BAR_REQUIREMENTS,
         "exclusion_rows": exclusions["exclusion_rows"],
         "exclusions_failing": exclusions["exclusions_failing"],
+        "exclusions_failing_total": exclusions["exclusions_failing_total"],
+        "exclusion_population": exclusions["exclusion_population"],
+        "population_covered": exclusions["population_covered"],
+        "population_wide": exclusions["population_wide"],
+        "exclusion_invariant_holds": exclusions["exclusion_invariant_holds"],
+        "exclusions_passing_total": exclusions["exclusions_passing_total"],
+        "exclusions_scoped_total": exclusions["exclusions_scoped_total"],
         "exclusions_explained_by_declaration": exclusions[
             "exclusions_explained_by_declaration"],
         "failing_ids": exclusions["failing_ids"],
+        "failing_ids_truncated": exclusions["failing_ids_truncated"],
         "declared_non_claims": exclusions.get("declared_non_claims") or [],
         "refused_non_claims": exclusions.get("refused_non_claims") or [],
         "categories": exclusions["categories"],

@@ -1805,13 +1805,24 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
     """
 
     @staticmethod
-    def _adjudicate(**overrides):
+    def _streamed(**extra):
+        """A closure-discipline observation that is population-wide by default."""
+        return {
+            "exclusions_failing": 0,
+            "exclusion_population": "streamed-population",
+            "exclusion_invariant_holds": True,
+            "population_wide": True,
+            **extra,
+        }
+
+    @classmethod
+    def _adjudicate(cls, **overrides):
         import consumer_closure as cc
 
         inputs = {
             "refusals": [],
             "counts": {"BLOCKED": 0, "UNKNOWN": 0},
-            "closure_discipline": {"exclusions_failing": 0},
+            "closure_discipline": cls._streamed(),
             "disposition_conflicts": {"enforced": False},
             "dirty_state": {"tracked_tree_dirty_build_relevant": False},
         }
@@ -1831,7 +1842,7 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
             "no_blocked_or_unknown_obligations (UNKNOWN)": {
                 "counts": {"BLOCKED": 0, "UNKNOWN": 1}},
             "no_failing_exclusions": {
-                "closure_discipline": {"exclusions_failing": 143}},
+                "closure_discipline": self._streamed(exclusions_failing=143)},
             "disposition_conflicts_not_enforced": {
                 "disposition_conflicts": {"enforced": True}},
             "build_relevant_tree_clean": {
@@ -1849,7 +1860,7 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
 
         verdict = self._adjudicate(
             refusals=[{"code": "X", "detail": "d"}],
-            closure_discipline={"exclusions_failing": 143})
+            closure_discipline=self._streamed(exclusions_failing=143))
         conditions = verdict["conditions"]
         self.assertEqual(list(conditions), list(cc.SAFE_COMPATIBLE_CONDITION_NAMES))
         for name, condition in conditions.items():
@@ -1871,17 +1882,17 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
     def test_the_reason_names_the_failing_conditions(self) -> None:
         import consumer_closure as cc
 
-        verdict = self._adjudicate(closure_discipline={"exclusions_failing": 143})
+        verdict = self._adjudicate(
+            closure_discipline=self._streamed(exclusions_failing=143))
         reason = cc._compose_verdict_reason(
             "no refusal condition fired", verdict["failing_conditions"])
         self.assertIn("no_failing_exclusions", reason)
 
     def test_a_material_non_claim_keeps_no_failing_exclusions_false(self) -> None:
-        verdict = self._adjudicate(closure_discipline={
-            "exclusions_failing": 0,
-            "declared_non_claims": [
+        verdict = self._adjudicate(closure_discipline=self._streamed(
+            declared_non_claims=[
                 {"id": "MAT-0001", "material_limit": True}],
-        })
+        ))
         self.assertFalse(verdict["safe_compatible"])
         self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
         self.assertEqual(
@@ -1889,13 +1900,41 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
         self.assertEqual(verdict["material_non_claims"], ["MAT-0001"])
 
     def test_a_non_material_non_claim_does_not_block_graduation(self) -> None:
-        verdict = self._adjudicate(closure_discipline={
-            "exclusions_failing": 0,
-            "declared_non_claims": [
+        verdict = self._adjudicate(closure_discipline=self._streamed(
+            declared_non_claims=[
                 {"id": "NONMAT-0001", "material_limit": False}],
-        })
+        ))
         self.assertTrue(verdict["safe_compatible"])
         self.assertEqual(verdict["material_non_claims"], [])
+
+    def test_a_non_population_wide_sample_never_passes(self) -> None:
+        # G12: zero failing rows in the embedded prefix is not a population-wide
+        # pass.  The condition stays false unless the population was streamed.
+        verdict = self._adjudicate(closure_discipline={
+            "exclusions_failing": 0,
+            "exclusion_population": "embedded-sample",
+            "exclusion_invariant_holds": True,
+            "population_wide": False,
+        })
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+        self.assertEqual(
+            verdict["conditions"]["no_failing_exclusions"]["observed"], 0)
+        self.assertFalse(verdict["population_wide"])
+        self.assertEqual(verdict["exclusion_population"], "embedded-sample")
+
+    def test_a_streamed_population_without_the_invariant_never_passes(self) -> None:
+        # G12: the label alone is not enough; the pass+fail+scoped invariant
+        # must hold before a zero-failure count is population-wide.
+        verdict = self._adjudicate(closure_discipline={
+            "exclusions_failing": 0,
+            "exclusion_population": "streamed-population",
+            "exclusion_invariant_holds": False,
+            "population_wide": True,
+        })
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+        self.assertFalse(verdict["exclusion_invariant_holds"])
 
 
 def _git(cwd: Path, *argv: str) -> None:
@@ -2483,6 +2522,173 @@ class ResidualSiteIndexControls(unittest.TestCase):
             self.assertEqual(writer.total, 7)
             self.assertEqual([s["records"] for s in writer._shards], [3, 3, 1])
             self.assertEqual(len(writer.summary()["root"]), 64)
+
+
+class StreamedExclusionPopulationControls(unittest.TestCase):
+    """G12/G13: the exclusion verdict is population-wide, not sample-wide.
+
+    ``precision.residual_sites`` is a bounded prefix.  These controls build a
+    synthetic shard population whose first 200 members all pass and whose
+    single failure sits at position 250, and prove the streamed bar reports it
+    (non-vacuous).  The mirror (all pass) passes, the invariant violation
+    refuses, and the embedded-sample fallback is never read as population-wide.
+    """
+
+    PASS = "ABI_CONTRACT_DSO_EXPORT"      # external-contract bound -> pass
+    FAIL = "materialised"                 # no bound (no candidate DSO) -> fail
+    CLOSED = "ABI_CONTRACT_PROVIDER_HW_TABLE"  # closed target set -> scoped
+
+    def _index(self, tmp, classes, shard_size=64):
+        import consumer_closure as cc
+
+        writer = cc.ResidualSiteIndexWriter(
+            Path(tmp), "edge-records.test.residual-{ordinal:05d}.jsonl",
+            shard_size=shard_size)
+        for i, cls in enumerate(classes):
+            writer.add({
+                "dso": "libcrypto.so.3", "dso_sha256": "a" * 64,
+                "function": hex(0x100000 + i), "call_site": hex(0x200000 + i),
+                "reason": "synthetic", "class": cls, "text": "call *%rax",
+            })
+        writer.close()
+        return writer.summary(str(Path(tmp) / writer.filename_template))
+
+    def _receipt(self, index, population, embedded_classes):
+        return {
+            "family": "synthetic",
+            "candidate_identity": {
+                "install_prefix": "does/not/exist",
+                "libcrypto_so_3_sha256": "a" * 64,
+            },
+            "precision": {
+                "totals": {"reachable_unresolved_sites": population},
+                "residual_sites": [
+                    {"dso": "libcrypto.so.3", "function": hex(0x100000 + i),
+                     "call_site": hex(0x200000 + i), "reason": "synthetic",
+                     "class": cls, "text": "call *%rax"}
+                    for i, cls in enumerate(embedded_classes)],
+            },
+            "edge_provenance": {"residual_site_index": index},
+        }
+
+    @staticmethod
+    def _verdict(summary):
+        import consumer_closure as cc
+
+        return cc.safe_compatible_adjudication(
+            [], {"BLOCKED": 0, "UNKNOWN": 0},
+            {
+                "exclusions_failing": summary["failing_total"],
+                "exclusion_population": summary["population"],
+                "exclusion_invariant_holds": summary["invariant_holds"],
+                "population_wide": summary["population_wide"],
+            },
+            {"enforced": False},
+            {"tracked_tree_dirty_build_relevant": False})
+
+    def test_a_failure_beyond_the_embedded_prefix_fails_the_bar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            classes = [self.PASS] * 300
+            classes[249] = self.FAIL  # population position 250 (1-based)
+            index = self._index(tmp, classes)
+            receipt = self._receipt(index, 300, [self.PASS] * 200)
+
+            # The embedded prefix on its own has no residual failure and is not
+            # population-wide, so a sample-based verdict would be vacuous.
+            sample = cd.streamed_residual_population(
+                dict(receipt, edge_provenance={}))
+            self.assertEqual(sample["population"], "embedded-sample")
+            self.assertEqual(sample["failing_total"], 0)
+            self.assertFalse(sample["population_wide"])
+
+            audit = cd.audit_receipt_dict(
+                receipt, consumer="synthetic", repo=Path(tmp))
+            self.assertEqual(audit["exclusion_population"], "streamed-population")
+            self.assertEqual(audit["population_covered"], 300)
+            self.assertIs(audit["exclusion_invariant_holds"], True)
+            self.assertTrue(audit["population_wide"])
+            self.assertEqual(audit["exclusions_passing_total"], 299)
+            self.assertEqual(audit["exclusions_failing_total"], 1)
+            self.assertEqual(audit["exclusions_scoped_total"], 0)
+            self.assertEqual(audit["exclusions_failing"], 1)
+            failing_id = "RESID:libcrypto.so.3:%s:%s" % (
+                hex(0x100000 + 249), hex(0x200000 + 249))
+            self.assertIn(failing_id, audit["failing_ids"])
+            verdict = self._verdict(audit["residual_population"])
+            self.assertFalse(verdict["safe_compatible"])
+            self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+
+    def test_the_mirror_population_all_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = self._index(tmp, [self.PASS] * 300)
+            receipt = self._receipt(index, 300, [self.PASS] * 200)
+            audit = cd.audit_receipt_dict(
+                receipt, consumer="synthetic", repo=Path(tmp))
+            self.assertEqual(audit["exclusion_population"], "streamed-population")
+            self.assertIs(audit["exclusion_invariant_holds"], True)
+            self.assertTrue(audit["population_wide"])
+            self.assertEqual(audit["exclusions_passing_total"], 300)
+            self.assertEqual(audit["exclusions_failing_total"], 0)
+            self.assertEqual(audit["exclusions_failing"], 0)
+            verdict = self._verdict(audit["residual_population"])
+            self.assertTrue(verdict["safe_compatible"], verdict)
+
+    def test_the_scoped_category_is_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = self._index(
+                tmp, [self.PASS] * 299 + [self.CLOSED])
+            receipt = self._receipt(index, 300, [self.PASS] * 200)
+            audit = cd.audit_receipt_dict(
+                receipt, consumer="synthetic", repo=Path(tmp))
+            self.assertIs(audit["exclusion_invariant_holds"], True)
+            self.assertEqual(audit["exclusions_passing_total"], 299)
+            self.assertEqual(audit["exclusions_failing_total"], 0)
+            self.assertEqual(audit["exclusions_scoped_total"], 1)
+
+    def test_an_invariant_violation_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = self._index(tmp, [self.PASS] * 300)
+            # The index and shards hold 300 records but the receipt reports 301:
+            # the population cannot be reconciled, so the streamed bar refuses.
+            receipt = self._receipt(index, 301, [self.PASS] * 200)
+            summary = cd.streamed_residual_population(receipt, repo=Path(tmp))
+            self.assertFalse(summary["population_wide"])
+            self.assertIs(summary["invariant_holds"], False)
+            self.assertIn("CD_EXCLUSION_POPULATION_TOTAL",
+                          [r["code"] for r in summary["refusals"]])
+            verdict = self._verdict(summary)
+            self.assertFalse(verdict["safe_compatible"])
+            self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+
+    def test_a_malformed_shard_record_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = self._index(tmp, [self.PASS] * 300)
+            shard = Path(index["shard_pattern"].format(ordinal=0))
+            shard.write_bytes(shard.read_bytes() + b"{not json}\n")
+            digests = [hashlib.sha256(
+                Path(index["shard_pattern"].format(ordinal=i)).read_bytes()
+            ).hexdigest() for i in range(index["shard_count"])]
+            index = dict(index, root=cd._residual_index_root(digests),
+                         total_records=301)
+            receipt = self._receipt(index, 301, [self.PASS] * 200)
+            summary = cd.streamed_residual_population(receipt, repo=Path(tmp))
+            self.assertFalse(summary["population_wide"])
+            self.assertIs(summary["invariant_holds"], False)
+            self.assertIn("CD_EXCLUSION_POPULATION_MALFORMED",
+                          [r["code"] for r in summary["refusals"]])
+
+    def test_the_embedded_sample_fallback_is_not_population_wide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = self._receipt({}, 300, [self.PASS] * 200)
+            receipt["edge_provenance"] = {}
+            summary = cd.streamed_residual_population(receipt, repo=Path(tmp))
+            self.assertEqual(summary["population"], "embedded-sample")
+            self.assertEqual(summary["population_covered"], 200)
+            self.assertFalse(summary["population_wide"])
+            self.assertEqual(summary["failing_total"], 0)
+            verdict = self._verdict(summary)
+            self.assertFalse(verdict["safe_compatible"])
+            self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
 
 
 ANALYSIS_COMPLETENESS_LIMIT = (
