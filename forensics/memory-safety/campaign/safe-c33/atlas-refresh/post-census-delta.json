@@ -1,10 +1,10 @@
 {
   "schema": "openssl-rs/safe-c33/post-census-delta/v1",
   "kind": "census-classification-delta",
-  "generated_date": "2026-12-10",
+  "generated_date": "2026-12-12",
   "branch": "staging",
-  "source_head": "921d1f38422c2fb51b556bf6a41f7bc1cbee1e88",
-  "source_head_note": "Delta regenerated from the working tree at 921d1f384; the pinned census remains c09eef8b9.",
+  "source_head": "f37d1ec868e46d1dbc599fa27747ddbe50d4bcfd",
+  "source_head_note": "Delta regenerated from the working tree at f37d1ec86; the pinned census remains c09eef8b9.",
   "pinned_census": {
     "candidate_head": "c09eef8b94ce068c92557d9940decf50e8413c8c",
     "src_content_sha256": "dadc34c4f1da59e05b25b0076123b0d7715784a92c41903d15a6730ba7154a6a",
@@ -920,1532 +920,1532 @@
             "function": "X509_set_pubkey"
           },
           {
-            "line": 890,
+            "line": 895,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_new"
           },
           {
-            "line": 892,
+            "line": 903,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_free"
           },
           {
-            "line": 894,
+            "line": 909,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_up_ref"
           },
           {
-            "line": 896,
+            "line": 917,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_add_lookup"
           },
           {
-            "line": 901,
+            "line": 927,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_add_cert"
           },
           {
-            "line": 907,
+            "line": 937,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_load_file_ex"
           },
           {
-            "line": 914,
+            "line": 948,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_load_path"
           },
           {
-            "line": 920,
+            "line": 958,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_load_store_ex"
           },
           {
-            "line": 928,
+            "line": 970,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_set_default_paths_ex"
           },
           {
-            "line": 935,
+            "line": 983,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_new_ex"
           },
           {
-            "line": 940,
+            "line": 993,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_free"
           },
           {
-            "line": 943,
+            "line": 1002,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_init"
           },
           {
-            "line": 950,
+            "line": 1013,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_set_default"
           },
           {
-            "line": 955,
+            "line": 1024,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_set_ex_data"
           },
           {
-            "line": 961,
+            "line": 1033,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_get_error"
           },
           {
-            "line": 965,
+            "line": 1041,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_set_error"
           },
           {
-            "line": 970,
+            "line": 1051,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_get0_chain"
           },
           {
-            "line": 974,
+            "line": 1060,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_get1_chain"
           },
           {
-            "line": 978,
+            "line": 1070,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_set_verify_cb"
           },
           {
-            "line": 983,
+            "line": 1080,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_STORE_CTX_get0_param"
           },
           {
-            "line": 987,
+            "line": 1090,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_verify_cert"
           },
           {
-            "line": 992,
+            "line": 1100,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_free"
           },
           {
-            "line": 994,
+            "line": 1107,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_inherit"
           },
           {
-            "line": 999,
+            "line": 1117,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set1"
           },
           {
-            "line": 1004,
+            "line": 1127,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set_purpose"
           },
           {
-            "line": 1009,
+            "line": 1136,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set_trust"
           },
           {
-            "line": 1014,
+            "line": 1144,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set_depth"
           },
           {
-            "line": 1019,
+            "line": 1152,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set_auth_level"
           },
           {
-            "line": 1024,
+            "line": 1163,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_get0_host"
           },
           {
-            "line": 1030,
+            "line": 1174,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set1_host"
           },
           {
-            "line": 1037,
+            "line": 1186,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_add1_host"
           },
           {
-            "line": 1043,
+            "line": 1195,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set_hostflags"
           },
           {
-            "line": 1048,
+            "line": 1205,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_get0_peername"
           },
           {
-            "line": 1052,
+            "line": 1214,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_move_peername"
           },
           {
-            "line": 1057,
+            "line": 1224,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_get1_ip_asc"
           },
           {
-            "line": 1062,
+            "line": 1234,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set1_ip"
           },
           {
-            "line": 1068,
+            "line": 1244,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_set1_ip_asc"
           },
           {
-            "line": 1073,
+            "line": 1252,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_VERIFY_PARAM_get_depth"
           },
           {
-            "line": 1079,
+            "line": 1265,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_LOOKUP_ctrl"
           },
           {
-            "line": 1088,
+            "line": 1281,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_LOOKUP_ctrl_ex"
           },
           {
-            "line": 1098,
+            "line": 1295,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_LOOKUP_hash_dir"
           },
           {
-            "line": 1100,
+            "line": 1301,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_LOOKUP_file"
           },
           {
-            "line": 1102,
+            "line": 1307,
             "kind": "UNSAFE_FN_DEF",
             "function": "X509_LOOKUP_store"
           },
           {
-            "line": 1808,
+            "line": 2013,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 1816,
+            "line": 2021,
             "kind": "UNSAFE_FN_DEF",
             "function": "OBJ_txt2nid"
           },
           {
-            "line": 1831,
+            "line": 2036,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 1836,
+            "line": 2041,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_new"
           },
           {
-            "line": 1844,
+            "line": 2049,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_free"
           },
           {
-            "line": 1862,
+            "line": 2067,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 1879,
+            "line": 2084,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_num"
           },
           {
-            "line": 1885,
+            "line": 2090,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_push"
           },
           {
-            "line": 1894,
+            "line": 2099,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_value"
           },
           {
-            "line": 1903,
+            "line": 2108,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_free"
           },
           {
-            "line": 1909,
+            "line": 2114,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_pop_free"
           },
           {
-            "line": 1918,
+            "line": 2123,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_dup"
           },
           {
-            "line": 1926,
+            "line": 2131,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_find"
           },
           {
-            "line": 1935,
+            "line": 2140,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_insert"
           },
           {
-            "line": 1945,
+            "line": 2150,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_delete"
           },
           {
-            "line": 1955,
+            "line": 2160,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_set_cmp_func"
           },
           {
-            "line": 1964,
+            "line": 2169,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_sort"
           },
           {
-            "line": 1970,
+            "line": 2175,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_sk_unshift"
           },
           {
-            "line": 2075,
+            "line": 2280,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 2081,
+            "line": 2286,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_free"
           },
           {
-            "line": 2088,
+            "line": 2293,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_clear_free"
           },
           {
-            "line": 2094,
+            "line": 2299,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_dup"
           },
           {
-            "line": 2100,
+            "line": 2305,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_copy"
           },
           {
-            "line": 2106,
+            "line": 2311,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_num_bits"
           },
           {
-            "line": 2113,
+            "line": 2318,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_bin2bn"
           },
           {
-            "line": 2121,
+            "line": 2326,
             "kind": "UNSAFE_FN_DEF",
             "function": "BN_bn2bin"
           },
           {
-            "line": 2131,
+            "line": 2336,
             "kind": "UNSAFE_FN_DEF",
             "function": "SRP_Calc_A"
           },
           {
-            "line": 2143,
+            "line": 2348,
             "kind": "UNSAFE_FN_DEF",
             "function": "SRP_Calc_B_ex"
           },
           {
-            "line": 2156,
+            "line": 2361,
             "kind": "UNSAFE_FN_DEF",
             "function": "SRP_get_default_gN"
           },
           {
-            "line": 2163,
+            "line": 2368,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_BLD_push_BN"
           },
           {
-            "line": 2208,
+            "line": 2413,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 2213,
+            "line": 2418,
             "kind": "UNSAFE_FN_DEF",
             "function": "RSA_free"
           },
           {
-            "line": 2219,
+            "line": 2424,
             "kind": "UNSAFE_FN_DEF",
             "function": "RSA_up_ref"
           },
           {
-            "line": 2230,
+            "line": 2435,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_set_rsa_padding"
           },
           {
-            "line": 2241,
+            "line": 2446,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_set_rsa_mgf1_md"
           },
           {
-            "line": 2252,
+            "line": 2457,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_set_rsa_pss_saltlen"
           },
           {
-            "line": 2263,
+            "line": 2468,
             "kind": "UNSAFE_FN_DEF",
             "function": "d2i_RSAPrivateKey"
           },
           {
-            "line": 2321,
+            "line": 2526,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 2327,
+            "line": 2532,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_read_bio_X509"
           },
           {
-            "line": 2338,
+            "line": 2543,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_write_bio_X509"
           },
           {
-            "line": 2347,
+            "line": 2552,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_read_bio_X509_AUX"
           },
           {
-            "line": 2360,
+            "line": 2565,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_read_bio_PrivateKey_ex"
           },
           {
-            "line": 2373,
+            "line": 2578,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_read_bio_RSAPrivateKey"
           },
           {
-            "line": 2386,
+            "line": 2591,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_ASN1_read_bio"
           },
           {
-            "line": 2404,
+            "line": 2609,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_ASN1_write_bio"
           },
           {
-            "line": 2421,
+            "line": 2626,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_ASN1_read"
           },
           {
-            "line": 2437,
+            "line": 2642,
             "kind": "UNSAFE_FN_DEF",
             "function": "PEM_ASN1_write"
           },
           {
-            "line": 2597,
+            "line": 2802,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 2602,
+            "line": 2807,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_read"
           },
           {
-            "line": 2612,
+            "line": 2817,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_write"
           },
           {
-            "line": 2622,
+            "line": 2827,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_puts"
           },
           {
-            "line": 2628,
+            "line": 2833,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_indent"
           },
           {
-            "line": 2638,
+            "line": 2843,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_ctrl"
           },
           {
-            "line": 2649,
+            "line": 2854,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_int_ctrl"
           },
           {
-            "line": 2660,
+            "line": 2865,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_callback_ctrl"
           },
           {
-            "line": 2670,
+            "line": 2875,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_ctrl_pending"
           },
           {
-            "line": 2676,
+            "line": 2881,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_up_ref"
           },
           {
-            "line": 2682,
+            "line": 2887,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_free_all"
           },
           {
-            "line": 2688,
+            "line": 2893,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_set_data"
           },
           {
-            "line": 2694,
+            "line": 2899,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_get_data"
           },
           {
-            "line": 2700,
+            "line": 2905,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_set_init"
           },
           {
-            "line": 2706,
+            "line": 2911,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_get_init"
           },
           {
-            "line": 2712,
+            "line": 2917,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_set_shutdown"
           },
           {
-            "line": 2718,
+            "line": 2923,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_get_shutdown"
           },
           {
-            "line": 2724,
+            "line": 2929,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_set_flags"
           },
           {
-            "line": 2730,
+            "line": 2935,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_test_flags"
           },
           {
-            "line": 2736,
+            "line": 2941,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_clear_flags"
           },
           {
-            "line": 2742,
+            "line": 2947,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_get_retry_reason"
           },
           {
-            "line": 2748,
+            "line": 2953,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_set_retry_reason"
           },
           {
-            "line": 2754,
+            "line": 2959,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_copy_next_retry"
           },
           {
-            "line": 2760,
+            "line": 2965,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_push"
           },
           {
-            "line": 2769,
+            "line": 2974,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_pop"
           },
           {
-            "line": 2775,
+            "line": 2980,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_next"
           },
           {
-            "line": 2781,
+            "line": 2986,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_set_next"
           },
           {
-            "line": 2790,
+            "line": 2995,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_find_type"
           },
           {
-            "line": 2799,
+            "line": 3004,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_method_type"
           },
           {
-            "line": 2805,
+            "line": 3010,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_dump_indent"
           },
           {
-            "line": 2840,
+            "line": 3045,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_meth_new"
           },
           {
-            "line": 2849,
+            "line": 3054,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_meth_free"
           },
           {
-            "line": 2855,
+            "line": 3060,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_meth_set_write"
           },
           {
-            "line": 2865,
+            "line": 3070,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_new_bio_pair"
           },
           {
-            "line": 3080,
+            "line": 3285,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3096,
+            "line": 3301,
             "kind": "UNSAFE_FN_DEF",
             "function": "CRYPTO_new_ex_data"
           },
           {
-            "line": 3106,
+            "line": 3311,
             "kind": "UNSAFE_FN_DEF",
             "function": "CRYPTO_free_ex_data"
           },
           {
-            "line": 3117,
+            "line": 3322,
             "kind": "UNSAFE_FN_DEF",
             "function": "CRYPTO_dup_ex_data"
           },
           {
-            "line": 3169,
-            "kind": "UNSAFE_EXTERN_BLOCK",
-            "function": "<top-level>"
-          },
-          {
-            "line": 3176,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "CONF_parse_list"
-          },
-          {
-            "line": 3209,
-            "kind": "UNSAFE_EXTERN_BLOCK",
-            "function": "<top-level>"
-          },
-          {
-            "line": 3217,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "CRYPTO_set_mem_functions"
-          },
-          {
-            "line": 3240,
-            "kind": "UNSAFE_EXTERN_BLOCK",
-            "function": "<top-level>"
-          },
-          {
-            "line": 3245,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "openssl_rs_err_set_error"
-          },
-          {
-            "line": 3261,
-            "kind": "UNSAFE_EXTERN_BLOCK",
-            "function": "<top-level>"
-          },
-          {
-            "line": 3274,
-            "kind": "UNSAFE_EXTERN_BLOCK",
-            "function": "<top-level>"
-          },
-          {
-            "line": 3279,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "OPENSSL_init_crypto"
-          },
-          {
-            "line": 3297,
-            "kind": "UNSAFE_EXTERN_BLOCK",
-            "function": "<top-level>"
-          },
-          {
-            "line": 3305,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "HMAC_CTX_free"
-          },
-          {
-            "line": 3311,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "HMAC_Update"
-          },
-          {
-            "line": 3321,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "HMAC_Final"
-          },
-          {
-            "line": 3331,
-            "kind": "UNSAFE_FN_DEF",
-            "function": "HMAC_size"
-          },
-          {
-            "line": 3375,
+            "line": 3374,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
             "line": 3381,
             "kind": "UNSAFE_FN_DEF",
+            "function": "CONF_parse_list"
+          },
+          {
+            "line": 3414,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3422,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "CRYPTO_set_mem_functions"
+          },
+          {
+            "line": 3445,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3450,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "openssl_rs_err_set_error"
+          },
+          {
+            "line": 3466,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3479,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3484,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "OPENSSL_init_crypto"
+          },
+          {
+            "line": 3502,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3510,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_CTX_free"
+          },
+          {
+            "line": 3516,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_Update"
+          },
+          {
+            "line": 3526,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_Final"
+          },
+          {
+            "line": 3536,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "HMAC_size"
+          },
+          {
+            "line": 3580,
+            "kind": "UNSAFE_EXTERN_BLOCK",
+            "function": "<top-level>"
+          },
+          {
+            "line": 3586,
+            "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_DIR_read"
           },
           {
-            "line": 3390,
+            "line": 3595,
             "kind": "UNSAFE_FN_DEF",
             "function": "OPENSSL_DIR_end"
           },
           {
-            "line": 3412,
+            "line": 3617,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3420,
+            "line": 3625,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_BLD_free"
           },
           {
-            "line": 3426,
+            "line": 3631,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_BLD_to_param"
           },
           {
-            "line": 3503,
+            "line": 3708,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3517,
+            "line": 3722,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3534,
+            "line": 3739,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3540,
+            "line": 3745,
             "kind": "UNSAFE_FN_DEF",
             "function": "openssl_rs_init_crypto"
           },
           {
-            "line": 3552,
+            "line": 3757,
             "kind": "UNSAFE_FN_DEF",
             "function": "openssl_rs_conf_ssl_name_find"
           },
           {
-            "line": 3562,
+            "line": 3767,
             "kind": "UNSAFE_FN_DEF",
             "function": "openssl_rs_conf_ssl_get"
           },
           {
-            "line": 3573,
+            "line": 3778,
             "kind": "UNSAFE_FN_DEF",
             "function": "openssl_rs_conf_ssl_get_cmd"
           },
           {
-            "line": 3623,
+            "line": 3828,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3630,
+            "line": 3835,
             "kind": "UNSAFE_FN_DEF",
             "function": "ASYNC_WAIT_CTX_get_all_fds"
           },
           {
-            "line": 3642,
+            "line": 3847,
             "kind": "UNSAFE_FN_DEF",
             "function": "ASYNC_WAIT_CTX_get_changed_fds"
           },
           {
-            "line": 3654,
+            "line": 3859,
             "kind": "UNSAFE_FN_DEF",
             "function": "ASYNC_WAIT_CTX_get_status"
           },
           {
-            "line": 3696,
+            "line": 3901,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3702,
+            "line": 3907,
             "kind": "UNSAFE_FN_DEF",
             "function": "CTLOG_STORE_new_ex"
           },
           {
-            "line": 3711,
+            "line": 3916,
             "kind": "UNSAFE_FN_DEF",
             "function": "CTLOG_STORE_free"
           },
           {
-            "line": 3717,
+            "line": 3922,
             "kind": "UNSAFE_FN_DEF",
             "function": "CTLOG_STORE_load_file"
           },
           {
-            "line": 3726,
+            "line": 3931,
             "kind": "UNSAFE_FN_DEF",
             "function": "CTLOG_STORE_load_default_file"
           },
           {
-            "line": 3756,
+            "line": 3961,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3764,
+            "line": 3969,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_open"
           },
           {
-            "line": 3776,
+            "line": 3981,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_load"
           },
           {
-            "line": 3784,
+            "line": 3989,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_eof"
           },
           {
-            "line": 3790,
+            "line": 3995,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_error"
           },
           {
-            "line": 3796,
+            "line": 4001,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_close"
           },
           {
-            "line": 3802,
+            "line": 4007,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_INFO_free"
           },
           {
-            "line": 3808,
+            "line": 4013,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_INFO_get0_CERT"
           },
           {
-            "line": 3816,
+            "line": 4021,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_INFO_get0_NAME"
           },
           {
-            "line": 3824,
+            "line": 4029,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_STORE_INFO_get_type"
           },
           {
-            "line": 3890,
+            "line": 4095,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 3896,
+            "line": 4101,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_fetch"
           },
           {
-            "line": 3906,
+            "line": 4111,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_free"
           },
           {
-            "line": 3912,
+            "line": 4117,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_get_key_length"
           },
           {
-            "line": 3920,
+            "line": 4125,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_get_iv_length"
           },
           {
-            "line": 3925,
+            "line": 4135,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_CTX_new"
           },
           {
-            "line": 3931,
+            "line": 4141,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_CTX_free"
           },
           {
-            "line": 3937,
+            "line": 4147,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_CTX_ctrl"
           },
           {
-            "line": 3948,
+            "line": 4158,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_CIPHER_CTX_get_iv_length"
           },
           {
-            "line": 3957,
+            "line": 4167,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_EncryptInit_ex"
           },
           {
-            "line": 3970,
+            "line": 4180,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DecryptInit_ex"
           },
           {
-            "line": 3983,
+            "line": 4193,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_EncryptUpdate"
           },
           {
-            "line": 3995,
+            "line": 4205,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_EncryptFinal_ex"
           },
           {
-            "line": 4006,
+            "line": 4216,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DecryptUpdate"
           },
           {
-            "line": 4018,
+            "line": 4228,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DecryptFinal_ex"
           },
           {
-            "line": 4194,
+            "line": 4404,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 4201,
+            "line": 4411,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestSignInit"
           },
           {
-            "line": 4213,
+            "line": 4423,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestVerifyInit"
           },
           {
-            "line": 4225,
+            "line": 4435,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_fetch"
           },
           {
-            "line": 4235,
+            "line": 4445,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_free"
           },
           {
-            "line": 4241,
+            "line": 4451,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_get_size"
           },
           {
-            "line": 4244,
+            "line": 4459,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_CTX_new"
           },
           {
-            "line": 4250,
+            "line": 4465,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_CTX_free"
           },
           {
-            "line": 4256,
+            "line": 4471,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_CTX_reset"
           },
           {
-            "line": 4262,
+            "line": 4477,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MD_CTX_copy_ex"
           },
           {
-            "line": 4271,
+            "line": 4486,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestInit_ex"
           },
           {
-            "line": 4281,
+            "line": 4496,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestUpdate"
           },
           {
-            "line": 4291,
+            "line": 4506,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestFinal_ex"
           },
           {
-            "line": 4302,
+            "line": 4517,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestSign"
           },
           {
-            "line": 4315,
+            "line": 4530,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_DigestVerify"
           },
           {
-            "line": 4447,
+            "line": 4662,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 4451,
+            "line": 4666,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_set_params"
           },
           {
-            "line": 4465,
+            "line": 4680,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get_bn_param"
           },
           {
-            "line": 4474,
+            "line": 4689,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_free"
           },
           {
-            "line": 4478,
+            "line": 4693,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_up_ref"
           },
           {
-            "line": 4480,
+            "line": 4701,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_new"
           },
           {
-            "line": 4485,
+            "line": 4706,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_set1_DH"
           },
           {
-            "line": 4493,
+            "line": 4714,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_print_public"
           },
           {
-            "line": 4502,
+            "line": 4723,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get_id"
           },
           {
-            "line": 4506,
+            "line": 4727,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get_base_id"
           },
           {
-            "line": 4510,
+            "line": 4731,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_is_a"
           },
           {
-            "line": 4517,
+            "line": 4738,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get_security_bits"
           },
           {
-            "line": 4522,
+            "line": 4743,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get_size"
           },
           {
-            "line": 4526,
+            "line": 4747,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get1_encoded_public_key"
           },
           {
-            "line": 4534,
+            "line": 4755,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get_group_name"
           },
           {
-            "line": 4543,
+            "line": 4764,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_assign"
           },
           {
-            "line": 4551,
+            "line": 4772,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_set_type"
           },
           {
-            "line": 4559,
+            "line": 4780,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_new_raw_public_key_ex"
           },
           {
-            "line": 4570,
+            "line": 4791,
             "kind": "UNSAFE_FN_DEF",
             "function": "openssl_rs_evp_pkey_q_keygen"
           },
           {
-            "line": 4581,
+            "line": 4802,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_eq"
           },
           {
-            "line": 4588,
+            "line": 4809,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_copy_parameters"
           },
           {
-            "line": 4595,
+            "line": 4816,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_missing_parameters"
           },
           {
-            "line": 4601,
+            "line": 4822,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_can_sign"
           },
           {
-            "line": 4605,
+            "line": 4826,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_new_from_name"
           },
           {
-            "line": 4613,
+            "line": 4834,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_new_from_pkey"
           },
           {
-            "line": 4621,
+            "line": 4842,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_free"
           },
           {
-            "line": 4625,
+            "line": 4846,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_set_signature_md"
           },
           {
-            "line": 4632,
+            "line": 4853,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_CTX_set_group_name"
           },
           {
-            "line": 4812,
+            "line": 5033,
             "kind": "UNSAFE_FN_DEF",
             "function": "cleanse"
           },
           {
-            "line": 4817,
+            "line": 5038,
             "kind": "UNSAFE_BLOCK",
             "function": "cleanse"
           },
           {
-            "line": 4825,
+            "line": 5046,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 4837,
+            "line": 5058,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_get_digestbyname"
           },
           {
-            "line": 4868,
+            "line": 5089,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 4873,
+            "line": 5094,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KEYEXCH_fetch"
           },
           {
-            "line": 4883,
+            "line": 5104,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KEYEXCH_free"
           },
           {
-            "line": 4889,
+            "line": 5110,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_SIGNATURE_fetch"
           },
           {
-            "line": 4899,
+            "line": 5120,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_SIGNATURE_free"
           },
           {
-            "line": 4908,
+            "line": 5129,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_get0_EC_KEY"
           },
           {
-            "line": 4959,
+            "line": 5180,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 4964,
+            "line": 5185,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_derive_init"
           },
           {
-            "line": 4970,
+            "line": 5191,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_derive_set_peer"
           },
           {
-            "line": 4979,
+            "line": 5200,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_derive"
           },
           {
-            "line": 4989,
+            "line": 5210,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_encrypt_init"
           },
           {
-            "line": 4996,
+            "line": 5217,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_encrypt"
           },
           {
-            "line": 5008,
+            "line": 5229,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_decrypt_init"
           },
           {
-            "line": 5015,
+            "line": 5236,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_decrypt"
           },
           {
-            "line": 5027,
+            "line": 5248,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_public_check"
           },
           {
-            "line": 5033,
+            "line": 5254,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_param_check_quick"
           },
           {
-            "line": 5040,
+            "line": 5261,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_keygen_init"
           },
           {
-            "line": 5047,
+            "line": 5268,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_generate"
           },
           {
-            "line": 5056,
+            "line": 5277,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_keygen"
           },
           {
-            "line": 5065,
+            "line": 5286,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_fromdata_init"
           },
           {
-            "line": 5072,
+            "line": 5293,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_fromdata"
           },
           {
-            "line": 5083,
+            "line": 5304,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_encapsulate_init"
           },
           {
-            "line": 5093,
+            "line": 5314,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_encapsulate"
           },
           {
-            "line": 5105,
+            "line": 5326,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_decapsulate_init"
           },
           {
-            "line": 5115,
+            "line": 5336,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_PKEY_decapsulate"
           },
           {
-            "line": 5279,
+            "line": 5500,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5287,
+            "line": 5508,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_Digest"
           },
           {
-            "line": 5323,
+            "line": 5544,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5329,
+            "line": 5550,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KDF_fetch"
           },
           {
-            "line": 5340,
+            "line": 5561,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KDF_derive"
           },
           {
-            "line": 5351,
+            "line": 5572,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KDF_free"
           },
           {
-            "line": 5357,
+            "line": 5578,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KDF_CTX_new"
           },
           {
-            "line": 5365,
+            "line": 5586,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_KDF_CTX_free"
           },
           {
-            "line": 5372,
+            "line": 5593,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_fetch"
           },
           {
-            "line": 5383,
+            "line": 5604,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_init"
           },
           {
-            "line": 5394,
+            "line": 5615,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_update"
           },
           {
-            "line": 5404,
+            "line": 5625,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_final"
           },
           {
-            "line": 5415,
+            "line": 5636,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_free"
           },
           {
-            "line": 5421,
+            "line": 5642,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_CTX_new"
           },
           {
-            "line": 5429,
+            "line": 5650,
             "kind": "UNSAFE_FN_DEF",
             "function": "EVP_MAC_CTX_free"
           },
           {
-            "line": 5432,
+            "line": 5657,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_construct_end"
           },
           {
-            "line": 5438,
+            "line": 5663,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_construct_utf8_string"
           },
           {
-            "line": 5448,
+            "line": 5673,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_construct_octet_string"
           },
           {
-            "line": 5458,
+            "line": 5683,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_construct_size_t"
           },
           {
-            "line": 5467,
+            "line": 5692,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_construct_uint"
           },
           {
-            "line": 5477,
+            "line": 5702,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_PARAM_free"
           },
           {
-            "line": 5606,
+            "line": 5831,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5616,
+            "line": 5841,
             "kind": "UNSAFE_FN_DEF",
             "function": "SRP_create_verifier_BN_ex"
           },
           {
-            "line": 5661,
+            "line": 5886,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5666,
+            "line": 5891,
             "kind": "UNSAFE_FN_DEF",
             "function": "RAND_bytes"
           },
           {
-            "line": 5673,
+            "line": 5898,
             "kind": "UNSAFE_FN_DEF",
             "function": "RAND_priv_bytes_ex"
           },
           {
-            "line": 5700,
+            "line": 5925,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5705,
+            "line": 5930,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_LIB_CTX_get_data"
           },
           {
-            "line": 5711,
+            "line": 5936,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_LIB_CTX_set0_default"
           },
           {
-            "line": 5717,
+            "line": 5942,
             "kind": "UNSAFE_FN_DEF",
             "function": "OSSL_LIB_CTX_get_conf_diagnostics"
           },
           {
-            "line": 5748,
+            "line": 5973,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5754,
+            "line": 5979,
             "kind": "UNSAFE_FN_DEF",
             "function": "EC_KEY_get0_group"
           },
           {
-            "line": 5762,
+            "line": 5987,
             "kind": "UNSAFE_FN_DEF",
             "function": "EC_GROUP_get_curve_name"
           },
           {
-            "line": 5787,
+            "line": 6012,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5792,
+            "line": 6017,
             "kind": "UNSAFE_FN_DEF",
             "function": "ENGINE_init"
           },
           {
-            "line": 5798,
+            "line": 6023,
             "kind": "UNSAFE_FN_DEF",
             "function": "ENGINE_finish"
           },
           {
-            "line": 5804,
+            "line": 6029,
             "kind": "UNSAFE_FN_DEF",
             "function": "ENGINE_get_ssl_client_cert_function"
           },
           {
-            "line": 5834,
+            "line": 6059,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5840,
+            "line": 6065,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_printf"
           },
           {
-            "line": 5857,
+            "line": 6082,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5863,
+            "line": 6088,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_get_rpoll_descriptor"
           },
           {
-            "line": 5873,
+            "line": 6098,
             "kind": "UNSAFE_FN_DEF",
             "function": "BIO_get_wpoll_descriptor"
           },
           {
-            "line": 5903,
+            "line": 6128,
             "kind": "UNSAFE_EXTERN_BLOCK",
             "function": "<top-level>"
           },
           {
-            "line": 5908,
+            "line": 6133,
             "kind": "UNSAFE_FN_DEF",
             "function": "COMP_get_type"
           },
           {
-            "line": 5915,
+            "line": 6140,
             "kind": "UNSAFE_FN_DEF",
             "function": "COMP_get_name"
           }
@@ -2748,13 +2748,13 @@
         "path": "src/ec/p256/fixed_base.rs",
         "status": "PARTIAL",
         "cfg_test_gated": false,
-        "production_sites": 8,
+        "production_sites": 10,
         "test_only_sites": 19,
         "allocator_seam_sites": 0,
         "production_by_kind": {
           "NONALLOC_FFI_CALL": 2,
-          "UNSAFE_BLOCK": 4,
-          "UNSAFE_FN_DEF": 2
+          "UNSAFE_BLOCK": 5,
+          "UNSAFE_FN_DEF": 3
         },
         "counts_by_boundary": {
           "B-ALLOC-SEAM": 0,
@@ -2767,32 +2767,42 @@
         },
         "unattributed": [
           {
-            "line": 515,
+            "line": 516,
             "kind": "UNSAFE_BLOCK",
             "function": "admits_group"
           },
           {
-            "line": 577,
+            "line": 578,
             "kind": "UNSAFE_BLOCK",
             "function": "method_takes_precedence"
           },
           {
-            "line": 759,
+            "line": 923,
             "kind": "UNSAFE_FN_DEF",
             "function": "try_fixed_base_mul"
           },
           {
-            "line": 814,
+            "line": 978,
             "kind": "UNSAFE_BLOCK",
             "function": "try_fixed_base_mul"
           },
           {
-            "line": 1394,
+            "line": 1037,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "try_double_scalar_mul"
+          },
+          {
+            "line": 1082,
+            "kind": "UNSAFE_BLOCK",
+            "function": "try_double_scalar_mul"
+          },
+          {
+            "line": 1850,
             "kind": "UNSAFE_FN_DEF",
             "function": "draw_typed_nonce"
           },
           {
-            "line": 1415,
+            "line": 1871,
             "kind": "UNSAFE_BLOCK",
             "function": "draw_typed_nonce"
           }
@@ -2806,7 +2816,7 @@
         "status": "TEST_ONLY",
         "cfg_test_gated": true,
         "production_sites": 0,
-        "test_only_sites": 3,
+        "test_only_sites": 9,
         "allocator_seam_sites": 0,
         "production_by_kind": {},
         "counts_by_boundary": {},
@@ -3592,12 +3602,12 @@
         "path": "src/owned_leaf/owned_str.rs",
         "status": "PARTIAL",
         "cfg_test_gated": false,
-        "production_sites": 19,
+        "production_sites": 21,
         "test_only_sites": 13,
         "allocator_seam_sites": 0,
         "production_by_kind": {
-          "UNSAFE_BLOCK": 12,
-          "UNSAFE_FN_DEF": 7
+          "UNSAFE_BLOCK": 13,
+          "UNSAFE_FN_DEF": 8
         },
         "counts_by_boundary": {
           "B-ALLOC-SEAM": 0,
@@ -3635,47 +3645,57 @@
             "function": "dup"
           },
           {
-            "line": 204,
+            "line": 210,
+            "kind": "UNSAFE_FN_DEF",
+            "function": "dup_released"
+          },
+          {
+            "line": 219,
+            "kind": "UNSAFE_BLOCK",
+            "function": "dup_released"
+          },
+          {
+            "line": 237,
             "kind": "UNSAFE_FN_DEF",
             "function": "strndup"
           },
           {
-            "line": 212,
+            "line": 245,
             "kind": "UNSAFE_BLOCK",
             "function": "strndup"
           },
           {
-            "line": 215,
+            "line": 248,
             "kind": "UNSAFE_BLOCK",
             "function": "strndup"
           },
           {
-            "line": 271,
+            "line": 304,
             "kind": "UNSAFE_FN_DEF",
             "function": "dup"
           },
           {
-            "line": 274,
+            "line": 307,
             "kind": "UNSAFE_BLOCK",
             "function": "dup"
           },
           {
-            "line": 289,
+            "line": 322,
             "kind": "UNSAFE_FN_DEF",
             "function": "strndup"
           },
           {
-            "line": 297,
+            "line": 330,
             "kind": "UNSAFE_BLOCK",
             "function": "strndup"
           },
           {
-            "line": 354,
+            "line": 387,
             "kind": "UNSAFE_BLOCK",
             "function": "as_c_str"
           },
           {
-            "line": 381,
+            "line": 414,
             "kind": "UNSAFE_BLOCK",
             "function": "drop"
           }

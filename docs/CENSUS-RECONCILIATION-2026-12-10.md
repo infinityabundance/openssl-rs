@@ -77,6 +77,15 @@ The release-facing **54 closure-zero-production files** figure is a different
 metric — *closure-zero-production*, not `ZERO_UNSAFE`. It is not reconciled here
 and must not be compared with 92 or 118 as though the three were the same count.
 
+**2026-12-12 addendum (reconciled at HEAD `f37d1ec86`).** The 54 is the subset
+of the **646-file union of the nine mechanism path closures** that has zero
+production operations, computed by the text census at this HEAD: 46
+`ZERO_UNSAFE` + 8 `TEST_ONLY`. It is a subset of the 137 files the same scan
+finds with zero production operations (118 `ZERO_UNSAFE` + 19 `TEST_ONLY`; the
+other 3 of the 22 `TEST_ONLY` files carry production operations), not a rival
+count. Published in `ATTRIBUTION.md` §“Published baseline —
+2026-12-12”.
+
 ## F. Conclusion
 
 - Both instruments measure the same **941-file** population and agree on the
