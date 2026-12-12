@@ -180,17 +180,17 @@
   "schema": "openssl-rs/a13/classification/1",
   "sourceIdentity": {
     "asOf": "2026-11-24",
-    "baseCommit": "cbf789ab68dc85a5dd46def8594a6f53d68e94d9",
+    "baseCommit": "95b23deb6c999f4b1d12fb44a18ac83432892941",
     "inputs": [
       {
         "bytes": 13079,
         "path": "evidence/a13/SIGNATURE.json",
-        "sha256": "73b3b69112522b8669cd5ff6cde13e0a60140b8637f911a168252fe924476603"
+        "sha256": "5b02828d09e5531fab91014fab77572414b452d576e369ad551a7306bae4bd4e"
       },
       {
         "bytes": 8248,
         "path": "evidence/a13/ARTEFACT.json",
-        "sha256": "9d3a04e04d7b258c4cf5b37492a02769e6bf8a30ac7d12aa6bca3b86a3d08010"
+        "sha256": "e96f687ac81c2980575f46a391b7a5b791b752022c35f71e52fc6768213a37d4"
       }
     ],
     "tool": {
