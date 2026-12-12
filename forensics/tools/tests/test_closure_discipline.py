@@ -2147,6 +2147,40 @@ class ResidualSiteIndexControls(unittest.TestCase):
         self.assertEqual(cc.residual_index_root(digests),
                          cd._residual_index_root(digests))
 
+    def test_the_index_summary_emits_the_analysis_derived_scope_marker(self):
+        """The receipt's index records that equality is against the derived set.
+
+        ``build_receipt`` embeds ``residual_site_index.summary()`` under
+        ``edge_provenance.residual_site_index``.  The marker is what keeps a
+        green equality from being read as a completeness proof.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self.assertEqual(index["population_scope"], "analysis-derived")
+            # ``assertIs`` fails if the constant is silently promoted, whereas
+            # a plain falsey check would admit ``None`` or ``0``.
+            self.assertIs(index["completeness_proven"], False)
+            self.assertFalse(index["completeness_proven"])
+            evidence = index["completeness_evidence"]
+            self.assertTrue(any(e["established"] is True for e in evidence))
+            self.assertTrue(any(e["established"] is False for e in evidence))
+
+    def test_the_verifier_result_keeps_completeness_unproven(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(result["verified"], result["refusals"])
+            self.assertEqual(result["population_scope"], "analysis-derived")
+            self.assertIs(result["completeness_proven"], False)
+            self.assertFalse(result["completeness_proven"])
+
+    def test_the_producer_and_verifier_share_one_scope_statement(self):
+        import consumer_closure as cc
+
+        self.assertEqual(cc.residual_site_index_scope(),
+                         cd.residual_site_index_scope())
+
     def test_the_coverage_row_passes_from_the_index(self):
         with tempfile.TemporaryDirectory() as tmp:
             _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)

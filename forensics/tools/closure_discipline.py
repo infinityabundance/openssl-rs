@@ -1917,6 +1917,82 @@ RESIDUAL_INDEX_SCHEMA = "openssl-rs/campaign/safe-c33/residual-site-index/v1"
 RESIDUAL_INDEX_ALGORITHM = "sha256-ordered-digest-chain/v1"
 RESIDUAL_INDEX_DOMAIN = b"openssl-rs/residual-site-index/v1\n"
 
+RESIDUAL_SITE_POPULATION_SCOPE = "analysis-derived"
+
+
+def residual_site_index_scope() -> dict:
+    """The scope of the equality :func:`residual_site_index` establishes.
+
+    The verifier proves exact set equality between the shard records and the
+    population *the analysis derived* -- the receipt's reachable-function
+    ledger joined to the edge-record sidecar.  That is not a proof that the
+    analysis enumerated every call edge: an edge the analysis never resolved to
+    a target (for example a ``call *%rax`` with no static or consumer-bound
+    value) does not admit its target, so a site reachable only through it is
+    absent from the ledger and hence from both sides of the equality.  Exact
+    equality can therefore hold while the true reachable population is larger.
+
+    Every consumer of the equality must carry this marker rather than inferring
+    completeness from a green set comparison.  ``completeness_proven`` is a
+    constant ``False`` until independent whole-binary evidence exists; a test
+    fails if it is silently promoted.
+    """
+    return {
+        "population_scope": RESIDUAL_SITE_POPULATION_SCOPE,
+        "completeness_proven": False,
+        "completeness_evidence": [
+            {
+                "axis": "represented-exactly-once",
+                "established": True,
+                "statement": (
+                    "every reachable site in the analysis-derived population "
+                    "has exactly one well-formed shard record; a duplicate, "
+                    "an omission, a malformed record or a foreign record "
+                    "refuses the equality"),
+            },
+            {
+                "axis": "digest-and-candidate-bound",
+                "established": True,
+                "statement": (
+                    "the shard digests chain to the recorded root and every "
+                    "record carries an artifact digest equal to the receipt's "
+                    "digest for its module, so the equality is bound to the "
+                    "exact candidate build"),
+            },
+            {
+                "axis": "analysis-derivation-complete",
+                "established": False,
+                "statement": (
+                    "the analysis derived the complete set of call edges.  An "
+                    "indirect transfer whose target it never resolved does not "
+                    "admit that target, so sites reachable only through it are "
+                    "absent from the sidecar and the ledger and are therefore "
+                    "absent from both sides of the equality; an omission inside "
+                    "the analysis is reproduced, not detected"),
+            },
+            {
+                "axis": "whole-binary-call-graph-soundness",
+                "established": False,
+                "statement": (
+                    "a sound whole-binary call-graph construction, with a "
+                    "stated soundness argument covering unresolved indirect "
+                    "transfers, reconciles the static edge set with the true "
+                    "edge set; no such construction is an input to this "
+                    "verifier"),
+            },
+            {
+                "axis": "dynamic-indirect-call-trace",
+                "established": False,
+                "statement": (
+                    "a dynamic trace over a corpus that reaches the indirect "
+                    "calls, reconciled with the static set, would witness the "
+                    "edges taken but still not prove unreachability; a trace "
+                    "may be recorded as observed execution, but none is "
+                    "reconciled here to establish completeness"),
+            },
+        ],
+    }
+
 
 def _residual_index_root(shard_digests) -> str:
     """Recompute the producer's ordered shard-digest chain, independently.
@@ -2233,6 +2309,7 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     result = {
         "schema": RESIDUAL_INDEX_SCHEMA,
         "present": isinstance(index, dict),
+        **residual_site_index_scope(),
         "verified": False,
         "root": None,
         "recomputed_root": None,

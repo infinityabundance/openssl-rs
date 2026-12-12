@@ -1,0 +1,151 @@
+# Reachability completeness scope — 2026-12-12
+
+Status: scope statement. Adds no claim and withdraws none.
+
+## 1. What this records
+
+`closure_discipline.residual_site_index` now establishes **exact set equality**
+between the receipt's residual-site shards and the population *the analysis
+derived*: the receipt's reachable-function ledger (`graph.closure.reachable_functions`,
+digest-checked) joined to the edge-record sidecar (`edge_provenance.records_path`,
+digest-checked). An external review asked us to distinguish that equality from
+independent proof that the *reachability analysis* is complete. This document
+records the distinction, and the receipt now carries it as machine-readable
+fields rather than leaving it to prose.
+
+The marker is emitted in two places, both derived from one definition
+(`closure_discipline.residual_site_index_scope`):
+
+- `edge_provenance.residual_site_index` — the index object itself, via
+  `consumer_closure.ResidualSiteIndexWriter.summary`;
+- `precision.residual_site_index` — beside the population counts, via
+  `consumer_closure.build_receipt`.
+
+The verifier's own result (`residual_site_index(...)`) also carries the same
+fields. The emitted fields are:
+
+| field | value | meaning |
+|---|---|---|
+| `population_scope` | `"analysis-derived"` | the population the equality is against |
+| `completeness_proven` | `false` | the analysis is **not** shown to be complete |
+| `completeness_evidence` | list of `{axis, established, statement}` | what is and is not established |
+| `completeness_evidence[].established` | `true` for the equality axes, `false` for the completeness axes | — |
+
+No existing field is renamed; the marker is additive.
+
+`completeness_proven` is a constant `false`. A unit test asserts it with
+`assertIs(..., False)` (and again with `assertFalse`) on both the producer's
+summary and the verifier's result, so a silent promotion fails the suite.
+
+## 2. What the verifier proves
+
+Within the population the analysis derived, `residual_site_index` establishes:
+
+- **Represented exactly once.** Every reachable residual site in the derived
+  population has exactly one shard record. A duplicate identity, an omitted
+  identity, and an unexpected identity each refuse; a malformed record is a
+  refusal, never a skip (no silent `continue`).
+- **Well-formed.** Every shard and sidecar record carries a module, a function
+  and a call site, each an `0x` hex address.
+- **Digest-bound.** The shard files re-hash to the recorded ordered digest chain
+  root (`sha256-ordered-digest-chain/v1`), so the shard content and order are
+  bound to the receipt without embedding the shards.
+- **Candidate-bound.** The receipt names a non-empty `candidate_identity` module
+  digest map; every record carries an explicit artifact digest equal to the
+  receipt's digest for its module. A record identified by a module name alone is
+  refused, and so is an absent receipt digest.
+- **Ledger-bound.** `graph.closure.reachable_functions_sha256` must equal the
+  digest of the embedded newline-terminated ledger, so the reachable-function
+  set the population is drawn from is checked, not assumed.
+
+These are properties of the *index against the analysis's own output*.
+
+## 3. What it does not prove
+
+It does **not** prove that the analysis derived the complete set of call edges,
+and therefore does **not** prove that the derived population is the true
+reachable population. The check answers "does the index cover the analysis's
+population?", not "is the analysis's population the true population?".
+
+The failure mode is structural, not hypothetical. Consider a `call *%rax` whose
+target the analysis never resolved:
+
+- if the containing function is reachable, the call site is recorded in the
+  sidecar as `UNRESOLVED` and appears in the derived population — but the
+  *target* it reaches is not admitted, because no static, consumer-supplied or
+  bounded value pins it;
+- if a target function is reachable only through that unresolved transfer, that
+  function (and every site inside it) is absent from the reachable-function
+  ledger. It is therefore absent from the sidecar population *and* absent from
+  the shards. Both sides of the equality omit the same member, so exact set
+  equality still holds while the true reachable population is larger.
+
+The equality is reproduced from the analysis's own derivation. An omission
+inside that derivation is inherited, not detected.
+
+Two declared non-claims are relevant and are not softened here:
+
+- **LIMIT-0003** (residual may-bound): the residual bound is a may-bound. It
+  over-approximates *within its admitted target set* and so cannot hide a
+  reachable target that the bound admits. It is not a completeness proof.
+- **LIMIT-0004** (analysis-input-completeness): the analysis's input derivation
+  is not a proof of input completeness. A derivation that starts reading a new
+  section must extend the enumeration, and two candidates with identical
+  enumerated inputs but a different unenumerated fact would collide. This limit
+  is deliberately **not** a declared non-claim in the closed registry; it is
+  closable only by real work.
+
+Coverage truncation (`COV-0001`) is likewise closable only by real work and is
+not declared as a non-claim.
+
+## 4. Independent evidence that would be required
+
+Either of the following would raise the claim from "equality with the derived
+set" to evidence about the true reachable set. Both are independent of the
+equality the verifier establishes today.
+
+1. **A sound whole-binary call-graph construction** with a stated soundness
+   argument: every indirect transfer is either resolved to a closed target set
+   or bounded by an argument that provably over-approximates the true target
+   set, including transfers the current resolver never resolves. The soundness
+   argument is the load-bearing artefact; a larger target set alone is not one.
+
+2. **A dynamic trace of indirect calls** over a corpus that reaches them,
+   reconciled with the static set. The reconciliation must account for
+   **both directions**: a statically claimed edge that never executes, and a
+   dynamically observed edge absent from the static set. A trace alone proves
+   execution, not unreachability; the reconciliation, not the trace, is the
+   evidence.
+
+### What exists today — exact
+
+- **Sound whole-binary call-graph construction: does not exist.** The engine
+  builds a conservative static graph over the candidate DSOs with per-site
+  evidence classes (`got_or_table`, `table`, `switch`, `field`, `materialised`)
+  and admits an explicit `UNRESOLVED` disposition when no evidence class pins a
+  site. That is an over-approximation *given its inputs*, not a soundness-proven
+  enumeration of every call edge. The input-completeness limit (LIMIT-0004) is
+  an open limitation, not a discharged obligation.
+- **Reconciled dynamic trace: does not exist as completeness evidence.** A
+  dynamic trace can be supplied and is recorded as *observed execution only*;
+  it never narrows the graph and is not reconciled to establish that the static
+  set is complete. Its presence in a receipt is not a completeness claim.
+- The only completeness-like evidence today is the set equality against the
+  analysis-derived population described in §2. It is **not** whole-binary
+  completeness evidence, and `completeness_proven` therefore remains `false`.
+
+## 5. References
+
+- Verifier and scope definition:
+  `forensics/tools/closure_discipline.py` — `residual_site_index` docstring
+  (Scope paragraph), `residual_site_index_scope`, `RESIDUAL_SITE_POPULATION_SCOPE`.
+- Producer emission:
+  `forensics/tools/consumer_closure.py` — `residual_site_index_scope`,
+  `ResidualSiteIndexWriter.summary`, `build_receipt` (`precision.residual_site_index`).
+- Controls:
+  `forensics/tools/tests/test_closure_discipline.py` —
+  `ResidualSiteIndexControls.test_the_index_summary_emits_the_analysis_derived_scope_marker`,
+  `test_the_verifier_result_keeps_completeness_unproven`,
+  `test_the_producer_and_verifier_share_one_scope_statement`.
+- Standing standard: `AGENTS.md` §§2, 7, 19 (claims never exceed evidence;
+  deferred is never pass; a model or count is not a completeness proof).

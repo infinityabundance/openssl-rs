@@ -33146,6 +33146,20 @@ def residual_index_root(shard_digests) -> str:
     return h.hexdigest()
 
 
+def residual_site_index_scope() -> dict:
+    """The machine-readable scope of the residual-site index equality.
+
+    The receipt records, beside the index, that the equality it establishes is
+    against the *analysis-derived* population and is not a proof that the
+    analysis enumerated every call edge.  The canonical statement lives in
+    :func:`closure_discipline.residual_site_index_scope` so the producer, the
+    verifier and their tests read one definition.
+    """
+    import closure_discipline  # same directory; lazy to avoid an import cycle
+
+    return closure_discipline.residual_site_index_scope()
+
+
 def residual_sites_bound(population: int, sample: int) -> dict:
     """Describe `precision.residual_sites` as a sample of a population.
 
@@ -35716,6 +35730,7 @@ class ResidualSiteIndexWriter:
         return {
             "schema": self.schema,
             "algorithm": self.algorithm,
+            **residual_site_index_scope(),
             "shard_size": self.shard_size,
             "shard_count": len(self._shards),
             "total_records": self.total,
@@ -41949,6 +41964,7 @@ def build_receipt(args) -> dict:
             ],
         },
         "precision": {
+            "residual_site_index": residual_site_index_scope(),
             "purpose": (
                 "replace the global address-taken collapse with per-site, "
                 "evidence-bound target sets; every residual site states why it remains "
