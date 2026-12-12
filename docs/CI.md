@@ -378,8 +378,8 @@ Retention per family, after the 2026-12-12 fix:
 
 | family | consumer binary | retained path in the artifact | note |
 |---|---|---|---|
-| `openssh` | `install/bin/ssh` | `tmp/openssh-closure/<tag>/install/bin/ssh` | Non-hidden path, so it was already retained. A `RETENTION.json` now sits beside the build tree recording the resolved path, digest and size. |
-| `curl` | `lib/.libs/libcurl.so.4.8.0` | `tmp/curl-closure/<tag>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` | **Now retained.** The DSO is built under the *hidden* directory `lib/.libs/`; `actions/upload-artifact@v4` excludes hidden files by default, so runs 48986416926 and 48994948946 kept only `build-record.json` and dropped the binary. The upload step sets `include-hidden-files: true`. A `RETENTION.json` beside the build tree records the resolved path, digest and size. |
+| `openssh` | `install/bin/ssh` | `tmp/openssh-closure/<tag>/install/bin/ssh` | Non-hidden path, so it was already retained. A `court/closure/RETENTION-openssh-<run_id>.json` record (uploaded as `RETENTION-openssh-<run_id>.json`) captures the resolved path, digest and size. |
+| `curl` | `lib/.libs/libcurl.so.4.8.0` | `tmp/curl-closure/<tag>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` | **Now retained.** The DSO is built under the *hidden* directory `lib/.libs/`; `actions/upload-artifact@v4` excludes hidden files by default, so runs 48986416926 and 48994948946 kept only `build-record.json` and dropped the binary. The upload step sets `include-hidden-files: true`. A `court/closure/RETENTION-curl-<run_id>.json` record (uploaded as `RETENTION-curl-<run_id>.json`) captures the resolved path, digest and size. |
 
 Build layout, traced from the drivers (not guessed):
 
@@ -399,8 +399,17 @@ Build layout, traced from the drivers (not guessed):
 Guard: a dedicated step resolves the family's consumer with the same glob,
 requires exactly one match, `test -f`'s it (dereferencing symlinks) and fails the
 job (`::error::…; exit 1`) if it is absent, before the upload runs. It writes a
-small `RETENTION.json` next to the build tree containing the source glob, the
-resolved checkout-relative and absolute paths, the sha256 and the size.
+small `court/closure/RETENTION-<family>-<run_id>.json` record containing the
+source glob, the resolved checkout-relative and absolute paths, the sha256 and
+the size.
+
+The record is written under `court/closure/`, **not** beside the build tree
+inside `court/tmp/<family>-closure/<tag>/`: that directory is created by the
+court container as root and is not writable by the host user, so writing there
+failed with `PermissionError: [Errno 13]` (run 49033307252) *after* the closure
+had already succeeded, failing the job and skipping the upload. `court/closure/`
+is created by the host and is writable; the step still fails closed, with a clear
+message naming the directory, if it is ever not writable.
 
 **A retained binary is not a safety or compatibility result.** It only makes the
 receipt's `artifact_identity.sha256` independently checkable. The two curl runs on

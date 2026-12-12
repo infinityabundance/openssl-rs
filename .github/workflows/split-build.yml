@@ -671,12 +671,10 @@ jobs:
             openssh)
               # Already retained at a non-hidden path; do not stage a copy.
               pattern="court/tmp/openssh-closure/*/install/bin/ssh"
-              suffix="/install/bin/ssh"
               ;;
             curl)
               # Hidden component lib/.libs/ is why the binary was dropped before.
               pattern="court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
-              suffix="/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
               ;;
             *)
               echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
@@ -701,8 +699,18 @@ jobs:
           artifact_real="$(readlink -f "$artifact")"
           sha="$(sha256sum "$artifact_real" | cut -d' ' -f1)"
           size="$(stat -c %s "$artifact_real")"
-          root="${artifact%"$suffix"}"
-          retention="$root/RETENTION.json"
+          # Write the retention record to a host-writable directory. The build
+          # tree lives under court/tmp/<family>-closure/<tag>, which the court
+          # container creates as root and the host step cannot write (run
+          # 49033307252 failed with EACCES there after the closure had already
+          # succeeded). court/closure is created by the host and is writable.
+          retention_dir="court/closure"
+          mkdir -p "$retention_dir"
+          if [ ! -d "$retention_dir" ] || [ ! -w "$retention_dir" ]; then
+            echo "::error::retention directory '$retention_dir' is not writable for the host user; cannot record retention for '$CLOSURE_FAMILY' (run $RUN_ID)"
+            exit 1
+          fi
+          retention="$retention_dir/RETENTION-${CLOSURE_FAMILY}-${RUN_ID}.json"
           python3 - "$retention" "$CLOSURE_FAMILY" "$RUN_ID" "$artifact" \
               "$artifact_real" "$sha" "$size" "$pattern" <<'PY'
           import json
@@ -748,10 +756,9 @@ jobs:
             court/closure/read-set-trace.json
             court/tmp/v4-consumer-closure/edge-records.*.jsonl
             court/tmp/openssh-closure/*/install/bin/ssh
-            court/tmp/openssh-closure/*/RETENTION.json
             court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0
-            court/tmp/curl-closure/*/RETENTION.json
             court/tmp/curl-closure/*/build-record.json
+            court/closure/RETENTION-*.json
             court/closure/split/*.stripped
             court/closure/split/*.debug
             court/closure/split/*.split-report.json
