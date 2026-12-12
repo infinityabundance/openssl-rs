@@ -47,3 +47,18 @@ data files as well as prose.
 The ledger currently does **not** reflect the day's verified work. That is
 recorded here rather than papered over. No item is `DONE` on the strength of a
 run that was interrupted.
+
+## Second incident (same day) — reachability-scope subagent
+
+A subagent dispatched to emit the reachability-completeness scope marker failed
+with a context-length error (`24,586,146` requested against a `1,048,576`
+limit) after it had already written its edits. It made no commit.
+
+Partial output showed `162 tests` passing, but that is **not** treated as the
+validation result: the run was interrupted, so per §24.7/§25.6 the test result
+is `NOT_RUN` until a fresh, bounded validation runs it. The working-tree
+changes were inspected with `git status`/`--stat` and are retained for that
+validation; none is reported as passing.
+
+Reduced replacement: one bounded validation dispatch that (a) runs the named
+test module only and (b) greps the emitted field names — no source reading.
