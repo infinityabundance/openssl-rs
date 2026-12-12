@@ -2345,6 +2345,153 @@ class AnalysisReadSetWitnessControls(unittest.TestCase):
                          cd.DISPOSITION_ADMITTED)
 
 
+def _whole_file_read_set(*, inputs=None, expected=None, missing=None,
+                         extra=None, binding_match: bool = True) -> dict:
+    """A synthetic whole-file read-set witness for the LIMIT-0004 controls."""
+    inputs = inputs if inputs is not None else [
+        {"path": "/artifacts/install/lib/libcrypto.so.3", "size": 10,
+         "sha256": "c" * 64}]
+    expected = expected if expected is not None else [
+        "/artifacts/install/lib/libcrypto.so.3"]
+    missing = missing or []
+    extra = extra or []
+    return {
+        "schema": "openssl-rs/campaign/safe-c33/analysis-read-set-files/v1",
+        "root": "d" * 64,
+        "inputs": inputs,
+        "input_count": len(inputs),
+        "expected": expected,
+        "expected_count": len(expected),
+        "missing": missing,
+        "extra": extra,
+        "read_set_complete": not missing and not extra,
+        "candidate_binding": {
+            "all_match": binding_match,
+            "rows": [] if binding_match else [{
+                "soname": "libcrypto.so.3",
+                "recorded_sha256": "c" * 64,
+                "installed_candidate_sha256": "e" * 64,
+                "inventory_sha256": "c" * 64,
+                "match": False}],
+        },
+    }
+
+
+def _section_read_set_with_files(whole: dict) -> dict:
+    read_set = _declared_read_set(
+        observed_sections=[{"module": "libcrypto.so.3", "section": ".text"}])
+    read_set["read_set"] = whole
+    return read_set
+
+
+class WholeFileReadSetWitnessControls(unittest.TestCase):
+    """LIMIT-0004 is also witnessed at whole-file (path, size, sha256) level."""
+
+    def test_the_recorder_streams_and_deduplicates(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            subject = Path(tmp) / "input.bin"
+            subject.write_bytes(b"x" * 4096)
+            recorder = cc.ReadSetRecorder()
+            first = recorder.record(subject)
+            second = recorder.record(subject)  # must not re-hash or duplicate
+            self.assertEqual(first, second)
+            self.assertEqual(len(recorder.rows()), 1)
+            self.assertEqual(recorder.rows()[0]["size"], 4096)
+            self.assertEqual(recorder.rows()[0]["sha256"], first)
+            summary = cc.read_set_summary(
+                recorder, [subject], {"all_match": True, "rows": []})
+            self.assertTrue(summary["read_set_complete"])
+            self.assertEqual(len(summary["root"]), 64)
+            self.assertEqual(summary["missing"], [])
+            self.assertEqual(summary["extra"], [])
+
+    def test_the_root_is_domain_separated_and_order_independent(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp) / "a"
+            b = Path(tmp) / "b"
+            a.write_bytes(b"a")
+            b.write_bytes(b"b")
+            first = cc.ReadSetRecorder()
+            for p in (a, b):
+                first.record(p)
+            second = cc.ReadSetRecorder()
+            for p in (b, a):
+                second.record(p)
+            root = first.digest_root()
+            self.assertEqual(root, second.digest_root())
+            self.assertEqual(len(root), 64)
+            # The domain separator means the root is not a bare digest of the
+            # same tuples in another schema.
+            bare = hashlib.sha256()
+            for row in first.rows():
+                bare.update(
+                    f"{row['path']}\0{row['size']}\0{row['sha256']}\n".encode())
+            self.assertNotEqual(root, bare.hexdigest())
+
+    def test_a_complete_whole_file_read_set_passes(self) -> None:
+        whole = _whole_file_read_set()
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertTrue(row["bar"]["passes"], row["bar"])
+        self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ARGUMENT)
+        self.assertEqual(row["check"]["result"]["read_set_root"], "d" * 64)
+        self.assertTrue(row["check"]["result"]["read_set_complete"])
+
+    def test_an_expected_but_unread_input_refuses(self) -> None:
+        whole = _whole_file_read_set(
+            expected=["/artifacts/install/lib/libcrypto.so.3",
+                      "/artifacts/install/lib/libssl.so.3"],
+            missing=["/artifacts/install/lib/libssl.so.3"])
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("incomplete", row["reason"])
+        self.assertIn("libssl.so.3", row["reason"])
+
+    def test_an_extra_input_is_reported(self) -> None:
+        whole = _whole_file_read_set(extra=["/surprise/read.so"])
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("extra", row["reason"])
+        self.assertIn("/surprise/read.so", row["reason"])
+
+    def test_a_candidate_binding_mismatch_refuses(self) -> None:
+        whole = _whole_file_read_set(binding_match=False)
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("not bound", row["reason"])
+        self.assertIn("libcrypto.so.3", row["reason"])
+
+    def test_the_candidate_binding_matches_dso_install_and_inventory(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "install"
+            (install / "lib").mkdir(parents=True)
+            dso = install / "lib" / "libcrypto.so.3"
+            dso.write_bytes(b"crypto")
+            digest = hashlib.sha256(b"crypto").hexdigest()
+            recorder = cc.ReadSetRecorder()
+            recorder.record(dso)
+            classification = {"openssl_sonames": {"libcrypto.so.3": {
+                "resolved_path": str(dso), "inventory_sha256": digest}}}
+            binding = cc._candidate_dso_binding(
+                recorder, install, classification)
+            self.assertTrue(binding["all_match"], binding)
+            # A disagreeing inventory digest refuses the binding.
+            classification["openssl_sonames"]["libcrypto.so.3"][
+                "inventory_sha256"] = "0" * 64
+            binding = cc._candidate_dso_binding(
+                recorder, install, classification)
+            self.assertFalse(binding["all_match"])
+
+
 INLINING_LIMIT = (
     "inlined callees have no out-of-line function node; their code is "
     "attributed to the caller, so a source file whose only contribution is "

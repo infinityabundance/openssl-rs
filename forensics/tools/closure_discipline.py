@@ -2648,13 +2648,39 @@ def _analysis_read_set_arguments(read_set, candidate_identity,
                  if isinstance(first, dict) else "an unnamed input")
         return None, ("the analysis read-set contains an input the identity "
                       f"does not declare: {named}")
+    # Whole-file witness (path, size, sha256).  Present only on receipts built
+    # at tool version 7+; a historical receipt without it keeps the section-only
+    # bar.  When present it must be complete and bound to the candidate.
+    whole = read_set.get("read_set")
+    whole_result = None
+    if isinstance(whole, dict):
+        if whole.get("read_set_complete") is not True:
+            return None, (
+                "the whole-file analysis read-set is incomplete: missing "
+                f"{sorted(whole.get('missing') or [])}; extra "
+                f"{sorted(whole.get('extra') or [])}")
+        binding = whole.get("candidate_binding") or {}
+        if binding.get("all_match") is not True:
+            mismatched = [row for row in (binding.get("rows") or [])
+                          if not row.get("match")]
+            return None, (
+                "the whole-file analysis read-set is not bound to the "
+                "candidate: "
+                + json.dumps(mismatched, sort_keys=True))
+        whole_result = {
+            "read_set_root": whole.get("root"),
+            "read_set_input_count": whole.get("input_count"),
+            "read_set_complete": whole.get("read_set_complete"),
+        }
     check = {
         "procedure": (
             "compare precision.analysis_read_set.observed_sections and "
             "observed_files with graph.closure.analysis_identity.included_sections "
             "and the identity's per-module section descriptors; every recorded "
             "read is an identity (module, section, byte range) or (path, digest), "
-            "never input bytes"),
+            "never input bytes.  Also compare the whole-file read-set inputs "
+            "(path, size, sha256) against the declared whole-file input set and "
+            "bind each candidate DSO digest to the installed candidate"),
         "inputs": ["precision.analysis_read_set",
                    "graph.closure.analysis_identity"],
         "candidate_identity": candidate_identity,
@@ -2665,12 +2691,19 @@ def _analysis_read_set_arguments(read_set, candidate_identity,
             "observed_sections": read_set.get("observed_section_count"),
             "observed_files": read_set.get("observed_file_count"),
             "declared_sections": read_set.get("declared_sections"),
+            **(whole_result or {}),
         },
     }
     reason = (
         f"the derivation read {read_set.get('observed_section_count')} "
         f"section(s) and {read_set.get('observed_file_count')} whole file(s); "
         "every observed input is declared by the analysis identity")
+    if whole_result is not None:
+        reason += (
+            f"; the whole-file read-set records "
+            f"{whole_result['read_set_input_count']} input(s) with root "
+            f"{whole_result['read_set_root']}, all declared and bound to the "
+            "installed candidate")
     return check, reason
 
 

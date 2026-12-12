@@ -1004,6 +1004,169 @@ def analysis_read_set_summary(recorder: AnalysisReadSet, identity: dict) -> dict
 
 
 # --------------------------------------------------------------------------- #
+# whole-file analysis read-set witness (LIMIT-0004, file granularity)
+# --------------------------------------------------------------------------- #
+#
+# ``AnalysisReadSet`` records section identities *within* a DSO.  The witness
+# below records the opposite granularity: every whole-file input the derivation
+# opened -- the candidate DSOs, the consumer binary, an optional DWARF
+# sidecar, and the dependency-closure input documents (inventory, state,
+# campaign status).  For each it records ``{path, size, sha256}`` and compares
+# the observed set against an independently declared expected set, so
+# completeness is a measurement of the executed derivation rather than an
+# assumption about it.  A missing expected input makes the witness incomplete
+# and the LIMIT-0004 row must refuse.
+
+READ_SET_FILES_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set-files/v1"
+
+# Domain separator for the root, so a read-set digest cannot collide with a
+# digest computed over the same tuples in another schema.
+READ_SET_ROOT_DOMAIN = (
+    "openssl-rs/campaign/safe-c33/analysis-read-set-files/root/v1")
+
+
+class ReadSetRecorder:
+    """Whole-file read witness: ``{path, size, sha256}`` per input read.
+
+    The recorder is the single hashing authority for the inputs it records:
+    a path is hashed at most once (the digest is cached and reused), and the
+    digest is streamed in fixed-size chunks rather than held in memory.  A
+    caller that already computed a digest for a file it opened passes it to
+    :meth:`record` so the bytes are not hashed twice.
+    """
+
+    __slots__ = ("_records",)
+
+    def __init__(self) -> None:
+        self._records: dict[str, dict] = {}
+
+    def record(self, path, *, digest=None) -> str:
+        """Record that ``path`` was read; return its sha256 (cached).
+
+        ``digest``, when supplied, must be the sha256 of the file the caller
+        actually read; it is trusted and the file is not re-hashed.  ``size``
+        is always observed from the filesystem so a stale caller digest cannot
+        also misreport the extent.
+        """
+        p = Path(path)
+        key = str(p)
+        existing = self._records.get(key)
+        if existing is not None:
+            return existing["sha256"]
+        size = int(p.stat().st_size)
+        if digest is None:
+            digest = sha256_file(p)
+        self._records[key] = {"path": key, "size": size,
+                              "sha256": str(digest)}
+        return str(digest)
+
+    def digest_for(self, path) -> str | None:
+        rec = self._records.get(str(Path(path)))
+        return rec["sha256"] if rec is not None else None
+
+    def rows(self) -> list[dict]:
+        """The recorded inputs, sorted by path (a fresh list of copies)."""
+        return [dict(self._records[key]) for key in sorted(self._records)]
+
+    def paths(self) -> set[str]:
+        return set(self._records)
+
+    def is_empty(self) -> bool:
+        return not self._records
+
+    def digest_root(self) -> str:
+        """Domain-separated sha256 over the sorted ``(path, size, sha256)``."""
+        digest = hashlib.sha256()
+        digest.update(READ_SET_ROOT_DOMAIN.encode() + b"\0")
+        for row in self.rows():
+            digest.update(
+                f"{row['path']}\0{row['size']}\0{row['sha256']}\n".encode())
+        return digest.hexdigest()
+
+
+def read_set_summary(recorder: ReadSetRecorder, expected,
+                     candidate_binding=None) -> dict:
+    """Compare the whole-file read-set with an independently expected set.
+
+    ``expected`` is the set of paths the receipt declares it depends on.  A
+    path that was expected but never recorded is ``missing`` and makes the
+    read-set incomplete; a path that was read but not expected is ``extra`` and
+    is reported.  ``candidate_binding`` (from
+    :func:`_candidate_dso_binding`) binds each recorded DSO digest to the
+    installed candidate digest; a mismatch refuses.
+    """
+    observed_rows = recorder.rows()
+    observed = {row["path"] for row in observed_rows}
+    expected_set = {str(Path(p)) for p in (expected or ())}
+    missing = sorted(expected_set - observed)
+    extra = sorted(observed - expected_set)
+    binding = candidate_binding or {"all_match": None, "rows": []}
+    complete = not missing and not extra
+    return {
+        "schema": READ_SET_FILES_SCHEMA,
+        "root": recorder.digest_root(),
+        "root_rule": (
+            "sha256 over the domain string and the sorted (path, size, "
+            "sha256) tuples, NUL-separated fields and a newline-terminated "
+            "record"),
+        "domain": READ_SET_ROOT_DOMAIN,
+        "inputs": observed_rows,
+        "input_count": len(observed_rows),
+        "expected": sorted(expected_set),
+        "expected_count": len(expected_set),
+        "missing": missing,
+        "extra": extra,
+        "read_set_complete": complete,
+        "candidate_binding": binding,
+        "note": (
+            "every whole-file input the derivation opened is recorded and "
+            "compared against the receipt's declared input set; a missing "
+            "expected input or a read outside the set makes completeness "
+            "false.  The witness scopes the declared inputs; it does not "
+            "prove the declaration is exhaustive over future code."),
+    }
+
+
+def _candidate_dso_binding(recorder: ReadSetRecorder, install: Path,
+                           classification: dict) -> dict:
+    """Bind each recorded candidate DSO digest to the installed candidate.
+
+    For every loader-resolved OpenSSL DSO the recorded digest (the file the
+    derivation read) must equal both the digest of the installed candidate
+    file and the inventory's recorded digest.  A disagreement in any role is a
+    refusal, not a warning.
+    """
+    rows = []
+    all_match = True
+    for soname, rec in sorted(
+            (classification.get("openssl_sonames") or {}).items()):
+        resolved = rec.get("resolved_path")
+        recorded = recorder.digest_for(resolved) if resolved else None
+        install_path = install / "lib" / soname
+        candidate = sha256_file(install_path) if install_path.is_file() else None
+        inventory = rec.get("inventory_sha256")
+        match = (recorded is not None and candidate is not None
+                 and recorded == candidate
+                 and (inventory is None or inventory == recorded))
+        all_match = all_match and match
+        rows.append({
+            "soname": soname,
+            "recorded_path": str(resolved) if resolved else None,
+            "recorded_sha256": recorded,
+            "installed_candidate_sha256": candidate,
+            "inventory_sha256": inventory,
+            "match": match,
+        })
+    return {
+        "rule": (
+            "each recorded candidate DSO digest equals the installed "
+            "candidate digest and, where present, the inventory digest"),
+        "rows": rows,
+        "all_match": all_match if rows else None,
+    }
+
+
+# --------------------------------------------------------------------------- #
 # conservative static call graph
 # --------------------------------------------------------------------------- #
 
@@ -35580,9 +35743,12 @@ def _tool_identity() -> dict:
 
     Version 6 adds the declared-definition-set resolution rule
     (``declared_spans``); version 5 receipts remain valid and unchanged.
+    Version 7 adds the whole-file analysis read-set witness
+    (``precision.analysis_read_set.read_set``); older receipts remain valid,
+    and a receipt without the field keeps its historical row shape.
     """
     path = Path(__file__).resolve()
-    return {"path": TOOL, "version": 6,
+    return {"path": TOOL, "version": 7,
             "sha256": sha256_file(path),
             "schema": EDGE_RECORD_SCHEMA}
 
@@ -40594,6 +40760,10 @@ def build_receipt(args) -> dict:
     tool_identity = _tool_identity()
     tool_sha = tool_identity["sha256"]
     enforce_conflicts = bool(getattr(args, "enforce_disposition_conflicts", False))
+    # Whole-file read-set witness (LIMIT-0004): the recorder is created before
+    # any input is opened so every whole-file input the derivation reads can be
+    # recorded at its open point.
+    whole_file_reads = ReadSetRecorder()
     install = (repo / args.install).resolve()
     _EVIDENCE_ENV["repo"] = str(repo)
     _EVIDENCE_ENV["install"] = str(install)
@@ -40612,6 +40782,9 @@ def build_receipt(args) -> dict:
     inventory = json.loads(inventory_path.read_text())
     state_doc = json.loads(state_path.read_text())
     status_doc = json.loads(status_path.read_text())
+    # Record the dependency-closure input documents as whole-file reads.
+    for _doc_path in (inventory_path, state_path, status_path):
+        whole_file_reads.record(_doc_path)
     mechanisms = {m["id"]: dict(m, state_source=f"state.json#/mechanisms[id={m['id']}]")
                   for m in state_doc.get("mechanisms") or []}
     # CAMPAIGN-STATUS carries mechanism discharges newer than state.json (ERR-1).
@@ -40642,6 +40815,8 @@ def build_receipt(args) -> dict:
     refusals.extend(classification["problems"])
 
     artifact_sha = sha256_file(artifact)
+    # The consumer binary is a whole-file analysis input; record its read.
+    whole_file_reads.record(artifact, digest=artifact_sha)
     # ---- external DWARF sidecar identity (optional) ---------------------- #
     # A stripped same-link subject has no DWARF of its own; line attribution
     # must come from the sidecar produced by the same build.  Bind it to the
@@ -40657,6 +40832,8 @@ def build_receipt(args) -> dict:
         try:
             debug_subject = resolve_debug_subject(artifact, install, debug_file)
             debug_identity = debug_file_identity(debug_subject, debug_file, repo)
+            # The DWARF sidecar is a whole-file analysis input when supplied.
+            whole_file_reads.record(debug_file, digest=debug_identity["sha256"])
         except DebugFileRefusal as refusal:
             raise SystemExit(
                 f"debug-file refused [{refusal.code}]: {refusal.detail}")
@@ -40799,6 +40976,12 @@ def build_receipt(args) -> dict:
     analysis_read_set = AnalysisReadSet()
     for p in dso_paths.values():
         graphs[p.name] = DsoGraph(p, workdir, read_set=analysis_read_set)
+    # Each candidate DSO is a whole-file analysis input; record the digest the
+    # graph derivation computed so the bytes are not hashed a second time.
+    for p in dso_paths.values():
+        graph = graphs.get(p.name)
+        whole_file_reads.record(
+            p, digest=(graph.sha256 if graph is not None else None))
 
     import_nodes = set()
     for imp in imported:
@@ -40880,6 +41063,17 @@ def build_receipt(args) -> dict:
     analysis_ident = analysis_identity(graphs)
     analysis_read_witness = analysis_read_set_summary(
         analysis_read_set, analysis_ident)
+    # Whole-file read-set witness (LIMIT-0004): the expected set is the
+    # receipt's own declared whole-file dependencies; a missing or extra input
+    # makes the witness incomplete and the row refuses.
+    expected_whole_files = [artifact, *dso_paths.values(),
+                            inventory_path, state_path, status_path]
+    if debug_identity is not None:
+        expected_whole_files.append(debug_file)
+    candidate_binding = _candidate_dso_binding(
+        whole_file_reads, install, classification)
+    analysis_read_witness["read_set"] = read_set_summary(
+        whole_file_reads, expected_whole_files, candidate_binding)
 
     # ---- element-7-only fast path (development feedback, never a receipt) - #
     # The element-7 predicate needs exactly the graph, the precision resolver,
