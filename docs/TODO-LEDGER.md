@@ -2,9 +2,9 @@
 
 Authority: this file and `TODO-LEDGER.json` are the single tracked backlog. Every
 closed item names its evidence; every open item names its blocker and next action.
-Status ∈ {DONE, IN_PROGRESS, OPEN, BLOCKED, NOT_RUN, CLOSED}.
+Status ∈ {DONE, IN_PROGRESS, OPEN, PARTIAL, BLOCKED, NOT_RUN, CLOSED}.
 
-Last updated: 2026-12-11. Integration head: `staging` @ `e1791dde2`. Summary (counted from the JSON, not by hand): **DONE 126 / OPEN 29 / PARTIAL 11 / CLOSED 5 / NOT_RUN 3 / BLOCKED 4** (178 items)
+Last updated: 2026-12-11. Integration head: `staging` @ `e1791dde2`. Summary (counted from the JSON, not by hand): **DONE 126 / OPEN 29 / PARTIAL 12 / CLOSED 5 / NOT_RUN 3 / BLOCKED 4** (179 items)
 **2833 passed / 0 failed / 56 ignored** is the `current_test_floor` — set by the
 release-evidence run at `8433fd45d`, the published 0.0.66 source (`REL-SPLIT-0.0.66`;
 run 48474979752; `atlas-refresh/build-0.0.66.json`, `atlas-refresh/test-baseline.json`).
@@ -433,3 +433,9 @@ completed at `b74d29cb9` (A16) and `da59cfb94` (A11); the admission line reads
 | EVMECH-05 | DONE | NUL-delimited dirty-tree detection with both rename endpoints | none |
 | EVMECH-06 | DONE | Explicit identity for commit-plus-overlay input state | none |
 | ENV-01 | PARTIAL | Add the memguard installer to environment setup (documents + wrapper fail-closed verified; installation not performed) | none |
+
+## L. Contract validation — 2026-12-11
+
+| ID | Item | Status | Evidence / blocker | Next action |
+|---|---|---|---|---|
+| CONTRACT-VALIDATION-ADOPTION | Ownership-adoption constructors validated at call sites (first "contract validated" step, distinct from "contract documented") | PARTIAL | `docs/CONTRACT-VALIDATION-ADOPTION-2026-12-11.md` at source HEAD `f7082dac9`: 93 constructor definitions, 941 call sites; **428 ESTABLISHED (visible) / 19 ESTABLISHED (comment-only) / 493 DELEGATED / 0 UNPROVEN** after inspection; flagged `src/x509/pcy_tree.rs:339` is owner-derived and covered by the `SAFETY:` at `:311`. Validates contract reference and local discharge/transfer only — **no safety claim**. | Audit the 493 delegated sites (caller `unsafe fn`/`unsafe impl` plus C-ABI contracts such as `X509_free` and `*_dupctx`, asserted not verified); confirm the 19 comment-only provenances (`src/bn/blinding.rs:380`, `src/runtime/conf/conf_ssl.rs:205-209`, `src/ssl/record/rec_layer_s3.rs:286`); prefer allocator-direct construction over `adopt`/`take` where provenance is known in-function to shrink the delegation surface. |

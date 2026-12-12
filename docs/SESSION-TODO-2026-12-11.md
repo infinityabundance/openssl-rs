@@ -76,7 +76,7 @@ which their evidence was measured.
 
 ### P0 — contracts
 
-- [ ] Validate documented contracts at call sites rather than counting `# Safety` sections; the fresh compiler-backed census is still outstanding. **Status: TODO.**
+- [ ] Validate documented contracts at call sites rather than counting `# Safety` sections; the fresh compiler-backed census is still outstanding. **Status: PARTIAL-DONE** — the ownership-adoption constructors are audited (93 definitions, 941 call sites: 428 established-visible, 19 comment-only, 493 delegated, 0 unproven after inspection; the flagged `src/x509/pcy_tree.rs:339` is owner-derived and covered by the `SAFETY:` at `:311`), recorded in `docs/CONTRACT-VALIDATION-ADOPTION-2026-12-11.md`. **Next:** audit the 493 delegated sites (caller `unsafe fn`/`unsafe impl` and C-ABI contracts such as `X509_free` and `*_dupctx`, asserted rather than verified) and confirm the 19 comment-only sites (`src/bn/blinding.rs:380`, `src/runtime/conf/conf_ssl.rs:205-209`, `src/ssl/record/rec_layer_s3.rs:286`); prefer allocator-direct construction over `adopt`/`take` where provenance is known in-function to shrink the delegation surface. The fresh compiler-backed census remains outstanding, and this audit is not a safety claim.
 
 ### P1
 
