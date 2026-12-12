@@ -256,3 +256,30 @@ run; `jq`, `sha256sum`, `gh` need no memory cap):
 - `git status --short` — clean before this change; the only additions are this
   document, the `docs/SESSION-TODO-2026-12-12.md` A7 edit, and the ledger row
   update.
+
+## Superseded check — coverage identity binding (2026-12-12, later)
+
+The residual-site coverage verifier used for this run compared a record's
+module name to the candidate mapping and accepted it when no artifact digest
+was present. A later review found that a record from a different build with
+the same module name and no digest would not be refused, and that an empty
+candidate mapping passed. The verifier was strengthened so that:
+
+- an empty candidate mapping refuses;
+- every residual record must carry an artifact digest equal to the
+  candidate's digest for that module (module name alone is not identity);
+- the sidecar digest and the reachability-ledger digest are recomputed and
+  compared in both directions;
+- a different build with the same module name is a negative control.
+
+Under the strengthened rule this receipt is **not verified**: its shard
+records carry no `dso_sha256` (53,763 `CD_RESIDUAL_INDEX_CANDIDATE_DIGEST`
+refusals; the sidecar and ledger digests did match). The producer now emits
+`dso_sha256` per record.
+
+**Consequence for the verdict.** The five-condition conjunction was true
+under verifier v1. It is **not re-established** under v2 until the closure is
+re-run at a candidate built with the strengthened producer and verifier. This
+document is retained as the historical v1 measurement, not as a current
+`SAFE_COMPATIBLE` credential. The graduation claim is therefore **pending
+re-execution**; `docs/SESSION-TODO-2026-12-12.md` A7 records the downgrade.

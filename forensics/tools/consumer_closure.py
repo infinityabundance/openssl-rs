@@ -33951,6 +33951,11 @@ def _edge_record(g, site: dict, ordinal: int, oracle=None, seen_ids=None) -> dic
     return {
         "schema": EDGE_RECORD_SCHEMA,
         "edge_id": edge_id,
+        # The digest of the exact DSO this record was derived from.  The
+        # residual-site verifier requires it: a module name alone is not an
+        # artifact identity, so a record from another build with the same
+        # module name must be refused rather than matched.
+        "dso_sha256": getattr(g, "sha256", None),
         "semantic_identity": {
             "source_operation": site.get("text"),
             "operation_kind": site.get("kind"),
@@ -41340,7 +41345,8 @@ def build_receipt(args) -> dict:
     records_path.parent.mkdir(parents=True, exist_ok=True)
     residual_sites = {
         (d, hex(s.get("addr", 0))): {
-            "dso": d, "function": hex(f),
+            "dso": d, "dso_sha256": getattr(graphs[d], "sha256", None),
+            "function": hex(f),
             "call_site": hex(s.get("addr", 0)),
             "reason": s["reason"], "class": s["class"],
             "text": s["text"][:160],

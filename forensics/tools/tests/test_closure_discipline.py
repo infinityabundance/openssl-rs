@@ -2030,7 +2030,8 @@ class ResidualSiteIndexControls(unittest.TestCase):
 
         path = Path(tmp) / "edge-records.abcdef0123456789.jsonl"
         rows = {("libcrypto.so.3", hex(0x1000 + i)): {
-            "dso": "libcrypto.so.3", "function": hex(0x100 + i),
+            "dso": "libcrypto.so.3", "dso_sha256": "a" * 64,
+            "function": hex(0x100 + i),
             "call_site": hex(0x1000 + i), "reason": "r%d" % i,
             "class": "field", "text": "t%d" % i}
             for i in range(n)}
@@ -2040,6 +2041,7 @@ class ResidualSiteIndexControls(unittest.TestCase):
         for i in range(n):
             stream({
                 "edge_id": "edge-%d" % i,
+                "dso_sha256": "a" * 64,
                 "disposition": cc.DISPOSITION_UNRESOLVED,
                 "semantic_identity": {"artifact_local_witness": {
                     "module": "libcrypto.so.3",
@@ -2050,6 +2052,7 @@ class ResidualSiteIndexControls(unittest.TestCase):
         for j in range(3):
             stream({
                 "edge_id": "other-%d" % j,
+                "dso_sha256": "a" * 64,
                 "disposition": cc.DISPOSITION_PROVED,
                 "semantic_identity": {"artifact_local_witness": {
                     "module": "libcrypto.so.3",
@@ -2074,6 +2077,9 @@ class ResidualSiteIndexControls(unittest.TestCase):
         }
 
     def _receipt(self, index, population, embedded=1, ledger=None):
+        sidecar = (Path(index["shard_pattern"].format(ordinal=0)).parent
+                   / "edge-records.abcdef0123456789.jsonl")
+        sidecar_bytes = sidecar.read_bytes()
         return {
             "candidate_identity": {"libcrypto_so_3_sha256": "a" * 64},
             "graph": {"closure": (
@@ -2088,15 +2094,19 @@ class ResidualSiteIndexControls(unittest.TestCase):
             },
             "edge_provenance": {
                 "records_path": "edge-records.abcdef0123456789.jsonl",
+                "records_sha256": hashlib.sha256(sidecar_bytes).hexdigest(),
+                "sidecar_lines": sidecar_bytes.count(b"\n"),
                 "residual_site_index": index,
             },
         }
 
     def _append_sidecar_line(self, tmp, *, function, site, disposition,
-                             demotion=None, module="libcrypto.so.3"):
+                             demotion=None, module="libcrypto.so.3",
+                             digest="a" * 64):
         path = Path(tmp) / "edge-records.abcdef0123456789.jsonl"
         record = {
             "edge_id": "extra-sidecar-record",
+            "dso_sha256": digest,
             "disposition": disposition,
             "disposition_demotion": demotion,
             "semantic_identity": {"artifact_local_witness": {
@@ -2215,7 +2225,8 @@ class ResidualSiteIndexControls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
             self._rewrite_line(index, 0, 0, {
-                "dso": "libcrypto.so.3", "function": "0xdead",
+                "dso": "libcrypto.so.3", "dso_sha256": "a" * 64,
+                "function": "0xdead",
                 "call_site": "0xdead", "reason": "r", "class": "field",
                 "text": "t", "sidecar_line": 1})
             index = self._retie_root(index)
@@ -2256,6 +2267,99 @@ class ResidualSiteIndexControls(unittest.TestCase):
             candidate = self._first_code(result, "CD_RESIDUAL_INDEX_CANDIDATE")
             self.assertTrue(candidate, result["refusals"])
             self.assertIn("libother.so.3", candidate[0]["detail"])
+
+    def test_an_empty_candidate_mapping_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            # No ``*_sha256`` key: nothing can bind a record to a build.
+            receipt["candidate_identity"] = {"install_prefix": "nowhere"}
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            candidate = self._first_code(result, "CD_RESIDUAL_INDEX_CANDIDATE")
+            self.assertTrue(candidate, result["refusals"])
+            self.assertIn("empty candidate-module", candidate[0]["detail"])
+
+    def _shard_records(self, index, ordinal=0):
+        path = Path(index["shard_pattern"].format(ordinal=ordinal))
+        return [json.loads(line) for line in
+                path.read_text(encoding="utf-8").splitlines()]
+
+    def test_a_record_with_a_module_name_and_no_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            records = self._shard_records(index)
+            record = dict(records[0])
+            record.pop("dso_sha256", None)
+            self._rewrite_line(index, 0, 0, record)
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            digest = self._first_code(
+                result, "CD_RESIDUAL_INDEX_CANDIDATE_DIGEST")
+            self.assertTrue(digest, result["refusals"])
+            self.assertIn("module name alone is not identity",
+                          digest[0]["detail"])
+
+    def test_a_record_from_a_different_build_with_the_same_module_is_refused(self):
+        # Negative control: the module name matches, only the artifact digest
+        # differs.  A name-only binding would accept this record.
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            records = self._shard_records(index)
+            record = dict(records[0])
+            self.assertEqual(record["dso"], "libcrypto.so.3")
+            record["dso_sha256"] = "b" * 64
+            self._rewrite_line(index, 0, 0, record)
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            digest = self._first_code(
+                result, "CD_RESIDUAL_INDEX_CANDIDATE_DIGEST")
+            self.assertTrue(digest, result["refusals"])
+            self.assertIn("libcrypto.so.3", digest[0]["detail"])
+            self.assertIn("b" * 64, digest[0]["detail"])
+
+    def test_a_sidecar_digest_mismatch_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            receipt["edge_provenance"]["records_sha256"] = "0" * 64
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_SIDECAR_DIGEST"), result["refusals"])
+
+    def test_an_absent_sidecar_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            del receipt["edge_provenance"]["records_sha256"]
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_SIDECAR_DIGEST"), result["refusals"])
+
+    def test_a_ledger_entry_that_disagrees_with_its_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            ledger = receipt["graph"]["closure"]
+            ledger["reachable_functions"][0] = "libcrypto.so.3:0xdead:f0"
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
+
+    def test_an_absent_ledger_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            del receipt["graph"]["closure"]["reachable_functions_sha256"]
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
 
     def test_an_unresolved_site_outside_the_reachable_set_is_not_required(self):
         with tempfile.TemporaryDirectory() as tmp:

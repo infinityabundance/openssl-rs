@@ -49,9 +49,10 @@ prediction.
       `docs/OPENSSH-CLAIM-IMPACT-2026-12-12.md`.
       resolve non-claim / failing-row double counting by deriving one from the
       other (limitation appears once, once only, as a named non-claim).
-- [x] **A7 Adjudicate: re-run OpenSSH closure to a final measured
+- [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
+      **STATUS: graduated under verifier v1, PENDING re-execution under v2.**
       *DONE at run **48970797497*** (split-build, head `734ab3827`,
       `closure=true`, `closure_debug=split`, `l4_l7=false`): `verdict.state`
       **ACCEPTED**, `safe_compatible` **true**, `refusals []`,

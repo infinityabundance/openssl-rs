@@ -2084,30 +2084,89 @@ def _reachable_functions(receipt: dict):
                           "carries a non-hex address")
         pairs.append((module, value))
     digest = closure.get("reachable_functions_sha256")
-    if isinstance(digest, str) and digest:
-        recomputed = hashlib.sha256()
-        for entry in sorted(entries):
-            recomputed.update(entry.encode() + b"\n")
-        if recomputed.hexdigest() != digest:
-            return None, ("graph.closure.reachable_functions hashes to "
-                          f"{recomputed.hexdigest()}, not the recorded {digest}")
+    if not isinstance(digest, str) or not digest:
+        return None, ("graph.closure.reachable_functions carries no "
+                      "reachable_functions_sha256; the ledger cannot be "
+                      "independently validated against the bytes it records")
+    recomputed = hashlib.sha256()
+    for entry in sorted(entries):
+        recomputed.update(entry.encode() + b"\n")
+    if recomputed.hexdigest() != digest:
+        return None, ("graph.closure.reachable_functions hashes to "
+                      f"{recomputed.hexdigest()}, not the recorded {digest}")
     return pairs, None
 
 
-def _candidate_mismatch(module, digest, modules):
-    """Return ``None`` when a record's module belongs to the candidate.
+# Documented fields a record may use to carry its artifact digest.  The
+# canonical field is ``dso_sha256`` (emitted by the producer at the top level
+# of every shard and sidecar record); the others are accepted legacy shapes so
+# a record produced before the canonical field became mandatory can still be
+# admitted, but only when it carries a digest *somewhere* documented.  A bare
+# module name is never identity.
+_RECORD_ARTIFACT_DIGEST_FIELDS = (
+    "dso_sha256",
+    "artifact_sha256",
+)
 
-    A record is bound to the candidate by its module token; when it carries an
-    explicit digest it must equal the receipt's recorded digest for that module.
+
+def _record_artifact_digest(record):
+    """Return ``(digest, documented_field)`` for a record, or ``(None, None)``.
+
+    A record must bind to a specific artifact, not merely to a module name.
+    The top-level ``dso_sha256`` is canonical; ``artifact_sha256`` at the top
+    level or under ``semantic_identity`` (directly or in
+    ``semantic_identity.artifact_local_witness``) is accepted as a documented
+    legacy shape.  An unrecognised placement is treated as no digest, so the
+    caller refuses rather than guessing.
+    """
+    if not isinstance(record, dict):
+        return None, None
+    for field in _RECORD_ARTIFACT_DIGEST_FIELDS:
+        value = record.get(field)
+        if isinstance(value, str) and value:
+            return value, field
+    identity = record.get("semantic_identity")
+    if isinstance(identity, dict):
+        value = identity.get("artifact_sha256")
+        if isinstance(value, str) and value:
+            return value, "semantic_identity.artifact_sha256"
+        witness = identity.get("artifact_local_witness")
+        if isinstance(witness, dict):
+            value = witness.get("artifact_sha256")
+            if isinstance(value, str) and value:
+                return value, (
+                    "semantic_identity.artifact_local_witness.artifact_sha256")
+    return None, None
+
+
+def _candidate_mismatch(module, digest, modules):
+    """Return ``(refusal_code, detail)`` unless a record binds to the candidate.
+
+    A record is bound to the candidate by a *specific artifact digest*: its
+    module must map to a digest in the receipt's ``candidate_identity`` and the
+    record's own digest must equal it.  A module name alone is not identity, an
+    empty candidate-module mapping cannot bind anything, and a module whose
+    receipt digest is absent is refused rather than treated as matching.
     """
     if not modules:
-        return None
+        return ("CD_RESIDUAL_INDEX_CANDIDATE",
+                "the receipt's candidate_identity names no artifact digest; an "
+                "empty candidate-module mapping cannot bind any record")
     token = _module_token(module)
     if token not in modules:
-        return f"module {module!r} is not a module of the receipt candidate"
+        return ("CD_RESIDUAL_INDEX_CANDIDATE",
+                f"module {module!r} is not a module of the receipt candidate")
     expected = modules[token]
-    if isinstance(digest, str) and expected and digest != expected:
-        return (f"module {module!r} carries digest {digest}, not the receipt's "
+    if not isinstance(expected, str) or not expected:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE_DIGEST",
+                f"the receipt records no artifact digest for module {module!r}")
+    if not isinstance(digest, str) or not digest:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE_DIGEST",
+                f"module {module!r} carries no artifact digest; a module name "
+                "alone is not identity")
+    if digest != expected:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE_DIGEST",
+                f"module {module!r} maps to digest {digest}, not the receipt's "
                 f"{expected}")
     return None
 
@@ -2128,8 +2187,19 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
       is a refusal, never a skip);
     * uniqueness: no two shard records share a site identity, enforced by a
       temporary SQLite unique index rather than an in-memory set;
-    * candidate binding: every record's module is a module of the receipt's
-      ``candidate_identity`` (and any explicit digest matches it);
+    * candidate binding: the receipt names a non-empty ``candidate_identity``
+      module digest map, and every record carries an explicit artifact digest
+      equal to the receipt's digest for its module; a record identified by a
+      module name alone is refused, and so is a module whose receipt digest is
+      absent;
+    * sidecar binding: ``edge_provenance.records_sha256`` (and, when present,
+      ``edge_provenance.admissibility.records_sha256``) must equal the digest
+      of the exact sidecar bytes streamed here; a missing or mismatched digest
+      refuses;
+    * ledger binding: ``graph.closure.reachable_functions_sha256`` is required
+      and must equal the digest of the newline-terminated ledger entries; the
+      ledger is embedded in the receipt, so those entries are the bytes the
+      analysis recorded;
     * exact set equality: the shard identities equal the reachable residual
       sites the sidecar records, derived independently from the shards.  The
       producer writes a shard row only for a site whose containing function is
@@ -2146,6 +2216,15 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     Each of the shard and sidecar stream is inserted into the same on-disk
     SQLite index, so peak memory stays flat regardless of population.  The
     ordered shard-digest chain root is re-derived as before.
+
+    **Scope.**  The verifier establishes exact set equality between the shard
+    records and the population *the analysis derived*: the receipt's own
+    reachable-function ledger and edge-record sidecar.  It does **not** prove
+    that the reachability analysis itself is complete.  A site the analysis
+    omitted from both the sidecar and the ledger is invisible here, so a
+    reachability omission inside the analysis is reproduced rather than
+    detected.  This check answers "does the index cover the analysis's
+    population?", not "is the analysis's population the true population?".
     """
     provenance = receipt.get("edge_provenance") or {}
     index = provenance.get("residual_site_index")
@@ -2268,6 +2347,12 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
     provenance = receipt.get("edge_provenance") or {}
     records_path = provenance.get("records_path")
     modules = _candidate_modules(receipt)
+    if not modules:
+        refuse("CD_RESIDUAL_INDEX_CANDIDATE",
+               "the receipt's candidate_identity names no artifact digest; an "
+               "empty candidate-module mapping cannot bind any record, so no "
+               "record is shown to belong to this build", "candidate_identity")
+        return result
     reachable, reachability_problem = _reachable_functions(receipt)
     if reachability_problem is not None:
         refuse("CD_RESIDUAL_INDEX_REACHABILITY", reachability_problem,
@@ -2342,11 +2427,13 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                                    f"shard {ordinal} line {lineno}: {problem}",
                                    f"shard:{ordinal}:{lineno}")
                             continue
+                        digest, _digest_field = _record_artifact_digest(record)
                         mismatch = _candidate_mismatch(
-                            identity[0], record.get("dso_sha256"), modules)
+                            identity[0], digest, modules)
                         if mismatch is not None:
-                            refuse("CD_RESIDUAL_INDEX_CANDIDATE",
-                                   f"shard {ordinal} line {lineno}: {mismatch}",
+                            code, detail = mismatch
+                            refuse(code,
+                                   f"shard {ordinal} line {lineno}: {detail}",
                                    f"shard:{ordinal}:{lineno}")
                             continue
                         if not insert("shard", identity):
@@ -2359,8 +2446,14 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                                    f"shard:{ordinal}:{lineno}")
 
             # Pass B: the sidecar, streamed again for the independent population.
+            # The same bytes are hashed so the receipt's recorded digest can be
+            # independently compared with what this verifier actually read.
+            sidecar_hasher = hashlib.sha256()
+            sidecar_lines = 0
             with open(sidecar, "rb") as fh:
                 for lineno, raw in enumerate(fh, 1):
+                    sidecar_hasher.update(raw)
+                    sidecar_lines += 1
                     try:
                         record = json.loads(raw)
                     except (ValueError, UnicodeDecodeError):
@@ -2375,11 +2468,13 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                                f"sidecar line {lineno}: {problem}",
                                f"sidecar:{lineno}")
                         continue
+                    digest, _digest_field = _record_artifact_digest(record)
                     mismatch = _candidate_mismatch(
-                        identity[0], record.get("dso_sha256"), modules)
+                        identity[0], digest, modules)
                     if mismatch is not None:
-                        refuse("CD_RESIDUAL_INDEX_CANDIDATE",
-                               f"sidecar line {lineno}: {mismatch}",
+                        code, detail = mismatch
+                        refuse(code,
+                               f"sidecar line {lineno}: {detail}",
                                f"sidecar:{lineno}")
                         continue
                     # A residual site is graph-unresolved and in a reachable
@@ -2401,6 +2496,35 @@ def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
                                    f"{_identity_text(identity)} more than once "
                                    f"(line {lineno})",
                                    f"sidecar:{lineno}")
+
+            computed_sidecar = sidecar_hasher.hexdigest()
+            recorded_sidecar = provenance.get("records_sha256")
+            if not isinstance(recorded_sidecar, str) or not recorded_sidecar:
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       "edge_provenance.records_sha256 is absent; the sidecar "
+                       "bytes are not bound to the receipt",
+                       "edge_provenance.records_sha256")
+            elif recorded_sidecar != computed_sidecar:
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       f"the sidecar hashes to {computed_sidecar}, not the "
+                       f"recorded {recorded_sidecar}",
+                       "edge_provenance.records_sha256 against "
+                       "edge_provenance.records_path")
+            admissible = provenance.get("admissibility") or {}
+            admissible_sidecar = admissible.get("records_sha256")
+            if (isinstance(admissible_sidecar, str) and admissible_sidecar
+                    and admissible_sidecar != computed_sidecar):
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       "edge_provenance.admissibility.records_sha256 is "
+                       f"{admissible_sidecar}, not the sidecar's "
+                       f"{computed_sidecar}",
+                       "edge_provenance.admissibility.records_sha256")
+            recorded_lines = provenance.get("sidecar_lines")
+            if isinstance(recorded_lines, int) and recorded_lines != sidecar_lines:
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       f"the sidecar holds {sidecar_lines} line(s) but the "
+                       f"receipt records {recorded_lines}",
+                       "edge_provenance.sidecar_lines")
 
             result["identity_count"] = connection.execute(
                 "SELECT COUNT(*) FROM shard").fetchone()[0]
