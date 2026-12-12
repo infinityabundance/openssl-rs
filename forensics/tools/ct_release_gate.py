@@ -47,6 +47,17 @@ AES-256-GCM rows (``aes-gcm`` and its forced-off ``aes-gcm-portable`` fallback)
 and the two P-256 fused-CIOS rows (``p256-fused-mul`` and its forced-off
 ``p256-fused-mul-generic`` fallback) are part of it.
 
+A required row may be recorded as ``SKIP`` only when the *instrument* cannot
+supply the capability the row needs, only for a row named in
+``JUSTIFIED_SKIPS``, and only with that row's exact machine reason from the
+driver.  The driver reports this on exit 77 with a named marker; the gate
+verifies the marker and records ``SKIP`` -- never ``PASS``, and never a
+substitute for the row's CT result.  The gate then reports ``PASS_WITH_SKIP``
+(exit 0) and names the skip in the table, the summary and the JSON.  Under
+valgrind 3.19 the P-256 fused row is such a skip: valgrind's virtual CPU never
+exposes BMI2 or ADX, so the fused arm cannot be selected or executed under the
+instrument.  The forced-off generic row still runs and is still required.
+
 Context classification (the default is refusal)
 -----------------------------------------------
 Every memcheck context in every row is classified as exactly one of:
@@ -92,7 +103,9 @@ Exit codes
                    or unclassified context; every required control behaved
                    (canary fired, positive control fired, negative control
                    silent, length control fired without a carrier,
-                   recombination control silent).
+                   recombination control silent).  ``PASS_WITH_SKIP`` is the
+                   same result when a declared, instrument-limited row was
+                   skipped; the skip is named and is NOT a CT pass.
   1  FAIL          a carrier/recombination context appeared, the canary did not
                    fire, a control misbehaved, a driver did not complete, or
                    the required matrix was incomplete.
@@ -193,6 +206,21 @@ AESGCM_PORTABLE_IA32CAP = "~0x0200000000000000"
 # fields leave those vectors unchanged.  The driver checks the same mask and
 # fails closed if the override is not in force.
 P256_CIOS_GENERIC_IA32CAP = ":~0x80100:::"
+
+# The driver's named-skip sentinel: a capability the *instrument* cannot supply.
+# It is distinct from 0/1 (a measured result) and 99 (memcheck errors), so it
+# cannot be confused with a CT outcome.  A skip is recorded as SKIP, never as
+# PASS, and it never covers the skipped row's CT result.
+CT_SKIP_EXIT = 77
+
+# The only required rows permitted to skip, with the exact machine reason the
+# driver must print.  Under valgrind 3.19 the virtual CPU exposes neither BMI2
+# nor ADX (`coregrind/m_machine.c` knows BMI1 and AVX2 only), so the fused P-256
+# arm cannot be selected; the row is a capability skip, not a failure and not a
+# pass.  Fixing the reason string without fixing the driver does not widen this.
+JUSTIFIED_SKIPS = {
+    "p256-fused-mul": "instrument_cpu_lacks_bmi2_adx",
+}
 
 # A memcheck error block's first frame.  Only the classes named here are fatal
 # before classification.
@@ -4321,6 +4349,7 @@ class Row:
     witness_hits: list = field(default_factory=list)
     exit_code: Optional[int] = None
     verdict: str = "NOT_RUN"
+    skip_reason: str = ""
     log: str = ""
     stdout: str = ""
 
@@ -4404,6 +4433,7 @@ class Row:
             "witness_hits": [list(k) for k in self.witness_hits],
             "valgrind_exit": self.exit_code,
             "verdict": self.verdict,
+            "skip_reason": self.skip_reason,
             "log": self.log,
             "stdout": self.stdout,
         }
@@ -4479,6 +4509,11 @@ class Report:
                 for w in WITNESSES
             ],
             "rows": [r.as_dict() for r in self.rows],
+            "skipped": [
+                {"name": r.name, "reason": r.skip_reason,
+                 "valgrind_exit": r.exit_code, "stdout": r.stdout}
+                for r in self.rows if r.verdict == "SKIP"
+            ],
             "verdict": self.verdict,
             "exit_code": self.exit_code,
             "refusal": self.refusal,
@@ -4784,7 +4819,8 @@ def layout_preload() -> str:
 
 def run_valgrind(binary: Path, args: list[str], libdir: Optional[Path],
                  log: Path, stdout: Path, timeout: int,
-                 env_extra: Optional[dict[str, str]] = None) -> int:
+                 env_extra: Optional[dict[str, str]] = None,
+                 skip_exit: Optional[int] = None) -> int:
     cmd = [
         "valgrind", "--tool=memcheck", "--error-exitcode=99",
         "--leak-check=no", "--error-limit=no", "--num-callers=8",
@@ -4815,6 +4851,10 @@ def run_valgrind(binary: Path, args: list[str], libdir: Optional[Path],
         f"in {elapsed:.1f}s",
         file=sys.stderr,
     )
+    if skip_exit is not None and proc.returncode == skip_exit:
+        # A declared capability skip.  The caller must still verify the
+        # named marker; an unmarked sentinel is caught as an incomplete driver.
+        return proc.returncode
     if proc.returncode not in (0, 99):
         raise Failure(
             "RG_CT_VALGRIND_EXIT",
@@ -4869,7 +4909,9 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
 
     def entry(row: Row, args: list[str], use_libdir: Optional[Path],
               marker: str,
-              env_extra: Optional[dict[str, str]] = None) -> Row:
+              env_extra: Optional[dict[str, str]] = None,
+              skip_marker: Optional[str] = None,
+              skip_reason: str = "") -> Row:
         log = logs / f"{row.name}.log"
         stdout = logs / f"{row.name}.stdout"
         binary = bins[row.driver] if row.driver in bins else mlkem
@@ -4878,7 +4920,16 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
         row.exit_code = run_valgrind(
             binary, args, use_libdir, log, stdout, timeout,
             env_extra=env_extra,
+            skip_exit=CT_SKIP_EXIT if skip_marker is not None else None,
         )
+        if skip_marker is not None and row.exit_code == CT_SKIP_EXIT:
+            # The driver declared a capability skip.  Verify the named reason;
+            # record SKIP (never PASS), and do not treat it as a measurement.
+            expect_marker(stdout, skip_marker, row.name)
+            row.skip_reason = skip_reason
+            row.verdict = "SKIP"
+            rows.append(row)
+            return row
         expect_marker(stdout, marker, row.name)
         row.errors, row.contexts = parse_summary(log)
         dso_base, exe_base = load_bases(stdout)
@@ -4953,7 +5004,10 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
               "ECDSA P-256 sign through the fused CIOS field multiply",
               profile="p256_fused"),
           ["ecdsa-fused"], libdir,
-          r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1$")
+          r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1$",
+          skip_marker=(r"^ecdsa_ct\.ecdsa-fused\.cios_unavailable "
+                       r"reason=instrument_cpu_lacks_bmi2_adx\b"),
+          skip_reason="instrument_cpu_lacks_bmi2_adx")
     entry(Row("entry", "p256-fused-mul-generic", "ecdsa_ct", "ecdsa-generic",
               "ECDSA P-256 sign, fused CIOS forced off (BMI2/ADX cleared)",
               profile="p256_generic"),
@@ -5046,6 +5100,25 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
     return rows
 
 
+def skip_is_justified(row: Row) -> bool:
+    """Whether a SKIP row is a declared, recorded capability skip.
+
+    Only a row named in ``JUSTIFIED_SKIPS`` may skip, only with that exact
+    machine reason, only on the skip sentinel, and only if it produced no
+    carrier/recombination/unclassified context.  Anything else is a failure,
+    so the matrix cannot shrink by an unexplained skip.
+    """
+    return (
+        row.verdict == "SKIP"
+        and row.name in JUSTIFIED_SKIPS
+        and row.skip_reason == JUSTIFIED_SKIPS[row.name]
+        and row.exit_code == CT_SKIP_EXIT
+        and row.carrier == 0
+        and row.recomb == 0
+        and not row.unclassified
+    )
+
+
 def judge(rows: list[Row]) -> None:
     by_name = {r.name: r for r in rows}
 
@@ -5059,6 +5132,14 @@ def judge(rows: list[Row]) -> None:
     # Every entry point: carrier > recombination > unclassified > PASS.
     for r in rows:
         if r.kind != "entry":
+            continue
+        if r.verdict == "SKIP":
+            if not skip_is_justified(r):
+                raise Failure(
+                    "RG_CT_INVALID_SKIP",
+                    f"{r.name}: SKIP is not justified "
+                    f"(reason={r.skip_reason!r}, exit={r.exit_code})",
+                )
             continue
         if r.carrier > 0:
             r.verdict = "CARRIER"
@@ -5156,6 +5237,10 @@ def build_summary(report: Report, table: str) -> str:
     if report.identity:
         for key, value in report.identity.items():
             lines.append(f"{key} {value}")
+    skipped = [r for r in report.rows if r.verdict == "SKIP"]
+    if skipped:
+        lines.append("skipped " + ", ".join(
+            f"{r.name}={r.skip_reason}" for r in skipped))
     lines.append("")
     lines.append(table.rstrip("\n"))
     if report.failure:
@@ -5392,6 +5477,19 @@ def run(args: argparse.Namespace) -> Report:
             print(
                 f"ct-release-gate: FAIL -- carrier/recombination/control failure "
                 f"in: {names}",
+                file=sys.stderr,
+            )
+            return report
+
+        skipped = [r for r in rows if r.verdict == "SKIP"]
+        if skipped:
+            names = ", ".join(f"{r.name} ({r.skip_reason})" for r in skipped)
+            report.verdict = "PASS_WITH_SKIP"
+            report.exit_code = 0
+            print(
+                "ct-release-gate: PASS WITH SKIP -- required matrix attempted; "
+                "no carrier/recombination context in the rows that ran; "
+                f"SKIPPED (NOT measured, NOT a CT pass): {names}",
                 file=sys.stderr,
             )
             return report

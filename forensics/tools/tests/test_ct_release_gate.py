@@ -368,6 +368,46 @@ class MatrixTest(unittest.TestCase):
         self.assertIsNone(covered)
         self.assertEqual(reason, "no-witness-symbol")
 
+    def test_fused_skip_is_never_a_pass_and_needs_the_exact_reason(self):
+        # valgrind 3.19 exposes neither BMI2 nor ADX, so the fused row is a
+        # named capability SKIP -- not a PASS, and only with the exact reason.
+        row = gate.Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
+                       "ECDSA P-256 sign", profile="p256_fused")
+        row.exit_code = gate.CT_SKIP_EXIT
+        row.verdict = "SKIP"
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        self.assertTrue(gate.skip_is_justified(row))
+
+        # A skip on any other row, or with a different reason, is not
+        # justified; nor is a skip that merely reused exit 2.
+        row.name = "p256-fused-mul-generic"
+        self.assertFalse(gate.skip_is_justified(row))
+        row.name = "p256-fused-mul"
+        row.skip_reason = "something-else"
+        self.assertFalse(gate.skip_is_justified(row))
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        row.exit_code = 2
+        self.assertFalse(gate.skip_is_justified(row))
+
+    def test_skip_reason_is_carried_in_the_report(self):
+        row = gate.Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
+                       "ECDSA P-256 sign", profile="p256_fused")
+        row.exit_code = gate.CT_SKIP_EXIT
+        row.verdict = "SKIP"
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        record = row.as_dict()
+        self.assertEqual(record["verdict"], "SKIP")
+        self.assertEqual(record["skip_reason"],
+                         gate.JUSTIFIED_SKIPS["p256-fused-mul"])
+
+    def test_driver_reports_the_instrument_capability_skip(self):
+        # The gate's skip contract and the driver must agree on the sentinel
+        # and the reason string, or the SKIP could be fabricated.
+        src = (TOOLS.parents[1] / "courts/phase18/timing/ecdsa_ct.c").read_text()
+        self.assertIn("reason=instrument_cpu_lacks_bmi2_adx", src)
+        self.assertIn("return 77;", src)
+        self.assertIn("override_clears_capability", src)
+
 
 if __name__ == "__main__":
     unittest.main()

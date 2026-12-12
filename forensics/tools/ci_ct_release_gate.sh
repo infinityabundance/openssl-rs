@@ -89,7 +89,7 @@ python3 forensics/tools/ct_release_gate.py \
     --source-commit "$COMMIT" || rc=$?
 
 case "$rc" in
-    0) echo "ct release gate: PASS (exit 0)" ;;
+    0) echo "ct release gate: PASS (exit 0; a PASS_WITH_SKIP report names any instrument-limited SKIP — a SKIP is NOT a CT pass)" ;;
     1) echo "::error::ct release gate: FAIL (exit 1) — a carrier, a recombination context, a misbehaving control, or an incomplete matrix (see the table above)" ;;
     2) echo "::error::ct release gate: REFUSED (exit 2) — missing/mismatched digest, wrong venue, changed fixture, or an already-retained identity (see stderr above)" ;;
     3) echo "::error::ct release gate: UNCLASSIFIED (exit 3) — the exact built DSO/canary digest has no recorded witness table. This is the gate failing closed, NOT a pass. Record witnesses from the retained run with forensics/tools/ct_witness_record.py, commit WITNESSES, then re-run." ;;

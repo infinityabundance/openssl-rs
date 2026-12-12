@@ -465,8 +465,7 @@ No witness is fabricated before that measurement.
 The P-256 fused-CIOS rows are the same shape. `p256-fused-mul` drives ECDSA
 signing (which multiplies scalar-derived field coordinates) and requires the
 fused predicate (`has_bmi2() && has_adx()`, logical vector 1 bits 8 and 19) to
-be selectable, failing closed on a runner that cannot select it.
-`p256-fused-mul-generic` runs the same measurement with
+be selectable. `p256-fused-mul-generic` runs the same measurement with
 `OPENSSL_ia32cap=:~0x80100:::`, clearing those bits so `Mont<FieldDomain>`
 takes the generic Montgomery schedule; the driver reads the mask back and exits
 non-zero if the override is not in force. Both rows have distinct profiles and
@@ -477,6 +476,23 @@ expected to exit 3; the witness delta must be derived from that retained run
 with `ct_witness_record.py` and re-reviewed before the rows can pass. No
 witness is fabricated. The Rust forced-off control is
 `ec::p256::cios::tests::cios_forced_fallback_matches`.
+
+**Instrument capability versus host capability (2026-12-12).** The fused
+predicate is evaluated against the *instrument's* CPUID, not the physical host.
+valgrind 3.19 models neither BMI2 nor ADX
+(`coregrind/m_machine.c::VG_(machine_get_hwcaps)` knows BMI1 and AVX2 only), so
+under this gate's ctgrind run both bits read 0 on any runner and the fused arm
+cannot be selected or executed. A hard `cios=1` requirement there is
+unsatisfiable and reads as a CT failure when it is not one. `ecdsa-fused`
+therefore exits **77** with a named
+`cios_unavailable reason=instrument_cpu_lacks_bmi2_adx` marker; the gate
+verifies the marker and records the row as **`SKIP`** (never `PASS`), still
+running the forced-off generic row. The run verdict becomes
+`PASS_WITH_SKIP`. It still exits 2 if the CPU has both bits but the inherited
+`OPENSSL_ia32cap` clears one, so a stray override cannot silently downgrade the
+row, and it exits 2 for any fused row that runs on a capable instrument without
+the `cios=1` marker. No CT evidence is claimed for the fused arm while it is
+skipped.
 
 The gate also runs the drivers' own controls (`cmpcmp` must be silent,
 `cmpnaive` must fire, `modexp_len` must fire without a carrier), a

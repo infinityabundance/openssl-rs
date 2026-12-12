@@ -15,11 +15,25 @@
  * P-256 fused-CIOS subject.  ECDSA signing multiplies scalar-derived field
  * coordinates, so it is the public entry point through which the fused
  * 4-limb CIOS kernel (`Domain::FUSED_CIOS`) is measured.  `ecdsa-fused`
- * requires that the fused predicate is selectable and fails closed otherwise;
- * `ecdsa-generic` requires `OPENSSL_ia32cap` to clear BMI2 and ADX (logical
- * vector 1, bits 8 and 19) so the generic Montgomery schedule runs, and fails
- * closed if the override is not in force.  The driver mirrors the crate's
- * `src/runtime/cpu.rs` predicate; it never fabricates a capability.
+ * requires that the fused predicate is selectable; `ecdsa-generic` requires
+ * `OPENSSL_ia32cap` to clear BMI2 and ADX (logical vector 1, bits 8 and 19)
+ * so the generic Montgomery schedule runs, and fails closed if the override
+ * is not in force.  The driver mirrors the crate's `src/runtime/cpu.rs`
+ * predicate; it never fabricates a capability.
+ *
+ * Instrument capability versus host capability.  The predicate is evaluated
+ * against the *instrument's* CPUID.  valgrind 3.19 models neither BMI2 nor
+ * ADX (`coregrind/m_machine.c::VG_(machine_get_hwcaps)` knows BMI1 and AVX2
+ * only), so under ctgrind memcheck both bits read 0 even on a capable host,
+ * the fused arm cannot be selected or executed, and `cios=1` is
+ * unsatisfiable.  `ecdsa-fused` therefore exits 77 with a named
+ * `cios_unavailable reason=instrument_cpu_lacks_bmi2_adx` marker: a
+ * declared, recorded SKIP, not a CT result and not a pass.  It still exits 2
+ * (fail closed) if the CPU has both bits but the inherited `OPENSSL_ia32cap`
+ * clears one, so a stray override can never silently downgrade the row.
+ *
+ * Exit codes: 0 measured-ok | 1 measurement failed | 2 fail closed |
+ * 77 named capability skip (the gate records SKIP; it is not a pass).
  *
  * Modes: ecdsa | ecdsa-fused | ecdsa-generic | cmpcmp | cmpnaive
  */
@@ -190,19 +204,27 @@ static int lv1_permits(const char *spec, int bit)
     return clear ? (v & (1ULL << bit)) == 0 : (v & (1ULL << bit)) != 0;
 }
 
+/* The two CPUID bits `has_bmi2()` / `has_adx()` consult.  These read the
+ * instrument's virtual CPU: under valgrind 3.19 they are both 0 regardless of
+ * the physical host, which is why a skip must be reported rather than a
+ * failure. */
+#if defined(__GNUC__) || defined(__clang__)
+static int cpu_bmi2(void) { return __builtin_cpu_supports("bmi2"); }
+static int cpu_adx(void)  { return __builtin_cpu_supports("adx"); }
+#else
+static int cpu_bmi2(void) { return 0; }
+static int cpu_adx(void)  { return 0; }
+#endif
+
 /* `cios::supported()`: BMI2 and ADX, each intersected with the override in the
  * same way `has_bmi2()` / `has_adx()` do.  Returns 1 only when the fused
  * kernel would actually be selected. */
 static int cios_active(void)
 {
-#if defined(__GNUC__) || defined(__clang__)
     const char *cap = getenv("OPENSSL_ia32cap");
 
-    return __builtin_cpu_supports("bmi2") && lv1_permits(cap, 8)
-        && __builtin_cpu_supports("adx") && lv1_permits(cap, 19);
-#else
-    return 0;
-#endif
+    return cpu_bmi2() && lv1_permits(cap, 8)
+        && cpu_adx() && lv1_permits(cap, 19);
 }
 
 /* Positive control: deliberately leaky comparison, early exit on the first
@@ -258,13 +280,39 @@ int main(int argc, char **argv)
         ok = do_ecdsa();
         EC_KEY_free(g_eck);
     } else if (strcmp(mode, "ecdsa-fused") == 0) {
-        if (!cios_active()) {
+        const char *cap = getenv("OPENSSL_ia32cap");
+        int bmi2 = cpu_bmi2();
+        int adx = cpu_adx();
+        int env_bmi2 = lv1_permits(cap, 8);
+        int env_adx = lv1_permits(cap, 19);
+        int vg = RUNNING_ON_VALGRIND;
+
+        if (!(bmi2 && adx && env_bmi2 && env_adx)) {
+            if (bmi2 && adx) {
+                /* Both features are present, so the only reason the fused arm
+                 * is not selectable is that the inherited override cleared one
+                 * of them.  The fused row must not run under a clearing
+                 * override: fail closed. */
+                fprintf(stderr,
+                        "ecdsa_ct.ecdsa-fused.override_clears_capability "
+                        "bmi2=%d adx=%d env_bmi2=%d env_adx=%d ia32cap=%s "
+                        "valgrind=%d\n",
+                        bmi2, adx, env_bmi2, env_adx,
+                        cap ? cap : "(unset)", vg);
+                return 2;
+            }
+            /* The instrument's virtual CPU does not expose BMI2 and ADX
+             * (valgrind 3.19 models neither), so the fused arm cannot be
+             * selected or executed.  This is a named capability skip, not a
+             * CT result and not a pass; the gate records it as SKIP. */
             fprintf(stderr,
                     "ecdsa_ct.ecdsa-fused.cios_unavailable "
-                    "(BMI2/ADX not selectable; OPENSSL_ia32cap=%s)\n",
-                    getenv("OPENSSL_ia32cap") ? getenv("OPENSSL_ia32cap")
-                                              : "(unset)");
-            return 2;
+                    "reason=instrument_cpu_lacks_bmi2_adx "
+                    "bmi2=%d adx=%d env_bmi2=%d env_adx=%d ia32cap=%s "
+                    "valgrind=%d\n",
+                    bmi2, adx, env_bmi2, env_adx,
+                    cap ? cap : "(unset)", vg);
+            return 77;
         }
         if (!setup_key()) {
             fprintf(stderr, "ecdsa_ct.setup_key failed\n");
