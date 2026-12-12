@@ -225,9 +225,9 @@ is named in `verdict.reason` and repeated here.
 > obligations `DISCHARGED`, `BLOCKED`/`UNKNOWN` **0/0**, inlined attribution
 > **405,073/405,073** with **0 unattributed**, and a complete candidate-bound
 > read-set (`all_match: true`); `verdict.safe_compatible` is therefore
-> **`true`** and OpenSSH is recorded **`SAFE_COMPATIBLE`**, graduated with the
-> one named non-material non-claim `LIMIT-0003` (residual may-bound). **This
-> graduation was later refuted** — see the *Superseded check* section below.
+> **`true`** and OpenSSH is recorded **`SAFE_COMPATIBLE`** — a graduation later
+> **refuted** (see the *Superseded check* section below) — with the
+> one named non-material non-claim `LIMIT-0003` (residual may-bound).
 > This is not a whole-library memory-safety proof, and other consumer families
 > are unaffected.
 
