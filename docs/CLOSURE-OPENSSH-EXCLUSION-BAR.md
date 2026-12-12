@@ -345,3 +345,68 @@ With `3da01d373`, the expected composition at a HEAD carrying it is **1 refused
 `closefn` + 1 coverage truncation + 3 analysis limits ≈ 5** — a **prediction**,
 not an observation. The next action is the three limits and the coverage
 truncation; `COV-0001` still needs 2,345 reachable sites given per-site records.
+
+### Progression to 5 (2026-12-11, run `48891495261` at `526ba13ec`)
+
+§§1–7 and the enforcement update above remain the analysis of their own
+receipts; this section records the next observation and does not rewrite them.
+
+| run | head | rows | passing | failing |
+|---|---|---:|---:|---:|
+| `48688359679` | `3a14163a8` | 247 | 104 | **143** |
+| `48720837625` | `982af8bb6` | 246 | 226 | **20** |
+| `48748026235` | `c13c3fce5` | 246 | 235 | **11** |
+| `48891495261` | `526ba13ec` | 246 | 241 | **5** |
+
+Run `48891495261` is **`ACCEPTED`** with `refusals=[]` and 5/5 production
+obligations `DISCHARGED` (0 `BLOCKED`, 0 `UNKNOWN`); `safe_compatible` is still
+**`false`** solely on `no_failing_exclusions`. Identity: libcrypto `f5f99035…`,
+libssl `f52a3528…`, analysed `ssh` `f3882c65…`. Categories: production 5/5,
+documented-enrolment 37/37, unresolved-indirect-sites **201/199/2**,
+analysis-limit **3/0/3**.
+
+The five failing rows are `RESID-0114` (the refused `closefn` site),
+`COV-0001` (2,350 of 2,550 reachable unresolved sites without a per-site
+record), and the three analysis limits `LIMIT-0001`, `LIMIT-0003`,
+`LIMIT-0004`. The `OBJ_NID2SN` fix removed six rows; the 199 passing indirect
+rows are 117 `materialised` sites plus 82 `ABI_CONTRACT_*` contract rows. Nothing
+was relabelled and no reason text was written to satisfy `_evaluate_bar`. Full
+record: `docs/CLOSURE-OPENSSH-RUN-48891495261.md`.
+
+### The non-claim design (`fef26c7d5`)
+
+The double-counting question noted in the enforcement update is now answered in
+the producer rather than by moving a row. Before `fef26c7d5`, `NON_CLAIM` was
+documented and never emitted: a limitation appeared once as a `non_claims`
+sentence and again as a failing row. The mechanism now emits it, with
+integrity conditions that keep a declaration from becoming a waiver:
+
+- a declaration requires a non-empty **`claim_impact`** (what the limitation does
+  and does not assert about the claim) and a non-empty **`falsifier`** (the
+  evidence that would overturn it);
+- the **failing row is derived from the same declaration**, so the limitation is
+  counted once, not twice;
+- the declaration is written to **`verdict.declared_non_claims`** and its id is
+  named in **`verdict.reason`**;
+- a marker without the statements is **refused** and the row stays failing; a
+  declaration matches on **observed evidence** (limit kind, observed field
+  offset), never on a row ordinal;
+- the historical document builder keeps declarations off, so older receipts are
+  not retroactively reclassified.
+
+Exactly two declarations exist:
+
+| id | claim impact | falsifier |
+|---|---|---|
+| `LIMIT-0003` (residual may-bound) | an over-approximation admits more targets and cannot remove a reachable one, so it cannot hide reachable code | a reachable function found with no materialised-address source admitted by the bound |
+| `RESID-0114` (`closefn`, offset `0x50`) | the callback is an external trust boundary supplied by the application through the public `OSS_STORE_LOADER_set_close`; the claim asserts the boundary is identified and documented, not that its target set is closed | an in-image writer of offset `0x50` that the analysis missed |
+
+`LIMIT-0001`, `LIMIT-0004` and `COV-0001` are deliberately **not** declared:
+DWARF inline attribution, a read-set witness and streamed per-site receipts are
+real work, and declaring any of them would lower the bar.
+
+A declared non-claim is part of the claim, not an exemption from it: it states
+what the limitation does **not** assert and what would overturn it, and the
+limitation remains named in the verdict. Against a run carrying `fef26c7d5` the
+expected count is **5 → 3** (`COV-0001`, `LIMIT-0001`, `LIMIT-0004`), with
+`safe_compatible` still `false`. That is a **prediction**, not an observation.
