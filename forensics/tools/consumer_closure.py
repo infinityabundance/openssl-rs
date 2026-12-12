@@ -359,6 +359,42 @@ def elf_section_names(path: Path) -> set[str]:
     return names
 
 
+def resolve_debug_subject(artifact: Path, install: Path, debug_file: Path) -> Path:
+    """Return the admitted candidate DSO an external DWARF sidecar describes.
+
+    ``--artifact`` is the *consumer* under analysis (OpenSSH's ``ssh``, curl's
+    libcurl), while the sidecar is the *candidate* library's detached DWARF.
+    The sidecar therefore binds to the candidate DSO in the admitted install
+    whose GNU build-id it carries, not to the consumer.  When the artefact is
+    itself the candidate DSO (direct-DSO analysis) its own build-id matches and
+    it is used unchanged.  A sidecar that matches neither is refused here, so
+    it cannot be attached to a different binary.
+    """
+    sidecar = elf_build_id(debug_file)
+    if sidecar is None:
+        # Let debug_file_identity name BUILD_ID_ABSENT with its own detail.
+        return artifact
+    if elf_build_id(artifact) == sidecar:
+        return artifact
+    matches = [
+        path for name in SPLIT_PAIR_SONAMES
+        for path in (install / "lib" / name,)
+        if path.is_file() and elf_build_id(path) == sidecar
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise DebugFileRefusal(
+            "DEBUG_SIDECAR_UNBOUND",
+            f"debug sidecar build-id {sidecar} matches neither the analysed "
+            f"artefact {artifact} nor any admitted candidate DSO under "
+            f"{install / 'lib'}")
+    raise DebugFileRefusal(
+        "DEBUG_SIDECAR_AMBIGUOUS",
+        f"debug sidecar build-id {sidecar} matches several admitted candidate "
+        f"DSOs: {', '.join(str(p) for p in matches)}")
+
+
 def debug_file_identity(artifact: Path, debug_file: Path, repo: Path) -> dict:
     """Bind an external DWARF sidecar to the shipped DSO, or refuse.
 
@@ -40556,7 +40592,8 @@ def build_receipt(args) -> dict:
         if not debug_file.is_absolute():
             debug_file = (repo / debug_file).resolve()
         try:
-            debug_identity = debug_file_identity(artifact, debug_file, repo)
+            debug_subject = resolve_debug_subject(artifact, install, debug_file)
+            debug_identity = debug_file_identity(debug_subject, debug_file, repo)
         except DebugFileRefusal as refusal:
             raise SystemExit(
                 f"debug-file refused [{refusal.code}]: {refusal.detail}")
@@ -51362,12 +51399,15 @@ def main(argv=None) -> int:
     ap.add_argument("--artifact", help="exact downstream binary or DSO")
     ap.add_argument(
         "--debug-file",
-        help="external DWARF sidecar (objcopy --only-keep-debug) belonging to "
-             "the shipped DSO passed as --artifact.  Its GNU build-id must "
-             "equal the DSO's and it must carry .debug_info and .debug_line; "
-             "the path, sha256 and build-id are recorded in candidate_identity "
-             "and the subject is marked as a stripped same-link binary.  A "
-             "mismatch or a missing section/build-id fails the run")
+        help="external DWARF sidecar (objcopy --only-keep-debug) for the "
+             "candidate DSO.  It is bound by GNU build-id to the candidate "
+             "library in the admitted install (or to --artifact when that "
+             "is the candidate DSO), never to the consumer; its build-id "
+             "must equal that DSO's and it must carry .debug_info and "
+             ".debug_line.  The path, sha256 and build-id are recorded in "
+             "candidate_identity and the candidate is marked as a stripped "
+             "same-link binary.  A mismatch, an unbound sidecar or a missing "
+             "section/build-id fails the run")
     ap.add_argument("--install", default="artifacts/phase2/install")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--inventory",

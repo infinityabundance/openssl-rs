@@ -244,6 +244,31 @@ jobs:
               echo "::error::build-id mismatch for ${lib}: subject '$subject_id' sidecar '$sidecar_id'"
               exit 1
             fi
+
+            # Install the stripped same-link DSO into the candidate prefix before
+            # any consumer is built, so the consumer links the stripped bytes and
+            # the closure's loader-resolved candidate identity names this file,
+            # not the debug build.  Both the SONAME and the `-l<name>` development
+            # name are made the stripped bytes: the linker resolves the latter.
+            bash docker/openssl-rs-court.sh exec sh -c \
+              "install -m 0755 'court/closure/split/${lib}.so.3.stripped' 'artifacts/phase2/install/lib/${lib}.so.3' && install -m 0755 'court/closure/split/${lib}.so.3.stripped' 'artifacts/phase2/install/lib/${lib}.so'"
+
+            # The installed DSO must be exactly the split's stripped output (so
+            # `.text` corresponds to the sidecar by construction) and its
+            # build-id must equal the sidecar's, or the job fails here rather
+            # than letting the closure bind a sidecar to the wrong binary.
+            stripped_sha="$(sha256sum "court/closure/split/${lib}.so.3.stripped" | awk '{print $1}')"
+            installed_sha="$(sha256sum "artifacts/phase2/install/lib/${lib}.so.3" | awk '{print $1}')"
+            report_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["whole_file"]["stripped"]["sha256"])' "court/closure/split/${lib}.split-report.json")"
+            if [ -z "$stripped_sha" ] || [ "$installed_sha" != "$stripped_sha" ] || [ "$report_sha" != "$stripped_sha" ]; then
+              echo "::error::the installed ${lib}.so.3 is not the split's stripped file (installed '$installed_sha' stripped '$stripped_sha' report '$report_sha')"
+              exit 1
+            fi
+            installed_id="$(bash docker/openssl-rs-court.sh exec readelf -n "artifacts/phase2/install/lib/${lib}.so.3" | sed -n 's/.*Build ID: //p')"
+            if [ -z "$installed_id" ] || [ "$installed_id" != "$sidecar_id" ]; then
+              echo "::error::installed ${lib}.so.3 build-id '$installed_id' != sidecar '$sidecar_id'"
+              exit 1
+            fi
           done
           {
             echo "### Closure debug subject (closure_debug=split)"
@@ -251,7 +276,9 @@ jobs:
             for lib in libcrypto libssl; do
               sha256sum \
                 "court/closure/split/${lib}.so.3.stripped" \
-                "court/closure/split/${lib}.so.3.debug"
+                "court/closure/split/${lib}.so.3.debug" \
+                "artifacts/phase2/install/lib/${lib}.so.3" \
+                "artifacts/phase2/install/lib/${lib}.so"
             done
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -469,12 +496,15 @@ jobs:
               ;;
           esac
           if [ "$CLOSURE_DEBUG" = "split" ]; then
-            # The debug-bearing closure subject is the stripped same-link DSO;
-            # its crate DWARF is the retained sidecar, bound to it by GNU
-            # build-id (a mismatch is a refusal before analysis).
-            artifact="court/closure/split/libcrypto.so.3.stripped"
+            # The consumer artefact stays the family's binary (OpenSSH's ssh or
+            # curl's libcurl).  The candidate library is the stripped same-link
+            # DSO installed into the admitted prefix above; its crate DWARF is
+            # the retained sidecar, bound to that DSO by GNU build-id (a
+            # mismatch is a refusal before analysis).  `extra` already carries
+            # the family's --build-record, which this appends to rather than
+            # replaces.
             output="court/closure/${CLOSURE_FAMILY}-split-debug-closure.json"
-            extra=(--debug-file "court/closure/split/libcrypto.so.3.debug")
+            extra+=(--debug-file "court/closure/split/libcrypto.so.3.debug")
           fi
           bash docker/openssl-rs-court.sh exec \
             env OPENSSL_RS_COURT_DATA=10000000 \
