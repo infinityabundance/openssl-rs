@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T06:50:32-05:00",
+  "generated_utc": "2026-12-12T08:34:54-05:00",
   "candidate": {
-    "commit": "734ab3827c08b11ada6a9436bce47f1fe1650d16",
+    "commit": "8541600c3282d4f3a12a4b73ae0378dfe09d15ae",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "7e63d5bdb341eb18590239f630e0af81fae5cd40",
+    "tree": "305a7cc9fb3b586f2ddc315da5dc9c493105f01f",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29248,
+    "tracked_file_count_at_commit": 29250,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 734ab3827c08b11ada6a9436bce47f1fe1650d16 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 8541600c3282d4f3a12a4b73ae0378dfe09d15ae -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2209,
+  "input_count": 2211,
   "inputs": [
     {
       "path": ".git",
@@ -2335,6 +2335,12 @@
       "sha256": "685d595df04a0fe57ad60e078a894c74e50a9844bd1052dc7f25b8b785b5e7c3"
     },
     {
+      "path": "docs/CLOSURE-OPENSSH-RUN-48970797497.md",
+      "role": "doc",
+      "bytes": 14344,
+      "sha256": "5b51c25525eb94bda1051e5a98a78bafa8788047e8f9fe9b2bd9cc1d7399e6cb"
+    },
+    {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
       "role": "doc",
       "bytes": 3781,
@@ -3393,8 +3399,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 9762,
-      "sha256": "e5b6c2d089a7e239866056d0e0ce28659abf962ed899bffdacd8a2e5559dd23f"
+      "bytes": 10249,
+      "sha256": "ccbbb379bc767badda8715da24f89ce428f92fe3f5b289415c69a5e2de6d525a"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -3441,14 +3447,14 @@
     {
       "path": "docs/TODO-LEDGER.json",
       "role": "doc",
-      "bytes": 341485,
-      "sha256": "820754dc6bb70abd49c610b53975525143ebea11bc359794c6f9be1624c7eaf6"
+      "bytes": 345667,
+      "sha256": "30570b32efc274375b7a55ee064484c5855f45cc4eea18b1a03c0f009a1e5fc8"
     },
     {
       "path": "docs/TODO-LEDGER.md",
       "role": "doc",
-      "bytes": 241397,
-      "sha256": "24b4aeb2ff422fd3f6200c42a85fdc6861171a64c8ecd70a16c3c0b63b03042a"
+      "bytes": 234014,
+      "sha256": "320534f3a8457f36fc5b11501dd01e5417e991043098242bb11f3acbee09caff"
     },
     {
       "path": "docs/TRANSPARENCY-FORMAL-ASSURANCE.md",
@@ -4071,8 +4077,8 @@
     {
       "path": "forensics/tools/atlas_common.py",
       "role": "tool",
-      "bytes": 41493,
-      "sha256": "02d6a5ea66626a9c95ef6d783dbe9b5d45a49faa6ad6c031fbf51c6687321fe3"
+      "bytes": 46195,
+      "sha256": "7ba1d51cdc67036a62cc1fad56d20101111954e1eea13e8d085ff60ea6d4cb84"
     },
     {
       "path": "forensics/tools/atlas_differential.py",
@@ -5775,8 +5781,8 @@
     {
       "path": "forensics/tools/phase17_courts.py",
       "role": "tool",
-      "bytes": 126483,
-      "sha256": "26849dc05403732ea2e2de45aaedba31efaf7baf46bce817f8c920ea22ef037e"
+      "bytes": 127005,
+      "sha256": "31d74cc4b1a5a4b321c39e25172e1a838ef01639d5aa489dd724645f0199d1eb"
     },
     {
       "path": "forensics/tools/phase17_obligations.py",
@@ -5811,8 +5817,8 @@
     {
       "path": "forensics/tools/phase20_courts.py",
       "role": "tool",
-      "bytes": 176682,
-      "sha256": "9673a1d405759a1a9927d42d0383a7af560dd5bca973b026811b234471e5920a"
+      "bytes": 177607,
+      "sha256": "0fd31485ab6f89ab3df0380c19c6789775ef32be3143671fa12191f672eff64f"
     },
     {
       "path": "forensics/tools/phase20_obligations.py",
@@ -6731,6 +6737,12 @@
       "role": "tool",
       "bytes": 31116,
       "sha256": "6d4424f6cf52324c54dfdf222d5a9ce22a7efba4859ff8b4a1d800eae43bfdb8"
+    },
+    {
+      "path": "forensics/tools/tests/test_court_candidate_freshness.py",
+      "role": "tool",
+      "bytes": 14635,
+      "sha256": "4878542ace79f719af24cfda559811cac23a0b573384c10d56765595f8c1c135"
     },
     {
       "path": "forensics/tools/tests/test_ct_release_gate.py",
@@ -13406,7 +13418,7 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4614,
+    "tracked_files_referencing_court_tmp": 4615,
     "tracked_textual_occurrences": 357517,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
