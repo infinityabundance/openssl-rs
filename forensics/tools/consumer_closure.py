@@ -73,8 +73,10 @@ import collections
 import datetime as _dt
 import functools
 import hashlib
+import importlib.util
 import json
 import os
+import posixpath
 import re
 import shutil
 import struct
@@ -426,6 +428,308 @@ def attach_debug_identity(candidate_identity: dict, debug_identity) -> dict:
     return candidate_identity
 
 
+def _dwarf_parsers(repo: Path):
+    """Load PFP-54's DIE/range parsers from the repository.
+
+    The parser is reused rather than copied so the two clients cannot drift.
+    The module has no import-time side effects (its entry point is guarded).
+    """
+    path = repo / "courts" / "phase18" / "timing" / "binary_branch_audit.py"
+    if not path.is_file():
+        raise DebugFileRefusal(
+            "DWARF_PARSER_ABSENT",
+            f"the PFP-54 DWARF parser {path} does not exist")
+    key = str(path.resolve())
+    module = _DWARF_PARSER_CACHE.get(key)
+    if module is None:
+        spec = importlib.util.spec_from_file_location(
+            "openssl_rs_pfp54_binary_branch_audit", path)
+        if spec is None or spec.loader is None:  # pragma: no cover
+            raise DebugFileRefusal(
+                "DWARF_PARSER_UNLOADABLE",
+                f"cannot load the PFP-54 DWARF parser from {path}")
+        module = importlib.util.module_from_spec(spec)
+        # Python 3.14 dataclasses resolves the defining module through
+        # sys.modules while the class body executes, so register it first.
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        _DWARF_PARSER_CACHE[key] = module
+    return module
+
+
+def _readelf_dump(debug_file: Path, mode: str) -> str:
+    proc = run(["readelf", f"--debug-dump={mode}", "-W", str(debug_file)])
+    if proc.returncode != 0:
+        raise DebugFileRefusal(
+            "DEBUG_DUMP_FAILED",
+            f"readelf --debug-dump={mode} failed on {debug_file}: "
+            f"{proc.stderr.strip()}")
+    return proc.stdout
+
+
+def parse_line_file_tables(text: str) -> dict[int, dict]:
+    """Parse ``readelf --debug-dump=rawline`` into stmt_list -> file table.
+
+    Each line-program header is keyed by its ``Offset`` (the value a CU's
+    ``DW_AT_stmt_list`` records).  A ``DW_AT_decl_file``/``DW_AT_call_file``
+    index is meaningful only inside the table of the unit that carries the
+    attribute, so the index is resolved through that unit's own table.
+    """
+    tables: dict[int, dict] = {}
+    current: int | None = None
+    section: str | None = None
+    for line in text.splitlines():
+        offset = _LINE_OFFSET_RE.match(line)
+        if offset:
+            current = int(offset.group(1), 0)
+            tables[current] = {"directories": {}, "files": {}}
+            section = None
+            continue
+        if current is None:
+            continue
+        if "The Directory Table" in line:
+            section = "directories"
+            continue
+        if "The File Name Table" in line:
+            section = "files"
+            continue
+        if line.strip().startswith("Line Number Statements"):
+            section = None
+            continue
+        if section is None:
+            continue
+        if section == "directories":
+            parts = line.strip().split(None, 1)
+            if len(parts) == 2 and parts[0].isdigit():
+                tables[current]["directories"][int(parts[0])] = parts[1].strip()
+            continue
+        parts = line.strip().split(None, 4)
+        if len(parts) == 5 and parts[0].isdigit():
+            entry, directory, _time, _size, name = parts
+            tables[current]["files"][int(entry)] = (int(directory), name.strip())
+    return tables
+
+
+def _unit_stmt_list(dies: list, index: int | None, attr_int) -> int | None:
+    """The ``DW_AT_stmt_list`` of the unit containing DIE ``index``."""
+    seen = 0
+    while index is not None and 0 <= index < len(dies) and seen <= len(dies):
+        die = dies[index]
+        if die.tag in _DWARF_UNIT_TAGS:
+            return attr_int(die.attrs.get("DW_AT_stmt_list"))
+        index = die.parent
+        seen += 1
+    return None
+
+
+def resolve_file_index(dies: list, index: int, file_index: int,
+                       tables: dict[int, dict], attr_int) -> str | None:
+    """Resolve a DWARF file index through the containing unit's line table."""
+    stmt_list = _unit_stmt_list(dies, index, attr_int)
+    if stmt_list is None:
+        return None
+    table = tables.get(stmt_list)
+    if not table:
+        return None
+    entry = table["files"].get(file_index)
+    if entry is None:
+        return None
+    directory, name = entry
+    if not name:
+        return None
+    if name.startswith("/"):
+        path = name
+    else:
+        prefix = table["directories"].get(directory) if directory else None
+        path = f"{prefix.rstrip('/')}/{name}" if prefix else name
+    path = posixpath.normpath(path)
+    # The Rust build lays its sources under /rustc/<commit>/; the closure cares
+    # about the source-relative path, so the sysroot prefix is stripped.
+    match = re.match(r"^/rustc/[0-9a-f]+/(.*)$", path)
+    if match:
+        path = match.group(1)
+    if path.startswith("./"):
+        path = path[2:]
+    return path or None
+
+
+def _instance_spans(die, range_map: dict, attr_int) -> list[tuple[int, int]]:
+    """Address ranges recorded for one ``DW_TAG_inlined_subroutine``."""
+    ranges_off = attr_int(die.attrs.get("DW_AT_ranges"))
+    if ranges_off is not None:
+        return list(range_map.get(ranges_off, []))
+    low = attr_int(die.attrs.get("DW_AT_low_pc"))
+    high = attr_int(die.attrs.get("DW_AT_high_pc"))
+    if low is None or high is None:
+        return []
+    end = low + high if high < low else high
+    return [(low, end)] if low < end else []
+
+
+def _union_ranges(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    merged: list[tuple[int, int]] = []
+    for begin, end in sorted((b, e) for b, e in spans if b < e):
+        if merged and begin <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((begin, end))
+    return merged
+
+
+def inlined_range_side_table(debug_file: Path, debug_identity: dict,
+                             candidate_identity: dict, repo: Path) -> dict:
+    """Build the per-file inlined-range side table from a DWARF sidecar.
+
+    An inlined instance's code is attributed to the source file of its abstract
+    origin (``DW_AT_decl_file``); ``DW_AT_call_file`` is resolved as well, so a
+    call-file index that cannot be resolved is a named refusal rather than a
+    silent omission.  The table records the file set, each file's unioned
+    ranges, and an explicit unattributed count whose non-zero value is a
+    refusal input, never a zero dressed up as success.
+    """
+    parser = _dwarf_parsers(repo)
+    attr_int = _dwarf_int
+    attr_ref = _dwarf_ref
+    dies = parser.parse_debug_info(_readelf_dump(debug_file, "info"))
+    range_map = parser.parse_debug_ranges(_readelf_dump(debug_file, "Ranges"))
+    tables = parse_line_file_tables(_readelf_dump(debug_file, "rawline"))
+    by_offset = {die.offset: index for index, die in enumerate(dies)}
+
+    attributed: dict[str, dict] = {}
+    breakdown = {
+        "unresolvable_file_index": 0,
+        "unresolvable_call_file": 0,
+        "abstract_origin_missing": 0,
+        "instance_without_ranges": 0,
+        "abstract_without_instance": 0,
+    }
+    samples: list[dict] = []
+    referenced_origins: set[int] = set()
+    instances = 0
+    attributed_instances = 0
+
+    def unattributed(reason: str, die, origin) -> None:
+        breakdown[reason] += 1
+        if len(samples) < 10:
+            samples.append({"reason": reason, "die_offset": hex(die.offset),
+                            "abstract_origin": (hex(origin)
+                                                if origin is not None else None)})
+
+    for index, die in enumerate(dies):
+        if die.tag != "DW_TAG_inlined_subroutine":
+            continue
+        instances += 1
+        origin = attr_ref(die.attrs.get("DW_AT_abstract_origin"))
+        if origin is not None:
+            referenced_origins.add(origin)
+        origin_index = by_offset.get(origin) if origin is not None else None
+        if origin is not None and origin_index is None:
+            unattributed("abstract_origin_missing", die, origin)
+            continue
+
+        file_index = None
+        file_die_index = None
+        if origin_index is not None:
+            file_index = attr_int(dies[origin_index].attrs.get("DW_AT_decl_file"))
+            file_die_index = origin_index
+        if file_index is None:
+            file_index = attr_int(die.attrs.get("DW_AT_decl_file"))
+            file_die_index = index
+        name = (resolve_file_index(dies, file_die_index, file_index, tables,
+                                  attr_int)
+                if file_index is not None and file_die_index is not None
+                else None)
+        if name is None:
+            unattributed("unresolvable_file_index", die, origin)
+            continue
+
+        call_index = attr_int(die.attrs.get("DW_AT_call_file"))
+        if call_index is not None and resolve_file_index(
+                dies, index, call_index, tables, attr_int) is None:
+            unattributed("unresolvable_call_file", die, origin)
+            continue
+
+        spans = _instance_spans(die, range_map, attr_int)
+        if not spans:
+            unattributed("instance_without_ranges", die, origin)
+            continue
+
+        attributed_instances += 1
+        entry = attributed.setdefault(
+            name, {"inlined_instances": 0, "spans": []})
+        entry["inlined_instances"] += 1
+        entry["spans"].extend(spans)
+
+    # An abstract subprogram that no inlined instance refers to and that has no
+    # out-of-line concrete body cannot contribute an attributed range.  An
+    # abstract that does have an out-of-line body is an ordinary function node
+    # and is not a lost inlining.
+    abstracts = [die for die in dies
+                 if die.tag == "DW_TAG_subprogram"
+                 and attr_int(die.attrs.get("DW_AT_inline")) not in (None, 0)]
+    concrete_origins: set[int] = set()
+    for die in dies:
+        if die.tag != "DW_TAG_subprogram":
+            continue
+        if (attr_int(die.attrs.get("DW_AT_low_pc")) is None
+                and attr_int(die.attrs.get("DW_AT_ranges")) is None):
+            continue
+        for attr in ("DW_AT_specification", "DW_AT_abstract_origin"):
+            ref = attr_ref(die.attrs.get(attr))
+            if ref is not None:
+                concrete_origins.add(ref)
+    abstract_without_instance = [
+        die for die in abstracts
+        if die.offset not in referenced_origins
+        and die.offset not in concrete_origins]
+    breakdown["abstract_without_instance"] = len(abstract_without_instance)
+    for die in abstract_without_instance[:10]:
+        if len(samples) < 10:
+            samples.append({"reason": "abstract_without_instance",
+                            "die_offset": hex(die.offset),
+                            "name": _dwarf_string(
+                                die.attrs.get("DW_AT_name"))})
+
+    files: dict[str, dict] = {}
+    for name, entry in sorted(attributed.items()):
+        merged = _union_ranges(entry["spans"])
+        files[name] = {
+            "inlined_instances": entry["inlined_instances"],
+            "range_count": len(merged),
+            "ranges": [[begin, end] for begin, end in merged],
+        }
+
+    unattributed_instances = sum(breakdown.values())
+    return {
+        "schema": INLINED_RANGE_SCHEMA,
+        "source": "DW_TAG_inlined_subroutine",
+        "attribution": ("abstract DW_AT_decl_file index resolved through the "
+                        "containing unit's .debug_line file-name table; "
+                        "DW_AT_call_file resolved as a completeness check"),
+        "debug_file": {
+            "path": debug_identity.get("path"),
+            "sha256": debug_identity.get("sha256"),
+            "gnu_build_id": debug_identity.get("gnu_build_id"),
+        },
+        "candidate_identity": {
+            **candidate_identity,
+            "debug_file_sha256": debug_identity.get("sha256"),
+            "gnu_build_id": debug_identity.get("gnu_build_id"),
+        },
+        "files": files,
+        "totals": {
+            "files": len(files),
+            "ranges": sum(row["range_count"] for row in files.values()),
+            "inlined_instances": instances,
+            "attributed_instances": attributed_instances,
+            "unattributed_instances": unattributed_instances,
+            "unattributed_breakdown": breakdown,
+            "unattributed_samples": samples,
+            "abstract_subprograms": len(abstracts),
+        },
+    }
+
+
 def undefined_symbols(path: Path) -> list[dict]:
     out = run(["nm", "-D", "--undefined-only", str(path)]).stdout
     result = []
@@ -467,6 +771,55 @@ def defined_symbols(path: Path, *, dynamic: bool = False) -> dict:
 # outside the declaration leaves the identity incomplete and is named.
 
 ANALYSIS_READ_SET_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set/v1"
+
+# Per-source-file inlined address ranges, derived from the build-id-bound DWARF
+# sidecar.  The table is additive: a run without ``--debug-file`` emits no field,
+# so a self-contained candidate's receipt stays byte-identical.
+INLINED_RANGE_SCHEMA = "openssl-rs/campaign/safe-c33/inlined-range-side-table/v1"
+
+# DWARF unit tags whose ``DW_AT_stmt_list`` names the line-program header that
+# owns the file-name table a ``DW_AT_decl_file``/``DW_AT_call_file`` index uses.
+_DWARF_UNIT_TAGS = {
+    "DW_TAG_compile_unit",
+    "DW_TAG_partial_unit",
+    "DW_TAG_type_unit",
+    "DW_TAG_skeleton_unit",
+}
+_LINE_OFFSET_RE = re.compile(r"^\s*Offset:\s+(0x[0-9a-fA-F]+|\d+)\s*$")
+_DWARF_FORM_PREFIX_RE = re.compile(r"^\s*(?:\([^)]*\)\s*)*")
+
+_DWARF_PARSER_CACHE: dict = {}
+
+
+def _dwarf_int(value: str | None) -> int | None:
+    """A DWARF attribute's integer value from readelf's printed form.
+
+    readelf annotates each value with its form (``(data1) 23``, ``(addr)
+    0x...``, ``(sec_offset) 0``); the parser keeps the raw string, so the
+    annotation is stripped here before the number is read.
+    """
+    if value is None:
+        return None
+    text = _DWARF_FORM_PREFIX_RE.sub("", value).strip()
+    match = re.match(r"^(?:0x[0-9a-fA-F]+|\d+)", text)
+    return int(match.group(0), 0) if match else None
+
+
+def _dwarf_ref(value: str | None) -> int | None:
+    """A DWARF reference target from ``(ref4) <0x2207>`` or ``<0x2207>``."""
+    if value is None:
+        return None
+    match = re.search(r"<(0x[0-9a-fA-F]+)>", value)
+    return int(match.group(1), 16) if match else None
+
+
+def _dwarf_string(value: str | None) -> str | None:
+    """The string readelf printed, with form/offset prefixes removed."""
+    if value is None:
+        return None
+    text = _DWARF_FORM_PREFIX_RE.sub("", value).strip()
+    text = re.sub(r"^\(offset:\s*[^)]*\):\s*", "", text)
+    return text.strip() or None
 
 
 class AnalysisReadSet:
@@ -40880,6 +41233,23 @@ def build_receipt(args) -> dict:
     branch = run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
     dirty_state = tracked_tree_dirty_state(repo)
 
+    # The per-source-file inlined-range side table is additive: it is built only
+    # when a build-id-bound DWARF sidecar was supplied, so a receipt without one
+    # keeps its historical shape (and its byte identity).
+    pair_digests = _split_pair_digests(install, classification)
+    inlined_ranges_witness = None
+    if debug_identity is not None:
+        inlined_ranges_witness = inlined_range_side_table(
+            debug_file, debug_identity,
+            {
+                "install_prefix": rel(install, repo),
+                **pair_digests,
+                "source_head": (_EVIDENCE_ENV.get("source_commit")
+                                or source_head),
+                "inventory_path": rel(inventory_path, repo),
+            },
+            repo)
+
     verdict_state = closure_verdict_state(refusals, obligations)
     verdict_base_reason = (
         "no refusal condition fired"
@@ -40912,7 +41282,7 @@ def build_receipt(args) -> dict:
         },
         "candidate_identity": attach_debug_identity({
             "install_prefix": rel(install, repo),
-            **_split_pair_digests(install, classification),
+            **pair_digests,
             "all_openssl_under_install": classification["all_openssl_under_install"],
         }, debug_identity),
         "artifact_identity": {
@@ -41088,6 +41458,8 @@ def build_receipt(args) -> dict:
                 "evidence-bound target sets; every residual site states why it remains "
                 "unresolved"),
             "analysis_read_set": analysis_read_witness,
+            **({"inlined_ranges": inlined_ranges_witness}
+               if inlined_ranges_witness is not None else {}),
             "totals": {
                 "indirect_sites": sum(len(getattr(g, "sites", {})) for g in graphs.values()),
                 "resolved_sites": sum(

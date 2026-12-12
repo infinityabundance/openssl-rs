@@ -2658,6 +2658,79 @@ def _analysis_read_set_arguments(read_set, candidate_identity,
     return check, reason
 
 
+def _inlined_range_arguments(table, candidate_identity,
+                             receipt_debug_file=None):
+    """Derive the LIMIT-0001 bar from a present inlined-range side table.
+
+    The row passes only when the table is present and non-empty, its recorded
+    candidate identity equals the receipt's, every inlined instance is
+    attributable (the unattributed count is zero), and the file set is
+    non-empty.  Otherwise it returns ``check=None`` and a reason naming the
+    first failed condition; the row stays failing, never silently admitted.
+    """
+    if not isinstance(table, dict):
+        return None, "precision.inlined_ranges is not a side-table record"
+    totals = table.get("totals") or {}
+    files = table.get("files")
+
+    recorded = table.get("candidate_identity") or {}
+    wanted = candidate_identity or {}
+    keys = ("install_prefix", "libcrypto_so_3_sha256", "libssl_so_3_sha256",
+            "source_head", "inventory_path")
+    mismatched = [key for key in keys
+                  if recorded.get(key) != wanted.get(key)]
+    if isinstance(receipt_debug_file, dict):
+        for field, source in (("debug_file_sha256", "sha256"),
+                              ("gnu_build_id", "gnu_build_id")):
+            if recorded.get(field) != receipt_debug_file.get(source):
+                mismatched.append(field)
+    if mismatched:
+        return None, (
+            "precision.inlined_ranges candidate identity does not match the "
+            f"receipt ({', '.join(sorted(set(mismatched)))})")
+
+    file_count = totals.get("files")
+    range_count = totals.get("ranges")
+    if not isinstance(files, dict) or not files or not file_count:
+        return None, ("the inlined-range side table is empty: it names no "
+                      "source file")
+    if not isinstance(range_count, int) or range_count <= 0:
+        return None, ("the inlined-range side table is empty: it records no "
+                      "address range")
+    unattributed = totals.get("unattributed_instances")
+    if not isinstance(unattributed, int):
+        return None, ("the inlined-range side table does not record an "
+                      "integer unattributed count")
+    if unattributed != 0:
+        return None, (
+            "the inlined-range side table records "
+            f"{unattributed} unattributed inlined instance(s); every inlined "
+            "instance must be attributable")
+
+    check = {
+        "procedure": (
+            "resolve every DW_TAG_inlined_subroutine's abstract DW_AT_decl_file "
+            "and its DW_AT_call_file through the containing unit's .debug_line "
+            "file-name table, union the instance address ranges by source file, "
+            "and require the unattributed-instance count to be zero"),
+        "inputs": ["precision.inlined_ranges"],
+        "candidate_identity": candidate_identity,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "inlined-ranges-attributed",
+            "files": file_count,
+            "ranges": range_count,
+            "inlined_instances": totals.get("inlined_instances"),
+            "unattributed_instances": unattributed,
+        },
+    }
+    reason = (
+        f"the side table attributes {range_count} inlined range(s) across "
+        f"{file_count} source file(s); every inlined instance is attributable")
+    return check, reason
+
+
 def _analysis_rows(receipt, consumer) -> list:
     rows = []
     limits = (receipt.get("graph") or {}).get("limits") or []
@@ -2697,6 +2770,31 @@ def _analysis_rows(receipt, consumer) -> list:
                     row["check"] = check
                 else:
                     row["reason"] = reason
+        elif kind == "inlining":
+            # LIMIT-0001 is derivable from a build-id-bound DWARF side table.
+            # A receipt that predates the field keeps its historical admitted
+            # row, so committed historical evidence is unchanged.
+            table = (receipt.get("precision") or {}).get("inlined_ranges")
+            debug_file = ((receipt.get("candidate_identity") or {})
+                          .get("debug_file"))
+            if isinstance(table, dict):
+                row["source"] = "precision.inlined_ranges"
+                check, reason = _inlined_range_arguments(
+                    table, _candidate_identity(receipt), debug_file)
+                if check is not None:
+                    row["edge"] = {"identity": (
+                        "inlined-range-side-table:"
+                        + str(table.get("schema") or ""))}
+                    row["reason"] = reason
+                    row["check"] = check
+                else:
+                    row["reason"] = reason
+            elif debug_file is not None:
+                row["source"] = "precision.inlined_ranges (absent)"
+                row["reason"] = (
+                    "the receipt carries a debug sidecar identity but no "
+                    "precision.inlined_ranges side table: inlining attribution "
+                    "is not witnessed")
         rows.append(row)
         rows[-1]["bar"] = _evaluate_bar(
             row.get("edge"), row.get("reason"), row.get("check"))

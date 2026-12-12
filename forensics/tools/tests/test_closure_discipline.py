@@ -2151,5 +2151,118 @@ class AnalysisReadSetWitnessControls(unittest.TestCase):
                          cd.DISPOSITION_ADMITTED)
 
 
+INLINING_LIMIT = (
+    "inlined callees have no out-of-line function node; their code is "
+    "attributed to the caller, so a source file whose only contribution is "
+    "inlined has no node of its own")
+
+INLINED_RANGE_SCHEMA = "openssl-rs/campaign/safe-c33/inlined-range-side-table/v1"
+
+
+def _inlined_side_table(*, files=None, unattributed: int = 0) -> dict:
+    if files is None:
+        files = {
+            "library/core/src/ptr/mut_ptr.rs": {
+                "inlined_instances": 2, "range_count": 2,
+                "ranges": [[0x1000, 0x1010], [0x2000, 0x2010]]},
+        }
+    ranges = sum(row.get("range_count", 0) for row in files.values())
+    instances = sum(row.get("inlined_instances", 0) for row in files.values())
+    return {
+        "schema": INLINED_RANGE_SCHEMA,
+        "debug_file": {"sha256": "d" * 64, "gnu_build_id": "e" * 40},
+        "candidate_identity": {
+            "install_prefix": "artifacts/install",
+            "libcrypto_so_3_sha256": "a" * 64,
+            "libssl_so_3_sha256": None,
+            "source_head": "0" * 40,
+            "inventory_path": "does/not/exist.json",
+            "debug_file_sha256": "d" * 64,
+            "gnu_build_id": "e" * 40,
+        },
+        "files": files,
+        "totals": {
+            "files": len(files),
+            "ranges": ranges,
+            "inlined_instances": instances + unattributed,
+            "attributed_instances": instances,
+            "unattributed_instances": unattributed,
+        },
+    }
+
+
+def _inlining_receipt(table=None, *, debug: bool = True) -> dict:
+    candidate = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": "a" * 64,
+    }
+    if debug:
+        candidate["debug_file"] = {"sha256": "d" * 64,
+                                   "gnu_build_id": "e" * 40}
+    receipt = {
+        "family": "synthetic",
+        "candidate_identity": candidate,
+        "source_identity": {
+            "repository_head": "0" * 40,
+            "inventory_path": "does/not/exist.json",
+        },
+        "graph": {"limits": [INLINING_LIMIT]},
+        "precision": {},
+    }
+    if table is not None:
+        receipt["precision"]["inlined_ranges"] = table
+    return receipt
+
+
+def _inlining_limit_row(receipt: dict):
+    audit = cd.audit_receipt_dict(receipt, consumer="synthetic")
+    rows = [r for r in audit["rows"] if r.get("limit_kind") == "inlining"]
+    assert len(rows) == 1, rows
+    return rows[0]
+
+
+class InlinedRangeSideTableControls(unittest.TestCase):
+    """LIMIT-0001 is derivable only from a complete attribution side table."""
+
+    def test_an_absent_side_table_with_a_debug_identity_fails(self) -> None:
+        row = _inlining_limit_row(_inlining_receipt(None))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("no precision.inlined_ranges", row["reason"])
+
+    def test_an_empty_side_table_fails(self) -> None:
+        row = _inlining_limit_row(
+            _inlining_receipt(_inlined_side_table(files={})))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("empty", row["reason"])
+
+    def test_a_nonzero_unattributed_count_fails(self) -> None:
+        row = _inlining_limit_row(
+            _inlining_receipt(_inlined_side_table(unattributed=1)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("unattributed", row["reason"])
+
+    def test_a_candidate_identity_that_differs_fails(self) -> None:
+        table = _inlined_side_table()
+        table["candidate_identity"]["libcrypto_so_3_sha256"] = "b" * 64
+        row = _inlining_limit_row(_inlining_receipt(table))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("identity", row["reason"])
+
+    def test_a_complete_table_passes_and_reports_its_totals(self) -> None:
+        row = _inlining_limit_row(_inlining_receipt(_inlined_side_table()))
+        self.assertTrue(row["bar"]["passes"], row["bar"])
+        self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ARGUMENT)
+        self.assertEqual(row["check"]["result"]["files"], 1)
+        self.assertEqual(row["check"]["result"]["ranges"], 2)
+        self.assertIn("2 inlined range(s)", row["reason"])
+        self.assertIn("1 source file(s)", row["reason"])
+
+    def test_a_historical_receipt_without_the_field_stays_admitted(self) -> None:
+        row = _inlining_limit_row(_inlining_receipt(None, debug=False))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertEqual(row["source"], "graph.limits[0]")
+        self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ADMITTED)
+
+
 if __name__ == "__main__":
     unittest.main()
