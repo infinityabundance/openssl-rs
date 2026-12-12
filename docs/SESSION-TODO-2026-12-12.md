@@ -7,25 +7,41 @@ prediction.
 
 ## A. OpenSSH SAFE_COMPATIBLE (P0 — highest-value milestone)
 
-- [ ] **A1 DWARF inline attribution — fix `DW_AT_specification` traversal.**
+- [x] **A1 DWARF inline attribution — fix `DW_AT_specification` traversal.**
+      DONE `95b23deb6`: bounded, cycle-guarded spec walk; 408,775/408,775
+      attributed on the retained sidecar (was 333,715), 13,354 crate instances
+      recovered; 5 new controls; receipt `docs/LIMIT-0001-DWARF-SPEC-CHAIN-2026-12-12.md`.
       `consumer_closure.py` (~656–690) refuses an instance whose abstract origin
       has no `DW_AT_decl_file` instead of following the one
       `DW_AT_specification` hop to the file. Expected: 75,060 unattributed →
       0; ~13,354 of them crate `src/…`. Rename the incorrect
       `unresolvable_file_index` label. Negative control: a spec chain with no
       file anywhere must still refuse. Accept: unit test + real-binary rerun.
-- [ ] **A2 Ingest debug-split closure run 48946062340** (dispatched at
-      `49c70660c`). Confirm install gates (sha256 + build-id), no identity
-      drift, and the crate-CU attribution count. Re-dispatch if displaced.
+- [x] **A2 Ingest debug-split closure run** — 48946062340 cancelled as
+      superseded (it predated the A1 fix); re-dispatched at `82031234c` as
+      **48947609141**. Awaiting result.
 - [ ] **A3 LIMIT-0001 passes by attribution** (not by admission) once A1 lands;
       re-run closure and record the row.
-- [ ] **A4 Analysis read-set witness** — establish completeness of the closure
-      input set (the "analysis input completeness" row).
-- [ ] **A5 Coverage verifier: exact set equality, not digest+count.**
+- [x] **A4 Analysis read-set witness** — DONE `71ab24627`: `ReadSetRecorder`
+      streams `{path,size,sha256}` per input, domain-separated root, candidate
+      binding against installed+inventory digests; incomplete/extra/unbound
+      refuses; 14 targeted controls, 137 tests OK. Real-run confirmation
+      pending (curl closure dispatched).
+- [x] **A5 Coverage verifier: exact set equality, not digest+count.**
+      ALREADY PRESENT (`5a07dc541`, refined `8fcdacafd`): on-disk SQLite
+      distinct-identity index, two-way `EXCEPT` against an independently
+      derived population (edge sidecar filtered by the digest-checked reachable
+      ledger), candidate binding, malformed refusal; 4 mutation controls +
+      positive; 123 tests OK. Honest residual: the expected set is independent
+      of the shards but not of the producer (same `EdgeRecordStream` pass).
       Mutation controls: duplicate site identities, omitted-and-replaced
       records, malformed records, other-candidate records. Bounded memory via
       on-disk uniqueness index / external sort.
-- [ ] **A6 Claim-impact statement for the residual may-bound non-claim**, and
+- [x] **A6 Claim-impact statement for the residual may-bound non-claim**, and
+      DONE `c75c78efe`: `_partition_failing` enforces exactly-one-account
+      (overlap/omission/duplicate refuse); `exclusions_explained_by_declaration`
+      is reported separately; `material_limit` non-claims block graduation;
+      `docs/OPENSSH-CLAIM-IMPACT-2026-12-12.md`.
       resolve non-claim / failing-row double counting by deriving one from the
       other (limitation appears once, once only, as a named non-claim).
 - [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
@@ -43,12 +59,16 @@ prediction.
 
 ## C. Performance frontier (P1)
 
-- [ ] **C1 Re-confirm the P-256-specialised reduction negative** (1.28× slower,
+- [x] **C1 Re-confirm the P-256-specialised reduction negative** (1.28× slower,
       8,208 comparisons) is on record; REDC closed as a direction.
+      Confirmed on record (`docs/P256-REDUCTION-NEGATIVE-2026-12-12.md`).
 - [ ] **C2 Fused CIOS / `mulx`+`adcx` carry-chain evaluation** — the only
       remaining field-arithmetic lever; pre-set bar, revert if not met.
-- [ ] **C3 Record CPU model + `vaes`/`vpclmulqdq`/`avx512f` on every benchmark
-      run; report AES ratios per CPU class.**
+- [x] **C3 Record CPU model + `vaes`/`vpclmulqdq`/`avx512f` on every benchmark
+      run; report AES ratios per CPU class.** DONE `92a859100`: `cpu_identity`
+      block (model, vendor, 10 flags, `cpu_class`, nproc), per-CPU-class AES
+      with no averaging across classes, per-op peak RSS, seeded order,
+      allowed-CPU affinity (honest `null`).
 - [ ] **C4 AVX-512 / AVX2+VAES AES-GCM kernel**: own CT gate entry + witnesses +
       forced-off fallback tests before any shipping claim.
 - [ ] **C5 RSA verify kernel/width probe** (done — bit-granular, 17-bit assert);
@@ -59,20 +79,25 @@ prediction.
 ## D. Downstream consumers (P1–P2)
 
 - [ ] **D1 curl closure — first successful run** (`closure_family=curl`).
+      Dispatched at `92a859100` as run **48949598201**.
 - [ ] **D2 Re-measure nginx, HAProxy, Redis** against the canonical split pair.
 - [ ] **D3 Rustls TLS-level benchmark** (separate column; aws-lc-rs is not the
       primitive library column).
 
 ## E. Release engineering (P0–P1)
 
-- [ ] **E1 Record the `DT_RUNPATH=$ORIGIN` divergence** in release notes with
-      the secure-execution behaviour stated.
+- [x] **E1 Record the `DT_RUNPATH=$ORIGIN` divergence** — DONE (already):
+      `docs/RELEASE-0.0.66.md` §"Known, scoped ABI divergence" and
+      `docs/ABI_POLICY.md` §8, including the secure-execution fallback and the
+      `OPENSSL_RS_INTERNAL_1.0` version-node guard.
 - [ ] **E2 Close the standing release-gate refusals** honestly (independent
       trust domains, release authorisation, external-reproduction packaging,
       instrument identity, branch-audit identity).
 - [ ] **E3 Evidence-determinism + full active-stratum courts** un-skipped in CI.
-- [ ] **E4 Remove the "narrow checks when red" handoff instruction**; replace
-      with a documented development-admission policy.
+- [x] **E4 Remove the "narrow checks when red" handoff instruction** — DONE
+      (already): replaced by the development-admission policy in
+      `docs/HANDOFF-2026-12-10-EVENING.md` §4 (named, recorded admission;
+      `enforce_admins` stays true; never described as a green release).
 - [ ] **E5 Promote staging → main with a genuinely green PR** (no override).
 - [ ] **E6 Retire cross-DSO bridge machinery** (after a release or two of the
       split pair; monolithic recipe stays as the control).
