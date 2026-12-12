@@ -343,9 +343,10 @@ What the workflow does:
 2. builds the canonical split pair with the same
    `forensics/tools/build_phase2.sh` invocation split-build uses, so the Phase-2
    ABI courts run as a precondition;
-3. runs `run_all.sh --build`, which builds each downstream program, captures its
-   harness transcript and writes the per-program `result.json`, the aggregate
-   corpus and the generated `EVIDENCE.md`/`README.md` prose;
+3. runs `run_all.sh --build --candidate-prefix artifacts/phase2/install`, which
+   builds each downstream program against that pair, captures its harness
+   transcript and writes the per-program `result.json`, the aggregate corpus and
+   the generated `EVIDENCE.md`/`README.md` prose;
 4. uploads exactly those register paths as artifact
    `downstream-corpus-<run_id>` with 14-day retention, and never commits them.
    A separate, reviewed step ingests them.
@@ -353,12 +354,18 @@ What the workflow does:
 **A green run is a bounded L4/L7 corpus result, not a compatibility or safety
 claim.** The driver has no family selector: `families` is validated against the
 fixed set (`curl,git,haproxy,nginx,openssh,python`; there is no `redis`) and
-recorded, but every harness runs. The driver also links the downstream programs
-against the **frozen** prefix `artifacts/install-2ec587d7-adc238f3/`, while
-`record.py` stamps the register's `candidate` field from `Cargo.toml`; the run
-summary states both the frozen prefix's source commit and the run HEAD, so the
-regeneration is not mistaken for a rebind to the canonical pair. Rebinding is a
-reviewed driver change, not a workflow knob.
+recorded, but every harness runs. The driver is invoked with
+`--candidate-prefix artifacts/phase2/install`, so every downstream program is
+built and probed against the pair this run built. `record.py` stamps each
+record's `candidate` from the **measured** pair — the libcrypto DSO's SHA-256
+plus the source commit in the prefix's identity manifest, or the git HEAD
+labelled `git-head` when the manifest records none — and never from
+`Cargo.toml`; `build_corpus.py` records the same prefix and digest at the corpus
+top level under `candidate_identity`. Omitting `--candidate-prefix` selects the
+historical frozen prefix and preserves the legacy `Cargo.toml` candidate
+byte-for-byte. Ingesting the uploaded registers — and teaching
+`RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` to accept the measured
+`candidate` — remains a separate, reviewed step.
 
 ## What this gate does not prove
 

@@ -1,0 +1,40 @@
+{
+  "authority": "openssl-rt-3.6.4-r2",
+  "build": {
+    "detail": "OpenSSH 10.5p1 (portable), libcrypto-only consumer",
+    "ok": false
+  },
+  "candidate": "0.0.66",
+  "concurrency": {
+    "ok": 0,
+    "total": 16
+  },
+  "functional": {
+    "detail": "live sshd+ssh login, the forced kex/cipher/MAC/host-key matrix including RSA/ECDSA, ssh-keygen RSA/ECDSA/Ed25519 sign+verify, and the regress unit suite",
+    "evidence": [
+      "probe ",
+      "regress unit 0 pass, 999 fail",
+      ""
+    ],
+    "ok": false
+  },
+  "historical_failures": [],
+  "known_residuals": [
+    "`regress/unittests/utf8` aborts on both the candidate and the authority: the court image ships only C/C.utf8/POSIX locales and the test setlocale()s en_US.UTF-8"
+  ],
+  "link": {
+    "detail": "libcrypto.so.3 -> not resolved (no libssl)",
+    "libs": [
+      "libcrypto.so.3"
+    ],
+    "ok": false
+  },
+  "program": "openssh",
+  "source_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "source_url": "https://openssh.example/openssh-10.5p1.tar.gz",
+  "start": {
+    "detail": "the candidate-linked sshd starts on a high port",
+    "ok": false
+  },
+  "version": "10.5p1"
+}
