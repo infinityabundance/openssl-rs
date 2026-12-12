@@ -44,8 +44,11 @@ An `asm!` kernel is admissible only when it carries all of:
    argument), at a named arch/compiler/profile;
 3. **a runtime fallback** to the fused-CIOS Rust path and a forced-fallback test
    with identical results;
-4. **a measured ≥ 2× improvement** on the 4-limb multiply over the fused-CIOS
-   kernel, with same-run A/B.
+4. **a measured improvement that is worth the added trust surface** — a 2×
+   multiply was the original bar, but it is **not** the deciding gate. A smaller
+   improvement is admissible when (1) is satisfied and the end-to-end operation
+   improves materially; the proof, not the speedup, is what admits an `asm!`
+   kernel. A fast kernel without a proof is rejected at (1) regardless of speed.
 
 Until (1) exists, this fork remains open and unshipped. Recording it as a
 decision, not another experiment.
