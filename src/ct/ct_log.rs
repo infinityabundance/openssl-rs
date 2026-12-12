@@ -31,7 +31,7 @@ use crate::runtime::owned_str::OwnedStr;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
-use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_strndup};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup};
 use crate::ct::ct_b64::CTLOG_new_from_base64_ex;
 use crate::ct::ct_sct::CT_V1_HASHLEN;
 use crate::evp::digest::{EVP_Digest, EVP_MD_fetch, EVP_MD_free, EvpMd};
@@ -430,8 +430,11 @@ unsafe extern "C" fn ctlog_store_load_log(
 
     // SAFETY: `log_name` is readable for `log_name_len` bytes per the contract.
     let tmp = unsafe {
-        OwnedStr::adopt(
-            CRYPTO_strndup(log_name, log_name_len as usize, ptr::null(), 0),
+        OwnedStr::strndup_released(
+            log_name,
+            log_name_len as usize,
+            SeamFile::NULL,
+            0,
             SeamFile::NULL,
             0,
         )

@@ -47,7 +47,7 @@ use crate::runtime::err::err_sites::{
     BIO_ADDR_751, BIO_ADDR_767,
 };
 use crate::runtime::err::{raise_site, raise_site_data, raise_site_dynamic_data};
-use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strndup};
+use crate::runtime::mem::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::owned_str::OwnedStr;
 
 use super::addr::{make_from_sockaddr, BIO_ADDR_new, BIO_ADDR_rawmake, BioAddr};
@@ -693,8 +693,11 @@ pub unsafe extern "C" fn BIO_parse_hostserv(
                 // SAFETY: `h` is readable for `hl` bytes and the duplicate is this call's
                 // own seam block until it is handed to the out-parameter.
                 let Some(copied) = (unsafe {
-                    OwnedStr::adopt(
-                        CRYPTO_strndup(h, hl, ALLOC_FILE.as_ptr(), ALLOC_LINE),
+                    OwnedStr::strndup_released(
+                        h,
+                        hl,
+                        SeamFile::new(ALLOC_FILE),
+                        ALLOC_LINE,
                         SeamFile::new(ALLOC_FILE),
                         ALLOC_LINE,
                     )
@@ -717,8 +720,11 @@ pub unsafe extern "C" fn BIO_parse_hostserv(
                 // SAFETY: `p` is readable for `pl` bytes and the duplicate is this call's
                 // own seam block until it is handed to the out-parameter.
                 let Some(copied) = (unsafe {
-                    OwnedStr::adopt(
-                        CRYPTO_strndup(p, pl, ALLOC_FILE.as_ptr(), ALLOC_LINE),
+                    OwnedStr::strndup_released(
+                        p,
+                        pl,
+                        SeamFile::new(ALLOC_FILE),
+                        ALLOC_LINE,
                         SeamFile::new(ALLOC_FILE),
                         ALLOC_LINE,
                     )

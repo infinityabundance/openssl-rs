@@ -275,14 +275,11 @@ unsafe extern "C" fn ml_dsa_dupctx(vctx: *mut c_void) -> *mut c_void {
             // SAFETY: `(*srcctx).sig` is live for `(*srcctx).siglen` bytes.
             // SAFETY: `CRYPTO_memdup` answers NULL or a live block the crate's `CRYPTO_*` seam
             // allocated in full and no other owner will release it.
-            let Some(sig) = OwnedBuf::adopt_plain(
-                CRYPTO_memdup(
-                    (*srcctx).sig.cast(),
-                    (*srcctx).siglen,
-                    FILE,
-                    LINE_MEMDUP_SIG,
-                )
-                .cast::<c_uchar>(),
+            let Some(sig) = OwnedBuf::memdup_released(
+                (*srcctx).sig.cast(),
+                (*srcctx).siglen,
+                FILE_SEAM,
+                LINE_MEMDUP_SIG,
                 FILE_SEAM,
                 LINE_FREE_SIG,
             ) else {

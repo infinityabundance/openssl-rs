@@ -72,7 +72,6 @@ use crate::asn1::layout::*;
 use crate::asn1::new::ASN1_item_new;
 use crate::asn1::prim::ASN1_INTEGER_to_BN;
 use crate::bn::bignum::{BN_free, BN_is_zero};
-use crate::crypto_abi::CRYPTO_strndup;
 use crate::http::http_lib::OSSL_parse_url;
 use crate::punycode::ossl_a2ulabel;
 use crate::runtime::bio::iolib::BIO_puts;
@@ -88,6 +87,7 @@ use crate::runtime::obj::{
     NID_id_on_SmtpUTF8Mailbox, NID_name_constraints, NID_pkcs9_emailAddress, OBJ_cmp, OBJ_obj2nid,
 };
 use crate::runtime::owned_buf::OwnedBuf;
+use crate::runtime::owned_str::OwnedStr;
 use crate::runtime::stack::{
     OPENSSL_sk_new_null, OPENSSL_sk_num, OPENSSL_sk_push, OPENSSL_sk_value, OpenSslStack,
 };
@@ -1031,23 +1031,19 @@ unsafe fn nc_email_eai(emltype: *mut Asn1Type, base: &Asn1String) -> c_int {
     }
     // 'base' may not be NUL terminated. Create a copy that is.
     // SAFETY: `base` is live and has `length` readable bytes; the file/line are this unit's.
-    let baseptr = unsafe {
-        CRYPTO_strndup(
+    let Some(baseptr_owned) = (unsafe {
+        OwnedStr::strndup_released(
             base.data.cast::<c_char>(),
             base.length as usize,
-            FILE.as_ptr(),
+            SeamFile::new(FILE),
             LINE_STRNDUP_BASE,
+            SeamFile::new(FILE),
+            LINE_FREE_BASEPTR,
         )
-    };
-    if baseptr.is_null() {
+    }) else {
         return X509_V_ERR_OUT_OF_MEM;
-    }
-    // The copy is the seam's own; the handle is its single release as this frame returns.
-    // SAFETY: `baseptr` is a live block `CRYPTO_strndup` allocated and no one else owns.
-    let baseptr_owned = unsafe {
-        OwnedBuf::adopt_plain_nullable(baseptr.cast(), SeamFile::new(FILE), LINE_FREE_BASEPTR)
     };
-    let baseptr = baseptr_owned.as_ptr().cast::<c_char>();
+    let baseptr = baseptr_owned.as_ptr();
     let mut ulabel = [0 as c_char; 256];
     let size = ulabel.len();
     // The authority's labelled block carries exactly these assignments; `baseptr_owned`'s handle
@@ -1107,22 +1103,20 @@ unsafe fn nc_email_eai(emltype: *mut Asn1Type, base: &Asn1String) -> c_int {
 fn nc_uri(uri: &Asn1String, base: &Asn1String) -> c_int {
     let baseptr = base.data.cast::<c_char>();
     // SAFETY: `uri` is live and has `length` readable bytes; the file/line are this unit's.
-    let uri_copy_raw = unsafe {
-        CRYPTO_strndup(
-            uri.data.cast::<c_char>(),
-            uri.length as usize,
-            FILE.as_ptr(),
-            LINE_STRNDUP_URI,
-        )
-    };
-    if uri_copy_raw.is_null() {
-        return X509_V_ERR_UNSPECIFIED;
-    }
     // The copy is the seam's own; the handle is its single release, at the authority's own line
     // for the path that reaches it.
-    // SAFETY: `uri_copy_raw` is a live block `CRYPTO_strndup` allocated and no one else owns.
-    let mut uri_copy = unsafe {
-        OwnedBuf::adopt_plain_nullable(uri_copy_raw.cast(), SeamFile::new(FILE), LINE_FREE_URI_COPY)
+    // SAFETY: `uri` is live and has `length` readable bytes; the file/line are this unit's.
+    let Some(mut uri_copy) = (unsafe {
+        OwnedStr::strndup_released(
+            uri.data.cast::<c_char>(),
+            uri.length as usize,
+            SeamFile::new(FILE),
+            LINE_STRNDUP_URI,
+            SeamFile::new(FILE),
+            LINE_FREE_URI_COPY,
+        )
+    }) else {
+        return X509_V_ERR_UNSPECIFIED;
     };
     let mut scheme: *mut c_char = ptr::null_mut();
     let mut host: *mut c_char = ptr::null_mut();

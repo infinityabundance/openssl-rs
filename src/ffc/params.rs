@@ -55,12 +55,11 @@
 //! builds; it is transcribed because it is what makes `ossl_ffc_params_copy` of a static
 //! prime cheap, and because a caller that hands in a `BN_with_flags` view reaches it.
 
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::bn::arith::BN_cmp;
 use crate::bn::bignum::{BN_clear_free, BN_dup, BN_free, BN_get_flags, BigNum};
-use crate::crypto_abi::CRYPTO_memdup;
 use crate::runtime::owned_buf::OwnedBuf;
 
 use super::FfcParams;
@@ -74,9 +73,8 @@ use crate::runtime::mem_coords::SeamFile;
 /// object files and D329 used for `dh_meth.c`. `ossl_ffc_params_set_seed` and
 /// `ossl_ffc_params_copy` both hand it to the allocator, so it is observable through
 /// `CRYPTO_set_mem_functions` once a DH caller reaches them.
-const FILE_FFC_PARAMS: *const c_char = c"../../src/openssl-3.6.4/crypto/ffc/ffc_params.c".as_ptr();
-const FILE_FFC_PARAMS_SEAM: SeamFile =
-    SeamFile::new(c"../../src/openssl-3.6.4/crypto/ffc/ffc_params.c");
+const FILE_FFC_PARAMS: &CStr = c"../../src/openssl-3.6.4/crypto/ffc/ffc_params.c";
+const FILE_FFC_PARAMS_SEAM: SeamFile = SeamFile::new(FILE_FFC_PARAMS);
 
 /// `__LINE__`, inert under `OPENSSL_NO_CRYPTO_MDEBUG`.
 const LINE: c_int = 0;
@@ -97,12 +95,18 @@ const BN_FLG_STATIC_DATA: c_int = crate::bn::bignum::BN_FLG_STATIC_DATA;
 ///
 /// `src` is readable for `len` bytes.
 unsafe fn memdup(src: *const u8, len: usize) -> Option<OwnedBuf> {
-    // SAFETY: the caller's contract -- `src` is readable for `len` bytes.
-    let raw = unsafe { CRYPTO_memdup(src.cast::<c_void>(), len, FILE_FFC_PARAMS, LINE) }
-        .cast::<c_uchar>();
-    // SAFETY: `raw` is NULL or a live block the crate's `CRYPTO_*` seam allocated in full for
-    // this duplicate and no other owner will release it.
-    unsafe { OwnedBuf::adopt_plain(raw, FILE_FFC_PARAMS_SEAM, LINE) }
+    // SAFETY: the caller's contract -- `src` is readable for `len` bytes; the seam answers a
+    // fresh block this call owns or NULL.
+    unsafe {
+        OwnedBuf::memdup_released(
+            src.cast::<c_void>(),
+            len,
+            FILE_FFC_PARAMS_SEAM,
+            LINE,
+            FILE_FFC_PARAMS_SEAM,
+            LINE,
+        )
+    }
 }
 
 /// `void ossl_ffc_params_init(FFC_PARAMS *params)` — `crypto/ffc/ffc_params.c:20-26`.

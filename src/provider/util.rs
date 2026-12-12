@@ -26,10 +26,9 @@
 //!
 //! SPDX-License-Identifier: Apache-2.0
 
-use core::ffi::{c_char, c_int, c_uchar, c_void};
+use core::ffi::{c_char, c_int, c_void, CStr};
 use core::ptr;
 
-use crate::crypto_abi::CRYPTO_memdup;
 use crate::evp::cipher::{EVP_CIPHER_fetch, EVP_CIPHER_free, EVP_CIPHER_up_ref, EvpCipher};
 use crate::evp::digest::{EVP_MD_fetch, EVP_MD_free, EVP_MD_up_ref, EvpMd};
 use crate::evp::legacy_evp::{EVP_get_cipherbyname, EVP_get_digestbyname};
@@ -656,8 +655,7 @@ pub(crate) unsafe fn ossl_prov_macctx_load(
 /// **source-tree** unit, so `strings` on `providers/common/libdefault-lib-provider_util.o`
 /// answers the `../../src/openssl-3.6.4/`-prefixed spelling — the opposite of the `.c.in`-generated
 /// provider units' bare build-relative path, and measured rather than assumed (D235's class).
-const FILE_PROVIDER_UTIL: *const c_char =
-    c"../../src/openssl-3.6.4/providers/common/provider_util.c".as_ptr();
+const FILE_PROVIDER_UTIL: &CStr = c"../../src/openssl-3.6.4/providers/common/provider_util.c";
 
 /// `int ossl_prov_memdup(const void *src, size_t src_len, unsigned char **dest,
 /// size_t *dest_len)` — `provider_util.c:353-365`.
@@ -680,11 +678,14 @@ pub(crate) unsafe fn ossl_prov_memdup(
     // contract; `CRYPTO_memdup` is the authority's `OPENSSL_memdup`.
     unsafe {
         if !src.is_null() {
-            let copy = CRYPTO_memdup(src, src_len, FILE_PROVIDER_UTIL, 0).cast::<u8>();
-            // SAFETY: the seam answered NULL or one fresh block this frame owns exclusively; it is
-            // not borrowed from `src` and no other owner will release it.
-            let Some(copy) = OwnedBuf::adopt_plain(copy.cast::<c_uchar>(), SeamFile::NULL, 0)
-            else {
+            let Some(copy) = OwnedBuf::memdup_released(
+                src,
+                src_len,
+                SeamFile::new(FILE_PROVIDER_UTIL),
+                0,
+                SeamFile::NULL,
+                0,
+            ) else {
                 return 0;
             };
             *dest = copy.into_raw().cast::<u8>();

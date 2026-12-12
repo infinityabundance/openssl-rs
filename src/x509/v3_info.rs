@@ -40,7 +40,7 @@ use crate::asn1::items::ASN1_OBJECT_it;
 use crate::asn1::layout::*;
 use crate::asn1::new::ASN1_item_new;
 use crate::asn1::text::{i2a_ASN1_OBJECT, i2t_ASN1_OBJECT};
-use crate::crypto_abi::{CRYPTO_malloc, CRYPTO_strndup};
+use crate::crypto_abi::CRYPTO_malloc;
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::sys::{strchr, strlen};
 use crate::runtime::bio::Bio;
@@ -549,13 +549,11 @@ unsafe extern "C" fn v2i_AUTHORITY_INFO_ACCESS(
         // SAFETY: `cnf` is live and its `name` is NUL-terminated; the allocator answers NULL or a
         // fresh block the authority releases at its own `:140` site.
         let objtmp = unsafe {
-            OwnedStr::adopt(
-                CRYPTO_strndup(
-                    (*cnf).name,
-                    (ptmp as usize) - ((*cnf).name as usize),
-                    FILE.as_ptr(),
-                    LINE_STRNDUP,
-                ),
+            OwnedStr::strndup_released(
+                (*cnf).name,
+                (ptmp as usize) - ((*cnf).name as usize),
+                SeamFile::new(FILE),
+                LINE_STRNDUP,
                 SeamFile::new(FILE),
                 LINE_FREE_OBJ,
             )

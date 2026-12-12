@@ -248,6 +248,42 @@ impl OwnedStr {
         unsafe { Self::adopt(raw, file, line) }
     }
 
+    /// `CRYPTO_strndup(s, max, alloc_file, alloc_line)` as an owned block whose
+    /// `Drop` releases at `release_file`/`release_line`, or `None` when the
+    /// allocator answers NULL.
+    ///
+    /// As [`Self::strndup`], the allocation and release coordinate pairs stay
+    /// separate so a caller-installed `CRYPTO_set_mem_functions` hook observes
+    /// each at the authority's own site. The owner is constructed directly from
+    /// the seam call, so no raw adoption is re-asserted at the caller.
+    ///
+    /// # Safety
+    ///
+    /// `s` is NULL or readable for `max` bytes with a NUL terminator at or before
+    /// `max`; the copy this constructor returns is always NUL-terminated. The
+    /// returned block is fresh and exclusively owned.
+    pub(crate) unsafe fn strndup_released(
+        s: *const c_char,
+        max: usize,
+        alloc_file: SeamFile,
+        alloc_line: c_int,
+        release_file: SeamFile,
+        release_line: c_int,
+    ) -> Option<Self> {
+        // SAFETY: `s` is readable for `max` bytes per the contract and the seam
+        // answers NULL or a fresh block this call owns; `alloc_file` is a static
+        // coordinate.
+        let raw = unsafe { CRYPTO_strndup(s, max, alloc_file.as_ptr(), alloc_line) };
+        if raw.is_null() {
+            return None;
+        }
+        Some(Self {
+            ptr: raw,
+            file: release_file,
+            line: release_line,
+        })
+    }
+
     /// Re-point the release diagnostic at the authority's other site for this
     /// string, preserving the release file. The line is metadata only: no
     /// extent, ownership or initialization invariant depends on it.
