@@ -249,7 +249,7 @@ not changed.
 ### 4.3 `ETP0-CLM-030` — the same class as the graduation: a record asserting more
 than its evidence
 
-**Diagnosis:** the graduation record issued `SAFE_COMPATIBLE` while its own cited
+**Diagnosis:** the now-retracted graduation record issued `SAFE_COMPATIBLE` while its own cited
 closure receipts record `verdict.safe_compatible = false`, the freeze records
 `safe_compatible: false` and `not_graduated: true`, and the adjudication records
 `NOT ESTABLISHED`. This is the same class as 4.1: the record asserts more than

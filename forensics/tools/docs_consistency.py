@@ -269,6 +269,13 @@ EVIDENCE_GRAPH_BASELINE = "forensics/evidence-graph-baseline.json"
 INSTRUMENT_CONTROLS_CHECK = "instrument-controls-baseline"
 INSTRUMENT_CONTROLS_TOOL = "forensics/tools/instrument_controls.py"
 INSTRUMENT_CONTROLS_BASELINE = "forensics/instrument-controls-baseline.json"
+
+# A document that asserts `SAFE_COMPATIBLE` graduation must cite a receipt and
+# that receipt must record `safe_compatible = true`. Without this, a graduation
+# sentence survives the superseded or `false` receipt it described. The check
+# lives in ``claim_consistency.py`` and is run here as a subprocess, fail-closed.
+CLAIM_CONSISTENCY_CHECK = "claim-consistency"
+CLAIM_CONSISTENCY_TOOL = "forensics/tools/claim_consistency.py"
 TODO_LEDGER_STATUSES = ("DONE", "OPEN", "CLOSED", "NOT_RUN", "BLOCKED")
 
 #: Path of the compact evidence-graph snapshot written by the evidence-graph
@@ -1313,6 +1320,39 @@ def instrument_controls_baseline() -> list[str]:
     return []
 
 
+def claim_consistency_seam() -> list[str]:
+    """Run the graduation-claim consistency check, fail closed on any refusal.
+
+    Implementation lives in ``forensics/tools/claim_consistency.py``; this
+    function only wires it in. A missing checker, a failure to start the
+    subprocess, or a nonzero exit are each a finding: a positive
+    ``SAFE_COMPATIBLE`` assertion must cite a receipt whose
+    ``verdict.safe_compatible`` is literally ``true``.
+    """
+    tool = REPO_ROOT / CLAIM_CONSISTENCY_TOOL
+    if not tool.is_file():
+        return [f"{CLAIM_CONSISTENCY_TOOL}: the checker is missing, so a stale "
+                "SAFE_COMPATIBLE graduation claim cannot be detected"]
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(tool)],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        return [f"{CLAIM_CONSISTENCY_TOOL}: the checker could not be started: {exc}"]
+    if completed.returncode != 0:
+        lines = [line for line in (completed.stdout + completed.stderr).splitlines()
+                 if line.strip()]
+        summary = "; ".join(lines[-12:]) if lines else "(no output)"
+        return [f"{CLAIM_CONSISTENCY_TOOL} exited {completed.returncode}; a "
+                f"positive SAFE_COMPATIBLE assertion lacks a true receipt: "
+                f"{summary}"]
+    return []
+
+
 def ledger_negative_control() -> int:
     """Perturb one count and one item id and prove both are detected.
 
@@ -1659,6 +1699,17 @@ def main(argv: list[str]) -> int:
               f"{INSTRUMENT_CONTROLS_BASELINE} with its reason; the baseline "
               "is a record of known defects, not a certificate.")
 
+    claim_consistency_problems = claim_consistency_seam()
+    if claim_consistency_problems:
+        print(f"[docs-consistency] FAIL: {len(claim_consistency_problems)} "
+              f"{CLAIM_CONSISTENCY_CHECK} problem(s)")
+        for line in claim_consistency_problems:
+            print(f"  STALE: {line}")
+        print("  A document that asserts SAFE_COMPATIBLE graduation must cite a "
+              "receipt whose verdict.safe_compatible is true. Cite a true "
+              "receipt, soften the claim, or record the refusal; do not bypass "
+              "this check.")
+
     if problems:
         print(f"[docs-consistency] FAIL: {len(problems)} stale hand-written claim(s)")
         for p in problems:
@@ -1697,7 +1748,7 @@ def main(argv: list[str]) -> int:
         or abi_surface_problems
         or generated_obj_table_problems or registry_paths_problems
         or ledger_problems or evidence_graph_problems
-        or instrument_problems
+        or instrument_problems or claim_consistency_problems
     )
     if _verdict(hard_failure, args.require_inputs, unavailable):
         return 1
@@ -1715,7 +1766,8 @@ def main(argv: list[str]) -> int:
           f"{ABI_SURFACE_CHECK} check, the "
           f"{GENERATED_OBJ_TABLE_CHECK} check, the {REGISTRY_PATHS_CHECK} check, "
           f"the {TODO_LEDGER_CHECK} check and the {EVIDENCE_GRAPH_CHECK} check "
-          f"and the {INSTRUMENT_CONTROLS_CHECK} check "
+          f"and the {INSTRUMENT_CONTROLS_CHECK} check and the "
+          f"{CLAIM_CONSISTENCY_CHECK} check "
           f"are wired{suffix}")
     return 0
 

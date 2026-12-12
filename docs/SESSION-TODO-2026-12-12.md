@@ -294,10 +294,16 @@ prediction.
 
 ## I. Session results (recorded)
 
-- OpenSSH `SAFE_COMPATIBLE = true` at `734ab3827`, run `48970797497`: 0/246
-  failing, 405,073/405,073 attributed, read-set complete, non-claim
-  `LIMIT-0003` non-material.
-- Fused CIOS P-256: multiply −31.7%, `k·G` −17.1%.
+- **Refuted, not graduated.** An interim `48970797497` measurement read
+  `SAFE_COMPATIBLE = true` on the 200-row sample; the frozen-source re-run
+  (`48986414219`) had 35 failing rows, `48994945569` had 3 in the sample, and
+  the **population-wide** audit shows **1,898 of 2,515** residual sites failing.
+  Neither consumer is `SAFE_COMPATIBLE`; see
+  `docs/CLOSURE-OPENSSH-RUN-48986414219.md` and
+  `docs/CLOSURE-OPENSSH-RUN-48994945569.md`.
+- Fused CIOS P-256: multiply −31.7% (public operands only); `k·G` −17.1% was
+  measured before the public-only restriction, so it no longer applies to
+  signing/keygen/ECDH.
 - Coverage exact-set-equality, ownership classification correction, reentrancy
   court, census published, release refusals 52 → 44.
 
