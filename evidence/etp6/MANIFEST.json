@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T21:35:07-05:00",
+  "generated_utc": "2026-12-11T21:49:19-05:00",
   "candidate": {
-    "commit": "f9973bf48712d98c1e05e7b263e6fee982b77249",
+    "commit": "6dec56de8609c803a17a8dddad6d95d7412d0c45",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "37fab41d66b89e658557662a398a86c782ae8a1d",
+    "tree": "a18554f52fe08ac268f9d1eac1da8a2eeef5040f",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29219,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive f9973bf48712d98c1e05e7b263e6fee982b77249 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 6dec56de8609c803a17a8dddad6d95d7412d0c45 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4227,8 +4227,8 @@
     {
       "path": "forensics/tools/closure_discipline.py",
       "role": "tool",
-      "bytes": 138351,
-      "sha256": "77429c0b550a7f99419478416de4b0fa70a73674b6fdc6293c13bdb7930cc771"
+      "bytes": 142803,
+      "sha256": "be0ddb40148758c8f488a90376975711b3a9d33ac285a3e23c5f65ac8aaecf45"
     },
     {
       "path": "forensics/tools/code_scanning_export.py",
@@ -4263,8 +4263,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2351695,
-      "sha256": "f104589d01021d431eb4a82b1b852547ed69db3ee83357036c1703a0cd02c4e7"
+      "bytes": 2358339,
+      "sha256": "5bbf94467f9b63ee89246e9fb257f76c7c9cce395952501f0d7e0ef8be09241e"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6555,8 +6555,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 74065,
-      "sha256": "48f69230b2807b5270a4c5010dbe15e49f7eb5a5c06b0e6f47ddad1ba8b91aa4"
+      "bytes": 80332,
+      "sha256": "1eb97af62635117005601cc6aade99d12055585aa245cb4fd70b18d819b4f6dc"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
