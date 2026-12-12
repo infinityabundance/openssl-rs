@@ -14,29 +14,30 @@
 //!
 //! [`mul`] is an `unsafe fn` with `#[target_feature(enable = "bmi2,adx")]`: it
 //! executes `mulx` and `adc`, which fault on a CPU without those features. It is
-//! reachable only through [`mul_if_supported`], whose `enabled` argument is set by
-//! `Mont`'s constructor from [`supported`], which reads the same runtime
-//! capability bits the authority's `nistz256` predicate uses. A `Mont` instance
-//! that did not verify the capability carries `fused = false` and takes the
-//! generic path.
+//! reachable only through [`mul_if_supported`], whose `public_enabled` argument
+//! is set by `Mont::mul_public` from the instance's `fused` flag, which
+//! [`supported`] established. A `Mont` instance that did not verify the
+//! capability carries `fused = false` and takes the generic path.
 //!
-//! ## Timing and secret operands
+//! ## Timing and operand classes
 //!
 //! The schedule is fixed: four iterations, four multiplies per iteration, one
 //! masked conditional subtraction. There is no branch, early exit or memory
 //! access that depends on a limb value. The operands **may be secret**: the
 //! field multiply is the one the fixed-base comb, the ladder and the inversion
-//! apply to scalar-derived coordinates, so the fused kernel is held to the same
-//! constant-time discipline as the generic path (fixed iteration count, carries
-//! read from `adc` rather than from comparisons, and the final correction taken
-//! from a borrow mask through `mask_barrier`). The selection decision is made
-//! once per `Mont` instance from CPU capability bits and the domain's contract,
-//! never from an operand. The `OrderDomain` — which multiplies secret nonce
-//! material — keeps the generic schedule unchanged (`FUSED_CIOS = false`), and a
-//! CPU without BMI2/ADX takes the generic path for every operation.
+//! apply to scalar-derived coordinates. However, this kernel has **no measured
+//! constant-time evidence** of its own (ctgrind/dudect are `NOT_RUN`; see
+//! `docs/P256-FUSED-CIOS-2026-12-12.md`), so it is not used for secret operands.
 //!
-//! The fused arm is therefore **not** a public-values-only pointer path: it is
-//! the same function for public and secret operands, as the generic kernel is.
+//! [`mul_if_supported`] is reached only through `Mont::mul_public` / `sqr_public`,
+//! whose callers have explicitly classified every operand as public. The default
+//! `Mont::mul` / `sqr` entry points — and therefore the ladder, the fixed-base
+//! signing/keygen comb and the `OrderDomain` — always take the generic schedule.
+//! A CPU without BMI2/ADX takes the generic path for every operation.
+//!
+//! The selection decision is made once per `Mont` instance from CPU capability
+//! bits and the domain's contract, never from an operand; the *operand class* is
+//! a separate, static property of the call site.
 //!
 //! # Correctness controls and the pre-set timing bar
 //!
@@ -76,24 +77,28 @@ pub(super) fn supported() -> bool {
     }
 }
 
-/// Run the fused kernel when `enabled`, else decline and leave `out` untouched.
+/// Run the fused kernel when `public_enabled`, else decline and leave `out`
+/// untouched.
 ///
-/// `enabled` must be `false` unless [`supported`] returned true; `Mont`'s
-/// constructor is the only place that combines the two.
+/// `public_enabled` must be `false` unless [`supported`] returned true **and**
+/// the caller classified every operand as public; `Mont::mul_public` is the only
+/// production place that combines the two.
 #[inline(always)]
 pub(super) fn mul_if_supported<D: Domain>(
     out: &mut [Limb; LIMBS],
     a: &[Limb; LIMBS],
     b: &[Limb; LIMBS],
-    enabled: bool,
+    public_enabled: bool,
 ) -> bool {
     #[cfg(target_arch = "x86_64")]
     {
-        if enabled {
-            // SAFETY: `enabled` is only ever set by `Mont`'s constructor from
-            // `supported()`, which verified that this CPU executes BMI2 and ADX.
-            // `out`, `a` and `b` are live four-limb arrays borrowed for this
-            // call; `mul` writes `out` only after it has consumed `a` and `b`.
+        if public_enabled {
+            // SAFETY: `public_enabled` is only ever set by `Mont::mul_public` from
+            // the instance's `fused` flag, which `Mont`'s constructor established
+            // from `supported()`, and only after the caller classified the
+            // operands as public. `out`, `a` and `b` are live four-limb arrays
+            // borrowed for this call; `mul` writes `out` only after it has
+            // consumed `a` and `b`.
             unsafe { mul::<D>(out, a, b) };
             return true;
         }
@@ -102,7 +107,7 @@ pub(super) fn mul_if_supported<D: Domain>(
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
-        let _ = (out, a, b, enabled);
+        let _ = (out, a, b, public_enabled);
         false
     }
 }
@@ -514,13 +519,14 @@ mod tests {
             }
             pairs.push((a, b));
         }
+        // Forcing the fused arm on is only safe where the CPU executes BMI2/ADX.
         let on = {
-            let _guard = test_force::FusedGuard::new(true);
+            let _guard = test_force::FusedGuard::new(supported());
             let kernel = Mont::<FieldDomain>::default();
             let mut out = Vec::with_capacity(pairs.len());
             for (a, b) in &pairs {
                 let mut v = [0u64; LIMBS];
-                kernel.mul(&mut v, a, b);
+                kernel.mul_public(&mut v, a, b);
                 out.push(v);
             }
             out
@@ -531,13 +537,110 @@ mod tests {
             let mut out = Vec::with_capacity(pairs.len());
             for (a, b) in &pairs {
                 let mut v = [0u64; LIMBS];
-                kernel.mul(&mut v, a, b);
+                kernel.mul_public(&mut v, a, b);
                 out.push(v);
             }
             out
         };
         assert_eq!(on, off);
         assert_eq!(test_force::fused(), None);
+    }
+
+    /// The secret entry point must never take the fused arm, even when the CPU
+    /// executes BMI2/ADX and the test forces the fused arm on.
+    #[test]
+    fn cios_secret_multiply_is_always_generic() {
+        let _guard = test_force::FusedGuard::new(supported());
+        let kernel = Mont::<FieldDomain>::default();
+        let a = [0x0123_4567_89ab_cdef, 0, 0, 0];
+        let b = [0x0fed_cba9_8765_4321, 0, 0, 0];
+
+        test_force::reset_arm_counts();
+        let mut out = [0u64; LIMBS];
+        kernel.mul(&mut out, &a, &b);
+        kernel.sqr(&mut out, &a);
+        let counts = test_force::arm_counts();
+        assert_eq!(counts.secret_generic, 2);
+        assert_eq!(counts.public_fused, 0);
+        assert_eq!(counts.public_generic, 0);
+    }
+
+    /// A public multiply takes the fused arm exactly when the CPU exposes BMI2/ADX
+    /// and the fused arm is enabled; otherwise it takes the generic arm.
+    #[test]
+    fn cios_public_multiply_selects_by_capability() {
+        let _guard = test_force::FusedGuard::new(supported());
+        let kernel = Mont::<FieldDomain>::default();
+        let a = [0x0123_4567_89ab_cdef, 0, 0, 0];
+        let b = [0x0fed_cba9_8765_4321, 0, 0, 0];
+
+        test_force::reset_arm_counts();
+        let mut out = [0u64; LIMBS];
+        kernel.mul_public(&mut out, &a, &b);
+        kernel.sqr_public(&mut out, &a);
+        let counts = test_force::arm_counts();
+        if supported() {
+            assert_eq!(counts.public_fused, 2, "fused arm must run when available");
+            assert_eq!(counts.public_generic, 0);
+        } else {
+            assert_eq!(counts.public_fused, 0);
+            assert_eq!(counts.public_generic, 2);
+        }
+        assert_eq!(counts.secret_generic, 0);
+    }
+
+    /// The public and secret arms must be bit-identical on the same inputs. This
+    /// is the operational form of the dispatch contract: the policy change is
+    /// allowed to change *which* kernel runs, never the arithmetic result.
+    #[test]
+    fn cios_public_and_secret_arms_agree_over_ten_thousand_pairs() {
+        const CASES: usize = 10_000;
+        // Both kernels are constructed under the same capability decision; the
+        // public kernel calls `mul_public`, the secret kernel calls `mul`.
+        let _guard = test_force::FusedGuard::new(supported());
+        let public = Mont::<FieldDomain>::default();
+        let secret = Mont::<FieldDomain>::default();
+        let mut rng = XorShift(0x5055_424C_4943_0001);
+
+        test_force::reset_arm_counts();
+        for case in 0..CASES {
+            let mut a = [0u64; LIMBS];
+            let mut b = [0u64; LIMBS];
+            for slot in a.iter_mut() {
+                *slot = rng.next();
+            }
+            for slot in b.iter_mut() {
+                *slot = rng.next();
+            }
+            // Canonical operands: below `2^255`, hence below `p`.
+            a[3] &= 0x7FFF_FFFF_FFFF_FFFF;
+            b[3] &= 0x7FFF_FFFF_FFFF_FFFF;
+
+            let mut public_result = [0u64; LIMBS];
+            let mut secret_result = [0u64; LIMBS];
+            public.mul_public(&mut public_result, &a, &b);
+            secret.mul(&mut secret_result, &a, &b);
+            assert_eq!(
+                public_result, secret_result,
+                "case {case}: public and secret arms diverged for {a:016X?} · {b:016X?}"
+            );
+            assert!(
+                less_than_modulus(&public_result),
+                "case {case}: non-canonical"
+            );
+        }
+
+        let counts = test_force::arm_counts();
+        assert_eq!(counts.secret_generic, CASES as u64);
+        assert_eq!(counts.public_fused + counts.public_generic, CASES as u64);
+        if supported() {
+            assert_eq!(
+                counts.public_fused, CASES as u64,
+                "the fused arm must be exercised"
+            );
+        } else {
+            assert_eq!(counts.public_generic, CASES as u64);
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -589,16 +692,21 @@ mod tests {
         start.elapsed().as_nanos() as f64 / iterations as f64
     }
 
-    /// One 8-call sample of the fixed-base `k·G` path, in microseconds per call.
-    fn ladder_batch(fused_arm: bool) -> Option<f64> {
+    /// One 8-call sample of the **public verification** double-scalar path
+    /// (`u1·G + u2·Q`), in microseconds per call. This is the only path that may
+    /// use the fused arm after the operand-class policy; `k·G` on its own is
+    /// secret-classified and measures the generic arm twice.
+    fn verification_batch(fused_arm: bool) -> Option<f64> {
         use crate::bn::bignum::BigNum;
-        use crate::bn::ctx::BN_CTX_new;
+        use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
         use crate::ec::curve::EC_GROUP_new_by_curve_name;
-        use crate::ec::lib::{EC_GROUP_free, EC_POINT_free, EC_POINT_mul, EC_POINT_new};
+        use crate::ec::lib::{EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_free, EC_POINT_new};
+        use crate::ec::p256::fixed_base::try_double_scalar_mul;
         use crate::runtime::obj::NID_X9_62_prime256v1;
 
         const CALLS: usize = 8;
-        // SAFETY: every object is created, used and released in this function.
+        // SAFETY: every object is created, used and released in this function;
+        // the generator is a live, immutable point of the admitted group.
         unsafe {
             let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
             assert!(!group.is_null());
@@ -606,46 +714,37 @@ mod tests {
             assert!(!ctx.is_null());
             let r = EC_POINT_new(group);
             assert!(!r.is_null());
-            let scalar = BigNum {
-                d: vec![
-                    0x0f1e_2d3c_4b5a_6978,
-                    0x8796_a5b4_c3d2_e1f0,
-                    0x1122_3344_5566_7788,
-                    0x99aa_bbcc_ddee_ff00,
-                ],
+            let generator = EC_GROUP_get0_generator(group);
+            assert!(!generator.is_null());
+            // Both scalars are public and below the group order.
+            let g_scalar = BigNum {
+                d: vec![0x0f1e_2d3c_4b5a_6978],
+                neg: 0,
+                flags: 0,
+            };
+            let p_scalar = BigNum {
+                d: vec![0x8796_a5b4_c3d2_e1f0],
                 neg: 0,
                 flags: 0,
             };
             let pad = test_force::FusedGuard::new(fused_arm);
             let mut ok = true;
             for _ in 0..2 {
-                ok &= EC_POINT_mul(
-                    group,
-                    r,
-                    &scalar,
-                    core::ptr::null(),
-                    core::ptr::null_mut(),
-                    ctx,
-                ) == 1;
+                ok &= try_double_scalar_mul(&*group, r, &g_scalar, &*generator, &p_scalar, ctx)
+                    == Some(1);
             }
             let start = std::time::Instant::now();
             let mut acc = 0u64;
             for _ in 0..CALLS {
-                ok &= EC_POINT_mul(
-                    group,
-                    r,
-                    &scalar,
-                    core::ptr::null(),
-                    core::ptr::null_mut(),
-                    ctx,
-                ) == 1;
+                ok &= try_double_scalar_mul(&*group, r, &g_scalar, &*generator, &p_scalar, ctx)
+                    == Some(1);
                 acc ^= (*(*r).x).d.first().copied().unwrap_or(0);
             }
             std::hint::black_box(acc);
             let us = start.elapsed().as_nanos() as f64 / CALLS as f64 / 1000.0;
             drop(pad);
             EC_POINT_free(r);
-            crate::bn::ctx::BN_CTX_free(ctx);
+            BN_CTX_free(ctx);
             EC_GROUP_free(group);
             ok.then_some(us)
         }
@@ -705,22 +804,22 @@ mod tests {
         println!("RESULT\tmultiply\told_batches\t{old:?}\tns");
         println!("RESULT\tmultiply\tnew_batches\t{new:?}\tns");
 
-        let mut ladder_old = Vec::with_capacity(5);
-        let mut ladder_new = Vec::with_capacity(5);
+        let mut verify_old = Vec::with_capacity(5);
+        let mut verify_new = Vec::with_capacity(5);
         for _ in 0..5 {
-            if let Some(a) = ladder_batch(false) {
-                ladder_old.push(a);
+            if let Some(a) = verification_batch(false) {
+                verify_old.push(a);
             }
-            if let Some(b) = ladder_batch(true) {
-                ladder_new.push(b);
+            if let Some(b) = verification_batch(true) {
+                verify_new.push(b);
             }
         }
-        if !ladder_old.is_empty() && !ladder_new.is_empty() {
-            let a = median(ladder_old);
-            let b = median(ladder_new);
-            println!("RESULT\tladder\tgeneric\t{a:.3}\tmedian_us");
-            println!("RESULT\tladder\tfused\t{b:.3}\tmedian_us");
-            println!("RESULT\tladder\tratio\t{:.4}\tnew_over_old", b / a);
+        if !verify_old.is_empty() && !verify_new.is_empty() {
+            let a = median(verify_old);
+            let b = median(verify_new);
+            println!("RESULT\tverify\tgeneric\t{a:.3}\tmedian_us");
+            println!("RESULT\tverify\tfused\t{b:.3}\tmedian_us");
+            println!("RESULT\tverify\tratio\t{:.4}\tnew_over_old", b / a);
         }
     }
 }

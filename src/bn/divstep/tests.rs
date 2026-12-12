@@ -106,7 +106,7 @@ fn exponent_minus_two(m: &[Limb]) -> Vec<Limb> {
     sub_small(m, 2)
 }
 
-use crate::ec::p256::{FieldDomain, Mont, P256Field, P256Scalar};
+use crate::ec::p256::{FieldDomain, Mont, OperandClass, P256Field, P256Scalar};
 
 fn field_fermat(a: &[Limb]) -> Vec<Limb> {
     let kernel = Mont::<FieldDomain>::default();
@@ -115,7 +115,7 @@ fn field_fermat(a: &[Limb]) -> Vec<Limb> {
         *o = limb;
     }
     let x = P256Field::<Mont<FieldDomain>>::from_canonical(&kernel, &ordinary);
-    let inv = crate::ec::p256::fixed_base::invert(&kernel, &x);
+    let inv = crate::ec::p256::fixed_base::invert(&kernel, OperandClass::Secret, &x);
     inv.to_canonical(&kernel).as_limbs().to_vec()
 }
 

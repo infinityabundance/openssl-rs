@@ -432,6 +432,24 @@ impl Domain for OrderDomain {
     const FUSED_CIOS: bool = false;
 }
 
+/// Which operand class a field multiply is allowed to serve.
+///
+/// The fused CIOS kernel has no constant-time evidence of its own (the ctgrind
+/// and dudect rows are `NOT_RUN`; see `docs/P256-FUSED-CIOS-2026-12-12.md`), so
+/// it may only run where every operand is public. The default for every internal
+/// entry point is [`OperandClass::Secret`]: a call site must name
+/// [`OperandClass::Public`] to reach the fused arm. This is the fail-closed
+/// direction — forgetting to classify a path keeps it on the generic,
+/// constant-time-evidenced kernel rather than silently speeding it up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OperandClass {
+    /// Public operands only: signature verification and public-key validation.
+    Public,
+    /// Secret operands: signing, ECDH, key agreement, key generation and every
+    /// order-domain (nonce) computation. Always the generic kernel.
+    Secret,
+}
+
 /// The one interface the three field kernels implement.
 ///
 /// Every method writes its answer to `out`, which the caller borrows exclusively;
@@ -452,8 +470,28 @@ pub(crate) trait FieldKernel<D: Domain>: 'static {
     /// Decode a kernel representation into the ordinary canonical residue.
     fn to_limbs(&self, out: &mut [Limb; LIMBS], repr: &[Limb; LIMBS]);
 
+    /// The generic multiply, for secret operands and for every call site that
+    /// has not explicitly opted into [`OperandClass::Public`]. Implementations
+    /// must keep the constant-time-evidenced schedule here; an accelerated arm
+    /// without its own CT evidence belongs behind [`FieldKernel::mul_public`].
     fn mul(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]);
+
+    /// A multiply for public operands only. The default is the generic schedule,
+    /// so a kernel with no accelerated public arm (and every kernel whose
+    /// implementation does not override this) stays fail-closed. Overrides must
+    /// produce exactly the same residues as [`FieldKernel::mul`].
+    fn mul_public(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]) {
+        self.mul(out, a, b);
+    }
+
+    /// The generic squaring. Same operand-class contract as [`FieldKernel::mul`].
     fn sqr(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS]);
+
+    /// A squaring for public operands only. Defaults to [`FieldKernel::sqr`].
+    fn sqr_public(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS]) {
+        self.sqr(out, a);
+    }
+
     fn add(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]);
     fn sub(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]);
 
@@ -785,14 +823,17 @@ fn mont_reduce_into(
 /// This matches the authority's representation, so a domain conversion is one
 /// Montgomery multiply rather than a division.
 ///
-/// `mul` and `sqr` take the fused CIOS kernel in [`cios`] when the instance was
-/// built on a CPU with BMI2 and ADX (and the domain admits it); the generic
-/// nine-limb product plus reduction remains the fallback and the only path for
-/// every other CPU. Both paths produce the same canonical residue.
+/// `mul` and `sqr` are the generic nine-limb product plus reduction. They are the
+/// only arms a secret operand may take. `mul_public` and `sqr_public` may use the
+/// fused CIOS kernel in [`cios`] when the instance was built on a CPU with BMI2
+/// and ADX and the domain admits it; that arm is opted into only by call sites
+/// that have classified every operand as public (ECDSA verification). Both arms
+/// produce the same canonical residue.
 pub(crate) struct Mont<D: Domain> {
     _domain: PhantomData<D>,
-    /// Whether the multiply runs the fused CIOS kernel. Established once, from
-    /// the domain's contract and the CPU capability bits, never from a value.
+    /// Whether the multiply may run the fused CIOS kernel for public operands.
+    /// Established once, from the domain's contract and the CPU capability bits,
+    /// never from a value.
     fused: bool,
 }
 
@@ -850,20 +891,47 @@ impl<D: Domain> FieldKernel<D> for Mont<D> {
     }
 
     fn mul(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]) {
+        // The default (and only) arm for secret operands. It never consults
+        // `self.fused`; a public-only accelerated arm must not become reachable
+        // by forgetting to classify a call site.
+        #[cfg(test)]
+        test_force::record_secret_generic();
+        Self::mont_mul(out, a, b);
+    }
+
+    fn mul_public(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS], b: &[Limb; LIMBS]) {
         if cios::mul_if_supported::<D>(out, a, b, self.fused) {
+            #[cfg(test)]
+            test_force::record_public_fused();
             return;
         }
+        #[cfg(test)]
+        test_force::record_public_generic();
         Self::mont_mul(out, a, b);
     }
 
     fn sqr(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS]) {
         // The full product rather than a symmetry-expanded square: it is exact for
         // every input, including a long run of identical limbs, and PFP-2 does not
-        // claim a dedicated squaring (PFP-6 compares those schedules). The fused
-        // kernel is the same multiply, so `a·a` takes it when it is enabled.
+        // claim a dedicated squaring (PFP-6 compares those schedules). Secret
+        // operands always take this generic schedule.
+        #[cfg(test)]
+        test_force::record_secret_generic();
+        let mut acc = SecretWords::<9>::zero();
+        wide_mul_into(&mut acc.0, a, a);
+        mont_reduce_into(out, &mut acc.0, &D::MODULUS, D::N0, 1);
+    }
+
+    fn sqr_public(&self, out: &mut [Limb; LIMBS], a: &[Limb; LIMBS]) {
+        // The fused kernel is the same multiply, so `a·a` may take it when the
+        // public-operand opt-in and the capability bits are both present.
         if cios::mul_if_supported::<D>(out, a, a, self.fused) {
+            #[cfg(test)]
+            test_force::record_public_fused();
             return;
         }
+        #[cfg(test)]
+        test_force::record_public_generic();
         let mut acc = SecretWords::<9>::zero();
         wide_mul_into(&mut acc.0, a, a);
         mont_reduce_into(out, &mut acc.0, &D::MODULUS, D::N0, 1);
@@ -1208,6 +1276,44 @@ pub(crate) mod test_force {
     thread_local! {
         static FORCED: Cell<Option<KernelId>> = const { Cell::new(None) };
         static FUSED: Cell<Option<bool>> = const { Cell::new(None) };
+        static PUBLIC_FUSED: Cell<u64> = const { Cell::new(0) };
+        static PUBLIC_GENERIC: Cell<u64> = const { Cell::new(0) };
+        static SECRET_GENERIC: Cell<u64> = const { Cell::new(0) };
+    }
+
+    /// A snapshot of which field-multiply arm actually ran, per operand class.
+    /// Test-only: the counters are compiled out of every non-test build.
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(crate) struct ArmCounts {
+        pub public_fused: u64,
+        pub public_generic: u64,
+        pub secret_generic: u64,
+    }
+
+    pub(crate) fn arm_counts() -> ArmCounts {
+        ArmCounts {
+            public_fused: PUBLIC_FUSED.with(Cell::get),
+            public_generic: PUBLIC_GENERIC.with(Cell::get),
+            secret_generic: SECRET_GENERIC.with(Cell::get),
+        }
+    }
+
+    pub(crate) fn reset_arm_counts() {
+        PUBLIC_FUSED.with(|c| c.set(0));
+        PUBLIC_GENERIC.with(|c| c.set(0));
+        SECRET_GENERIC.with(|c| c.set(0));
+    }
+
+    pub(crate) fn record_public_fused() {
+        PUBLIC_FUSED.with(|c| c.set(c.get() + 1));
+    }
+
+    pub(crate) fn record_public_generic() {
+        PUBLIC_GENERIC.with(|c| c.set(c.get() + 1));
+    }
+
+    pub(crate) fn record_secret_generic() {
+        SECRET_GENERIC.with(|c| c.set(c.get() + 1));
     }
 
     pub(crate) fn set(id: Option<KernelId>) {
@@ -1334,8 +1440,20 @@ impl<K: FieldKernel<FieldDomain>> P256Field<K> {
     }
 
     /// `self = a · b`, with `self` as the destination.
+    ///
+    /// This is the default, secret-operand entry point. It always takes the
+    /// generic kernel; a caller that has classified every operand as public must
+    /// use [`P256Field::mul_into_class`] with [`OperandClass::Public`].
     pub(crate) fn mul_into(&mut self, kernel: &K, a: &Self, b: &Self) {
         kernel.mul(self.limbs_mut(), a.limbs(), b.limbs());
+    }
+
+    /// `self = a · b` for the caller's declared operand class.
+    pub(crate) fn mul_into_class(&mut self, kernel: &K, class: OperandClass, a: &Self, b: &Self) {
+        match class {
+            OperandClass::Public => kernel.mul_public(self.limbs_mut(), a.limbs(), b.limbs()),
+            OperandClass::Secret => kernel.mul(self.limbs_mut(), a.limbs(), b.limbs()),
+        }
     }
 
     pub(crate) fn mul_assign(&mut self, kernel: &K, rhs: &Self) {
@@ -1344,14 +1462,42 @@ impl<K: FieldKernel<FieldDomain>> P256Field<K> {
         self.limbs.copy_from(&out);
     }
 
+    pub(crate) fn mul_assign_class(&mut self, kernel: &K, class: OperandClass, rhs: &Self) {
+        let mut out = SecretLimbs4::zero();
+        match class {
+            OperandClass::Public => kernel.mul_public(out.limbs_mut(), self.limbs(), rhs.limbs()),
+            OperandClass::Secret => kernel.mul(out.limbs_mut(), self.limbs(), rhs.limbs()),
+        }
+        self.limbs.copy_from(&out);
+    }
+
     /// `self = a²`, with `self` as the destination.
+    ///
+    /// The default, secret-operand entry point; see [`P256Field::mul_into`].
     pub(crate) fn sqr_into(&mut self, kernel: &K, a: &Self) {
         kernel.sqr(self.limbs_mut(), a.limbs());
+    }
+
+    /// `self = a²` for the caller's declared operand class.
+    pub(crate) fn sqr_into_class(&mut self, kernel: &K, class: OperandClass, a: &Self) {
+        match class {
+            OperandClass::Public => kernel.sqr_public(self.limbs_mut(), a.limbs()),
+            OperandClass::Secret => kernel.sqr(self.limbs_mut(), a.limbs()),
+        }
     }
 
     pub(crate) fn sqr_assign(&mut self, kernel: &K) {
         let mut out = SecretLimbs4::zero();
         kernel.sqr(out.limbs_mut(), self.limbs());
+        self.limbs.copy_from(&out);
+    }
+
+    pub(crate) fn sqr_assign_class(&mut self, kernel: &K, class: OperandClass) {
+        let mut out = SecretLimbs4::zero();
+        match class {
+            OperandClass::Public => kernel.sqr_public(out.limbs_mut(), self.limbs()),
+            OperandClass::Secret => kernel.sqr(out.limbs_mut(), self.limbs()),
+        }
         self.limbs.copy_from(&out);
     }
 
@@ -1602,6 +1748,12 @@ impl<K> P256Projective<K> {
 /// squarings, six modular additions, six modular subtractions and three
 /// doublings, over the same operand pairs. The storage is the fixed-width
 /// engine, so no field operation crosses into `BIGNUM` and none allocates.
+///
+/// **Every operand here is secret.** The ladder is the scalar-multiplication arm
+/// for signing setup, key generation and ECDH (both halves), so all its field
+/// operations use the default generic entry points and can never reach the fused
+/// CIOS kernel. The public-only arm is reachable only through
+/// [`fixed_base::try_double_scalar_mul`](p256/fixed_base::try_double_scalar_mul).
 pub(crate) struct P256Ladder<K> {
     kernel: K,
     rx: P256Field<K>,

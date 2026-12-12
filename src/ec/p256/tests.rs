@@ -1493,12 +1493,13 @@ fn ecdsa_verify_enters_the_double_scalar_arm() {
             }
         }
 
-        /// Verify `sig` and return the arm's admission counters for this call.
+        /// Verify `sig` and return the arm's admission counters for this call,
+        /// plus which field-multiply arm the verify computation actually used.
         unsafe fn verify_once(
             pkey: *mut crate::evp_leaf::EvpPkey,
             msg: &[u8],
             sig: &[u8],
-        ) -> (c_int, probe::DoubleStats) {
+        ) -> (c_int, probe::DoubleStats, test_force::ArmCounts) {
             // SAFETY: `pkey` is live and every context is created and released here.
             unsafe {
                 let vctx = EVP_MD_CTX_new();
@@ -1515,10 +1516,12 @@ fn ecdsa_verify_enters_the_double_scalar_arm() {
                     "EVP_DigestVerifyInit"
                 );
                 probe::reset_double_stats();
+                test_force::reset_arm_counts();
                 let ret = EVP_DigestVerify(vctx, sig.as_ptr(), sig.len(), msg.as_ptr(), msg.len());
                 let stats = probe::double_stats();
+                let arms = test_force::arm_counts();
                 EVP_MD_CTX_free(vctx);
-                (ret, stats)
+                (ret, stats, arms)
             }
         }
 
@@ -1535,7 +1538,8 @@ fn ecdsa_verify_enters_the_double_scalar_arm() {
         );
         assert!(!provider.is_null(), "provider P-256 keygen");
         let provider_sig = sign(provider, msg);
-        let (provider_ret, provider_stats) = verify_once(provider, msg, &provider_sig);
+        let (provider_ret, provider_stats, provider_arms) =
+            verify_once(provider, msg, &provider_sig);
         assert_eq!(
             provider_ret, 1,
             "provider EVP_DigestVerify rejected a valid signature"
@@ -1551,7 +1555,7 @@ fn ecdsa_verify_enters_the_double_scalar_arm() {
         // `EVP_PKEY_assign` transfers `eckey`; `EVP_PKEY_free` releases it.
         assert_eq!(EVP_PKEY_assign(pkey, EVP_PKEY_EC, eckey.cast()), 1);
         let legacy_sig = sign(pkey, msg);
-        let (legacy_ret, legacy_stats) = verify_once(pkey, msg, &legacy_sig);
+        let (legacy_ret, legacy_stats, legacy_arms) = verify_once(pkey, msg, &legacy_sig);
         assert_eq!(
             legacy_ret, 1,
             "legacy EVP_DigestVerify rejected a valid signature"
@@ -1563,8 +1567,10 @@ fn ecdsa_verify_enters_the_double_scalar_arm() {
         let esig = ECDSA_do_sign(msg.as_ptr(), msg.len() as c_int, raw_key);
         assert!(!esig.is_null(), "ECDSA_do_sign");
         probe::reset_double_stats();
+        test_force::reset_arm_counts();
         let ecdsa_ret = ECDSA_do_verify(msg.as_ptr(), msg.len() as c_int, esig, raw_key);
         let ecdsa_stats = probe::double_stats();
+        let ecdsa_arms = test_force::arm_counts();
         assert_eq!(ecdsa_ret, 1, "ECDSA_do_verify rejected a valid signature");
 
         println!(
@@ -1602,7 +1608,133 @@ fn ecdsa_verify_enters_the_double_scalar_arm() {
             ecdsa_stats.decline_report()
         );
 
+        // Operand-class gate: verification is the one public path, so the public
+        // arm must be the one that ran; the fused kernel is required when the CPU
+        // exposes BMI2/ADX, and the generic fallback otherwise.
+        let fused_available = cios::supported();
+        for (label, arms) in [
+            ("provider EVP", provider_arms),
+            ("legacy EVP", legacy_arms),
+            ("ECDSA_do_verify", ecdsa_arms),
+        ] {
+            assert!(
+                arms.public_fused + arms.public_generic > 0,
+                "{label}: verification did not execute a public-class field multiply"
+            );
+            // `secret_generic` may be non-zero here: the order-domain inverse of
+            // `s` is intentionally classified secret and stays on the generic
+            // schedule. The gate is about the *field* operations of the
+            // double-scalar arm, which are counted in the public columns.
+            if fused_available {
+                assert!(
+                    arms.public_fused > 0,
+                    "{label}: verification did not select the fused arm on a BMI2/ADX CPU (fused={}, generic={})",
+                    arms.public_fused,
+                    arms.public_generic
+                );
+            } else {
+                assert!(
+                    arms.public_generic > 0,
+                    "{label}: verification did not select the generic public arm on a CPU without BMI2/ADX"
+                );
+            }
+        }
+
         ECDSA_SIG_free(esig);
         EVP_PKEY_free(pkey);
+    }
+}
+
+/// The operand-class gate in operation: key generation, signing and the ECDH
+/// variable-point ladder must all take the generic field arm, even when the CPU
+/// exposes BMI2/ADX and the fused arm is force-enabled for this test.
+///
+/// The counters are incremented by `Mont::mul`/`sqr` (generic, secret default)
+/// and `Mont::mul_public`/`sqr_public` (the explicit public opt-in). A key path
+/// that accidentally classified an operand public would show up as a non-zero
+/// `public_fused`/`public_generic` count here.
+#[test]
+fn secret_paths_select_the_generic_field_arm() {
+    use core::ffi::c_int;
+    use core::ptr;
+
+    use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+    use crate::ec::curve::EC_GROUP_new_by_curve_name;
+    use crate::ec::ecdsa::{ECDSA_SIG_free, ECDSA_do_sign};
+    use crate::ec::key::{
+        EC_KEY_free, EC_KEY_generate_key, EC_KEY_get0_private_key, EC_KEY_new_by_curve_name,
+    };
+    use crate::ec::lib::{
+        EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_free, EC_POINT_mul, EC_POINT_new,
+    };
+    use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    // Force the fused arm on where it is executable, so this is a test of the
+    // class gate rather than of the host's CPU features.
+    let _force = test_force::FusedGuard::new(cios::supported());
+
+    let msg = b"operand-class gate: secret paths use the generic field arm";
+
+    // SAFETY: every object is created and released inside this test.
+    unsafe {
+        // Key generation: k·G with the fresh private scalar.
+        let eckey = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!eckey.is_null(), "P-256 key");
+        test_force::reset_arm_counts();
+        assert_eq!(EC_KEY_generate_key(eckey), 1, "keygen");
+        let keygen = test_force::arm_counts();
+        assert!(
+            keygen.secret_generic > 0,
+            "keygen never reached the field engine"
+        );
+        assert_eq!(keygen.public_fused, 0, "keygen used the fused public arm");
+        assert_eq!(
+            keygen.public_generic, 0,
+            "keygen used a public-class multiply"
+        );
+
+        // Signing: nonce k·G (fixed-base comb) and the order-domain scalar work.
+        test_force::reset_arm_counts();
+        let sig = ECDSA_do_sign(msg.as_ptr(), msg.len() as c_int, eckey);
+        assert!(!sig.is_null(), "ECDSA_do_sign");
+        let signing = test_force::arm_counts();
+        assert!(
+            signing.secret_generic > 0,
+            "signing never reached the field engine"
+        );
+        assert_eq!(signing.public_fused, 0, "signing used the fused public arm");
+        assert_eq!(
+            signing.public_generic, 0,
+            "signing used a public-class multiply"
+        );
+        ECDSA_SIG_free(sig);
+
+        // ECDH second half: secret scalar × variable (peer) point enters the
+        // variable-point ladder, not the fixed-base comb.
+        let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!group.is_null(), "P-256 group");
+        let generator = EC_GROUP_get0_generator(group);
+        assert!(!generator.is_null());
+        let ctx = BN_CTX_new();
+        assert!(!ctx.is_null(), "BN_CTX");
+        let r = EC_POINT_new(group);
+        assert!(!r.is_null(), "result point");
+        let scalar = EC_KEY_get0_private_key(eckey);
+        assert!(!scalar.is_null(), "private scalar");
+        test_force::reset_arm_counts();
+        assert_eq!(
+            EC_POINT_mul(group, r, ptr::null(), generator, scalar, ctx),
+            1,
+            "variable-point multiplication"
+        );
+        let ecdh = test_force::arm_counts();
+        assert!(ecdh.secret_generic > 0, "ECDH never reached the ladder");
+        assert_eq!(ecdh.public_fused, 0, "ECDH used the fused public arm");
+        assert_eq!(ecdh.public_generic, 0, "ECDH used a public-class multiply");
+
+        EC_POINT_free(r);
+        BN_CTX_free(ctx);
+        EC_GROUP_free(group);
+        EC_KEY_free(eckey);
     }
 }
