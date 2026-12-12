@@ -159,3 +159,72 @@ prediction.
       slice did not reveal the OOM).
 - [ ] **F2 Every new code path that handles key material gets a CT gate entry,
       witnesses, and a forced-off fallback test.**
+
+## G. 12 December assessment (07:35) — follow-up items
+
+- [ ] **G1 Residual verifier candidate binding** — require a non-empty
+      candidate identity and mandatory artifact-digest binding; independently
+      validate the sidecar and reachability-ledger digests; add a negative
+      control for a different build with the same module name; distinguish
+      exact equality with the analysis-derived population from independent
+      proof of reachability completeness.
+- [ ] **G2 Debug-sidecar binding stronger than build-id** — retain
+      executable-section equality and the debug-file digest alongside the
+      build-id assertion.
+- [ ] **G3 Read-set challenged by process-level file-access tracing** —
+      instrument the analysis with an independent `openat` trace and compare
+      it to the recorded read set; a path opened but not recorded must fail.
+- [ ] **G4 Prevent push-triggered runs from cancelling confirmed closure
+      dispatches** — key the split-build concurrency group so a
+      `workflow_dispatch` run never queues against a push run.
+- [ ] **G5 Execute the expanded 15-entry CT matrix** (13 + AES-256-GCM default
+      + forced-portable) and record the measured result; do not fabricate
+      witnesses.
+- [ ] **G6 Complete a curl closure execution** and adjudicate it.
+- [ ] **G7 Finish the strndup/memdup adoption tranche** (18 sites identified)
+      once the Rust memory floor permits.
+- [ ] **G8 Record the independent-adjudication limitation** for the OpenSSH
+      `SAFE_COMPATIBLE` result: author-adjudicated, not independently
+      adjudicated.
+- [ ] **G9 Decide the P-256 asm! kernel question** (record a decision, not
+      another experiment): keep the fused-CIOS Rust path, with the asm! +
+      machine-code-proof option and its verification obligation stated.
+- [ ] **G10 Verify the AES-GCM forced-portable CT row fails rather than
+      silently measuring the hardware path.**
+
+## H. Prompt-derived TODO (verbatim coverage)
+
+- [ ] H1 "Require a non-empty candidate identity and mandatory artifact-digest
+      binding" → G1
+- [ ] H2 "Independently validate the sidecar and reachability-ledger digests" → G1
+- [ ] H3 "Add a negative control for a different build with the same module
+      name" → G1
+- [ ] H4 "Distinguish exact equality with the analysis-derived population from
+      independent proof that reachability is complete" → G1 (documented scope)
+- [ ] H5 "Executable-section equality and debug-file digest verification" → G2
+- [ ] H6 "Independent process-level file-access tracing" → G3
+- [ ] H7 "Prevent push-triggered jobs from cancelling long-running closure
+      confirmation jobs" → G4
+- [ ] H8 "Execute the expanded 15-entry CT matrix" → G5
+- [ ] H9 "Complete curl closure" → G6
+- [ ] H10 "Resolve the 459 unverified ownership delegations" → G7 (and the
+      classification correction at `f37d1ec86`)
+- [ ] H11 "Independently adjudicate any proposed SAFE_COMPATIBLE result" → G8
+- [ ] H12 "Consolidate staging and restore full release qualification" → PR #134
+      (blocked on two structural checks; not overridden)
+- [ ] H13 "The asm! versus compiler-gap fork" → G9
+
+## I. Session results (recorded)
+
+- OpenSSH `SAFE_COMPATIBLE = true` at `734ab3827`, run `48970797497`: 0/246
+  failing, 405,073/405,073 attributed, read-set complete, non-claim
+  `LIMIT-0003` non-material.
+- Fused CIOS P-256: multiply −31.7%, `k·G` −17.1%.
+- Coverage exact-set-equality, ownership classification correction, reentrancy
+  court, census published, release refusals 52 → 44.
+
+- [ ] **F1 Full-population peak-memory measurement is a mandatory acceptance
+      criterion** for closure-instrument optimisations (the 6,000-function
+      slice did not reveal the OOM).
+- [ ] **F2 Every new code path that handles key material gets a CT gate entry,
+      witnesses, and a forced-off fallback test.**
