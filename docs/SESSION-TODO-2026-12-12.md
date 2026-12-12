@@ -53,6 +53,18 @@ prediction.
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
       **STATUS: graduated under verifier v1, PENDING re-execution under v2.**
+      *Interim v2 measurement (not the authoritative evidence):* run
+      **48983022084** (head `1ad739e6c`) — `verdict.state` ACCEPTED,
+      `safe_compatible` true, `refusals []`, 5/5 `DISCHARGED`, `BLOCKED`/`UNKNOWN`
+      0/0, `exclusions_failing` **0 of 246** (`failing_ids []`), attribution
+      405,073/405,073 (0 unattributed), read-set complete and candidate-bound,
+      and the residual-site index now **`verified: true`** with records carrying
+      `dso_sha256` (no `CD_RESIDUAL_INDEX_*` refusal). **Limitation:** source
+      `1ad739e6` predates the `strndup`/`memdup` change `a3276c0c6`, so this is an
+      intermediate result. The authoritative graduation evidence is the
+      frozen-source re-run **48986414219** (head `a34bc679b`, contains
+      `a3276c0c6`), in progress at recording. Receipt:
+      `docs/CLOSURE-OPENSSH-RUN-48983022084.md`.
       *DONE at run **48970797497*** (split-build, head `734ab3827`,
       `closure=true`, `closure_debug=split`, `l4_l7=false`): `verdict.state`
       **ACCEPTED**, `safe_compatible` **true**, `refusals []`,
@@ -178,9 +190,15 @@ prediction.
 - [ ] **G4 Prevent push-triggered runs from cancelling confirmed closure
       dispatches** — key the split-build concurrency group so a
       `workflow_dispatch` run never queues against a push run.
-- [ ] **G5 Execute the expanded 15-entry CT matrix** (13 + AES-256-GCM default
+- [x] **G5 Execute the expanded 15-entry CT matrix** (13 + AES-256-GCM default
       + forced-portable) and record the measured result; do not fabricate
-      witnesses.
+      witnesses. DONE run **48987077321** (`staging` @ `c3ae24c50`, subject
+      libcrypto `3ebd9303…`, libssl `f52a3528…`, canary `ab7e7fb5…`): verdict
+      `PASS_WITH_SKIP`, exit 0, gate identity `119f8d49a9b0e605`, 17 required
+      entries — 16 `PASS`, `p256-fused-mul` **`SKIP`**
+      (`instrument_cpu_lacks_bmi2_adx`; a SKIP is **not** a CT pass).
+      `aes-gcm` and `aes-gcm-portable` both `PASS`; `p256-fused-mul-generic`
+      `PASS`. Record `docs/CT-CERTIFICATION-2026-12-12-B.md`.
 - [ ] **G6 Complete a curl closure execution** and adjudicate it.
 - [ ] **G7 Finish the strndup/memdup adoption tranche** (18 sites identified)
       once the Rust memory floor permits.
@@ -190,8 +208,16 @@ prediction.
 - [ ] **G9 Decide the P-256 asm! kernel question** (record a decision, not
       another experiment): keep the fused-CIOS Rust path, with the asm! +
       machine-code-proof option and its verification obligation stated.
-- [ ] **G10 Verify the AES-GCM forced-portable CT row fails rather than
-      silently measuring the hardware path.**
+- [x] **G10 Verify the AES-GCM forced-portable CT row fails rather than
+      silently measuring the hardware path.** DONE run **48987077321**:
+      `aes-gcm-portable` `PASS` (exit 0, 0 unclassified) with AES-NI/VAES
+      cleared, and the default `aes-gcm` arm also `PASS`. The gate at
+      `c3ae24c50` refuses to record a portable CT result unless the driver
+      proves the cleared arm from both load bases, so this PASS is the
+      proven-portable outcome, not a silent hardware measurement. The dedicated
+      negative-control tests are in-tree from `2f181aa1a`; this run does not
+      execute the gate's unit tests. Record
+      `docs/CT-CERTIFICATION-2026-12-12-B.md`.
 
 ## H. Prompt-derived TODO (verbatim coverage)
 
