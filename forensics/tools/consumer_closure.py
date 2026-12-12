@@ -313,6 +313,119 @@ def _split_pair_digests(install: Path, classification: dict) -> dict:
     return out
 
 
+class DebugFileRefusal(RuntimeError):
+    """An external DWARF sidecar cannot be bound to the closure subject.
+
+    ``code`` is a stable refusal identifier and ``detail`` states the fact that
+    fired.  Raised before any graph is built, so a sidecar that does not belong
+    to the shipped binary can never be used to attribute a site to it.
+    """
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _is_elf(path: Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
+def elf_build_id(path: Path) -> str | None:
+    """Return the lowercase GNU build-id from ``readelf -n``, or ``None``."""
+    proc = run(["readelf", "-n", "-W", str(path)])
+    if proc.returncode != 0:
+        return None
+    match = re.search(r"Build ID:\s*([0-9a-fA-F]+)", proc.stdout)
+    return match.group(1).lower() if match else None
+
+
+def elf_section_names(path: Path) -> set[str]:
+    """Section names from ``readelf -S -W`` (empty when unreadable)."""
+    proc = run(["readelf", "-S", "-W", str(path)])
+    if proc.returncode != 0:
+        return set()
+    names = set()
+    for line in proc.stdout.splitlines():
+        match = re.match(r"\s*\[\s*\d+\]\s+(\S+)", line)
+        if match:
+            names.add(match.group(1))
+    return names
+
+
+def debug_file_identity(artifact: Path, debug_file: Path, repo: Path) -> dict:
+    """Bind an external DWARF sidecar to the shipped DSO, or refuse.
+
+    The sidecar is accepted only when it is a valid ELF carrying
+    ``.debug_info`` and ``.debug_line`` *and* its GNU build-id equals the
+    shipped DSO's build-id.  Both binaries must carry a build-id: a missing
+    note on either side means the line attribution cannot be tied to one
+    binary, so the run is refused instead of degrading to a weaker identity.
+    """
+    if not debug_file.is_file():
+        raise DebugFileRefusal(
+            "DEBUG_FILE_ABSENT", f"debug sidecar {debug_file} does not exist")
+    if not _is_elf(debug_file):
+        raise DebugFileRefusal(
+            "DEBUG_FILE_NOT_ELF", f"debug sidecar {debug_file} is not an ELF file")
+    sections = elf_section_names(debug_file)
+    missing = [name for name in (".debug_info", ".debug_line")
+               if name not in sections]
+    if missing:
+        raise DebugFileRefusal(
+            "DEBUG_FILE_NO_DWARF",
+            f"debug sidecar {debug_file} lacks {', '.join(missing)}; refusing "
+            "rather than degrading to an identity without line attribution")
+    shipped = elf_build_id(artifact)
+    if shipped is None:
+        raise DebugFileRefusal(
+            "BUILD_ID_ABSENT",
+            f"the shipped DSO {artifact} carries no GNU build-id; the debug "
+            "sidecar cannot be bound to it")
+    sidecar = elf_build_id(debug_file)
+    if sidecar is None:
+        raise DebugFileRefusal(
+            "BUILD_ID_ABSENT",
+            f"debug sidecar {debug_file} carries no GNU build-id; it cannot be "
+            "bound to the shipped DSO")
+    if sidecar != shipped:
+        raise DebugFileRefusal(
+            "BUILD_ID_MISMATCH",
+            f"debug sidecar build-id {sidecar} does not equal the shipped DSO "
+            f"build-id {shipped}")
+    return {
+        "path": rel(debug_file, repo),
+        "sha256": sha256_file(debug_file),
+        "gnu_build_id": sidecar,
+        "shipped_dso_gnu_build_id": shipped,
+        "dwarf_sections": [".debug_info", ".debug_line"],
+        "kind": "external-debug-sidecar",
+    }
+
+
+def attach_debug_identity(candidate_identity: dict, debug_identity) -> dict:
+    """Record the sidecar in the candidate identity (no-op when absent).
+
+    With no sidecar the mapping is returned unchanged, so a self-contained
+    candidate's receipt is byte-identical to a run without ``--debug-file``.
+    """
+    if debug_identity is None:
+        return candidate_identity
+    candidate_identity["debug_file"] = debug_identity
+    candidate_identity["candidate_is_stripped_same_link"] = True
+    candidate_identity["candidate_is_self_contained"] = False
+    candidate_identity["candidate_debug_note"] = (
+        "the closure subject is a stripped same-link binary whose DWARF lives "
+        "in the external sidecar named by debug_file; .text and the GNU "
+        "build-id correspond by construction, but the binary is not "
+        "self-contained and must not be read as one")
+    return candidate_identity
+
+
 def undefined_symbols(path: Path) -> list[dict]:
     out = run(["nm", "-D", "--undefined-only", str(path)]).stdout
     result = []
@@ -40055,6 +40168,23 @@ def build_receipt(args) -> dict:
     refusals.extend(classification["problems"])
 
     artifact_sha = sha256_file(artifact)
+    # ---- external DWARF sidecar identity (optional) ---------------------- #
+    # A stripped same-link subject has no DWARF of its own; line attribution
+    # must come from the sidecar produced by the same build.  Bind it to the
+    # shipped DSO by GNU build-id *before* any graph is built, and fail the run
+    # when the binding cannot be established.  Recording the sidecar here is
+    # identity only: no inlined-site attribution is derived in this task.
+    debug_identity = None
+    debug_file_arg = getattr(args, "debug_file", None)
+    if debug_file_arg:
+        debug_file = Path(debug_file_arg)
+        if not debug_file.is_absolute():
+            debug_file = (repo / debug_file).resolve()
+        try:
+            debug_identity = debug_file_identity(artifact, debug_file, repo)
+        except DebugFileRefusal as refusal:
+            raise SystemExit(
+                f"debug-file refused [{refusal.code}]: {refusal.detail}")
     inventory_head = (inventory.get("identity") or {}).get("source_head")
     # Span hashes are bound to the inventory candidate's committed blobs, not
     # to whatever the live worktree currently contains.  A missing/unresolvable
@@ -40162,11 +40292,11 @@ def build_receipt(args) -> dict:
                 "sha256": artifact_sha,
                 "dynamic": dynamic,
             },
-            "candidate_identity": {
+            "candidate_identity": attach_debug_identity({
                 "install_prefix": rel(install, repo),
                 **_split_pair_digests(install, classification),
                 "all_openssl_under_install": classification["all_openssl_under_install"],
-            },
+            }, debug_identity),
             "loader_resolution": {
                 "method": resolution["method"],
                 "resolved": resolution["rows"],
@@ -40304,10 +40434,10 @@ def build_receipt(args) -> dict:
             "not_a_closure_receipt": True,
             "artifact_identity": {"path": rel(artifact, repo),
                                   "sha256": artifact_sha},
-            "candidate_identity": {
+            "candidate_identity": attach_debug_identity({
                 "install_prefix": rel(install, repo),
                 **_split_pair_digests(install, classification),
-            },
+            }, debug_identity),
             "refusals": refusals + closure_refusals(closure),
             "precision": {
                 "residual_sites": residual,
@@ -40780,11 +40910,11 @@ def build_receipt(args) -> dict:
                      "be a descendant, so obligations are joined to the inventory at the "
                      "inventory's own source head, not the working tree"),
         },
-        "candidate_identity": {
+        "candidate_identity": attach_debug_identity({
             "install_prefix": rel(install, repo),
             **_split_pair_digests(install, classification),
             "all_openssl_under_install": classification["all_openssl_under_install"],
-        },
+        }, debug_identity),
         "artifact_identity": {
             "path": rel(artifact, repo),
             "sha256": artifact_sha,
@@ -50836,6 +50966,14 @@ def main(argv=None) -> int:
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--family")
     ap.add_argument("--artifact", help="exact downstream binary or DSO")
+    ap.add_argument(
+        "--debug-file",
+        help="external DWARF sidecar (objcopy --only-keep-debug) belonging to "
+             "the shipped DSO passed as --artifact.  Its GNU build-id must "
+             "equal the DSO's and it must carry .debug_info and .debug_line; "
+             "the path, sha256 and build-id are recorded in candidate_identity "
+             "and the subject is marked as a stripped same-link binary.  A "
+             "mismatch or a missing section/build-id fails the run")
     ap.add_argument("--install", default="artifacts/phase2/install")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--inventory",

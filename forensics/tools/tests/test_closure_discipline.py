@@ -28,6 +28,7 @@ import contextlib
 import hashlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1348,6 +1349,132 @@ class SplitPairIdentityControls(unittest.TestCase):
             identity = cc._split_pair_digests(install, classification)
             self.assertIsNone(identity["libssl_so_3_sha256"])
             self.assertIn("not discoverable", identity["libssl_so_3_basis"])
+
+
+def _elf_base_with_build_id():
+    """A small system ELF carrying a GNU build-id, or ``None``."""
+    import consumer_closure as cc
+
+    for candidate in ("/bin/true", "/bin/ls", "/usr/bin/env", "/bin/cat"):
+        path = Path(candidate)
+        if path.is_file() and cc.elf_build_id(path):
+            return path
+    return None
+
+
+def _add_dwarf(elf: Path, scratch: Path, *, sections=(".debug_info",
+                                                      ".debug_line")) -> Path:
+    for name in sections:
+        blob = scratch / (name.lstrip(".") + ".bin")
+        blob.write_bytes(b"\0" * 32)
+        subprocess.run(["objcopy", f"--add-section={name}={blob}", str(elf)],
+                       check=True, capture_output=True)
+    return elf
+
+
+def _flip_build_id(elf: Path, scratch: Path) -> None:
+    note = scratch / "build-id.note"
+    subprocess.run(["objcopy", f"--dump-section=.note.gnu.build-id={note}",
+                    str(elf)], check=True, capture_output=True)
+    data = bytearray(note.read_bytes())
+    data[-1] ^= 0xFF
+    note.write_bytes(bytes(data))
+    subprocess.run(["objcopy", f"--update-section=.note.gnu.build-id={note}",
+                    str(elf)], check=True, capture_output=True)
+
+
+def _remove_build_id(elf: Path) -> None:
+    subprocess.run(["objcopy", "--remove-section=.note.gnu.build-id", str(elf)],
+                   check=True, capture_output=True)
+
+
+class DebugSidecarIdentityControls(unittest.TestCase):
+    """An external DWARF sidecar is bound to the shipped DSO by build-id.
+
+    A stripped same-link subject carries no DWARF, so line attribution must
+    come from the sidecar.  A sidecar that belongs to a different binary, or
+    that lacks the DWARF sections the attribution needs, is refused rather than
+    mis-attributed; a missing build-id on either side is fatal because the
+    binding could not be established at all.
+    """
+
+    def setUp(self) -> None:
+        import consumer_closure as cc
+
+        if shutil.which("readelf") is None or shutil.which("objcopy") is None:
+            self.skipTest("binutils readelf/objcopy unavailable")
+        self.cc = cc
+        base = _elf_base_with_build_id()
+        if base is None:
+            self.skipTest("no system ELF with a GNU build-id is available")
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.base = self.tmp / "subject.so"
+        shutil.copy(base, self.base)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _sidecar(self, name: str = "subject.debug") -> Path:
+        side = self.tmp / name
+        shutil.copy(self.base, side)
+        return _add_dwarf(side, self.tmp)
+
+    def test_a_matching_sidecar_records_both_digests_and_build_id(self) -> None:
+        side = self._sidecar()
+        identity = self.cc.debug_file_identity(self.base, side, self.tmp)
+        self.assertEqual(identity["sha256"], self.cc.sha256_file(side))
+        self.assertEqual(identity["path"], "subject.debug")
+        self.assertEqual(identity["gnu_build_id"], self.cc.elf_build_id(self.base))
+        self.assertEqual(identity["shipped_dso_gnu_build_id"],
+                         self.cc.elf_build_id(self.base))
+        self.assertEqual(identity["dwarf_sections"],
+                         [".debug_info", ".debug_line"])
+        self.assertEqual(identity["kind"], "external-debug-sidecar")
+
+    def test_a_sidecar_with_a_different_build_id_is_refused(self) -> None:
+        side = self._sidecar()
+        _flip_build_id(side, self.tmp)
+        self.assertNotEqual(self.cc.elf_build_id(side),
+                            self.cc.elf_build_id(self.base))
+        with self.assertRaises(self.cc.DebugFileRefusal) as raised:
+            self.cc.debug_file_identity(self.base, side, self.tmp)
+        self.assertEqual(raised.exception.code, "BUILD_ID_MISMATCH")
+
+    def test_a_sidecar_missing_debug_line_is_refused(self) -> None:
+        side = self.tmp / "nodwarf.debug"
+        shutil.copy(self.base, side)
+        _add_dwarf(side, self.tmp, sections=(".debug_info",))
+        with self.assertRaises(self.cc.DebugFileRefusal) as raised:
+            self.cc.debug_file_identity(self.base, side, self.tmp)
+        self.assertEqual(raised.exception.code, "DEBUG_FILE_NO_DWARF")
+        self.assertIn(".debug_line", raised.exception.detail)
+
+    def test_a_subject_with_no_build_id_is_refused(self) -> None:
+        subject = self.tmp / "stripnote.so"
+        shutil.copy(self.base, subject)
+        _remove_build_id(subject)
+        side = self._sidecar()
+        self.assertIsNone(self.cc.elf_build_id(subject))
+        with self.assertRaises(self.cc.DebugFileRefusal) as raised:
+            self.cc.debug_file_identity(subject, side, self.tmp)
+        self.assertEqual(raised.exception.code, "BUILD_ID_ABSENT")
+
+    def test_absent_debug_file_leaves_the_identity_unchanged(self) -> None:
+        before = {"install_prefix": "artifacts/install",
+                  "libcrypto_so_3_sha256": "a" * 64}
+        after = self.cc.attach_debug_identity(dict(before), None)
+        self.assertEqual(after, before)
+        self.assertNotIn("debug_file", after)
+
+    def test_a_matching_sidecar_marks_the_candidate_not_self_contained(self) -> None:
+        side = self._sidecar()
+        identity = self.cc.debug_file_identity(self.base, side, self.tmp)
+        doc = self.cc.attach_debug_identity(
+            {"install_prefix": "artifacts/install"}, identity)
+        self.assertFalse(doc["candidate_is_self_contained"])
+        self.assertTrue(doc["candidate_is_stripped_same_link"])
+        self.assertEqual(doc["debug_file"], identity)
 
 
 class SafeCompatiblePredicateControls(unittest.TestCase):
