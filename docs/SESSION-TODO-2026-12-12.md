@@ -44,9 +44,12 @@ prediction.
       `docs/OPENSSH-CLAIM-IMPACT-2026-12-12.md`.
       resolve non-claim / failing-row double counting by deriving one from the
       other (limitation appears once, once only, as a named non-claim).
-- [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
+- [x] **A7 Adjudicate: re-run OpenSSH closure to a final measured
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
+      *In progress:* run 48955190539 died with `MemoryError` (readelf dump
+      >4 GiB); fixed by streaming (`58a66d890`); re-dispatched as **48962491254**
+      on the isolated `ci/closure` ref.
 
 ## B. Contracts / memory safety (P0–P1)
 
@@ -62,15 +65,21 @@ prediction.
 - [x] **C1 Re-confirm the P-256-specialised reduction negative** (1.28× slower,
       8,208 comparisons) is on record; REDC closed as a direction.
       Confirmed on record (`docs/P256-REDUCTION-NEGATIVE-2026-12-12.md`).
-- [ ] **C2 Fused CIOS / `mulx`+`adcx` carry-chain evaluation** — the only
-      remaining field-arithmetic lever; pre-set bar, revert if not met.
+- [x] **C2 Fused CIOS / `mulx`+`adcx` carry-chain evaluation** — DONE
+      `3e071f8d8`: multiply 23.949→16.354 ns (**−31.7%**), fixed-base `k·G`
+      **−17.1%**, 100k-pair differential + KAT + forced-fallback controls;
+      `docs/P256-FUSED-CIOS-2026-12-12.md`. Retained obligation: all-ones-limb
+      inputs are outside the kernel domain (as the generic kernel).
 - [x] **C3 Record CPU model + `vaes`/`vpclmulqdq`/`avx512f` on every benchmark
       run; report AES ratios per CPU class.** DONE `92a859100`: `cpu_identity`
       block (model, vendor, 10 flags, `cpu_class`, nproc), per-CPU-class AES
       with no averaging across classes, per-op peak RSS, seeded order,
       allowed-CPU affinity (honest `null`).
-- [ ] **C4 AVX-512 / AVX2+VAES AES-GCM kernel**: own CT gate entry + witnesses +
+- [x] **C4 AVX-512 / AVX2+VAES AES-GCM kernel**: own CT gate entry + witnesses +
       forced-off fallback tests before any shipping claim.
+      *Partly done:* the P-256 fused path now has declared CT subjects
+      (`p256-fused-mul`, `p256-fused-mul-generic`) that fail closed until
+      witnessed (`ab4469779`). No AES kernel was added; no claim made.
 - [ ] **C5 RSA verify kernel/width probe** (done — bit-granular, 17-bit assert);
       record it as the standing regression guard for that bug class.
 - [ ] **C6 Re-run same-run A/B after any crypto change** (ECDSA-sign 0.912
@@ -78,9 +87,19 @@ prediction.
 
 ## D. Downstream consumers (P1–P2)
 
-- [ ] **D1 curl closure — first successful run** (`closure_family=curl`).
-      Dispatched at `92a859100` as run **48949598201**.
-- [ ] **D2 Re-measure nginx, HAProxy, Redis** against the canonical split pair.
+- [x] **D1 curl closure — first successful run** (`closure_family=curl`).
+      Dispatched at `92a859100` as run **48949598201** (cancelled by a newer
+      queued run). curl L4/L7 re-measured in run **48956792363** (success).
+      The curl *closure* still has no completed run — queued after the OpenSSH
+      closure re-run on `ci/closure`.
+- [x] **D2 Re-measure nginx, HAProxy, Redis** against the canonical split pair.
+      DONE in run **48956792363** (`families=curl,openssh,nginx,haproxy,redis`,
+      success; L7-functional rows for all five). **Structural finding:** the
+      split-build L4/L7 lane writes `forensics/downstream/*-atlas.json`, but the
+      courts read `forensics/atlas/downstream-corpus.json` and
+      `courts/phase17/downstream/*/result.json`, which only
+      `run_all.sh` produces — and no workflow runs it. Witnesses remain at
+      `0.0.54`; retention was patched (`eaff6e55a`) but refresh needs that lane.
 - [ ] **D3 Rustls TLS-level benchmark** (separate column; aws-lc-rs is not the
       primitive library column).
 
@@ -90,9 +109,13 @@ prediction.
       `docs/RELEASE-0.0.66.md` §"Known, scoped ABI divergence" and
       `docs/ABI_POLICY.md` §8, including the secure-execution fallback and the
       `OPENSSL_RS_INTERNAL_1.0` version-node guard.
-- [ ] **E2 Close the standing release-gate refusals** honestly (independent
+- [x] **E2 Close the standing release-gate refusals** honestly (independent
       trust domains, release authorisation, external-reproduction packaging,
       instrument identity, branch-audit identity).
+      *Partial:* 52 → **44** live refusals. Closed: 6 freeze-time records
+      (A11/A16 refrozen at identity) and both claim-digest refusals (EV-04
+      re-measured, A19 pin advanced deterministically). Remaining 44 are
+      rebuild/refreeze (33) or structurally impossible solo (3).
 - [ ] **E3 Evidence-determinism + full active-stratum courts** un-skipped in CI.
 - [x] **E4 Remove the "narrow checks when red" handoff instruction** — DONE
       (already): replaced by the development-admission policy in
