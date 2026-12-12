@@ -15,7 +15,7 @@ It takes an **already-built** ``libcrypto.so.3``/``libssl.so.3`` pair and the
 SHA-256 digests it was told to expect.  It refuses to run against a path whose
 digest it was not given; there is no implicit "current build".
 
-It reuses the project's existing ctgrind drivers unchanged:
+It reuses the project's ctgrind drivers, adding one for AES-GCM:
 
   * ``courts/phase18/timing/ct_bn.c``        -- ``modexp`` (and the existing
     ``modexp_len`` / ``cmpcmp`` / ``cmpnaive`` controls);
@@ -25,7 +25,15 @@ It reuses the project's existing ctgrind drivers unchanged:
     blinding on, so the unblinding multiply is inside the measured path;
   * ``evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c`` --
     ML-KEM decapsulation at **all three parameter sets** (512/768/1024);
-  * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``).
+  * ``courts/phase18/timing/ecdsa_ct.c``     -- ECDSA signing (``ecdsa``),
+    plus the P-256 fused-CIOS subject (``ecdsa-fused`` / ``ecdsa-generic``);
+  * ``courts/phase18/timing/aesgcm_ct.c``    -- AES-256-GCM encryption through
+    the EVP API (``gcm``), plus a forced ``gcm-portable`` fallback run that
+    clears the AES-NI bit through ``OPENSSL_ia32cap`` so the portable AES arm
+    is measured even on a host that has the hardware path.  The fallback row is
+    accepted only when the driver proves the *selected* arm through the
+    library's own ``has_aes()`` observable; a hardware selection is refused,
+    never counted as a portable pass.
 
 It also runs the **memory-borne canary** (``--canary-dso``, the ``memory``
 build from ``forensics/mlkem-ct/build_canary.sh``).  A run in which the canary
@@ -36,8 +44,22 @@ Required matrix (mandatory, not optional)
 -----------------------------------------
 ``REQUIRED_ENTRIES`` below names every measurement that must be present.  A run
 that omits one fails with ``RG_CT_MATRIX_INCOMPLETE``; the matrix cannot shrink
-silently.  The three ML-KEM parameter sets, RSA ``crt_dec`` and the two
-blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``) are part of it.
+silently.  The three ML-KEM parameter sets, RSA ``crt_dec``, the two
+blinding-on RSA measurements (``crt_blind`` / ``crt_dec_blind``), the two
+AES-256-GCM rows (``aes-gcm`` and its forced-off ``aes-gcm-portable`` fallback)
+and the two P-256 fused-CIOS rows (``p256-fused-mul`` and its forced-off
+``p256-fused-mul-generic`` fallback) are part of it.
+
+A required row may be recorded as ``SKIP`` only when the *instrument* cannot
+supply the capability the row needs, only for a row named in
+``JUSTIFIED_SKIPS``, and only with that row's exact machine reason from the
+driver.  The driver reports this on exit 77 with a named marker; the gate
+verifies the marker and records ``SKIP`` -- never ``PASS``, and never a
+substitute for the row's CT result.  The gate then reports ``PASS_WITH_SKIP``
+(exit 0) and names the skip in the table, the summary and the JSON.  Under
+valgrind 3.19 the P-256 fused row is such a skip: valgrind's virtual CPU never
+exposes BMI2 or ADX, so the fused arm cannot be selected or executed under the
+instrument.  The forced-off generic row still runs and is still required.
 
 Context classification (the default is refusal)
 -----------------------------------------------
@@ -84,7 +106,9 @@ Exit codes
                    or unclassified context; every required control behaved
                    (canary fired, positive control fired, negative control
                    silent, length control fired without a carrier,
-                   recombination control silent).
+                   recombination control silent).  ``PASS_WITH_SKIP`` is the
+                   same result when a declared, instrument-limited row was
+                   skipped; the skip is named and is NOT a CT pass.
   1  FAIL          a carrier/recombination context appeared, the canary did not
                    fire, a control misbehaved, a driver did not complete, or
                    the required matrix was incomplete.
@@ -140,6 +164,7 @@ RSA_FIXTURE_SHA256 = (
 CT_BN = REPO_ROOT / "courts/phase18/timing/ct_bn.c"
 CT_RSA = REPO_ROOT / "courts/phase18/timing/ct_rsa.c"
 CT_ECDSA = REPO_ROOT / "courts/phase18/timing/ecdsa_ct.c"
+CT_AESGCM = REPO_ROOT / "courts/phase18/timing/aesgcm_ct.c"
 MLKEM_HARNESS = (
     REPO_ROOT / "evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c"
 )
@@ -159,11 +184,77 @@ REQUIRED_ENTRIES = (
     "rsa-noncrt",
     "rsa-noncrt-blind",
     "ecdsa-sign",
+    "p256-fused-mul",
+    "p256-fused-mul-generic",
+    "aes-gcm",
+    "aes-gcm-portable",
     "mlkem-decap-512",
     "mlkem-decap-768",
     "mlkem-decap-1024",
 )
 MLKEM_PARAMS = (512, 768, 1024)
+
+# The forced portable-AES fallback: clear logical-vector-0 bit 57, the
+# ``OPENSSL_ia32cap`` AES-NI bit (`CPUID.(EAX=1).ECX` bit 25).  `src/runtime/cpu.rs`
+# reads this mask; clearing it makes `has_aes()` false, which also disables the
+# VAES dispatch (that arm is gated on `has_aes()` too), so the per-block portable
+# AES arm runs.  The driver checks the same bit and fails closed if it is still set.
+#
+# The literal is necessary but not sufficient: it proves only that the *string*
+# clears the bit, not that the shipped DSO honoured it.  The driver therefore also
+# asks the library's own predicate through `EVP_aes_128_cbc_hmac_sha1()` (NULL
+# exactly when `has_aes()` is false), prints `path=portable` on success, and exits
+# 2 with `portable_path_not_proven` if the hardware arm is still selectable.
+AESGCM_PORTABLE_IA32CAP = "~0x0200000000000000"
+
+# The gcm-portable transcript contract.  Acceptance requires the *selected-path*
+# marker, not merely the shared `returned=1` line: the default row's success line
+# does not cover the portable row, and an explicit refusal is never a pass.
+AESGCM_PORTABLE_PATH_MARKER = re.compile(
+    r"^aesgcm_ct\.gcm-portable\.returned=1 path=portable\b", re.MULTILINE)
+AESGCM_PORTABLE_REFUSAL_MARKER = re.compile(
+    r"^aesgcm_ct\.gcm-portable\.portable_path_not_proven\b", re.MULTILINE)
+
+
+def aesgcm_portable_path_proven(text: str) -> tuple[bool, str]:
+    """Whether a ``gcm-portable`` transcript proves the portable arm ran.
+
+    Silence is not proof: the shipped portable arm is a constant-pattern
+    fixed-slice circuit, so a genuine portable run and a hardware run are both
+    expected to be memcheck-silent.  The driver must therefore name the selected
+    path.  A refusal marker is refused; so is a transcript that never printed the
+    portable-selection marker (including the default row's own success line).
+    """
+    if AESGCM_PORTABLE_REFUSAL_MARKER.search(text):
+        return False, "portable_path_not_proven"
+    if AESGCM_PORTABLE_PATH_MARKER.search(text):
+        return True, ""
+    return False, "portable_path_marker_missing"
+
+
+# The forced-off P-256 fused-CIOS fallback: clear logical-vector-1 bits 8 and 19,
+# the ``OPENSSL_ia32cap`` BMI2 and ADX bits (`CPUID.(EAX=7,ECX=0).EBX` bits 8 and
+# 19).  `src/runtime/cpu.rs` reads this mask through `has_bmi2()` / `has_adx()`,
+# so `cios::supported()` is false and `Mont<FieldDomain>` takes the generic
+# Montgomery schedule.  The leading `:` defers LV0 to the CPU; the empty LV2..4
+# fields leave those vectors unchanged.  The driver checks the same mask and
+# fails closed if the override is not in force.
+P256_CIOS_GENERIC_IA32CAP = ":~0x80100:::"
+
+# The driver's named-skip sentinel: a capability the *instrument* cannot supply.
+# It is distinct from 0/1 (a measured result) and 99 (memcheck errors), so it
+# cannot be confused with a CT outcome.  A skip is recorded as SKIP, never as
+# PASS, and it never covers the skipped row's CT result.
+CT_SKIP_EXIT = 77
+
+# The only required rows permitted to skip, with the exact machine reason the
+# driver must print.  Under valgrind 3.19 the virtual CPU exposes neither BMI2
+# nor ADX (`coregrind/m_machine.c` knows BMI1 and AVX2 only), so the fused P-256
+# arm cannot be selected; the row is a capability skip, not a failure and not a
+# pass.  Fixing the reason string without fixing the driver does not widen this.
+JUSTIFIED_SKIPS = {
+    "p256-fused-mul": "instrument_cpu_lacks_bmi2_adx",
+}
 
 # A memcheck error block's first frame.  Only the classes named here are fatal
 # before classification.
@@ -209,11 +300,11 @@ DECAP_RE = re.compile(r"ml_kem::key::decap")
 # itself.  A frame's portable offset is its valgrind client address minus the
 # base of the image that contains it; the digest still binds the DSO.
 DSO_BASE_RE = re.compile(
-    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|pfp31)\.base=(0x[0-9A-Fa-f]+)\b",
+    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|aesgcm_ct|pfp31)\.base=(0x[0-9A-Fa-f]+)\b",
     re.MULTILINE,
 )
 EXE_BASE_RE = re.compile(
-    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|pfp31)\.exe_base=(0x[0-9A-Fa-f]+)\b",
+    r"^[^\n]*\b(?:ctgrind|ctrsa|ecdsa_ct|aesgcm_ct|pfp31)\.exe_base=(0x[0-9A-Fa-f]+)\b",
     re.MULTILINE,
 )
 
@@ -254,6 +345,17 @@ SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
         (r"\bBN_bn2binpad\b", AUTHORISED_BOUNDARY,
          "public-signature export: fixed-width result encoding"),
     ],
+    # The AES-GCM rows are deliberately empty until the first measured execution.
+    # Both arms are expected silent: the AES-NI/VAES kernels are branch- and
+    # address-independent of the key, and the shipped portable arm is the
+    # constant-pattern fixed-slice circuit (`src/aes/portable.rs`), not a
+    # secret-indexed S-box/T-table.  Silence therefore cannot distinguish the
+    # arms; the `gcm-portable` row's selected-path marker proves which arm ran.
+    # Any context these rows do surface is attributed (and witnessed) only after
+    # that first execution via `forensics/tools/ct_witness_record.py`; no witness
+    # or attribution is fabricated here.
+    "aesgcm": [],
+    "aesgcm_portable": [],
     "ecdsa": [
         (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
          "ECDSA nonce setup (recorded PFP-7 baseline)"),
@@ -265,6 +367,37 @@ SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
          "ECDSA nonce derivation (recorded residue)"),
         (r"bignum::from_bytes\b", KNOWN_RESIDUE,
          "ECDSA nonce import (recorded residue)"),
+    ],
+    # The P-256 fused-CIOS rows drive the same ECDSA signing entry point, so the
+    # only contexts they are expected to surface are the ECDSA path's already
+    # recorded residues.  Those attributions are repeated here so the witness
+    # recorder can bind them to these profiles.  The fused kernel itself has NO
+    # entry: a context from `cios`/its multiply is unattributed and therefore
+    # UNCLASSIFIED (exit 3).  Witnesses for these profiles are recorded only from
+    # a measured retained run; none is fabricated here.
+    "p256_fused": [
+        (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
+         "ECDSA nonce setup (same recorded residue as the ecdsa profile)"),
+        (r"fixed_base::typed_base_mul_x\b", KNOWN_RESIDUE,
+         "ECDSA fixed-base multiplication (same recorded residue)"),
+        (r"sign_sig_impl\b", KNOWN_RESIDUE,
+         "ECDSA signature assembly (same recorded residue)"),
+        (r"ossl_bn_gen_dsa_nonce_fixed_top_be32\b", KNOWN_RESIDUE,
+         "ECDSA nonce derivation (same recorded residue)"),
+        (r"bignum::from_bytes\b", KNOWN_RESIDUE,
+         "ECDSA nonce import (same recorded residue)"),
+    ],
+    "p256_generic": [
+        (r"ecdsa_sign_setup\b", KNOWN_RESIDUE,
+         "ECDSA nonce setup (same recorded residue as the ecdsa profile)"),
+        (r"fixed_base::typed_base_mul_x\b", KNOWN_RESIDUE,
+         "ECDSA fixed-base multiplication (same recorded residue)"),
+        (r"sign_sig_impl\b", KNOWN_RESIDUE,
+         "ECDSA signature assembly (same recorded residue)"),
+        (r"ossl_bn_gen_dsa_nonce_fixed_top_be32\b", KNOWN_RESIDUE,
+         "ECDSA nonce derivation (same recorded residue)"),
+        (r"bignum::from_bytes\b", KNOWN_RESIDUE,
+         "ECDSA nonce import (same recorded residue)"),
     ],
     "mlkem": [
         (r"matrix_expand\b", KNOWN_RESIDUE,
@@ -499,6 +632,10 @@ class Witness:
 # address minus the containing image's load base), so it survives ASLR and
 # mmap-layout changes; the digest, not the address, binds the artefact.
 # It is deliberately not a symbol list: see ``Witness``.
+# Latest measurement: GitHub run 48985688257, source 5f9ddf3c3 (0.0.66), DSO
+# sha256 3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc,
+# canary sha256 ab7e7fb5b1e5d846dde427b8cf1a146f4e282c6e9df074a12cff07a754c72997;
+# the derived blocks are near the end of the tuple.
 WITNESSES: tuple[Witness, ...] = (
     Witness('cdf26521a07ad1646d0e1dc97ac1448677c22a8241fe34606ebc2cf58f7834e5', 'control_cmpnaive', 'do_cmpnaive\\b',
             'authorised-boundary', "deliberate leaky comparator: the control's own sink",
@@ -4041,6 +4178,578 @@ WITNESSES: tuple[Witness, ...] = (
             'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
             0x3e8803, 0x3e8803, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x3e726e, 0x3e726e, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x1b20ab, 0x1b20ab, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
             segment='.text'),
+    Witness('3e9e286831bbdaf309ee04b39da34147894128f6107cbde0135f41fb1e88abaa', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x465af9, 0x465af9, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x31fde8, 0x31fde8, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x32c7d6, 0x32c7d6, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x3b19bb, 0x3b19bb, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('3e9e286831bbdaf309ee04b39da34147894128f6107cbde0135f41fb1e88abaa', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x465b24, 0x465b24, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x31fde8, 0x31fde8, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x32c7d6, 0x32c7d6, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x3b19bb, 0x3b19bb, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('3e9e286831bbdaf309ee04b39da34147894128f6107cbde0135f41fb1e88abaa', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x32df03, 0x32df03, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x32c83e, 0x32c83e, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x3b19bb, 0x3b19bb, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'control_cmpnaive', 'do_cmpnaive\\b',
+            'authorised-boundary', "deliberate leaky comparator: the control's own sink",
+            0x1b48, 0x1b48, (('\\bmain\\b', 'exe', 0x1b48, 0x1b48, 'exe'),),
+            segment='exe'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'ecdsa', 'bignum::from_bytes\\b',
+            'known-and-attributed-residue', 'ECDSA nonce import (recorded residue)',
+            0x50c296, 0x50c296, (('\\bBN_bin2bn\\b', 'dso', 0x4f7d08, 0x4f7d08, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x39d2e4, 0x39d2e4, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x3b7243, 0x3b7243, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x15d8, 0x15d8, 'exe'), ('\\bmain\\b', 'exe', 0x15d8, 0x15d8, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'ecdsa', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)',
+            0x39de69, 0x39de69, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x39d40a, 0x39d40a, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x3b7243, 0x3b7243, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x15d8, 0x15d8, 'exe'), ('\\bmain\\b', 'exe', 0x15d8, 0x15d8, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'ecdsa', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)',
+            0x39ded0, 0x39ded0, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x39d40a, 0x39d40a, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x3b7243, 0x3b7243, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x15d8, 0x15d8, 'exe'), ('\\bmain\\b', 'exe', 0x15d8, 0x15d8, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'ecdsa', 'fixed_base::typed_base_mul_x\\b',
+            'known-and-attributed-residue', 'ECDSA fixed-base multiplication (recorded residue)',
+            0x2a35aa, 0x2a35aa, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x39de7f, 0x39de7f, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x39d40a, 0x39d40a, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x3b7243, 0x3b7243, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x15d8, 0x15d8, 'exe'), ('\\bmain\\b', 'exe', 0x15d8, 0x15d8, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'ecdsa', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b',
+            'known-and-attributed-residue', 'ECDSA nonce derivation (recorded residue)',
+            0x4d441b, 0x4d441b, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 'dso', 0x2a3398, 0x2a3398, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x39de18, 0x39de18, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x39d40a, 0x39d40a, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x3b7243, 0x3b7243, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x15d8, 0x15d8, 'exe'), ('\\bmain\\b', 'exe', 0x15d8, 0x15d8, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'ecdsa', 'sign_sig_impl\\b',
+            'known-and-attributed-residue', 'ECDSA signature assembly (recorded residue)',
+            0x39d7d6, 0x39d7d6, (('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x3b7243, 0x3b7243, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x15d8, 0x15d8, 'exe'), ('\\bmain\\b', 'exe', 0x15d8, 0x15d8, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x39af9b, 0x39af9b, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x393ae5, 0x393ae5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x37b4a6, 0x37b4a6, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x39b065, 0x39b065, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x393ae5, 0x393ae5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x37b4a6, 0x37b4a6, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x39b076, 0x39b076, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x393ae5, 0x393ae5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x37b4a6, 0x37b4a6, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x39b0b6, 0x39b0b6, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x393ae5, 0x393ae5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x37b4a6, 0x37b4a6, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x39b0c7, 0x39b0c7, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x393ae5, 0x393ae5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x37b4a6, 0x37b4a6, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x36b939, 0x36b939, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x5851b8, 0x5851b8, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x592b56, 0x592b56, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2f747b, 0x2f747b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x36b964, 0x36b964, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x5851b8, 0x5851b8, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x592b56, 0x592b56, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2f747b, 0x2f747b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x594153, 0x594153, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x592bbe, 0x592bbe, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2f747b, 0x2f747b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8229, 0x4f8229, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8229, 0x4f8229, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8229, 0x4f8229, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8256, 0x4f8256, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8256, 0x4f8256, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8256, 0x4f8256, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8274, 0x4f8274, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8274, 0x4f8274, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8274, 0x4f8274, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x48f044, 0x48f044, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x49169c, 0x49169c, '.text'), ('\\brun_crt\\b', 'exe', 0x2c52, 0x2c52, 'exe'), ('\\bmain\\b', 'exe', 0x3c5f, 0x3c5f, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x48f044, 0x48f044, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491f6f, 0x491f6f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x48f044, 0x48f044, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491f6f, 0x491f6f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x48f044, 0x48f044, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491f6f, 0x491f6f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8229, 0x4f8229, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8229, 0x4f8229, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8256, 0x4f8256, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8256, 0x4f8256, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8274, 0x4f8274, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8274, 0x4f8274, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x48f044, 0x48f044, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x49169c, 0x49169c, '.text'), ('\\brun_crt\\b', 'exe', 0x2c52, 0x2c52, 'exe'), ('\\bmain\\b', 'exe', 0x3d37, 0x3d37, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x48f044, 0x48f044, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491f6f, 0x491f6f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8229, 0x4f8229, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8256, 0x4f8256, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('f5f99035a9600223ca9cc840d0f5d617b5e851eecd02b980500a5365e44f99ff', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4f8274, 0x4f8274, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x491fe7, 0x491fe7, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    # Candidate 0.0.66 libcrypto 824b053846c9... (source 902b65999), recorded by
+    # forensics/tools/ct_witness_record.py from the retained run
+    # court/tmp/ct-release-gate/runs/65a3cc63b95d70f3 (GitHub run 48984166365).
+    # DSO sha256 824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440;
+    # canary sha256 5030e64af5e1655b2d45f30fcce43e1d1a11ac9b2b5d6c250a280925191f3669.
+    # 45 witnesses bind the DSO digest and 3 bind the canary digest. p256_fused
+    # is absent: the fused row SKIPped for lack of BMI2/ADX and contributed no
+    # witness; the p256_generic profile is recorded separately. Each witness is
+    # a single-instruction extent with its measured caller chain; residue is
+    # recorded, not certified clean.
+    Witness('5030e64af5e1655b2d45f30fcce43e1d1a11ac9b2b5d6c250a280925191f3669', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x363be9, 0x363be9, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x3854e8, 0x3854e8, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x392486, 0x392486, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x3d0e0b, 0x3d0e0b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('5030e64af5e1655b2d45f30fcce43e1d1a11ac9b2b5d6c250a280925191f3669', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x363c14, 0x363c14, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x3854e8, 0x3854e8, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x392486, 0x392486, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x3d0e0b, 0x3d0e0b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('5030e64af5e1655b2d45f30fcce43e1d1a11ac9b2b5d6c250a280925191f3669', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x393bb3, 0x393bb3, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x3924ee, 0x3924ee, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x3d0e0b, 0x3d0e0b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'control_cmpnaive', 'do_cmpnaive\\b',
+            'authorised-boundary', "deliberate leaky comparator: the control's own sink",
+            0x1b48, 0x1b48, (('\\bmain\\b', 'exe', 0x1b48, 0x1b48, 'exe'),),
+            segment='exe'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'ecdsa', 'bignum::from_bytes\\b',
+            'known-and-attributed-residue', 'ECDSA nonce import (recorded residue)',
+            0x4930a6, 0x4930a6, (('\\bBN_bin2bn\\b', 'dso', 0x480ab8, 0x480ab8, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x195fca, 0x195fca, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'ecdsa', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)',
+            0x196b1a, 0x196b1a, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'ecdsa', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)',
+            0x196b81, 0x196b81, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'ecdsa', 'fixed_base::typed_base_mul_x\\b',
+            'known-and-attributed-residue', 'ECDSA fixed-base multiplication (recorded residue)',
+            0x46f831, 0x46f831, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x196b30, 0x196b30, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'ecdsa', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b',
+            'known-and-attributed-residue', 'ECDSA nonce derivation (recorded residue)',
+            0x2d026c, 0x2d026c, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 'dso', 0x46f00f, 0x46f00f, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x196ac9, 0x196ac9, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'ecdsa', 'sign_sig_impl\\b',
+            'known-and-attributed-residue', 'ECDSA signature assembly (recorded residue)',
+            0x19647a, 0x19647a, (('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x193c8b, 0x193c8b, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x18c7d5, 0x18c7d5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x173956, 0x173956, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x193d55, 0x193d55, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x18c7d5, 0x18c7d5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x173956, 0x173956, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x193d66, 0x193d66, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x18c7d5, 0x18c7d5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x173956, 0x173956, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x193da6, 0x193da6, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x18c7d5, 0x18c7d5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x173956, 0x173956, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x193db7, 0x193db7, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x18c7d5, 0x18c7d5, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x173956, 0x173956, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x370099, 0x370099, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x591b98, 0x591b98, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x59eb86, 0x59eb86, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x4cec5b, 0x4cec5b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x3700c4, 0x3700c4, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x591b98, 0x591b98, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x59eb86, 0x59eb86, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x4cec5b, 0x4cec5b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x5a02b3, 0x5a02b3, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x59ebee, 0x59ebee, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x4cec5b, 0x4cec5b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'p256_generic', 'bignum::from_bytes\\b',
+            'known-and-attributed-residue', 'ECDSA nonce import (same recorded residue)',
+            0x4930a6, 0x4930a6, (('\\bBN_bin2bn\\b', 'dso', 0x480ab8, 0x480ab8, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x195fca, 0x195fca, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'p256_generic', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (same recorded residue as the ecdsa profile)',
+            0x196b1a, 0x196b1a, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'p256_generic', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (same recorded residue as the ecdsa profile)',
+            0x196b81, 0x196b81, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'p256_generic', 'fixed_base::typed_base_mul_x\\b',
+            'known-and-attributed-residue', 'ECDSA fixed-base multiplication (same recorded residue)',
+            0x46f831, 0x46f831, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x196b30, 0x196b30, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'p256_generic', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b',
+            'known-and-attributed-residue', 'ECDSA nonce derivation (same recorded residue)',
+            0x2d026c, 0x2d026c, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 'dso', 0x46f00f, 0x46f00f, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x196ac9, 0x196ac9, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x1960e1, 0x1960e1, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'p256_generic', 'sign_sig_impl\\b',
+            'known-and-attributed-residue', 'ECDSA signature assembly (same recorded residue)',
+            0x19647a, 0x19647a, (('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x1aab13, 0x1aab13, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x480fd9, 0x480fd9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x480fd9, 0x480fd9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x480fd9, 0x480fd9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481006, 0x481006, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481006, 0x481006, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481006, 0x481006, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481024, 0x481024, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481024, 0x481024, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481024, 0x481024, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x4510e4, 0x4510e4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x45370e, 0x45370e, '.text'), ('\\brun_crt\\b', 'exe', 0x2c52, 0x2c52, 'exe'), ('\\bmain\\b', 'exe', 0x3c5f, 0x3c5f, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x4510e4, 0x4510e4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x453fdf, 0x453fdf, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x4510e4, 0x4510e4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x453fdf, 0x453fdf, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x4510e4, 0x4510e4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x453fdf, 0x453fdf, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x480fd9, 0x480fd9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x480fd9, 0x480fd9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481006, 0x481006, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481006, 0x481006, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481024, 0x481024, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481024, 0x481024, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x4510e4, 0x4510e4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x45370e, 0x45370e, '.text'), ('\\brun_crt\\b', 'exe', 0x2c52, 0x2c52, 'exe'), ('\\bmain\\b', 'exe', 0x3d37, 0x3d37, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x4510e4, 0x4510e4, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x453fdf, 0x453fdf, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x480fd9, 0x480fd9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481006, 0x481006, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('824b053846c952ffb8163f197c620f10849124a3bee199111eb1bd41b8481440', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x481024, 0x481024, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x454057, 0x454057, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    # Candidate 0.0.66, frozen source 5f9ddf3c3 (libcrypto 3ebd9303615b...),
+    # recorded by forensics/tools/ct_witness_record.py from the retained run
+    # court/tmp/ct-release-gate/runs/9bb2e1209cc093ef (GitHub run 48985688257).
+    # DSO sha256 3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc;
+    # canary sha256 ab7e7fb5b1e5d846dde427b8cf1a146f4e282c6e9df074a12cff07a754c72997.
+    # 45 witnesses bind the DSO digest and 3 bind the canary digest. p256_fused
+    # is absent: the fused row SKIPped for lack of BMI2/ADX and contributed no
+    # witness; the p256_generic profile is recorded separately. Each witness is
+    # a single-instruction extent with its measured caller chain; residue is
+    # recorded, not certified clean.
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'control_cmpnaive', 'do_cmpnaive\\b',
+            'authorised-boundary', "deliberate leaky comparator: the control's own sink",
+            0x1b48, 0x1b48, (('\\bmain\\b', 'exe', 0x1b48, 0x1b48, 'exe'),),
+            segment='exe'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'ecdsa', 'bignum::from_bytes\\b',
+            'known-and-attributed-residue', 'ECDSA nonce import (recorded residue)',
+            0x4cf5a6, 0x4cf5a6, (('\\bBN_bin2bn\\b', 'dso', 0x4ba0c8, 0x4ba0c8, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x27794a, 0x27794a, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'ecdsa', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)',
+            0x27849a, 0x27849a, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'ecdsa', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (recorded PFP-7 baseline)',
+            0x278501, 0x278501, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'ecdsa', 'fixed_base::typed_base_mul_x\\b',
+            'known-and-attributed-residue', 'ECDSA fixed-base multiplication (recorded residue)',
+            0x2e1411, 0x2e1411, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x2784b0, 0x2784b0, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'ecdsa', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b',
+            'known-and-attributed-residue', 'ECDSA nonce derivation (recorded residue)',
+            0x51af7c, 0x51af7c, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 'dso', 0x2e0bef, 0x2e0bef, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x278449, 0x278449, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'ecdsa', 'sign_sig_impl\\b',
+            'known-and-attributed-residue', 'ECDSA signature assembly (recorded residue)',
+            0x277dfa, 0x277dfa, (('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x29bc, 0x29bc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x27560b, 0x27560b, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x26e155, 0x26e155, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x254106, 0x254106, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x2756d5, 0x2756d5, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x26e155, 0x26e155, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x254106, 0x254106, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x2756e6, 0x2756e6, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x26e155, 0x26e155, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x254106, 0x254106, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x275726, 0x275726, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x26e155, 0x26e155, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x254106, 0x254106, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'length', 'mod_exp_core_consttime_from_parts_prepared\\b',
+            'authorised-boundary', 'fixed-width staging copy of the exponent length',
+            0x275737, 0x275737, (('\\bopenssl_rs::bn::mont::bn_mod_exp_mont_consttime_stored\\b', 'dso', 0x26e155, 0x26e155, '.text'), ('\\bBN_mod_exp_mont_consttime\\b', 'dso', 0x254106, 0x254106, '.text'), ('\\bdo_modexp\\b', 'exe', 0x14db, 0x14db, 'exe'), ('\\bmain\\b', 'exe', 0x1837, 0x1837, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x1b3439, 0x1b3439, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x55b608, 0x55b608, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x56a916, 0x56a916, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2fcfdb, 0x2fcfdb, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x1b3464, 0x1b3464, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x55b608, 0x55b608, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x56a916, 0x56a916, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2fcfdb, 0x2fcfdb, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x56c487, 0x56c487, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x56a97e, 0x56a97e, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x2fcfdb, 0x2fcfdb, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'p256_generic', 'bignum::from_bytes\\b',
+            'known-and-attributed-residue', 'ECDSA nonce import (same recorded residue)',
+            0x4cf5a6, 0x4cf5a6, (('\\bBN_bin2bn\\b', 'dso', 0x4ba0c8, 0x4ba0c8, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x27794a, 0x27794a, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'p256_generic', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (same recorded residue as the ecdsa profile)',
+            0x27849a, 0x27849a, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'p256_generic', 'ecdsa_sign_setup\\b',
+            'known-and-attributed-residue', 'ECDSA nonce setup (same recorded residue as the ecdsa profile)',
+            0x278501, 0x278501, (('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'p256_generic', 'fixed_base::typed_base_mul_x\\b',
+            'known-and-attributed-residue', 'ECDSA fixed-base multiplication (same recorded residue)',
+            0x2e1411, 0x2e1411, (('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x2784b0, 0x2784b0, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'p256_generic', 'ossl_bn_gen_dsa_nonce_fixed_top_be32\\b',
+            'known-and-attributed-residue', 'ECDSA nonce derivation (same recorded residue)',
+            0x51af7c, 0x51af7c, (('\\bopenssl_rs::ec::p256::fixed_base::draw_typed_nonce\\b', 'dso', 0x2e0bef, 0x2e0bef, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::ecdsa_sign_setup\\b', 'dso', 0x278449, 0x278449, '.text'), ('\\bopenssl_rs::ec::ecdsa_ossl::sign_sig_impl\\b', 'dso', 0x277a61, 0x277a61, '.text'), ('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'p256_generic', 'sign_sig_impl\\b',
+            'known-and-attributed-residue', 'ECDSA signature assembly (same recorded residue)',
+            0x277dfa, 0x277dfa, (('\\bossl_ecdsa_simple_sign_sig\\b', 'dso', 0x28f4f3, 0x28f4f3, '.text'), ('\\bdo_ecdsa\\b', 'exe', 0x27e9, 0x27e9, 'exe'), ('\\bmain\\b', 'exe', 0x2c3c, 0x2c3c, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba5e9, 0x4ba5e9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba5e9, 0x4ba5e9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba5e9, 0x4ba5e9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba616, 0x4ba616, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba616, 0x4ba616, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba616, 0x4ba616, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba634, 0x4ba634, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba634, 0x4ba634, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba634, 0x4ba634, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x2c66af, 0x2c66af, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x2c8cce, 0x2c8cce, '.text'), ('\\brun_crt\\b', 'exe', 0x2c52, 0x2c52, 'exe'), ('\\bmain\\b', 'exe', 0x3c5f, 0x3c5f, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x2c66af, 0x2c66af, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c959f, 0x2c959f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3b8d, 0x3b8d, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x2c66af, 0x2c66af, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c959f, 0x2c959f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3bf6, 0x3bf6, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x2c66af, 0x2c66af, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c959f, 0x2c959f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3c17, 0x3c17, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba5e9, 0x4ba5e9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba5e9, 0x4ba5e9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba616, 0x4ba616, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba616, 0x4ba616, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba634, 0x4ba634, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba634, 0x4ba634, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d82, 0x3d82, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x2c66af, 0x2c66af, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_decrypt\\b', 'dso', 0x2c8cce, 0x2c8cce, '.text'), ('\\brun_crt\\b', 'exe', 0x2c52, 0x2c52, 'exe'), ('\\bmain\\b', 'exe', 0x3d37, 0x3d37, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_blind', 'rsa_ossl::rsa_ossl_mod_exp\\b|rsa_ossl_mod_exp\\b',
+            'inherent-fault-decision', 'fixed-width (vrfy - I) mod n OR-fold: congruent/fallback fault decision',
+            0x2c66af, 0x2c66af, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c959f, 0x2c959f, '.text'), ('\\brun_crt\\b', 'exe', 0x2e31, 0x2e31, 'exe'), ('\\bmain\\b', 'exe', 0x3cef, 0x3cef, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba5e9, 0x4ba5e9, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba616, 0x4ba616, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('3ebd9303615b8a49e150151df7f397355f5fa84a5b90adb3282843e708bc85dc', 'rsa_noncrt', '\\bBN_bn2binpad\\b',
+            'authorised-boundary', 'public-signature export: fixed-width result encoding',
+            0x4ba634, 0x4ba634, (('\\bopenssl_rs::rsa::ossl::rsa_ossl_private_encrypt\\b', 'dso', 0x2c9617, 0x2c9617, '.text'), ('\\brun_noncrt\\b', 'exe', 0x31ba, 0x31ba, 'exe'), ('\\bmain\\b', 'exe', 0x3d50, 0x3d50, 'exe'),),
+            segment='.text'),
+    Witness('ab7e7fb5b1e5d846dde427b8cf1a146f4e282c6e9df074a12cff07a754c72997', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x1ef309, 0x1ef309, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x464398, 0x464398, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x474846, 0x474846, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x17827b, 0x17827b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('ab7e7fb5b1e5d846dde427b8cf1a146f4e282c6e9df074a12cff07a754c72997', 'mlkem', 'matrix_expand\\b',
+            'known-and-attributed-residue', 'ML-KEM matrix expansion from the imported seed (recorded residue)',
+            0x1ef334, 0x1ef334, (('\\bopenssl_rs::ml_kem::key::ossl_ml_kem_genkey\\b', 'dso', 0x464398, 0x464398, '.text'), ('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x474846, 0x474846, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x17827b, 0x17827b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
+    Witness('ab7e7fb5b1e5d846dde427b8cf1a146f4e282c6e9df074a12cff07a754c72997', 'mlkem', 'ml_kem_pairwise_test\\b',
+            'inherent-fault-decision', 'ML-KEM pairwise consistency decision (inherent fault check)',
+            0x475f73, 0x475f73, (('\\bopenssl_rs::provider::ml_kem_kmgmt::ml_kem_import\\b', 'dso', 0x4748ae, 0x4748ae, '.text'), ('\\bEVP_PKEY_fromdata\\b', 'dso', 0x17827b, 0x17827b, '.text'), ('\\bkey_from_seed\\b', 'exe', 0x15c4, 0x15c4, 'exe'), ('\\bmain\\b', 'exe', 0x1efc, 0x1efc, 'exe'),),
+            segment='.text'),
 )
 
 
@@ -4054,12 +4763,19 @@ class Refusal(Exception):
 
 
 class Failure(Exception):
-    """A gate failure: exit 1."""
+    """A gate failure: exit 1.
 
-    def __init__(self, code: str, detail: str):
+    ``exit_code`` carries the driver/valgrind exit status when the failure was
+    raised because a subject exited abnormally, so the partial report can still
+    record what the process returned.
+    """
+
+    def __init__(self, code: str, detail: str,
+                 exit_code: Optional[int] = None):
         super().__init__(f"{code}: {detail}")
         self.code = code
         self.detail = detail
+        self.exit_code = exit_code
 
 
 @dataclass
@@ -4085,6 +4801,8 @@ class Row:
     witness_hits: list = field(default_factory=list)
     exit_code: Optional[int] = None
     verdict: str = "NOT_RUN"
+    skip_reason: str = ""
+    reason: str = ""
     log: str = ""
     stdout: str = ""
 
@@ -4166,8 +4884,11 @@ class Row:
             "dso_image_size": self.dso_image_size,
             "exe_image_size": self.exe_image_size,
             "witness_hits": [list(k) for k in self.witness_hits],
+            "exit": self.exit_code,
             "valgrind_exit": self.exit_code,
             "verdict": self.verdict,
+            "skip_reason": self.skip_reason,
+            "reason": self.reason,
             "log": self.log,
             "stdout": self.stdout,
         }
@@ -4243,6 +4964,11 @@ class Report:
                 for w in WITNESSES
             ],
             "rows": [r.as_dict() for r in self.rows],
+            "skipped": [
+                {"name": r.name, "reason": r.skip_reason,
+                 "valgrind_exit": r.exit_code, "stdout": r.stdout}
+                for r in self.rows if r.verdict == "SKIP"
+            ],
             "verdict": self.verdict,
             "exit_code": self.exit_code,
             "refusal": self.refusal,
@@ -4547,13 +5273,17 @@ def layout_preload() -> str:
 
 
 def run_valgrind(binary: Path, args: list[str], libdir: Optional[Path],
-                 log: Path, stdout: Path, timeout: int) -> int:
+                 log: Path, stdout: Path, timeout: int,
+                 env_extra: Optional[dict[str, str]] = None,
+                 skip_exit: Optional[int] = None) -> int:
     cmd = [
         "valgrind", "--tool=memcheck", "--error-exitcode=99",
         "--leak-check=no", "--error-limit=no", "--num-callers=8",
         f"--log-file={log}", str(binary), *args,
     ]
     env = os.environ.copy()
+    if env_extra:
+        env.update(env_extra)
     preload = layout_preload()
     if preload:
         existing = env.get("LD_PRELOAD", "")
@@ -4576,11 +5306,16 @@ def run_valgrind(binary: Path, args: list[str], libdir: Optional[Path],
         f"in {elapsed:.1f}s",
         file=sys.stderr,
     )
+    if skip_exit is not None and proc.returncode == skip_exit:
+        # A declared capability skip.  The caller must still verify the
+        # named marker; an unmarked sentinel is caught as an incomplete driver.
+        return proc.returncode
     if proc.returncode not in (0, 99):
         raise Failure(
             "RG_CT_VALGRIND_EXIT",
             f"{binary.name} {' '.join(args)} exited {proc.returncode} "
             f"(expected 0 or 99); see {stdout}",
+            exit_code=proc.returncode,
         )
     return proc.returncode
 
@@ -4603,54 +5338,139 @@ def subject_rows(workdir: Path, libdir: Path,
         "ct_bn": out / "ct_bn",
         "ct_rsa": out / "ct_rsa",
         "ecdsa_ct": out / "ecdsa_ct",
+        "aesgcm_ct": out / "aesgcm_ct",
     }
     compile_driver(CT_BN, bins["ct_bn"], include, libdir, [])
     compile_driver(CT_RSA, bins["ct_rsa"], include, libdir, [])
     compile_driver(CT_ECDSA, bins["ecdsa_ct"], include, libdir, [])
+    compile_driver(CT_AESGCM, bins["aesgcm_ct"], include, libdir, [])
     for b in bins.values():
         check_link(b, libdir, Path(libdir / "libcrypto.so.3").resolve())
     return bins
 
 
+def mark_attempt_failed(row: Row, exc: BaseException) -> None:
+    """Record an attempted-but-aborted subject in its row.
+
+    A matrix abort must not lose diagnostics: the row keeps the driver's exit
+    code (when the failure carried one) and a path-free machine ``reason`` so
+    ``retain_records`` can persist the partial report and its raw output.
+    """
+    if row.exit_code is None:
+        exit_code = getattr(exc, "exit_code", None)
+        if isinstance(exit_code, int):
+            row.exit_code = exit_code
+    row.verdict = "FAIL" if isinstance(exc, Failure) else "ERROR"
+    row.reason = getattr(exc, "code", None) or type(exc).__name__
+
+
 def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                 canary: Path, rsa_key: Path, workdir: Path,
                 timeout: int, subject_digest: str,
-                canary_digest: str) -> list[Row]:
-    libdir = stage_subject(name, libcrypto, libssl, workdir)
-    bins = subject_rows(workdir, libdir, include)
-    # The ML-KEM harness dlopen()s the library explicitly; compile it once.
-    mlkem = workdir / "bin" / "pfp31_mlkem"
-    compile_driver(MLKEM_HARNESS, mlkem, include, libdir, [])
-    logs = workdir / name
-    logs.mkdir(parents=True, exist_ok=True)
+                canary_digest: str, rows: list[Row]) -> list[Row]:
+    """Run the mandatory matrix, appending every attempt to ``rows``.
 
-    rows: list[Row] = []
+    ``rows`` is the caller's report accumulator.  Each row is appended *before*
+    its subject runs, so an abort retains the rows and raw output produced so
+    far rather than discarding them with the exception.  The same list is
+    returned for convenience.
+    """
+    logs = workdir / name
+    try:
+        libdir = stage_subject(name, libcrypto, libssl, workdir)
+        bins = subject_rows(workdir, libdir, include)
+        # The ML-KEM harness dlopen()s the library explicitly; compile it once.
+        mlkem = workdir / "bin" / "pfp31_mlkem"
+        compile_driver(MLKEM_HARNESS, mlkem, include, libdir, [])
+        logs.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        # Setup failed before any subject ran, but its diagnostics still need a
+        # retained row; otherwise retention is gated on a measurement that never
+        # happened.
+        setup = Row("entry", "matrix-setup", "setup", "setup",
+                    "matrix setup (staging/compilation)")
+        mark_attempt_failed(setup, e)
+        rows.append(setup)
+        raise
 
     def entry(row: Row, args: list[str], use_libdir: Optional[Path],
-              marker: str) -> Row:
+              marker: str,
+              env_extra: Optional[dict[str, str]] = None,
+              skip_marker: Optional[str] = None,
+              skip_reason: str = "") -> Row:
         log = logs / f"{row.name}.log"
         stdout = logs / f"{row.name}.stdout"
         binary = bins[row.driver] if row.driver in bins else mlkem
         row.log = str(log)
         row.stdout = str(stdout)
-        row.exit_code = run_valgrind(
-            binary, args, use_libdir, log, stdout, timeout,
-        )
-        expect_marker(stdout, marker, row.name)
-        row.errors, row.contexts = parse_summary(log)
-        dso_base, exe_base = load_bases(stdout)
-        if dso_base is None or exe_base is None:
-            raise Failure(
-                "RG_CT_LOAD_BASE_MISSING",
-                f"{row.name}: driver did not report both load bases "
-                f"(dso={dso_base!r}, exe={exe_base!r}); a witness cannot be "
-                "tested against absolute addresses",
-            )
-        row.measure(log, dso_sha256=subject_digest,
-                    dso_base=dso_base, exe_base=exe_base,
-                    dso_path=libcrypto, exe_path=binary)
+        # Record the attempt before it can fail.  If the driver exits
+        # abnormally, the row (and its stdout/valgrind log) is already in the
+        # accumulator that the run's finally clause retains.
         rows.append(row)
-        return row
+        try:
+            try:
+                row.exit_code = run_valgrind(
+                    binary, args, use_libdir, log, stdout, timeout,
+                    env_extra=env_extra,
+                    skip_exit=CT_SKIP_EXIT if skip_marker is not None else None,
+                )
+            except Failure as e:
+                # A portable-path refusal is an identity/capability refusal, not
+                # a generic measurement failure: surface it as REFUSED (exit 2)
+                # under its own code, never as a row that could be read as a
+                # pass.  The driver exits 2 with this exact marker when its own
+                # AES-NI predicate is still true.
+                if (row.name == "aes-gcm-portable"
+                        and stdout.exists()
+                        and AESGCM_PORTABLE_REFUSAL_MARKER.search(
+                            stdout.read_text(errors="replace"))):
+                    raise Refusal(
+                        "RG_CT_AESGCM_PORTABLE_PATH_NOT_PROVEN",
+                        f"{row.name}: the driver refused the portable "
+                        f"selection (exit {e.exit_code}); the hardware AES "
+                        "path was not proven off",
+                    ) from e
+                raise
+            if skip_marker is not None and row.exit_code == CT_SKIP_EXIT:
+                # The driver declared a capability skip.  Verify the named
+                # reason; record SKIP (never PASS), and do not treat it as a
+                # measurement.
+                expect_marker(stdout, skip_marker, row.name)
+                row.skip_reason = skip_reason
+                row.reason = skip_reason
+                row.verdict = "SKIP"
+                return row
+            if row.name == "aes-gcm-portable":
+                # The OPENSSL_ia32cap literal is not proof of the selected arm.
+                # Require the driver's portable-path marker; refuse an explicit
+                # refusal marker or a transcript that never named the path.
+                proven, why = aesgcm_portable_path_proven(
+                    stdout.read_text(errors="replace"))
+                if not proven:
+                    raise Refusal(
+                        "RG_CT_AESGCM_PORTABLE_PATH_NOT_PROVEN",
+                        f"{row.name}: {why}; refusing to record a portable CT "
+                        "row for a measurement that may have selected the "
+                        "hardware AES arm",
+                    )
+            expect_marker(stdout, marker, row.name)
+            row.errors, row.contexts = parse_summary(log)
+            dso_base, exe_base = load_bases(stdout)
+            if dso_base is None or exe_base is None:
+                raise Failure(
+                    "RG_CT_LOAD_BASE_MISSING",
+                    f"{row.name}: driver did not report both load bases "
+                    f"(dso={dso_base!r}, exe={exe_base!r}); a witness cannot be "
+                    "tested against absolute addresses",
+                )
+            row.measure(log, dso_sha256=subject_digest,
+                        dso_base=dso_base, exe_base=exe_base,
+                        dso_path=libcrypto, exe_path=binary)
+            row.verdict = "PASS"
+            return row
+        except Exception as e:
+            mark_attempt_failed(row, e)
+            raise
 
     # --- secret entry points (the mandatory matrix) --------------------------
     entry(Row("entry", "bn-modexp", "ct_bn", "modexp",
@@ -4700,6 +5520,44 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
           ["ecdsa"], libdir,
           r"^ecdsa_ct\.ecdsa\.returned=1$")
 
+    # P-256 field multiply through the fused CIOS kernel.  ECDSA signing
+    # multiplies scalar-derived field coordinates, so the tainted message reaches
+    # the fused 4-limb multiply.  The default row requires that the fused
+    # predicate is selectable (`cios=1`) and fails closed on a host that cannot
+    # select it; the forced-off row clears BMI2/ADX (LV1 bits 8 and 19), measures
+    # the generic Montgomery schedule, and the driver verifies the override.
+    entry(Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
+              "ECDSA P-256 sign through the fused CIOS field multiply",
+              profile="p256_fused"),
+          ["ecdsa-fused"], libdir,
+          r"^ecdsa_ct\.ecdsa-fused\.returned=1 cios=1$",
+          skip_marker=(r"^ecdsa_ct\.ecdsa-fused\.cios_unavailable "
+                       r"reason=instrument_cpu_lacks_bmi2_adx\b"),
+          skip_reason="instrument_cpu_lacks_bmi2_adx")
+    entry(Row("entry", "p256-fused-mul-generic", "ecdsa_ct", "ecdsa-generic",
+              "ECDSA P-256 sign, fused CIOS forced off (BMI2/ADX cleared)",
+              profile="p256_generic"),
+          ["ecdsa-generic"], libdir,
+          r"^ecdsa_ct\.ecdsa-generic\.returned=1 cios=0$",
+          env_extra={"OPENSSL_ia32cap": P256_CIOS_GENERIC_IA32CAP})
+
+    # AES-256-GCM through the EVP API: the key is the tainted secret and the
+    # plaintext/IV are fixed and public.  The default row measures whichever arm
+    # the host selects; the forced-off row clears the AES-NI bit so the portable
+    # arm is always measured, and the driver fails closed if the override is not
+    # in force.  Both rows are required: the matrix cannot silently drop the
+    # fallback measurement on a host that has the hardware path.
+    entry(Row("entry", "aes-gcm", "aesgcm_ct", "gcm",
+              "AES-256-GCM encryption, 256-bit key", profile="aesgcm"),
+          ["gcm"], libdir,
+          r"^aesgcm_ct\.gcm\.returned=1$")
+    entry(Row("entry", "aes-gcm-portable", "aesgcm_ct", "gcm-portable",
+              "AES-256-GCM, portable AES arm (AES-NI/VAES cleared)",
+              profile="aesgcm_portable"),
+          ["gcm-portable"], libdir,
+          r"^aesgcm_ct\.gcm-portable\.returned=1\b",
+          env_extra={"OPENSSL_ia32cap": AESGCM_PORTABLE_IA32CAP})
+
     # All three FIPS 203 parameter sets are required.  The driver already
     # accepts --param; no new instrument is introduced.
     for bits in MLKEM_PARAMS:
@@ -4711,7 +5569,11 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
             None,
             rf"^RESULT mode=taint param={bits} ok=1(?: |$)",
         )
-        check_loaded(Path(row.stdout), libcrypto, row.name)
+        try:
+            check_loaded(Path(row.stdout), libcrypto, row.name)
+        except Exception as e:
+            mark_attempt_failed(row, e)
+            raise
 
     # --- controls ------------------------------------------------------------
     entry(Row("control", "control-bn-cmpcmp", "ct_bn", "cmpcmp",
@@ -4743,29 +5605,53 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
     canary_stdout = logs / "control-canary-B.stdout"
     canary_row.log = str(canary_log)
     canary_row.stdout = str(canary_stdout)
-    canary_row.exit_code = run_valgrind(
-        mlkem,
-        ["--lib", str(canary), "--mode", "taint", "--param", "512"],
-        None, canary_log, canary_stdout, timeout,
-    )
-    expect_marker(canary_stdout, r"^TAINT name=kem-seed bytes=64$",
-                  "control-canary-B")
-    expect_marker(canary_stdout, r"^RESULT mode=taint .* ok=1(?: |$)",
-                  "control-canary-B")
-    check_loaded(canary_stdout, canary, "control-canary-B")
-    canary_row.errors, canary_row.contexts = parse_summary(canary_log)
-    dso_base, exe_base = load_bases(canary_stdout)
-    if dso_base is None or exe_base is None:
-        raise Failure(
-            "RG_CT_LOAD_BASE_MISSING",
-            f"control-canary-B: driver did not report both load bases "
-            f"(dso={dso_base!r}, exe={exe_base!r})",
-        )
-    canary_row.measure(canary_log, dso_sha256=canary_digest,
-                       dso_base=dso_base, exe_base=exe_base,
-                       dso_path=canary, exe_path=mlkem)
     rows.append(canary_row)
+    try:
+        canary_row.exit_code = run_valgrind(
+            mlkem,
+            ["--lib", str(canary), "--mode", "taint", "--param", "512"],
+            None, canary_log, canary_stdout, timeout,
+        )
+        expect_marker(canary_stdout, r"^TAINT name=kem-seed bytes=64$",
+                      "control-canary-B")
+        expect_marker(canary_stdout, r"^RESULT mode=taint .* ok=1(?: |$)",
+                      "control-canary-B")
+        check_loaded(canary_stdout, canary, "control-canary-B")
+        canary_row.errors, canary_row.contexts = parse_summary(canary_log)
+        dso_base, exe_base = load_bases(canary_stdout)
+        if dso_base is None or exe_base is None:
+            raise Failure(
+                "RG_CT_LOAD_BASE_MISSING",
+                f"control-canary-B: driver did not report both load bases "
+                f"(dso={dso_base!r}, exe={exe_base!r})",
+            )
+        canary_row.measure(canary_log, dso_sha256=canary_digest,
+                           dso_base=dso_base, exe_base=exe_base,
+                           dso_path=canary, exe_path=mlkem)
+        canary_row.verdict = "PASS"
+    except Exception as e:
+        mark_attempt_failed(canary_row, e)
+        raise
     return rows
+
+
+def skip_is_justified(row: Row) -> bool:
+    """Whether a SKIP row is a declared, recorded capability skip.
+
+    Only a row named in ``JUSTIFIED_SKIPS`` may skip, only with that exact
+    machine reason, only on the skip sentinel, and only if it produced no
+    carrier/recombination/unclassified context.  Anything else is a failure,
+    so the matrix cannot shrink by an unexplained skip.
+    """
+    return (
+        row.verdict == "SKIP"
+        and row.name in JUSTIFIED_SKIPS
+        and row.skip_reason == JUSTIFIED_SKIPS[row.name]
+        and row.exit_code == CT_SKIP_EXIT
+        and row.carrier == 0
+        and row.recomb == 0
+        and not row.unclassified
+    )
 
 
 def judge(rows: list[Row]) -> None:
@@ -4781,6 +5667,14 @@ def judge(rows: list[Row]) -> None:
     # Every entry point: carrier > recombination > unclassified > PASS.
     for r in rows:
         if r.kind != "entry":
+            continue
+        if r.verdict == "SKIP":
+            if not skip_is_justified(r):
+                raise Failure(
+                    "RG_CT_INVALID_SKIP",
+                    f"{r.name}: SKIP is not justified "
+                    f"(reason={r.skip_reason!r}, exit={r.exit_code})",
+                )
             continue
         if r.carrier > 0:
             r.verdict = "CARRIER"
@@ -4878,6 +5772,10 @@ def build_summary(report: Report, table: str) -> str:
     if report.identity:
         for key, value in report.identity.items():
             lines.append(f"{key} {value}")
+    skipped = [r for r in report.rows if r.verdict == "SKIP"]
+    if skipped:
+        lines.append("skipped " + ", ".join(
+            f"{r.name}={r.skip_reason}" for r in skipped))
     lines.append("")
     lines.append(table.rstrip("\n"))
     if report.failure:
@@ -4967,6 +5865,9 @@ def retain_records(dest: Path, identity: dict, rows: list[Row], table: str,
                 continue
             src_path = Path(src)
             if not src_path.is_file():
+                # No raw output was produced.  Do not retain an absolute
+                # scratch path in the durable report.
+                setattr(row, attr, "")
                 continue
             target = dest / "logs" / f"{row.name}{suffix}"
             shutil.copy2(src_path, target)
@@ -5066,12 +5967,12 @@ def run(args: argparse.Namespace) -> Report:
             print(f"ct-release-gate: identity={report.identity['gate_identity']} "
                   f"retain={report.identity['retain_dir']}", file=sys.stderr)
 
-        rows = run_subject(
+        rows = report.rows
+        run_subject(
             "subject", libcrypto, libssl, include, canary, rsa_key,
             workdir, args.timeout, report.subject["libcrypto_sha256"],
-            report.canary["sha256"],
+            report.canary["sha256"], rows,
         )
-        report.rows = rows
         judge(rows)
         table = format_table(rows)
         print(table)
@@ -5118,6 +6019,19 @@ def run(args: argparse.Namespace) -> Report:
             )
             return report
 
+        skipped = [r for r in rows if r.verdict == "SKIP"]
+        if skipped:
+            names = ", ".join(f"{r.name} ({r.skip_reason})" for r in skipped)
+            report.verdict = "PASS_WITH_SKIP"
+            report.exit_code = 0
+            print(
+                "ct-release-gate: PASS WITH SKIP -- required matrix attempted; "
+                "no carrier/recombination context in the rows that ran; "
+                f"SKIPPED (NOT measured, NOT a CT pass): {names}",
+                file=sys.stderr,
+            )
+            return report
+
         report.verdict = "PASS"
         report.exit_code = 0
         print(
@@ -5139,11 +6053,24 @@ def run(args: argparse.Namespace) -> Report:
         report.failure = {"code": e.code, "detail": e.detail}
         print(f"FAIL {e.code} {e.detail}", file=sys.stderr)
         return report
+    except Exception as e:
+        # An unexpected exception is still a run whose partial output (rows,
+        # logs, stdout) must survive; recording it as an error report keeps the
+        # finally clause's retention reachable and lets --json be written.
+        report.verdict = "ERROR"
+        report.exit_code = 2
+        report.failure = {
+            "code": "RG_CT_UNEXPECTED",
+            "detail": f"{type(e).__name__}: {e}",
+        }
+        print(f"ERROR RG_CT_UNEXPECTED {type(e).__name__}: {e}", file=sys.stderr)
+        return report
     finally:
         report.finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        # An early failure that produced no measurement did not consume the
-        # identity: there is no raw output to retain, and a corrected retry at
-        # the same identity is still possible.
+        # Retain whenever a subject was attempted (report.rows is appended to
+        # before each run), not only on a completed measurement.  An early
+        # refusal before any attempt still produces no rows and does not consume
+        # the identity, so a corrected retry at the same identity is possible.
         if retain is not None and report.rows:
             dest, identity = retain
             try:

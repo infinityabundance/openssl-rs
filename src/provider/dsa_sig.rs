@@ -978,8 +978,11 @@ unsafe extern "C" fn dsa_dupctx(vpdsactx: *mut c_void) -> *mut c_void {
         if !(*srcctx).sig.is_null() {
             // As above, for the signature copy.
             // SAFETY: the pointer is NULL or a live block this frame exclusively owns from the crate's CRYPTO_* seam; NULL answers `None`.
-            match OwnedBuf::adopt_plain(
-                CRYPTO_memdup((*srcctx).sig.cast(), (*srcctx).siglen, FILE, 666).cast::<c_uchar>(),
+            match OwnedBuf::memdup_released(
+                (*srcctx).sig.cast(),
+                (*srcctx).siglen,
+                FILE_SEAM,
+                666,
                 FILE_SEAM,
                 628,
             ) {

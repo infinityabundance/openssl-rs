@@ -69,11 +69,36 @@ on:
       closure:
         description: >-
           Also run the consumer safety closure: re-freeze the compiler-backed
-          census inventory, build OpenSSH 9.9p1 against the split pair, and run
-          consumer_closure.py at an ~8 GiB cap, uploading the receipt and the
-          built ssh. Off by default; a refusal is recorded, not failed.
+          census inventory, build the selected downstream family against the
+          split pair, and run consumer_closure.py at an ~8 GiB cap, uploading
+          the receipt and the built consumer. Off by default; a refusal is
+          recorded, not failed.
         type: boolean
         default: false
+      closure_family:
+        description: >-
+          Downstream family the consumer closure builds and analyses. `openssh`
+          builds the pinned OpenSSH 9.9p1 tree and analyses install/bin/ssh;
+          `curl` builds the pinned curl 8.10.1 shared libcurl and analyses
+          lib/.libs/libcurl.so.4.8.0. Ignored unless `closure` is true.
+        type: choice
+        options:
+          - openssh
+          - curl
+        default: openssh
+      closure_debug:
+        description: >-
+          Build the closure pair with crate debug info (`debug = 2`) and split
+          it so the stripped same-link DSO is the closure subject and the
+          detached DWARF sidecar is retained for LIMIT-0001 inlined-range
+          attribution. `none` keeps today's undebugged build byte-for-byte;
+          `split` fails the job if the split or its build-id check fails. Ignored
+          unless `closure` is true.
+        type: choice
+        options:
+          - none
+          - split
+        default: none
       families:
         description: "Comma-separated downstream families for L4/L7 (subset of curl,openssh,nginx,haproxy,redis)"
         required: false
@@ -83,11 +108,14 @@ on:
   # release are the bytes this job built and checked in that same run.
   workflow_call:
 
-# Keyed to the ref. `cancel-in-progress: false`: this is a build-and-check venue,
-# and a superseded run's digests are evidence, so a newer push queues rather than
-# silently discarding an in-flight build.
+# Keyed to the ref and the trigger. `cancel-in-progress: false`: this is a
+# build-and-check venue, and a superseded run's digests are evidence, so a newer
+# run queues rather than silently discarding an in-flight build. Dispatch runs get
+# their own group because GitHub keeps only one pending run per group: a push that
+# shared a group would evict a queued `workflow_dispatch` closure run before it
+# started (runs 48949598201 and 48946062340 were lost this way).
 concurrency:
-  group: split-build-${{ github.ref }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('split-build-dispatch-{0}', github.ref) || format('split-build-{0}', github.ref) }}
   cancel-in-progress: false
 
 # Least privilege: read the checkout and upload artifacts. No contents: write, no
@@ -109,6 +137,10 @@ jobs:
       # `inputs` is empty on push/pull_request, so the fallback reproduces
       # today's behaviour (`curl,openssh`) for those triggers.
       DOWNSTREAM_FAMILIES: ${{ inputs.families || 'curl,openssh' }}
+      # `split` only when a dispatch explicitly asks for the debug-bearing
+      # closure subject; every other trigger (push, pull_request, workflow_call)
+      # and `closure_debug: none` keep the undebugged build byte-for-byte.
+      CLOSURE_DEBUG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && github.event.inputs.closure_debug == 'split' && 'split' || 'none' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -168,10 +200,108 @@ jobs:
         # not inherit it, so it is set explicitly (as in qualification.yml). This
         # step also runs the phase-2 ABI courts once. `OPENSSL_RS_MONOLITHIC=1`
         # would restore the old one-archive link for comparison.
-        run: >
-          bash docker/openssl-rs-court.sh exec
-          env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4
-          bash forensics/tools/build_phase2.sh
+        #
+        # `closure_debug: split` adds `CARGO_PROFILE_RELEASE_DEBUG=2` so the
+        # crate archive carries crate DWARF; the split step below detaches it.
+        # `none` passes no debug env, so the build is byte-identical to today's.
+        run: |
+          set -euo pipefail
+          debug_env=()
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            debug_env+=(CARGO_PROFILE_RELEASE_DEBUG=2)
+            echo "closure_debug=split: building with CARGO_PROFILE_RELEASE_DEBUG=2"
+          fi
+          bash docker/openssl-rs-court.sh exec \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 "${debug_env[@]}" \
+            bash forensics/tools/build_phase2.sh
+
+      - name: Split the closure subject and retain its DWARF sidecar (closure_debug=split)
+        # One debug build, split so the stripped same-link DSO is the closure
+        # subject while its DWARF lives in the detached sidecar. `split_strip.py`
+        # exits 1 unless the split *is* a split: every retained executable
+        # section is byte-identical, the only removals are debug sections, and
+        # the GNU build-id is identical across unstripped/stripped/sidecar. The
+        # job fails here rather than falling back to the undebugged path.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && github.event.inputs.closure_debug == 'split'
+        run: |
+          set -euo pipefail
+          mkdir -p court/closure/split
+          for lib in libcrypto libssl; do
+            if ! bash docker/openssl-rs-court.sh exec \
+                 python3 evidence/frc4/split_strip.py \
+                 "artifacts/phase2/${lib}.so.3" \
+                 --out-dir court/closure/split \
+                 --report "court/closure/split/${lib}.split-report.json"; then
+              echo "::error::split_strip.py refused ${lib}.so.3; the closure subject is not a verified split"
+              exit 1
+            fi
+            for out in "${lib}.so.3.stripped" "${lib}.so.3.debug"; do
+              if [ ! -s "court/closure/split/${out}" ]; then
+                echo "::error::split produced no ${out}"
+                exit 1
+              fi
+            done
+            subject_id="$(bash docker/openssl-rs-court.sh exec readelf -n "court/closure/split/${lib}.so.3.stripped" | sed -n 's/.*Build ID: //p')"
+            sidecar_id="$(bash docker/openssl-rs-court.sh exec readelf -n "court/closure/split/${lib}.so.3.debug" | sed -n 's/.*Build ID: //p')"
+            if [ -z "$subject_id" ] || [ "$subject_id" != "$sidecar_id" ]; then
+              echo "::error::build-id mismatch for ${lib}: subject '$subject_id' sidecar '$sidecar_id'"
+              exit 1
+            fi
+
+            # Install the stripped same-link DSO into the candidate prefix before
+            # any consumer is built, so the consumer links the stripped bytes and
+            # the closure's loader-resolved candidate identity names this file,
+            # not the debug build.  Both the SONAME and the `-l<name>` development
+            # name are made the stripped bytes: the linker resolves the latter.
+            bash docker/openssl-rs-court.sh exec sh -c \
+              "install -m 0755 'court/closure/split/${lib}.so.3.stripped' 'artifacts/phase2/install/lib/${lib}.so.3' && install -m 0755 'court/closure/split/${lib}.so.3.stripped' 'artifacts/phase2/install/lib/${lib}.so'"
+
+            # The installed DSO must be exactly the split's stripped output (so
+            # `.text` corresponds to the sidecar by construction) and its
+            # build-id must equal the sidecar's, or the job fails here rather
+            # than letting the closure bind a sidecar to the wrong binary.
+            stripped_sha="$(sha256sum "court/closure/split/${lib}.so.3.stripped" | awk '{print $1}')"
+            installed_sha="$(sha256sum "artifacts/phase2/install/lib/${lib}.so.3" | awk '{print $1}')"
+            report_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["whole_file"]["stripped"]["sha256"])' "court/closure/split/${lib}.split-report.json")"
+            if [ -z "$stripped_sha" ] || [ "$installed_sha" != "$stripped_sha" ] || [ "$report_sha" != "$stripped_sha" ]; then
+              echo "::error::the installed ${lib}.so.3 is not the split's stripped file (installed '$installed_sha' stripped '$stripped_sha' report '$report_sha')"
+              exit 1
+            fi
+            installed_id="$(bash docker/openssl-rs-court.sh exec readelf -n "artifacts/phase2/install/lib/${lib}.so.3" | sed -n 's/.*Build ID: //p')"
+            if [ -z "$installed_id" ] || [ "$installed_id" != "$sidecar_id" ]; then
+              echo "::error::installed ${lib}.so.3 build-id '$installed_id' != sidecar '$sidecar_id'"
+              exit 1
+            fi
+
+            # Retain content equality alongside the build-id assertion: the
+            # sidecar must describe the same executable sections and carry the
+            # digest the split report recorded.  A different build that shares
+            # (or forges) the build-id is refused here, before any analysis.
+            if ! bash docker/openssl-rs-court.sh exec \
+                 python3 forensics/tools/debug_sidecar_binding.py \
+                 --stripped "court/closure/split/${lib}.so.3.stripped" \
+                 --sidecar "court/closure/split/${lib}.so.3.debug" \
+                 --input "artifacts/phase2/${lib}.so.3" \
+                 --receipt "court/closure/split/${lib}.split-report.json" \
+                 --receipt-key "whole_file.debug.sha256" \
+                 --report "court/closure/split/${lib}.sidecar-binding.json"; then
+              echo "::error::debug sidecar binding refused for ${lib}; a shared build-id is not executable-section equality"
+              exit 1
+            fi
+          done
+          {
+            echo "### Closure debug subject (closure_debug=split)"
+            echo '```'
+            for lib in libcrypto libssl; do
+              sha256sum \
+                "court/closure/split/${lib}.so.3.stripped" \
+                "court/closure/split/${lib}.so.3.debug" \
+                "artifacts/phase2/install/lib/${lib}.so.3" \
+                "artifacts/phase2/install/lib/${lib}.so" \
+                "court/closure/split/${lib}.sidecar-binding.json"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Split artifact check (five link properties, --scope split)
         run: >
@@ -330,15 +460,30 @@ jobs:
             --compiler-json court/closure/clippy.json \
             --out court/closure/v1-candidate-freeze.json
 
-      - name: Consumer closure — build OpenSSH 9.9p1 against the split pair
+      - name: Consumer closure — build ${{ github.event.inputs.closure_family || 'openssh' }} against the split pair
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
         run: |
           set -euo pipefail
-          bash docker/openssl-rs-court.sh exec \
-            env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/openssh-closure \
-            sh forensics/tools/build_openssh_closure.sh closure-${{ github.run_id }}
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              bash docker/openssl-rs-court.sh exec \
+                env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/openssh-closure \
+                sh forensics/tools/build_openssh_closure.sh closure-${{ github.run_id }}
+              ;;
+            curl)
+              bash docker/openssl-rs-court.sh exec \
+                env CANDIDATE=/work/artifacts/phase2/install WORK=/work/court/tmp/curl-closure \
+                sh forensics/tools/build_curl_closure.sh closure-${{ github.run_id }}
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 1
+              ;;
+          esac
 
-      - name: Consumer closure — run consumer_closure.py (openssh)
+      - name: Consumer closure — run consumer_closure.py (${{ github.event.inputs.closure_family || 'openssh' }})
         # A refusal is an honest result, not a CI failure: record the verdict and
         # upload it below. This lane exists to make the closure reproducible from
         # retained inputs, not to assert a pass.
@@ -349,20 +494,50 @@ jobs:
         # artifact). The receipt is the lane's only product, so its absence must
         # fail the job rather than be swallowed.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
         run: |
           set -euo pipefail
           status=0
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              artifact="court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh"
+              output="court/closure/openssh-closure.json"
+              extra=()
+              ;;
+            curl)
+              artifact="court/tmp/curl-closure/closure-${{ github.run_id }}/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+              output="court/closure/curl-closure.json"
+              extra=(--build-record "court/tmp/curl-closure/closure-${{ github.run_id }}/build-record.json")
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 1
+              ;;
+          esac
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            # The consumer artefact stays the family's binary (OpenSSH's ssh or
+            # curl's libcurl).  The candidate library is the stripped same-link
+            # DSO installed into the admitted prefix above; its crate DWARF is
+            # the retained sidecar, bound to that DSO by GNU build-id (a
+            # mismatch is a refusal before analysis).  `extra` already carries
+            # the family's --build-record, which this appends to rather than
+            # replaces.
+            output="court/closure/${CLOSURE_FAMILY}-split-debug-closure.json"
+            extra+=(--debug-file "court/closure/split/libcrypto.so.3.debug")
+          fi
           bash docker/openssl-rs-court.sh exec \
             env OPENSSL_RS_COURT_DATA=10000000 \
             python3 forensics/tools/consumer_closure.py \
-            --family openssh \
-            --artifact court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh \
+            --family "$CLOSURE_FAMILY" \
+            --artifact "$artifact" \
             --install artifacts/phase2/install \
             --inventory court/closure/v1-candidate-freeze.json \
-            --output court/closure/openssh-closure.json \
+            --output "$output" \
+            "${extra[@]}" \
             --summary || status=$?
-          if [ ! -s court/closure/openssh-closure.json ]; then
-            echo "::error::consumer_closure.py exited $status without writing court/closure/openssh-closure.json"
+          if [ ! -s "$output" ]; then
+            echo "::error::consumer_closure.py exited $status without writing $output"
             exit 1
           fi
           if [ "$status" -gt 1 ]; then
@@ -371,6 +546,106 @@ jobs:
           fi
           echo "consumer_closure.py exited $status (receipt written; 1 = refusal)"
 
+      - name: Consumer closure — independent read-set trace (best effort)
+        # The read-set witness records the inputs the derivation *believes* it
+        # read. This step challenges it with an independent process-level
+        # openat/open trace and compares the two. Best effort: an absent strace
+        # is NOT_RUN (never a pass), and a disagreement is surfaced as a
+        # warning with the receipt annotated `traced: true` and the exact
+        # status. The lane never fails here; a silent pass is impossible
+        # because the tool's NOT_RUN/UNREADABLE statuses are never a match.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
+        env:
+          CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
+          # A full closure is documented at ~42 min / 4.45 GiB; wrapping it under
+          # strace is not cheap (syscall amplification + a large trace), so it is
+          # opt-in. The default traces the short element-7-only invocation, which
+          # reads the same whole-file inputs (artifact, DSOs, inventory, state,
+          # status, debug sidecar) and emits the read set.
+          READ_SET_TRACE_FULL: '0'
+        run: |
+          set -uo pipefail
+          case "$CLOSURE_FAMILY" in
+            openssh)
+              artifact="court/tmp/openssh-closure/closure-${{ github.run_id }}/install/bin/ssh"
+              output="court/closure/openssh-closure.json"
+              ;;
+            curl)
+              artifact="court/tmp/curl-closure/closure-${{ github.run_id }}/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
+              output="court/closure/curl-closure.json"
+              ;;
+            *)
+              echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
+              exit 0
+              ;;
+          esac
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            output="court/closure/${CLOSURE_FAMILY}-split-debug-closure.json"
+          fi
+          trace="court/closure/read-set-trace.raw"
+          report="court/closure/read-set-trace.json"
+          # The court PATH may be minimal, so fall back to the usual absolute
+          # locations before declaring strace absent.
+          strace_bin="$(bash docker/openssl-rs-court.sh exec sh -c 'command -v strace 2>/dev/null || for p in /usr/bin/strace /bin/strace /usr/local/bin/strace; do [ -x "$p" ] && { echo "$p"; break; }; done' || true)"
+          annotate_not_run() {
+            bash docker/openssl-rs-court.sh exec \
+              python3 forensics/tools/read_set_trace.py \
+              --receipt "$output" --not-run --reason "$1" \
+              --annotate-receipt --json "$report" >/dev/null 2>&1 || true
+          }
+          if [ -z "$strace_bin" ]; then
+            echo "::notice::read-set trace NOT_RUN (strace absent)"
+            annotate_not_run "strace absent"
+            exit 0
+          fi
+          rm -f "$trace" "$report"
+          extra=(--family "$CLOSURE_FAMILY"
+                 --artifact "$artifact"
+                 --install artifacts/phase2/install
+                 --inventory court/closure/v1-candidate-freeze.json)
+          if [ "$CLOSURE_DEBUG" = "split" ]; then
+            extra+=(--debug-file court/closure/split/libcrypto.so.3.debug)
+          fi
+          if [ "$CLOSURE_FAMILY" = "curl" ]; then
+            extra+=(--build-record "court/tmp/curl-closure/closure-${{ github.run_id }}/build-record.json")
+          fi
+          captured=""
+          if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then
+            captured="court/closure/read-set-trace-closure.json"
+            bash docker/openssl-rs-court.sh exec \
+              env OPENSSL_RS_COURT_DATA=10000000 \
+              "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+              python3 forensics/tools/consumer_closure.py \
+              "${extra[@]}" --output "$captured" --summary || true
+          else
+            captured="court/closure/read-set-trace-element7.json"
+            bash docker/openssl-rs-court.sh exec \
+              env OPENSSL_RS_COURT_DATA=10000000 \
+              "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+              python3 forensics/tools/consumer_closure.py \
+              "${extra[@]}" --output "$captured" --element7-only --summary \
+              || true
+          fi
+          if [ ! -s "$captured" ]; then
+            echo "::notice::read-set trace NOT_RUN (representative invocation produced no output)"
+            annotate_not_run "representative invocation produced no output"
+            exit 0
+          fi
+          status=0
+          bash docker/openssl-rs-court.sh exec \
+            python3 forensics/tools/read_set_trace.py \
+            --receipt "$output" --trace "$trace" --json "$report" \
+            --annotate-receipt --summary || status=$?
+          case "$status" in
+            0) echo "::notice::read-set trace TRACE_MATCHES (scoped; see the tool's SCOPE)" ;;
+            2) echo "::warning::read-set trace TRACE_UNREADABLE (fail closed; NOT a pass)" ;;
+            3) echo "::warning::read-set trace TRACE_MISSING_INPUT" ;;
+            4) echo "::warning::read-set trace TRACE_UNDECLARED_ROOT" ;;
+            5) echo "::warning::read-set trace TRACE_NOT_OPENED" ;;
+            *) echo "::warning::read-set trace exited $status" ;;
+          esac
+          exit 0
+
       - name: Upload consumer-closure evidence (retained for reproduction)
         if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         uses: actions/upload-artifact@v4
@@ -378,9 +653,15 @@ jobs:
           name: consumer-closure-${{ github.run_id }}
           path: |
             court/closure/v1-candidate-freeze.json
-            court/closure/openssh-closure.json
+            court/closure/*-closure.json
+            court/closure/read-set-trace.json
             court/tmp/v4-consumer-closure/edge-records.*.jsonl
             court/tmp/openssh-closure/*/install/bin/ssh
+            court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0
+            court/tmp/curl-closure/*/build-record.json
+            court/closure/split/*.stripped
+            court/closure/split/*.debug
+            court/closure/split/*.split-report.json
           if-no-files-found: warn
 
       - name: Assemble the artifact directory and record both digests
@@ -500,6 +781,59 @@ jobs:
           name: split-pair
           path: court/artifact/
           if-no-files-found: error
+
+      - name: Stage the downstream witness registers this run rewrote
+        # Retention gap: the L4/L7 lane writes the two tracked atlases, but the
+        # two courts that fail on a stale candidate (`RT-DOWNSTREAM-CORPUS`,
+        # `RT-SUBSTITUTION-WITNESS`) read a *different* register -- the per-program
+        # `courts/phase17/downstream/<program>/result.json` records and their
+        # aggregate `forensics/atlas/downstream-corpus.json`, written only by
+        # `courts/phase17/downstream/run_all.sh`. This job never runs that driver,
+        # so those records are not in this run's evidence today.
+        #
+        # Only files this run actually rewrote are staged. A static path entry
+        # would upload the committed (older-candidate) records on every dispatch
+        # and bind them to this run's identity, which is a false witness; the
+        # `git diff`/`git ls-files --others` reads below stage a file only when
+        # its bytes changed (a rewritten atlas) or it is new (a record the driver
+        # added), never when it is merely committed.
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.l4_l7 != 'false'
+        run: |
+          set -euo pipefail
+          rm -rf court/downstream-witnesses
+          mkdir -p court/downstream-witnesses
+          changed="$(
+            {
+              git diff --name-only -- \
+                forensics/downstream/build-link-atlas.json \
+                forensics/downstream/runtime-functional-atlas.json \
+                forensics/atlas/downstream-corpus.json \
+                courts/phase17/downstream
+              git ls-files --others --exclude-standard -- courts/phase17/downstream
+            } | sort -u
+          )"
+          if [ -z "$changed" ]; then
+            echo "no downstream witness register was rewritten by this run"
+            exit 0
+          fi
+          printf '%s\n' "$changed" | while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            mkdir -p "court/downstream-witnesses/$(dirname "$f")"
+            cp "$f" "court/downstream-witnesses/$f"
+            echo "staged $f"
+          done
+
+      - name: Upload the downstream witness registers (if this run rewrote them)
+        # Uploads only `court/downstream-witnesses/`, never the whole `court/`
+        # tree. `if-no-files-found: ignore` is deliberate: a run whose L4/L7 lane
+        # wrote only the atlases (already in `split-pair`) or wrote nothing has no
+        # new witness record, and that absence is reported rather than failed.
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-witnesses-${{ github.run_id }}
+          path: court/downstream-witnesses/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Confirm no tracked source was edited (build outputs are evidence)
         # The canonical scripts regenerate tracked build evidence; that is

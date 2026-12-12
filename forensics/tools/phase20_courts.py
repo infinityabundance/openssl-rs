@@ -211,26 +211,33 @@ earlier strata wrote:
     aggregated from `courts/phase17/downstream/<program>/result.json` (curl, git, haproxy, nginx,
     openssh, python), which the court re-establishes as current and functional rather than assuming:
     for each program it re-derives the record's required fields, its `functional` verdict and its
-    `candidate` identity against the current release `Cargo.toml` names, and re-checks that the
-    aggregate entry still equals the per-program record. The six harnesses include multi-minute
-    builds and live TLS servers and `courts/phase17/downstream/run_all.sh` has no cheap
+    candidate identity against the pair the court measures (a measured `sha256:` digest, both
+    measured fields, or a legacy `Cargo.toml` version string), and re-checks that the
+    aggregate entry still equals the per-program record. The ABI-substitution witness's recorded
+    target is joined to the prefix the corpus records it measured (`candidate_prefix`); a legacy
+    corpus records none, so the documented `artifacts/phase2/install` is the pair it is taken to
+    have measured and the witness says so -- a measured prefix that differs from the witness
+    target remains a finding. The six harnesses include multi-minute builds and live TLS servers
+    and `courts/phase17/downstream/run_all.sh` has no cheap
     verify/currency mode -- it re-runs the programs -- so the court does **not** re-run them in the
     gate path: it re-derives currency and functional status from the machine-owned records and
     proves currency by candidate identity, and says exactly that in its `reestablishment` block.
 
-**Honesty.** A witness is a `finding` when it is not functional, when its candidate identity is not
-the current release, when its record is absent or has drifted from the aggregate, or when a required
-field is missing. On the current tree every witness is current and functional, so the court records
-**zero findings**; a stale or non-functional witness is a finding and a `fail`, not a verdict the
-court talks itself out of. A passing `RT-SUBSTITUTION-WITNESS` is an instrument plus this re-derived
-chain: it is not a re-run of the harnesses, and the three non-claims of section 0 still bound it.
+**Honesty.** A witness is a `finding` when it is not functional, when its candidate identity does
+not match the pair the court measures, when its record is absent or has drifted from the aggregate,
+or when a required field is missing. On the current tree every witness is current and functional, so
+the court records **zero findings**; a stale or non-functional witness is a finding and a `fail`,
+not a verdict the court talks itself out of. A passing `RT-SUBSTITUTION-WITNESS` is an instrument
+plus this re-derived chain: it is not a re-run of the harnesses, and the three non-claims of section
+0 still bound it.
 
 The instrument sensitivity control
 ----------------------------------
 Section 3.2's rule again: a control that cannot fail is not evidence. Beside the real derivation the
 court derives three **synthetic evidence views** and requires the witness derivation to react to
-each: a downstream witness whose `candidate` identity is moved off the current release must surface
-as a stale finding, a downstream witness whose `functional` verdict is set `FAIL` must surface as a
+each: a downstream witness whose recorded candidate identity is moved off the current candidate
+pair (label and measured fields) must surface as a stale finding, a downstream witness whose
+`functional` verdict is set `FAIL` must surface as a
 non-functional finding, and an ABI-substitution witness whose verdict is set `fail` must surface as
 a non-functional finding. The control is honest only when the real view is closed (every witness
 current and functional) *and* all three injections are detected; otherwise a court that cannot tell
@@ -290,7 +297,9 @@ from atlas_common import (  # noqa: E402
     REPO_ROOT,
     SEAL_DOCS,
     InputRef,
+    candidate_record_is_current,
     envelope,
+    measured_candidate_identity,
     rel,
     resolve_authority,
     sha256_file,
@@ -2321,6 +2330,7 @@ def read_witness_evidence() -> dict:
         prog: read_json(f"courts/phase17/downstream/{prog}/result.json")
         for prog in WITNESS_PROGRAMS
     }
+    identity = measured_candidate_identity(CANDIDATE_INSTALL)
     registry = read_json("artifacts/phase2/COURTS.json")
     registry_body = (registry or {}).get("body", registry or {})
     verdicts = {str(c["court"]): str(c["verdict"])
@@ -2331,6 +2341,8 @@ def read_witness_evidence() -> dict:
     }
     return {
         "candidate": gen_frf_courts.CANDIDATE_VERSION,
+        "candidate_digest": identity["digest"],
+        "candidate_commit": identity["commit"],
         "authority": PRODUCTION_AUTHORITY,
         "install": rel(CANDIDATE_INSTALL),
         "corpus": {"present": corpus is not None, "programs": programs},
@@ -2448,19 +2460,29 @@ def witness_abi_target(court: str, rec: dict) -> str | None:
     return None
 
 
-def witness_corpus_prefixes(rows: dict[str, dict]) -> set[str]:
-    """The candidate distribution prefixes the downstream records link against.
+def witness_corpus_prefixes(rows: dict[str, dict]) -> tuple[set[str], bool]:
+    """The candidate distribution prefixes the downstream records declare they measured.
 
-    Read from each record's `link.detail` (`libssl.so.3 -> <path>`), so the corpus's own target is
-    the join the ABI-substitution witness's recorded closure is measured against rather than a
-    value typed beside it.
+    Read from each record's ``candidate_prefix`` -- the prefix the Phase-17 harness was pointed at
+    (``--candidate-prefix``) and stamped into the record -- rather than from ``link.detail``, which
+    is where that run's install happened to live (a legacy run's frozen, content-addressed prefix).
+    ``candidate_prefix`` is the pair the record declares it measured, so it is the value an
+    ABI-substitution witness's recorded target is joined to.
+
+    A legacy record, written before the harness stamped a measured identity, carries no
+    ``candidate_prefix``. With no prefix recorded there is nothing to join to, so the documented
+    candidate distribution the witness chain names, ``CANDIDATE_INSTALL``, is the pair it is taken
+    to have measured; the second return value is then ``True`` so the caller can say so in the
+    witness. A measured corpus returns ``False``.
     """
     prefixes: set[str] = set()
     for prog in WITNESS_PROGRAMS:
-        detail = str(((rows.get(prog) or {}).get("link") or {}).get("detail") or "")
-        if "->" in detail:
-            prefixes.add(witness_install_prefix(detail.split("->", 1)[1]))
-    return prefixes
+        prefix = str((rows.get(prog) or {}).get("candidate_prefix") or "")
+        if prefix:
+            prefixes.add(witness_install_prefix(prefix))
+    if prefixes:
+        return prefixes, False
+    return {witness_install_prefix(rel(CANDIDATE_INSTALL))}, True
 
 
 def derive_witnesses(ev: dict) -> dict:
@@ -2468,11 +2490,13 @@ def derive_witnesses(ev: dict) -> dict:
 
     A pure function of the evidence view, so the sensitivity control can inject a stale or
     non-functional witness and re-derive. A witness is a `finding` when it is not functional, when
-    its candidate identity is not the current release, or when its record is absent, has drifted
-    from the aggregate or is missing a required field; a non-empty list is a `fail`, not a verdict
-    the court talks itself out of.
+    its recorded candidate identity does not match the candidate pair the court measured, or when
+    its record is absent, has drifted from the aggregate or is missing a required field; a non-empty
+    list is a `fail`, not a verdict the court talks itself out of.
     """
     current = str(ev.get("candidate") or "")
+    digest = ev.get("candidate_digest")
+    commit = ev.get("candidate_commit")
     install = str(ev.get("install") or rel(CANDIDATE_INSTALL))
     witnesses: list[dict] = []
     findings: list[str] = []
@@ -2481,16 +2505,24 @@ def derive_witnesses(ev: dict) -> dict:
         "functional": 0, "current": 0, "findings": 0,
     }
 
-    # Chain B's records are read first, so the candidate distribution they link against is the join
-    # chain A's recorded substitution target is measured against rather than a value typed here.
+    # Chain B's records are read first, so the candidate distribution they declare they measured is
+    # the join chain A's recorded substitution target is measured against rather than a value typed
+    # here. A legacy corpus records no prefix, so the documented constant stands in for it and the
+    # witness says so.
     corpus = ev.get("corpus") or {}
     rows = {str(r.get("program")): r for r in (corpus.get("programs") or [])}
-    corpus_prefixes = witness_corpus_prefixes(rows)
+    corpus_prefixes, corpus_legacy = witness_corpus_prefixes(rows)
+    if corpus_legacy:
+        corpus_binding = (
+            "legacy corpus: no record carries a measured prefix, so the documented constant "
+            f"{sorted(corpus_prefixes)[0]!r} is the pair the witness is bound to")
+    else:
+        corpus_binding = f"the corpus records {sorted(corpus_prefixes)}"
 
     # Chain A -- the Phase-2 ABI-substitution family, read from the committed per-court records and
     # cross-checked against the sealed registry. A witness is current only when the distribution its
-    # record shows it ran against is the candidate distribution the corpus links against (or the
-    # shell root above it); a witness whose record carries no resolved path is authority-anchored.
+    # record shows it ran against is the candidate distribution the corpus records it measured (or
+    # the shell root above it); a record with no resolved path is authority-anchored.
     phase2 = ev.get("phase2") or {}
     registry = phase2.get("registry") or {}
     shell_roots = {p.rsplit("/", 1)[0] for p in corpus_prefixes}
@@ -2499,16 +2531,15 @@ def derive_witnesses(ev: dict) -> dict:
         functional = witness_abi_functional(court, rec)
         observation = witness_abi_observation(court, rec)
         target = witness_abi_target(court, rec)
-        is_current = (target is None or target in corpus_prefixes or target in shell_roots
-                      or not corpus_prefixes)
+        is_current = (target is None or target in corpus_prefixes or target in shell_roots)
         if target is None:
-            currency = ("authority-anchored; the record carries no resolved path, and the "
-                        "candidate distribution the corpus links against is "
-                        f"{sorted(corpus_prefixes)}")
+            currency = ("authority-anchored; the record carries no resolved path; "
+                        + corpus_binding)
+        elif is_current:
+            currency = "current; " + corpus_binding
         else:
-            currency = ("current" if is_current
-                        else f"stale: target {target!r} != the corpus candidate distribution "
-                             f"{sorted(corpus_prefixes)}")
+            currency = (f"stale: target {target!r} != the corpus candidate distribution "
+                        f"{sorted(corpus_prefixes)}; {corpus_binding}")
         witnesses.append({
             "chain": ABI_CHAIN,
             "witness": court,
@@ -2520,6 +2551,7 @@ def derive_witnesses(ev: dict) -> dict:
             "target": target,
             "current": bool(is_current),
             "currency": currency,
+            "corpus_binding": corpus_binding,
             "source": f"artifacts/phase2/courts/{court}.json",
         })
         totals["abi"] += 1
@@ -2538,7 +2570,7 @@ def derive_witnesses(ev: dict) -> dict:
         if not is_current:
             findings.append(
                 f"the ABI-substitution witness {court!r} targets {target!r}, not the candidate "
-                f"distribution the corpus links against {sorted(corpus_prefixes)}")
+                f"distribution the corpus is bound to {sorted(corpus_prefixes)}")
 
     # Chain B -- the Phase-17 machine-owned downstream corpus, re-established current and functional
     # from the records rather than assumed.
@@ -2547,7 +2579,8 @@ def derive_witnesses(ev: dict) -> dict:
         rec = rows.get(prog)
         per = per_program.get(prog)
         candidate = str((rec or {}).get("candidate") or "")
-        is_current = candidate == current
+        is_current, why = candidate_record_is_current(
+            rec or {}, version=current, digest=digest, commit=commit)
         functional = witness_downstream_functional(rec)
         observation = witness_downstream_observation(rec)
         witnesses.append({
@@ -2560,8 +2593,7 @@ def derive_witnesses(ev: dict) -> dict:
             "functional": bool(functional),
             "candidate": candidate or None,
             "current": bool(is_current),
-            "currency": ("current" if is_current
-                         else f"stale: candidate {candidate!r} != current {current!r}"),
+            "currency": ("current" if is_current else f"stale: {why}"),
             "source": f"courts/phase17/downstream/{prog}/result.json",
         })
         totals["downstream"] += 1
@@ -2587,8 +2619,7 @@ def derive_witnesses(ev: dict) -> dict:
                     f"the downstream witness {prog!r} is not functional: {observation!r}")
             if not is_current:
                 findings.append(
-                    f"the downstream witness {prog!r} is stale: candidate {candidate!r} != "
-                    f"current {current!r}")
+                    f"the downstream witness {prog!r} is stale: {why}")
 
     for row in witnesses:
         totals["witnesses"] += 1
@@ -2637,7 +2668,8 @@ def witnesses_sensitivity_control(ev: dict) -> dict:
     """Prove the witness chain can fail: inject a stale and two non-functional witnesses.
 
     Three synthetic evidence views are derived beside the real one: a downstream witness whose
-    `candidate` identity is moved off the current release, a downstream witness whose `functional`
+    candidate identity (label and measured fields) is moved off the current candidate pair, a
+    downstream witness whose `functional`
     verdict is set `FAIL`, and an ABI-substitution witness whose verdict is set `fail`. The control
     is honest only when the real view is closed (every witness current and functional) *and* all
     three injections are detected; otherwise a court that cannot tell a current, functional witness
@@ -2668,6 +2700,11 @@ def witnesses_sensitivity_control(ev: dict) -> dict:
 
     def make_stale(rec: dict) -> None:
         rec["candidate"] = "0.0.0"
+        # Move every identity field, not only the label: a record whose measured
+        # digest and commit still match is current by those fields, so a label-only
+        # change would not inject the staleness the control means to test.
+        rec.pop("candidate_libcrypto_sha256", None)
+        rec.pop("candidate_source_commit", None)
 
     def break_functional(rec: dict) -> None:
         rec.setdefault("functional", {})["ok"] = False
@@ -2730,8 +2767,10 @@ def substitution_witness_court(name: str) -> dict:
             "own (docs/PHASE-20-SUBPHASES.md section 3.5). For each witness it records "
             "`{witness, built_against, run_id_or_mode, observation, functional}`; the court "
             "re-establishes the corpus as current and functional rather than assuming it, "
-            "re-deriving each program's required fields, `functional` verdict and `candidate` "
-            "identity against the current release and re-checking the aggregate against the "
+            "re-deriving each program's required fields, `functional` verdict and candidate "
+            "identity against the pair the court measures (a measured sha256 digest, both "
+            "measured fields, or a legacy version string), and re-checking the aggregate against "
+            "the "
             "per-program record. The Phase-17 driver has no cheap verify/currency mode -- it "
             "re-runs multi-minute builds and live TLS servers -- so the court re-derives rather "
             "than re-runs and proves currency by candidate identity, which it says in its "

@@ -423,19 +423,85 @@ was built from a different commit than the checkout running the gate.
 
 The required set is not advisory; a run that omits any of it fails with
 `RG_CT_MATRIX_INCOMPLETE`. The current set is: `bn-modexp`; RSA `crt`,
-`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing; and ML-KEM
-decapsulation at **512, 768 and 1024** (`MLKEM_PARAMS` in the script). Both
-drivers already supported these modes, so no C instrument was added: `ct_rsa.c`
-has `crt_dec`, and `pfp31_mlkem.c` accepts `--param 512|768|1024`.
+`crt_exp`, `crt_primes`, **`crt_dec`** and `noncrt`; ECDSA signing;
+`aes-gcm` and its forced-off `aes-gcm-portable` fallback; and ML-KEM
+decapsulation at **512, 768 and 1024** (`MLKEM_PARAMS` in the script).
 
-### Drivers reused (nothing new)
+`aes-gcm` is the bulk-symmetric path a fused VAES kernel will optimise. It
+must have its own gate entry and its own fallback measurement before such a
+kernel ships: `aesgcm_ct.c` encrypts a fixed 256-byte plaintext with a fixed
+IV under a tainted AES-256 key through `EVP_EncryptInit_ex` /
+`EVP_EncryptUpdate` / `EVP_EncryptFinal_ex`. The `aes-gcm-portable` row runs
+the same driver with `OPENSSL_ia32cap=~0x0200000000000000`, clearing the
+AES-NI bit (logical vector 0, bit 57) that `src/runtime/cpu.rs` honours; the
+dispatcher gates VAES on `has_aes()` as well, so the hardware path is fully
+off. The driver reads the same bit back and exits non-zero if the override is
+not in force. The literal alone is not proof that the shipped DSO honoured it,
+so the driver also queries the library's own `has_aes()` predicate through
+`EVP_aes_128_cbc_hmac_sha1()` (NULL exactly when the bit is off), prints
+`path=portable`, and exits 2 with `portable_path_not_proven` if the hardware
+arm is still selectable. The gate accepts the portable row only on that
+selected-path marker, never on the shared `returned=1` line alone, so the
+fallback cannot be silently measured on the hardware path. The row's driver is
+new (`courts/phase18/timing/aesgcm_ct.c`); the other rows reuse their drivers
+unchanged.
 
-| entry point | existing driver | taint |
+### Drivers used
+
+| entry point | driver | taint |
 |---|---|---|
 | BN exponentiation | `courts/phase18/timing/ct_bn.c` (`modexp`) | exponent contents |
 | RSA CRT | `courts/phase18/timing/ct_rsa.c` (`crt`, `crt_exp`, `crt_primes`, `crt_dec`, `noncrt`) | the five taint modes |
 | ML-KEM decapsulation | `evidence/performance-frontier/campaigns/PFP-31/pfp31_mlkem.c` (`--mode taint --param 512|768|1024`) | FIPS 203 seed |
 | ECDSA signing | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa`) | message digest |
+| P-256 fused CIOS (`p256-fused-mul`, `p256-fused-mul-generic`) | `courts/phase18/timing/ecdsa_ct.c` (`ecdsa-fused`, `ecdsa-generic`) | message digest |
+| AES-256-GCM (`aes-gcm`, `aes-gcm-portable`) | `courts/phase18/timing/aesgcm_ct.c` (`gcm`, `gcm-portable`) | AES key (plaintext/IV public) |
+
+On its first measured execution the new AES-GCM rows have no witnesses and no
+residue attribution. Both arms are expected to be silent: the AES-NI/VAES arms
+are branch- and address-independent of the key, and the shipped portable arm is
+the constant-pattern fixed-slice circuit (`src/aes/portable.rs`), not a
+secret-indexed S-box/T-table. Silence does not prove which arm ran, so the
+`gcm-portable` row is accepted only when its driver prints the selected-path
+marker backed by the library's own `has_aes()` observable. If a context does
+surface, it has no classification yet and the run fails closed as
+`UNCLASSIFIED` (exit 3). That is the correct first result. The witness-delta
+step must then run `forensics/tools/ct_witness_record.py` over the retained run,
+add the measured classes to `SYMBOL_REGISTRY` (they are deliberately empty in
+the script until then), record `WITNESSES`, and re-run. No witness is
+fabricated before that measurement.
+
+The P-256 fused-CIOS rows are the same shape. `p256-fused-mul` drives ECDSA
+signing (which multiplies scalar-derived field coordinates) and requires the
+fused predicate (`has_bmi2() && has_adx()`, logical vector 1 bits 8 and 19) to
+be selectable. `p256-fused-mul-generic` runs the same measurement with
+`OPENSSL_ia32cap=:~0x80100:::`, clearing those bits so `Mont<FieldDomain>`
+takes the generic Montgomery schedule; the driver reads the mask back and exits
+non-zero if the override is not in force. Both rows have distinct profiles and
+initially no witnesses: their `SYMBOL_REGISTRY` entries repeat only the already
+recorded ECDSA-path residues, and the fused kernel itself has no attribution,
+so a context from it is `UNCLASSIFIED`. The first measured execution is
+expected to exit 3; the witness delta must be derived from that retained run
+with `ct_witness_record.py` and re-reviewed before the rows can pass. No
+witness is fabricated. The Rust forced-off control is
+`ec::p256::cios::tests::cios_forced_fallback_matches`.
+
+**Instrument capability versus host capability (2026-12-12).** The fused
+predicate is evaluated against the *instrument's* CPUID, not the physical host.
+valgrind 3.19 models neither BMI2 nor ADX
+(`coregrind/m_machine.c::VG_(machine_get_hwcaps)` knows BMI1 and AVX2 only), so
+under this gate's ctgrind run both bits read 0 on any runner and the fused arm
+cannot be selected or executed. A hard `cios=1` requirement there is
+unsatisfiable and reads as a CT failure when it is not one. `ecdsa-fused`
+therefore exits **77** with a named
+`cios_unavailable reason=instrument_cpu_lacks_bmi2_adx` marker; the gate
+verifies the marker and records the row as **`SKIP`** (never `PASS`), still
+running the forced-off generic row. The run verdict becomes
+`PASS_WITH_SKIP`. It still exits 2 if the CPU has both bits but the inherited
+`OPENSSL_ia32cap` clears one, so a stray override cannot silently downgrade the
+row, and it exits 2 for any fused row that runs on a capable instrument without
+the `cios=1` marker. No CT evidence is claimed for the fused arm while it is
+skipped.
 
 The gate also runs the drivers' own controls (`cmpcmp` must be silent,
 `cmpnaive` must fire, `modexp_len` must fire without a carrier), a

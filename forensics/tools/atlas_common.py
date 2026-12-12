@@ -306,6 +306,120 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+# ---------------------------------------------------------------------------
+# candidate identity and corpus freshness
+# ---------------------------------------------------------------------------
+
+# The DSO whose digest is the measured candidate identity. The Phase-17
+# harnesses link the shipped `libcrypto.so.3`; the digest names the pair that
+# was actually exercised, not the `Cargo.toml` version string.
+CANDIDATE_DSO = "libcrypto.so.3"
+
+
+def git_head(root: Path = REPO_ROOT) -> Optional[str]:
+    """The current source commit, or ``None`` when git cannot answer.
+
+    ``None`` is a refusal rather than an empty identity: a freshness rule that
+    needs the commit cannot treat an unreadable HEAD as a match.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True, text=True, check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def measured_candidate_identity(prefix: Path) -> dict[str, Optional[str]]:
+    """What the court measures about the candidate distribution under test.
+
+    The digest is read from the prefix's shipped ``libcrypto.so.3`` -- the file
+    the Phase-17 harnesses link against -- and the commit is the current source
+    HEAD. Either value is ``None`` when it cannot be read, so a record is never
+    compared against a measurement the court did not take.
+    """
+    dso = Path(prefix) / "lib" / CANDIDATE_DSO
+    return {
+        "digest": sha256_file(dso) if dso.is_file() else None,
+        "commit": git_head(),
+    }
+
+
+def candidate_record_is_current(
+    record: dict[str, Any],
+    *,
+    version: str,
+    digest: Optional[str],
+    commit: Optional[str],
+) -> tuple[bool, str]:
+    """Whether a corpus/witness record names the candidate the court measured.
+
+    A record is current by one of three paths:
+
+    1. ``candidate`` is ``sha256:<hex>`` and ``<hex>`` is the libcrypto digest the
+       court measured for the candidate distribution under test;
+    2. ``candidate_libcrypto_sha256`` *and* ``candidate_source_commit`` both equal
+       the measured digest and the current source commit (both, not either);
+    3. a legacy record -- a plain Cargo version string carrying neither measured
+       field -- equals ``version``, exactly as before.
+
+    Everything else is stale. The second element names the field(s) that failed,
+    or is empty when the record is current.
+    """
+    candidate = record.get("candidate")
+    recorded_digest = record.get("candidate_libcrypto_sha256")
+    recorded_commit = record.get("candidate_source_commit")
+    measured_label = isinstance(candidate, str) and candidate.startswith("sha256:")
+    carries_identity = recorded_digest is not None or recorded_commit is not None
+
+    # 1. The measured label carries its own digest.
+    if measured_label:
+        recorded = candidate.split(":", 1)[1]
+        if digest is not None and recorded == digest:
+            return True, ""
+
+    # 2. The measured fields: both must match, never either alone.
+    if carries_identity:
+        if (digest is not None and commit is not None
+                and recorded_digest == digest and recorded_commit == commit):
+            return True, ""
+
+    # 3. Legacy records: a plain version string and no measured fields.
+    if not measured_label and not carries_identity:
+        if candidate == version:
+            return True, ""
+        return False, f"candidate {candidate!r} != current version {version!r}"
+
+    # Stale. Name the field(s) that failed.
+    failures: list[str] = []
+    if measured_label:
+        recorded = candidate.split(":", 1)[1]
+        if digest is None:
+            failures.append(
+                f"candidate {candidate!r} is measured but the court could not read "
+                f"the current {CANDIDATE_DSO} to compare it")
+        elif recorded != digest:
+            failures.append(f"candidate {candidate!r} != current sha256:{digest}")
+    else:
+        failures.append(
+            f"candidate {candidate!r} is not the current version {version!r}")
+    if recorded_digest is None:
+        failures.append("candidate_libcrypto_sha256 is absent")
+    elif digest is not None and recorded_digest != digest:
+        failures.append(
+            f"candidate_libcrypto_sha256 {recorded_digest!r} != current {digest!r}")
+    if recorded_commit is None:
+        failures.append("candidate_source_commit is absent")
+    elif commit is not None and recorded_commit != commit:
+        failures.append(
+            f"candidate_source_commit {recorded_commit!r} != current {commit!r}")
+    return False, "; ".join(failures)
+
+
 IMPLEMENTED_SURFACE = FORENSICS / "atlas" / "implemented-surface.json"
 
 

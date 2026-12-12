@@ -28,11 +28,13 @@ import contextlib
 import hashlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
@@ -276,6 +278,202 @@ class ResidualSampleBoundControls(unittest.TestCase):
             receipt["precision"]["totals"]["reachable_unresolved_sites"])
 
 
+MAY_BOUND_LIMIT = (
+    "the residual bound is class-independent and therefore monotone, but it "
+    "is still a may-bound: a function that no materialised-address source "
+    "names is not admitted, so monotonicity is not completeness")
+
+
+class DeclaredNonClaimControls(unittest.TestCase):
+    """A non-claim is admitted only with a claim impact and a falsifier."""
+
+    DIGEST = "c" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest):
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+
+    def _limit_receipt(self) -> dict:
+        return {
+            "family": "synthetic",
+            "verdict": {"reason": "base"},
+            "graph": {"limits": [MAY_BOUND_LIMIT]},
+        }
+
+    def _closefn_receipt(self) -> dict:
+        return {
+            "family": "synthetic",
+            "verdict": {"reason": "base"},
+            "candidate_identity": self.IDENTITY,
+            "precision": {"residual_sites": [{
+                "dso": "libcrypto.so.3",
+                "function": "0x600000",
+                "call_site": "0x600008",
+                "reason": "reg-top",
+                "class": "materialised",
+                "text": "call   *%rax",
+            }]},
+        }
+
+    def _graph(self, offset: str):
+        reader = [
+            (0x600000, "mov    %s(%%r14),%%rax" % offset),
+            (0x600005, "test   %rax,%rax"),
+            (0x600008, "call   *%rax"),
+        ]
+        return self._FakeGraph([(0x600000, reader)],
+                               {0x600000: "OSSL_STORE_open_ex"}, self.DIGEST)
+
+    def _patched(self, offset: str):
+        return mock.patch.multiple(
+            cd,
+            _slot_dso_path=mock.Mock(return_value=Path("/fake/libcrypto.so.3")),
+            _slot_dso_digest=mock.Mock(return_value=self.DIGEST),
+            _slot_graph=mock.Mock(return_value=self._graph(offset)))
+
+    def _audit(self, receipt, **kwargs):
+        return cd.audit_receipt_dict(
+            receipt, consumer="synthetic", emit_declarations=True, **kwargs)
+
+    def test_a_non_claim_without_a_claim_impact_is_refused(self) -> None:
+        declaration = dict(cd.DECLARED_NON_CLAIMS[0])
+        declaration.pop("claim_impact")
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt, declared_non_claims=[declaration])
+        self.assertEqual(audit["exclusions_failing"], 1)
+        self.assertEqual(audit["declared_non_claims"], [])
+        self.assertEqual(audit["refused_non_claims"][0]["missing"],
+                         ["claim_impact"])
+        self.assertFalse(any(r.get("non_claim") for r in audit["rows"]))
+        self.assertEqual(receipt["verdict"].get("declared_non_claims"), [])
+
+    def test_a_non_claim_without_a_falsifier_is_refused(self) -> None:
+        declaration = dict(cd.DECLARED_NON_CLAIMS[0])
+        declaration.pop("falsifier")
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt, declared_non_claims=[declaration])
+        self.assertEqual(audit["exclusions_failing"], 1)
+        self.assertEqual(audit["declared_non_claims"], [])
+        self.assertEqual(audit["refused_non_claims"][0]["missing"],
+                         ["falsifier"])
+        self.assertFalse(any(r.get("non_claim") for r in audit["rows"]))
+
+    def test_a_valid_non_claim_is_emitted_once_and_not_counted(self) -> None:
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt)
+        self.assertEqual(audit["exclusions_failing"], 0)
+        self.assertEqual(
+            audit["exclusions_explained_by_declaration"],
+            {"count": 1, "ids": ["EX-SYNTHETIC-LIMIT-0001"]})
+        self.assertEqual([d["id"] for d in audit["declared_non_claims"]],
+                         ["LIMIT-0003"])
+        self.assertEqual(receipt["verdict"]["declared_non_claims"],
+                         audit["declared_non_claims"])
+        self.assertIn("declared non-claims: LIMIT-0003",
+                      receipt["verdict"]["reason"])
+        emitted = [r for r in audit["rows"] if r.get("non_claim")]
+        self.assertEqual([r["id"] for r in emitted],
+                         ["EX-SYNTHETIC-LIMIT-0001"])
+        self.assertEqual(emitted[0]["bar"]["disposition"],
+                         cd.DISPOSITION_NON_CLAIM)
+
+    def test_marking_a_row_non_claim_without_the_statement_keeps_it_failing(self) -> None:
+        declaration = dict(cd.DECLARED_NON_CLAIMS[0])
+        declaration["non_claim"] = True
+        declaration.pop("claim_impact")
+        receipt = self._limit_receipt()
+        audit = self._audit(receipt, declared_non_claims=[declaration])
+        self.assertEqual(audit["exclusions_failing"], 1)
+        self.assertFalse(any(r.get("non_claim") for r in audit["rows"]))
+        self.assertEqual(receipt["verdict"].get("declared_non_claims"), [])
+
+    def test_the_closefn_field_is_declared_and_not_counted(self) -> None:
+        receipt = self._closefn_receipt()
+        with self._patched("0x50"):
+            audit = self._audit(receipt)
+        self.assertEqual(audit["exclusions_failing"], 0)
+        self.assertEqual(
+            audit["exclusions_explained_by_declaration"]["ids"],
+            ["EX-SYNTHETIC-RESID-0001"])
+        self.assertEqual([d["id"] for d in audit["declared_non_claims"]],
+                         ["RESID-0114"])
+        self.assertIn("RESID-0114", receipt["verdict"]["reason"])
+
+    def test_a_recorded_declaration_explains_its_row_on_a_later_audit(self) -> None:
+        receipt = self._limit_receipt()
+        first = self._audit(receipt)
+        self.assertEqual(first["exclusions_failing"], 0)
+        recorded = receipt["verdict"]["declared_non_claims"]
+        # A historical audit does not re-emit into the receipt, but the
+        # limitation is still counted once, as explained, never as failing.
+        later = cd.audit_receipt_dict(receipt, consumer="synthetic")
+        self.assertEqual(later["exclusions_failing"], 0)
+        self.assertEqual(
+            later["exclusions_explained_by_declaration"],
+            {"count": 1, "ids": ["EX-SYNTHETIC-LIMIT-0001"]})
+        self.assertEqual(receipt["verdict"]["declared_non_claims"], recorded)
+        self.assertEqual(receipt["verdict"]["reason"].count(
+            "declared non-claims:"), 1)
+
+    def test_a_recorded_declaration_does_not_explain_a_different_observation(self) -> None:
+        receipt = self._closefn_receipt()
+        with self._patched("0x50"):
+            self._audit(receipt)
+        self.assertEqual(
+            [d["id"] for d in receipt["verdict"]["declared_non_claims"]],
+            ["RESID-0114"])
+        # The same receipt, but offset 0xb8 observed: the declaration no longer
+        # matches the evidence, so the row is counted failing despite row_id.
+        with self._patched("0xb8"):
+            later = cd.audit_receipt_dict(receipt, consumer="synthetic")
+        self.assertEqual(later["exclusions_failing"], 1)
+        self.assertEqual(
+            later["exclusions_explained_by_declaration"]["count"], 0)
+
+    def test_an_unobserved_field_is_not_declared(self) -> None:
+        receipt = self._closefn_receipt()
+        with self._patched("0xb8"):
+            audit = self._audit(receipt)
+        self.assertEqual(audit["declared_non_claims"], [])
+        self.assertEqual(audit["exclusions_failing"], 1)
+
+
+class FailingRowPartitionControls(unittest.TestCase):
+    """Every failing row is counted once: either explained or failing."""
+
+    def _row(self, rid, *, passes=False, non_claim=None,
+             disposition=cd.DISPOSITION_ASSERTION):
+        return {"id": rid, "bar": {"passes": passes,
+                                   "disposition": disposition},
+                **({"non_claim": non_claim} if non_claim else {})}
+
+    def test_the_partition_splits_and_never_overlaps(self) -> None:
+        failing, explained = cd._partition_failing([
+            self._row("A"),
+            self._row("B", non_claim={"id": "N"},
+                     disposition=cd.DISPOSITION_NON_CLAIM),
+            self._row("C", passes=True),
+        ])
+        self.assertEqual([r["id"] for r in failing], ["A"])
+        self.assertEqual([r["id"] for r in explained], ["B"])
+
+    def test_a_duplicate_failing_id_is_refused(self) -> None:
+        with self.assertRaises(cd.ClosureDisciplineError):
+            cd._partition_failing([self._row("DUP"), self._row("DUP")])
+
+    def test_a_non_claim_without_the_disposition_is_refused(self) -> None:
+        with self.assertRaises(cd.ClosureDisciplineError):
+            cd._partition_failing([
+                self._row("A", non_claim={"id": "N"},
+                          disposition=cd.DISPOSITION_ASSERTION)])
+
+
 class SlotContractControls(unittest.TestCase):
     """A registered slot passes only on the observation its contract requires.
 
@@ -292,6 +490,7 @@ class SlotContractControls(unittest.TestCase):
     }
     SLOT = cd.SLOT_CONTRACTS[0x90DA88]["slot"]
     TARGET = "OBJ_nid2sn@@OPENSSL_3.0.0"
+    MANGLED_SYMBOL = "runtime10dso_shared10OBJ_NID2SN"
 
     class _FakeGraph:
         def __init__(self, functions, funcs, digest):
@@ -301,10 +500,11 @@ class SlotContractControls(unittest.TestCase):
             self.funcs = funcs
 
     @classmethod
-    def _functions(cls, slot, writers=((0x400100, "shared_obj_nid2sn", True),)):
+    def _functions(cls, slot, writers=((0x400100, "shared_obj_nid2sn", True),),
+                   slot_symbol="slot"):
         reader = [
-            (0x400000, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
-             % slot),
+            (0x400000, "mov    0x50d000(%%rip),%%rax        # %x <%s>"
+             % (slot, slot_symbol)),
             (0x400007, "test   %rax,%rax"),
             (0x40000a, "call   *%rax"),
         ]
@@ -335,9 +535,9 @@ class SlotContractControls(unittest.TestCase):
     @classmethod
     def _observe(cls, *, slot=None,
                  writers=((0x400100, "shared_obj_nid2sn", True),),
-                 exports=None):
+                 exports=None, slot_symbol="slot"):
         functions, funcs = cls._functions(
-            cls.SLOT if slot is None else slot, writers)
+            cls.SLOT if slot is None else slot, writers, slot_symbol)
         graph = cls._FakeGraph(functions, funcs, cls.DIGEST)
         return mock.patch.multiple(
             cd,
@@ -407,6 +607,78 @@ class SlotContractControls(unittest.TestCase):
         self.assertTrue(result["null_means_local_body"])
         self.assertIn("slot-contract", row["check"]["procedure"])
 
+    def test_a_relocated_slot_is_matched_by_symbol_and_records_the_observed_slot(
+            self) -> None:
+        # The candidate places the slot at 0x916528, not the registry's
+        # 0x90DA88; the mangled symbol is the stable identity, and the result
+        # must name the address actually loaded from the binary.
+        with self._observe(slot=0x916528,
+                           slot_symbol=self.MANGLED_SYMBOL):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        self.assertIsNotNone(record)
+        self.assertEqual(row["reason"], "abi-contract:slot:OBJ_NID2SN")
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(0x916528))
+        self.assertEqual(result["slot_symbol"], self.MANGLED_SYMBOL)
+        self.assertIn(hex(0x916528), row["check"]["procedure"])
+
+    def test_a_load_whose_symbol_does_not_match_fails(self) -> None:
+        # A relocated address with an unrelated symbol has no contract, so the
+        # row keeps failing rather than being matched by address.
+        with self._observe(slot=0x916528, slot_symbol="unrelated_slot_symbol"):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_matched_symbol_with_the_wrong_target_set_fails(self) -> None:
+        with self._observe(slot=0x916528,
+                           slot_symbol=self.MANGLED_SYMBOL,
+                           exports={"OBJ_nid2sn@@OPENSSL_9.9.9"}):
+            record = cd._slot_contract_check(
+                self._site(), self.IDENTITY, cd.REPO_ROOT)
+            row = self._row()
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_the_legacy_closefn_field_refusal_still_fails_its_row(self) -> None:
+        self.assertNotIn(0x50, cd.FIELD_CONTRACTS)
+        insns = [
+            (0x600000, "mov    0x50(%r14),%rax"),
+            (0x600005, "test   %rax,%rax"),
+            (0x600008, "call   *%rax"),
+        ]
+        graph = self._FakeGraph([(0x600000, insns)],
+                                {0x600000: "OSSL_STORE_open_ex"}, self.DIGEST)
+        site = {
+            "dso": "libcrypto.so.3",
+            "function": "0x600000",
+            "call_site": "0x600008",
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%rax",
+        }
+        with mock.patch.multiple(
+                cd,
+                _slot_dso_path=mock.Mock(
+                    return_value=Path("/fake/libcrypto.so.3")),
+                _slot_dso_digest=mock.Mock(return_value=self.DIGEST),
+                _slot_graph=mock.Mock(return_value=graph)):
+            record = cd._slot_contract_check(site, self.IDENTITY, cd.REPO_ROOT)
+            receipt = {"precision": {"residual_sites": [site]}}
+            row = cd._residual_rows(
+                receipt, "synthetic", self.IDENTITY, {"available": True})[0]
+        self.assertIsNone(record)
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
 
 class AllocatorHookSlotContractControls(unittest.TestCase):
     """Contract A: the user-installable free hook plus default_free fallback.
@@ -432,20 +704,119 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
             self.sha256 = digest
             self.functions = functions
             self.funcs = funcs
+            self.precision = None
 
     @classmethod
     def _graph(cls, *, slot=None, fallback_symbol="default_free",
                reader="fallback", writers=None):
         slot = cls.SLOT if slot is None else slot
+        fb = cls.FALLBACK_ADDR
         if reader == "fallback":
             reader_insns = [
                 (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
                  % slot),
                 (0x500007, "test   %rcx,%rcx"),
                 (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
-                 % (cls.FALLBACK_ADDR, fallback_symbol)),
+                 % (fb, fallback_symbol)),
                 (0x500011, "cmovne %rcx,%rax"),
                 (0x500014, "call   *%rax"),
+            ]
+        elif reader == "copy":  # the cmov result is copied into the call register
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "test   %rcx,%rcx"),
+                (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500011, "cmovne %rcx,%rax"),
+                (0x500018, "mov    %rax,%rdx"),
+                (0x50001F, "call   *%rdx"),
+            ]
+        elif reader == "copy_load":  # a plain slot load copied into the call reg
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "mov    %rcx,%rax"),
+                (0x50000E, "call   *%rax"),
+            ]
+        elif reader == "hoisted":  # lea hoisted across one unconditional jmp
+            reader_insns = [
+                (0x500000, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x50000A, "jmp    0x500011"),
+                (0x500011, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500018, "test   %rcx,%rcx"),
+                (0x50001B, "cmovne %rcx,%rax"),
+                (0x500022, "call   *%rax"),
+            ]
+        elif reader == "prologue":  # lea hoisted into the prologue over a branch
+            reader_insns = [
+                (0x500000, "lea    0x2a000(%%rip),%%r15        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500007, "je     0x50000e"),
+                (0x50000A, "nop"),
+                (0x50000E, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
+                 % slot),
+                (0x500015, "test   %rax,%rax"),
+                (0x500018, "cmove  %r15,%rax"),
+                (0x50001F, "call   *%rax"),
+            ]
+        elif reader == "reused_scratch":
+            # The real build's shape: `%r15` is scratch in an earlier loop, then
+            # the fallback `lea` is the preheader definition.  The linear
+            # unique-def heuristic counts all three writes and refuses; the
+            # kill-aware reaching analysis sees only the `lea` (index 2).
+            reader_insns = [
+                (0x500000, "mov    $0x1,%r15"),
+                (0x500003, "mov    $0x2,%r15"),
+                (0x500006, "lea    0x2a000(%%rip),%%r15        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500010, "je     0x500017"),
+                (0x500017, "mov    0x50d000(%%rip),%%rax        # %x <slot>"
+                 % slot),
+                (0x50001E, "test   %rax,%rax"),
+                (0x500021, "cmove  %r15,%rax"),
+                (0x500028, "call   *%rax"),
+            ]
+        elif reader == "hoisted_ambiguous":  # two leas of the fallback register
+            reader_insns = [
+                (0x500000, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x50000A, "lea    0x2a000(%%rip),%%rax        # %x <%s>"
+                 % (fb, fallback_symbol)),
+                (0x500014, "jmp    0x50001B"),
+                (0x50001B, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500022, "test   %rcx,%rcx"),
+                (0x500025, "cmovne %rcx,%rax"),
+                (0x50002C, "call   *%rax"),
+            ]
+        elif reader == "not_slot":  # a copy whose source is not the slot load
+            reader_insns = [
+                (0x500000, "mov    $0xdeadbeef,%rcx"),
+                (0x500005, "mov    %rcx,%rax"),
+                (0x50000C, "call   *%rax"),
+            ]
+        elif reader == "overlong":  # a five-copy chain, past the bound
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%r8         # %x <slot>"
+                 % slot),
+                (0x500007, "mov    %r8,%r9"),
+                (0x50000D, "mov    %r9,%r10"),
+                (0x500013, "mov    %r10,%r11"),
+                (0x500019, "mov    %r11,%rsi"),
+                (0x50001F, "mov    %rsi,%rdi"),
+                (0x500025, "call   *%rdi"),
+            ]
+        elif reader == "ambiguous":  # two defs of the followed register
+            reader_insns = [
+                (0x500000, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x500007, "mov    0x50d000(%%rip),%%rcx        # %x <slot>"
+                 % slot),
+                (0x50000E, "mov    %rcx,%rax"),
+                (0x500015, "call   *%rax"),
             ]
         else:  # a call whose reaching definition is not a slot load
             reader_insns = [
@@ -464,6 +835,22 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
             functions.append((start, body))
             funcs[start] = name
         return cls._FakeGraph(functions, funcs, cls.DIGEST)
+
+    @staticmethod
+    def _call_for(reader):
+        return {
+            "fallback": 0x500014,
+            "copy": 0x50001F,
+            "copy_load": 0x50000E,
+            "hoisted": 0x500022,
+            "prologue": 0x50001F,
+            "reused_scratch": 0x500028,
+            "hoisted_ambiguous": 0x50002C,
+            "not_slot": 0x50000C,
+            "overlong": 0x500025,
+            "ambiguous": 0x500015,
+            "immediate": 0x500005,
+        }.get(reader, 0x500005)
 
     @classmethod
     def _observe(cls, *, site=None, **kwargs):
@@ -488,6 +875,9 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
 
     @classmethod
     def _row(cls, *, site=None, **kwargs):
+        if site is None:
+            reader = kwargs.get("reader", "fallback")
+            site = cls._site(call_site=hex(cls._call_for(reader)))
         ctx, real_site = cls._observe(site=site, **kwargs)
         with ctx:
             receipt = {"precision": {"residual_sites": [real_site]}}
@@ -555,6 +945,115 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
         self.assertIn("CRYPTO_set_mem_functions", result["interface"])
         self.assertIn("open", result["target_set"].lower())
         self.assertIn("slot-contract", row["check"]["procedure"])
+
+    # -- a call register reached through a bounded chain of register copies --
+
+    def test_a_copy_chain_to_the_cmov_records_the_observation(self) -> None:
+        row = self._row(reader="copy")
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["call_register"], "%rdx")
+        self.assertEqual(result["load_site"], "0x500000")
+        self.assertIn("default_free", result["fallback_symbol"])
+        self.assertEqual(result["store_count"], 1)
+
+    def test_a_copy_chain_to_a_plain_slot_load_resolves(self) -> None:
+        graph = self._graph(reader="copy_load")
+        site = self._site(call_site=hex(self._call_for("copy_load")))
+        load = cd._slot_load(site, graph)
+        self.assertIsNotNone(load)
+        self.assertEqual(load["slot"], self.SLOT)
+        self.assertEqual(load["register"], "%rax")
+        self.assertEqual(load["shape"], "load")
+
+    def test_a_copy_whose_source_is_not_the_slot_load_fails(self) -> None:
+        row = self._row(reader="not_slot")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_copy_chain_longer_than_the_bound_fails(self) -> None:
+        row = self._row(reader="overlong")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_two_reaching_definitions_of_a_followed_register_fail(self) -> None:
+        row = self._row(reader="ambiguous")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    # -- a fallback lea hoisted across a single unconditional jmp ----------
+
+    def test_a_fallback_lea_hoisted_across_a_jmp_passes(self) -> None:
+        row = self._row(reader="hoisted")
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["fallback_site"], "0x500000")
+        self.assertIn("default_free", result["fallback_symbol"])
+        self.assertEqual(result["call_register"], "%rax")
+
+    def test_a_hoisted_fallback_that_is_not_default_free_fails(self) -> None:
+        row = self._row(reader="hoisted", fallback_symbol="some_other_free")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_two_hoisted_fallback_definitions_fail(self) -> None:
+        row = self._row(reader="hoisted_ambiguous")
+        self.assertFalse(self._passes(row)["passes"])
+        self.assertIsNone(row["check"]["result"])
+
+    def test_a_prologue_hoisted_fallback_passes(self) -> None:
+        row = self._row(reader="prologue")
+        bar = self._passes(row)
+        self.assertTrue(bar["passes"], bar)
+        result = row["check"]["result"]
+        self.assertEqual(result["slot"], hex(self.SLOT))
+        self.assertEqual(result["fallback_site"], "0x500000")
+        self.assertIn("default_free", result["fallback_symbol"])
+
+    # -- a fallback whose linear unique-def scan is defeated by scratch reuse --
+
+    def _reused_scratch_graph(self):
+        graph = self._graph(reader="reused_scratch")
+        graph.precision = SimpleNamespace(
+            insns_by_func={0x500000: graph.functions[0][1]})
+        return graph
+
+    def _load_for_reused_scratch(self, engine):
+        graph = self._reused_scratch_graph()
+        with mock.patch.object(cd, "_closure_engine", return_value=engine):
+            return cd._slot_load(
+                self._site(call_site=hex(self._call_for("reused_scratch"))),
+                graph)
+
+    def test_a_fallback_resolved_by_reaching_defs_passes(self) -> None:
+        engine = SimpleNamespace(_reaching_defs=lambda g, f, i, r: {2})
+        load = self._load_for_reused_scratch(engine)
+        self.assertIsNotNone(load)
+        self.assertEqual(load["slot"], self.SLOT)
+        self.assertEqual(load["fallback_site"], 0x500006)
+        self.assertIn("default_free", load["fallback_symbol"])
+
+    def test_without_the_reaching_analysis_the_reused_scratch_shape_fails(self) -> None:
+        # No precision/CFG on the graph: the reaching fallback cannot run, so
+        # the linear heuristic's refusal stands.  This is the negative control
+        # proving the new rule is load-bearing rather than a widening.
+        graph = self._graph(reader="reused_scratch")
+        load = cd._slot_load(
+            self._site(call_site=hex(self._call_for("reused_scratch"))),
+            graph)
+        self.assertIsNone(load)
+
+    def test_two_reaching_fallback_definitions_still_fail(self) -> None:
+        engine = SimpleNamespace(_reaching_defs=lambda g, f, i, r: {0, 2})
+        self.assertIsNone(self._load_for_reused_scratch(engine))
+
+    def test_a_reaching_fallback_that_is_not_a_lea_still_fails(self) -> None:
+        engine = SimpleNamespace(_reaching_defs=lambda g, f, i, r: {1})
+        self.assertIsNone(self._load_for_reused_scratch(engine))
 
 
 class StructFieldDispatchContractControls(unittest.TestCase):
@@ -980,6 +1479,322 @@ class SplitPairIdentityControls(unittest.TestCase):
             self.assertIn("not discoverable", identity["libssl_so_3_basis"])
 
 
+def _elf_base_with_build_id():
+    """A small system ELF carrying a GNU build-id, or ``None``."""
+    import consumer_closure as cc
+
+    for candidate in ("/bin/true", "/bin/ls", "/usr/bin/env", "/bin/cat"):
+        path = Path(candidate)
+        if path.is_file() and cc.elf_build_id(path):
+            return path
+    return None
+
+
+def _add_dwarf(elf: Path, scratch: Path, *, sections=(".debug_info",
+                                                      ".debug_line")) -> Path:
+    for name in sections:
+        blob = scratch / (name.lstrip(".") + ".bin")
+        blob.write_bytes(b"\0" * 32)
+        subprocess.run(["objcopy", f"--add-section={name}={blob}", str(elf)],
+                       check=True, capture_output=True)
+    return elf
+
+
+def _flip_build_id(elf: Path, scratch: Path) -> None:
+    note = scratch / "build-id.note"
+    subprocess.run(["objcopy", f"--dump-section=.note.gnu.build-id={note}",
+                    str(elf)], check=True, capture_output=True)
+    data = bytearray(note.read_bytes())
+    data[-1] ^= 0xFF
+    note.write_bytes(bytes(data))
+    subprocess.run(["objcopy", f"--update-section=.note.gnu.build-id={note}",
+                    str(elf)], check=True, capture_output=True)
+
+
+def _remove_build_id(elf: Path) -> None:
+    subprocess.run(["objcopy", "--remove-section=.note.gnu.build-id", str(elf)],
+                   check=True, capture_output=True)
+
+
+class DebugSidecarIdentityControls(unittest.TestCase):
+    """An external DWARF sidecar is bound to the shipped DSO by build-id.
+
+    A stripped same-link subject carries no DWARF, so line attribution must
+    come from the sidecar.  A sidecar that belongs to a different binary, or
+    that lacks the DWARF sections the attribution needs, is refused rather than
+    mis-attributed; a missing build-id on either side is fatal because the
+    binding could not be established at all.
+    """
+
+    def setUp(self) -> None:
+        import consumer_closure as cc
+
+        if shutil.which("readelf") is None or shutil.which("objcopy") is None:
+            self.skipTest("binutils readelf/objcopy unavailable")
+        self.cc = cc
+        base = _elf_base_with_build_id()
+        if base is None:
+            self.skipTest("no system ELF with a GNU build-id is available")
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.base = self.tmp / "subject.so"
+        shutil.copy(base, self.base)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _sidecar(self, name: str = "subject.debug") -> Path:
+        side = self.tmp / name
+        shutil.copy(self.base, side)
+        return _add_dwarf(side, self.tmp)
+
+    def test_a_matching_sidecar_records_both_digests_and_build_id(self) -> None:
+        side = self._sidecar()
+        identity = self.cc.debug_file_identity(self.base, side, self.tmp)
+        self.assertEqual(identity["sha256"], self.cc.sha256_file(side))
+        self.assertEqual(identity["path"], "subject.debug")
+        self.assertEqual(identity["gnu_build_id"], self.cc.elf_build_id(self.base))
+        self.assertEqual(identity["shipped_dso_gnu_build_id"],
+                         self.cc.elf_build_id(self.base))
+        self.assertEqual(identity["dwarf_sections"],
+                         [".debug_info", ".debug_line"])
+        self.assertEqual(identity["kind"], "external-debug-sidecar")
+
+    def test_a_sidecar_with_a_different_build_id_is_refused(self) -> None:
+        side = self._sidecar()
+        _flip_build_id(side, self.tmp)
+        self.assertNotEqual(self.cc.elf_build_id(side),
+                            self.cc.elf_build_id(self.base))
+        with self.assertRaises(self.cc.DebugFileRefusal) as raised:
+            self.cc.debug_file_identity(self.base, side, self.tmp)
+        self.assertEqual(raised.exception.code, "BUILD_ID_MISMATCH")
+
+    def test_a_sidecar_missing_debug_line_is_refused(self) -> None:
+        side = self.tmp / "nodwarf.debug"
+        shutil.copy(self.base, side)
+        _add_dwarf(side, self.tmp, sections=(".debug_info",))
+        with self.assertRaises(self.cc.DebugFileRefusal) as raised:
+            self.cc.debug_file_identity(self.base, side, self.tmp)
+        self.assertEqual(raised.exception.code, "DEBUG_FILE_NO_DWARF")
+        self.assertIn(".debug_line", raised.exception.detail)
+
+    def test_a_subject_with_no_build_id_is_refused(self) -> None:
+        subject = self.tmp / "stripnote.so"
+        shutil.copy(self.base, subject)
+        _remove_build_id(subject)
+        side = self._sidecar()
+        self.assertIsNone(self.cc.elf_build_id(subject))
+        with self.assertRaises(self.cc.DebugFileRefusal) as raised:
+            self.cc.debug_file_identity(subject, side, self.tmp)
+        self.assertEqual(raised.exception.code, "BUILD_ID_ABSENT")
+
+    def test_absent_debug_file_leaves_the_identity_unchanged(self) -> None:
+        before = {"install_prefix": "artifacts/install",
+                  "libcrypto_so_3_sha256": "a" * 64}
+        after = self.cc.attach_debug_identity(dict(before), None)
+        self.assertEqual(after, before)
+        self.assertNotIn("debug_file", after)
+
+    def test_a_matching_sidecar_marks_the_candidate_not_self_contained(self) -> None:
+        side = self._sidecar()
+        identity = self.cc.debug_file_identity(self.base, side, self.tmp)
+        doc = self.cc.attach_debug_identity(
+            {"install_prefix": "artifacts/install"}, identity)
+        self.assertFalse(doc["candidate_is_self_contained"])
+        self.assertTrue(doc["candidate_is_stripped_same_link"])
+        self.assertEqual(doc["debug_file"], identity)
+
+
+class InlinedDeclFileAttributionControls(unittest.TestCase):
+    """DWARF file attribution follows a bounded DW_AT_specification chain.
+
+    A DIE whose abstract origin has no ``DW_AT_decl_file`` is not unattributed
+    when the file is one (or a few) specification hops away.  A chain with no
+    file anywhere, and a cyclic chain, are both refused under the
+    ``unresolvable_decl_file`` label; a file index that exists but is absent
+    from the unit's line table keeps the distinct ``unresolvable_file_index``
+    label.
+    """
+
+    @staticmethod
+    def _die(offset, tag, attrs, parent=None, depth=0):
+        return SimpleNamespace(offset=offset, depth=depth, tag=tag,
+                               attrs=attrs, parent=parent)
+
+    def _table(self, dies, *, files=None, ranges=None):
+        import consumer_closure as cc
+
+        tables = {0: {"directories": {}, "files": files or {1: (0, "src/foo.rs")}}}
+        parser = SimpleNamespace(
+            parse_debug_info=lambda text: dies,
+            parse_debug_ranges=lambda text: ranges or {})
+        with mock.patch.object(cc, "_readelf_dump",
+                               side_effect=lambda *a, **k: a[1]), \
+             mock.patch.object(cc, "_dwarf_parsers", return_value=parser), \
+             mock.patch.object(cc, "parse_line_file_tables", return_value=tables):
+            return cc.inlined_range_side_table(
+                Path("subject.debug"), {}, {}, Path("."))
+
+    def _dies(self, origin_attrs, spec_attrs=None, instance_attrs=None):
+        dies = [self._die(0x00, "DW_TAG_compile_unit",
+                          {"DW_AT_stmt_list": "(sec_offset) 0x0"})]
+        dies.append(self._die(0x10, "DW_TAG_subprogram", origin_attrs,
+                              parent=0, depth=1))
+        if spec_attrs is not None:
+            dies.append(self._die(0x30, "DW_TAG_subprogram", spec_attrs,
+                                  parent=0, depth=1))
+        attrs = {"DW_AT_abstract_origin": "(ref4) <0x10>",
+                 "DW_AT_ranges": "(sec_offset) 0x40"}
+        attrs.update(instance_attrs or {})
+        dies.append(self._die(0x50, "DW_TAG_inlined_subroutine", attrs,
+                              parent=1, depth=2))
+        return dies
+
+    def test_one_specification_hop_attributes_the_file(self) -> None:
+        dies = self._dies({"DW_AT_specification": "(ref4) <0x30>"},
+                          {"DW_AT_decl_file": "(data1) 1"})
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        self.assertEqual(table["files"], {
+            "src/foo.rs": {"inlined_instances": 1, "range_count": 1,
+                           "ranges": [[0x1000, 0x1010]]}})
+        self.assertEqual(table["totals"]["attributed_instances"], 1)
+        self.assertEqual(table["totals"]["unattributed_instances"], 0)
+
+    def test_the_chain_takes_the_first_file_found(self) -> None:
+        dies = [
+            self._die(0x00, "DW_TAG_compile_unit",
+                      {"DW_AT_stmt_list": "(sec_offset) 0x0"}),
+            self._die(0x10, "DW_TAG_subprogram",
+                      {"DW_AT_specification": "(ref4) <0x30>"},
+                      parent=0, depth=1),
+            self._die(0x30, "DW_TAG_subprogram",
+                      {"DW_AT_specification": "(ref4) <0x40>"},
+                      parent=0, depth=1),
+            self._die(0x40, "DW_TAG_subprogram",
+                      {"DW_AT_decl_file": "(data1) 1"},
+                      parent=0, depth=1),
+            self._die(0x50, "DW_TAG_inlined_subroutine",
+                      {"DW_AT_abstract_origin": "(ref4) <0x10>",
+                       "DW_AT_ranges": "(sec_offset) 0x40"},
+                      parent=1, depth=2),
+        ]
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        self.assertEqual(set(table["files"]), {"src/foo.rs"})
+        self.assertEqual(table["totals"]["unattributed_instances"], 0)
+
+    def test_no_file_anywhere_is_refused_as_unresolvable_decl_file(self) -> None:
+        dies = self._dies({})
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        breakdown = table["totals"]["unattributed_breakdown"]
+        self.assertEqual(breakdown["unresolvable_decl_file"], 1)
+        self.assertEqual(breakdown["unresolvable_file_index"], 0)
+        self.assertEqual(table["totals"]["attributed_instances"], 0)
+        self.assertEqual(table["totals"]["unattributed_samples"][0]["reason"],
+                         "unresolvable_decl_file")
+
+    def test_an_out_of_range_file_index_keeps_its_own_label(self) -> None:
+        dies = self._dies({"DW_AT_specification": "(ref4) <0x30>"},
+                          {"DW_AT_decl_file": "(data1) 9"})
+        table = self._table(dies, files={1: (0, "src/foo.rs")},
+                            ranges={0x40: [(0x1000, 0x1010)]})
+        breakdown = table["totals"]["unattributed_breakdown"]
+        self.assertEqual(breakdown["unresolvable_file_index"], 1)
+        self.assertEqual(breakdown["unresolvable_decl_file"], 0)
+
+    def test_a_cyclic_specification_chain_terminates_and_refuses(self) -> None:
+        dies = self._dies({"DW_AT_specification": "(ref4) <0x30>"},
+                          {"DW_AT_specification": "(ref4) <0x10>"})
+        table = self._table(dies, ranges={0x40: [(0x1000, 0x1010)]})
+        breakdown = table["totals"]["unattributed_breakdown"]
+        self.assertEqual(breakdown["unresolvable_decl_file"], 1)
+        self.assertEqual(table["totals"]["attributed_instances"], 0)
+
+
+class ReadelfStreamingControls(unittest.TestCase):
+    """``readelf --debug-dump`` text is streamed, never buffered, and cleaned up.
+
+    The reported defect was ``subprocess.run(capture_output=True)`` holding the
+    whole info dump of a ``debug=2`` libcrypto and dying at the court's 4 GiB
+    ``RLIMIT_DATA``.  The fixed path writes stdout to a scratch file outside
+    ``/tmp`` and returns a line iterator that unlinks the file when it ends or
+    fails.
+    """
+
+    def setUp(self) -> None:
+        import consumer_closure as cc
+
+        self.cc = cc
+        self._tmp = tempfile.TemporaryDirectory()
+        self.scratch = Path(self._tmp.name)
+        self.subject = self.scratch / "subject.debug"
+        self.subject.write_bytes(b"\x7fELF")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, *, body: str = "", returncode: int = 0,
+             stderr: bytes = b""):
+        def fake(argv, stdout=None, **kwargs):
+            if stdout is not None:
+                stdout.write(body.encode("utf-8"))
+            return SimpleNamespace(returncode=returncode, stderr=stderr)
+        return fake
+
+    def _leftovers(self) -> list[str]:
+        return [p.name for p in self.scratch.iterdir()
+                if p.name != self.subject.name]
+
+    def test_the_dump_is_a_line_iterator_over_a_scratch_file(self) -> None:
+        cc = self.cc
+        body = "line-1\nline-2\nline-3\n"
+        with mock.patch.object(cc.subprocess, "run",
+                               side_effect=self._run(body=body)):
+            stream = cc._readelf_dump(self.subject, "info", self.scratch)
+            self.assertFalse(isinstance(stream, (str, bytes, list)))
+            self.assertIs(iter(stream), stream)
+            self.assertEqual(len(self._leftovers()), 1)
+            self.assertEqual(list(stream), ["line-1", "line-2", "line-3"])
+        self.assertEqual(self._leftovers(), [])
+
+    def test_an_abandoned_stream_unlinks_its_scratch_file(self) -> None:
+        cc = self.cc
+        with mock.patch.object(cc.subprocess, "run",
+                               side_effect=self._run(body="a\nb\n")):
+            stream = cc._readelf_dump(self.subject, "info", self.scratch)
+            self.assertEqual(len(self._leftovers()), 1)
+            stream.close()
+        self.assertEqual(self._leftovers(), [])
+
+    def test_a_failed_run_raises_with_stderr_and_leaves_no_file(self) -> None:
+        cc = self.cc
+        with mock.patch.object(
+                cc.subprocess, "run",
+                side_effect=self._run(returncode=1, body="partial",
+                                      stderr=b"readelf: bad DWARF")):
+            with self.assertRaises(cc.DebugFileRefusal) as raised:
+                cc._readelf_dump(self.subject, "info", self.scratch)
+        self.assertEqual(raised.exception.code, "DEBUG_DUMP_FAILED")
+        self.assertIn("readelf: bad DWARF", str(raised.exception))
+        self.assertEqual(self._leftovers(), [])
+
+    def test_a_large_dump_is_consumed_from_disk_not_memory(self) -> None:
+        cc = self.cc
+        count = 200_000
+
+        def fake(argv, stdout=None, **kwargs):
+            for i in range(count):
+                stdout.write(f"<1><{i:x}>: Abbrev Number: 0\n".encode())
+            return SimpleNamespace(returncode=0, stderr=b"")
+
+        with mock.patch.object(cc.subprocess, "run", side_effect=fake):
+            stream = cc._readelf_dump(self.subject, "info", self.scratch)
+            self.assertIs(iter(stream), stream)
+            self.assertEqual(len(self._leftovers()), 1)
+            seen = sum(1 for _ in stream)
+        self.assertEqual(seen, count)
+        self.assertEqual(self._leftovers(), [])
+
+
 class SafeCompatiblePredicateControls(unittest.TestCase):
     """``safe_compatible`` is a conjunction of five observed conditions.
 
@@ -1060,6 +1875,27 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
             "no refusal condition fired", verdict["failing_conditions"])
         self.assertIn("no_failing_exclusions", reason)
 
+    def test_a_material_non_claim_keeps_no_failing_exclusions_false(self) -> None:
+        verdict = self._adjudicate(closure_discipline={
+            "exclusions_failing": 0,
+            "declared_non_claims": [
+                {"id": "MAT-0001", "material_limit": True}],
+        })
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertIn("no_failing_exclusions", verdict["failing_conditions"])
+        self.assertEqual(
+            verdict["conditions"]["no_failing_exclusions"]["observed"], 0)
+        self.assertEqual(verdict["material_non_claims"], ["MAT-0001"])
+
+    def test_a_non_material_non_claim_does_not_block_graduation(self) -> None:
+        verdict = self._adjudicate(closure_discipline={
+            "exclusions_failing": 0,
+            "declared_non_claims": [
+                {"id": "NONMAT-0001", "material_limit": False}],
+        })
+        self.assertTrue(verdict["safe_compatible"])
+        self.assertEqual(verdict["material_non_claims"], [])
+
 
 def _git(cwd: Path, *argv: str) -> None:
     subprocess.run(["git", *argv], cwd=cwd, check=True, capture_output=True)
@@ -1112,6 +1948,1029 @@ class BuildRelevantDirtyControls(unittest.TestCase):
             self.assertIn("tracked_tree_dirty_build_relevant", state)
             self.assertFalse(state["tracked_tree_dirty"])
             self.assertFalse(state["tracked_tree_dirty_build_relevant"])
+
+
+class _ProbeGraph:
+    """A graph-shaped object the fake closure engine hands back."""
+
+    def __init__(self, path) -> None:
+        self.path = Path(path)
+
+
+class SlotGraphCacheControls(unittest.TestCase):
+    """The disassembly graph is built once per ``(path, digest)``.
+
+    A closure run audits ~134 residual rows against one candidate DSO.  Those
+    rows share the same binary, so rebuilding the graph per row would run 134
+    full ``objdump`` disassemblies; the per-row work must instead be a lookup.
+    The digest is part of the key, so a graph is never reused across candidate
+    identities.
+    """
+
+    PATH = Path("/fake/libcrypto.so.3")
+    DIGEST_A = "a" * 64
+    DIGEST_B = "b" * 64
+
+    class _Engine:
+        def __init__(self) -> None:
+            self.constructions = 0
+
+        def DsoGraph(self, path, workdir):  # noqa: N802 -- mirrors the engine
+            self.constructions += 1
+            return _ProbeGraph(path)
+
+    def setUp(self) -> None:
+        cd._SLOT_GRAPH_CACHE.clear()
+        self.addCleanup(cd._SLOT_GRAPH_CACHE.clear)
+
+    def _call(self, engine, digest):
+        with mock.patch.object(cd, "_closure_engine", return_value=engine):
+            return cd._slot_graph(self.PATH, digest)
+
+    def test_a_second_call_for_the_same_dso_does_not_rebuild_the_graph(self):
+        engine = self._Engine()
+        first = self._call(engine, self.DIGEST_A)
+        second = self._call(engine, self.DIGEST_A)
+        self.assertIs(first, second)
+        self.assertEqual(engine.constructions, 1)
+
+    def test_a_different_digest_rebuilds_the_graph(self):
+        engine = self._Engine()
+        first = self._call(engine, self.DIGEST_A)
+        second = self._call(engine, self.DIGEST_B)
+        self.assertIsNot(first, second)
+        self.assertEqual(engine.constructions, 2)
+        self.assertIn((str(self.PATH), self.DIGEST_A), cd._SLOT_GRAPH_CACHE)
+        self.assertIn((str(self.PATH), self.DIGEST_B), cd._SLOT_GRAPH_CACHE)
+
+    def test_a_second_digest_call_reuses_only_its_own_graph(self):
+        engine = self._Engine()
+        first = self._call(engine, self.DIGEST_A)
+        other = self._call(engine, self.DIGEST_B)
+        again = self._call(engine, self.DIGEST_A)
+        self.assertIs(first, again)
+        self.assertIsNot(first, other)
+        self.assertEqual(engine.constructions, 2)
+
+
+class ResidualSiteIndexControls(unittest.TestCase):
+    """The residual-site index makes the coverage row adjudicable from shards.
+
+    The coverage row used to be an unarguable count: 2,345 of 2,545 reachable
+    unresolved sites had no per-site record because only 200 were embedded.  The
+    index writes every residual site to fixed-size shards while the sidecar
+    streams, and the coverage row passes only when the shard files re-hash to the
+    recorded root and their line counts sum to the reachable population.
+    """
+
+    SHARD_SIZE = 4
+
+    def _produce(self, tmp, n, shard_size=None):
+        import consumer_closure as cc
+
+        path = Path(tmp) / "edge-records.abcdef0123456789.jsonl"
+        rows = {("libcrypto.so.3", hex(0x1000 + i)): {
+            "dso": "libcrypto.so.3", "dso_sha256": "a" * 64,
+            "function": hex(0x100 + i),
+            "call_site": hex(0x1000 + i), "reason": "r%d" % i,
+            "class": "field", "text": "t%d" % i}
+            for i in range(n)}
+        stream = cc.EdgeRecordStream(
+            None, path=path, sample_cap=10, reachable_residual=rows,
+            shard_size=shard_size)
+        for i in range(n):
+            stream({
+                "edge_id": "edge-%d" % i,
+                "dso_sha256": "a" * 64,
+                "disposition": cc.DISPOSITION_UNRESOLVED,
+                "semantic_identity": {"artifact_local_witness": {
+                    "module": "libcrypto.so.3",
+                    "function_address": hex(0x100 + i),
+                    "site_address": hex(0x1000 + i)}},
+            })
+        # A few non-residual records must not enter the index.
+        for j in range(3):
+            stream({
+                "edge_id": "other-%d" % j,
+                "dso_sha256": "a" * 64,
+                "disposition": cc.DISPOSITION_PROVED,
+                "semantic_identity": {"artifact_local_witness": {
+                    "module": "libcrypto.so.3",
+                    "function_address": hex(0x900 + j),
+                    "site_address": hex(0x9000 + j)}},
+            })
+        stream.close()
+        pattern = str(Path(tmp) / stream.residual_index.filename_template)
+        index = stream.residual_index.summary(pattern)
+        return stream, index
+
+    def _reachable_ledger(self, population, extra=()):
+        entries = sorted(
+            [f"libcrypto.so.3:{hex(0x100 + i)}:f{i}" for i in range(population)]
+            + list(extra))
+        digest = hashlib.sha256()
+        for entry in entries:
+            digest.update(entry.encode() + b"\n")
+        return {
+            "reachable_functions": entries,
+            "reachable_functions_sha256": digest.hexdigest(),
+        }
+
+    def _receipt(self, index, population, embedded=1, ledger=None):
+        sidecar = (Path(index["shard_pattern"].format(ordinal=0)).parent
+                   / "edge-records.abcdef0123456789.jsonl")
+        sidecar_bytes = sidecar.read_bytes()
+        return {
+            "candidate_identity": {"libcrypto_so_3_sha256": "a" * 64},
+            "graph": {"closure": (
+                self._reachable_ledger(population)
+                if ledger is None else ledger)},
+            "precision": {
+                "totals": {"reachable_unresolved_sites": population},
+                "residual_sites": [
+                    {"dso": "libcrypto.so.3", "function": "0x100",
+                     "call_site": "0x1000", "reason": "r", "class": "field",
+                     "text": "t"} for _ in range(embedded)],
+            },
+            "edge_provenance": {
+                "records_path": "edge-records.abcdef0123456789.jsonl",
+                "records_sha256": hashlib.sha256(sidecar_bytes).hexdigest(),
+                "sidecar_lines": sidecar_bytes.count(b"\n"),
+                "residual_site_index": index,
+            },
+        }
+
+    def _append_sidecar_line(self, tmp, *, function, site, disposition,
+                             demotion=None, module="libcrypto.so.3",
+                             digest="a" * 64):
+        path = Path(tmp) / "edge-records.abcdef0123456789.jsonl"
+        record = {
+            "edge_id": "extra-sidecar-record",
+            "dso_sha256": digest,
+            "disposition": disposition,
+            "disposition_demotion": demotion,
+            "semantic_identity": {"artifact_local_witness": {
+                "module": module,
+                "function_address": function,
+                "site_address": site}},
+        }
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+    def test_the_index_round_trips_and_the_root_verifies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self.assertEqual(index["total_records"], 10)
+            self.assertEqual(index["shard_count"], 3)  # 4 + 4 + 2
+            verified = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(verified["verified"], verified["refusals"])
+            self.assertEqual(verified["recomputed_root"], index["root"])
+            # The unmodified shards report the distinct identity count, the
+            # shard count and the root on the checkable result.
+            self.assertEqual(verified["identity_count"], 10)
+            self.assertEqual(verified["population_identities"], 10)
+            result = verified["check"]["result"]
+            self.assertEqual(result["identity_count"], 10)
+            self.assertEqual(result["shard_count"], 3)
+            self.assertEqual(result["root"], index["root"])
+            # Each shard's line count is what the index records.
+            for ordinal, shard in enumerate(stream.residual_index._shards):
+                path = Path(tmp) / shard["file"]
+                self.assertEqual(path.read_bytes().count(b"\n"),
+                                 shard["records"])
+
+    def test_the_producer_and_verifier_agree_on_the_root(self):
+        import consumer_closure as cc
+
+        digests = ["%064x" % i for i in range(5)]
+        self.assertEqual(cc.residual_index_root(digests),
+                         cd._residual_index_root(digests))
+
+    def test_the_coverage_row_passes_from_the_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            rows = cd._coverage_rows(receipt, "consumer", Path(tmp))
+            cov = [r for r in rows if r["id"] == "EX-CONSUMER-COV-0001"][0]
+            self.assertTrue(cov["bar"]["passes"], cov["bar"])
+            self.assertEqual(cov["bar"]["disposition"],
+                             cd.DISPOSITION_ARGUMENT)
+            self.assertEqual(cov["check"]["result"]["root"], index["root"])
+            self.assertEqual(cov["check"]["result"]["shard_count"],
+                             index["shard_count"])
+            self.assertEqual(cov["check"]["result"]["total_records"], 10)
+
+    def test_a_truncated_index_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            truncated = dict(index, total_records=9)
+            rows = cd._coverage_rows(self._receipt(truncated, 10),
+                                     "consumer", Path(tmp))
+            cov = rows[0]
+            self.assertFalse(cov["bar"]["passes"])
+            self.assertIn("have no per-site record", cov["statement"])
+            result = cd.residual_site_index(self._receipt(truncated, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertIn("CD_RESIDUAL_INDEX_TOTAL",
+                          [r["code"] for r in result["refusals"]])
+
+    def test_a_shard_whose_digest_does_not_match_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            shard = Path(index["shard_pattern"].format(ordinal=1))
+            data = shard.read_bytes()
+            shard.write_bytes(data.replace(b"{", b"[", 1))
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertIn("CD_RESIDUAL_INDEX_ROOT",
+                          [r["code"] for r in result["refusals"]])
+
+    def _rewrite_line(self, index, ordinal, line_index, replacement):
+        path = Path(index["shard_pattern"].format(ordinal=ordinal))
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines[line_index] = json.dumps(replacement, sort_keys=True) + "\n"
+        path.write_text("".join(lines), encoding="utf-8")
+
+    def _retie_root(self, index):
+        digests = []
+        for ordinal in range(index["shard_count"]):
+            path = Path(index["shard_pattern"].format(ordinal=ordinal))
+            digests.append(hashlib.sha256(path.read_bytes()).hexdigest())
+        return dict(index, root=cd._residual_index_root(digests))
+
+    def _first_code(self, result, code):
+        return [r for r in result["refusals"] if r["code"] == code]
+
+    def test_a_duplicated_site_with_an_omitted_identity_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            shard = Path(index["shard_pattern"].format(ordinal=0))
+            records = [json.loads(line) for line in
+                       shard.read_text(encoding="utf-8").splitlines()]
+            # Duplicate the second record over the first: the total is unchanged
+            # and one genuine identity is omitted.
+            self._rewrite_line(index, 0, 0, records[1])
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            duplicate = self._first_code(result, "CD_RESIDUAL_INDEX_DUPLICATE")
+            omitted = self._first_code(result, "CD_RESIDUAL_INDEX_OMITTED")
+            self.assertTrue(duplicate, result["refusals"])
+            self.assertTrue(omitted, result["refusals"])
+            self.assertIn("0x1001", duplicate[0]["detail"])
+            self.assertIn("0x1000", omitted[0]["detail"])
+
+    def test_a_record_replaced_by_a_different_site_fails_set_equality(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self._rewrite_line(index, 0, 0, {
+                "dso": "libcrypto.so.3", "dso_sha256": "a" * 64,
+                "function": "0xdead",
+                "call_site": "0xdead", "reason": "r", "class": "field",
+                "text": "t", "sidecar_line": 1})
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            unexpected = self._first_code(
+                result, "CD_RESIDUAL_INDEX_UNEXPECTED")
+            omitted = self._first_code(result, "CD_RESIDUAL_INDEX_OMITTED")
+            self.assertTrue(unexpected, result["refusals"])
+            self.assertTrue(omitted, result["refusals"])
+            self.assertIn("0xdead", unexpected[0]["detail"])
+            self.assertIn("0x1000", omitted[0]["detail"])
+
+    def test_a_malformed_record_fails_rather_than_being_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self._rewrite_line(index, 0, 0, {
+                "dso": "libcrypto.so.3", "function": "not-hex",
+                "call_site": "0x1000", "reason": "r", "class": "field",
+                "text": "t", "sidecar_line": 1})
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            malformed = self._first_code(result, "CD_RESIDUAL_INDEX_MALFORMED")
+            self.assertTrue(malformed, result["refusals"])
+            self.assertIn("not-hex", malformed[0]["detail"])
+
+    def test_a_record_from_another_candidate_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            self._rewrite_line(index, 0, 0, {
+                "dso": "libother.so.3", "function": "0x100",
+                "call_site": "0x1000", "reason": "r", "class": "field",
+                "text": "t", "sidecar_line": 1})
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            candidate = self._first_code(result, "CD_RESIDUAL_INDEX_CANDIDATE")
+            self.assertTrue(candidate, result["refusals"])
+            self.assertIn("libother.so.3", candidate[0]["detail"])
+
+    def test_an_empty_candidate_mapping_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            # No ``*_sha256`` key: nothing can bind a record to a build.
+            receipt["candidate_identity"] = {"install_prefix": "nowhere"}
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            candidate = self._first_code(result, "CD_RESIDUAL_INDEX_CANDIDATE")
+            self.assertTrue(candidate, result["refusals"])
+            self.assertIn("empty candidate-module", candidate[0]["detail"])
+
+    def _shard_records(self, index, ordinal=0):
+        path = Path(index["shard_pattern"].format(ordinal=ordinal))
+        return [json.loads(line) for line in
+                path.read_text(encoding="utf-8").splitlines()]
+
+    def test_a_record_with_a_module_name_and_no_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            records = self._shard_records(index)
+            record = dict(records[0])
+            record.pop("dso_sha256", None)
+            self._rewrite_line(index, 0, 0, record)
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            digest = self._first_code(
+                result, "CD_RESIDUAL_INDEX_CANDIDATE_DIGEST")
+            self.assertTrue(digest, result["refusals"])
+            self.assertIn("module name alone is not identity",
+                          digest[0]["detail"])
+
+    def test_a_record_from_a_different_build_with_the_same_module_is_refused(self):
+        # Negative control: the module name matches, only the artifact digest
+        # differs.  A name-only binding would accept this record.
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            records = self._shard_records(index)
+            record = dict(records[0])
+            self.assertEqual(record["dso"], "libcrypto.so.3")
+            record["dso_sha256"] = "b" * 64
+            self._rewrite_line(index, 0, 0, record)
+            index = self._retie_root(index)
+            result = cd.residual_site_index(self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            digest = self._first_code(
+                result, "CD_RESIDUAL_INDEX_CANDIDATE_DIGEST")
+            self.assertTrue(digest, result["refusals"])
+            self.assertIn("libcrypto.so.3", digest[0]["detail"])
+            self.assertIn("b" * 64, digest[0]["detail"])
+
+    def test_a_sidecar_digest_mismatch_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            receipt["edge_provenance"]["records_sha256"] = "0" * 64
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_SIDECAR_DIGEST"), result["refusals"])
+
+    def test_an_absent_sidecar_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            del receipt["edge_provenance"]["records_sha256"]
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_SIDECAR_DIGEST"), result["refusals"])
+
+    def test_a_ledger_entry_that_disagrees_with_its_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            ledger = receipt["graph"]["closure"]
+            ledger["reachable_functions"][0] = "libcrypto.so.3:0xdead:f0"
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
+
+    def test_an_absent_ledger_digest_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            del receipt["graph"]["closure"]["reachable_functions_sha256"]
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
+
+    def test_an_unresolved_site_outside_the_reachable_set_is_not_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            # Function 0x900 is not in the receipt's reachable-function ledger,
+            # so this unresolved site is not in the shard population and its
+            # absence must not be reported as an omission.
+            self._append_sidecar_line(
+                tmp, function="0x900", site="0x9000",
+                disposition="UNRESOLVED")
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(result["verified"], result["refusals"])
+            self.assertEqual(result["population_identities"], 10)
+
+    def test_a_demoted_unresolved_site_is_not_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            # A record demoted to UNRESOLVED from a proved set was
+            # graph-resolved, so it is not a residual site even though its
+            # containing function is reachable.
+            self._append_sidecar_line(
+                tmp, function="0x100", site="0xffff",
+                disposition="UNRESOLVED", demotion="empty-target-set")
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertTrue(result["verified"], result["refusals"])
+            self.assertEqual(result["population_identities"], 10)
+
+    def test_an_omitted_reachable_site_still_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            # The function is reachable and the record is not demoted, so this
+            # is a genuine population member; its absent shard row is an
+            # omission, not an unreachable site.
+            self._append_sidecar_line(
+                tmp, function="0x100", site="0xffff",
+                disposition="UNRESOLVED")
+            result = cd.residual_site_index(
+                self._receipt(index, 10), Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_OMITTED"), result["refusals"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_POPULATION"), result["refusals"])
+
+    def test_a_moved_reachable_ledger_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            receipt["graph"]["closure"]["reachable_functions_sha256"] = "0" * 64
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
+
+    def test_a_missing_reachable_ledger_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _stream, index = self._produce(tmp, 10, self.SHARD_SIZE)
+            receipt = self._receipt(index, 10)
+            del receipt["graph"]
+            result = cd.residual_site_index(receipt, Path(tmp))
+            self.assertFalse(result["verified"])
+            self.assertTrue(self._first_code(
+                result, "CD_RESIDUAL_INDEX_REACHABILITY"), result["refusals"])
+
+    def test_the_writer_streams_shards_and_holds_no_records(self):
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            writer = cc.ResidualSiteIndexWriter(
+                Path(tmp), "shard-{ordinal:05d}.jsonl", shard_size=3)
+            # Lazy: no shard file exists until the first record is added.
+            self.assertIsNone(writer._fh)
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [])
+            for i in range(7):
+                writer.add({"dso": "d", "call_site": hex(i),
+                            "reason": "r", "class": "field", "text": "t"})
+                # At most one shard file is open, and closed shards are digests only.
+                self.assertEqual(sum(1 for p in Path(tmp).iterdir()
+                                     if p.name.endswith(".jsonl")),
+                                 min(3, (i // 3) + 1))
+                for shard in writer._shards:
+                    self.assertEqual(set(shard), {"file", "sha256", "records"})
+            writer.close()
+            self.assertEqual(writer.total, 7)
+            self.assertEqual([s["records"] for s in writer._shards], [3, 3, 1])
+            self.assertEqual(len(writer.summary()["root"]), 64)
+
+
+ANALYSIS_COMPLETENESS_LIMIT = (
+    "the analysis identity binds the enumerated analysis inputs "
+    "(sections, relocations, defined and dynamic symbol tables, loader "
+    "entries); it is not a proof of input completeness: a derivation that "
+    "starts reading a new section must extend the enumeration, and two "
+    "candidates with identical enumerated inputs but a different "
+    "unenumerated fact would collide")
+
+
+def _read_set_receipt(read_set: dict) -> dict:
+    return {
+        "family": "synthetic",
+        "candidate_identity": {
+            "install_prefix": "artifacts/install",
+            "libcrypto_so_3_sha256": "a" * 64,
+        },
+        "source_identity": {
+            "repository_head": "0" * 40,
+            "inventory_path": "does/not/exist.json",
+        },
+        "graph": {"limits": [ANALYSIS_COMPLETENESS_LIMIT]},
+        "precision": {"analysis_read_set": read_set},
+    }
+
+
+def _declared_read_set(*, observed_sections, undeclared=None) -> dict:
+    undeclared = undeclared or []
+    return {
+        "schema": "openssl-rs/campaign/safe-c33/analysis-read-set/v1",
+        "declared_sections": [".text", ".rodata"],
+        "declared_files": ["libcrypto.so.3"],
+        "observed_sections": observed_sections,
+        "observed_files": ["/artifacts/install/lib/libcrypto.so.3"],
+        "observed_section_count": len(observed_sections),
+        "observed_file_count": 1,
+        "undeclared": undeclared,
+        "first_undeclared": undeclared[0] if undeclared else None,
+        "nonempty": bool(observed_sections),
+        "within_declared": not undeclared,
+        "declaration_covers_observed": not undeclared,
+    }
+
+
+def _analysis_limit_row(receipt: dict):
+    audit = cd.audit_receipt_dict(receipt, consumer="synthetic")
+    rows = [r for r in audit["rows"]
+            if r.get("limit_kind") == "analysis-input-completeness"]
+    assert len(rows) == 1, rows
+    return rows[0]
+
+
+class AnalysisReadSetWitnessControls(unittest.TestCase):
+    """LIMIT-0004 is derivable from the executed derivation's read-set."""
+
+    def test_the_recorder_captures_a_real_subject(self) -> None:
+        import consumer_closure as cc
+
+        subject = Path("/bin/true")
+        if not subject.is_file():
+            self.skipTest("/bin/true is unavailable")
+        recorder = cc.AnalysisReadSet()
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = cc.DsoGraph(subject, Path(tmp), read_set=recorder)
+        identity = cc.analysis_identity({graph.name: graph})
+        summary = cc.analysis_read_set_summary(recorder, identity)
+        self.assertTrue(summary["nonempty"])
+        self.assertTrue(summary["within_declared"], summary["undeclared"])
+        self.assertGreater(summary["observed_section_count"], 0)
+        self.assertIn({"module": graph.name, "section": ".text"},
+                      summary["observed_sections"])
+        self.assertIn(".text", summary["declared_sections"])
+
+    def test_an_undeclared_section_is_detected(self) -> None:
+        import consumer_closure as cc
+
+        recorder = cc.AnalysisReadSet()
+        recorder.record_section("libcrypto.so.3", ".text")
+        recorder.record_section("libcrypto.so.3", ".debug_info",
+                                start=0, end=16)
+        identity = {
+            "included_sections": [".text"],
+            "modules": {"libcrypto.so.3": {
+                "sections": [{"name": ".text"}],
+                "dso_sha256": "b" * 64,
+            }},
+        }
+        summary = cc.analysis_read_set_summary(recorder, identity)
+        self.assertFalse(summary["within_declared"])
+        self.assertEqual(summary["first_undeclared"], {
+            "kind": "section", "module": "libcrypto.so.3",
+            "section": ".debug_info"})
+
+    def test_an_empty_read_set_fails(self) -> None:
+        read_set = _declared_read_set(observed_sections=[])
+        row = _analysis_limit_row(_read_set_receipt(read_set))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("empty", row["reason"])
+
+    def test_an_undeclared_observed_input_fails(self) -> None:
+        undeclared = [{"kind": "section", "module": "libcrypto.so.3",
+                       "section": ".debug_info"}]
+        read_set = _declared_read_set(
+            observed_sections=[{"module": "libcrypto.so.3",
+                                "section": ".debug_info"}],
+            undeclared=undeclared)
+        row = _analysis_limit_row(_read_set_receipt(read_set))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn(".debug_info", row["reason"])
+        self.assertIn("does not declare", row["reason"])
+
+    def test_a_declared_and_covered_read_set_passes(self) -> None:
+        read_set = _declared_read_set(
+            observed_sections=[{"module": "libcrypto.so.3",
+                                "section": ".text"}])
+        row = _analysis_limit_row(_read_set_receipt(read_set))
+        self.assertTrue(row["bar"]["passes"], row["bar"])
+        self.assertEqual(row["bar"]["disposition"],
+                         cd.DISPOSITION_ARGUMENT)
+        self.assertEqual(row["check"]["result"]["decision"],
+                         "read-set-within-declared")
+
+    def test_a_read_set_that_disagrees_with_the_identity_fails(self) -> None:
+        read_set = _declared_read_set(
+            observed_sections=[{"module": "libcrypto.so.3",
+                                "section": ".text"}])
+        receipt = _read_set_receipt(read_set)
+        receipt["graph"]["closure"] = {"analysis_identity": {
+            "included_sections": [".text", ".rodata", ".data"]}}
+        row = _analysis_limit_row(receipt)
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("disagrees", row["reason"])
+        self.assertIn(".data", row["reason"])
+
+    def test_an_absent_read_set_keeps_the_limit_failing(self) -> None:
+        receipt = _read_set_receipt({})
+        receipt["precision"].pop("analysis_read_set")
+        row = _analysis_limit_row(receipt)
+        self.assertFalse(row["bar"]["passes"])
+        # A receipt that predates the witness keeps its historical row shape.
+        self.assertEqual(row["source"], "graph.limits[0]")
+        self.assertEqual(row["bar"]["disposition"],
+                         cd.DISPOSITION_ADMITTED)
+
+
+def _whole_file_read_set(*, inputs=None, expected=None, missing=None,
+                         extra=None, binding_match: bool = True) -> dict:
+    """A synthetic whole-file read-set witness for the LIMIT-0004 controls."""
+    inputs = inputs if inputs is not None else [
+        {"path": "/artifacts/install/lib/libcrypto.so.3", "size": 10,
+         "sha256": "c" * 64}]
+    expected = expected if expected is not None else [
+        "/artifacts/install/lib/libcrypto.so.3"]
+    missing = missing or []
+    extra = extra or []
+    return {
+        "schema": "openssl-rs/campaign/safe-c33/analysis-read-set-files/v1",
+        "root": "d" * 64,
+        "inputs": inputs,
+        "input_count": len(inputs),
+        "expected": expected,
+        "expected_count": len(expected),
+        "missing": missing,
+        "extra": extra,
+        "read_set_complete": not missing and not extra,
+        "candidate_binding": {
+            "all_match": binding_match,
+            "rows": [] if binding_match else [{
+                "soname": "libcrypto.so.3",
+                "recorded_sha256": "c" * 64,
+                "installed_candidate_sha256": "e" * 64,
+                "inventory_sha256": "c" * 64,
+                "match": False}],
+        },
+    }
+
+
+def _section_read_set_with_files(whole: dict) -> dict:
+    read_set = _declared_read_set(
+        observed_sections=[{"module": "libcrypto.so.3", "section": ".text"}])
+    read_set["read_set"] = whole
+    return read_set
+
+
+class WholeFileReadSetWitnessControls(unittest.TestCase):
+    """LIMIT-0004 is also witnessed at whole-file (path, size, sha256) level."""
+
+    def test_the_recorder_streams_and_deduplicates(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            subject = Path(tmp) / "input.bin"
+            subject.write_bytes(b"x" * 4096)
+            recorder = cc.ReadSetRecorder()
+            first = recorder.record(subject)
+            second = recorder.record(subject)  # must not re-hash or duplicate
+            self.assertEqual(first, second)
+            self.assertEqual(len(recorder.rows()), 1)
+            self.assertEqual(recorder.rows()[0]["size"], 4096)
+            self.assertEqual(recorder.rows()[0]["sha256"], first)
+            summary = cc.read_set_summary(
+                recorder, [subject], {"all_match": True, "rows": []})
+            self.assertTrue(summary["read_set_complete"])
+            self.assertEqual(len(summary["root"]), 64)
+            self.assertEqual(summary["missing"], [])
+            self.assertEqual(summary["extra"], [])
+
+    def test_the_root_is_domain_separated_and_order_independent(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp) / "a"
+            b = Path(tmp) / "b"
+            a.write_bytes(b"a")
+            b.write_bytes(b"b")
+            first = cc.ReadSetRecorder()
+            for p in (a, b):
+                first.record(p)
+            second = cc.ReadSetRecorder()
+            for p in (b, a):
+                second.record(p)
+            root = first.digest_root()
+            self.assertEqual(root, second.digest_root())
+            self.assertEqual(len(root), 64)
+            # The domain separator means the root is not a bare digest of the
+            # same tuples in another schema.
+            bare = hashlib.sha256()
+            for row in first.rows():
+                bare.update(
+                    f"{row['path']}\0{row['size']}\0{row['sha256']}\n".encode())
+            self.assertNotEqual(root, bare.hexdigest())
+
+    def test_a_complete_whole_file_read_set_passes(self) -> None:
+        whole = _whole_file_read_set()
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertTrue(row["bar"]["passes"], row["bar"])
+        self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ARGUMENT)
+        self.assertEqual(row["check"]["result"]["read_set_root"], "d" * 64)
+        self.assertTrue(row["check"]["result"]["read_set_complete"])
+
+    def test_an_expected_but_unread_input_refuses(self) -> None:
+        whole = _whole_file_read_set(
+            expected=["/artifacts/install/lib/libcrypto.so.3",
+                      "/artifacts/install/lib/libssl.so.3"],
+            missing=["/artifacts/install/lib/libssl.so.3"])
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("incomplete", row["reason"])
+        self.assertIn("libssl.so.3", row["reason"])
+
+    def test_an_extra_input_is_reported(self) -> None:
+        whole = _whole_file_read_set(extra=["/surprise/read.so"])
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("extra", row["reason"])
+        self.assertIn("/surprise/read.so", row["reason"])
+
+    def test_a_candidate_binding_mismatch_refuses(self) -> None:
+        whole = _whole_file_read_set(binding_match=False)
+        row = _analysis_limit_row(
+            _read_set_receipt(_section_read_set_with_files(whole)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("not bound", row["reason"])
+        self.assertIn("libcrypto.so.3", row["reason"])
+
+    def test_the_candidate_binding_matches_dso_install_and_inventory(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "install"
+            (install / "lib").mkdir(parents=True)
+            dso = install / "lib" / "libcrypto.so.3"
+            dso.write_bytes(b"crypto")
+            digest = hashlib.sha256(b"crypto").hexdigest()
+            recorder = cc.ReadSetRecorder()
+            recorder.record(dso)
+            classification = {"openssl_sonames": {"libcrypto.so.3": {
+                "resolved_path": str(dso), "inventory_sha256": digest}}}
+            binding = cc._candidate_dso_binding(
+                recorder, install, classification)
+            self.assertTrue(binding["all_match"], binding)
+            # A disagreeing inventory digest refuses the binding.
+            classification["openssl_sonames"]["libcrypto.so.3"][
+                "inventory_sha256"] = "0" * 64
+            binding = cc._candidate_dso_binding(
+                recorder, install, classification)
+            self.assertFalse(binding["all_match"])
+
+
+INLINING_LIMIT = (
+    "inlined callees have no out-of-line function node; their code is "
+    "attributed to the caller, so a source file whose only contribution is "
+    "inlined has no node of its own")
+
+INLINED_RANGE_SCHEMA = "openssl-rs/campaign/safe-c33/inlined-range-side-table/v1"
+
+
+def _inlined_side_table(*, files=None, unattributed: int = 0) -> dict:
+    if files is None:
+        files = {
+            "library/core/src/ptr/mut_ptr.rs": {
+                "inlined_instances": 2, "range_count": 2,
+                "ranges": [[0x1000, 0x1010], [0x2000, 0x2010]]},
+        }
+    ranges = sum(row.get("range_count", 0) for row in files.values())
+    instances = sum(row.get("inlined_instances", 0) for row in files.values())
+    return {
+        "schema": INLINED_RANGE_SCHEMA,
+        "debug_file": {"sha256": "d" * 64, "gnu_build_id": "e" * 40},
+        "candidate_identity": {
+            "install_prefix": "artifacts/install",
+            "libcrypto_so_3_sha256": "a" * 64,
+            "libssl_so_3_sha256": None,
+            "source_head": "0" * 40,
+            "inventory_path": "does/not/exist.json",
+            "debug_file_sha256": "d" * 64,
+            "gnu_build_id": "e" * 40,
+        },
+        "files": files,
+        "totals": {
+            "files": len(files),
+            "ranges": ranges,
+            "inlined_instances": instances + unattributed,
+            "attributed_instances": instances,
+            "unattributed_instances": unattributed,
+        },
+    }
+
+
+def _inlining_receipt(table=None, *, debug: bool = True) -> dict:
+    candidate = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": "a" * 64,
+    }
+    if debug:
+        candidate["debug_file"] = {"sha256": "d" * 64,
+                                   "gnu_build_id": "e" * 40}
+    receipt = {
+        "family": "synthetic",
+        "candidate_identity": candidate,
+        "source_identity": {
+            "repository_head": "0" * 40,
+            "inventory_path": "does/not/exist.json",
+        },
+        "graph": {"limits": [INLINING_LIMIT]},
+        "precision": {},
+    }
+    if table is not None:
+        receipt["precision"]["inlined_ranges"] = table
+    return receipt
+
+
+def _inlining_limit_row(receipt: dict):
+    audit = cd.audit_receipt_dict(receipt, consumer="synthetic")
+    rows = [r for r in audit["rows"] if r.get("limit_kind") == "inlining"]
+    assert len(rows) == 1, rows
+    return rows[0]
+
+
+class InlinedRangeSideTableControls(unittest.TestCase):
+    """LIMIT-0001 is derivable only from a complete attribution side table."""
+
+    def test_an_absent_side_table_with_a_debug_identity_fails(self) -> None:
+        row = _inlining_limit_row(_inlining_receipt(None))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("no precision.inlined_ranges", row["reason"])
+
+    def test_an_empty_side_table_fails(self) -> None:
+        row = _inlining_limit_row(
+            _inlining_receipt(_inlined_side_table(files={})))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("empty", row["reason"])
+
+    def test_a_nonzero_unattributed_count_fails(self) -> None:
+        row = _inlining_limit_row(
+            _inlining_receipt(_inlined_side_table(unattributed=1)))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("unattributed", row["reason"])
+
+    def test_a_candidate_identity_that_differs_fails(self) -> None:
+        table = _inlined_side_table()
+        table["candidate_identity"]["libcrypto_so_3_sha256"] = "b" * 64
+        row = _inlining_limit_row(_inlining_receipt(table))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertIn("identity", row["reason"])
+
+    def test_a_complete_table_passes_and_reports_its_totals(self) -> None:
+        row = _inlining_limit_row(_inlining_receipt(_inlined_side_table()))
+        self.assertTrue(row["bar"]["passes"], row["bar"])
+        self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ARGUMENT)
+        self.assertEqual(row["check"]["result"]["files"], 1)
+        self.assertEqual(row["check"]["result"]["ranges"], 2)
+        self.assertIn("2 inlined range(s)", row["reason"])
+        self.assertIn("1 source file(s)", row["reason"])
+
+    def test_a_historical_receipt_without_the_field_stays_admitted(self) -> None:
+        row = _inlining_limit_row(_inlining_receipt(None, debug=False))
+        self.assertFalse(row["bar"]["passes"])
+        self.assertEqual(row["source"], "graph.limits[0]")
+        self.assertEqual(row["bar"]["disposition"], cd.DISPOSITION_ADMITTED)
+
+
+class DsoResolverRuleControls(unittest.TestCase):
+    """The `dso_shared` LazySymbol publication resolver.
+
+    The new rule is narrow: the store to the enumerated cell must come from the
+    documented resolver -- an inlined `dlsym` (name in `%rsi`) or the in-image
+    `resolve_shared_symbol` helper (name in `%rdi`) -- and the name literal must
+    be the cell's declared export.  A different callee, a different stored
+    register, or a foreign literal is still refused, and an unlisted cell is not
+    recognised at all.
+    """
+
+    CELL = 0x9000
+    STRING = 0x5000
+    CLEANUP = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10dso_shared15"
+               "OPENSSL_CLEANUP.llvm.1")
+    UNLISTED = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10dso_shared11"
+                "SOME_OTHER.llvm.1")
+
+    class _Fake:
+        def __init__(self, insns, symbol, literal):
+            self.functions = [(0x1000, insns)]
+            self.funcs = {0x1000: "f"}
+            self.names_at = {0x9000: [symbol]}
+            self._literal = literal
+
+        def cstring_at(self, addr):
+            return self._literal if addr == 0x5000 else None
+
+    @classmethod
+    def _insns(cls, *, callee="resolve_shared_symbol", value="%rax",
+               cell=0x9000, symbol=None):
+        symbol = cls.CLEANUP if symbol is None else symbol
+        if callee == "resolve_shared_symbol":
+            head = [
+                (0x1000, "lea    0x5000(%rip),%rdi        # 5000 <anon>"),
+                (0x1007, "xor    %esi,%esi"),
+                (0x1009, "call   2000 <_RNdso_shared21resolve_shared_symbol>")
+                ,
+            ]
+        elif callee == "dlsym":
+            head = [
+                (0x1000, "xor    %edi,%edi"),
+                (0x1002, "lea    0x5000(%rip),%rsi        # 5000 <anon>"),
+                (0x1009, "call   2000 <dlsym@plt>"),
+            ]
+        else:
+            head = [
+                (0x1000, "lea    0x5000(%rip),%rdi        # 5000 <anon>"),
+                (0x1007, "xor    %esi,%esi"),
+                (0x1009, "call   2000 <some_other_helper>"),
+            ]
+        tail = [
+            (0x100e, "test   %rax,%rax"),
+            (0x1011, "je     0x1020"),
+            (0x1013, "mov    %s,0x9000(%%rip)        # %x <%s>"
+             % (value, cell, symbol)),
+            (0x101a, "movb   $0x2,0x9008(%%rip)        # %x <state>"
+             % (cell + 8,)),
+        ]
+        return head + tail
+
+    @classmethod
+    def _graph(cls, **kw):
+        symbol = kw.get("symbol") or cls.CLEANUP
+        literal = kw.pop("literal", "OPENSSL_cleanup")
+        return cls._Fake(cls._insns(**kw), symbol, literal)
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    def test_the_cleanup_cell_is_enumerated(self) -> None:
+        graph = self._graph()
+        cell = self.cc._e7dso_cell(graph, self.CELL)
+        self.assertIsNotNone(cell)
+        self.assertEqual(cell["export"], "OPENSSL_cleanup")
+
+    def test_an_unlisted_cell_is_not_recognised(self) -> None:
+        graph = self._graph(symbol=self.UNLISTED)
+        self.assertIsNone(self.cc._e7dso_cell(graph, self.CELL))
+
+    def test_the_resolve_helper_publication_is_a_writer(self) -> None:
+        graph = self._graph(callee="resolve_shared_symbol")
+        kind, info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "writer")
+        self.assertEqual(info["export"], "OPENSSL_cleanup")
+        self.assertEqual(why, "OPENSSL_cleanup")
+
+    def test_the_inlined_dlsym_publication_is_a_writer(self) -> None:
+        graph = self._graph(callee="dlsym")
+        kind, info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "writer")
+        self.assertEqual(why, info["export"])
+
+    def test_a_different_callee_is_still_refused(self) -> None:
+        graph = self._graph(callee="other")
+        kind, _info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "refuse")
+        self.assertEqual(why, "cell-store-caller-is-not-dlsym")
+
+    def test_a_different_stored_register_is_still_refused(self) -> None:
+        graph = self._graph(value="%rdx")
+        kind, _info, why, _extra = self.cc._e7dso_store_signature(
+            graph, graph.functions[0][1], 5)
+        self.assertEqual(kind, "refuse")
+        self.assertEqual(why, "cell-store-value-is-not-the-dlsym-return")
+
+    def test_a_foreign_literal_is_a_writer_defect(self) -> None:
+        graph = self._Fake(self._insns(callee="resolve_shared_symbol"),
+                           self.CLEANUP, "EVP_something_else")
+        writers, _artifacts, defects = self.cc._e7dso_cell_writers(
+            graph, self.CELL)
+        self.assertEqual(writers, [])
+        self.assertTrue(any(d["reason"] == "dlsym-literal-is-not-the-export"
+                            for d in defects), defects)
 
 
 if __name__ == "__main__":

@@ -47,6 +47,7 @@
 #include <time.h>
 #include <sys/resource.h>
 #include <sched.h>
+#include <unistd.h>
 
 #define DATA_LEN 8192
 #define MSG_LEN 64
@@ -128,11 +129,49 @@ static long parse_iter(const char *s, long dflt)
     return v > 0 ? v : dflt;
 }
 
+/* Peak resident set size observed so far, in KiB. */
+static long read_vm_hwm_kb(void)
+{
+    FILE *f = fopen("/proc/self/status", "r");
+    char line[256];
+    long kb = -1;
+
+    if (f == NULL)
+        return -1;
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "VmHWM:", 6) == 0) {
+            kb = strtol(line + 6, NULL, 10);
+            break;
+        }
+    }
+    fclose(f);
+    return kb;
+}
+
+/*
+ * Per-operation peak RSS. VmHWM and ru_maxrss are monotonic high-water marks,
+ * so this is the process peak reached up to and including the named operation,
+ * not that operation's incremental footprint. The single final process peak is
+ * also reported at exit as `# rss_max_kb=`.
+ */
+static void report_rss(const char *name)
+{
+    struct rusage ru;
+    long hwm = read_vm_hwm_kb();
+    long rss = -1;
+
+    if (getrusage(RUSAGE_SELF, &ru) == 0)
+        rss = (long)ru.ru_maxrss;
+    printf("# op_rss op=%s vm_hwm_kb=%ld ru_maxrss_kb=%ld\n", name, hwm, rss);
+    fflush(stdout);
+}
+
 static void report_op(const char *name, long iters, double elapsed_ns)
 {
     double ops = iters / (elapsed_ns / 1e9);
     printf("%s %ld %.2f %.0f\n", name, iters, ops, elapsed_ns);
     fflush(stdout);
+    report_rss(name);
 }
 
 static void report_sig(const char *name, long iters, double elapsed_ns,
@@ -142,6 +181,7 @@ static void report_sig(const char *name, long iters, double elapsed_ns,
     printf("%s %ld %.2f %.0f keytype=%d siglen=%zu\n",
            name, iters, ops, elapsed_ns, keytype, siglen);
     fflush(stdout);
+    report_rss(name);
 }
 
 /*
@@ -205,6 +245,7 @@ static void report_cpu_identity(void)
     printf("# cpu_model=%s\n", model);
     printf("# cpu_vendor=%s\n", vendor);
     printf("# cpu_logical=%d\n", logical);
+    printf("# cpu_nproc=%ld\n", sysconf(_SC_NPROCESSORS_ONLN));
 }
 
 /*
@@ -429,17 +470,35 @@ int main(int argc, char **argv)
         || RAND_bytes(iv, (int)sizeof(iv)) != 1)
         die("RAND_bytes");
 
-    /* Pin to one CPU to reduce scheduling variance; record CPU identity and
-     * features so the AES-GCM / SHA-256 gaps can be read against what the
-     * runner actually has and attributed to a CPU class. */
+    /* Pin to one CPU to reduce scheduling variance, and record which one. The
+     * allowed cpuset is not guaranteed to contain CPU 0 (containers and CI
+     * runners routinely restrict it), so pick the first allowed CPU from
+     * sched_getaffinity rather than assuming CPU 0. If pinning is unavailable or
+     * fails, say so honestly (`affinity=null`) instead of claiming a pin that
+     * did not happen. */
     {
-        cpu_set_t set;
-        CPU_ZERO(&set);
-        CPU_SET(0, &set);
-        if (sched_setaffinity(0, sizeof(set), &set) == 0)
-            printf("# affinity=cpu0\n");
-        else
-            printf("# affinity=unset\n");
+        cpu_set_t allowed, one;
+        int aff_cpu = -1;
+
+        if (sched_getaffinity(0, sizeof(allowed), &allowed) == 0) {
+            int c;
+            for (c = 0; c < CPU_SETSIZE; c++) {
+                if (CPU_ISSET(c, &allowed)) {
+                    aff_cpu = c;
+                    break;
+                }
+            }
+        }
+        if (aff_cpu >= 0) {
+            CPU_ZERO(&one);
+            CPU_SET(aff_cpu, &one);
+            if (sched_setaffinity(0, sizeof(one), &one) == 0)
+                printf("# affinity=cpu%d\n# affinity_cpu=%d\n", aff_cpu, aff_cpu);
+            else
+                printf("# affinity=null\n");
+        } else {
+            printf("# affinity=null\n");
+        }
     }
     report_cpu_identity();
 #if defined(__x86_64__) || defined(__i386__)
@@ -454,21 +513,24 @@ int main(int argc, char **argv)
         int vpclmul = __builtin_cpu_supports("vpclmulqdq") ? 1 : 0;
         int avx512f = __builtin_cpu_supports("avx512f") ? 1 : 0;
         int avx512vl = __builtin_cpu_supports("avx512vl") ? 1 : 0;
+        int avx512bw = __builtin_cpu_supports("avx512bw") ? 1 : 0;
         const char *cpu_class;
 
-        /* cpu_class names the widest kernel family this host can apply. */
+        /* cpu_class names the widest kernel family this host can apply. The
+         * AES-GCM ratio is only comparable between hosts of the same class. */
         if (avx512f && vaes)
-            cpu_class = "avx512_vaes";
+            cpu_class = "avx512-vaes";
         else if (vaes && avx2)
-            cpu_class = "avx2_vaes";
+            cpu_class = "avx2-vaes";
         else if (aes)
-            cpu_class = "aesni";
+            cpu_class = "aesni-baseline";
         else
-            cpu_class = "portable";
+            cpu_class = "generic";
 
         printf("# cpu_features aes=%d pclmulqdq=%d sha_ni=%d avx2=%d bmi2=%d "
-               "vaes=%d vpclmulqdq=%d avx512f=%d avx512vl=%d\n",
-               aes, pclmul, sha, avx2, bmi2, vaes, vpclmul, avx512f, avx512vl);
+               "vaes=%d vpclmulqdq=%d avx512f=%d avx512vl=%d avx512bw=%d\n",
+               aes, pclmul, sha, avx2, bmi2, vaes, vpclmul, avx512f, avx512vl,
+               avx512bw);
         printf("# cpu_class=%s\n", cpu_class);
     }
 #endif

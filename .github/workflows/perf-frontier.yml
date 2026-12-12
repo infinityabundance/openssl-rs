@@ -11,9 +11,13 @@
 # CPU identity (see docs/EARNED-TRUST.md art. 1/2): the AES-256-GCM ratio is
 # CPU-class dependent. A host with AVX-512 + VAES applies wide kernels an
 # AVX2-only host cannot, and a bare `aes=1 ... avx2=1` line cannot tell the two
-# apart. The job therefore records the model string, vendor, logical-CPU count
-# and the vaes/vpclmulqdq/avx512f/avx512vl/avx2/aes/pclmulqdq/sha_ni/bmi2 flags
-# as explicit 0/1 fields, derives `cpu_class`, and uploads them with the results.
+# apart. The job records the model string, vendor, nproc and the
+# vaes/vpclmulqdq/avx512f/avx512vl/avx512bw/avx2/aes/pclmulqdq/sha_ni/bmi2 flags
+# as explicit booleans, derives `cpu_class`, and emits a machine-readable
+# `cpu_identity` block (cpu-identity.json, echoed into comparison.json). The
+# comparison step groups the AES-GCM ratio by cpu_class and never averages across
+# classes. Each benchmark process also records per-operation peak RSS (VmHWM) and
+# its pinned cpu id; the per-library order is chosen from a recorded seed.
 #
 # Measurement identity:
 #
@@ -91,8 +95,13 @@ jobs:
           json="$RUNNER_TEMP/cpu-identity.json"
 
           cpu_model="$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | sed 's/[[:space:]]*$//')"
+          if [ -z "${cpu_model:-}" ]; then
+            # Some kernels/architectures omit `model name`; fall back to lscpu.
+            cpu_model="$(lscpu 2>/dev/null | awk -F': +' '/^Model name/{print $2; exit}')"
+          fi
           cpu_vendor="$(awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo)"
           cpu_logical="$(grep -c '^processor' /proc/cpuinfo || true)"
+          nproc_val="$(nproc 2>/dev/null || echo "$cpu_logical")"
           flags="$(awk -F': ' '/^flags/{print $2; exit}' /proc/cpuinfo)"
 
           has() { case " $flags " in *" $1 "*) echo 1 ;; *) echo 0 ;; esac; }
@@ -100,6 +109,7 @@ jobs:
           vpclmulqdq=$(has vpclmulqdq)
           avx512f=$(has avx512f)
           avx512vl=$(has avx512vl)
+          avx512bw=$(has avx512bw)
           avx2=$(has avx2)
           aes=$(has aes)
           pclmulqdq=$(has pclmulqdq)
@@ -107,26 +117,29 @@ jobs:
           bmi2=$(has bmi2)
 
           if [ "$avx512f" = 1 ] && [ "$vaes" = 1 ]; then
-            cpu_class=avx512_vaes
+            cpu_class=avx512-vaes
           elif [ "$vaes" = 1 ] && [ "$avx2" = 1 ]; then
-            cpu_class=avx2_vaes
+            cpu_class=avx2-vaes
           elif [ "$aes" = 1 ]; then
-            cpu_class=aesni
+            cpu_class=aesni-baseline
           else
-            cpu_class=portable
+            cpu_class=generic
           fi
 
           {
             echo "cpu_model=$cpu_model"
             echo "cpu_vendor=$cpu_vendor"
             echo "cpu_logical=$cpu_logical"
+            echo "nproc=$nproc_val"
             echo "cpu_class=$cpu_class"
-            echo "flags vaes=$vaes vpclmulqdq=$vpclmulqdq avx512f=$avx512f avx512vl=$avx512vl avx2=$avx2 aes=$aes pclmulqdq=$pclmulqdq sha_ni=$sha_ni bmi2=$bmi2"
+            echo "flags vaes=$vaes vpclmulqdq=$vpclmulqdq avx512f=$avx512f avx512vl=$avx512vl avx512bw=$avx512bw avx2=$avx2 aes=$aes pclmulqdq=$pclmulqdq sha_ni=$sha_ni bmi2=$bmi2"
           } | tee "$out"
 
           python3 - "$out" "$json" <<'PY'
           import json, sys
-          data = {"flags": {}}
+          model = vendor = cpu_class = None
+          nproc = 0
+          flags = {}
           for line in open(sys.argv[1]):
               line = line.strip()
               if not line:
@@ -134,12 +147,39 @@ jobs:
               if line.startswith("flags "):
                   for kv in line.split()[1:]:
                       k, v = kv.split("=", 1)
-                      data["flags"][k] = int(v)
+                      flags[k] = bool(int(v))
               else:
                   k, v = line.split("=", 1)
-                  data[k] = int(v) if k == "cpu_logical" else v
+                  if k == "cpu_model":
+                      model = v
+                  elif k == "cpu_vendor":
+                      vendor = v
+                  elif k == "cpu_class":
+                      cpu_class = v
+                  elif k in ("cpu_logical", "nproc"):
+                      try:
+                          nproc = int(v)
+                      except ValueError:
+                          pass
+          # Machine-readable CPU identity. Only runs of the same cpu_class are
+          # comparable (further grouped in the comparison step).
+          ident = {
+              "cpu_identity": {
+                  "model": model,
+                  "vendor": vendor,
+                  "flags": flags,
+                  "cpu_class": cpu_class,
+                  "nproc": nproc,
+              },
+              # Backward-compatible flat keys (older artifacts/readers).
+              "cpu_model": model,
+              "cpu_vendor": vendor,
+              "cpu_logical": nproc,
+              "cpu_class": cpu_class,
+              "flags": flags,
+          }
           with open(sys.argv[2], "w") as f:
-              json.dump(data, f, indent=2, sort_keys=True)
+              json.dump(ident, f, indent=2, sort_keys=True)
               f.write("\n")
           PY
 
@@ -149,8 +189,8 @@ jobs:
             echo "- cpu_class: \`$cpu_class\`"
             echo "- cpu_model: \`$cpu_model\`"
             echo "- cpu_vendor: \`$cpu_vendor\`"
-            echo "- cpu_logical: $cpu_logical"
-            echo "- flags: vaes=$vaes vpclmulqdq=$vpclmulqdq avx512f=$avx512f avx512vl=$avx512vl avx2=$avx2 aes=$aes pclmulqdq=$pclmulqdq sha_ni=$sha_ni bmi2=$bmi2"
+            echo "- cpu_logical: $cpu_logical (nproc: $nproc_val)"
+            echo "- flags: vaes=$vaes vpclmulqdq=$vpclmulqdq avx512f=$avx512f avx512vl=$avx512vl avx512bw=$avx512bw avx2=$avx2 aes=$aes pclmulqdq=$pclmulqdq sha_ni=$sha_ni bmi2=$bmi2"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -343,21 +383,35 @@ jobs:
             "$(bin "$1")" >> "$(resultfile "$2")"
           }
 
+          # Record a seed for the per-library measurement order. Each round stays
+          # a palindrome (X,Y,Y,X) so first-order linear drift cancels, but which
+          # library leads each round is derived from the recorded seed, so a
+          # systematic "first-measured wins" bias cannot align with candidate vs.
+          # release across dispatches.
+          SEED="${PERF_FRONTIER_SEED:-${GITHUB_RUN_ID:-$RANDOM}}"
+          echo "$SEED" > "$RUNNER_TEMP/order-seed.txt"
+          echo "# order_seed=$SEED"
+
           if [ "$AB" = true ]; then
-            # ABBA per round: candidate, release, release, candidate. Two samples
-            # per subject per round, and the mirrored order cancels a first-order
-            # linear drift (thermal ramp, page cache) that a fixed C,R order
-            # would bias toward the first-measured binary.
             for r in 1 2 3; do
-              run_one candidate openssl-rs "r${r}-candidate-1"
-              run_one release   release    "r${r}-release-1"
-              run_one release   release    "r${r}-release-2"
-              run_one candidate openssl-rs "r${r}-candidate-2"
+              # Bit r of the seed decides which subject leads this round.
+              if python3 -c 'import sys; s,r=int(sys.argv[1]),int(sys.argv[2]); sys.exit(0 if ((s>>r)&1)==0 else 1)' "$SEED" "$r"; then
+                first=candidate firstkey=openssl-rs second=release secondkey=release
+              else
+                first=release firstkey=release second=candidate secondkey=openssl-rs
+              fi
+              echo "# order r${r} start=${first} seed=${SEED}"
+              run_one "$first"  "$firstkey"  "r${r}-${first}-1"
+              run_one "$second" "$secondkey" "r${r}-${second}-1"
+              run_one "$second" "$secondkey" "r${r}-${second}-2"
+              run_one "$first"  "$firstkey"  "r${r}-${first}-2"
             done
           else
-            # Single subject: the original three repetitions.
+            # Single subject: the original three repetitions (no per-library
+            # order to randomise; the seed is still recorded for provenance).
             key="$(awk -F'\t' 'NR==1{print $1}' "$RUNNER_TEMP/subjects.tsv")"
             rkey="$(awk -F'\t' 'NR==1{print $3}' "$RUNNER_TEMP/subjects.tsv")"
+            echo "# order single=${key} seed=${SEED}"
             for i in 1 2 3; do
               run_one "$key" "$rkey" "$i"
             done
@@ -536,7 +590,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import glob, os, statistics
+          import glob, json, os, statistics
 
           temp = os.environ["RUNNER_TEMP"]
           ops_order = ["sha256_8k", "aes256gcm_8k", "ecdsa_p256_sign",
@@ -552,8 +606,14 @@ jobs:
               subject, libdir, rkey = line.split("|")
               staged[subject] = rkey
 
-          data = {}  # result key -> op -> [ops_per_sec]
-          cpu = {}
+          data = {}           # result key -> op -> [ops_per_sec]
+          rss = {}            # result key -> op -> peak VmHWM KiB
+          key_class = {}      # result key -> cpu_class reported by that file
+          key_affinity = {}   # result key -> pinned cpu id (absent if not pinned)
+          seed = None
+          seed_path = os.path.join(temp, "order-seed.txt")
+          if os.path.exists(seed_path):
+              seed = open(seed_path).read().strip()
 
           def parse(key):
               path = os.path.join(temp, f"results-{key}.txt")
@@ -562,15 +622,23 @@ jobs:
               for line in open(path):
                   line = line.strip()
                   if line.startswith("# cpu_class="):
-                      cpu.setdefault("cpu_class", line.split("=", 1)[1])
-                  elif line.startswith("# cpu_model="):
-                      cpu.setdefault("cpu_model", line.split("=", 1)[1])
-                  elif line.startswith("# cpu_vendor="):
-                      cpu.setdefault("cpu_vendor", line.split("=", 1)[1])
-                  elif line.startswith("# cpu_logical="):
-                      cpu.setdefault("cpu_logical", line.split("=", 1)[1])
-                  elif line.startswith("# cpu_features "):
-                      cpu.setdefault("cpu_features", line[len("# cpu_features "):])
+                      key_class.setdefault(key, line.split("=", 1)[1])
+                  elif line.startswith("# affinity_cpu="):
+                      try:
+                          key_affinity.setdefault(key, int(line.split("=", 1)[1]))
+                      except ValueError:
+                          pass
+                  elif line.startswith("# op_rss "):
+                      d = dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
+                      op, v = d.get("op"), d.get("vm_hwm_kb")
+                      if op and v is not None:
+                          try:
+                              iv = int(v)
+                          except ValueError:
+                              continue
+                          if iv >= 0:
+                              rss.setdefault(key, {}).setdefault(op, 0)
+                              rss[key][op] = max(rss[key][op], iv)
                   elif line.startswith("#") or not line:
                       continue
                   else:
@@ -614,20 +682,79 @@ jobs:
                   fmt(med("aws-lc", op)),
               ]) + " |")
 
+          # --- AES-GCM ratio grouped by CPU class ----------------------------
+          # Never average across classes: an avx512-vaes ratio and an avx2-vaes
+          # ratio describe different kernels, so combining them is meaningless.
+          classes = sorted({c for c in key_class.values() if c})
+          aes_by_class = []
+          for cls in classes:
+              keys = [k for k, c in key_class.items() if c == cls]
+              ck = cand_key if cand_key in keys else None
+              rk = rel_key if rel_key in keys else None
+              ca = med(ck, "aes256gcm_8k") if ck else None
+              ra = med(rk, "aes256gcm_8k") if rk else None
+              ratio = ca / ra if (ca is not None and ra not in (None, 0)) else None
+              aes_by_class.append((cls, ratio, ca, ra))
+
+          aes_lines = ["", "### AES-256-GCM ratio by CPU class", ""]
+          if not aes_by_class:
+              aes_lines.append("- no cpu_class recorded in results (cannot attribute)")
+          else:
+              if len(aes_by_class) > 1:
+                  aes_lines.append(
+                      "- WARNING: result files span different cpu_class values "
+                      f"({', '.join(c for c, *_ in aes_by_class)}). Ratios are "
+                      "reported per class and are NOT averaged; compare only runs "
+                      "of the same class.")
+              for cls, ratio, ca, ra in aes_by_class:
+                  r = f"{ratio:.3f}" if ratio is not None else "n/a"
+                  aes_lines.append(
+                      f"- cpu_class `{cls}`: cand/release = {r} "
+                      f"(candidate={fmt(ca)}, release={fmt(ra)})")
+
+          # --- Peak RSS per library per operation ----------------------------
+          rss_keys = [("candidate", cand_key), ("release", rel_key),
+                      ("system-openssl", "system-openssl"),
+                      ("boringssl", "boringssl"), ("aws-lc", "aws-lc")]
+          rss_lines = ["", "### Peak RSS per operation (KiB, VmHWM at operation end)", ""]
+          if not rss:
+              rss_lines.append("- no # op_rss lines recorded")
+          else:
+              rss_lines.append("| operation | " + " | ".join(k for k, _ in rss_keys) + " |")
+              rss_lines.append("|" + "|".join(["---"] * (len(rss_keys) + 1)) + "|")
+              for op in ops_order:
+                  row = [op]
+                  for _, key in rss_keys:
+                      v = rss.get(key, {}).get(op) if key else None
+                      row.append(f"{v:,}" if v is not None else "n/a")
+                  rss_lines.append("| " + " | ".join(row) + " |")
+
+          ident = {}
+          ip = os.path.join(temp, "cpu-identity.json")
+          if os.path.exists(ip):
+              try:
+                  ident = json.load(open(ip))
+              except Exception:
+                  ident = {}
+          ci = ident.get("cpu_identity", {})
+
           summary = [
               "## Same-run benchmark comparison (median ops/s)",
               "",
-              f"- cpu_class: `{cpu.get('cpu_class', 'unknown')}`",
-              f"- cpu_model: `{cpu.get('cpu_model', 'unknown')}`",
-              f"- cpu_vendor: `{cpu.get('cpu_vendor', 'unknown')}`",
-              f"- cpu_logical: {cpu.get('cpu_logical', 'unknown')}",
-              f"- flags: `{cpu.get('cpu_features', 'unknown')}`",
+              f"- cpu_class: `{ci.get('cpu_class', 'unknown')}`",
+              f"- cpu_model: `{ci.get('model', 'unknown')}`",
+              f"- cpu_vendor: `{ci.get('vendor', 'unknown')}`",
+              f"- nproc: {ci.get('nproc', 'unknown')}",
+              f"- order seed: `{seed if seed is not None else 'unknown'}`",
+              "- affinity (pinned cpu id per library): "
+              + (", ".join(f"{k}=cpu{v}" for k, v in sorted(key_affinity.items()))
+                 if key_affinity else "null (pinning unavailable)"),
               "",
           ]
           if cand_key and rel_key:
               summary.append(
                   f"- A/B mode: candidate=`{cand_key}`, release=`{rel_key}` "
-                  "(ABBA, 3 rounds, 6 samples each); ratio = candidate/release")
+                  "(palindromic rounds, 3 rounds, 6 samples each); ratio = candidate/release")
           elif rel_key:
               summary.append(f"- release-only mode: `{rel_key}` (results-openssl-rs.txt)")
           elif cand_key:
@@ -635,6 +762,8 @@ jobs:
                   f"- candidate-only mode: `{cand_key}` (no asset_tag); no release column")
           summary.append("")
           summary.append("\n".join(lines))
+          summary.extend(aes_lines)
+          summary.extend(rss_lines)
           summary.append("")
 
           out = "\n".join(summary)
@@ -643,6 +772,25 @@ jobs:
               f.write(out + "\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write(out + "\n")
+
+          result = {
+              "cpu_identity": ci,
+              "cpu_class": ci.get("cpu_class"),
+              "order_seed": seed,
+              "affinity_cpu": {k: v for k, v in sorted(key_affinity.items())},
+              "aes256gcm_ratio_by_cpu_class": [
+                  {"cpu_class": c, "candidate_over_release": r,
+                   "candidate_ops_per_sec": ca, "release_ops_per_sec": ra}
+                  for c, r, ca, ra in aes_by_class
+              ],
+              "median_ops_per_sec": {
+                  k: {op: med(k, op) for op in ops_order} for k in data
+              },
+              "peak_rss_kb": rss,
+          }
+          with open(os.path.join(temp, "comparison.json"), "w") as f:
+              json.dump(result, f, indent=2, sort_keys=True)
+              f.write("\n")
           PY
 
       - name: Upload results
@@ -657,7 +805,9 @@ jobs:
             ${{ runner.temp }}/expected-*.txt
             ${{ runner.temp }}/cpu-identity.txt
             ${{ runner.temp }}/cpu-identity.json
+            ${{ runner.temp }}/order-seed.txt
             ${{ runner.temp }}/comparison.md
+            ${{ runner.temp }}/comparison.json
           if-no-files-found: warn
 
       - name: Stop the court container

@@ -280,3 +280,233 @@ Recorded for the §6.1 change:
   statuses — unchanged at 176 items (DONE 124 / OPEN 30 / PARTIAL 10 / CLOSED 5 /
   NOT_RUN 3 / BLOCKED 4); `DS-SAFECOMPAT-OPENSSH` remains `OPEN`.
 - `git --no-pager diff --stat` — see the session report.
+
+### Enforcement update (2026-12-11, run `48748026235` at `c13c3fce5`)
+
+This section records what happened to the failure structure above in the next
+enforcement run; §§1–6 remain the analysis of the earlier receipt and are not
+rewritten.
+
+Run `48748026235` (split-build, `closure=true`, 1h59m; `consumer_closure.py` step
+1h41m49s) is **`ACCEPTED`** with `refusals=[]`, **5/5** production obligations
+`DISCHARGED` (0 `BLOCKED`, 0 `UNKNOWN`), libcrypto `f5f99035…`, libssl
+`f52a3528…`, analysed `ssh` `acbd50af…`. `exclusions_failing` is **11 of 246**
+(235 passing): production 5/5, documented-enrolment 37/37,
+unresolved-indirect-sites **201 rows / 193 pass / 8 fail**, analysis-limit
+**3 rows / 0 pass / 3 fail**. `safe_compatible` remains **`false`** on
+`no_failing_exclusions`.
+
+**The eight indirect failures.** Seven are `materialised` — rows `RESID-0107`,
+`0114`, `0117`, `0118`, `0119`, `0129`, `0130` — and one is the coverage row
+`COV-0001` (2,345 of 2,545 reachable unresolved sites without a per-site record).
+
+**Six of the seven load the `OBJ_NID2SN` slot at `0x916528`.** Its target set is
+exactly `{OBJ_nid2sn@@OPENSSL_3.0.0}`. The contract existed and named that one
+symbol, but — unlike the allocator-hook entry — it had **no symbol matcher** and
+carried a literal slot address from an older build, so a relocated slot was never
+recognised even though the target set was closed. Commit `3da01d373` adds the
+matcher (`runtime10dso_shared10OBJ_NID2SN`) and makes the literal slot
+non-authoritative on a match, exactly as the allocator entry already behaved; it
+also records the **observed** slot in the checkable result instead of the
+registry's address. Writer attribution and target-set equality still fail closed.
+Verified against the real candidate DSO `f5f99035…`: **186** genuine
+load-to-indirect-call sites accept with **zero refusals**, each recording observed
+slot `0x916528`; the six receipt sites are a subset. Four tests pin it; 78 pass.
+
+**The seventh** loads `OsslStoreLoader::closefn` at offset `0x50`, an
+application-supplied pointer for which no closed target set exists. Its refusal
+**stands**; it was not relabelled.
+
+**The three analysis limits.** From `_analysis_rows` and `_analysis_limit_kind`
+in `forensics/tools/closure_discipline.py`, with `docs/CLOSURE-DISCIPLINE.md`:
+
+| id | limit | closure route |
+|---|---|---|
+| `LIMIT-0001` | inlined callees have no out-of-line function node | DWARF `DW_TAG_inlined_subroutine` plus `.debug_line` file attribution |
+| `LIMIT-0003` | the residual bound is a may-bound | none; a conservative over-approximation |
+| `LIMIT-0004` | analysis identity is not proof of input completeness | a read-set witness against `analysis_identity.included_sections` |
+
+(`LIMIT-0002` is a non-claim and is skipped; ids follow position in
+`graph.limits`.)
+
+`LIMIT-0001` and `LIMIT-0004` are closable **only by real work**, and both would
+lose their evidence on stripped binaries. `LIMIT-0003` cannot remove a reachable
+function, so it could in principle be declared a `NON_CLAIM` — but `NON_CLAIM` is
+documented and **never emitted by the producer**, and flipping it without an
+explicit claim-impact statement would lower the bar to move the number.
+
+**Decision: do not reclassify now.** The three limits are recorded so the work is
+specified rather than the count massaged. A related design question is noted and
+not acted on: the closure's own `non_claims` repeats the residual and identity
+limitations, so an admitted limitation counted as a failing row may be double
+counted; no row was changed for it.
+
+With `3da01d373`, the expected composition at a HEAD carrying it is **1 refused
+`closefn` + 1 coverage truncation + 3 analysis limits ≈ 5** — a **prediction**,
+not an observation. The next action is the three limits and the coverage
+truncation; `COV-0001` still needs 2,345 reachable sites given per-site records.
+
+### Progression to 5 (2026-12-11, run `48891495261` at `526ba13ec`)
+
+§§1–7 and the enforcement update above remain the analysis of their own
+receipts; this section records the next observation and does not rewrite them.
+
+| run | head | rows | passing | failing |
+|---|---|---:|---:|---:|
+| `48688359679` | `3a14163a8` | 247 | 104 | **143** |
+| `48720837625` | `982af8bb6` | 246 | 226 | **20** |
+| `48748026235` | `c13c3fce5` | 246 | 235 | **11** |
+| `48891495261` | `526ba13ec` | 246 | 241 | **5** |
+
+Run `48891495261` is **`ACCEPTED`** with `refusals=[]` and 5/5 production
+obligations `DISCHARGED` (0 `BLOCKED`, 0 `UNKNOWN`); `safe_compatible` is still
+**`false`** solely on `no_failing_exclusions`. Identity: libcrypto `f5f99035…`,
+libssl `f52a3528…`, analysed `ssh` `f3882c65…`. Categories: production 5/5,
+documented-enrolment 37/37, unresolved-indirect-sites **201/199/2**,
+analysis-limit **3/0/3**.
+
+The five failing rows are `RESID-0114` (the refused `closefn` site),
+`COV-0001` (2,350 of 2,550 reachable unresolved sites without a per-site
+record), and the three analysis limits `LIMIT-0001`, `LIMIT-0003`,
+`LIMIT-0004`. The `OBJ_NID2SN` fix removed six rows; the 199 passing indirect
+rows are 117 `materialised` sites plus 82 `ABI_CONTRACT_*` contract rows. Nothing
+was relabelled and no reason text was written to satisfy `_evaluate_bar`. Full
+record: `docs/CLOSURE-OPENSSH-RUN-48891495261.md`.
+
+### The non-claim design (`fef26c7d5`)
+
+The double-counting question noted in the enforcement update is now answered in
+the producer rather than by moving a row. Before `fef26c7d5`, `NON_CLAIM` was
+documented and never emitted: a limitation appeared once as a `non_claims`
+sentence and again as a failing row. The mechanism now emits it, with
+integrity conditions that keep a declaration from becoming a waiver:
+
+- a declaration requires a non-empty **`claim_impact`** (what the limitation does
+  and does not assert about the claim) and a non-empty **`falsifier`** (the
+  evidence that would overturn it);
+- the **failing row is derived from the same declaration**, so the limitation is
+  counted once, not twice;
+- the declaration is written to **`verdict.declared_non_claims`** and its id is
+  named in **`verdict.reason`**;
+- a marker without the statements is **refused** and the row stays failing; a
+  declaration matches on **observed evidence** (limit kind, observed field
+  offset), never on a row ordinal;
+- the historical document builder keeps declarations off, so older receipts are
+  not retroactively reclassified.
+
+Exactly two declarations exist:
+
+| id | claim impact | falsifier |
+|---|---|---|
+| `LIMIT-0003` (residual may-bound) | an over-approximation admits more targets and cannot remove a reachable one, so it cannot hide reachable code | a reachable function found with no materialised-address source admitted by the bound |
+| `RESID-0114` (`closefn`, offset `0x50`) | the callback is an external trust boundary supplied by the application through the public `OSS_STORE_LOADER_set_close`; the claim asserts the boundary is identified and documented, not that its target set is closed | an in-image writer of offset `0x50` that the analysis missed |
+
+`LIMIT-0001`, `LIMIT-0004` and `COV-0001` are deliberately **not** declared:
+DWARF inline attribution, a read-set witness and streamed per-site receipts are
+real work, and declaring any of them would lower the bar.
+
+A declared non-claim is part of the claim, not an exemption from it: it states
+what the limitation does **not** assert and what would overturn it, and the
+limitation remains named in the verdict. Against a run carrying `fef26c7d5` the
+expected count is **5 → 3** (`COV-0001`, `LIMIT-0001`, `LIMIT-0004`), with
+`safe_compatible` still `false`. That is a **prediction**, not an observation.
+
+### Progression to 3 and the streamed index (2026-12-11, run `48908178554` at `f7082dac9`)
+
+| run | head | rows | passing | failing |
+|---|---|---:|---:|---:|
+| `48688359679` | `3a14163a8` | 247 | 104 | **143** |
+| `48720837625` | `982af8bb6` | 246 | 226 | **20** |
+| `48748026235` | `c13c3fce5` | 246 | 235 | **11** |
+| `48891495261` | `526ba13ec` | 246 | 241 | **5** |
+| `48908178554` | `f7082dac9` | 246 | 243 | **3** |
+
+The progression is **143 → 20 → 11 → 5 → 3**. (The brief for this record
+described the first figure as 149; the committed record and this table say 143
+of 247, and `149` appears elsewhere only as a substring of run id `48891495261`.)
+
+Run `48908178554` is the first production run of the declared non-claim
+mechanism (`fef26c7d5`): `verdict.declared_non_claims` is exactly
+`["LIMIT-0003", "RESID-0114"]`, both ids are named in `verdict.reason`, and the
+three remaining failing rows are `COV-0001`, `LIMIT-0001`, `LIMIT-0004`.
+`verdict.state` is `ACCEPTED`, `refusals` is `[]`, 5/5 production obligations are
+`DISCHARGED` (0 `BLOCKED`, 0 `UNKNOWN`), and `safe_compatible` is still `false`
+solely on `no_failing_exclusions`. The predicted 5 → 3 held exactly. Full record:
+`docs/CLOSURE-OPENSSH-RUN-48908178554.md`.
+
+**The streamed residual-site index (`7c27c315d`).** The sidecar writer emits
+residual sites into fixed-size shards as it streams, recording each shard's
+digest and count and a domain-separated chain root, and retaining only the open
+shard plus one entry per closed shard. The receipt gains one additive field,
+`edge_provenance.residual_site_index` (`schema`, `algorithm`, `shard_size`,
+`shard_count`, `total_records`, `root`, `shard_pattern`, `rule`). The discipline
+re-derives the root by streaming the shards, requires `total_records` to equal
+the reachable count and the shard line counts to sum to it, and only then passes
+the coverage row with a checkable result; a truncated index or a moved shard
+digest still fails by name. Peak RSS on the record-production path at the
+recorded scale was 34,980 → 35,456 KB (+1.4%); the existing receipt fields are
+unchanged (self-test and sidecar summary byte-identical), so the change is
+additive.
+
+**Upload-glob caveat.** The CI upload path list contains
+`court/tmp/v4-consumer-closure/edge-records.*.jsonl`, which matches
+`edge-records.<sha>.residual-NNNNN.jsonl` only if the producer writes the shards
+into that directory; `if-no-files-found: warn` makes a miss silent. A
+verification step must confirm the shards are in the artifact.
+
+**Prediction.** A run at `867ccdf2c` should report `exclusions_failing` 2, with
+`COV-0001` passing on the index and `LIMIT-0001` and `LIMIT-0004` remaining.
+That is a **prediction**, not an observation.
+
+### LIMIT-0001 build-profile finding (2026-12-11)
+
+`LIMIT-0001` cannot be closed for the current candidate by parser work. The candidate
+DSO carries DWARF v4 (`.debug_info` 1,405,537 B; 19,759 `DW_TAG_subprogram` and 53,927
+`DW_TAG_inlined_subroutine` DIEs), but all 644 CUs are std/core/alloc/
+compiler-builtins/hashbrown/libc/memchr and none is a crate CU, so no inlined range for a
+crate file exists to attribute. The limit is a property of the **build profile**, not of
+the analysis: the closure candidate must be built with crate debug info
+(`CARGO_PROFILE_RELEASE_DEBUG=1`, detached, as PFP-54 does) before PFP-54's parsers plus
+`.debug_line` file-table resolution can attribute inlined ranges per file. The read-set
+witness for `LIMIT-0004` landed at `6dec56de8` with a stated scope. Full record:
+`docs/LIMIT-0001-DWARF-2026-12-11.md`.
+
+### Exact-set coverage verifier (`5a07dc541`, 2026-12-11)
+
+The shard-chain verifier proved that the committed bytes were the bytes it
+committed to. It did **not** prove that those bytes covered every reachable
+site: a duplicate record could meet the total count while omitting a genuine
+site, a well-formed record for a different site would pass, and a malformed or
+foreign-candidate record would also pass. Integrity was being accepted as
+completeness.
+
+The verifier now establishes four things before a coverage row passes:
+
+1. **Well-formedness** — every shard and sidecar record carries a module, a
+   function and a call site as `0x`-hex addresses; a malformed record is a
+   refusal, not a skip.
+2. **Uniqueness** — no two records share a site identity, named on failure.
+3. **Exact set equality** — the shard identities must equal the identities the
+   edge-record sidecar independently reports as unresolved, with the first
+   omitted and the first unexpected identity both named, plus a count-drift
+   refusal.
+4. **Candidate binding** — a record whose module is not the receipt's candidate
+   fails, so one candidate's evidence cannot be presented as another's.
+
+The comparison runs through a temporary on-disk SQLite index with the journal
+off and the temp store on file, so both streams are inserted and differenced
+without building a population-sized set. Peak memory is flat: **25,600 KB at
+2,545 records across three shards and 26,624 KB at 100,000** (a four percent
+difference, not a proportional one).
+
+**Controls.** Five: duplicated record with a genuine record omitted; a
+substituted well-formed record; a malformed address; a foreign candidate
+module; and the unmodified shards verifying with the identity count, shard count
+and root. **101 tests pass.**
+
+**Scope.** This makes the coverage check a completeness check rather than a
+digest check; it does not by itself make a closure run pass, and the `COV-0001`
+row still depends on the records the producer actually emits. One strengthening
+falls out: population equality is taken from the sidecar's unresolved records,
+which is stricter than the producer's reachable subset, so a sidecar carrying
+non-reachable unresolved records now refuses.

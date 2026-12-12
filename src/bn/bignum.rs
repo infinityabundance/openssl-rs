@@ -512,13 +512,10 @@ impl PublicWidthScalar {
         }
         let mut value = crate::bn::alloc::try_zeroed(width, 0u64).ok_or(StageError::Refused)?;
         if source_len != 0 {
-            // SAFETY: `value` holds `width >= source_len` initialised limbs and
-            // `src.d` holds `source_len` initialised limbs. `value` is a fresh
-            // allocation, so the ranges cannot overlap even when a caller stages
-            // a scalar from the object it is about to replace.
-            unsafe {
-                core::ptr::copy_nonoverlapping(src.d.as_ptr(), value.as_mut_ptr(), source_len)
-            };
+            // Both extents are `source_len` initialised limbs and `value` is a
+            // fresh allocation, so the borrows cannot overlap even when a caller
+            // stages a scalar from the object it is about to replace.
+            value[..source_len].copy_from_slice(&src.d[..source_len]);
         }
         Ok(PublicWidthScalar {
             value: BigNum {

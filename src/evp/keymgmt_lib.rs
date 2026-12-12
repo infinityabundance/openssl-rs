@@ -1140,9 +1140,15 @@ pub(crate) unsafe fn evp_keymgmt_util_query_operation_name(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::evp::keymgmt::EvpKeyMgmt;
-    use crate::evp::pkey::EVP_PKEY_new;
-    use core::sync::atomic::AtomicI32;
+    use crate::evp::keymgmt::{
+        EvpKeyMgmt, KeymgmtExportFn, KeymgmtFreeFn, KeymgmtImportFn, KeymgmtNewFn,
+    };
+    use crate::evp::pkey::{
+        evp_pkey_get_legacy, EVP_PKEY_free, EVP_PKEY_get_base_id, EVP_PKEY_new, EVP_PKEY_up_ref,
+    };
+    use crate::selftest::OsslCallback;
+    use core::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
+    use std::sync::Mutex;
 
     /// A hand-built method with nothing but a name, so the cache's identity test can be read without
     /// a provider. Two of them with the same `name_id` and the same `prov` are the *same origin*
@@ -1329,5 +1335,441 @@ mod tests {
             evp_keymgmt_util_clear_operation_cache(pkey);
             crate::evp::pkey::EVP_PKEY_free(pkey);
         }
+    }
+
+    // -------------------------------------------------------------------------------------
+    // The outbound import edge (AGENTS.md §16, §21.3)
+    //
+    // `evp_keymgmt_util_export_to_provider` releases `pk->lock` at ~472, calls into the origin's
+    // export (which invokes the destination's `KeymgmtImportFn` through `try_import`), and only
+    // then re-takes the write lock at ~502. The callback below runs in that window, so it may
+    // re-enter the key. The tests are the court's negative controls: each callback is a member
+    // of the same test module, nothing here is compiled into a release build.
+    // -------------------------------------------------------------------------------------
+
+    /// Serialises the court's shared counters so the four cases can coexist with the library
+    /// suite's parallel test runner. Each case holds it for its whole body.
+    static COURT_LOCK: Mutex<()> = Mutex::new(());
+
+    const MODE_SUCCEED: i32 = 0;
+    const MODE_REENTER_THEN_FAIL: i32 = 1;
+    const MODE_MUTATE_THEN_SUCCEED: i32 = 2;
+    const MODE_FAIL: i32 = 3;
+
+    static MODE: AtomicI32 = AtomicI32::new(MODE_SUCCEED);
+    static REENTER_PKEY: AtomicUsize = AtomicUsize::new(0);
+    static NEW_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static LAST_NEW: AtomicUsize = AtomicUsize::new(0);
+    static IMPORT_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static ORIGIN_FREE_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static FREE_DOUBLE: AtomicBool = AtomicBool::new(false);
+    static FREE_NULL: AtomicBool = AtomicBool::new(false);
+    static PARAMS_AFTER_CALLBACK: AtomicUsize = AtomicUsize::new(0);
+    static FREE_LOG: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+    /// Key data blocks `court_new` produced and that have not been released yet. A free of a
+    /// pointer not in this set is the double release the canary exists to catch; membership also
+    /// makes a legitimate allocator address reuse (free A, allocate B at A) distinguishable from
+    /// freeing A twice.
+    static LIVE_KEYDATA: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+    fn lock_free_log() -> std::sync::MutexGuard<'static, Vec<usize>> {
+        // A panicking assertion in one case must not hide the canary from the next.
+        FREE_LOG.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn lock_live_keydata() -> std::sync::MutexGuard<'static, Vec<usize>> {
+        LIVE_KEYDATA.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn reset_court() {
+        MODE.store(MODE_SUCCEED, Ordering::SeqCst);
+        REENTER_PKEY.store(0, Ordering::SeqCst);
+        NEW_CALLS.store(0, Ordering::SeqCst);
+        LAST_NEW.store(0, Ordering::SeqCst);
+        IMPORT_CALLS.store(0, Ordering::SeqCst);
+        ORIGIN_FREE_CALLS.store(0, Ordering::SeqCst);
+        FREE_DOUBLE.store(false, Ordering::SeqCst);
+        FREE_NULL.store(false, Ordering::SeqCst);
+        PARAMS_AFTER_CALLBACK.store(0, Ordering::SeqCst);
+        lock_free_log().clear();
+        lock_live_keydata().clear();
+    }
+
+    /// The destination's `new`: a real allocation, so the free canary observes a genuine
+    /// release rather than a token value.
+    unsafe extern "C" fn court_new(_provctx: *mut c_void) -> *mut c_void {
+        let data = Box::into_raw(Box::new(0u8));
+        NEW_CALLS.fetch_add(1, Ordering::SeqCst);
+        LAST_NEW.store(data as usize, Ordering::SeqCst);
+        lock_live_keydata().push(data as usize);
+        data.cast::<c_void>()
+    }
+
+    /// The destination's `free`, and the double-free canary. A pointer that is not live is a
+    /// repeat release (or a foreign one) and is recorded rather than released a second time —
+    /// releasing it again would be the UB the canary is meant to *detect*, not cause.
+    unsafe extern "C" fn court_free(keydata: *mut c_void) {
+        if keydata.is_null() {
+            FREE_NULL.store(true, Ordering::SeqCst);
+            return;
+        }
+        let ptr = keydata as usize;
+        let mut live = lock_live_keydata();
+        let Some(index) = live.iter().position(|&p| p == ptr) else {
+            FREE_DOUBLE.store(true, Ordering::SeqCst);
+            return;
+        };
+        live.remove(index);
+        drop(live);
+        lock_free_log().push(ptr);
+        // SAFETY: `keydata` is a block `court_new` produced and the live set above proves this is
+        // its first release, so `Box::from_raw` reclaims exactly that allocation once.
+        drop(unsafe { Box::from_raw(keydata.cast::<u8>()) });
+    }
+
+    /// The origin's `free` for the key data `pk->keydata` holds, kept separate so the destination
+    /// canary counts only imported key data.
+    unsafe extern "C" fn court_origin_free(keydata: *mut c_void) {
+        if keydata.is_null() {
+            return;
+        }
+        ORIGIN_FREE_CALLS.fetch_add(1, Ordering::SeqCst);
+        // SAFETY: `keydata` is the single `Box<u8>` the fixture installed as `pk->keydata` and the
+        // key releases it exactly once.
+        drop(unsafe { Box::from_raw(keydata.cast::<u8>()) });
+    }
+
+    /// The destination `KeymgmtImportFn` under test. The mode selects a benign import, a
+    /// re-entrant failure, or an import that invalidates the descriptor and then reports success.
+    unsafe extern "C" fn court_import(
+        _keydata: *mut c_void,
+        _selection: c_int,
+        params: *const OsslParam,
+    ) -> c_int {
+        IMPORT_CALLS.fetch_add(1, Ordering::SeqCst);
+        match MODE.load(Ordering::SeqCst) {
+            MODE_REENTER_THEN_FAIL => {
+                let pk = REENTER_PKEY.load(Ordering::SeqCst) as *mut EvpPkey;
+                if !pk.is_null() {
+                    // SAFETY: the test installed a live key for the duration of the export. The
+                    // up_ref/free pair is balanced and `evp_pkey_get_legacy` takes the key's read
+                    // lock: if the caller retained a lock across this callback, this re-entry
+                    // would not complete.
+                    unsafe {
+                        let _ = EVP_PKEY_up_ref(pk);
+                        let _ = EVP_PKEY_get_base_id(pk);
+                        let _ = evp_pkey_get_legacy(pk);
+                        EVP_PKEY_free(pk);
+                    }
+                }
+                0
+            }
+            MODE_MUTATE_THEN_SUCCEED => {
+                if !params.is_null() {
+                    // SAFETY: the export callback owns a mutable descriptor array and this
+                    // callback is handed it for the duration of the call; it invalidates its own
+                    // copy and reports success.
+                    unsafe { (*params.cast_mut()).data_size = 0xBEEF };
+                }
+                1
+            }
+            MODE_FAIL => 0,
+            _ => 1,
+        }
+    }
+
+    /// The origin's export callback: publishes one parameter and delegates to the callback the
+    /// round trip supplied, exactly as `dh_pkey_export_to` does with its importer.
+    unsafe extern "C" fn court_export(
+        _keydata: *mut c_void,
+        _selection: c_int,
+        param_cb: Option<OsslCallback>,
+        cbarg: *mut c_void,
+    ) -> c_int {
+        let mut params = [
+            OsslParam {
+                key: c"safe33-court-param".as_ptr(),
+                data_type: 0,
+                data: ptr::null_mut(),
+                data_size: 0,
+                return_size: 0,
+            },
+            crate::evp_leaf::OSSL_PARAM_END,
+        ];
+        let rv = match param_cb {
+            // SAFETY: `param_cb` is the callback the round trip supplied with `cbarg`, and
+            // `params` outlives this synchronous call.
+            Some(cb) => unsafe { cb(params.as_mut_ptr(), cbarg) },
+            None => 0,
+        };
+        PARAMS_AFTER_CALLBACK.store(params[0].data_size, Ordering::SeqCst);
+        rv
+    }
+
+    struct CourtFixture {
+        pkey: *mut EvpPkey,
+        origin: Box<EvpKeyMgmt>,
+        dest: Box<EvpKeyMgmt>,
+    }
+
+    /// A key assigned to a hand-built origin method, and a second hand-built destination method.
+    /// Neither has a provider; `match_type` therefore consults the namemap with a NULL provider,
+    /// where an unregistered name on both sides is the equality the real namemap would give.
+    fn court_fixture() -> CourtFixture {
+        let dest_name = c"safe33-court-unregistered-key";
+        let namemap = crate::context::namemap::ossl_namemap_stored(ptr::null_mut());
+        assert!(!namemap.is_null());
+        // SAFETY: `namemap` is the stored map and `dest_name` is NUL-terminated.
+        let registered =
+            unsafe { crate::context::namemap::ossl_namemap_name2num(namemap, dest_name.as_ptr()) };
+        assert_eq!(
+            registered, 0,
+            "the fixture name must be unregistered for the NULL-provider match"
+        );
+
+        let mut origin = Box::new(a_hand_built_keymgmt(1, ptr::null_mut()));
+        origin.export = Some(court_export as KeymgmtExportFn);
+        origin.free = Some(court_origin_free as KeymgmtFreeFn);
+        // Two references: the fixture's own and the one the key adopts, so `EVP_PKEY_free`
+        // returns the object to the fixture instead of freeing a stack-owned method.
+        origin.refcnt = AtomicI32::new(2);
+        let origin_ptr = ptr::addr_of_mut!(*origin);
+
+        let mut dest = Box::new(a_hand_built_keymgmt(2, ptr::null_mut()));
+        dest.type_name = dest_name.as_ptr().cast_mut();
+        dest.new = Some(court_new as KeymgmtNewFn);
+        dest.free = Some(court_free as KeymgmtFreeFn);
+        dest.import = Some(court_import as KeymgmtImportFn);
+
+        let origin_keydata = Box::into_raw(Box::new(0u8)).cast::<c_void>();
+        // SAFETY: no preconditions.
+        let pkey = unsafe { EVP_PKEY_new() };
+        assert!(!pkey.is_null());
+        // SAFETY: `pkey` is this fixture's own key; both methods and the key data live for the
+        // test's duration, and the key adopts one method reference and the key data.
+        unsafe {
+            (*pkey).set_keymgmt(origin_ptr);
+            (*pkey).keydata = origin_keydata;
+            (*pkey).type_ = crate::evp::pkey::EVP_PKEY_KEYMGMT;
+        }
+        CourtFixture { pkey, origin, dest }
+    }
+
+    fn dest_pointer(fixture: &CourtFixture) -> *mut EvpKeyMgmt {
+        ptr::addr_of!(*fixture.dest).cast_mut()
+    }
+
+    /// Positive case: a successful import creates exactly one key data object, the round trip
+    /// returns it, and the cache releases it exactly once when the key is freed.
+    #[test]
+    fn a_succeeding_import_round_trip_transfers_keydata_once() {
+        let _guard = COURT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_court();
+        let fixture = court_fixture();
+        let selection = crate::evp::pkey::OSSL_KEYMGMT_SELECT_ALL;
+
+        // SAFETY: `fixture.pkey` is a live assigned key, `dest` a live method of another origin,
+        // and the callback chain is this module's own.
+        let imported = unsafe {
+            evp_keymgmt_util_export_to_provider(fixture.pkey, dest_pointer(&fixture), selection)
+        };
+        assert!(!imported.is_null(), "the destination imported the key");
+        assert_eq!(imported as usize, LAST_NEW.load(Ordering::SeqCst));
+        assert_eq!(IMPORT_CALLS.load(Ordering::SeqCst), 1);
+        assert_eq!(NEW_CALLS.load(Ordering::SeqCst), 1);
+
+        // SAFETY: `fixture.pkey` is live and this test owns its last reference.
+        unsafe { EVP_PKEY_free(fixture.pkey) };
+
+        assert_eq!(
+            lock_free_log().clone(),
+            vec![imported as usize],
+            "the cached key data is released exactly once"
+        );
+        assert!(!FREE_DOUBLE.load(Ordering::SeqCst), "no double free");
+        assert!(
+            !FREE_NULL.load(Ordering::SeqCst),
+            "no NULL key data was released"
+        );
+        assert_eq!(
+            fixture.dest.refcnt.load(Ordering::SeqCst),
+            1,
+            "the cache returned its method reference"
+        );
+        assert_eq!(
+            fixture.origin.refcnt.load(Ordering::SeqCst),
+            1,
+            "the key returned its method reference"
+        );
+        assert_eq!(
+            ORIGIN_FREE_CALLS.load(Ordering::SeqCst),
+            1,
+            "the origin key data is released once"
+        );
+    }
+
+    /// Negative control A: the import re-enters the same key (up_ref/free, a getter and the lock
+    /// taking `evp_pkey_get_legacy`) and then fails. The round trip must fail without a double
+    /// free, and the key must remain usable for a later, successful export.
+    #[test]
+    fn a_reentrant_failing_import_leaves_the_key_reusable() {
+        let _guard = COURT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_court();
+        let fixture = court_fixture();
+        let selection = crate::evp::pkey::OSSL_KEYMGMT_SELECT_ALL;
+        let dest = dest_pointer(&fixture);
+
+        REENTER_PKEY.store(fixture.pkey as usize, Ordering::SeqCst);
+        let mut legacy_sentinel: u8 = 0;
+        // SAFETY: the sentinel outlives the export and the key; it is only read as a non-NULL
+        // marker by `evp_pkey_get_legacy`, never dereferenced.
+        unsafe {
+            (*fixture.pkey).legacy_cache_pkey = ptr::addr_of_mut!(legacy_sentinel).cast::<c_void>();
+        }
+        MODE.store(MODE_REENTER_THEN_FAIL, Ordering::SeqCst);
+
+        // SAFETY: as in the positive case; the callback is the re-entrant one selected above.
+        let first = unsafe { evp_keymgmt_util_export_to_provider(fixture.pkey, dest, selection) };
+        assert!(first.is_null(), "a failing import fails the round trip");
+        assert_eq!(IMPORT_CALLS.load(Ordering::SeqCst), 1);
+        assert_eq!(NEW_CALLS.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            lock_free_log().len(),
+            1,
+            "the newly created key data is released once on the error path"
+        );
+        assert!(!FREE_DOUBLE.load(Ordering::SeqCst));
+        assert!(!FREE_NULL.load(Ordering::SeqCst));
+
+        MODE.store(MODE_SUCCEED, Ordering::SeqCst);
+        // SAFETY: the key is reused by the same owner after the failure.
+        let second = unsafe { evp_keymgmt_util_export_to_provider(fixture.pkey, dest, selection) };
+        assert!(
+            !second.is_null(),
+            "the key is reusable after the failed round trip"
+        );
+        assert_eq!(second as usize, LAST_NEW.load(Ordering::SeqCst));
+        assert_eq!(NEW_CALLS.load(Ordering::SeqCst), 2);
+        assert_eq!(IMPORT_CALLS.load(Ordering::SeqCst), 2);
+
+        // SAFETY: `fixture.pkey` is live and this test owns its last reference.
+        unsafe { EVP_PKEY_free(fixture.pkey) };
+
+        let freed = lock_free_log().clone();
+        assert_eq!(freed.len(), 2, "each round trip released its own key data");
+        assert_eq!(
+            freed[1], second as usize,
+            "the success's key data was released last"
+        );
+        assert!(!FREE_DOUBLE.load(Ordering::SeqCst));
+        assert!(!FREE_NULL.load(Ordering::SeqCst));
+        assert_eq!(fixture.dest.refcnt.load(Ordering::SeqCst), 1);
+        assert_eq!(ORIGIN_FREE_CALLS.load(Ordering::SeqCst), 1);
+    }
+
+    /// Negative control B: the import invalidates the descriptor and then reports success. The
+    /// crate makes no post-callback validity claim about `params`: it trusts the provider's
+    /// success and never re-reads the array (the origin frees it after the callback returns).
+    /// This asserts exactly that guarantee and records the absence of any later validation.
+    #[test]
+    fn a_mutating_import_is_trusted_after_it_reports_success() {
+        let _guard = COURT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_court();
+        let fixture = court_fixture();
+        let selection = crate::evp::pkey::OSSL_KEYMGMT_SELECT_ALL;
+        MODE.store(MODE_MUTATE_THEN_SUCCEED, Ordering::SeqCst);
+
+        // SAFETY: as in the positive case; the callback mutates only the descriptor it owns.
+        let keydata = unsafe {
+            evp_keymgmt_util_export_to_provider(fixture.pkey, dest_pointer(&fixture), selection)
+        };
+        assert!(
+            !keydata.is_null(),
+            "the round trip trusts the importer's success"
+        );
+        assert_eq!(
+            PARAMS_AFTER_CALLBACK.load(Ordering::SeqCst),
+            0xBEEF,
+            "the callback really did invalidate the descriptor"
+        );
+        assert_eq!(IMPORT_CALLS.load(Ordering::SeqCst), 1);
+
+        // SAFETY: `fixture.pkey` is live and this test owns its last reference.
+        unsafe { EVP_PKEY_free(fixture.pkey) };
+
+        assert_eq!(lock_free_log().clone(), vec![keydata as usize]);
+        assert!(!FREE_DOUBLE.load(Ordering::SeqCst));
+        assert!(!FREE_NULL.load(Ordering::SeqCst));
+        assert_eq!(ORIGIN_FREE_CALLS.load(Ordering::SeqCst), 1);
+    }
+
+    /// Negative control C: the canary for a double release on the error path. The importer
+    /// allocates key data, fails, and the only release must be `try_import`'s `delete_on_error`.
+    /// A second release — including one of NULL, which is what a stale `import_data.keydata`
+    /// would be — trips the canary instead of being silently tolerated.
+    #[test]
+    fn a_failing_import_frees_the_new_keydata_exactly_once() {
+        let _guard = COURT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_court();
+        let fixture = court_fixture();
+        let selection = crate::evp::pkey::OSSL_KEYMGMT_SELECT_ALL;
+        MODE.store(MODE_FAIL, Ordering::SeqCst);
+
+        // SAFETY: as in the positive case; the importer always fails here.
+        let keydata = unsafe {
+            evp_keymgmt_util_export_to_provider(fixture.pkey, dest_pointer(&fixture), selection)
+        };
+        assert!(keydata.is_null());
+        assert_eq!(NEW_CALLS.load(Ordering::SeqCst), 1);
+        assert_eq!(IMPORT_CALLS.load(Ordering::SeqCst), 1);
+        let freed = lock_free_log().clone();
+        assert_eq!(
+            freed.len(),
+            1,
+            "the canary's block is released exactly once"
+        );
+        assert_eq!(freed[0], LAST_NEW.load(Ordering::SeqCst));
+        assert!(!FREE_DOUBLE.load(Ordering::SeqCst), "no double free");
+        assert!(
+            !FREE_NULL.load(Ordering::SeqCst),
+            "nothing released a NULL key data"
+        );
+
+        // SAFETY: `fixture.pkey` is live and this test owns its last reference.
+        unsafe { EVP_PKEY_free(fixture.pkey) };
+
+        assert_eq!(
+            lock_free_log().len(),
+            1,
+            "the key's release does not free the failed import's data again"
+        );
+        assert!(!FREE_DOUBLE.load(Ordering::SeqCst));
+        assert_eq!(ORIGIN_FREE_CALLS.load(Ordering::SeqCst), 1);
+    }
+
+    /// The canary's own negative control: a genuine repeat release must trip it. This does not
+    /// exercise production code; it proves the instrument in `court_free` is not inert.
+    #[test]
+    fn the_double_free_canary_fires_on_a_repeat_release() {
+        let _guard = COURT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        reset_court();
+        // SAFETY: `court_new` ignores its argument and returns the canary's own block.
+        let block = unsafe { court_new(ptr::null_mut()) };
+        // SAFETY: the first call reclaims the block; the second only compares the dangling value
+        // against the live set, which is empty, so it records the defect without dereferencing.
+        unsafe {
+            court_free(block);
+            court_free(block);
+        }
+        assert!(
+            FREE_DOUBLE.load(Ordering::SeqCst),
+            "the canary must detect a repeat release"
+        );
+        assert_eq!(
+            lock_free_log().len(),
+            1,
+            "a repeat release is not logged as a second free"
+        );
+        assert!(!FREE_NULL.load(Ordering::SeqCst));
     }
 }

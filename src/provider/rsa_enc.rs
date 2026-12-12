@@ -36,7 +36,7 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void, CStr};
 use core::ptr;
 
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
-use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::evp::asymcipher::{
     OSSL_FUNC_ASYM_CIPHER_DECRYPT, OSSL_FUNC_ASYM_CIPHER_DECRYPT_INIT,
     OSSL_FUNC_ASYM_CIPHER_DUPCTX, OSSL_FUNC_ASYM_CIPHER_ENCRYPT,
@@ -620,8 +620,11 @@ unsafe extern "C" fn rsa_dupctx(vprsactx: *mut c_void) -> *mut c_void {
             let src_labellen = (*dstctx).oaep_labellen;
             (*dstctx).oaep_label = ptr::null_mut();
             // SAFETY: the pointer is NULL or a live block this frame exclusively owns from the crate's CRYPTO_* seam; NULL is the authority's own no-op `free(NULL)`.
-            let Some(dup) = OwnedBuf::adopt_plain(
-                CRYPTO_memdup(src_label.cast(), src_labellen, FILE, 369).cast::<c_uchar>(),
+            let Some(dup) = OwnedBuf::memdup_released(
+                src_label.cast(),
+                src_labellen,
+                FILE_SEAM,
+                369,
                 FILE_SEAM,
                 369,
             ) else {

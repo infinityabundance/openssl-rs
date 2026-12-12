@@ -59,7 +59,7 @@
 use core::ffi::{c_char, c_int, c_long, c_void};
 use core::ptr;
 
-use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc, CRYPTO_strdup};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_malloc};
 use crate::runtime::bio::owned::{CtxDestroy, OwnedCtx, RawCtx};
 use crate::runtime::bio::print::BIO_snprintf;
 use crate::runtime::bio::sys::{memcpy, strchr, strlen};
@@ -769,12 +769,16 @@ pub unsafe extern "C" fn UI_dup_input_string(
     let prompt_copy = if prompt.is_null() {
         None
     } else {
-        // SAFETY: `prompt` is NUL-terminated per the contract, and the `CRYPTO_strdup` block this
-        // adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `prompt` is NUL-terminated per the contract; `dup_released` makes
+        // the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(prompt, FILE, LINE_DUP_INPUT_PROMPT);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_INPUT_FREE)
+            OwnedStr::dup_released(
+                prompt,
+                FILE_SEAM,
+                LINE_DUP_INPUT_PROMPT,
+                FILE_SEAM,
+                LINE_DUP_INPUT_FREE,
+            )
         } {
             Some(copy) => Some(copy),
             None => return 0,
@@ -852,12 +856,16 @@ pub unsafe extern "C" fn UI_dup_verify_string(
     let prompt_copy = if prompt.is_null() {
         None
     } else {
-        // SAFETY: `prompt` is NUL-terminated per the contract, and the `CRYPTO_strdup` block this
-        // adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `prompt` is NUL-terminated per the contract; `dup_released` makes
+        // the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(prompt, FILE, LINE_DUP_VERIFY_PROMPT);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_VERIFY_FREE)
+            OwnedStr::dup_released(
+                prompt,
+                FILE_SEAM,
+                LINE_DUP_VERIFY_PROMPT,
+                FILE_SEAM,
+                LINE_DUP_VERIFY_FREE,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -946,12 +954,16 @@ pub unsafe extern "C" fn UI_dup_input_boolean(
     let prompt_copy = if prompt.is_null() {
         None
     } else {
-        // SAFETY: `prompt` is NUL-terminated per the contract, and the `CRYPTO_strdup` block this
-        // adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `prompt` is NUL-terminated per the contract; `dup_released` makes
+        // the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(prompt, FILE, LINE_DUP_BOOL_PROMPT);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_BOOL_ERR)
+            OwnedStr::dup_released(
+                prompt,
+                FILE_SEAM,
+                LINE_DUP_BOOL_PROMPT,
+                FILE_SEAM,
+                LINE_DUP_BOOL_ERR,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -960,12 +972,16 @@ pub unsafe extern "C" fn UI_dup_input_boolean(
     let action_desc_copy = if action_desc.is_null() {
         None
     } else {
-        // SAFETY: `action_desc` is NUL-terminated per the contract, and the `CRYPTO_strdup` block
-        // this adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `action_desc` is NUL-terminated per the contract; `dup_released`
+        // makes the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(action_desc, FILE, LINE_DUP_BOOL_ACTION);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_BOOL_ERR)
+            OwnedStr::dup_released(
+                action_desc,
+                FILE_SEAM,
+                LINE_DUP_BOOL_ACTION,
+                FILE_SEAM,
+                LINE_DUP_BOOL_ERR,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -974,12 +990,16 @@ pub unsafe extern "C" fn UI_dup_input_boolean(
     let ok_chars_copy = if ok_chars.is_null() {
         None
     } else {
-        // SAFETY: `ok_chars` is NUL-terminated per the contract, and the `CRYPTO_strdup` block
-        // this adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `ok_chars` is NUL-terminated per the contract; `dup_released`
+        // makes the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(ok_chars, FILE, LINE_DUP_BOOL_OK);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_BOOL_ERR)
+            OwnedStr::dup_released(
+                ok_chars,
+                FILE_SEAM,
+                LINE_DUP_BOOL_OK,
+                FILE_SEAM,
+                LINE_DUP_BOOL_ERR,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -988,12 +1008,16 @@ pub unsafe extern "C" fn UI_dup_input_boolean(
     let cancel_chars_copy = if cancel_chars.is_null() {
         None
     } else {
-        // SAFETY: `cancel_chars` is NUL-terminated per the contract, and the `CRYPTO_strdup` block
-        // this adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `cancel_chars` is NUL-terminated per the contract; `dup_released`
+        // makes the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(cancel_chars, FILE, LINE_DUP_BOOL_CANCEL);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_BOOL_ERR)
+            OwnedStr::dup_released(
+                cancel_chars,
+                FILE_SEAM,
+                LINE_DUP_BOOL_CANCEL,
+                FILE_SEAM,
+                LINE_DUP_BOOL_ERR,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -1065,12 +1089,16 @@ pub unsafe extern "C" fn UI_dup_info_string(ui: *mut Ui, text: *const c_char) ->
     let text_copy = if text.is_null() {
         None
     } else {
-        // SAFETY: `text` is NUL-terminated per the contract, and the `CRYPTO_strdup` block this
-        // adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `text` is NUL-terminated per the contract; `dup_released` makes
+        // the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(text, FILE, LINE_DUP_INFO_PROMPT);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_INFO_FREE)
+            OwnedStr::dup_released(
+                text,
+                FILE_SEAM,
+                LINE_DUP_INFO_PROMPT,
+                FILE_SEAM,
+                LINE_DUP_INFO_FREE,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -1138,12 +1166,16 @@ pub unsafe extern "C" fn UI_dup_error_string(ui: *mut Ui, text: *const c_char) -
     let text_copy = if text.is_null() {
         None
     } else {
-        // SAFETY: `text` is NUL-terminated per the contract, and the `CRYPTO_strdup` block this
-        // adopts is freshly allocated on that seam, owned by this call, and released only by
-        // `OwnedStr`'s `Drop`.
+        // SAFETY: `text` is NUL-terminated per the contract; `dup_released` makes
+        // the fresh seam copy and owns it until `Drop`.
         match unsafe {
-            let copy = CRYPTO_strdup(text, FILE, LINE_DUP_ERROR_PROMPT);
-            OwnedStr::adopt(copy, FILE_SEAM, LINE_DUP_ERROR_FREE)
+            OwnedStr::dup_released(
+                text,
+                FILE_SEAM,
+                LINE_DUP_ERROR_PROMPT,
+                FILE_SEAM,
+                LINE_DUP_ERROR_FREE,
+            )
         } {
             Some(copy) => Some(copy),
             None => return -1,
@@ -1674,12 +1706,16 @@ pub unsafe extern "C" fn UI_create_method(name: *const c_char) -> *mut UiMethod 
         return ptr::null_mut();
     };
 
-    // SAFETY: `name` is NUL-terminated per the contract, and the `CRYPTO_strdup` block this
-    // adopts is freshly allocated on that seam, owned by this call, and released only by
-    // `OwnedStr`'s `Drop`.
+    // SAFETY: `name` is NUL-terminated per the contract; `dup_released` makes the
+    // fresh seam copy and owns it until `Drop`.
     let name_copy = unsafe {
-        let copy = CRYPTO_strdup(name, FILE, LINE_CREATE_METHOD_DUP);
-        OwnedStr::adopt(copy, FILE_SEAM, LINE_CREATE_METHOD_FREE_NAME)
+        OwnedStr::dup_released(
+            name,
+            FILE_SEAM,
+            LINE_CREATE_METHOD_DUP,
+            FILE_SEAM,
+            LINE_CREATE_METHOD_FREE_NAME,
+        )
     };
 
     let ex_ok = if let Some(copy) = name_copy.as_ref() {

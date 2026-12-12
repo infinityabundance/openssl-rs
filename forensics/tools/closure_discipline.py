@@ -49,6 +49,21 @@ record carrying the shorter list without that block is refused with
 ``CD_RESIDUAL_SAMPLE_UNBOUNDED``.  Declaring the bound does not close the omitted
 members: the failing row for the unrecorded remainder still fires.
 
+Declared non-claims
+-------------------
+A limitation that is *provably* outside the claim may be declared a non-claim
+instead of counted as a failed exclusion.  The declaration must carry a
+``claim_impact`` (what it does and does not assert about the claim) and a
+``falsifier`` (the evidence that would overturn it).  A declaration missing
+either is refused and the row it names stays failing: marking a row non-claim is
+never, by itself, a way to remove it.  The emitted non-claims are listed in
+``receipt.verdict.declared_non_claims`` and named in ``receipt.verdict.reason``.
+
+The registry is closed: only ``LIMIT-0003`` (the residual may-bound) and
+``RESID-0114`` (the application-supplied ``OsslStoreLoader::closefn`` boundary)
+are declared.  The inlining limit, the analysis-input-completeness limit and the
+coverage truncation are closable only by real work and are not declared.
+
 Aggregation rule
 ----------------
 A summary may not be stronger than its members.  An aggregate document that
@@ -74,10 +89,13 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
+import sqlite3
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import finding_identity
@@ -151,6 +169,7 @@ SLOT_CONTRACTS = {
         "id": "abi-contract:slot:OBJ_NID2SN",
         "slot": 0x90DA88,
         "symbol": "runtime::dso_shared::OBJ_NID2SN",
+        "slot_symbol_re": r"runtime10dso_shared10OBJ_NID2SN",
         "writer": "shared_obj_nid2sn",
         "writer_source": "src/runtime/dso_shared.rs:1367",
         "resolve_helper": "resolve_shared_symbol",
@@ -292,6 +311,66 @@ FIELD_CONTRACT_REFUSALS = {
     },
 }
 
+# --------------------------------------------------------------------------- #
+# declared non-claims
+# --------------------------------------------------------------------------- #
+#
+# A declared non-claim is a limitation the closure records as *not* part of the
+# claim, rather than as a failed exclusion.  It is admissible only when the
+# declaration states what the limitation is, what it does and does not assert
+# about the claim (``claim_impact``), and what evidence would overturn it
+# (``falsifier``).  A declaration missing either statement is refused and the
+# row it names stays failing: marking a row "non-claim" is not a way to remove
+# it from the accounting.
+#
+# A declaration is a *named limitation*, never a pass.  ``material_limit``
+# records whether the limitation narrows the claim enough that a
+# ``SAFE_COMPATIBLE`` graduation may not be issued while it stands.  Both
+# registry entries below are outside the claim rather than narrowing it: the
+# may-bound over-approximates (it cannot hide a reachable target) and the
+# application-supplied callback is an identified external boundary the claim
+# does not purport to close.  A future declaration that *does* narrow the claim
+# must set ``material_limit`` true, and then ``no_failing_exclusions`` stays
+# false even with zero failing rows.
+#
+# The registry is deliberately closed.  Only a limitation that is *provably*
+# outside the claim is declared here.  The inlining limit (LIMIT-0001), the
+# analysis-input-completeness limit (LIMIT-0004) and the coverage truncation
+# (COV-0001) are closable only by real work and are not declared.
+
+DECLARED_NON_CLAIM_REQUIRED = ("id", "statement", "claim_impact", "falsifier")
+
+DECLARED_NON_CLAIMS = (
+    {
+        "id": "LIMIT-0003",
+        "selector": {"kind": "analysis", "limit_kind": "residual-may-bound"},
+        "statement": (
+            "the residual bound is a may-bound, not a completeness proof"),
+        "claim_impact": (
+            "an over-approximation admits more targets and cannot remove a "
+            "reachable one, so it cannot hide reachable code"),
+        "falsifier": (
+            "a reachable function found with no materialised-address source "
+            "admitted by the bound."),
+        "material_limit": False,
+    },
+    {
+        "id": "RESID-0114",
+        "selector": {"kind": "residual", "field": "closefn"},
+        "statement": (
+            "OsslStoreLoader::closefn is an application-supplied callback, "
+            "written only by OSS_STORE_LOADER_set_close"),
+        "claim_impact": (
+            "the callback is an external trust boundary supplied by the "
+            "application through the public `OSS_STORE_LOADER_set_close`; the "
+            "claim asserts the boundary is identified and documented, not that "
+            "its target set is closed"),
+        "falsifier": (
+            "an in-image writer of offset 0x50 that the analysis missed."),
+        "material_limit": False,
+    },
+)
+
 _SLOT_GRAPH_CACHE: dict[tuple[str, str], object] = {}
 _SLOT_DSO_DIGEST_CACHE: dict[str, str | None] = {}
 
@@ -299,6 +378,10 @@ DISPOSITION_ARGUMENT = "ARGUMENT"
 DISPOSITION_ASSERTION = "ASSERTION"
 DISPOSITION_ADMITTED = "ADMITTED_LIMITATION"
 DISPOSITION_NON_CLAIM = "NON_CLAIM"
+
+
+class ClosureDisciplineError(RuntimeError):
+    """The failing-row accounting invariant did not hold; refuse the report."""
 
 # Section 1c: states an aggregate row may carry.
 BLOCKED_STATES = frozenset({
@@ -861,6 +944,200 @@ def _def_before(before, index, reg):
     return None
 
 
+#: A call register may be copied before the call.  Follow a bounded chain of
+#: ``mov reg,reg`` copies to the slot load or cmov; a longer chain fails closed.
+_MAX_SLOT_COPY_CHAIN = 4
+
+
+def _register_copy_source(text: str, reg: str) -> str | None:
+    """The source register of a ``mov reg,reg`` copy into ``reg``, or ``None``.
+
+    Only a register-to-register ``mov`` whose destination is ``reg`` is a copy.
+    A memory load, an immediate and every other form return ``None`` so the
+    caller can classify the instruction by its own shape.
+    """
+    mn, ops = _instruction_parts(text)
+    if mn != "mov" or len(ops) < 2:
+        return None
+    src, dest = ops[0].strip(), ops[-1].strip()
+    if _reg_of(dest) not in _reg_family(reg):
+        return None
+    if not src.startswith("%") or _memory_operand(src):
+        return None
+    return _reg_of(src)
+
+
+def _ambiguous_same_block(before, pos: int, reg: str, nearest_text: str) -> bool:
+    """Whether ``reg`` has a second same-block definition besides ``nearest``.
+
+    ``_def_before`` returns the nearest writer, but a followed register copy
+    makes a second writer visible.  A ``cmov``'s own operand materialisation
+    (the slot load or the ``lea``) is the single earlier write permitted; any
+    other, or a second such write, is two candidate definitions and the scan
+    fails closed rather than picking one.  A control-flow boundary ends the
+    block, matching :func:`_def_before`.
+    """
+    mn, _ops = _instruction_parts(nearest_text)
+    allowed = 1 if mn.startswith("cmov") else 0
+    earlier = 0
+    for i in range(pos - 1, -1, -1):
+        _addr, text = before[i]
+        imn, _iops = _instruction_parts(text)
+        if imn.startswith(("call", "ret")) or imn.startswith("j"):
+            break
+        if _writes_register(text, reg):
+            earlier += 1
+            if earlier > allowed:
+                return True
+    return False
+
+
+#: Callee-saved registers survive a call, so a single prologue definition of
+#: one of them can be attributed across intervening calls (the fallback hoist).
+_CALLEE_SAVED = frozenset({"rbx", "rbp", "r12", "r13", "r14", "r15", "rsp"})
+
+
+def _callee_saved(reg: str) -> bool:
+    return bool(_reg_family(reg) & _CALLEE_SAVED)
+
+
+def _fallback_def_unique(before, index: int, reg: str):
+    """The nearest ``lea`` defining ``reg`` before ``index``, or ``None``.
+
+    Two compiled shapes put the ``default_free`` materialisation out of the
+    ``cmov``'s basic block.  Either it is hoisted across a single unconditional
+    jump (resolved by crossing that jump), or it is hoisted into the function
+    prologue and survives a loop that redefines nothing (resolved as the unique
+    prologue definition of a callee-saved register).  In both cases the scan is
+    bounded: it stops at a conditional branch, an indirect jump, a call or a
+    return, and it fails closed if the admissible window holds more than one
+    definition.  A fallback that is not a ``lea`` is not a fallback.
+    """
+    crossed = 0
+    window = []
+    boundary = None
+    for pos in range(index - 1, -1, -1):
+        addr, text = before[pos]
+        mn, ops = _instruction_parts(text)
+        is_uncond = (mn in ("jmp", "jmpq")
+                     and not (ops and ops[0].strip().startswith("*")))
+        if mn.startswith(("call", "ret")) or (mn.startswith("j") and not is_uncond):
+            boundary = pos
+            break
+        if is_uncond:
+            crossed += 1
+            if crossed > 1:
+                boundary = pos
+                break
+            continue
+        if _writes_register(text, reg):
+            window.append((pos, addr, text))
+    if len(window) > 1:
+        return None
+    if len(window) == 1:
+        pos, addr, text = window[0]
+        mn, _ops = _instruction_parts(text)
+        return (pos, addr, text) if mn == "lea" else None
+    # No definition in the window: accept a unique prologue definition of a
+    # callee-saved register, which dominates the use across the loop.
+    if boundary is None or not _callee_saved(reg):
+        return None
+    earlier = []
+    for pos in range(boundary - 1, -1, -1):
+        addr, text = before[pos]
+        if _writes_register(text, reg):
+            earlier.append((pos, addr, text))
+    if len(earlier) != 1:
+        return None
+    pos, addr, text = earlier[0]
+    mn, _ops = _instruction_parts(text)
+    return (pos, addr, text) if mn == "lea" else None
+
+
+def _fallback_def_reaching(graph, fstart, call_addr, reg):
+    """The single ``lea`` that reaches the use of ``reg``, or ``None``.
+
+    A sound complement to :func:`_fallback_def_unique`.  That linear heuristic
+    counts every earlier write to a callee-saved register, so a register reused
+    as scratch in an earlier loop defeats it even when the writes do not reach
+    this use.  This resolves the definition through the closure engine's
+    kill-aware reaching-definition analysis and accepts only a lone ``lea``.
+    Two reaching definitions, a non-``lea`` definition, an entry definition, or
+    an analysis that cannot answer all fail closed.
+    """
+    if graph is None or fstart is None or call_addr is None:
+        return None
+    if getattr(graph, "precision", None) is None:
+        return None
+    insns = getattr(graph.precision, "insns_by_func", {}).get(fstart)
+    if not insns:
+        return None
+    try:
+        idx = next(i for i, (a, _t) in enumerate(insns) if a == call_addr)
+        cc = _closure_engine()
+        defs = cc._reaching_defs(graph, fstart, idx, reg)
+    except Exception:  # noqa: BLE001 -- an unobservable use fails closed
+        return None
+    if defs is None or len(defs) != 1:
+        return None
+    k = next(iter(defs))
+    if not isinstance(k, int) or not 0 <= k < len(insns):
+        return None
+    addr, text = insns[k]
+    mn, _ops = _instruction_parts(text)
+    if mn != "lea":
+        return None
+    return (0, addr, text)
+
+
+def _slot_load_through_copies(before, index: int, src: str,
+                              call_reg: str, *, graph=None, fstart=None,
+                              call_addr=None) -> dict | None:
+    """Resolve ``call_reg`` through a bounded chain of ``mov reg,reg`` copies.
+
+    ``index`` is the copy that writes the call register and ``src`` the
+    register it copies from.  At most ``_MAX_SLOT_COPY_CHAIN`` copies
+    (including that one) are followed; the chain must terminate at the
+    registered-slot load or at the ``cmov`` of the slot load and the
+    materialised ``default_free``.  A second definition of a followed register
+    is ambiguous and fails closed.
+    """
+    copies = 1
+    current = src
+    pos = index
+    seen = {call_reg}
+    while copies <= _MAX_SLOT_COPY_CHAIN:
+        found = _def_before(before, pos, current)
+        if found is None:
+            return None
+        dpos, addr, text = found
+        if _ambiguous_same_block(before, dpos, current, text):
+            return None
+        next_src = _register_copy_source(text, current)
+        if next_src is not None:
+            copies += 1
+            if copies > _MAX_SLOT_COPY_CHAIN or next_src in seen:
+                return None
+            seen.add(current)
+            current = next_src
+            pos = dpos
+            continue
+        mn, ops = _instruction_parts(text)
+        if mn == "mov" and len(ops) >= 2:
+            info = _plain_slot_load(addr, text, current)
+        elif mn.startswith("cmov") and len(ops) >= 2:
+            info = _cmov_slot_load(before, dpos, ops, current,
+                                   graph=graph, fstart=fstart,
+                                   call_addr=call_addr)
+        else:
+            info = None
+        if info is None:
+            return None
+        info["register"] = "%" + call_reg
+        return info
+    return None
+
+
 def _plain_slot_load(addr: int, text: str, reg: str) -> dict | None:
     mn, ops = _instruction_parts(text)
     if mn != "mov" or len(ops) < 2:
@@ -888,7 +1165,8 @@ def _plain_slot_load(addr: int, text: str, reg: str) -> dict | None:
     }
 
 
-def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None:
+def _cmov_slot_load(before, index: int, ops: list[str], reg: str, *,
+                    graph=None, fstart=None, call_addr=None) -> dict | None:
     """A cmov-shaped load whose alternative arm is a materialised ``lea``.
 
     Two compiled shapes occur: the slot is loaded into the call register and a
@@ -905,6 +1183,25 @@ def _cmov_slot_load(before, index: int, ops: list[str], reg: str) -> dict | None
     for candidate in (src_reg, dest_reg):
         found = _def_before(before, index, candidate)
         if found is None:
+            # The ``default_free`` ``lea`` is hoisted into the prologue (or
+            # above an unconditional jump); resolve the register's unique
+            # definition instead of following the intervening control flow.
+            # The slot arm stays strict -- only the fallback is resolved this
+            # way.
+            found = _fallback_def_unique(before, index, candidate)
+            if found is None and graph is not None:
+                # The linear heuristic counts every earlier write, so a
+                # callee-saved register reused as scratch in an earlier loop
+                # defeats it.  Fall back to the engine's reaching-definition
+                # analysis, which is kill-aware: it accepts only a single
+                # ``lea`` that actually reaches the use.
+                found = _fallback_def_reaching(
+                    graph, fstart, call_addr, candidate)
+            if found is None:
+                continue
+            if fallback_def is not None:
+                return None
+            fallback_def, fallback_reg = (found[1], found[2]), candidate
             continue
         _pos, addr, text = found
         mn, c_ops = _instruction_parts(text)
@@ -939,9 +1236,11 @@ def _slot_load(site: dict, graph) -> dict | None:
     The scan is deliberately conservative.  It accepts a ``mov`` from a
     RIP-relative (or absolute) slot into the call register, or the ``cmov``
     form in which one operand is that load and the other is a materialised
-    ``lea`` (Contract A's ``default_free`` fallback).  It refuses as soon as
-    any other instruction defines the call register, or a call precedes the
-    definition.  A refused scan leaves the residual row failing.
+    ``lea`` (Contract A's ``default_free`` fallback), or a bounded chain of
+    ``mov reg,reg`` copies that reaches either.  It refuses as soon as any
+    other instruction defines the call register, a call precedes the
+    definition, or a followed register has two candidate definitions.  A
+    refused scan leaves the residual row failing.
     """
     try:
         fstart = _as_address(site.get("function"))
@@ -967,9 +1266,15 @@ def _slot_load(site: dict, graph) -> dict | None:
         if not _writes_register(text, reg):
             continue
         if mn == "mov" and len(ops) >= 2:
+            copy_src = _register_copy_source(text, reg)
+            if copy_src is not None:
+                return _slot_load_through_copies(
+                    before, index, copy_src, reg, graph=graph, fstart=fstart,
+                    call_addr=call_site)
             return _plain_slot_load(addr, text, reg)
         if mn.startswith("cmov") and len(ops) >= 2:
-            return _cmov_slot_load(before, index, ops, reg)
+            return _cmov_slot_load(before, index, ops, reg, graph=graph,
+                                   fstart=fstart, call_addr=call_site)
         return None
     return None
 
@@ -1269,6 +1574,7 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
         return None
     dso_rel = _dso_rel(dso_path)
     load_site = int(str(load["load_site"]), 0)
+    slot = load["slot"]
     return {
         "procedure": (
             "slot-contract %s: disassemble the recorded candidate DSO with "
@@ -1278,7 +1584,7 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
             "interface %s in the DSO's dynamic export table and confirm the "
             "target set is exactly %s" % (
                 contract["id"], hex(load_site), hex(load_site),
-                contract["slot"], contract["writer"],
+                slot, contract["writer"],
                 contract["writer_source"], contract["interface"],
                 sorted(contract["targets"]))
         ),
@@ -1289,8 +1595,8 @@ def _observe_sibling_contract(contract: dict, load: dict, writers, graph,
         "result": {
             "decision": "bounded",
             "contract": contract["id"],
-            "slot": hex(contract["slot"]),
-            "slot_symbol": contract["symbol"],
+            "slot": hex(slot),
+            "slot_symbol": load.get("slot_symbol") or contract["symbol"],
             "load_site": hex(load_site),
             "call_register": load["register"],
             "writer": contract["writer"],
@@ -1491,6 +1797,47 @@ def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
         return None
 
 
+def _field_contract_refusal(site: dict, identity: dict,
+                            repo: Path) -> tuple[bool, dict | None]:
+    """Whether a residual site is a recorded struct-field refusal.
+
+    Returns ``(observed, record)``.  ``observed`` is True when the candidate
+    DSO graph was built and the call register was resolved (to a slot or a
+    field); that makes the answer authoritative even when ``record`` is None.
+    ``record`` is the matching ``FIELD_CONTRACT_REFUSALS`` entry, or ``None``.
+
+    The distinction matters for a declared non-claim: the legacy
+    ``OsslStoreLoader::closefn`` callback is identified by its *observed* field
+    offset, never by a row ordinal.  When the candidate DSO is unavailable the
+    answer is ``(False, None)`` and no declaration may attach to the row.
+    """
+    if site.get("class") not in ("materialised", "field"):
+        return False, None
+    dso_name = site.get("dso") or ""
+    digest = _library_digest(identity, dso_name)
+    if not digest:
+        return False, None
+    dso_path = _slot_dso_path(identity, dso_name, repo)
+    if dso_path is None:
+        return False, None
+    if _slot_dso_digest(dso_path) != digest:
+        return False, None
+    try:
+        graph = _slot_graph(dso_path, digest)
+    except Exception:  # noqa: BLE001 -- an unobservable candidate is not a match
+        return False, None
+    if graph is None or getattr(graph, "sha256", None) != digest:
+        return False, None
+    if _slot_load(site, graph) is not None:
+        # A named slot load is not a struct-field callback.
+        return True, None
+    field = _field_load(site, graph)
+    if field is None:
+        return True, None
+    record = FIELD_CONTRACT_REFUSALS.get(field.get("offset"))
+    return True, (dict(record, offset=field.get("offset")) if record else None)
+
+
 def _residual_site_scoped(site_class: str) -> bool:
     """Whether a residual site's target set is bounded by a stated argument.
 
@@ -1566,7 +1913,702 @@ def _residual_rows(receipt, consumer, identity, install,
     return rows
 
 
-def _coverage_rows(receipt, consumer) -> list:
+RESIDUAL_INDEX_SCHEMA = "openssl-rs/campaign/safe-c33/residual-site-index/v1"
+RESIDUAL_INDEX_ALGORITHM = "sha256-ordered-digest-chain/v1"
+RESIDUAL_INDEX_DOMAIN = b"openssl-rs/residual-site-index/v1\n"
+
+
+def _residual_index_root(shard_digests) -> str:
+    """Recompute the producer's ordered shard-digest chain, independently.
+
+    ``consumer_closure.residual_index_root`` uses the same construction; it is
+    reimplemented here so the verifier does not share the producer's code path.
+    """
+    h = hashlib.sha256()
+    h.update(RESIDUAL_INDEX_DOMAIN)
+    for digest in shard_digests:
+        h.update(bytes.fromhex(digest))
+    return h.hexdigest()
+
+
+def _sha256_and_lines(path: Path) -> tuple[str, int]:
+    """Digest a shard and count its records, streaming in bounded chunks."""
+    h = hashlib.sha256()
+    lines = 0
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+            lines += chunk.count(b"\n")
+    return h.hexdigest(), lines
+
+
+_HEX_ADDRESS = re.compile(r"^0x[0-9a-f]+$")
+
+
+def _module_token(value: str) -> str:
+    """A module-name token that ignores punctuation and case.
+
+    The receipt keys the candidate digests as ``libcrypto_so_3_sha256`` while a
+    record names the same module ``libcrypto.so.3``; the token makes the two
+    directly comparable without a hand-written alias table.
+    """
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def _candidate_modules(receipt: dict) -> dict:
+    """Map a normalised module token to the receipt's recorded digest."""
+    candidate = receipt.get("candidate_identity") or {}
+    out = {}
+    for key, digest in candidate.items():
+        if not isinstance(key, str):
+            continue
+        match = re.fullmatch(r"(.+)_sha256", key)
+        if match is None:
+            continue
+        token = _module_token(match.group(1))
+        if token:
+            out[token] = digest if isinstance(digest, str) else None
+    return out
+
+
+def _parse_address(value):
+    """Return the integer value of a ``0x`` hex address, or ``None``."""
+    if not isinstance(value, str) or _HEX_ADDRESS.match(value) is None:
+        return None
+    return int(value, 16)
+
+
+def _identity_text(identity) -> str:
+    """A stable, unambiguous on-disk key for a ``(module, function, site)``."""
+    module, function, site = identity
+    return json.dumps([module, hex(function), hex(site)], sort_keys=True)
+
+
+def _shard_record_identity(record):
+    """The ``(module, function, site)`` identity a shard record must carry."""
+    if not isinstance(record, dict):
+        return None, "record is not a JSON object"
+    module = record.get("dso")
+    if not isinstance(module, str) or not module:
+        return None, "record has no dso"
+    function = record.get("function")
+    if not isinstance(function, str) or not function:
+        return None, "record has no function"
+    site = record.get("call_site")
+    if not isinstance(site, str) or not site:
+        return None, "record has no call_site"
+    function_value = _parse_address(function)
+    if function_value is None:
+        return None, f"function {function!r} is not a hex address"
+    site_value = _parse_address(site)
+    if site_value is None:
+        return None, f"call_site {site!r} is not a hex address"
+    return (module, function_value, site_value), None
+
+
+def _sidecar_record_identity(record):
+    """The identity, disposition and demotion an edge-record sidecar line carries."""
+    if not isinstance(record, dict):
+        return None, None, None, "record is not a JSON object"
+    disposition = record.get("disposition")
+    if not isinstance(disposition, str) or not disposition:
+        return None, None, None, "record has no disposition"
+    demotion = record.get("disposition_demotion")
+    if demotion is not None and not isinstance(demotion, str):
+        return None, disposition, None, "record has a non-text demotion"
+    semantic = record.get("semantic_identity")
+    if not isinstance(semantic, dict):
+        return None, disposition, demotion, "record has no semantic_identity"
+    witness = semantic.get("artifact_local_witness")
+    if not isinstance(witness, dict):
+        return None, disposition, demotion, "record has no artifact_local_witness"
+    module = witness.get("module")
+    if not isinstance(module, str) or not module:
+        return None, disposition, demotion, "witness has no module"
+    function = witness.get("function_address")
+    if not isinstance(function, str) or not function:
+        return None, disposition, demotion, "witness has no function_address"
+    site = witness.get("site_address")
+    if not isinstance(site, str) or not site:
+        return None, disposition, demotion, "witness has no site_address"
+    function_value = _parse_address(function)
+    if function_value is None:
+        return None, disposition, demotion, \
+            f"function_address {function!r} is not a hex address"
+    site_value = _parse_address(site)
+    if site_value is None:
+        return None, disposition, demotion, \
+            f"site_address {site!r} is not a hex address"
+    return (module, function_value, site_value), disposition, demotion, None
+
+
+_REACHABLE_ENTRY = re.compile(r"^([^:]+):(0x[0-9a-f]+):(.*)$")
+
+
+def _function_key(module: str, function: int) -> str:
+    """A stable on-disk key for a ``(module, function)`` reachability edge."""
+    return json.dumps([module, hex(function)], sort_keys=True)
+
+
+def _reachable_functions(receipt: dict):
+    """The receipt's declared reachable function set, or a refusal detail.
+
+    The shard writer emits a row only for a residual site whose containing
+    function is in the closure's reachable set.  That set is persisted with the
+    receipt as sorted ``module:hex_address:name`` entries with a digest, kept
+    separately from the shards, so the verifier can derive which sidecar
+    records belong to the population without reading the shards.  The sidecar
+    alone cannot make this distinction: its records carry a function address
+    and a disposition but no reachability field, and both reachable and
+    unreachable unresolved sites use the same shape.
+    """
+    closure = (receipt.get("graph") or {}).get("closure") or {}
+    entries = closure.get("reachable_functions")
+    if not isinstance(entries, list) or not entries:
+        return None, ("graph.closure.reachable_functions names no reachable "
+                      "function set; the reachable residual population cannot "
+                      "be derived from the sidecar without it")
+    pairs = []
+    for entry in entries:
+        if not isinstance(entry, str):
+            return None, ("graph.closure.reachable_functions has a non-string "
+                          "entry")
+        match = _REACHABLE_ENTRY.match(entry)
+        if match is None:
+            return None, (f"graph.closure.reachable_functions entry {entry!r} "
+                          "is not module:hex_address:name")
+        module, address, _name = match.groups()
+        value = _parse_address(address)
+        if value is None:
+            return None, (f"graph.closure.reachable_functions entry {entry!r} "
+                          "carries a non-hex address")
+        pairs.append((module, value))
+    digest = closure.get("reachable_functions_sha256")
+    if not isinstance(digest, str) or not digest:
+        return None, ("graph.closure.reachable_functions carries no "
+                      "reachable_functions_sha256; the ledger cannot be "
+                      "independently validated against the bytes it records")
+    recomputed = hashlib.sha256()
+    for entry in sorted(entries):
+        recomputed.update(entry.encode() + b"\n")
+    if recomputed.hexdigest() != digest:
+        return None, ("graph.closure.reachable_functions hashes to "
+                      f"{recomputed.hexdigest()}, not the recorded {digest}")
+    return pairs, None
+
+
+# Documented fields a record may use to carry its artifact digest.  The
+# canonical field is ``dso_sha256`` (emitted by the producer at the top level
+# of every shard and sidecar record); the others are accepted legacy shapes so
+# a record produced before the canonical field became mandatory can still be
+# admitted, but only when it carries a digest *somewhere* documented.  A bare
+# module name is never identity.
+_RECORD_ARTIFACT_DIGEST_FIELDS = (
+    "dso_sha256",
+    "artifact_sha256",
+)
+
+
+def _record_artifact_digest(record):
+    """Return ``(digest, documented_field)`` for a record, or ``(None, None)``.
+
+    A record must bind to a specific artifact, not merely to a module name.
+    The top-level ``dso_sha256`` is canonical; ``artifact_sha256`` at the top
+    level or under ``semantic_identity`` (directly or in
+    ``semantic_identity.artifact_local_witness``) is accepted as a documented
+    legacy shape.  An unrecognised placement is treated as no digest, so the
+    caller refuses rather than guessing.
+    """
+    if not isinstance(record, dict):
+        return None, None
+    for field in _RECORD_ARTIFACT_DIGEST_FIELDS:
+        value = record.get(field)
+        if isinstance(value, str) and value:
+            return value, field
+    identity = record.get("semantic_identity")
+    if isinstance(identity, dict):
+        value = identity.get("artifact_sha256")
+        if isinstance(value, str) and value:
+            return value, "semantic_identity.artifact_sha256"
+        witness = identity.get("artifact_local_witness")
+        if isinstance(witness, dict):
+            value = witness.get("artifact_sha256")
+            if isinstance(value, str) and value:
+                return value, (
+                    "semantic_identity.artifact_local_witness.artifact_sha256")
+    return None, None
+
+
+def _candidate_mismatch(module, digest, modules):
+    """Return ``(refusal_code, detail)`` unless a record binds to the candidate.
+
+    A record is bound to the candidate by a *specific artifact digest*: its
+    module must map to a digest in the receipt's ``candidate_identity`` and the
+    record's own digest must equal it.  A module name alone is not identity, an
+    empty candidate-module mapping cannot bind anything, and a module whose
+    receipt digest is absent is refused rather than treated as matching.
+    """
+    if not modules:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE",
+                "the receipt's candidate_identity names no artifact digest; an "
+                "empty candidate-module mapping cannot bind any record")
+    token = _module_token(module)
+    if token not in modules:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE",
+                f"module {module!r} is not a module of the receipt candidate")
+    expected = modules[token]
+    if not isinstance(expected, str) or not expected:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE_DIGEST",
+                f"the receipt records no artifact digest for module {module!r}")
+    if not isinstance(digest, str) or not digest:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE_DIGEST",
+                f"module {module!r} carries no artifact digest; a module name "
+                "alone is not identity")
+    if digest != expected:
+        return ("CD_RESIDUAL_INDEX_CANDIDATE_DIGEST",
+                f"module {module!r} maps to digest {digest}, not the receipt's "
+                f"{expected}")
+    return None
+
+
+def residual_site_index(receipt: dict, repo: Path = REPO_ROOT) -> dict:
+    """Verify the receipt's residual-site index over its shard files.
+
+    The index (``edge_provenance.residual_site_index``) names the root, the
+    shard count, the total record count and the shard path pattern.  Integrity
+    relative to the receipt is necessary but not sufficient: it does not show
+    that the shards cover the reachable population, because duplicated records
+    can satisfy the total, an omitted record can be replaced by a duplicate,
+    and a malformed or foreign record can be skipped.  The verifier therefore
+    establishes, in bounded memory and against the edge-record sidecar:
+
+    * well-formedness: every shard and sidecar record carries a ``dso``/module,
+      a function and a call site, each an ``0x`` hex address (a malformed record
+      is a refusal, never a skip);
+    * uniqueness: no two shard records share a site identity, enforced by a
+      temporary SQLite unique index rather than an in-memory set;
+    * candidate binding: the receipt names a non-empty ``candidate_identity``
+      module digest map, and every record carries an explicit artifact digest
+      equal to the receipt's digest for its module; a record identified by a
+      module name alone is refused, and so is a module whose receipt digest is
+      absent;
+    * sidecar binding: ``edge_provenance.records_sha256`` (and, when present,
+      ``edge_provenance.admissibility.records_sha256``) must equal the digest
+      of the exact sidecar bytes streamed here; a missing or mismatched digest
+      refuses;
+    * ledger binding: ``graph.closure.reachable_functions_sha256`` is required
+      and must equal the digest of the newline-terminated ledger entries; the
+      ledger is embedded in the receipt, so those entries are the bytes the
+      analysis recorded;
+    * exact set equality: the shard identities equal the reachable residual
+      sites the sidecar records, derived independently from the shards.  The
+      producer writes a shard row only for a site whose containing function is
+      in the closure's reachable set, so the population is *not* every
+      ``UNRESOLVED`` sidecar record: an unreachable function can carry an
+      unresolved site, and a record demoted to ``UNRESOLVED`` from a proved set
+      was graph-resolved.  The population is therefore the sidecar records
+      whose disposition is ``UNRESOLVED`` (with no ``disposition_demotion``) or
+      ``CONTRACT_BOUNDED`` *and* whose ``(module, function_address)`` is in the
+      receipt's separately declared reachable-function ledger
+      (``graph.closure.reachable_functions``); that ledger and its digest are
+      checked rather than assumed.
+
+    Each of the shard and sidecar stream is inserted into the same on-disk
+    SQLite index, so peak memory stays flat regardless of population.  The
+    ordered shard-digest chain root is re-derived as before.
+
+    **Scope.**  The verifier establishes exact set equality between the shard
+    records and the population *the analysis derived*: the receipt's own
+    reachable-function ledger and edge-record sidecar.  It does **not** prove
+    that the reachability analysis itself is complete.  A site the analysis
+    omitted from both the sidecar and the ledger is invisible here, so a
+    reachability omission inside the analysis is reproduced rather than
+    detected.  This check answers "does the index cover the analysis's
+    population?", not "is the analysis's population the true population?".
+    """
+    provenance = receipt.get("edge_provenance") or {}
+    index = provenance.get("residual_site_index")
+    totals = (receipt.get("precision") or {}).get("totals") or {}
+    population = totals.get("reachable_unresolved_sites")
+    result = {
+        "schema": RESIDUAL_INDEX_SCHEMA,
+        "present": isinstance(index, dict),
+        "verified": False,
+        "root": None,
+        "recomputed_root": None,
+        "shard_count": None,
+        "total_records": None,
+        "population_size": population if isinstance(population, int) else None,
+        "matches_population": False,
+        "shard_pattern": None,
+        "shards_verified": 0,
+        "identity_count": 0,
+        "population_identities": 0,
+        "reachable_functions": 0,
+        "population_basis": None,
+        "duplicate_identities": [],
+        "missing_identities": [],
+        "unexpected_identities": [],
+        "check": None,
+        "refusals": [],
+    }
+    if not isinstance(index, dict):
+        return result
+
+    def refuse(code: str, detail: str, source: str) -> None:
+        result["refusals"].append({"code": code, "detail": detail,
+                                   "source": source})
+
+    result["root"] = index.get("root")
+    result["shard_count"] = index.get("shard_count")
+    result["total_records"] = index.get("total_records")
+    result["shard_pattern"] = index.get("shard_pattern")
+
+    if index.get("schema") != RESIDUAL_INDEX_SCHEMA:
+        refuse("CD_RESIDUAL_INDEX_SCHEMA",
+               f"edge_provenance.residual_site_index.schema is "
+               f"{index.get('schema')!r}, not {RESIDUAL_INDEX_SCHEMA!r}",
+               "edge_provenance.residual_site_index.schema")
+    if index.get("algorithm") != RESIDUAL_INDEX_ALGORITHM:
+        refuse("CD_RESIDUAL_INDEX_ALGORITHM",
+               f"edge_provenance.residual_site_index.algorithm is "
+               f"{index.get('algorithm')!r}, not {RESIDUAL_INDEX_ALGORITHM!r}",
+               "edge_provenance.residual_site_index.algorithm")
+
+    total = index.get("total_records")
+    if not isinstance(total, int) or not isinstance(population, int):
+        refuse("CD_RESIDUAL_INDEX_TOTAL",
+               "the index total and precision.totals.reachable_unresolved_sites "
+               "must both be integers",
+               "edge_provenance.residual_site_index.total_records")
+    elif total != population:
+        refuse("CD_RESIDUAL_INDEX_TOTAL",
+               f"the index records {total} site(s) but the receipt reports "
+               f"{population} reachable unresolved site(s)",
+               "edge_provenance.residual_site_index.total_records against "
+               "precision.totals.reachable_unresolved_sites")
+    else:
+        result["matches_population"] = True
+
+    shard_count = index.get("shard_count")
+    pattern = index.get("shard_pattern")
+    root = index.get("root")
+    if not isinstance(shard_count, int) or shard_count < 1:
+        refuse("CD_RESIDUAL_INDEX_SHARDS",
+               f"edge_provenance.residual_site_index.shard_count is "
+               f"{shard_count!r}; a populated index has at least one shard",
+               "edge_provenance.residual_site_index.shard_count")
+    if not isinstance(pattern, str) or not pattern:
+        refuse("CD_RESIDUAL_INDEX_PATTERN",
+               "edge_provenance.residual_site_index.shard_pattern names no path",
+               "edge_provenance.residual_site_index.shard_pattern")
+    if result["refusals"]:
+        return result
+
+    digests = []
+    lines_total = 0
+    for ordinal in range(shard_count):
+        try:
+            name = pattern.format(ordinal=ordinal)
+        except (KeyError, IndexError, ValueError):
+            refuse("CD_RESIDUAL_INDEX_PATTERN",
+                   f"shard_pattern {pattern!r} does not accept an ordinal",
+                   "edge_provenance.residual_site_index.shard_pattern")
+            return result
+        path = Path(name)
+        if not path.is_absolute():
+            path = repo / path
+        if not path.is_file():
+            refuse("CD_RESIDUAL_INDEX_SHARD_MISSING",
+                   f"shard {ordinal} is absent at {path}",
+                   "edge_provenance.residual_site_index.shard_pattern")
+            return result
+        digest, lines = _sha256_and_lines(path)
+        digests.append(digest)
+        lines_total += lines
+        result["shards_verified"] = ordinal + 1
+
+    recomputed = _residual_index_root(digests)
+    result["recomputed_root"] = recomputed
+    if root != recomputed:
+        refuse("CD_RESIDUAL_INDEX_ROOT",
+               f"the shard digests chain to {recomputed} but the receipt records "
+               f"root {root}",
+               "edge_provenance.residual_site_index.root")
+    if lines_total != total:
+        refuse("CD_RESIDUAL_INDEX_TOTAL",
+               f"the shard files hold {lines_total} record(s) but the index "
+               f"records {total}",
+               "edge_provenance.residual_site_index.total_records")
+    if result["refusals"]:
+        return result
+
+    # ---- reachable-population completeness against the edge-record sidecar ---
+    provenance = receipt.get("edge_provenance") or {}
+    records_path = provenance.get("records_path")
+    modules = _candidate_modules(receipt)
+    if not modules:
+        refuse("CD_RESIDUAL_INDEX_CANDIDATE",
+               "the receipt's candidate_identity names no artifact digest; an "
+               "empty candidate-module mapping cannot bind any record, so no "
+               "record is shown to belong to this build", "candidate_identity")
+        return result
+    reachable, reachability_problem = _reachable_functions(receipt)
+    if reachability_problem is not None:
+        refuse("CD_RESIDUAL_INDEX_REACHABILITY", reachability_problem,
+               "graph.closure.reachable_functions")
+        return result
+    result["reachable_functions"] = len(reachable)
+    result["population_basis"] = (
+        "reachable unresolved residual sites: sidecar records whose "
+        "disposition is UNRESOLVED with no disposition_demotion, or "
+        "CONTRACT_BOUNDED, and whose containing function is in "
+        "graph.closure.reachable_functions")
+    if not isinstance(records_path, str) or not records_path:
+        refuse("CD_RESIDUAL_INDEX_SIDECAR",
+               "edge_provenance.records_path names no sidecar; the shard total "
+               "cannot be shown to cover the reachable population without the "
+               "full record stream",
+               "edge_provenance.records_path")
+        return result
+    sidecar = Path(records_path)
+    if not sidecar.is_absolute():
+        sidecar = repo / sidecar
+    if not sidecar.is_file():
+        refuse("CD_RESIDUAL_INDEX_SIDECAR",
+               f"the edge-record sidecar is absent at {sidecar}",
+               "edge_provenance.records_path")
+        return result
+
+    duplicate_seen = []
+    missing_seen = []
+    unexpected_seen = []
+
+    with tempfile.TemporaryDirectory(prefix="cd-residual-") as tmp:
+        connection = sqlite3.connect(str(Path(tmp) / "identities.sqlite3"))
+        try:
+            connection.execute("PRAGMA journal_mode=OFF")
+            connection.execute("PRAGMA synchronous=OFF")
+            connection.execute("PRAGMA temp_store=FILE")
+            connection.execute("PRAGMA cache_size=-2048")
+            connection.execute("CREATE TABLE shard(id TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE population(id TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE reachable(id TEXT PRIMARY KEY)")
+
+            def insert(table: str, identity) -> bool:
+                before = connection.total_changes
+                connection.execute(
+                    f"INSERT OR IGNORE INTO {table}(id) VALUES (?)",
+                    (_identity_text(identity),))
+                return connection.total_changes != before
+
+            for module, function in reachable:
+                connection.execute(
+                    "INSERT OR IGNORE INTO reachable(id) VALUES (?)",
+                    (_function_key(module, function),))
+
+            # Pass A: the shards.  A malformed record is a refusal, never a skip.
+            for ordinal in range(shard_count):
+                path = Path(pattern.format(ordinal=ordinal))
+                if not path.is_absolute():
+                    path = repo / path
+                with open(path, "rb") as fh:
+                    for lineno, raw in enumerate(fh, 1):
+                        try:
+                            record = json.loads(raw)
+                        except (ValueError, UnicodeDecodeError):
+                            refuse("CD_RESIDUAL_INDEX_MALFORMED",
+                                   f"shard {ordinal} line {lineno} is not JSON",
+                                   f"shard:{ordinal}:{lineno}")
+                            continue
+                        identity, problem = _shard_record_identity(record)
+                        if problem is not None:
+                            refuse("CD_RESIDUAL_INDEX_MALFORMED",
+                                   f"shard {ordinal} line {lineno}: {problem}",
+                                   f"shard:{ordinal}:{lineno}")
+                            continue
+                        digest, _digest_field = _record_artifact_digest(record)
+                        mismatch = _candidate_mismatch(
+                            identity[0], digest, modules)
+                        if mismatch is not None:
+                            code, detail = mismatch
+                            refuse(code,
+                                   f"shard {ordinal} line {lineno}: {detail}",
+                                   f"shard:{ordinal}:{lineno}")
+                            continue
+                        if not insert("shard", identity):
+                            if len(duplicate_seen) < 5:
+                                duplicate_seen.append(_identity_text(identity))
+                            refuse("CD_RESIDUAL_INDEX_DUPLICATE",
+                                   "the site identity "
+                                   f"{_identity_text(identity)} appears more "
+                                   f"than once (shard {ordinal} line {lineno})",
+                                   f"shard:{ordinal}:{lineno}")
+
+            # Pass B: the sidecar, streamed again for the independent population.
+            # The same bytes are hashed so the receipt's recorded digest can be
+            # independently compared with what this verifier actually read.
+            sidecar_hasher = hashlib.sha256()
+            sidecar_lines = 0
+            with open(sidecar, "rb") as fh:
+                for lineno, raw in enumerate(fh, 1):
+                    sidecar_hasher.update(raw)
+                    sidecar_lines += 1
+                    try:
+                        record = json.loads(raw)
+                    except (ValueError, UnicodeDecodeError):
+                        refuse("CD_RESIDUAL_INDEX_SIDECAR_MALFORMED",
+                               f"sidecar line {lineno} is not JSON",
+                               f"sidecar:{lineno}")
+                        continue
+                    identity, disposition, demotion, problem = \
+                        _sidecar_record_identity(record)
+                    if problem is not None:
+                        refuse("CD_RESIDUAL_INDEX_SIDECAR_MALFORMED",
+                               f"sidecar line {lineno}: {problem}",
+                               f"sidecar:{lineno}")
+                        continue
+                    digest, _digest_field = _record_artifact_digest(record)
+                    mismatch = _candidate_mismatch(
+                        identity[0], digest, modules)
+                    if mismatch is not None:
+                        code, detail = mismatch
+                        refuse(code,
+                               f"sidecar line {lineno}: {detail}",
+                               f"sidecar:{lineno}")
+                        continue
+                    # A residual site is graph-unresolved and in a reachable
+                    # function.  A demoted record was proven and then demoted,
+                    # so it was not part of the producer's residual mapping.
+                    if demotion is None and disposition in ("UNRESOLVED",
+                                                           "CONTRACT_BOUNDED"):
+                        reachable_hit = connection.execute(
+                            "SELECT 1 FROM reachable WHERE id=?",
+                            (_function_key(identity[0], identity[1]),)
+                        ).fetchone()
+                        if reachable_hit is None:
+                            continue
+                        if not insert("population", identity):
+                            if len(duplicate_seen) < 5:
+                                duplicate_seen.append(_identity_text(identity))
+                            refuse("CD_RESIDUAL_INDEX_SIDECAR_DUPLICATE",
+                                   "the sidecar records the site identity "
+                                   f"{_identity_text(identity)} more than once "
+                                   f"(line {lineno})",
+                                   f"sidecar:{lineno}")
+
+            computed_sidecar = sidecar_hasher.hexdigest()
+            recorded_sidecar = provenance.get("records_sha256")
+            if not isinstance(recorded_sidecar, str) or not recorded_sidecar:
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       "edge_provenance.records_sha256 is absent; the sidecar "
+                       "bytes are not bound to the receipt",
+                       "edge_provenance.records_sha256")
+            elif recorded_sidecar != computed_sidecar:
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       f"the sidecar hashes to {computed_sidecar}, not the "
+                       f"recorded {recorded_sidecar}",
+                       "edge_provenance.records_sha256 against "
+                       "edge_provenance.records_path")
+            admissible = provenance.get("admissibility") or {}
+            admissible_sidecar = admissible.get("records_sha256")
+            if (isinstance(admissible_sidecar, str) and admissible_sidecar
+                    and admissible_sidecar != computed_sidecar):
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       "edge_provenance.admissibility.records_sha256 is "
+                       f"{admissible_sidecar}, not the sidecar's "
+                       f"{computed_sidecar}",
+                       "edge_provenance.admissibility.records_sha256")
+            recorded_lines = provenance.get("sidecar_lines")
+            if isinstance(recorded_lines, int) and recorded_lines != sidecar_lines:
+                refuse("CD_RESIDUAL_INDEX_SIDECAR_DIGEST",
+                       f"the sidecar holds {sidecar_lines} line(s) but the "
+                       f"receipt records {recorded_lines}",
+                       "edge_provenance.sidecar_lines")
+
+            result["identity_count"] = connection.execute(
+                "SELECT COUNT(*) FROM shard").fetchone()[0]
+            result["population_identities"] = connection.execute(
+                "SELECT COUNT(*) FROM population").fetchone()[0]
+            result["duplicate_identities"] = duplicate_seen
+
+            missing_rows = connection.execute(
+                "SELECT id FROM population EXCEPT SELECT id FROM shard")
+            for (identity,) in missing_rows:
+                if len(missing_seen) < 5:
+                    missing_seen.append(identity)
+            missing_count = connection.execute(
+                "SELECT COUNT(*) FROM (SELECT id FROM population EXCEPT "
+                "SELECT id FROM shard)").fetchone()[0]
+            result["missing_identities"] = missing_seen
+
+            unexpected_rows = connection.execute(
+                "SELECT id FROM shard EXCEPT SELECT id FROM population")
+            for (identity,) in unexpected_rows:
+                if len(unexpected_seen) < 5:
+                    unexpected_seen.append(identity)
+            unexpected_count = connection.execute(
+                "SELECT COUNT(*) FROM (SELECT id FROM shard EXCEPT "
+                "SELECT id FROM population)").fetchone()[0]
+            result["unexpected_identities"] = unexpected_seen
+        finally:
+            connection.close()
+
+    if result["population_identities"] != population:
+        refuse("CD_RESIDUAL_INDEX_POPULATION",
+               "the edge-record sidecar declares "
+               f"{result['population_identities']} reachable unresolved "
+               f"site(s) but the receipt reports {population}",
+               "edge_provenance.records_path against "
+               "precision.totals.reachable_unresolved_sites")
+    if missing_count:
+        refuse("CD_RESIDUAL_INDEX_OMITTED",
+               f"{missing_count} reachable site(s) have no shard record; "
+               f"first omitted identity: {missing_seen[0] if missing_seen else '?'}",
+               "edge_provenance.residual_site_index against "
+               "edge_provenance.records_path")
+    if unexpected_count:
+        refuse("CD_RESIDUAL_INDEX_UNEXPECTED",
+               f"{unexpected_count} shard record(s) are not in the sidecar's "
+               f"reachable population; first unexpected identity: "
+               f"{unexpected_seen[0] if unexpected_seen else '?'}",
+               "edge_provenance.residual_site_index against "
+               "edge_provenance.records_path")
+    if result["refusals"]:
+        return result
+
+    result["verified"] = True
+    result["check"] = {
+        "procedure": (
+            "re-hash each residual-site shard file, count its records and "
+            "recompute the ordered shard-digest chain; verify the receipt's "
+            "separately declared reachable-function ledger and its digest; "
+            "then stream the shards and the edge-record sidecar into one "
+            "on-disk SQLite unique index and require the shard identities to "
+            "equal exactly the sidecar's reachable unresolved residual sites "
+            "(UNRESOLVED with no demotion, or CONTRACT_BOUNDED, in a "
+            "reachable function)"),
+        "inputs": ([pattern, str(sidecar),
+                   "graph.closure.reachable_functions"]),
+        "candidate_identity": _candidate_identity(receipt),
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "covered",
+            "root": root,
+            "shard_count": shard_count,
+            "total_records": total,
+            "shards_verified": shard_count,
+            "identity_count": result["identity_count"],
+            "population_identities": result["population_identities"],
+            "reachable_functions": result["reachable_functions"],
+            "population_basis": result["population_basis"],
+        },
+    }
+    return result
+
+
+def _coverage_rows(receipt, consumer, repo: Path = REPO_ROOT) -> list:
     """Omissions the receipt records as counts or lists rather than per edge."""
     rows = []
     precision = receipt.get("precision") or {}
@@ -1575,27 +2617,53 @@ def _coverage_rows(receipt, consumer) -> list:
     reachable = totals.get("reachable_unresolved_sites")
     ordinal = 0
 
-    def add(statement, source, category=CATEGORY_RESIDUAL):
+    def add(statement, source, category=CATEGORY_RESIDUAL, *, check=None,
+            edge=None, reason=""):
         nonlocal ordinal
         ordinal += 1
         rows.append({
             "id": _row_id(f"EX-{consumer.upper()}-COV", ordinal),
             "consumer": consumer,
             "category": category,
-            "edge": None,
+            "edge": edge,
             "statement": statement,
-            "reason": "",
-            "check": None,
+            "reason": reason,
+            "check": check,
             "source": source,
         })
-        rows[-1]["bar"] = _evaluate_bar(None, "", None)
-        rows[-1]["bar"]["disposition"] = DISPOSITION_ASSERTION
+        rows[-1]["bar"] = _evaluate_bar(edge, reason, check)
+        if check is None:
+            rows[-1]["bar"]["disposition"] = DISPOSITION_ASSERTION
 
     if isinstance(reachable, int) and len(sites) < reachable:
-        add(
-            f"{reachable - len(sites)} of {reachable} reachable unresolved indirect "
-            f"site(s) have no per-site record (the receipt records {len(sites)})",
-            "precision.residual_sites against precision.totals.reachable_unresolved_sites")
+        # The embedded list is a bounded sample.  The omitted members are in the
+        # indexed sidecar; when that index verifies, every reachable site has a
+        # per-site record and the omission is covered, otherwise it stays a
+        # failing count (the A0-F01 reading).
+        index = residual_site_index(receipt, repo)
+        if index["verified"]:
+            add(
+                f"all {reachable} reachable unresolved indirect site(s) have a "
+                f"per-site record in the indexed sidecar (index root "
+                f"{index['root']}, {index['shard_count']} shard(s), "
+                f"{index['identity_count']} distinct site identities, "
+                f"{index['total_records']} records)",
+                "edge_provenance.residual_site_index against "
+                "precision.totals.reachable_unresolved_sites",
+                check=index["check"],
+                edge={"identity": f"residual-site-index:{index['root']}"},
+                reason=("the shard files re-hash to the recorded ordered chain "
+                        "root, their line counts sum to the recorded total, and "
+                        "their distinct site identities equal the edge-record "
+                        "sidecar's reachable unresolved residual identities "
+                        "exactly (the receipt's reachable-function ledger "
+                        "distinguishes them from unresolved sites in "
+                        "unreachable functions)"))
+        else:
+            add(
+                f"{reachable - len(sites)} of {reachable} reachable unresolved indirect "
+                f"site(s) have no per-site record (the receipt records {len(sites)})",
+                "precision.residual_sites against precision.totals.reachable_unresolved_sites")
     unclassified = precision.get("unclassified_reachable_sites") or []
     if unclassified:
         add(
@@ -1723,6 +2791,170 @@ def residual_sample_bound(receipt: dict) -> dict:
     return result
 
 
+def _analysis_read_set_arguments(read_set, candidate_identity,
+                                 identity_sections=None):
+    """Derive the LIMIT-0004 bar from a present ``analysis_read_set`` record.
+
+    The row passes only when the executed derivation recorded a non-empty
+    read-set, every observed input is declared, the declaration covers every
+    observed input, and (when the receipt carries the identity) the read-set's
+    declaration agrees with ``analysis_identity.included_sections``.  Otherwise
+    it returns ``check=None`` and a reason that names the first undeclared input
+    (or the empty read-set).
+    """
+    if not isinstance(read_set, dict):
+        return None, ""
+    if read_set.get("nonempty") is not True:
+        return None, ("the analysis read-set is empty: no input read was "
+                      "recorded, so input completeness is not witnessed")
+    if isinstance(identity_sections, list):
+        declared = set(read_set.get("declared_sections") or [])
+        identity = set(identity_sections)
+        if identity != declared:
+            return None, (
+                "precision.analysis_read_set.declared_sections disagrees with "
+                "graph.closure.analysis_identity.included_sections (only in "
+                f"the identity: {sorted(identity - declared)}; only in the "
+                f"read-set: {sorted(declared - identity)})")
+    if (read_set.get("within_declared") is not True
+            or read_set.get("declaration_covers_observed") is not True):
+        first = read_set.get("first_undeclared")
+        named = (json.dumps(first, sort_keys=True)
+                 if isinstance(first, dict) else "an unnamed input")
+        return None, ("the analysis read-set contains an input the identity "
+                      f"does not declare: {named}")
+    # Whole-file witness (path, size, sha256).  Present only on receipts built
+    # at tool version 7+; a historical receipt without it keeps the section-only
+    # bar.  When present it must be complete and bound to the candidate.
+    whole = read_set.get("read_set")
+    whole_result = None
+    if isinstance(whole, dict):
+        if whole.get("read_set_complete") is not True:
+            return None, (
+                "the whole-file analysis read-set is incomplete: missing "
+                f"{sorted(whole.get('missing') or [])}; extra "
+                f"{sorted(whole.get('extra') or [])}")
+        binding = whole.get("candidate_binding") or {}
+        if binding.get("all_match") is not True:
+            mismatched = [row for row in (binding.get("rows") or [])
+                          if not row.get("match")]
+            return None, (
+                "the whole-file analysis read-set is not bound to the "
+                "candidate: "
+                + json.dumps(mismatched, sort_keys=True))
+        whole_result = {
+            "read_set_root": whole.get("root"),
+            "read_set_input_count": whole.get("input_count"),
+            "read_set_complete": whole.get("read_set_complete"),
+        }
+    check = {
+        "procedure": (
+            "compare precision.analysis_read_set.observed_sections and "
+            "observed_files with graph.closure.analysis_identity.included_sections "
+            "and the identity's per-module section descriptors; every recorded "
+            "read is an identity (module, section, byte range) or (path, digest), "
+            "never input bytes.  Also compare the whole-file read-set inputs "
+            "(path, size, sha256) against the declared whole-file input set and "
+            "bind each candidate DSO digest to the installed candidate"),
+        "inputs": ["precision.analysis_read_set",
+                   "graph.closure.analysis_identity"],
+        "candidate_identity": candidate_identity,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "read-set-within-declared",
+            "observed_sections": read_set.get("observed_section_count"),
+            "observed_files": read_set.get("observed_file_count"),
+            "declared_sections": read_set.get("declared_sections"),
+            **(whole_result or {}),
+        },
+    }
+    reason = (
+        f"the derivation read {read_set.get('observed_section_count')} "
+        f"section(s) and {read_set.get('observed_file_count')} whole file(s); "
+        "every observed input is declared by the analysis identity")
+    if whole_result is not None:
+        reason += (
+            f"; the whole-file read-set records "
+            f"{whole_result['read_set_input_count']} input(s) with root "
+            f"{whole_result['read_set_root']}, all declared and bound to the "
+            "installed candidate")
+    return check, reason
+
+
+def _inlined_range_arguments(table, candidate_identity,
+                             receipt_debug_file=None):
+    """Derive the LIMIT-0001 bar from a present inlined-range side table.
+
+    The row passes only when the table is present and non-empty, its recorded
+    candidate identity equals the receipt's, every inlined instance is
+    attributable (the unattributed count is zero), and the file set is
+    non-empty.  Otherwise it returns ``check=None`` and a reason naming the
+    first failed condition; the row stays failing, never silently admitted.
+    """
+    if not isinstance(table, dict):
+        return None, "precision.inlined_ranges is not a side-table record"
+    totals = table.get("totals") or {}
+    files = table.get("files")
+
+    recorded = table.get("candidate_identity") or {}
+    wanted = candidate_identity or {}
+    keys = ("install_prefix", "libcrypto_so_3_sha256", "libssl_so_3_sha256",
+            "source_head", "inventory_path")
+    mismatched = [key for key in keys
+                  if recorded.get(key) != wanted.get(key)]
+    if isinstance(receipt_debug_file, dict):
+        for field, source in (("debug_file_sha256", "sha256"),
+                              ("gnu_build_id", "gnu_build_id")):
+            if recorded.get(field) != receipt_debug_file.get(source):
+                mismatched.append(field)
+    if mismatched:
+        return None, (
+            "precision.inlined_ranges candidate identity does not match the "
+            f"receipt ({', '.join(sorted(set(mismatched)))})")
+
+    file_count = totals.get("files")
+    range_count = totals.get("ranges")
+    if not isinstance(files, dict) or not files or not file_count:
+        return None, ("the inlined-range side table is empty: it names no "
+                      "source file")
+    if not isinstance(range_count, int) or range_count <= 0:
+        return None, ("the inlined-range side table is empty: it records no "
+                      "address range")
+    unattributed = totals.get("unattributed_instances")
+    if not isinstance(unattributed, int):
+        return None, ("the inlined-range side table does not record an "
+                      "integer unattributed count")
+    if unattributed != 0:
+        return None, (
+            "the inlined-range side table records "
+            f"{unattributed} unattributed inlined instance(s); every inlined "
+            "instance must be attributable")
+
+    check = {
+        "procedure": (
+            "resolve every DW_TAG_inlined_subroutine's abstract DW_AT_decl_file "
+            "and its DW_AT_call_file through the containing unit's .debug_line "
+            "file-name table, union the instance address ranges by source file, "
+            "and require the unattributed-instance count to be zero"),
+        "inputs": ["precision.inlined_ranges"],
+        "candidate_identity": candidate_identity,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "inlined-ranges-attributed",
+            "files": file_count,
+            "ranges": range_count,
+            "inlined_instances": totals.get("inlined_instances"),
+            "unattributed_instances": unattributed,
+        },
+    }
+    reason = (
+        f"the side table attributes {range_count} inlined range(s) across "
+        f"{file_count} source file(s); every inlined instance is attributable")
+    return check, reason
+
+
 def _analysis_rows(receipt, consumer) -> list:
     rows = []
     limits = (receipt.get("graph") or {}).get("limits") or []
@@ -1730,7 +2962,7 @@ def _analysis_rows(receipt, consumer) -> list:
         kind = _analysis_limit_kind(text)
         if kind == "non-claim":
             continue
-        rows.append({
+        row = {
             "id": _row_id(f"EX-{consumer.upper()}-LIMIT", ordinal),
             "consumer": consumer,
             "category": CATEGORY_ANALYSIS,
@@ -1740,15 +2972,285 @@ def _analysis_rows(receipt, consumer) -> list:
             "check": None,
             "source": f"graph.limits[{ordinal - 1}]",
             "limit_kind": kind,
-        })
-        rows[-1]["bar"] = _evaluate_bar(None, "", None)
-        rows[-1]["bar"]["disposition"] = DISPOSITION_ADMITTED
+        }
+        if kind == "analysis-input-completeness":
+            # LIMIT-0004 is derivable from the executed derivation's read-set.
+            # A receipt that predates the witness keeps its historical row
+            # (still failing, as an admitted limitation).
+            read_set = (receipt.get("precision") or {}).get(
+                "analysis_read_set")
+            if isinstance(read_set, dict):
+                row["source"] = "precision.analysis_read_set"
+                identity = (((receipt.get("graph") or {}).get("closure") or {})
+                            .get("analysis_identity") or {})
+                check, reason = _analysis_read_set_arguments(
+                    read_set, _candidate_identity(receipt),
+                    identity.get("included_sections"))
+                if check is not None:
+                    row["edge"] = {"identity": (
+                        "analysis-read-set:"
+                        + str(read_set.get("schema") or ""))}
+                    row["reason"] = reason
+                    row["check"] = check
+                else:
+                    row["reason"] = reason
+        elif kind == "inlining":
+            # LIMIT-0001 is derivable from a build-id-bound DWARF side table.
+            # A receipt that predates the field keeps its historical admitted
+            # row, so committed historical evidence is unchanged.
+            table = (receipt.get("precision") or {}).get("inlined_ranges")
+            debug_file = ((receipt.get("candidate_identity") or {})
+                          .get("debug_file"))
+            if isinstance(table, dict):
+                row["source"] = "precision.inlined_ranges"
+                check, reason = _inlined_range_arguments(
+                    table, _candidate_identity(receipt), debug_file)
+                if check is not None:
+                    row["edge"] = {"identity": (
+                        "inlined-range-side-table:"
+                        + str(table.get("schema") or ""))}
+                    row["reason"] = reason
+                    row["check"] = check
+                else:
+                    row["reason"] = reason
+            elif debug_file is not None:
+                row["source"] = "precision.inlined_ranges (absent)"
+                row["reason"] = (
+                    "the receipt carries a debug sidecar identity but no "
+                    "precision.inlined_ranges side table: inlining attribution "
+                    "is not witnessed")
+        rows.append(row)
+        rows[-1]["bar"] = _evaluate_bar(
+            row.get("edge"), row.get("reason"), row.get("check"))
+        if row.get("edge") is None:
+            # No edge identity: an unargued limit stays admitted; a limit that
+            # offers a reason but no checkable procedure is an assertion.
+            rows[-1]["bar"]["disposition"] = (
+                DISPOSITION_ASSERTION if row.get("reason")
+                else DISPOSITION_ADMITTED)
     return rows
 
 
+def _residual_site_from_row(row: dict) -> dict:
+    """The site shape :func:`_field_contract_refusal` observes, from a row."""
+    edge = row.get("edge") or {}
+    return {
+        "dso": edge.get("dso"),
+        "function": edge.get("function"),
+        "call_site": edge.get("call_site"),
+        "text": edge.get("text"),
+        "class": row.get("site_class"),
+    }
+
+
+def _non_claim_missing(declaration: dict) -> list[str]:
+    """The required statements a declaration does not carry."""
+    missing = []
+    for field in DECLARED_NON_CLAIM_REQUIRED:
+        value = declaration.get(field)
+        if not (isinstance(value, str) and value.strip()):
+            missing.append(field)
+    return sorted(missing)
+
+
+def _row_matches_non_claim(declaration: dict, row: dict,
+                           field_observations: dict) -> bool:
+    """Whether a declaration names this row.
+
+    An analysis limit is matched by its limit kind.  A residual field is matched
+    only by the field offset *observed* in the candidate DSO, so a declaration
+    can never attach itself to a row by ordinal alone.
+    """
+    selector = declaration.get("selector") or {}
+    kind = selector.get("kind")
+    if kind == "analysis":
+        return (row.get("category") == CATEGORY_ANALYSIS
+                and row.get("limit_kind") == selector.get("limit_kind"))
+    if kind == "residual":
+        if row.get("category") != CATEGORY_RESIDUAL:
+            return False
+        wanted = selector.get("field")
+        if wanted:
+            observed, record = field_observations.get(
+                row.get("id"), (False, None))
+            if not observed:
+                return False
+            return (record or {}).get("field") == wanted
+        return True
+    return False
+
+
+def _non_claim_record(declaration: dict, row: dict) -> dict:
+    """The emitted declaration, bound to the row it was derived from."""
+    return {
+        "id": declaration["id"],
+        "statement": declaration["statement"],
+        "claim_impact": declaration["claim_impact"],
+        "falsifier": declaration["falsifier"],
+        "material_limit": bool(declaration.get("material_limit")),
+        "selector": dict(declaration.get("selector") or {}),
+        "row_id": row.get("id"),
+        "source": row.get("source"),
+    }
+
+
+def _recorded_declarations(receipt: dict) -> list:
+    """The declarations a receipt already carries, newest surface first."""
+    for surface in ("verdict", "closure_discipline"):
+        recorded = (receipt.get(surface) or {}).get("declared_non_claims") or []
+        if recorded:
+            return list(recorded)
+    return []
+
+
+def _explain_only_declarations(receipt: dict) -> tuple[list, list]:
+    """Resolve a receipt's recorded declarations to evidence selectors.
+
+    A recorded declaration is re-derived from the closed registry's selector
+    when its id is known, so matching stays on observed evidence (limit kind,
+    observed field offset) and never on a row ordinal.  A recorded id the
+    registry does not know, and that carries no selector of its own, is
+    unresolved: it is reported and explains nothing.
+    """
+    by_id = {d["id"]: d for d in DECLARED_NON_CLAIMS}
+    declarations: list = []
+    unresolved: list = []
+    for recorded in _recorded_declarations(receipt):
+        known = by_id.get(recorded.get("id"))
+        if known is not None:
+            declarations.append(known)
+        elif recorded.get("selector"):
+            declarations.append(recorded)
+        else:
+            unresolved.append({
+                "id": recorded.get("id"),
+                "reason": (
+                    "recorded declaration has no observed-evidence selector "
+                    "and is not in the closed registry"),
+            })
+    return declarations, unresolved
+
+
+def _partition_failing(rows: list) -> tuple[list, list]:
+    """Split failing rows into (unexplained, explained) without overlap.
+
+    Every row that fails the bar appears in exactly one set: a row covered by
+    a declared non-claim is *explained*, and every other failing row is
+    counted.  Overlap or omission is an accounting defect, so the audit
+    refuses rather than emitting a double count.
+    """
+    failing: list = []
+    explained: list = []
+    for row in rows:
+        if row["bar"]["passes"]:
+            continue
+        if row.get("non_claim"):
+            if row["bar"].get("disposition") != DISPOSITION_NON_CLAIM:
+                raise ClosureDisciplineError(
+                    f"row {row.get('id')!r} carries a non-claim without the "
+                    f"{DISPOSITION_NON_CLAIM} disposition")
+            explained.append(row)
+        else:
+            failing.append(row)
+    accounted = [r.get("id") for r in failing] + [r.get("id") for r in explained]
+    failing_ids = [r.get("id") for r in rows if not r["bar"]["passes"]]
+    if sorted(accounted) != sorted(failing_ids):
+        raise ClosureDisciplineError(
+            "a failing exclusion row is in neither the counted nor the "
+            "explained set")
+    if len(set(accounted)) != len(accounted):
+        raise ClosureDisciplineError(
+            "a row id appears in both the counted and the explained set")
+    return failing, explained
+
+
+def _evaluate_declared_non_claims(rows: list, declarations,
+                                  field_observations: dict
+                                  ) -> tuple[list, list, list]:
+    """Derive non-claim rows from declarations, refusing incomplete ones.
+
+    Returns ``(emitted, refused, unmatched)``.  A declaration missing a
+    required statement is recorded in ``refused`` and its row is left exactly
+    as it was: the row stays failing.  An emitted non-claim marks its row with
+    ``DISPOSITION_NON_CLAIM``; the row is still present, but it is no longer
+    counted among the failing exclusions.
+    """
+    emitted: list = []
+    refused: list = []
+    unmatched: list = []
+    seen: set = set()
+    for declaration in declarations:
+        missing = _non_claim_missing(declaration)
+        matches = [r for r in rows
+                   if _row_matches_non_claim(declaration, r, field_observations)]
+        if not matches:
+            unmatched.append({
+                "id": declaration.get("id"),
+                "reason": "no audit row matches the declaration",
+            })
+            continue
+        for row in matches:
+            key = (declaration.get("id"), row.get("id"))
+            if key in seen:
+                continue
+            seen.add(key)
+            if missing:
+                refused.append({
+                    "id": declaration.get("id"),
+                    "row_id": row.get("id"),
+                    "missing": missing,
+                    "reason": (
+                        "the declaration does not carry the statement a "
+                        "non-claim requires; the row stays failing"),
+                })
+                continue
+            record = _non_claim_record(declaration, row)
+            row["non_claim"] = record
+            row["bar"]["disposition"] = DISPOSITION_NON_CLAIM
+            emitted.append(record)
+    return emitted, refused, unmatched
+
+
+def _record_declared_non_claims(receipt: dict, emitted: list) -> None:
+    """Put the emitted non-claims in ``receipt.verdict`` and its reason."""
+    verdict = receipt.setdefault("verdict", {})
+    verdict["declared_non_claims"] = emitted
+    if not emitted:
+        return
+    names = ", ".join(str(d.get("id")) for d in emitted)
+    marker = "declared non-claims:"
+    reason = verdict.get("reason") or ""
+    if marker in reason:
+        reason = reason.split(marker, 1)[0].rstrip("; ")
+    verdict["reason"] = (
+        (reason + "; ") if reason else "") + f"{marker} {names}"
+
+
+def apply_declared_non_claims(receipt: dict, audit: dict | None = None) -> list:
+    """Record declared non-claims in ``receipt.verdict``; return them."""
+    if audit is None:
+        audit = audit_receipt_dict(
+            receipt, consumer=receipt.get("family") or "unknown",
+            emit_declarations=True)
+    emitted = audit.get("declared_non_claims") or []
+    _record_declared_non_claims(receipt, emitted)
+    return emitted
+
+
 def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
-                       repo: Path = REPO_ROOT) -> dict:
-    """Audit a closure receipt's omissions against the exclusion bar."""
+                       repo: Path = REPO_ROOT, emit_declarations: bool = False,
+                       declared_non_claims=None) -> dict:
+    """Audit a closure receipt's omissions against the exclusion bar.
+
+    ``emit_declarations`` is off by default: an audit of a historical receipt
+    does not write new declarations into it.  A receipt that already recorded a
+    declared non-claim still has that row explained on re-audit, matched on the
+    same observed evidence, so the limitation is never counted both as a
+    non-claim and as a failing row.  A live closure claim passes ``True`` so the
+    declarations are emitted into ``receipt.verdict`` and its reason.
+    ``declared_non_claims`` overrides the registry (tests use it to exercise a
+    malformed declaration); it defaults to :data:`DECLARED_NON_CLAIMS`.
+    """
     identity = _candidate_identity(receipt)
     install = _install_status(receipt, commit, repo)
     inventory = _inventory_status(receipt, commit, repo)
@@ -1761,7 +3263,7 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         receipt, consumer, commit, repo, identity, install)
     rows.extend(dropped)
     rows.extend(_residual_rows(receipt, consumer, identity, install, repo))
-    rows.extend(_coverage_rows(receipt, consumer))
+    rows.extend(_coverage_rows(receipt, consumer, repo))
     rows.extend(_analysis_rows(receipt, consumer))
 
     for row in rows:
@@ -1769,15 +3271,54 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
             row["bar"] = _evaluate_bar(
                 row.get("edge"), row.get("reason"), row.get("check"))
 
-    failing = [r for r in rows if not r["bar"]["passes"]]
+    field_observations = {}
+    for row in rows:
+        if (row.get("category") == CATEGORY_RESIDUAL
+                and row.get("site_class") in ("materialised", "field")):
+            field_observations[row["id"]] = _field_contract_refusal(
+                _residual_site_from_row(row), identity, repo)
+
+    emitted: list = []
+    refused: list = []
+    unmatched: list = []
+    if emit_declarations:
+        declarations = (tuple(DECLARED_NON_CLAIMS)
+                        if declared_non_claims is None
+                        else tuple(declared_non_claims))
+        emitted, refused, unmatched = _evaluate_declared_non_claims(
+            rows, declarations, field_observations)
+        _record_declared_non_claims(receipt, emitted)
+    else:
+        # A receipt that already recorded a declared non-claim explains the
+        # same row on re-audit: the limitation is counted once, as the named
+        # non-claim, not again as a failing exclusion.  The recorded id is
+        # resolved back to the registry's observed-evidence selector; the
+        # receipt's row ordinal is never trusted.
+        declarations, unmatched = _explain_only_declarations(receipt)
+        if declarations:
+            emitted, refused, extra = _evaluate_declared_non_claims(
+                rows, declarations, field_observations)
+            unmatched = unmatched + extra
+
+    failing, explained = _partition_failing(rows)
     categories = {}
     for name in EXCLUSION_CATEGORIES:
         members = [r for r in rows if r["category"] == name]
-        categories[name] = {
+        entry = {
             "rows": len(members),
             "passing": sum(1 for r in members if r["bar"]["passes"]),
-            "failing": sum(1 for r in members if not r["bar"]["passes"]),
+            "failing": sum(1 for r in members
+                           if not r["bar"]["passes"] and not r.get("non_claim")),
         }
+        non_claim = sum(1 for r in members if r.get("non_claim"))
+        if non_claim:
+            entry["non_claim"] = non_claim
+        explained_members = sum(
+            1 for r in members
+            if not r["bar"]["passes"] and r.get("non_claim"))
+        if explained_members:
+            entry["explained_by_declaration"] = explained_members
+        categories[name] = entry
     target_drop_rows = [r for r in rows if r["category"] == CATEGORY_TARGET_DROP]
     sampled_target_drops = {
         "rows_in_receipt_sample": len(target_drop_rows),
@@ -1789,6 +3330,13 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
         "exclusion_rows": len(rows),
         "exclusions_failing": len(failing),
         "failing_ids": [r["id"] for r in failing],
+        "exclusions_explained_by_declaration": {
+            "count": len(explained),
+            "ids": [r["id"] for r in explained],
+        },
+        "declared_non_claims": emitted,
+        "refused_non_claims": refused,
+        "unmatched_non_claims": unmatched,
         "categories": categories,
         "target_drop_sample": sampled_target_drops,
         "sample_bound": residual_sample_bound(receipt),
@@ -1800,11 +3348,16 @@ def audit_receipt_dict(receipt: dict, *, consumer: str, commit=None,
 
 
 def audit_receipt_path(path: Path, *, consumer: str | None = None,
-                       commit=None, repo: Path = REPO_ROOT) -> dict:
+                       commit=None, repo: Path = REPO_ROOT,
+                       emit_declarations: bool = False,
+                       declared_non_claims=None) -> dict:
     receipt = json.loads(Path(path).read_text(encoding="utf-8"))
     if consumer is None:
         consumer = receipt.get("family") or Path(path).stem
-    return audit_receipt_dict(receipt, consumer=consumer, commit=commit, repo=repo)
+    return audit_receipt_dict(
+        receipt, consumer=consumer, commit=commit, repo=repo,
+        emit_declarations=emit_declarations,
+        declared_non_claims=declared_non_claims)
 
 
 # --------------------------------------------------------------------------- #
@@ -2253,6 +3806,12 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
             "opaque_unscoped_rows": opaque_audit["unscoped_contract_rows"],
             "opaque_unscoped_sites": opaque_audit["unscoped_contract_sites"],
         }
+        if audit.get("declared_non_claims"):
+            per_consumer[consumer]["declared_non_claims"] = audit[
+                "declared_non_claims"]
+        explained = audit["exclusions_explained_by_declaration"]
+        if explained["count"]:
+            per_consumer[consumer]["exclusions_explained_by_declaration"] = explained
 
     totals = {}
     for name in EXCLUSION_CATEGORIES:
@@ -2260,8 +3819,39 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
         totals[name] = {
             "rows": len(members),
             "passing": sum(1 for r in members if r["bar"]["passes"]),
-            "failing": sum(1 for r in members if not r["bar"]["passes"]),
+            "failing": sum(1 for r in members
+                           if not r["bar"]["passes"] and not r.get("non_claim")),
         }
+        explained = sum(1 for r in members
+                        if not r["bar"]["passes"] and r.get("non_claim"))
+        if explained:
+            totals[name]["explained_by_declaration"] = explained
+    explained_rows = [r for r in exclusions
+                      if not r["bar"]["passes"] and r.get("non_claim")]
+    failing_rows = [r for r in exclusions
+                    if not r["bar"]["passes"] and not r.get("non_claim")]
+    if (sorted([r["id"] for r in explained_rows] + [r["id"] for r in failing_rows])
+            != sorted(r["id"] for r in exclusions if not r["bar"]["passes"])):
+        raise ClosureDisciplineError(
+            "the document failing rows do not partition into counted and "
+            "explained sets")
+    non_claims = [
+        "A failing row is not repaired or removed by this record; it names "
+        "an omission that must be closed or accepted explicitly.",
+    ]
+    if explained_rows:
+        non_claims.append(
+            "A row covered by a declared non-claim appears once: it is counted "
+            "in exclusions_explained_by_declaration and excluded from "
+            "exclusions_failing.  A declared non-claim is a named limitation, "
+            "not a pass.")
+    non_claims.extend([
+        "A passing row establishes that the procedure can be run against the "
+        "recorded identity; it does not establish that the procedure was "
+        "re-run for this record.",
+        "The audit reads closure receipts; it does not re-run the closure "
+        "engine or rebuild the candidate.",
+    ])
     exclusions_doc = {
         "schema": EXCLUSIONS_SCHEMA,
         "item": "ETP-T10 of docs/ETP-TODO.md",
@@ -2282,18 +3872,15 @@ def build_documents(commit: str, repo: Path = REPO_ROOT) -> tuple[dict, dict]:
         "totals_by_category": totals,
         "exclusion_rows": len(exclusions),
         "exclusions_passing": sum(1 for r in exclusions if r["bar"]["passes"]),
-        "exclusions_failing": sum(1 for r in exclusions if not r["bar"]["passes"]),
+        "exclusions_failing": len(failing_rows),
         "rows": exclusions,
-        "non_claims": [
-            "A failing row is not repaired or removed by this record; it names "
-            "an omission that must be closed or accepted explicitly.",
-            "A passing row establishes that the procedure can be run against the "
-            "recorded identity; it does not establish that the procedure was "
-            "re-run for this record.",
-            "The audit reads closure receipts; it does not re-run the closure "
-            "engine or rebuild the candidate.",
-        ],
+        "non_claims": non_claims,
     }
+    if explained_rows:
+        exclusions_doc["exclusions_explained_by_declaration"] = {
+            "count": len(explained_rows),
+            "ids": [r["id"] for r in explained_rows],
+        }
 
     opaque_totals = {
         "operation_rows": len(opaque),

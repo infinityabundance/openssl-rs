@@ -266,8 +266,9 @@ developer's machine and fails in CI, CI is right and the commit is not.
 `docs/RELEASE_GATES.md` §8a) takes an already-built
 `libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests, reuses the
 existing ctgrind drivers over BN exponentiation, the five RSA CRT taint modes
-(including `crt_dec`), ML-KEM decapsulation at **512/768/1024** and ECDSA
-signing, and requires the memory-borne canary to fire. The matrix is mandatory:
+(including `crt_dec`), ML-KEM decapsulation at **512/768/1024**, ECDSA
+signing, and the P-256 fused-CIOS field multiply with its forced-off generic
+fallback, and requires the memory-borne canary to fire. The matrix is mandatory:
 a missing entry is `RG_CT_MATRIX_INCOMPLETE`. Every non-carrier context must be
 classified as authorised-boundary, inherent fault decision or
 known-and-attributed residue; anything else exits **3** (`UNCLASSIFIED`), so a
@@ -323,6 +324,80 @@ its status is `NOT_RUN`: its YAML syntax and path references were checked
 locally, and nothing else about it is evidence. The dominant execution risk is
 the timing-tools image build; if that does not fit a hosted runner, the job
 fails in that step and needs the qualified venue, not a cheaper approximation.
+
+### `downstream-corpus` — opt-in producer for the Phase-17 registers, not required
+
+The courts `RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` read
+`forensics/atlas/downstream-corpus.json` and
+`courts/phase17/downstream/<program>/result.json`. Only
+`courts/phase17/downstream/run_all.sh` writes them; the split-build L4/L7 lane
+writes a different pair of atlases and cannot refresh them. This lane is a
+separate workflow, `.github/workflows/downstream-corpus.yml`, not a job in
+`ci.yml`. It triggers on `workflow_dispatch` only (never on push or a pull
+request) and is explicitly **not a required check**.
+
+What the workflow does:
+
+1. builds the court image and starts the memory-capped container, then acquires
+   and builds the pinned authority (the L4/L7 probes drive it);
+2. builds the canonical split pair with the same
+   `forensics/tools/build_phase2.sh` invocation split-build uses, so the Phase-2
+   ABI courts run as a precondition;
+3. runs `run_all.sh --build --candidate-prefix artifacts/phase2/install`, which
+   builds each downstream program against that pair, captures its harness
+   transcript and writes the per-program `result.json`, the aggregate corpus and
+   the generated `EVIDENCE.md`/`README.md` prose;
+4. uploads exactly those register paths as artifact
+   `downstream-corpus-<run_id>` with 14-day retention, and never commits them.
+   A separate, reviewed step ingests them.
+
+**A green run is a bounded L4/L7 corpus result, not a compatibility or safety
+claim.** The driver has no family selector: `families` is validated against the
+fixed set (`curl,git,haproxy,nginx,openssh,python`; there is no `redis`) and
+recorded, but every harness runs. The driver is invoked with
+`--candidate-prefix artifacts/phase2/install`, so every downstream program is
+built and probed against the pair this run built. `record.py` stamps each
+record's `candidate` from the **measured** pair — the libcrypto DSO's SHA-256
+plus the source commit in the prefix's identity manifest, or the git HEAD
+labelled `git-head` when the manifest records none — and never from
+`Cargo.toml`; `build_corpus.py` records the same prefix and digest at the corpus
+top level under `candidate_identity`. Omitting `--candidate-prefix` selects the
+historical frozen prefix and preserves the legacy `Cargo.toml` candidate
+byte-for-byte. Ingesting the uploaded registers — and teaching
+`RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` to accept the measured
+`candidate` — remains a separate, reviewed step.
+
+## Workflow concurrency — a queued dispatch survives pushes
+
+The heavy workflows key their runs to a concurrency group and set
+`cancel-in-progress: false`, so a superseded run's digests or transcripts remain
+evidence and a newer run queues rather than discarding the one in flight. GitHub
+keeps at most **one pending run per group**, however, and evicts that pending run
+when a third arrives. A group shared between a push (or pull request) and a
+`workflow_dispatch` therefore lets an ordinary push evict a deliberately started
+closure or qualification run before it ever starts; runs 48949598201 and
+48946062340 were lost that way after tens of minutes of work.
+
+The rule: **a `workflow_dispatch` run must never share a concurrency group with a
+push or pull-request run.** Workflows that can start either way split the group by
+event, keeping `cancel-in-progress: false`:
+
+```yaml
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('split-build-dispatch-{0}', github.ref) || format('split-build-{0}', github.ref) }}
+  cancel-in-progress: false
+```
+
+This preserves serialisation *within* the push/PR runs and *within* the dispatch
+runs, while a push can no longer evict a queued dispatch.
+`.github/workflows/split-build.yml` and `.github/workflows/ct-gate.yml` apply it
+to `github.ref`; `.github/workflows/qualification.yml` keeps its candidate-commit
+key and adds the same event split. `.github/workflows/downstream-corpus.yml` and
+`.github/workflows/perf-frontier.yml` are dispatch-only and need no split, and
+`.github/workflows/container.yml` / `.github/workflows/release-evidence.yml` have
+no concurrency block at all. `.github/workflows/ci.yml` intentionally keeps
+`cancel-in-progress: true` over a single group: it is the cheap every-push FAST
+gate, where a newer push is meant to supersede an older run.
 
 ## What this gate does not prove
 

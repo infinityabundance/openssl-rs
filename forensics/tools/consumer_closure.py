@@ -71,9 +71,12 @@ import argparse
 import ast
 import collections
 import datetime as _dt
+import functools
 import hashlib
+import importlib.util
 import json
 import os
+import posixpath
 import re
 import shutil
 import struct
@@ -312,6 +315,605 @@ def _split_pair_digests(install: Path, classification: dict) -> dict:
     return out
 
 
+class DebugFileRefusal(RuntimeError):
+    """An external DWARF sidecar cannot be bound to the closure subject.
+
+    ``code`` is a stable refusal identifier and ``detail`` states the fact that
+    fired.  Raised before any graph is built, so a sidecar that does not belong
+    to the shipped binary can never be used to attribute a site to it.
+    """
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _is_elf(path: Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
+def elf_build_id(path: Path) -> str | None:
+    """Return the lowercase GNU build-id from ``readelf -n``, or ``None``."""
+    proc = run(["readelf", "-n", "-W", str(path)])
+    if proc.returncode != 0:
+        return None
+    match = re.search(r"Build ID:\s*([0-9a-fA-F]+)", proc.stdout)
+    return match.group(1).lower() if match else None
+
+
+def elf_section_names(path: Path) -> set[str]:
+    """Section names from ``readelf -S -W`` (empty when unreadable)."""
+    proc = run(["readelf", "-S", "-W", str(path)])
+    if proc.returncode != 0:
+        return set()
+    names = set()
+    for line in proc.stdout.splitlines():
+        match = re.match(r"\s*\[\s*\d+\]\s+(\S+)", line)
+        if match:
+            names.add(match.group(1))
+    return names
+
+
+def resolve_debug_subject(artifact: Path, install: Path, debug_file: Path) -> Path:
+    """Return the admitted candidate DSO an external DWARF sidecar describes.
+
+    ``--artifact`` is the *consumer* under analysis (OpenSSH's ``ssh``, curl's
+    libcurl), while the sidecar is the *candidate* library's detached DWARF.
+    The sidecar therefore binds to the candidate DSO in the admitted install
+    whose GNU build-id it carries, not to the consumer.  When the artefact is
+    itself the candidate DSO (direct-DSO analysis) its own build-id matches and
+    it is used unchanged.  A sidecar that matches neither is refused here, so
+    it cannot be attached to a different binary.
+    """
+    sidecar = elf_build_id(debug_file)
+    if sidecar is None:
+        # Let debug_file_identity name BUILD_ID_ABSENT with its own detail.
+        return artifact
+    if elf_build_id(artifact) == sidecar:
+        return artifact
+    matches = [
+        path for name in SPLIT_PAIR_SONAMES
+        for path in (install / "lib" / name,)
+        if path.is_file() and elf_build_id(path) == sidecar
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise DebugFileRefusal(
+            "DEBUG_SIDECAR_UNBOUND",
+            f"debug sidecar build-id {sidecar} matches neither the analysed "
+            f"artefact {artifact} nor any admitted candidate DSO under "
+            f"{install / 'lib'}")
+    raise DebugFileRefusal(
+        "DEBUG_SIDECAR_AMBIGUOUS",
+        f"debug sidecar build-id {sidecar} matches several admitted candidate "
+        f"DSOs: {', '.join(str(p) for p in matches)}")
+
+
+def debug_file_identity(artifact: Path, debug_file: Path, repo: Path) -> dict:
+    """Bind an external DWARF sidecar to the shipped DSO, or refuse.
+
+    The sidecar is accepted only when it is a valid ELF carrying
+    ``.debug_info`` and ``.debug_line`` *and* its GNU build-id equals the
+    shipped DSO's build-id.  Both binaries must carry a build-id: a missing
+    note on either side means the line attribution cannot be tied to one
+    binary, so the run is refused instead of degrading to a weaker identity.
+    """
+    if not debug_file.is_file():
+        raise DebugFileRefusal(
+            "DEBUG_FILE_ABSENT", f"debug sidecar {debug_file} does not exist")
+    if not _is_elf(debug_file):
+        raise DebugFileRefusal(
+            "DEBUG_FILE_NOT_ELF", f"debug sidecar {debug_file} is not an ELF file")
+    sections = elf_section_names(debug_file)
+    missing = [name for name in (".debug_info", ".debug_line")
+               if name not in sections]
+    if missing:
+        raise DebugFileRefusal(
+            "DEBUG_FILE_NO_DWARF",
+            f"debug sidecar {debug_file} lacks {', '.join(missing)}; refusing "
+            "rather than degrading to an identity without line attribution")
+    shipped = elf_build_id(artifact)
+    if shipped is None:
+        raise DebugFileRefusal(
+            "BUILD_ID_ABSENT",
+            f"the shipped DSO {artifact} carries no GNU build-id; the debug "
+            "sidecar cannot be bound to it")
+    sidecar = elf_build_id(debug_file)
+    if sidecar is None:
+        raise DebugFileRefusal(
+            "BUILD_ID_ABSENT",
+            f"debug sidecar {debug_file} carries no GNU build-id; it cannot be "
+            "bound to the shipped DSO")
+    if sidecar != shipped:
+        raise DebugFileRefusal(
+            "BUILD_ID_MISMATCH",
+            f"debug sidecar build-id {sidecar} does not equal the shipped DSO "
+            f"build-id {shipped}")
+    return {
+        "path": rel(debug_file, repo),
+        "sha256": sha256_file(debug_file),
+        "gnu_build_id": sidecar,
+        "shipped_dso_gnu_build_id": shipped,
+        "dwarf_sections": [".debug_info", ".debug_line"],
+        "kind": "external-debug-sidecar",
+    }
+
+
+def attach_debug_identity(candidate_identity: dict, debug_identity) -> dict:
+    """Record the sidecar in the candidate identity (no-op when absent).
+
+    With no sidecar the mapping is returned unchanged, so a self-contained
+    candidate's receipt is byte-identical to a run without ``--debug-file``.
+    """
+    if debug_identity is None:
+        return candidate_identity
+    candidate_identity["debug_file"] = debug_identity
+    candidate_identity["candidate_is_stripped_same_link"] = True
+    candidate_identity["candidate_is_self_contained"] = False
+    candidate_identity["candidate_debug_note"] = (
+        "the closure subject is a stripped same-link binary whose DWARF lives "
+        "in the external sidecar named by debug_file; .text and the GNU "
+        "build-id correspond by construction, but the binary is not "
+        "self-contained and must not be read as one")
+    return candidate_identity
+
+
+def _dwarf_parsers(repo: Path):
+    """Load PFP-54's DIE/range parsers from the repository.
+
+    The parser is reused rather than copied so the two clients cannot drift.
+    The module has no import-time side effects (its entry point is guarded).
+    """
+    path = repo / "courts" / "phase18" / "timing" / "binary_branch_audit.py"
+    if not path.is_file():
+        raise DebugFileRefusal(
+            "DWARF_PARSER_ABSENT",
+            f"the PFP-54 DWARF parser {path} does not exist")
+    key = str(path.resolve())
+    module = _DWARF_PARSER_CACHE.get(key)
+    if module is None:
+        spec = importlib.util.spec_from_file_location(
+            "openssl_rs_pfp54_binary_branch_audit", path)
+        if spec is None or spec.loader is None:  # pragma: no cover
+            raise DebugFileRefusal(
+                "DWARF_PARSER_UNLOADABLE",
+                f"cannot load the PFP-54 DWARF parser from {path}")
+        module = importlib.util.module_from_spec(spec)
+        # Python 3.14 dataclasses resolves the defining module through
+        # sys.modules while the class body executes, so register it first.
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        _DWARF_PARSER_CACHE[key] = module
+    return module
+
+
+def _scratch_directory(scratch_dir: Path | None) -> Path:
+    """The directory a dumped section may spill to.
+
+    ``/tmp`` is a tmpfs in the court, so a multi-gigabyte ``readelf`` dump must
+    never land there.  The caller passes the analysis workdir; when it does
+    not, the ``TMPDIR`` convention is honoured, then the gitignored
+    ``court/tmp``.
+    """
+    if scratch_dir is not None:
+        directory = Path(scratch_dir)
+    else:
+        env = os.environ.get("TMPDIR")
+        directory = Path(env) if env else Path("court/tmp")
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+class _ScratchLineStream:
+    """An iterator over a scratch dump that removes the file when finished.
+
+    The whole ``readelf --debug-dump=info`` text of a ``debug=2`` libcrypto
+    exceeds the court's 4 GiB ``RLIMIT_DATA``, so it is never materialised: this
+    iterator reads one line at a time and unlinks the scratch file when the
+    stream is exhausted, closed, or abandoned.  Opening is lazy so that a
+    stream that is never read still owns nothing and a close before the first
+    ``next`` still removes the file.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = Path(path)
+        self._fh = None
+        self._closed = False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> str:
+        if self._fh is None:
+            self._fh = open(self._path, "r", encoding="utf-8",
+                            errors="replace")
+        try:
+            line = next(self._fh)
+        except StopIteration:
+            self.close()
+            raise
+        return line.rstrip("\r\n")
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._fh is not None:
+                self._fh.close()
+        finally:
+            try:
+                self._path.unlink()
+            except FileNotFoundError:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:  # pragma: no cover - a destructor must not raise
+            pass
+
+
+def _readelf_dump(debug_file: Path, mode: str,
+                  scratch_dir: Path | None = None):
+    """Stream ``readelf --debug-dump=<mode>`` output without buffering it.
+
+    ``stdout`` is redirected to a scratch file outside ``/tmp`` and returned as
+    a line iterator, so the caller parses incrementally and the full dump is
+    never held in memory.  ``stderr`` is still captured (it is small), so a
+    nonzero exit raises ``DebugFileRefusal`` with the diagnostic intact.
+    """
+    directory = _scratch_directory(scratch_dir)
+    fd, name = tempfile.mkstemp(prefix=f"readelf-{mode}-", suffix=".txt",
+                               dir=directory)
+    path = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as sink:
+            try:
+                proc = subprocess.run(
+                    ["readelf", f"--debug-dump={mode}", "-W", str(debug_file)],
+                    stdout=sink, stderr=subprocess.PIPE)
+            except FileNotFoundError as exc:
+                # ID-ABSENT-TOOL: readelf is not installed here.
+                raise ToolAbsent("readelf") from exc
+        if proc.returncode != 0:
+            detail = proc.stderr.decode("utf-8", "replace").strip()
+            raise DebugFileRefusal(
+                "DEBUG_DUMP_FAILED",
+                f"readelf --debug-dump={mode} failed on {debug_file}: {detail}")
+    except BaseException:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    return _ScratchLineStream(path)
+
+
+def parse_line_file_tables(text) -> dict[int, dict]:
+    """Parse ``readelf --debug-dump=rawline`` into stmt_list -> file table.
+
+    Each line-program header is keyed by its ``Offset`` (the value a CU's
+    ``DW_AT_stmt_list`` records).  A ``DW_AT_decl_file``/``DW_AT_call_file``
+    index is meaningful only inside the table of the unit that carries the
+    attribute, so the index is resolved through that unit's own table.
+    """
+    tables: dict[int, dict] = {}
+    current: int | None = None
+    section: str | None = None
+    lines = text.splitlines() if isinstance(text, str) else text
+    for line in lines:
+        offset = _LINE_OFFSET_RE.match(line)
+        if offset:
+            current = int(offset.group(1), 0)
+            tables[current] = {"directories": {}, "files": {}}
+            section = None
+            continue
+        if current is None:
+            continue
+        if "The Directory Table" in line:
+            section = "directories"
+            continue
+        if "The File Name Table" in line:
+            section = "files"
+            continue
+        if line.strip().startswith("Line Number Statements"):
+            section = None
+            continue
+        if section is None:
+            continue
+        if section == "directories":
+            parts = line.strip().split(None, 1)
+            if len(parts) == 2 and parts[0].isdigit():
+                tables[current]["directories"][int(parts[0])] = parts[1].strip()
+            continue
+        parts = line.strip().split(None, 4)
+        if len(parts) == 5 and parts[0].isdigit():
+            entry, directory, _time, _size, name = parts
+            tables[current]["files"][int(entry)] = (int(directory), name.strip())
+    return tables
+
+
+def _unit_stmt_list(dies: list, index: int | None, attr_int) -> int | None:
+    """The ``DW_AT_stmt_list`` of the unit containing DIE ``index``."""
+    seen = 0
+    while index is not None and 0 <= index < len(dies) and seen <= len(dies):
+        die = dies[index]
+        if die.tag in _DWARF_UNIT_TAGS:
+            return attr_int(die.attrs.get("DW_AT_stmt_list"))
+        index = die.parent
+        seen += 1
+    return None
+
+
+def resolve_file_index(dies: list, index: int, file_index: int,
+                       tables: dict[int, dict], attr_int) -> str | None:
+    """Resolve a DWARF file index through the containing unit's line table."""
+    stmt_list = _unit_stmt_list(dies, index, attr_int)
+    if stmt_list is None:
+        return None
+    table = tables.get(stmt_list)
+    if not table:
+        return None
+    entry = table["files"].get(file_index)
+    if entry is None:
+        return None
+    directory, name = entry
+    if not name:
+        return None
+    if name.startswith("/"):
+        path = name
+    else:
+        prefix = table["directories"].get(directory) if directory else None
+        path = f"{prefix.rstrip('/')}/{name}" if prefix else name
+    path = posixpath.normpath(path)
+    # The Rust build lays its sources under /rustc/<commit>/; the closure cares
+    # about the source-relative path, so the sysroot prefix is stripped.
+    match = re.match(r"^/rustc/[0-9a-f]+/(.*)$", path)
+    if match:
+        path = match.group(1)
+    if path.startswith("./"):
+        path = path[2:]
+    return path or None
+
+
+def _decl_file_through_specification(dies: list, by_offset: dict,
+                                    index: int | None, attr_int, attr_ref,
+                                    max_depth: int = 4
+                                    ) -> tuple[int | None, int | None]:
+    """The first ``DW_AT_decl_file`` along a DIE's specification chain.
+
+    A concrete or abstract DIE often omits ``DW_AT_decl_file`` and inherits it
+    through ``DW_AT_specification`` instead.  Return ``(file_index,
+    die_index)`` for the first DIE on the bounded chain that carries the
+    attribute, where ``die_index`` is that DIE (its unit's line table gives the
+    index meaning), or ``(None, None)`` when the chain has no file.  The depth
+    bound and the seen-set keep a malformed or cyclic sidecar terminating.
+    """
+    seen: set[int] = set()
+    remaining = max_depth
+    while (index is not None and index not in seen and remaining >= 0
+           and 0 <= index < len(dies)):
+        seen.add(index)
+        die = dies[index]
+        file_index = attr_int(die.attrs.get("DW_AT_decl_file"))
+        if file_index is not None:
+            return file_index, index
+        ref = attr_ref(die.attrs.get("DW_AT_specification"))
+        if ref is None:
+            return None, None
+        index = by_offset.get(ref)
+        remaining -= 1
+    return None, None
+
+
+def _instance_spans(die, range_map: dict, attr_int) -> list[tuple[int, int]]:
+    """Address ranges recorded for one ``DW_TAG_inlined_subroutine``."""
+    ranges_off = attr_int(die.attrs.get("DW_AT_ranges"))
+    if ranges_off is not None:
+        return list(range_map.get(ranges_off, []))
+    low = attr_int(die.attrs.get("DW_AT_low_pc"))
+    high = attr_int(die.attrs.get("DW_AT_high_pc"))
+    if low is None or high is None:
+        return []
+    end = low + high if high < low else high
+    return [(low, end)] if low < end else []
+
+
+def _union_ranges(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    merged: list[tuple[int, int]] = []
+    for begin, end in sorted((b, e) for b, e in spans if b < e):
+        if merged and begin <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((begin, end))
+    return merged
+
+
+def inlined_range_side_table(debug_file: Path, debug_identity: dict,
+                             candidate_identity: dict, repo: Path,
+                             scratch_dir: Path | None = None) -> dict:
+    """Build the per-file inlined-range side table from a DWARF sidecar.
+
+    An inlined instance's code is attributed to the source file of its abstract
+    origin (``DW_AT_decl_file``).  When the origin omits the attribute the
+    bounded ``DW_AT_specification`` chain is followed, because that is where
+    the file usually lives; ``DW_AT_call_file`` is resolved as well, so a
+    call-file index that cannot be resolved is a named refusal rather than a
+    silent omission.  The table records the file set, each file's unioned
+    ranges, and an explicit unattributed count whose non-zero value is a
+    refusal input, never a zero dressed up as success.
+    """
+    parser = _dwarf_parsers(repo)
+    attr_int = _dwarf_int
+    attr_ref = _dwarf_ref
+    # Each dump is streamed from a scratch file rather than returned as one
+    # multi-gigabyte string; the DIE list is the parser's working set, the raw
+    # text is not.
+    dies = parser.parse_debug_info(
+        _readelf_dump(debug_file, "info", scratch_dir))
+    range_map = parser.parse_debug_ranges(
+        _readelf_dump(debug_file, "Ranges", scratch_dir))
+    tables = parse_line_file_tables(
+        _readelf_dump(debug_file, "rawline", scratch_dir))
+    by_offset = {die.offset: index for index, die in enumerate(dies)}
+
+    attributed: dict[str, dict] = {}
+    breakdown = {
+        # No DW_AT_decl_file anywhere on the DIE/origin/specification chain.
+        "unresolvable_decl_file": 0,
+        # A file index exists but names no entry in the unit's line table.
+        "unresolvable_file_index": 0,
+        "unresolvable_call_file": 0,
+        "abstract_origin_missing": 0,
+        "instance_without_ranges": 0,
+        "abstract_without_instance": 0,
+    }
+    samples: list[dict] = []
+    referenced_origins: set[int] = set()
+    instances = 0
+    attributed_instances = 0
+
+    def unattributed(reason: str, die, origin) -> None:
+        breakdown[reason] += 1
+        if len(samples) < 10:
+            samples.append({"reason": reason, "die_offset": hex(die.offset),
+                            "abstract_origin": (hex(origin)
+                                                if origin is not None else None)})
+
+    for index, die in enumerate(dies):
+        if die.tag != "DW_TAG_inlined_subroutine":
+            continue
+        instances += 1
+        origin = attr_ref(die.attrs.get("DW_AT_abstract_origin"))
+        if origin is not None:
+            referenced_origins.add(origin)
+        origin_index = by_offset.get(origin) if origin is not None else None
+        if origin is not None and origin_index is None:
+            unattributed("abstract_origin_missing", die, origin)
+            continue
+
+        file_index = None
+        file_die_index = None
+        if origin_index is not None:
+            file_index, file_die_index = _decl_file_through_specification(
+                dies, by_offset, origin_index, attr_int, attr_ref)
+        if file_index is None:
+            # The instance itself may carry the file, directly or through its
+            # own specification chain.
+            file_index, file_die_index = _decl_file_through_specification(
+                dies, by_offset, index, attr_int, attr_ref)
+        if file_index is None:
+            unattributed("unresolvable_decl_file", die, origin)
+            continue
+        name = (resolve_file_index(dies, file_die_index, file_index, tables,
+                                  attr_int)
+                if file_die_index is not None
+                else None)
+        if name is None:
+            unattributed("unresolvable_file_index", die, origin)
+            continue
+
+        call_index = attr_int(die.attrs.get("DW_AT_call_file"))
+        if call_index is not None and resolve_file_index(
+                dies, index, call_index, tables, attr_int) is None:
+            unattributed("unresolvable_call_file", die, origin)
+            continue
+
+        spans = _instance_spans(die, range_map, attr_int)
+        if not spans:
+            unattributed("instance_without_ranges", die, origin)
+            continue
+
+        attributed_instances += 1
+        entry = attributed.setdefault(
+            name, {"inlined_instances": 0, "spans": []})
+        entry["inlined_instances"] += 1
+        entry["spans"].extend(spans)
+
+    # An abstract subprogram that no inlined instance refers to and that has no
+    # out-of-line concrete body cannot contribute an attributed range.  An
+    # abstract that does have an out-of-line body is an ordinary function node
+    # and is not a lost inlining.
+    abstracts = [die for die in dies
+                 if die.tag == "DW_TAG_subprogram"
+                 and attr_int(die.attrs.get("DW_AT_inline")) not in (None, 0)]
+    concrete_origins: set[int] = set()
+    for die in dies:
+        if die.tag != "DW_TAG_subprogram":
+            continue
+        if (attr_int(die.attrs.get("DW_AT_low_pc")) is None
+                and attr_int(die.attrs.get("DW_AT_ranges")) is None):
+            continue
+        for attr in ("DW_AT_specification", "DW_AT_abstract_origin"):
+            ref = attr_ref(die.attrs.get(attr))
+            if ref is not None:
+                concrete_origins.add(ref)
+    abstract_without_instance = [
+        die for die in abstracts
+        if die.offset not in referenced_origins
+        and die.offset not in concrete_origins]
+    breakdown["abstract_without_instance"] = len(abstract_without_instance)
+    for die in abstract_without_instance[:10]:
+        if len(samples) < 10:
+            samples.append({"reason": "abstract_without_instance",
+                            "die_offset": hex(die.offset),
+                            "name": _dwarf_string(
+                                die.attrs.get("DW_AT_name"))})
+
+    files: dict[str, dict] = {}
+    for name, entry in sorted(attributed.items()):
+        merged = _union_ranges(entry["spans"])
+        files[name] = {
+            "inlined_instances": entry["inlined_instances"],
+            "range_count": len(merged),
+            "ranges": [[begin, end] for begin, end in merged],
+        }
+
+    unattributed_instances = sum(breakdown.values())
+    return {
+        "schema": INLINED_RANGE_SCHEMA,
+        "source": "DW_TAG_inlined_subroutine",
+        "attribution": ("abstract DW_AT_decl_file index, with a bounded "
+                        "DW_AT_specification fallback, resolved through the "
+                        "carrying unit's .debug_line file-name table; "
+                        "DW_AT_call_file resolved as a completeness check"),
+        "debug_file": {
+            "path": debug_identity.get("path"),
+            "sha256": debug_identity.get("sha256"),
+            "gnu_build_id": debug_identity.get("gnu_build_id"),
+        },
+        "candidate_identity": {
+            **candidate_identity,
+            "debug_file_sha256": debug_identity.get("sha256"),
+            "gnu_build_id": debug_identity.get("gnu_build_id"),
+        },
+        "files": files,
+        "totals": {
+            "files": len(files),
+            "ranges": sum(row["range_count"] for row in files.values()),
+            "inlined_instances": instances,
+            "attributed_instances": attributed_instances,
+            "unattributed_instances": unattributed_instances,
+            "unattributed_breakdown": breakdown,
+            "unattributed_samples": samples,
+            "abstract_subprograms": len(abstracts),
+        },
+    }
+
+
 def undefined_symbols(path: Path) -> list[dict]:
     out = run(["nm", "-D", "--undefined-only", str(path)]).stdout
     result = []
@@ -341,6 +943,337 @@ def defined_symbols(path: Path, *, dynamic: bool = False) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# analysis read-set witness (LIMIT-0004)
+# --------------------------------------------------------------------------- #
+#
+# ``analysis_identity`` binds the inputs it *enumerates*; it cannot prove that
+# the derivation read nothing else.  The witness below records, per read, a
+# stable identity only -- (module, section, byte range) for a section read and
+# (path, digest) for a whole-file read.  No bytes are retained.  Comparing the
+# recorded set with the identity's declaration turns "the enumeration is
+# complete" from a claim into a property of the executed derivation: a read
+# outside the declaration leaves the identity incomplete and is named.
+
+ANALYSIS_READ_SET_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set/v1"
+
+# Per-source-file inlined address ranges, derived from the build-id-bound DWARF
+# sidecar.  The table is additive: a run without ``--debug-file`` emits no field,
+# so a self-contained candidate's receipt stays byte-identical.
+INLINED_RANGE_SCHEMA = "openssl-rs/campaign/safe-c33/inlined-range-side-table/v1"
+
+# DWARF unit tags whose ``DW_AT_stmt_list`` names the line-program header that
+# owns the file-name table a ``DW_AT_decl_file``/``DW_AT_call_file`` index uses.
+_DWARF_UNIT_TAGS = {
+    "DW_TAG_compile_unit",
+    "DW_TAG_partial_unit",
+    "DW_TAG_type_unit",
+    "DW_TAG_skeleton_unit",
+}
+_LINE_OFFSET_RE = re.compile(r"^\s*Offset:\s+(0x[0-9a-fA-F]+|\d+)\s*$")
+_DWARF_FORM_PREFIX_RE = re.compile(r"^\s*(?:\([^)]*\)\s*)*")
+
+_DWARF_PARSER_CACHE: dict = {}
+
+
+def _dwarf_int(value: str | None) -> int | None:
+    """A DWARF attribute's integer value from readelf's printed form.
+
+    readelf annotates each value with its form (``(data1) 23``, ``(addr)
+    0x...``, ``(sec_offset) 0``); the parser keeps the raw string, so the
+    annotation is stripped here before the number is read.
+    """
+    if value is None:
+        return None
+    text = _DWARF_FORM_PREFIX_RE.sub("", value).strip()
+    match = re.match(r"^(?:0x[0-9a-fA-F]+|\d+)", text)
+    return int(match.group(0), 0) if match else None
+
+
+def _dwarf_ref(value: str | None) -> int | None:
+    """A DWARF reference target from ``(ref4) <0x2207>`` or ``<0x2207>``."""
+    if value is None:
+        return None
+    match = re.search(r"<(0x[0-9a-fA-F]+)>", value)
+    return int(match.group(1), 16) if match else None
+
+
+def _dwarf_string(value: str | None) -> str | None:
+    """The string readelf printed, with form/offset prefixes removed."""
+    if value is None:
+        return None
+    text = _DWARF_FORM_PREFIX_RE.sub("", value).strip()
+    text = re.sub(r"^\(offset:\s*[^)]*\):\s*", "", text)
+    return text.strip() or None
+
+
+class AnalysisReadSet:
+    """Identity-only record of the inputs one analysis pass actually read."""
+
+    __slots__ = ("_sections", "_files")
+
+    def __init__(self) -> None:
+        self._sections: set[tuple] = set()
+        self._files: set[tuple] = set()
+
+    def record_section(self, module, section, *, start=None, end=None) -> None:
+        self._sections.add((str(module), str(section), start, end))
+
+    def record_file(self, path, *, digest=None) -> None:
+        self._files.add((str(path), digest))
+
+    def section_identities(self) -> set[tuple[str, str]]:
+        return {(module, section)
+                for module, section, _start, _end in self._sections}
+
+    def file_paths(self) -> set[str]:
+        return {path for path, _digest in self._files}
+
+    def observed(self) -> list[dict]:
+        out = [{"kind": "section", "module": module, "section": section,
+                "byte_range": ([start, end]
+                               if start is not None and end is not None else None)}
+               for module, section, start, end in self._sections]
+        out += [{"kind": "file", "path": path, "sha256": digest}
+                for path, digest in self._files]
+        return sorted(out, key=lambda row: json.dumps(row, sort_keys=True))
+
+    def is_empty(self) -> bool:
+        return not self._sections and not self._files
+
+
+def analysis_read_set_summary(recorder: AnalysisReadSet, identity: dict) -> dict:
+    """Compare the observed read-set with the identity's declaration.
+
+    The comparison is over identities only; it opens no input.  ``declared``
+    is the identity's per-module section descriptor set (with the union in
+    ``included_sections`` as a fallback) plus the module set whose DSO digest
+    the identity records as a whole-file (non-identity) input.
+    """
+    modules = (identity or {}).get("modules") or {}
+    declared_sections = {
+        module: {row.get("name") for row in (rec or {}).get("sections") or []}
+        for module, rec in modules.items()
+    }
+    declared_union = set((identity or {}).get("included_sections") or ())
+    observed_sections = recorder.section_identities()
+    observed_files = recorder.file_paths()
+
+    undeclared = []
+    for module, section in sorted(observed_sections):
+        declared = declared_sections.get(module)
+        if declared is None:
+            if section not in declared_union:
+                undeclared.append({"kind": "section", "module": module,
+                                   "section": section})
+        elif section not in declared:
+            undeclared.append({"kind": "section", "module": module,
+                               "section": section})
+    for path in sorted(observed_files):
+        if Path(path).name not in set(modules):
+            undeclared.append({"kind": "file", "path": path})
+
+    observed_section_rows = [{"module": module, "section": section}
+                             for module, section in sorted(observed_sections)]
+    observed_by_module = collections.defaultdict(set)
+    for module, section in observed_sections:
+        observed_by_module[module].add(section)
+    declared_not_observed = [
+        {"module": module, "section": section}
+        for module, names in sorted(declared_sections.items())
+        for section in sorted(names - observed_by_module.get(module, set()))]
+    nonempty = bool(observed_sections or observed_files)
+    within_declared = not undeclared
+    return {
+        "schema": ANALYSIS_READ_SET_SCHEMA,
+        "declared_sections": sorted(declared_union),
+        "declared_union_section_count": len(declared_union),
+        "declared_per_module": {module: sorted(names)
+                                for module, names in declared_sections.items()},
+        "declared_files": sorted(modules),
+        "observed_sections": observed_section_rows,
+        "observed_files": sorted(observed_files),
+        "observed_section_count": len(observed_sections),
+        "observed_file_count": len(observed_files),
+        "undeclared": undeclared,
+        "first_undeclared": undeclared[0] if undeclared else None,
+        "declared_not_observed": declared_not_observed,
+        "nonempty": nonempty,
+        "within_declared": within_declared,
+        "declaration_covers_observed": within_declared,
+        "note": (
+            "this proves that the executed derivation read no input outside the "
+            "identity's declaration; it does not prove the declaration is "
+            "exhaustive over hypothetical future code.  Derived caches (the "
+            "objdump text keyed by the recorded DSO digest) are a function of "
+            "the recorded DSO bytes, not an independent input, and are not "
+            "recorded"),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# whole-file analysis read-set witness (LIMIT-0004, file granularity)
+# --------------------------------------------------------------------------- #
+#
+# ``AnalysisReadSet`` records section identities *within* a DSO.  The witness
+# below records the opposite granularity: every whole-file input the derivation
+# opened -- the candidate DSOs, the consumer binary, an optional DWARF
+# sidecar, and the dependency-closure input documents (inventory, state,
+# campaign status).  For each it records ``{path, size, sha256}`` and compares
+# the observed set against an independently declared expected set, so
+# completeness is a measurement of the executed derivation rather than an
+# assumption about it.  A missing expected input makes the witness incomplete
+# and the LIMIT-0004 row must refuse.
+
+READ_SET_FILES_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set-files/v1"
+
+# Domain separator for the root, so a read-set digest cannot collide with a
+# digest computed over the same tuples in another schema.
+READ_SET_ROOT_DOMAIN = (
+    "openssl-rs/campaign/safe-c33/analysis-read-set-files/root/v1")
+
+
+class ReadSetRecorder:
+    """Whole-file read witness: ``{path, size, sha256}`` per input read.
+
+    The recorder is the single hashing authority for the inputs it records:
+    a path is hashed at most once (the digest is cached and reused), and the
+    digest is streamed in fixed-size chunks rather than held in memory.  A
+    caller that already computed a digest for a file it opened passes it to
+    :meth:`record` so the bytes are not hashed twice.
+    """
+
+    __slots__ = ("_records",)
+
+    def __init__(self) -> None:
+        self._records: dict[str, dict] = {}
+
+    def record(self, path, *, digest=None) -> str:
+        """Record that ``path`` was read; return its sha256 (cached).
+
+        ``digest``, when supplied, must be the sha256 of the file the caller
+        actually read; it is trusted and the file is not re-hashed.  ``size``
+        is always observed from the filesystem so a stale caller digest cannot
+        also misreport the extent.
+        """
+        p = Path(path)
+        key = str(p)
+        existing = self._records.get(key)
+        if existing is not None:
+            return existing["sha256"]
+        size = int(p.stat().st_size)
+        if digest is None:
+            digest = sha256_file(p)
+        self._records[key] = {"path": key, "size": size,
+                              "sha256": str(digest)}
+        return str(digest)
+
+    def digest_for(self, path) -> str | None:
+        rec = self._records.get(str(Path(path)))
+        return rec["sha256"] if rec is not None else None
+
+    def rows(self) -> list[dict]:
+        """The recorded inputs, sorted by path (a fresh list of copies)."""
+        return [dict(self._records[key]) for key in sorted(self._records)]
+
+    def paths(self) -> set[str]:
+        return set(self._records)
+
+    def is_empty(self) -> bool:
+        return not self._records
+
+    def digest_root(self) -> str:
+        """Domain-separated sha256 over the sorted ``(path, size, sha256)``."""
+        digest = hashlib.sha256()
+        digest.update(READ_SET_ROOT_DOMAIN.encode() + b"\0")
+        for row in self.rows():
+            digest.update(
+                f"{row['path']}\0{row['size']}\0{row['sha256']}\n".encode())
+        return digest.hexdigest()
+
+
+def read_set_summary(recorder: ReadSetRecorder, expected,
+                     candidate_binding=None) -> dict:
+    """Compare the whole-file read-set with an independently expected set.
+
+    ``expected`` is the set of paths the receipt declares it depends on.  A
+    path that was expected but never recorded is ``missing`` and makes the
+    read-set incomplete; a path that was read but not expected is ``extra`` and
+    is reported.  ``candidate_binding`` (from
+    :func:`_candidate_dso_binding`) binds each recorded DSO digest to the
+    installed candidate digest; a mismatch refuses.
+    """
+    observed_rows = recorder.rows()
+    observed = {row["path"] for row in observed_rows}
+    expected_set = {str(Path(p)) for p in (expected or ())}
+    missing = sorted(expected_set - observed)
+    extra = sorted(observed - expected_set)
+    binding = candidate_binding or {"all_match": None, "rows": []}
+    complete = not missing and not extra
+    return {
+        "schema": READ_SET_FILES_SCHEMA,
+        "root": recorder.digest_root(),
+        "root_rule": (
+            "sha256 over the domain string and the sorted (path, size, "
+            "sha256) tuples, NUL-separated fields and a newline-terminated "
+            "record"),
+        "domain": READ_SET_ROOT_DOMAIN,
+        "inputs": observed_rows,
+        "input_count": len(observed_rows),
+        "expected": sorted(expected_set),
+        "expected_count": len(expected_set),
+        "missing": missing,
+        "extra": extra,
+        "read_set_complete": complete,
+        "candidate_binding": binding,
+        "note": (
+            "every whole-file input the derivation opened is recorded and "
+            "compared against the receipt's declared input set; a missing "
+            "expected input or a read outside the set makes completeness "
+            "false.  The witness scopes the declared inputs; it does not "
+            "prove the declaration is exhaustive over future code."),
+    }
+
+
+def _candidate_dso_binding(recorder: ReadSetRecorder, install: Path,
+                           classification: dict) -> dict:
+    """Bind each recorded candidate DSO digest to the installed candidate.
+
+    For every loader-resolved OpenSSL DSO the recorded digest (the file the
+    derivation read) must equal both the digest of the installed candidate
+    file and the inventory's recorded digest.  A disagreement in any role is a
+    refusal, not a warning.
+    """
+    rows = []
+    all_match = True
+    for soname, rec in sorted(
+            (classification.get("openssl_sonames") or {}).items()):
+        resolved = rec.get("resolved_path")
+        recorded = recorder.digest_for(resolved) if resolved else None
+        install_path = install / "lib" / soname
+        candidate = sha256_file(install_path) if install_path.is_file() else None
+        inventory = rec.get("inventory_sha256")
+        match = (recorded is not None and candidate is not None
+                 and recorded == candidate
+                 and (inventory is None or inventory == recorded))
+        all_match = all_match and match
+        rows.append({
+            "soname": soname,
+            "recorded_path": str(resolved) if resolved else None,
+            "recorded_sha256": recorded,
+            "installed_candidate_sha256": candidate,
+            "inventory_sha256": inventory,
+            "match": match,
+        })
+    return {
+        "rule": (
+            "each recorded candidate DSO digest equals the installed "
+            "candidate digest and, where present, the inventory digest"),
+        "rows": rows,
+        "all_match": all_match if rows else None,
+    }
+
+
+# --------------------------------------------------------------------------- #
 # conservative static call graph
 # --------------------------------------------------------------------------- #
 
@@ -357,10 +1290,13 @@ class DsoGraph:
     Unresolved indirect calls (``call *%reg``) are counted, not guessed.
     """
 
-    def __init__(self, path: Path, workdir: Path):
+    def __init__(self, path: Path, workdir: Path, read_set=None):
         self.path = path
         self.name = path.name
+        self._read_set = read_set
         self.sha256 = sha256_file(path)
+        if read_set is not None:
+            read_set.record_file(path, digest=self.sha256)
         self.workdir = workdir
         self.funcs = self._function_symbols()
         self.starts = sorted(self.funcs)
@@ -386,6 +1322,13 @@ class DsoGraph:
         self.slot_data = {}
         self.slot_syms = {}
         self._build_slots()
+        # ``static_slot`` is a pure function of the immutable DSO bytes for a
+        # given address.  The resolver asks it the same question many times
+        # (once per table entry per pass), so the file-read fallthrough is
+        # memoised: at a 1500-function slice this removed ~1.3M re-opens of the
+        # 17 MB DSO.  The three relocation caches above are consulted first and
+        # win, so a slot already fixed by relocation is never cached here.
+        self._static_slot_cache = {}
         self.runs = self._reloc_runs()
         self.static_offset_class = {}
         for run in self.runs:
@@ -517,6 +1460,10 @@ class DsoGraph:
         if not sec:
             return b""
         _addr, off, size = sec
+        read_set = getattr(self, "_read_set", None)
+        if read_set is not None:
+            read_set.record_section(self.name, wanted,
+                                    start=off, end=off + size)
         with open(self.path, "rb") as fh:
             fh.seek(off)
             return fh.read(size)
@@ -531,6 +1478,10 @@ class DsoGraph:
         if not sec:
             return
         _addr, off, size = sec
+        read_set = getattr(self, "_read_set", None)
+        if read_set is not None:
+            read_set.record_section(self.name, wanted,
+                                    start=off, end=off + size)
         remaining = size
         with open(self.path, "rb") as fh:
             fh.seek(off)
@@ -841,20 +1792,32 @@ class DsoGraph:
             return frozenset(self.slot_data[addr])
         if addr in self.slot_syms:
             return frozenset(("sym", s) for s in self.slot_syms[addr])
+        cached = self._static_slot_cache.get(addr)
+        if cached is not None or addr in self._static_slot_cache:
+            return cached
         sec = self.section_of(addr)
         if sec == ".bss":
-            return frozenset({0})
+            self._static_slot_cache[addr] = frozenset({0})
+            return self._static_slot_cache[addr]
         if sec in (".data", ".data.rel.ro", ".rodata", ".got", ".got.plt"):
             a, off, size = self.sections[sec]
+            result = frozenset({0})
             if 0 <= addr - a <= size - 8:
+                read_set = getattr(self, "_read_set", None)
+                if read_set is not None:
+                    start = off + (addr - a)
+                    read_set.record_section(self.name, sec,
+                                            start=start, end=start + 8)
                 with open(self.path, "rb") as fh:
                     fh.seek(off + (addr - a))
                     v = struct.unpack("<Q", fh.read(8))[0]
                 if v in self.start_set:
-                    return frozenset({v})
-                if self.section_of(v):
-                    return frozenset({v})
-            return frozenset({0})
+                    result = frozenset({v})
+                elif self.section_of(v):
+                    result = frozenset({v})
+            self._static_slot_cache[addr] = result
+            return result
+        self._static_slot_cache[addr] = None
         return None
 
     def _disassemble(self) -> None:
@@ -994,6 +1957,16 @@ def _is_compare(mn: str) -> bool:
 
 
 def _split_ops(text):
+    # Pure in ``text``; the returned list is only ever indexed/iterated by the
+    # callers below, never mutated.  The resolver evaluates each instruction on
+    # every pass, so memoising the split avoids re-tokenising the same operand
+    # string up to three times (the second-largest cost in a 1500-function
+    # slice).  Bounded so a large image cannot grow the cache without limit.
+    return list(_split_ops_cached(text))
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def _split_ops_cached(text):
     ops, depth, cur = [], 0, []
     for ch in text:
         if ch == "(":
@@ -1007,7 +1980,7 @@ def _split_ops(text):
             cur.append(ch)
     if cur:
         ops.append("".join(cur).strip())
-    return ops
+    return tuple(ops)
 
 
 class PValue:
@@ -1026,8 +1999,12 @@ class PValue:
 
     def union(self, other):
         other = _as_value(other)
-        if self.s is None or other.s is None:
-            return PValue()
+        if self.s is None:
+            return self
+        if other.s is None:
+            return other
+        if self.s is other.s:
+            return self
         u = self.s | other.s
         if len(u) > MAX_SET:
             return PValue()
@@ -1072,15 +2049,29 @@ class _Frame:
     def merge(self, other):
         changed = False
         for r, v in other.regs.items():
-            cur = _as_value(self.regs.get(r))
+            cur = self.regs.get(r)
+            # Frames are shallow copies, so an untouched register is the *same*
+            # PValue object in both frames.  Skipping it avoids materialising a
+            # fresh union set for every register on every edge -- the dominant
+            # cost of the resolver's dataflow loop.
+            if cur is v:
+                continue
+            if cur is None:
+                continue
             u = cur.union(v)
             if u.s != cur.s:
                 self.regs[r] = u
                 changed = True
         for k, v in other.stack.items():
             cur = self.stack.get(k)
-            u = _as_value(v) if cur is None else cur.union(v)
-            if cur is None or u.s != cur.s:
+            if cur is v:
+                continue
+            if cur is None:
+                self.stack[k] = _as_value(v)
+                changed = True
+                continue
+            u = cur.union(v)
+            if u.s != cur.s:
                 self.stack[k] = u
                 changed = True
         if not other.escaped <= self.escaped:
@@ -1308,33 +2299,96 @@ class PrecisionResolver:
         # and let summary_vals union it in rather than duplicating it into all
         # six argument slots of every exported function.
         self.summary_base = frozenset(consumer_obtainable)
-        changed, rounds = True, 0
-        while changed and rounds < 8:
-            changed = False
+        # A top argument contributes no value to any summary; its only effect
+        # is to mark the callee's slot open.  Mark those once and then drive the
+        # fixpoint over the non-top arguments alone.  The summary updates and
+        # the order in which they happen are identical -- top arguments never
+        # touched ``summary`` -- but the inner loop no longer revisits the ~73%
+        # of call arguments that are top on every round.
+        #
+        # Each live entry is classified once: an entry whose value mentions no
+        # in-range ``("arg", k)`` symbol contributes the same resolved set on
+        # every round, and an entry that does mention one can only change when
+        # ``summary[caller]`` grows.  The fixpoint is therefore driven as a
+        # caller-keyed worklist: a call is re-resolved only when its caller's
+        # summary grew in the previous round, and a static call is resolved in
+        # the first round only.  Union-growth is monotone, so this reaches the
+        # same least fixpoint as the full sweep.
+        #
+        # The worklist stores only the *index* of a call that carries a
+        # dependency, never its caller/callee/argument structure: the calls are
+        # streamed from ``self.calls`` and ``live`` is recomputed at processing
+        # time.  A per-call ``(caller, callee, live, has_deps)`` tuple with a
+        # materialised ``live`` list held one entry per argument for the whole
+        # round, which is precisely the accumulation ``release_call_log``
+        # removed; it exhausted the ssh run's RLIMIT_DATA.  The retained state
+        # here is bounded by one integer per dependency-carrying call and is
+        # released when this method returns.
+        def merge(caller, callee, k, vals):
+            res, bad = self.resolve_set(caller, vals)
+            if bad:
+                self.summary_open[callee].add(k)
+            new = {v for v in res if isinstance(v, int)}
+            # Equivalent to ``new - summary_vals(callee, k)`` but without
+            # materialising ``base | stored`` for every call: for an export the
+            # summary is ``base | stored``, so an element is new iff it is in
+            # neither. This keeps each step O(|new|) rather than
+            # O(|summary_base|).
+            stored = self.summary[callee][k]
+            if callee in self.exports:
+                need = {v for v in new
+                        if v not in self.summary_base and v not in stored}
+            else:
+                need = new - stored
+            if not need:
+                return False
+            stored |= need
+            next_dirty.add(callee)
+            return True
+
+        dep_idx = []  # indices of calls whose argument summary mentions ("arg", k)
+        rounds = 0
+        dirty = None  # first round: every call is live
+        while rounds < 8:
             rounds += 1
-            for caller, callee, args, _call_site in self.calls:
-                if callee is None:
-                    continue
-                for k, vs in enumerate(args):
-                    vals = None if vs.is_top() else vs.s
-                    res, bad = self.resolve_set(caller, vals)
-                    if bad:
-                        self.summary_open[callee].add(k)
-                    new = {v for v in res if isinstance(v, int)}
-                    # Equivalent to ``new - summary_vals(callee, k)`` but without
-                    # materialising ``base | stored`` for every call: for an
-                    # export the summary is ``base | stored``, so an element is
-                    # new iff it is in neither. This keeps each step O(|new|)
-                    # rather than O(|summary_base|).
-                    stored = self.summary[callee][k]
-                    if callee in self.exports:
-                        need = {v for v in new
-                                if v not in self.summary_base and v not in stored}
-                    else:
-                        need = new - stored
-                    if need:
-                        stored |= need
-                        changed = True
+            next_dirty = set()
+            changed = False
+            if dirty is None:
+                # Stream every call once: mark TOP slots open and resolve each
+                # non-TOP argument in place, retaining only the index of a call
+                # that can change on a later round (one with a dependency).
+                for i, (caller, callee, args, _call_site) in enumerate(self.calls):
+                    if callee is None:
+                        continue
+                    has_deps = False
+                    for k, vs in enumerate(args):
+                        if vs.is_top():
+                            self.summary_open[callee].add(k)
+                            continue
+                        vals = vs.s
+                        if not has_deps and any(
+                                isinstance(b, tuple) and b[0] == "arg"
+                                and 0 <= b[1] < len(_ARGREGS) for b in vals):
+                            has_deps = True
+                        if merge(caller, callee, k, vals):
+                            changed = True
+                    if has_deps:
+                        dep_idx.append(i)
+            else:
+                # Re-resolve only a dependency-carrying call whose caller grew
+                # in the previous round.  ``live`` is rebuilt from the call.
+                for i in dep_idx:
+                    caller, callee, args, _call_site = self.calls[i]
+                    if caller not in dirty:
+                        continue
+                    for k, vs in enumerate(args):
+                        if vs.is_top():
+                            continue
+                        if merge(caller, callee, k, vs.s):
+                            changed = True
+            dirty = next_dirty
+            if not changed:
+                break
         return rounds
 
     # ---- intraprocedural abstract interpretation ------------------------- #
@@ -13915,6 +14969,9 @@ PROVIDER_HW_FIELD_WRITERS = {
     ("ProvGcmHw", "cipherfinal"): frozenset((
         "AES_GCM_HW", "ARIA_GCM_HW", "SM4_GCM_HW")),
     ("ProvSivHw", "cleanup"): frozenset(("AES_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "initkey"): frozenset(("AES_GCM_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "cipher"): frozenset(("AES_GCM_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "dup_ctx"): frozenset(("AES_GCM_SIV_HW",)),
     ("ProvCipherHwAesGcmSiv", "clean_ctx"): frozenset(("AES_GCM_SIV_HW",)),
     ("ProvCipherHwChacha20", "base.init"): frozenset(("CHACHA20_HW",)),
     ("ProvCipherHwChacha20", "base.cipher"): frozenset(("CHACHA20_HW",)),
@@ -14004,6 +15061,32 @@ PROVIDER_HW_SITES = {
         "hw_off": 0x8, "read": 0x18, "type": "ProvCipherHwAesGcmSiv",
         "field": "clean_ctx", "targets": ("aes_gcm_siv_clean_ctx",),
         "impl_fn": "destroy_body",
+    },
+    0x19E24C: {
+        "function": "ossl_aes_gcm_siv_dinit", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x0, "type": "ProvCipherHwAesGcmSiv",
+        "field": "initkey", "targets": ("aes_gcm_siv_initkey",),
+    },
+    0x19E2FC: {
+        "function": "ossl_aes_gcm_siv_einit", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x0, "type": "ProvCipherHwAesGcmSiv",
+        "field": "initkey", "targets": ("aes_gcm_siv_initkey",),
+    },
+    0x19EC89: {
+        "function": "ossl_aes_gcm_siv_cipher", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x8, "type": "ProvCipherHwAesGcmSiv",
+        "field": "cipher", "targets": ("aes_gcm_siv_cipher",),
+    },
+    0x19ED49: {
+        "function": "ossl_aes_gcm_siv_dupctx", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x10, "type": "ProvCipherHwAesGcmSiv",
+        "field": "dup_ctx", "targets": ("aes_gcm_siv_dup_ctx",),
+    },
+    0x1A45DC: {
+        "function": "ossl_aes_gcm_siv_stream_final",
+        "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x8, "type": "ProvCipherHwAesGcmSiv",
+        "field": "cipher", "targets": ("aes_gcm_siv_cipher",),
     },
     0x3A2249: {
         "function": "chacha20_poly1305_initkey",
@@ -14131,6 +15214,11 @@ PROVIDER_HW_SITE_PINS = {
     0x3A1650: ("openssl_rs::provider::cipher::chacha20_poly1305_initiv", 0xE0),
     0x3A1776: ("openssl_rs::provider::cipher::chacha20_poly1305_update", 0x36),
     0x3A18E8: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_freectx", 0xB8),
+    0x19E24C: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_dinit", 0x5C),
+    0x19E2FC: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_einit", 0x5C),
+    0x19EC89: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_cipher", 0x29),
+    0x19ED49: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_dupctx", 0x89),
+    0x1A45DC: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_stream_final", 0xC),
     0x3A2249: ("openssl_rs::provider::cipher::chacha20_poly1305_initkey", 0x139),
     0x3A4BEF: ("openssl_rs::provider::cipher::chacha20_poly1305_aead_cipher", 0x75F),
     0x3A4DA1: ("openssl_rs::provider::cipher::chacha20_poly1305_aead_cipher", 0x911),
@@ -17193,6 +18281,33 @@ REGISTRATION_ATEXIT_DRAIN = "run_atexit_handlers"
 # witnesses.  A second `call *(%reg)` in the same function is a different site.
 REGISTRATION_ATEXIT_CALL_SITE = 0x2D9C94
 REGISTRATION_ATEXIT_CALL_SITE_PIN = ('OPENSSL_cleanup', 0x64)
+# A second, separately inlined drain of the same `STOP_HANDLERS` list.  The
+# compiler inlines `run_atexit_handlers` into both the exported shim's cleanup
+# path and the runtime's own `local_openssl_cleanup`; the binary site in the
+# latter is `call *(%rbx)` at `local_openssl_cleanup + 0x97`.  It is the same
+# mechanism, proved by the same source witness (one `OPENSSL_atexit` writer,
+# one list publication, the drain reading `(*curr).handler`).  Each entry is a
+# `(recorded literal, (symbol leaf, offset))` pin re-derived per image; a site
+# that is neither the primary nor a re-derived extra still refuses.
+REGISTRATION_ATEXIT_EXTRA_CALL_SITES = (
+    (0x19D067, ('local_openssl_cleanup', 0x97)),
+)
+
+
+def _registration_atexit_extra_site(g, addr):
+    """The enumerated extra drain site matching ``addr`` in this image, or None."""
+    if addr is None:
+        return None
+    vintage = _site_pin_vintage(g)
+    for literal, pin in REGISTRATION_ATEXIT_EXTRA_CALL_SITES:
+        resolved = _pin_site_addr(g, pin)
+        if resolved is None and vintage is None:
+            # A synthetic test graph cannot re-derive the pin; fall back to the
+            # recorded literal, matching the scalar-pin behaviour.
+            resolved = literal
+        if resolved is not None and addr == resolved:
+            return {"literal": literal, "pin": pin, "address": addr}
+    return None
 
 
 def _registration_atexit_refusal(name: str, site: dict, reason: str,
@@ -17372,12 +18487,22 @@ def registration_atexit_witness(g: "DsoGraph", site: dict, name: str):
     enumerated site.  Six independent conditions must hold; each failure has
     its own reason.
     """
-    if (site.get("addr") != _pinned_site("REGISTRATION_ATEXIT_CALL_SITE", g)
-            and "e7-atexit-site-address" not in _MUTED):
-        return None, None
-    base = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
-    if base != REGISTRATION_ATEXIT_SITE:
-        return None, None
+    addr = site.get("addr")
+    primary = _pinned_site("REGISTRATION_ATEXIT_CALL_SITE", g)
+    extra = None
+    if addr != primary and "e7-atexit-site-address" not in _MUTED:
+        extra = _registration_atexit_extra_site(g, addr)
+        if extra is None:
+            return None, None
+    if extra is None:
+        base = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
+        if base != REGISTRATION_ATEXIT_SITE:
+            return None, None
+    else:
+        # The extra site's identity is carried by its (symbol, offset) pin; a
+        # different leaf in the same image never matches the pin.
+        if _external_function_leaf(name) != extra["pin"][0]:
+            return None, None
     opnd = _registration_atexit_site_shape(site)
     if not opnd:
         return None, None
@@ -17578,11 +18703,13 @@ def registration_atexit_witness(g: "DsoGraph", site: dict, name: str):
                 "other list writes are the drain's NULL swap/store"),
         interface=(f"int {REGISTRATION_ATEXIT_SYMBOL}(void (*handler)(void)); "
                    f"-- {cb['declaration']}"),
-        basis=("the enumerated `OPENSSL_cleanup` site reads the node's first "
-               "field at offset 0; a scan of `src/` finds exactly one "
-               "handler-field writer (OPENSSL_atexit, forwarding its parameter "
-               "unchanged), exactly one non-NULL list publication "
-               "(OPENSSL_atexit), and no other writer; the admitted header "
+        basis=("each enumerated drain site reads the node's first field at "
+               "offset 0 (the exported shim's `OPENSSL_cleanup` and the "
+               "inlined `local_openssl_cleanup`); a scan of `src/` finds "
+               "exactly one handler-field writer (OPENSSL_atexit, forwarding "
+               "its parameter unchanged), exactly one non-NULL list "
+               "publication (OPENSSL_atexit), and no other writer; the "
+               "admitted header "
                "declares the interface; "
                + ("the entry point is in .dynsym" if export is not None else
                   "the entry point is not in .dynsym, but a localised "
@@ -29102,6 +30229,16 @@ E7DSO_CELLS = (
     ("dso_shared12CONF_SSL_GET", "conf_ssl_get"),
     ("dso_shared16CONF_SSL_GET_CMD", "conf_ssl_get_cmd"),
     ("dso_shared19OPENSSL_INIT_CRYPTO", "OPENSSL_init_crypto"),
+    # Two further LazySymbol cells reachable from the OpenSSH closure.  Each is
+    # the same publication shape as the cells above (a resolve that stores
+    # `dlsym(RTLD_DEFAULT, <export>)` into the cell and publishes the PRESENT
+    # state; the resolve helper may be inlined or the out-of-line
+    # `resolve_shared_symbol`); the export is a documented process-global
+    # libcrypto entry point, so the target is the other DSO's implementation.
+    # This is an enumeration extension, not a class widening: the same witness
+    # and the same writer/defect rules apply and an unlisted cell is refused.
+    ("dso_shared15OPENSSL_CLEANUP", "OPENSSL_cleanup"),
+    ("dso_shared10OBJ_NID2LN", "OBJ_nid2ln"),
 )
 
 
@@ -29187,14 +30324,23 @@ def _e7_direct_callers_raw(g, target):
     return out
 
 
-def _e7dso_literal(g, insns, call_idx):
-    """The literal C string passed to the call, or None (negative control)."""
+def _e7dso_literal(g, insns, call_idx, *, arg_reg="rsi"):
+    """The literal C string passed to the call, or None (negative control).
+
+    ``dlsym(RTLD_DEFAULT, name)`` passes the name in ``%rsi``; the in-image
+    ``dso_shared::resolve_shared_symbol(name, flags)`` helper passes it in
+    ``%rdi``.  The caller names which argument register the callee uses.
+    """
+    if arg_reg == "rdi":
+        wanted = ("%rdi", "%edi")
+    else:
+        wanted = ("%rsi", "%esi")
     for k in range(call_idx - 1, max(-1, call_idx - 8), -1):
         text = insns[k][1]
         mn, _rest, ops = _insn_parts(text)
         if not ops:
             continue
-        if ops[-1] in ("%rsi", "%esi"):
+        if ops[-1] in wanted:
             tgt = _insn_comment_addr(text)
             if tgt is not None:
                 name = g.cstring_at(tgt)
@@ -29242,13 +30388,22 @@ def _e7dso_store_signature(g, insns, idx):
         # The candidate begins inside the call instruction's bytes: this is a
         # linear-sweep artifact, never an independently executed store.
         return "overlap", None, None, {"text": text, "call": call_text}
-    if E7DSO_DLSYM not in call_text:
+    # Two compiled shapes resolve the LazySymbol: the resolve helper is inlined
+    # (a direct `dlsym(RTLD_DEFAULT, name)` call, name in `%rsi`) or it is an
+    # out-of-line call to the in-image `dso_shared::resolve_shared_symbol`
+    # (name in `%rdi`).  Both are the same documented resolver; any other
+    # callee is refused, so this does not admit an arbitrary `call`-then-store.
+    if E7DSO_DLSYM in call_text:
+        arg_reg = "rsi"
+    elif "resolve_shared_symbol" in call_text:
+        arg_reg = "rdi"
+    else:
         return "refuse", None, "cell-store-caller-is-not-dlsym", {
             "call": call_text}
     if state is None:
         return "refuse", None, "cell-store-does-not-publish-the-state", {
             "text": text}
-    literal = _e7dso_literal(g, insns, call_idx)
+    literal = _e7dso_literal(g, insns, call_idx, arg_reg=arg_reg)
     if literal is None:
         return "refuse", None, "dlsym-symbol-is-not-a-literal", {
             "call": call_text}
@@ -31183,9 +32338,31 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                     + (" (proved empty)" if lcp.get("proved_empty") else ""))
                 site["local_copy_parameter_witness"] = lcp
                 stats["E7LCP_local_copy_parameter_resolved"] += 1
-            else:
-                site["local_copy_parameter_refusal"] = lcp
-                stats["E7LCP_local_copy_parameter_refused"] += 1
+                continue
+            site["local_copy_parameter_refusal"] = lcp
+            stats["E7LCP_local_copy_parameter_refused"] += 1
+            # An exported entry point has no closed in-image caller set: the C
+            # ABI lets an arbitrary application supply the callback, so the
+            # local-copy bound cannot hold.  The pin is a candidate-bound
+            # offset and may be stale; the refusal is a property of the
+            # function, not of the offset.  Do not short-circuit -- fall
+            # through to the export-callback ABI witness for this exact
+            # parameter.  A private-but-address-taken function keeps the
+            # local-not-private bound and stops here.
+            if (lcp.get("refusal") == "local-not-private"
+                    and (lcp.get("function_facts") or {}).get("export")):
+                cb, cb_refusal = export_callback_witness(g, site, name)
+                if cb is not None:
+                    site["class"] = ABI_CONTRACT_EXPORT_CALLBACK
+                    site["unresolved"] = True
+                    site["reason"] = ("exported-callback ABI contract: "
+                                      + cb["slot"])
+                    site["witness"] = cb
+                    stats["S2_export_callback_contract_bounded"] += 1
+                    continue
+                if cb_refusal:
+                    site["export_callback_refusal"] = cb_refusal
+                    stats["S2_export_callback_unresolved"] += 1
             continue
         # E7-LEW: a local copy's NULL-guarded dispatch through a field whose
         # only non-NULL writer has no reference in this image.  The field is
@@ -31940,6 +33117,33 @@ RESIDUAL_SITE_SELECTION_RULE = (
     "enters it and the embedded list is a prefix of the population -- never a "
     "census and never a sample drawn to be representative. The whole population "
     "is written to the --edge-records JSONL sidecar")
+
+# The sidecar is a 1.4 GB stream when it holds every indirect site.  The reachable
+# unresolved subset is much smaller, so it is additionally indexed into fixed-size
+# shards while the sidecar is written.  The receipt names the root, shard count,
+# total and shard pattern; a third party re-hashes the shard files to check the
+# root, so every residual site is verifiable without materialising the sidecar.
+RESIDUAL_SITE_INDEX_SCHEMA = (
+    "openssl-rs/campaign/safe-c33/residual-site-index/v1")
+RESIDUAL_SITE_INDEX_ALGORITHM = "sha256-ordered-digest-chain/v1"
+RESIDUAL_SITE_INDEX_DOMAIN = b"openssl-rs/residual-site-index/v1\n"
+RESIDUAL_SITE_SHARD_SIZE = 1000
+
+
+def residual_index_root(shard_digests) -> str:
+    """The ordered digest chain over the shard digests (the index root).
+
+    ``root = sha256(DOMAIN || digest_0 || digest_1 || ...)`` where each digest is
+    the raw 32-byte sha256 of that shard's exact bytes, in shard order.  Re-hashing
+    each shard reproduces it, so the root binds every shard's content and order
+    without embedding the shards (or their digests) in the receipt.
+    ``closure_discipline`` reimplements this to verify it independently.
+    """
+    h = hashlib.sha256()
+    h.update(RESIDUAL_SITE_INDEX_DOMAIN)
+    for digest in shard_digests:
+        h.update(bytes.fromhex(digest))
+    return h.hexdigest()
 
 
 def residual_sites_bound(population: int, sample: int) -> dict:
@@ -32747,6 +33951,11 @@ def _edge_record(g, site: dict, ordinal: int, oracle=None, seen_ids=None) -> dic
     return {
         "schema": EDGE_RECORD_SCHEMA,
         "edge_id": edge_id,
+        # The digest of the exact DSO this record was derived from.  The
+        # residual-site verifier requires it: a module name alone is not an
+        # artifact identity, so a record from another build with the same
+        # module name must be refused rather than matched.
+        "dso_sha256": getattr(g, "sha256", None),
         "semantic_identity": {
             "source_operation": site.get("text"),
             "operation_kind": site.get("kind"),
@@ -34436,6 +35645,92 @@ def _sample_view(rec: dict, cap: int = 32) -> dict:
     }
 
 
+class ResidualSiteIndexWriter:
+    """Write the reachable residual sites to fixed-size shards in one pass.
+
+    Each residual record appended here is also a line of the receipt's sidecar;
+    this writer keeps a second, compact copy in shards so a reader can enumerate
+    and verify the residual population without streaming the whole sidecar.  Only
+    the current shard file and a list of closed-shard digests are retained: no
+    shard's records are held in memory, so the writer's footprint is independent
+    of the population size.
+
+    A shard is closed at ``shard_size`` records.  ``close`` records the digest and
+    line count of every closed shard and returns the index (root, shard count,
+    total, path pattern).
+    """
+
+    schema = RESIDUAL_SITE_INDEX_SCHEMA
+    algorithm = RESIDUAL_SITE_INDEX_ALGORITHM
+
+    def __init__(self, directory, filename_template: str,
+                 shard_size: int = RESIDUAL_SITE_SHARD_SIZE):
+        self.directory = Path(directory)
+        self.filename_template = filename_template
+        self.shard_size = int(shard_size)
+        self._fh = None
+        self._hash = None
+        self._count = 0
+        self._ordinal = -1
+        self._shards = []
+        self.total = 0
+        self.root = None
+
+    def _open(self) -> None:
+        self._ordinal += 1
+        name = self.filename_template.format(ordinal=self._ordinal)
+        self._fh = open(self.directory / name, "w")
+        self._hash = hashlib.sha256()
+        self._count = 0
+
+    def _close_shard(self) -> None:
+        if self._fh is None:
+            return
+        self._fh.flush()
+        self._fh.close()
+        self._fh = None
+        if self._count:
+            self._shards.append({"file": self.filename_template.format(
+                ordinal=self._ordinal), "sha256": self._hash.hexdigest(),
+                "records": self._count})
+        self._hash = None
+        self._count = 0
+
+    def add(self, row: dict) -> None:
+        if self._fh is None:
+            self._open()
+        line = json.dumps(row, sort_keys=True) + "\n"
+        self._fh.write(line)
+        self._hash.update(line.encode())
+        self._count += 1
+        self.total += 1
+        if self._count >= self.shard_size:
+            self._close_shard()
+
+    def close(self) -> None:
+        self._close_shard()
+        self.root = residual_index_root(
+            [s["sha256"] for s in self._shards])
+
+    def summary(self, shard_pattern: str | None = None) -> dict:
+        return {
+            "schema": self.schema,
+            "algorithm": self.algorithm,
+            "shard_size": self.shard_size,
+            "shard_count": len(self._shards),
+            "total_records": self.total,
+            "root": self.root,
+            "shard_pattern": (shard_pattern if shard_pattern is not None
+                              else self.filename_template),
+            "rule": (
+                "the reachable unresolved indirect sites are written to shards "
+                "of shard_size records while the sidecar streams; each closed "
+                "shard's sha256 and record count are chained into root in shard "
+                "order, so the shard files plus this root verify every residual "
+                "site without re-reading the sidecar"),
+        }
+
+
 class EdgeRecordStream:
     """Validate, audit and persist edge records in one bounded pass.
 
@@ -34446,12 +35741,25 @@ class EdgeRecordStream:
     """
 
     def __init__(self, oracle=None, path=None, sample_cap=None,
-                 reachable_residual=()):
+                 reachable_residual=(), shard_size=None):
         self.oracle = oracle
         self.validator = EdgeRecordValidator(oracle)
         self.sample_cap = (EDGE_RECORD_SAMPLE_DEFAULT if sample_cap is None
                            else int(sample_cap))
+        # ``reachable_residual`` is either a set of (module, site_address) keys
+        # or a mapping from that key to the compact receipt row.  The set is kept
+        # for membership (unchanged); the mapping, when present, supplies the
+        # indexed row.  The index is written only when the sidecar has a path.
+        residual_rows = reachable_residual if isinstance(reachable_residual, dict) else None
         self.reachable_residual = set(reachable_residual)
+        self._residual_rows = residual_rows
+        self.residual_index = None
+        if path is not None:
+            self.residual_index = ResidualSiteIndexWriter(
+                Path(path).parent,
+                Path(path).stem + ".residual-{ordinal:05d}.jsonl",
+                shard_size=(RESIDUAL_SITE_SHARD_SIZE if shard_size is None
+                            else int(shard_size)))
         self.count = 0
         self.dispositions = collections.Counter()
         self.reasons = collections.Counter()
@@ -34502,6 +35810,13 @@ class EdgeRecordStream:
                     "demotion": demotion,
                 })
         self.defects.extend(self.validator.feed(record))
+        if self.residual_index is not None and self._residual_rows is not None:
+            ident = record.get("semantic_identity") or {}
+            witness = ident.get("artifact_local_witness") or {}
+            key = (witness.get("module"), witness.get("site_address"))
+            row = self._residual_rows.get(key)
+            if row is not None:
+                self.residual_index.add(dict(row, sidecar_line=self._written))
         admissions = record.get("unattributed_admissions") or ()
         if isinstance(admissions, list):
             self.unattributed_total += len(admissions)
@@ -34572,6 +35887,8 @@ class EdgeRecordStream:
             self._fh.close()
             self._fh = None
         self.records_sha256 = self._hash.hexdigest()
+        if self.residual_index is not None:
+            self.residual_index.close()
 
     def summary(self) -> dict:
         return {
@@ -34605,9 +35922,12 @@ def _tool_identity() -> dict:
 
     Version 6 adds the declared-definition-set resolution rule
     (``declared_spans``); version 5 receipts remain valid and unchanged.
+    Version 7 adds the whole-file analysis read-set witness
+    (``precision.analysis_read_set.read_set``); older receipts remain valid,
+    and a receipt without the field keeps its historical row shape.
     """
     path = Path(__file__).resolve()
-    return {"path": TOOL, "version": 6,
+    return {"path": TOOL, "version": 7,
             "sha256": sha256_file(path),
             "schema": EDGE_RECORD_SCHEMA}
 
@@ -39484,19 +40804,30 @@ def tracked_tree_dirty_state(repo: Path) -> dict:
     }
 
 
+def _material_non_claim_ids(closure_discipline) -> list[str]:
+    """Declared non-claims that narrow the claim enough to block graduation."""
+    declared = (closure_discipline or {}).get("declared_non_claims") or []
+    return sorted({str(d.get("id")) for d in declared
+                   if isinstance(d, dict) and d.get("material_limit")})
+
+
 def safe_compatible_conditions(refusals, counts, closure_discipline,
                                disposition_conflicts, dirty_state) -> dict:
     """Derive ``safe_compatible`` as an evidenced conjunction, not a literal.
 
     Returns an ordered mapping ``condition name -> {"value", "observed"}``.
     An unavailable observation (``None``) is never treated as satisfying its
-    condition: a condition that cannot be evaluated fails.
+    condition: a condition that cannot be evaluated fails.  A declared
+    non-claim that *materially limits* the claim keeps ``no_failing_exclusions``
+    false even when no row is counted failing: naming a limitation does not
+    discharge it.
     """
     counts = counts or {}
     refusal_count = None if refusals is None else len(refusals)
     blocked = counts.get("BLOCKED")
     unknown = counts.get("UNKNOWN")
     exclusions_failing = (closure_discipline or {}).get("exclusions_failing")
+    material = _material_non_claim_ids(closure_discipline)
     enforced = (disposition_conflicts or {}).get("enforced")
     build_dirty = (dirty_state or {}).get("tracked_tree_dirty_build_relevant")
     return {
@@ -39509,7 +40840,7 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
             "observed": {"BLOCKED": blocked, "UNKNOWN": unknown},
         },
         "no_failing_exclusions": {
-            "value": exclusions_failing == 0,
+            "value": exclusions_failing == 0 and not material,
             "observed": exclusions_failing,
         },
         "disposition_conflicts_not_enforced": {
@@ -39534,14 +40865,26 @@ def safe_compatible_adjudication(refusals, counts, closure_discipline,
         "safe_compatible": not failing,
         "conditions": conditions,
         "failing_conditions": failing,
+        "material_non_claims": _material_non_claim_ids(closure_discipline),
     }
 
 
-def _compose_verdict_reason(base: str, failing: list[str]) -> str:
+def _compose_verdict_reason(base: str, failing: list[str],
+                            declared=None) -> str:
     if failing:
-        return (f"{base}; safe-compatible conditions failing: "
-                + ", ".join(failing))
-    return f"{base}; all safe-compatible conditions hold"
+        reason = (f"{base}; safe-compatible conditions failing: "
+                  + ", ".join(failing))
+    else:
+        reason = f"{base}; all safe-compatible conditions hold"
+    if declared:
+        reason += ("; declared non-claims: "
+                   + ", ".join(str(d.get("id")) for d in declared))
+        material = [d.get("id") for d in declared
+                    if isinstance(d, dict) and d.get("material_limit")]
+        if material:
+            reason += (" (materially limiting the claim: "
+                       + ", ".join(str(i) for i in material) + ")")
+    return reason
 
 
 def closure_discipline_section(receipt: dict) -> dict:
@@ -39557,14 +40900,18 @@ def closure_discipline_section(receipt: dict) -> dict:
 
     consumer = receipt.get("family") or "unknown"
     exclusions = closure_discipline.audit_receipt_dict(
-        receipt, consumer=consumer)
+        receipt, consumer=consumer, emit_declarations=True)
     opaque = closure_discipline.audit_opaque_dict(receipt, consumer=consumer)
     return {
         "schema": closure_discipline.EXCLUSIONS_SCHEMA,
         "bar": closure_discipline.BAR_REQUIREMENTS,
         "exclusion_rows": exclusions["exclusion_rows"],
         "exclusions_failing": exclusions["exclusions_failing"],
+        "exclusions_explained_by_declaration": exclusions[
+            "exclusions_explained_by_declaration"],
         "failing_ids": exclusions["failing_ids"],
+        "declared_non_claims": exclusions.get("declared_non_claims") or [],
+        "refused_non_claims": exclusions.get("refused_non_claims") or [],
         "categories": exclusions["categories"],
         "candidate_install_available": exclusions[
             "candidate_install"]["available"],
@@ -39580,7 +40927,10 @@ def closure_discipline_section(receipt: dict) -> dict:
         "rule": (
             "AGENTS.md section 7: a SAFE_COMPATIBLE verdict requires that no "
             "exclusion in its dependency closure fails the independently "
-            "checkable bar.  A failing row is recorded, never dropped."),
+            "checkable bar.  A failing row is recorded, never dropped; a row "
+            "covered by a declared non-claim is reported once, under "
+            "exclusions_explained_by_declaration, and excluded from "
+            "exclusions_failing."),
     }
 
 
@@ -39589,6 +40939,10 @@ def build_receipt(args) -> dict:
     tool_identity = _tool_identity()
     tool_sha = tool_identity["sha256"]
     enforce_conflicts = bool(getattr(args, "enforce_disposition_conflicts", False))
+    # Whole-file read-set witness (LIMIT-0004): the recorder is created before
+    # any input is opened so every whole-file input the derivation reads can be
+    # recorded at its open point.
+    whole_file_reads = ReadSetRecorder()
     install = (repo / args.install).resolve()
     _EVIDENCE_ENV["repo"] = str(repo)
     _EVIDENCE_ENV["install"] = str(install)
@@ -39607,6 +40961,9 @@ def build_receipt(args) -> dict:
     inventory = json.loads(inventory_path.read_text())
     state_doc = json.loads(state_path.read_text())
     status_doc = json.loads(status_path.read_text())
+    # Record the dependency-closure input documents as whole-file reads.
+    for _doc_path in (inventory_path, state_path, status_path):
+        whole_file_reads.record(_doc_path)
     mechanisms = {m["id"]: dict(m, state_source=f"state.json#/mechanisms[id={m['id']}]")
                   for m in state_doc.get("mechanisms") or []}
     # CAMPAIGN-STATUS carries mechanism discharges newer than state.json (ERR-1).
@@ -39637,6 +40994,28 @@ def build_receipt(args) -> dict:
     refusals.extend(classification["problems"])
 
     artifact_sha = sha256_file(artifact)
+    # The consumer binary is a whole-file analysis input; record its read.
+    whole_file_reads.record(artifact, digest=artifact_sha)
+    # ---- external DWARF sidecar identity (optional) ---------------------- #
+    # A stripped same-link subject has no DWARF of its own; line attribution
+    # must come from the sidecar produced by the same build.  Bind it to the
+    # shipped DSO by GNU build-id *before* any graph is built, and fail the run
+    # when the binding cannot be established.  Recording the sidecar here is
+    # identity only: no inlined-site attribution is derived in this task.
+    debug_identity = None
+    debug_file_arg = getattr(args, "debug_file", None)
+    if debug_file_arg:
+        debug_file = Path(debug_file_arg)
+        if not debug_file.is_absolute():
+            debug_file = (repo / debug_file).resolve()
+        try:
+            debug_subject = resolve_debug_subject(artifact, install, debug_file)
+            debug_identity = debug_file_identity(debug_subject, debug_file, repo)
+            # The DWARF sidecar is a whole-file analysis input when supplied.
+            whole_file_reads.record(debug_file, digest=debug_identity["sha256"])
+        except DebugFileRefusal as refusal:
+            raise SystemExit(
+                f"debug-file refused [{refusal.code}]: {refusal.detail}")
     inventory_head = (inventory.get("identity") or {}).get("source_head")
     # Span hashes are bound to the inventory candidate's committed blobs, not
     # to whatever the live worktree currently contains.  A missing/unresolvable
@@ -39744,11 +41123,11 @@ def build_receipt(args) -> dict:
                 "sha256": artifact_sha,
                 "dynamic": dynamic,
             },
-            "candidate_identity": {
+            "candidate_identity": attach_debug_identity({
                 "install_prefix": rel(install, repo),
                 **_split_pair_digests(install, classification),
                 "all_openssl_under_install": classification["all_openssl_under_install"],
-            },
+            }, debug_identity),
             "loader_resolution": {
                 "method": resolution["method"],
                 "resolved": resolution["rows"],
@@ -39773,8 +41152,15 @@ def build_receipt(args) -> dict:
             ],
         }
 
+    analysis_read_set = AnalysisReadSet()
     for p in dso_paths.values():
-        graphs[p.name] = DsoGraph(p, workdir)
+        graphs[p.name] = DsoGraph(p, workdir, read_set=analysis_read_set)
+    # Each candidate DSO is a whole-file analysis input; record the digest the
+    # graph derivation computed so the bytes are not hashed a second time.
+    for p in dso_paths.values():
+        graph = graphs.get(p.name)
+        whole_file_reads.record(
+            p, digest=(graph.sha256 if graph is not None else None))
 
     import_nodes = set()
     for imp in imported:
@@ -39854,6 +41240,19 @@ def build_receipt(args) -> dict:
     reachable_functions_per_module = collections.Counter(
         entry.split(":", 1)[0] for entry in reachable_functions)
     analysis_ident = analysis_identity(graphs)
+    analysis_read_witness = analysis_read_set_summary(
+        analysis_read_set, analysis_ident)
+    # Whole-file read-set witness (LIMIT-0004): the expected set is the
+    # receipt's own declared whole-file dependencies; a missing or extra input
+    # makes the witness incomplete and the row refuses.
+    expected_whole_files = [artifact, *dso_paths.values(),
+                            inventory_path, state_path, status_path]
+    if debug_identity is not None:
+        expected_whole_files.append(debug_file)
+    candidate_binding = _candidate_dso_binding(
+        whole_file_reads, install, classification)
+    analysis_read_witness["read_set"] = read_set_summary(
+        whole_file_reads, expected_whole_files, candidate_binding)
 
     # ---- element-7-only fast path (development feedback, never a receipt) - #
     # The element-7 predicate needs exactly the graph, the precision resolver,
@@ -39883,16 +41282,17 @@ def build_receipt(args) -> dict:
             "not_a_closure_receipt": True,
             "artifact_identity": {"path": rel(artifact, repo),
                                   "sha256": artifact_sha},
-            "candidate_identity": {
+            "candidate_identity": attach_debug_identity({
                 "install_prefix": rel(install, repo),
                 **_split_pair_digests(install, classification),
-            },
+            }, debug_identity),
             "refusals": refusals + closure_refusals(closure),
             "precision": {
                 "residual_sites": residual,
                 "reachable_residual_sites": len(
                     closure["reachable_residual_sites"]),
                 "predicate_element_7": e7,
+                "analysis_read_set": analysis_read_witness,
                 "totals": {
                     "indirect_sites": sum(len(g.sites) for g in graphs.values()),
                     "resolved_sites": sum(1 for g in graphs.values()
@@ -39943,8 +41343,15 @@ def build_receipt(args) -> dict:
     # and then json.dumps()ed it, which OOMed the ssh closure at 4 GiB.
     records_path = _edge_records_path(args, repo, artifact_sha, workdir)
     records_path.parent.mkdir(parents=True, exist_ok=True)
-    residual_sites = {(d, hex(s.get("addr", 0)))
-                      for d, _a, s in closure["reachable_residual_sites"]}
+    residual_sites = {
+        (d, hex(s.get("addr", 0))): {
+            "dso": d, "dso_sha256": getattr(graphs[d], "sha256", None),
+            "function": hex(f),
+            "call_site": hex(s.get("addr", 0)),
+            "reason": s["reason"], "class": s["class"],
+            "text": s["text"][:160],
+        }
+        for d, f, s in closure["reachable_residual_sites"]}
     stream = EdgeRecordStream(
         oracle, path=records_path,
         sample_cap=getattr(args, "max_record_sample",
@@ -40322,6 +41729,23 @@ def build_receipt(args) -> dict:
     branch = run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
     dirty_state = tracked_tree_dirty_state(repo)
 
+    # The per-source-file inlined-range side table is additive: it is built only
+    # when a build-id-bound DWARF sidecar was supplied, so a receipt without one
+    # keeps its historical shape (and its byte identity).
+    pair_digests = _split_pair_digests(install, classification)
+    inlined_ranges_witness = None
+    if debug_identity is not None:
+        inlined_ranges_witness = inlined_range_side_table(
+            debug_file, debug_identity,
+            {
+                "install_prefix": rel(install, repo),
+                **pair_digests,
+                "source_head": (_EVIDENCE_ENV.get("source_commit")
+                                or source_head),
+                "inventory_path": rel(inventory_path, repo),
+            },
+            repo, workdir)
+
     verdict_state = closure_verdict_state(refusals, obligations)
     verdict_base_reason = (
         "no refusal condition fired"
@@ -40352,11 +41776,11 @@ def build_receipt(args) -> dict:
                      "be a descendant, so obligations are joined to the inventory at the "
                      "inventory's own source head, not the working tree"),
         },
-        "candidate_identity": {
+        "candidate_identity": attach_debug_identity({
             "install_prefix": rel(install, repo),
-            **_split_pair_digests(install, classification),
+            **pair_digests,
             "all_openssl_under_install": classification["all_openssl_under_install"],
-        },
+        }, debug_identity),
         "artifact_identity": {
             "path": rel(artifact, repo),
             "sha256": artifact_sha,
@@ -40529,6 +41953,9 @@ def build_receipt(args) -> dict:
                 "replace the global address-taken collapse with per-site, "
                 "evidence-bound target sets; every residual site states why it remains "
                 "unresolved"),
+            "analysis_read_set": analysis_read_witness,
+            **({"inlined_ranges": inlined_ranges_witness}
+               if inlined_ranges_witness is not None else {}),
             "totals": {
                 "indirect_sites": sum(len(getattr(g, "sites", {})) for g in graphs.values()),
                 "resolved_sites": sum(
@@ -41070,6 +42497,11 @@ def build_receipt(args) -> dict:
             "records_sha256": stream.records_sha256,
             "records_bytes": (records_path.stat().st_size
                               if records_path.is_file() else None),
+            "residual_site_index": (
+                stream.residual_index.summary(str(Path(
+                    rel(records_path.parent, repo))
+                    / stream.residual_index.filename_template))
+                if stream.residual_index is not None else None),
             "sidecar_lines": stream.count,
             "validator_sha256": tool_sha,
             "admissibility": _admissibility(
@@ -41201,8 +42633,11 @@ def build_receipt(args) -> dict:
     receipt["verdict"]["safe_compatible_conditions"] = adjudication["conditions"]
     receipt["verdict"]["safe_compatible_failing_conditions"] = adjudication[
         "failing_conditions"]
+    receipt["verdict"]["material_non_claims"] = adjudication[
+        "material_non_claims"]
     receipt["verdict"]["reason"] = _compose_verdict_reason(
-        verdict_base_reason, adjudication["failing_conditions"])
+        verdict_base_reason, adjudication["failing_conditions"],
+        receipt["verdict"].get("declared_non_claims"))
     return receipt
 
 
@@ -47217,6 +48652,157 @@ def self_test() -> int:
         f"{name} -> resolved={w} refusal={r}"
         for name, w, r in mut2_results))
 
+    # ---- S5 provider hw-table fence controls ------------------------------ #
+    # The GCM-SIV `hw` field is a four-slot static table installed by three
+    # source constructors.  A synthetic image proves the closed shape resolves;
+    # every gate is load-bearing, because mutating the registry or the image
+    # flips the verdict to its named refusal.
+    _phw_root = Path(tempfile.mkdtemp())
+    (_phw_root / "src" / "provider").mkdir(parents=True)
+    (_phw_root / "src" / "provider" / "cipher.rs").write_text(
+        '#[repr(C)]\n'
+        'pub(crate) struct ProvCipherHwAesGcmSiv {\n'
+        '    pub initkey: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub cipher: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub dup_ctx: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub clean_ctx: unsafe extern "C" fn(*mut c_void),\n'
+        '}\n'
+        '#[repr(C)]\n'
+        'pub(crate) struct ProvAesGcmSivCtx {\n'
+        '    pub ecb_ctx: *mut c_void,\n'
+        '    pub hw: *const ProvCipherHwAesGcmSiv,\n'
+        '}\n'
+        'static AES_GCM_SIV_HW: ProvCipherHwAesGcmSiv = '
+        'ProvCipherHwAesGcmSiv {\n'
+        '    initkey: aes_gcm_siv_initkey,\n'
+        '    cipher: aes_gcm_siv_cipher,\n'
+        '    dup_ctx: aes_gcm_siv_dup_ctx,\n'
+        '    clean_ctx: aes_gcm_siv_clean_ctx,\n'
+        '};\n'
+        'unsafe fn ossl_prov_cipher_hw_aes_gcm_siv(_k: usize) '
+        '-> *const ProvCipherHwAesGcmSiv { &AES_GCM_SIV_HW }\n'
+        'unsafe fn ossl_aes_gcm_siv_newctx(k: usize) -> *mut c_void {\n'
+        '    let owner = OwnedCtx::<ProvAesGcmSivCtx>::new();\n'
+        '    let ctx = owner.as_ptr();\n'
+        '    (*ctx).hw = ossl_prov_cipher_hw_aes_gcm_siv(k);\n'
+        '    owner.into_raw().cast()\n'
+        '}\n'
+        'unsafe extern "C" fn ossl_aes_gcm_siv_dinit('
+        'ctx: *mut ProvAesGcmSivCtx) -> c_int {\n'
+        '    ((*(*ctx).hw).initkey)(ctx as *mut c_void)\n'
+        '}\n')
+    (_phw_root / "src" / "provider" / "cipher_gcm.rs").write_text(
+        'static DUMMY_GCM_HW: ProvGcmHw = ProvGcmHw { '
+        'aadupdate: f0, cipherupdate: f1, cipherfinal: f2 };\n')
+    (_phw_root / "src" / "provider" / "cipher_tdes_wrap.rs").write_text(
+        'static DUMMY_WRAP_HW: ProvCipherHw = ProvCipherHw { '
+        'init: f0, cipher: f1, copyctx: f2 };\n')
+    _phw_m = "_RNvNtNtCs3iYjyFzWfzV_10openssl_rs8provider6cipher"
+    _phw_funcs = {0x1000: _phw_m + "22ossl_aes_gcm_siv_dinit",
+                  0x2000: _phw_m + "19aes_gcm_siv_initkey",
+                  0x2010: _phw_m + "18aes_gcm_siv_cipher",
+                  0x2020: _phw_m + "19aes_gcm_siv_dup_ctx",
+                  0x2030: _phw_m + "21aes_gcm_siv_clean_ctx"}
+    _phw_table = _phw_m + "14AES_GCM_SIV_HW"
+
+    class _PhwG:
+        name = "fixture.so"
+        sha256 = "f" * 64
+
+        def __init__(self, vals):
+            self.source_root = _phw_root
+            self.funcs = dict(_phw_funcs)
+            self.start_set = set(_phw_funcs)
+            self.names_at = collections.defaultdict(set)
+            for _a, _n in _phw_funcs.items():
+                self.names_at[_a].add(_n)
+            self.names_at[0x5000].add(_phw_table)
+            self.sym_sizes = {_phw_table: 0x20}
+            self.sections = {".text": (0x1000, 0, 0x10000),
+                             ".data.rel.ro": (0x5000, 0, 0x1000)}
+            self.precision = type("P", (), {})()
+            self.precision.insns_by_func = {0x1000: [
+                (0x1000, "mov    0x8(%rdi),%rax"),
+                (0x105c, "call   *(%rax)"),
+                (0x1060, "ret")]}
+            self._vals = dict(vals)
+
+        def static_slot(self, a):
+            return frozenset(self._vals.get(a, {0}))
+
+        def symbol_addresses_by_name(self):
+            out = {}
+            for _a, _n in _phw_funcs.items():
+                out.setdefault(_n, []).append(_a)
+            out.setdefault(_phw_table, []).append(0x5000)
+            return out
+
+    _phw_vals = {0x5000: {0x2000}, 0x5008: {0x2010},
+                 0x5010: {0x2020}, 0x5018: {0x2030}}
+    _phw_site = {"kind": "call", "func": 0x1000, "addr": 0x105C,
+                 "text": "call   *(%rax)"}
+    _phw_key = 0x19E24C   # this batch's production `dinit` row
+    _phw_orig = dict(PROVIDER_HW_SITES[_phw_key])
+    _phw_orig_w = dict(PROVIDER_HW_FIELD_WRITERS)
+
+    def _phw_run(vals=None):
+        _SITE_PIN_CACHE.clear()
+        _g = _PhwG(vals or _phw_vals)
+        return provider_hw_table_witness(_g, _phw_site, _g.funcs[0x1000])
+
+    def _phw_mut(**kw):
+        PROVIDER_HW_SITES[_phw_key] = dict(_phw_orig, **kw)
+        try:
+            return _phw_run()
+        finally:
+            PROVIDER_HW_SITES[_phw_key] = dict(_phw_orig)
+
+    def _phw_verdict(r):
+        return (bool(r and r.get("resolved")),
+                None if r is None else r.get("refusal"))
+
+    _phw_ok = _phw_run()
+    check("S5 GCM-SIV synthetic hw-table resolves",
+          _phw_verdict(_phw_ok), (True, None))
+    check("S5 target set is the single enumerated initkey",
+          (_phw_ok or {}).get("targets"), ["0x2000"])
+    check("S5 wrong read offset refuses",
+          _phw_verdict(_phw_mut(read=0x18)),
+          (False, "read-field-not-enumerated"))
+    check("S5 wrong target function refuses",
+          _phw_verdict(_phw_mut(targets=("aes_gcm_siv_cipher",))),
+          (False, "target-set-not-enumerated"))
+    check("S5 wrong field name refuses",
+          _phw_verdict(_phw_mut(field="clean_ctx")),
+          (False, "table-slot-not-source-function"))
+    check("S5 wrong hw offset refuses",
+          _phw_verdict(_phw_mut(hw_off=0x10)),
+          (False, "hw-offset-not-enumerated"))
+    check("S5 non-function table slot refuses",
+          _phw_verdict(_phw_run({**_phw_vals, 0x5000: {0x9999}})),
+          (False, "field-writer-slot-not-function"))
+    del PROVIDER_HW_FIELD_WRITERS[("ProvCipherHwAesGcmSiv", "initkey")]
+    try:
+        check("S5 field with no enumerated writer refuses",
+              _phw_verdict(provider_hw_table_witness(
+                  _PhwG(_phw_vals), _phw_site, _phw_funcs[0x1000])),
+              (False, "field-not-in-enumerated-table"))
+    finally:
+        PROVIDER_HW_FIELD_WRITERS.clear()
+        PROVIDER_HW_FIELD_WRITERS.update(_phw_orig_w)
+    _phw_added = (0x19E24C, 0x19E2FC, 0x19EC89, 0x19ED49, 0x1A45DC)
+    check("S5 added rows all have a pin",
+          sorted(k in PROVIDER_HW_SITE_PINS for k in _phw_added),
+          [True] * len(_phw_added))
+    check("S5 every enumerated site has a pin",
+          sorted(k in PROVIDER_HW_SITE_PINS for k in PROVIDER_HW_SITES),
+          [True] * len(PROVIDER_HW_SITES))
+    check("S5 added rows name their table writer",
+          sorted((PROVIDER_HW_SITES[k]["type"],
+                  PROVIDER_HW_SITES[k]["field"]) in
+                 PROVIDER_HW_FIELD_WRITERS for k in _phw_added),
+          [True] * len(_phw_added))
+
     # ---- evidence-class controls ------------------------------------------ #
     # R1: a non-literal dlsym argument must not be resolved.
     class _DG:
@@ -50250,6 +51836,17 @@ def main(argv=None) -> int:
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--family")
     ap.add_argument("--artifact", help="exact downstream binary or DSO")
+    ap.add_argument(
+        "--debug-file",
+        help="external DWARF sidecar (objcopy --only-keep-debug) for the "
+             "candidate DSO.  It is bound by GNU build-id to the candidate "
+             "library in the admitted install (or to --artifact when that "
+             "is the candidate DSO), never to the consumer; its build-id "
+             "must equal that DSO's and it must carry .debug_info and "
+             ".debug_line.  The path, sha256 and build-id are recorded in "
+             "candidate_identity and the candidate is marked as a stripped "
+             "same-link binary.  A mismatch, an unbound sidecar or a missing "
+             "section/build-id fails the run")
     ap.add_argument("--install", default="artifacts/phase2/install")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--inventory",

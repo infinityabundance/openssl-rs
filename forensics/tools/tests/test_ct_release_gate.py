@@ -13,10 +13,14 @@ Run directly (`python3 forensics/tools/tests/test_ct_release_gate.py`) or with
 
 from __future__ import annotations
 
+import contextlib
+import json
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -303,6 +307,64 @@ class LayoutPortabilityTest(unittest.TestCase):
         self.assertEqual(reason, "section-does-not-match-witness")
 
 
+class AesGcmPortablePathTest(unittest.TestCase):
+    """The ``aes-gcm-portable`` row must prove the *selected* arm.
+
+    The OPENSSL_ia32cap literal only proves the string clears the AES-NI bit.
+    The shipped portable arm is constant-pattern, so memcheck silence is shared
+    by both arms; acceptance rests on the driver's selected-path marker, which
+    is backed by the library's own ``has_aes()`` observable.
+    """
+
+    def test_portable_profile_is_distinct_from_the_default_profile(self):
+        default = gate.Row("entry", "aes-gcm", "aesgcm_ct", "gcm",
+                           "AES-256-GCM", profile="aesgcm")
+        portable = gate.Row("entry", "aes-gcm-portable", "aesgcm_ct",
+                            "gcm-portable", "AES-256-GCM portable",
+                            profile="aesgcm_portable")
+        self.assertIn(default.name, gate.REQUIRED_ENTRIES)
+        self.assertIn(portable.name, gate.REQUIRED_ENTRIES)
+        self.assertNotEqual(default.profile, portable.profile)
+
+    def test_default_profile_witness_cannot_cover_the_portable_row(self):
+        # A witness is keyed by profile as well as digest and offset.  A witness
+        # recorded for the default AES-GCM row must not cover the portable row.
+        witness = gate.Witness(
+            DIGEST, "aesgcm", r"\bAES_encrypt\b", gate.KNOWN_RESIDUE, "x",
+            0x100, 0x100, ())
+        frames = [gate.RelFrame(0x100, "AES_encrypt (in /work/libcrypto.so.3)")]
+        covered, reason = gate.witness_for("aesgcm_portable", frames, DIGEST,
+                                           (witness,))
+        self.assertIsNone(covered)
+        self.assertEqual(reason, "no-witness-symbol")
+
+    def test_genuine_portable_selection_is_accepted(self):
+        text = "aesgcm_ct.gcm-portable.returned=1 path=portable aes_ni=0\n"
+        self.assertEqual(gate.aesgcm_portable_path_proven(text), (True, ""))
+
+    def test_hardware_path_selection_is_refused(self):
+        for text in (
+            "aesgcm_ct.gcm-portable.portable_path_not_proven "
+            "reason=library_aesni_predicate_still_true "
+            "ia32cap=~0x0200000000000000\n",
+            # The default row's own success line is not a portable proof.
+            "aesgcm_ct.gcm.returned=1\n",
+            # A portable row that never named the selected path.
+            "aesgcm_ct.gcm-portable.returned=1\n",
+            # Silence is not proof.
+            "",
+        ):
+            proven, reason = gate.aesgcm_portable_path_proven(text)
+            self.assertFalse(proven, text)
+            self.assertTrue(reason)
+
+    def test_driver_proves_the_path_not_just_the_literal(self):
+        src = (TOOLS.parents[1] / "courts/phase18/timing/aesgcm_ct.c").read_text()
+        self.assertIn("EVP_aes_128_cbc_hmac_sha1", src)
+        self.assertIn("portable_path_not_proven", src)
+        self.assertIn("path=portable", src)
+
+
 class MatrixTest(unittest.TestCase):
     def test_all_mlkem_parameter_sets_are_required(self):
         for bits in (512, 768, 1024):
@@ -315,6 +377,197 @@ class MatrixTest(unittest.TestCase):
         self.assertIn("ecdsa-sign", gate.REQUIRED_ENTRIES)
         self.assertIn("rsa-noncrt", gate.REQUIRED_ENTRIES)
         self.assertIn("bn-modexp", gate.REQUIRED_ENTRIES)
+
+    def test_aes_gcm_and_its_forced_off_fallback_are_required(self):
+        self.assertIn("aes-gcm", gate.REQUIRED_ENTRIES)
+        self.assertIn("aes-gcm-portable", gate.REQUIRED_ENTRIES)
+        # The fallback literal must actually clear the AES-NI bit (lv0 bit 57);
+        # otherwise the "portable" row would silently measure the hardware arm.
+        mask = int(gate.AESGCM_PORTABLE_IA32CAP[1:], 16)
+        self.assertTrue(mask & (1 << 57))
+
+    def test_new_aes_profiles_have_no_fabricated_attribution(self):
+        self.assertEqual(gate.SYMBOL_REGISTRY.get("aesgcm"), [])
+        self.assertEqual(gate.SYMBOL_REGISTRY.get("aesgcm_portable"), [])
+
+    def test_p256_fused_cios_and_forced_off_fallback_are_required(self):
+        self.assertIn("p256-fused-mul", gate.REQUIRED_ENTRIES)
+        self.assertIn("p256-fused-mul-generic", gate.REQUIRED_ENTRIES)
+        # The fallback literal must clear LV1 bits 8 (BMI2) and 19 (ADX);
+        # otherwise the "generic" row would silently measure the fused arm.
+        fields = gate.P256_CIOS_GENERIC_IA32CAP.split(":")
+        self.assertEqual(len(fields), 5)
+        mask = int(fields[1][1:], 16)
+        self.assertTrue(mask & (1 << 8))
+        self.assertTrue(mask & (1 << 19))
+
+    def test_p256_fused_subject_cannot_inherit_another_profiles_witness(self):
+        # A witness is keyed by profile as well as digest and offset.  A recorded
+        # ECDSA witness must not cover the new subject merely because the public
+        # entry point is the same.
+        witness = gate.Witness(
+            DIGEST, "ecdsa", r"\bBN_bin2bn\b", gate.KNOWN_RESIDUE, "x",
+            0x100, 0x100, ())
+        frames = [gate.RelFrame(0x100, "BN_bin2bn (in /work/libcrypto.so.3)")]
+        for profile in ("p256_fused", "p256_generic"):
+            covered, reason = gate.witness_for(profile, frames, DIGEST,
+                                               (witness,))
+            self.assertIsNone(covered)
+            self.assertEqual(reason, "no-witness-symbol")
+
+    def test_p256_fused_kernel_context_has_no_registry_attribution(self):
+        # The fused kernel itself is not an accepted residue.  A context whose
+        # top frame is the kernel must be unclassified until a witness measured
+        # on that DSO records it; the registry must not absorb it.
+        top = "openssl_rs::ec::p256::cios::mul (in /work/libcrypto.so.3)"
+        for profile in ("p256_fused", "p256_generic"):
+            self.assertFalse(any(re.search(pattern, top)
+                                 for pattern, _category, _why in
+                                 gate.SYMBOL_REGISTRY.get(profile, ())))
+        frames = [gate.RelFrame(0x500, top)]
+        covered, reason = gate.witness_for("p256_fused", frames, DIGEST, ())
+        self.assertIsNone(covered)
+        self.assertEqual(reason, "no-witness-symbol")
+
+    def test_fused_skip_is_never_a_pass_and_needs_the_exact_reason(self):
+        # valgrind 3.19 exposes neither BMI2 nor ADX, so the fused row is a
+        # named capability SKIP -- not a PASS, and only with the exact reason.
+        row = gate.Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
+                       "ECDSA P-256 sign", profile="p256_fused")
+        row.exit_code = gate.CT_SKIP_EXIT
+        row.verdict = "SKIP"
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        self.assertTrue(gate.skip_is_justified(row))
+
+        # A skip on any other row, or with a different reason, is not
+        # justified; nor is a skip that merely reused exit 2.
+        row.name = "p256-fused-mul-generic"
+        self.assertFalse(gate.skip_is_justified(row))
+        row.name = "p256-fused-mul"
+        row.skip_reason = "something-else"
+        self.assertFalse(gate.skip_is_justified(row))
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        row.exit_code = 2
+        self.assertFalse(gate.skip_is_justified(row))
+
+    def test_skip_reason_is_carried_in_the_report(self):
+        row = gate.Row("entry", "p256-fused-mul", "ecdsa_ct", "ecdsa-fused",
+                       "ECDSA P-256 sign", profile="p256_fused")
+        row.exit_code = gate.CT_SKIP_EXIT
+        row.verdict = "SKIP"
+        row.skip_reason = gate.JUSTIFIED_SKIPS["p256-fused-mul"]
+        record = row.as_dict()
+        self.assertEqual(record["verdict"], "SKIP")
+        self.assertEqual(record["skip_reason"],
+                         gate.JUSTIFIED_SKIPS["p256-fused-mul"])
+
+    def test_driver_reports_the_instrument_capability_skip(self):
+        # The gate's skip contract and the driver must agree on the sentinel
+        # and the reason string, or the SKIP could be fabricated.
+        src = (TOOLS.parents[1] / "courts/phase18/timing/ecdsa_ct.c").read_text()
+        self.assertIn("reason=instrument_cpu_lacks_bmi2_adx", src)
+        self.assertIn("return 77;", src)
+        self.assertIn("override_clears_capability", src)
+
+
+class RetentionOnAbortTest(unittest.TestCase):
+    """A matrix abort must retain the rows and raw output produced so far."""
+
+    def _run_aborting_matrix(self, tmp: Path) -> list[gate.Row]:
+        workdir = tmp / "work"
+        workdir.mkdir()
+        calls = {"n": 0}
+
+        def fake_stage(name, libcrypto, libssl, workdir):
+            libdir = workdir / name / "lib"
+            libdir.mkdir(parents=True)
+            return libdir
+
+        def fake_subject_rows(workdir, libdir, include):
+            return {name: Path("/bin/true")
+                    for name in ("ct_bn", "ct_rsa", "ecdsa_ct", "aesgcm_ct")}
+
+        def fake_run_valgrind(binary, args, libdir, log, stdout, timeout,
+                              env_extra=None, skip_exit=None):
+            calls["n"] += 1
+            Path(log).write_text(
+                "==1== ERROR SUMMARY: %d errors from 1 contexts\n"
+                % (0 if calls["n"] == 1 else 1))
+            if calls["n"] == 1:
+                Path(stdout).write_text("ok: first subject ran\n")
+                return 0
+            # The second subject exits 2 before it can produce a measurement.
+            Path(stdout).write_text("boom: second subject exited 2\n")
+            raise gate.Failure("RG_CT_VALGRIND_EXIT",
+                               "second subject exited 2", exit_code=2)
+
+        rows: list[gate.Row] = []
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(gate, "stage_subject", fake_stage))
+            stack.enter_context(mock.patch.object(
+                gate, "subject_rows", fake_subject_rows))
+            stack.enter_context(mock.patch.object(
+                gate, "compile_driver", lambda *a, **k: None))
+            stack.enter_context(mock.patch.object(
+                gate, "run_valgrind", fake_run_valgrind))
+            stack.enter_context(mock.patch.object(
+                gate, "expect_marker", lambda *a, **k: None))
+            stack.enter_context(mock.patch.object(
+                gate, "parse_summary", lambda log: (0, 0)))
+            stack.enter_context(mock.patch.object(
+                gate, "load_bases", lambda stdout: (0x400000, 0x100000)))
+            stack.enter_context(mock.patch.object(
+                gate.Row, "measure", lambda self, *a, **k: None))
+            with self.assertRaises(gate.Failure):
+                gate.run_subject(
+                    "subject", tmp / "libcrypto.so.3",
+                    tmp / "libssl.so.3", tmp / "include", tmp / "canary.so.3",
+                    tmp / "rsa.der", workdir, 1, DIGEST, OTHER, rows)
+        return rows
+
+    def test_abort_retains_successful_and_failing_rows(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            rows = self._run_aborting_matrix(tmp)
+            self.assertEqual([r.name for r in rows], ["bn-modexp", "rsa-crt"])
+
+            report = gate.Report(
+                subject={"libcrypto": "libcrypto.so.3",
+                         "libssl": "libssl.so.3",
+                         "libcrypto_sha256": DIGEST, "libssl_sha256": DIGEST,
+                         "workdir": str(tmp / "work"),
+                         "rsa_fixture": "rsa.der",
+                         "rsa_fixture_sha256": DIGEST},
+                canary={"path": "canary.so.3", "sha256": OTHER},
+                rows=rows, verdict="FAIL", exit_code=1,
+                failure={"code": "RG_CT_VALGRIND_EXIT",
+                         "detail": "second subject exited 2"},
+            )
+            identity = {"gate_identity": "test", "retain_dir": "test"}
+            dest = tmp / "runs" / "test"
+            # The table is empty because judge() never ran on the aborted matrix.
+            gate.retain_records(dest, identity, rows, "", report)
+
+            record = json.loads((dest / "report.json").read_text())
+            self.assertEqual([r["name"] for r in record["rows"]],
+                             ["bn-modexp", "rsa-crt"])
+            ok, failed = record["rows"]
+            self.assertEqual(ok["verdict"], "PASS")
+            self.assertEqual(ok["exit"], 0)
+            self.assertEqual(failed["exit"], 2)
+            self.assertEqual(failed["verdict"], "FAIL")
+            self.assertEqual(failed["reason"], "RG_CT_VALGRIND_EXIT")
+
+            # Raw output for both the successful and the aborting subject is
+            # retained, and the report points at the durable relative copies.
+            self.assertEqual((dest / ok["stdout"]).read_text(),
+                             "ok: first subject ran\n")
+            self.assertEqual((dest / failed["stdout"]).read_text(),
+                             "boom: second subject exited 2\n")
+            self.assertTrue((dest / failed["log"]).is_file())
+            for row in record["rows"]:
+                self.assertFalse(Path(row["stdout"]).is_absolute())
+                self.assertFalse(Path(row["log"]).is_absolute())
 
 
 if __name__ == "__main__":
