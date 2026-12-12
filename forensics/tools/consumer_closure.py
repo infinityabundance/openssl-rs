@@ -493,17 +493,116 @@ def _dwarf_parsers(repo: Path):
     return module
 
 
-def _readelf_dump(debug_file: Path, mode: str) -> str:
-    proc = run(["readelf", f"--debug-dump={mode}", "-W", str(debug_file)])
-    if proc.returncode != 0:
-        raise DebugFileRefusal(
-            "DEBUG_DUMP_FAILED",
-            f"readelf --debug-dump={mode} failed on {debug_file}: "
-            f"{proc.stderr.strip()}")
-    return proc.stdout
+def _scratch_directory(scratch_dir: Path | None) -> Path:
+    """The directory a dumped section may spill to.
+
+    ``/tmp`` is a tmpfs in the court, so a multi-gigabyte ``readelf`` dump must
+    never land there.  The caller passes the analysis workdir; when it does
+    not, the ``TMPDIR`` convention is honoured, then the gitignored
+    ``court/tmp``.
+    """
+    if scratch_dir is not None:
+        directory = Path(scratch_dir)
+    else:
+        env = os.environ.get("TMPDIR")
+        directory = Path(env) if env else Path("court/tmp")
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
 
 
-def parse_line_file_tables(text: str) -> dict[int, dict]:
+class _ScratchLineStream:
+    """An iterator over a scratch dump that removes the file when finished.
+
+    The whole ``readelf --debug-dump=info`` text of a ``debug=2`` libcrypto
+    exceeds the court's 4 GiB ``RLIMIT_DATA``, so it is never materialised: this
+    iterator reads one line at a time and unlinks the scratch file when the
+    stream is exhausted, closed, or abandoned.  Opening is lazy so that a
+    stream that is never read still owns nothing and a close before the first
+    ``next`` still removes the file.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = Path(path)
+        self._fh = None
+        self._closed = False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> str:
+        if self._fh is None:
+            self._fh = open(self._path, "r", encoding="utf-8",
+                            errors="replace")
+        try:
+            line = next(self._fh)
+        except StopIteration:
+            self.close()
+            raise
+        return line.rstrip("\r\n")
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._fh is not None:
+                self._fh.close()
+        finally:
+            try:
+                self._path.unlink()
+            except FileNotFoundError:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:  # pragma: no cover - a destructor must not raise
+            pass
+
+
+def _readelf_dump(debug_file: Path, mode: str,
+                  scratch_dir: Path | None = None):
+    """Stream ``readelf --debug-dump=<mode>`` output without buffering it.
+
+    ``stdout`` is redirected to a scratch file outside ``/tmp`` and returned as
+    a line iterator, so the caller parses incrementally and the full dump is
+    never held in memory.  ``stderr`` is still captured (it is small), so a
+    nonzero exit raises ``DebugFileRefusal`` with the diagnostic intact.
+    """
+    directory = _scratch_directory(scratch_dir)
+    fd, name = tempfile.mkstemp(prefix=f"readelf-{mode}-", suffix=".txt",
+                               dir=directory)
+    path = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as sink:
+            try:
+                proc = subprocess.run(
+                    ["readelf", f"--debug-dump={mode}", "-W", str(debug_file)],
+                    stdout=sink, stderr=subprocess.PIPE)
+            except FileNotFoundError as exc:
+                # ID-ABSENT-TOOL: readelf is not installed here.
+                raise ToolAbsent("readelf") from exc
+        if proc.returncode != 0:
+            detail = proc.stderr.decode("utf-8", "replace").strip()
+            raise DebugFileRefusal(
+                "DEBUG_DUMP_FAILED",
+                f"readelf --debug-dump={mode} failed on {debug_file}: {detail}")
+    except BaseException:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    return _ScratchLineStream(path)
+
+
+def parse_line_file_tables(text) -> dict[int, dict]:
     """Parse ``readelf --debug-dump=rawline`` into stmt_list -> file table.
 
     Each line-program header is keyed by its ``Offset`` (the value a CU's
@@ -514,7 +613,8 @@ def parse_line_file_tables(text: str) -> dict[int, dict]:
     tables: dict[int, dict] = {}
     current: int | None = None
     section: str | None = None
-    for line in text.splitlines():
+    lines = text.splitlines() if isinstance(text, str) else text
+    for line in lines:
         offset = _LINE_OFFSET_RE.match(line)
         if offset:
             current = int(offset.group(1), 0)
@@ -643,7 +743,8 @@ def _union_ranges(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def inlined_range_side_table(debug_file: Path, debug_identity: dict,
-                             candidate_identity: dict, repo: Path) -> dict:
+                             candidate_identity: dict, repo: Path,
+                             scratch_dir: Path | None = None) -> dict:
     """Build the per-file inlined-range side table from a DWARF sidecar.
 
     An inlined instance's code is attributed to the source file of its abstract
@@ -658,9 +759,15 @@ def inlined_range_side_table(debug_file: Path, debug_identity: dict,
     parser = _dwarf_parsers(repo)
     attr_int = _dwarf_int
     attr_ref = _dwarf_ref
-    dies = parser.parse_debug_info(_readelf_dump(debug_file, "info"))
-    range_map = parser.parse_debug_ranges(_readelf_dump(debug_file, "Ranges"))
-    tables = parse_line_file_tables(_readelf_dump(debug_file, "rawline"))
+    # Each dump is streamed from a scratch file rather than returned as one
+    # multi-gigabyte string; the DIE list is the parser's working set, the raw
+    # text is not.
+    dies = parser.parse_debug_info(
+        _readelf_dump(debug_file, "info", scratch_dir))
+    range_map = parser.parse_debug_ranges(
+        _readelf_dump(debug_file, "Ranges", scratch_dir))
+    tables = parse_line_file_tables(
+        _readelf_dump(debug_file, "rawline", scratch_dir))
     by_offset = {die.offset: index for index, die in enumerate(dies)}
 
     attributed: dict[str, dict] = {}
@@ -41564,7 +41671,7 @@ def build_receipt(args) -> dict:
                                 or source_head),
                 "inventory_path": rel(inventory_path, repo),
             },
-            repo)
+            repo, workdir)
 
     verdict_state = closure_verdict_state(refusals, obligations)
     verdict_base_reason = (

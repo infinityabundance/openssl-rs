@@ -1569,7 +1569,7 @@ class InlinedDeclFileAttributionControls(unittest.TestCase):
             parse_debug_info=lambda text: dies,
             parse_debug_ranges=lambda text: ranges or {})
         with mock.patch.object(cc, "_readelf_dump",
-                               side_effect=lambda debug_file, mode: mode), \
+                               side_effect=lambda *a, **k: a[1]), \
              mock.patch.object(cc, "_dwarf_parsers", return_value=parser), \
              mock.patch.object(cc, "parse_line_file_tables", return_value=tables):
             return cc.inlined_range_side_table(
@@ -1648,6 +1648,91 @@ class InlinedDeclFileAttributionControls(unittest.TestCase):
         breakdown = table["totals"]["unattributed_breakdown"]
         self.assertEqual(breakdown["unresolvable_decl_file"], 1)
         self.assertEqual(table["totals"]["attributed_instances"], 0)
+
+
+class ReadelfStreamingControls(unittest.TestCase):
+    """``readelf --debug-dump`` text is streamed, never buffered, and cleaned up.
+
+    The reported defect was ``subprocess.run(capture_output=True)`` holding the
+    whole info dump of a ``debug=2`` libcrypto and dying at the court's 4 GiB
+    ``RLIMIT_DATA``.  The fixed path writes stdout to a scratch file outside
+    ``/tmp`` and returns a line iterator that unlinks the file when it ends or
+    fails.
+    """
+
+    def setUp(self) -> None:
+        import consumer_closure as cc
+
+        self.cc = cc
+        self._tmp = tempfile.TemporaryDirectory()
+        self.scratch = Path(self._tmp.name)
+        self.subject = self.scratch / "subject.debug"
+        self.subject.write_bytes(b"\x7fELF")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, *, body: str = "", returncode: int = 0,
+             stderr: bytes = b""):
+        def fake(argv, stdout=None, **kwargs):
+            if stdout is not None:
+                stdout.write(body.encode("utf-8"))
+            return SimpleNamespace(returncode=returncode, stderr=stderr)
+        return fake
+
+    def _leftovers(self) -> list[str]:
+        return [p.name for p in self.scratch.iterdir()
+                if p.name != self.subject.name]
+
+    def test_the_dump_is_a_line_iterator_over_a_scratch_file(self) -> None:
+        cc = self.cc
+        body = "line-1\nline-2\nline-3\n"
+        with mock.patch.object(cc.subprocess, "run",
+                               side_effect=self._run(body=body)):
+            stream = cc._readelf_dump(self.subject, "info", self.scratch)
+            self.assertFalse(isinstance(stream, (str, bytes, list)))
+            self.assertIs(iter(stream), stream)
+            self.assertEqual(len(self._leftovers()), 1)
+            self.assertEqual(list(stream), ["line-1", "line-2", "line-3"])
+        self.assertEqual(self._leftovers(), [])
+
+    def test_an_abandoned_stream_unlinks_its_scratch_file(self) -> None:
+        cc = self.cc
+        with mock.patch.object(cc.subprocess, "run",
+                               side_effect=self._run(body="a\nb\n")):
+            stream = cc._readelf_dump(self.subject, "info", self.scratch)
+            self.assertEqual(len(self._leftovers()), 1)
+            stream.close()
+        self.assertEqual(self._leftovers(), [])
+
+    def test_a_failed_run_raises_with_stderr_and_leaves_no_file(self) -> None:
+        cc = self.cc
+        with mock.patch.object(
+                cc.subprocess, "run",
+                side_effect=self._run(returncode=1, body="partial",
+                                      stderr=b"readelf: bad DWARF")):
+            with self.assertRaises(cc.DebugFileRefusal) as raised:
+                cc._readelf_dump(self.subject, "info", self.scratch)
+        self.assertEqual(raised.exception.code, "DEBUG_DUMP_FAILED")
+        self.assertIn("readelf: bad DWARF", str(raised.exception))
+        self.assertEqual(self._leftovers(), [])
+
+    def test_a_large_dump_is_consumed_from_disk_not_memory(self) -> None:
+        cc = self.cc
+        count = 200_000
+
+        def fake(argv, stdout=None, **kwargs):
+            for i in range(count):
+                stdout.write(f"<1><{i:x}>: Abbrev Number: 0\n".encode())
+            return SimpleNamespace(returncode=0, stderr=b"")
+
+        with mock.patch.object(cc.subprocess, "run", side_effect=fake):
+            stream = cc._readelf_dump(self.subject, "info", self.scratch)
+            self.assertIs(iter(stream), stream)
+            self.assertEqual(len(self._leftovers()), 1)
+            seen = sum(1 for _ in stream)
+        self.assertEqual(seen, count)
+        self.assertEqual(self._leftovers(), [])
 
 
 class SafeCompatiblePredicateControls(unittest.TestCase):
