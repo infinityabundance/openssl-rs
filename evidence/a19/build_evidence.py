@@ -386,15 +386,17 @@ CLAIM_SPECS = [
     # under the pointer-advance convention of a53d4bb1e (witness recorded in
     # forensics/ETP0-CLM-032-PIN-CORRECTION.md). a53d4bb1e changed exactly one
     # leaf of the live claim object, evidence[1].sha256 (EV-04,
-    # CAMPAIGN-STATUS.json): 8affeac4... -> 879f91aa.... No structure and no
-    # canonicalisation changed, so SHA-256 over the canonical object bytes still
-    # recomputes; it is now f03d038a.... Only the stale pointer is advanced; the
-    # claim object's bytes, including its prose, are not rewritten here.
+    # CAMPAIGN-STATUS.json): 8affeac4... -> 879f91aa.... It was advanced again to
+    # 7bf5ed34... when the same leaf was re-measured against the working tree
+    # (879f91aa... -> a730196a..., the E-identity the release gate reads). No
+    # structure and no canonicalisation changed, so SHA-256 over the canonical
+    # object bytes recomputes. Only the stale pointer is advanced; the claim
+    # object's bytes, including its prose, are not rewritten here.
     {
         "id": "ETP0-CLM-032",
         "old_sha": "3344bd92ecff32f9226338216fde0df83c750a9e9b466f03f868c84f028b171e",
         "new_verdict": "SUPERSEDED",
-        "new_sha": "f03d038a1605718a0615409aa8117f3a96091cd3c2ebb9bc2e782ebb0a9a4cf7",
+        "new_sha": "7bf5ed3471a5ed019fd1d6b2cf0b5eef9e232a18939501a02975c1371f60ba55",
         "reason": (
             "CAMPAIGN-STATUS.json recorded consumers.safe_compatible = 1 and a "
             "SAFE_COMPATIBLE verdict while its own note and non_claims said 0/33. "
