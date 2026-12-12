@@ -283,3 +283,17 @@ re-run at a candidate built with the strengthened producer and verifier. This
 document is retained as the historical v1 measurement, not as a current
 `SAFE_COMPATIBLE` credential. The graduation claim is therefore **pending
 re-execution**; `docs/SESSION-TODO-2026-12-12.md` A7 records the downgrade.
+
+## Adjudication independence (2026-12-12, later)
+
+This result was **author-adjudicated**. The evidence-adjudicator role was
+performed inside the same trust domain (the maintainer and the same agent
+session that produced the evidence), not by an independent reviewer.
+AGENTS.md §15 requires that the agent writing a safety claim not be the sole
+authority deciding whether its evidence proves the claim, and §23 article 5
+forbids asserting independence without a distinct trust domain.
+
+Accordingly: no independent adjudication is claimed. The graduation, when
+re-established under verifier v2, remains **author-adjudicated** until a
+distinct reviewer reproduces the evidence. This is recorded as a limitation,
+not as a pass.
