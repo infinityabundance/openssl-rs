@@ -52,18 +52,35 @@ prediction.
 - [ ] **A7 Adjudicate: re-run OpenSSH closure to a final measured
       `exclusions_failing` and record `SAFE_COMPATIBLE` honestly** (only when
       all five recorded conditions hold).
-      **STATUS: graduated under verifier v1, PENDING re-execution under v2.**
-      *Interim v2 measurement (not the authoritative evidence):* run
-      **48983022084** (head `1ad739e6c`) — `verdict.state` ACCEPTED,
-      `safe_compatible` true, `refusals []`, 5/5 `DISCHARGED`, `BLOCKED`/`UNKNOWN`
-      0/0, `exclusions_failing` **0 of 246** (`failing_ids []`), attribution
-      405,073/405,073 (0 unattributed), read-set complete and candidate-bound,
-      and the residual-site index now **`verified: true`** with records carrying
-      `dso_sha256` (no `CD_RESIDUAL_INDEX_*` refusal). **Limitation:** source
-      `1ad739e6` predates the `strndup`/`memdup` change `a3276c0c6`, so this is an
-      intermediate result. The authoritative graduation evidence is the
-      frozen-source re-run **48986414219** (head `a34bc679b`, contains
-      `a3276c0c6`), in progress at recording. Receipt:
+      **STATUS (2026-12-12): frozen-source v2 re-run does NOT graduate.**
+      *Frozen-source adjudication (authoritative for `a34bc679b`):* run
+      **48986414219** (workflow `split-build`, head **`a34bc679b`**, contains the
+      `strndup`/`memdup` change `a3276c0c6`; `closure=true`,
+      `closure_discipline` debug=split, `l4_l7=false`) — `verdict.state`
+      **ACCEPTED**, `refusals []`, 5/5 production obligations `DISCHARGED`,
+      `BLOCKED`/`UNKNOWN` 0/0, but **`verdict.safe_compatible` false**:
+      `exclusions_failing` **35 of 246** (all `EX-OPENSSH-RESID-*`,
+      `unresolved-indirect-sites`), so the single failing condition is
+      `no_failing_exclusions` (`observed: 35`). Attribution
+      404,504/404,504 (0 unattributed); read-set complete (`all_match: true`,
+      `traced: false`); residual-site index independently re-verified
+      **`verified: true`** (2,518/2,518 records, root `39c47e59…`, 3 shards, no
+      `CD_RESIDUAL_INDEX_*` refusal). Identity verified against the retained
+      artifacts: libcrypto `3b8c497c…f864`, libssl `a97e1475…2cf7`, analysed
+      `ssh` `c87602e6…2a21`. **Not graduated**; ledger
+      `DS-SAFECOMPAT-OPENSSH` stays `PARTIAL`. Receipt:
+      `docs/CLOSURE-OPENSSH-RUN-48986414219.md`.
+      **Tool-version delta (receipt-field only):** the tool at `a34bc679b`
+      predates the `population_scope` field added at `012886e87` (not an ancestor
+      of `a34bc679b`), so the receipt carries no `population_scope`; the re-run
+      verifier differs from the `a34bc679b` tool only by that added scope block
+      (77-line insertion), so this is a receipt-field delta, not a verification
+      delta.
+      *Interim v2 measurement (superseded; not the frozen identity):* run
+      **48983022084** (head `1ad739e6c`, an **ancestor** of `a34bc679b`) was
+      `safe_compatible` **true** with 0/246 failing and attribution
+      405,073/405,073; it predates `a3276c0c6`, so the later frozen source
+      **refutes** it rather than confirming it. Receipt:
       `docs/CLOSURE-OPENSSH-RUN-48983022084.md`.
       *DONE at run **48970797497*** (split-build, head `734ab3827`,
       `closure=true`, `closure_debug=split`, `l4_l7=false`): `verdict.state`
