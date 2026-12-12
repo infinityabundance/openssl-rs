@@ -436,7 +436,13 @@ the same driver with `OPENSSL_ia32cap=~0x0200000000000000`, clearing the
 AES-NI bit (logical vector 0, bit 57) that `src/runtime/cpu.rs` honours; the
 dispatcher gates VAES on `has_aes()` as well, so the hardware path is fully
 off. The driver reads the same bit back and exits non-zero if the override is
-not in force, so the fallback cannot be silently skipped. The row's driver is
+not in force. The literal alone is not proof that the shipped DSO honoured it,
+so the driver also queries the library's own `has_aes()` predicate through
+`EVP_aes_128_cbc_hmac_sha1()` (NULL exactly when the bit is off), prints
+`path=portable`, and exits 2 with `portable_path_not_proven` if the hardware
+arm is still selectable. The gate accepts the portable row only on that
+selected-path marker, never on the shared `returned=1` line alone, so the
+fallback cannot be silently measured on the hardware path. The row's driver is
 new (`courts/phase18/timing/aesgcm_ct.c`); the other rows reuse their drivers
 unchanged.
 
@@ -452,15 +458,18 @@ unchanged.
 | AES-256-GCM (`aes-gcm`, `aes-gcm-portable`) | `courts/phase18/timing/aesgcm_ct.c` (`gcm`, `gcm-portable`) | AES key (plaintext/IV public) |
 
 On its first measured execution the new AES-GCM rows have no witnesses and no
-residue attribution. The hardware (`aes-gcm`) row is expected to be silent (the
-AES-NI/VAES arms are branch- and address-independent of the key); the
-`aes-gcm-portable` row is expected to surface the portable arm's secret-indexed
-S-box/T-table accesses, which have no classification yet, so it fails closed as
+residue attribution. Both arms are expected to be silent: the AES-NI/VAES arms
+are branch- and address-independent of the key, and the shipped portable arm is
+the constant-pattern fixed-slice circuit (`src/aes/portable.rs`), not a
+secret-indexed S-box/T-table. Silence does not prove which arm ran, so the
+`gcm-portable` row is accepted only when its driver prints the selected-path
+marker backed by the library's own `has_aes()` observable. If a context does
+surface, it has no classification yet and the run fails closed as
 `UNCLASSIFIED` (exit 3). That is the correct first result. The witness-delta
 step must then run `forensics/tools/ct_witness_record.py` over the retained run,
-add the portable AES S-box/T-table classes to `SYMBOL_REGISTRY` (they are
-deliberately empty in the script until then), record `WITNESSES`, and re-run.
-No witness is fabricated before that measurement.
+add the measured classes to `SYMBOL_REGISTRY` (they are deliberately empty in
+the script until then), record `WITNESSES`, and re-run. No witness is
+fabricated before that measurement.
 
 The P-256 fused-CIOS rows are the same shape. `p256-fused-mul` drives ECDSA
 signing (which multiplies scalar-derived field coordinates) and requires the

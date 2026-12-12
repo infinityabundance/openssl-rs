@@ -307,6 +307,64 @@ class LayoutPortabilityTest(unittest.TestCase):
         self.assertEqual(reason, "section-does-not-match-witness")
 
 
+class AesGcmPortablePathTest(unittest.TestCase):
+    """The ``aes-gcm-portable`` row must prove the *selected* arm.
+
+    The OPENSSL_ia32cap literal only proves the string clears the AES-NI bit.
+    The shipped portable arm is constant-pattern, so memcheck silence is shared
+    by both arms; acceptance rests on the driver's selected-path marker, which
+    is backed by the library's own ``has_aes()`` observable.
+    """
+
+    def test_portable_profile_is_distinct_from_the_default_profile(self):
+        default = gate.Row("entry", "aes-gcm", "aesgcm_ct", "gcm",
+                           "AES-256-GCM", profile="aesgcm")
+        portable = gate.Row("entry", "aes-gcm-portable", "aesgcm_ct",
+                            "gcm-portable", "AES-256-GCM portable",
+                            profile="aesgcm_portable")
+        self.assertIn(default.name, gate.REQUIRED_ENTRIES)
+        self.assertIn(portable.name, gate.REQUIRED_ENTRIES)
+        self.assertNotEqual(default.profile, portable.profile)
+
+    def test_default_profile_witness_cannot_cover_the_portable_row(self):
+        # A witness is keyed by profile as well as digest and offset.  A witness
+        # recorded for the default AES-GCM row must not cover the portable row.
+        witness = gate.Witness(
+            DIGEST, "aesgcm", r"\bAES_encrypt\b", gate.KNOWN_RESIDUE, "x",
+            0x100, 0x100, ())
+        frames = [gate.RelFrame(0x100, "AES_encrypt (in /work/libcrypto.so.3)")]
+        covered, reason = gate.witness_for("aesgcm_portable", frames, DIGEST,
+                                           (witness,))
+        self.assertIsNone(covered)
+        self.assertEqual(reason, "no-witness-symbol")
+
+    def test_genuine_portable_selection_is_accepted(self):
+        text = "aesgcm_ct.gcm-portable.returned=1 path=portable aes_ni=0\n"
+        self.assertEqual(gate.aesgcm_portable_path_proven(text), (True, ""))
+
+    def test_hardware_path_selection_is_refused(self):
+        for text in (
+            "aesgcm_ct.gcm-portable.portable_path_not_proven "
+            "reason=library_aesni_predicate_still_true "
+            "ia32cap=~0x0200000000000000\n",
+            # The default row's own success line is not a portable proof.
+            "aesgcm_ct.gcm.returned=1\n",
+            # A portable row that never named the selected path.
+            "aesgcm_ct.gcm-portable.returned=1\n",
+            # Silence is not proof.
+            "",
+        ):
+            proven, reason = gate.aesgcm_portable_path_proven(text)
+            self.assertFalse(proven, text)
+            self.assertTrue(reason)
+
+    def test_driver_proves_the_path_not_just_the_literal(self):
+        src = (TOOLS.parents[1] / "courts/phase18/timing/aesgcm_ct.c").read_text()
+        self.assertIn("EVP_aes_128_cbc_hmac_sha1", src)
+        self.assertIn("portable_path_not_proven", src)
+        self.assertIn("path=portable", src)
+
+
 class MatrixTest(unittest.TestCase):
     def test_all_mlkem_parameter_sets_are_required(self):
         for bits in (512, 768, 1024):

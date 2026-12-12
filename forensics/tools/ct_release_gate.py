@@ -30,7 +30,10 @@ It reuses the project's ctgrind drivers, adding one for AES-GCM:
   * ``courts/phase18/timing/aesgcm_ct.c``    -- AES-256-GCM encryption through
     the EVP API (``gcm``), plus a forced ``gcm-portable`` fallback run that
     clears the AES-NI bit through ``OPENSSL_ia32cap`` so the portable AES arm
-    is measured even on a host that has the hardware path.
+    is measured even on a host that has the hardware path.  The fallback row is
+    accepted only when the driver proves the *selected* arm through the
+    library's own ``has_aes()`` observable; a hardware selection is refused,
+    never counted as a portable pass.
 
 It also runs the **memory-borne canary** (``--canary-dso``, the ``memory``
 build from ``forensics/mlkem-ct/build_canary.sh``).  A run in which the canary
@@ -196,7 +199,38 @@ MLKEM_PARAMS = (512, 768, 1024)
 # reads this mask; clearing it makes `has_aes()` false, which also disables the
 # VAES dispatch (that arm is gated on `has_aes()` too), so the per-block portable
 # AES arm runs.  The driver checks the same bit and fails closed if it is still set.
+#
+# The literal is necessary but not sufficient: it proves only that the *string*
+# clears the bit, not that the shipped DSO honoured it.  The driver therefore also
+# asks the library's own predicate through `EVP_aes_128_cbc_hmac_sha1()` (NULL
+# exactly when `has_aes()` is false), prints `path=portable` on success, and exits
+# 2 with `portable_path_not_proven` if the hardware arm is still selectable.
 AESGCM_PORTABLE_IA32CAP = "~0x0200000000000000"
+
+# The gcm-portable transcript contract.  Acceptance requires the *selected-path*
+# marker, not merely the shared `returned=1` line: the default row's success line
+# does not cover the portable row, and an explicit refusal is never a pass.
+AESGCM_PORTABLE_PATH_MARKER = re.compile(
+    r"^aesgcm_ct\.gcm-portable\.returned=1 path=portable\b", re.MULTILINE)
+AESGCM_PORTABLE_REFUSAL_MARKER = re.compile(
+    r"^aesgcm_ct\.gcm-portable\.portable_path_not_proven\b", re.MULTILINE)
+
+
+def aesgcm_portable_path_proven(text: str) -> tuple[bool, str]:
+    """Whether a ``gcm-portable`` transcript proves the portable arm ran.
+
+    Silence is not proof: the shipped portable arm is a constant-pattern
+    fixed-slice circuit, so a genuine portable run and a hardware run are both
+    expected to be memcheck-silent.  The driver must therefore name the selected
+    path.  A refusal marker is refused; so is a transcript that never printed the
+    portable-selection marker (including the default row's own success line).
+    """
+    if AESGCM_PORTABLE_REFUSAL_MARKER.search(text):
+        return False, "portable_path_not_proven"
+    if AESGCM_PORTABLE_PATH_MARKER.search(text):
+        return True, ""
+    return False, "portable_path_marker_missing"
+
 
 # The forced-off P-256 fused-CIOS fallback: clear logical-vector-1 bits 8 and 19,
 # the ``OPENSSL_ia32cap`` BMI2 and ADX bits (`CPUID.(EAX=7,ECX=0).EBX` bits 8 and
@@ -312,11 +346,14 @@ SYMBOL_REGISTRY: dict[str, list[tuple[str, str, str]]] = {
          "public-signature export: fixed-width result encoding"),
     ],
     # The AES-GCM rows are deliberately empty until the first measured execution.
-    # The default row is expected silent on the hardware arm; the portable row is
-    # expected to surface the portable AES S-box/T-table accesses.  Attributing
-    # those classes (and recording witnesses) is the witness-delta step run
-    # `forensics/tools/ct_witness_record.py` AFTER that first execution; no
-    # witness or attribution is fabricated here.
+    # Both arms are expected silent: the AES-NI/VAES kernels are branch- and
+    # address-independent of the key, and the shipped portable arm is the
+    # constant-pattern fixed-slice circuit (`src/aes/portable.rs`), not a
+    # secret-indexed S-box/T-table.  Silence therefore cannot distinguish the
+    # arms; the `gcm-portable` row's selected-path marker proves which arm ran.
+    # Any context these rows do surface is attributed (and witnessed) only after
+    # that first execution via `forensics/tools/ct_witness_record.py`; no witness
+    # or attribution is fabricated here.
     "aesgcm": [],
     "aesgcm_portable": [],
     "ecdsa": [
@@ -4963,11 +5000,29 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
         # accumulator that the run's finally clause retains.
         rows.append(row)
         try:
-            row.exit_code = run_valgrind(
-                binary, args, use_libdir, log, stdout, timeout,
-                env_extra=env_extra,
-                skip_exit=CT_SKIP_EXIT if skip_marker is not None else None,
-            )
+            try:
+                row.exit_code = run_valgrind(
+                    binary, args, use_libdir, log, stdout, timeout,
+                    env_extra=env_extra,
+                    skip_exit=CT_SKIP_EXIT if skip_marker is not None else None,
+                )
+            except Failure as e:
+                # A portable-path refusal is an identity/capability refusal, not
+                # a generic measurement failure: surface it as REFUSED (exit 2)
+                # under its own code, never as a row that could be read as a
+                # pass.  The driver exits 2 with this exact marker when its own
+                # AES-NI predicate is still true.
+                if (row.name == "aes-gcm-portable"
+                        and stdout.exists()
+                        and AESGCM_PORTABLE_REFUSAL_MARKER.search(
+                            stdout.read_text(errors="replace"))):
+                    raise Refusal(
+                        "RG_CT_AESGCM_PORTABLE_PATH_NOT_PROVEN",
+                        f"{row.name}: the driver refused the portable "
+                        f"selection (exit {e.exit_code}); the hardware AES "
+                        "path was not proven off",
+                    ) from e
+                raise
             if skip_marker is not None and row.exit_code == CT_SKIP_EXIT:
                 # The driver declared a capability skip.  Verify the named
                 # reason; record SKIP (never PASS), and do not treat it as a
@@ -4977,6 +5032,19 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
                 row.reason = skip_reason
                 row.verdict = "SKIP"
                 return row
+            if row.name == "aes-gcm-portable":
+                # The OPENSSL_ia32cap literal is not proof of the selected arm.
+                # Require the driver's portable-path marker; refuse an explicit
+                # refusal marker or a transcript that never named the path.
+                proven, why = aesgcm_portable_path_proven(
+                    stdout.read_text(errors="replace"))
+                if not proven:
+                    raise Refusal(
+                        "RG_CT_AESGCM_PORTABLE_PATH_NOT_PROVEN",
+                        f"{row.name}: {why}; refusing to record a portable CT "
+                        "row for a measurement that may have selected the "
+                        "hardware AES arm",
+                    )
             expect_marker(stdout, marker, row.name)
             row.errors, row.contexts = parse_summary(log)
             dso_base, exe_base = load_bases(stdout)
@@ -5079,7 +5147,7 @@ def run_subject(name: str, libcrypto: Path, libssl: Path, include: Path,
               "AES-256-GCM, portable AES arm (AES-NI/VAES cleared)",
               profile="aesgcm_portable"),
           ["gcm-portable"], libdir,
-          r"^aesgcm_ct\.gcm-portable\.returned=1$",
+          r"^aesgcm_ct\.gcm-portable\.returned=1\b",
           env_extra={"OPENSSL_ia32cap": AESGCM_PORTABLE_IA32CAP})
 
     # All three FIPS 203 parameter sets are required.  The driver already

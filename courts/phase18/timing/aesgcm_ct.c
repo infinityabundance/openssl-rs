@@ -17,9 +17,20 @@
  * `crate::runtime::cpu`'s capability model, which honours `OPENSSL_ia32cap`
  * (src/runtime/cpu.rs).  `gcm-portable` requires that the environment has
  * already cleared the AES-NI bit (logical vector 0, bit 57 — CPUID.(EAX=1).ECX
- * bit 25) and fails closed if it has not, so the portable row can never be a
- * silent skip.  Clearing the AES bit also disables the VAES arm: the dispatcher
- * gates VAES on `has_aes()` as well, so the whole hardware path is off.
+ * bit 25) AND that the shipped library's own AES-NI predicate is actually off.
+ * The literal alone is not proof: the driver asks the same DSO through
+ * `EVP_aes_128_cbc_hmac_sha1()`, which this crate answers NULL from exactly
+ * when `has_aes()` is false (the predicate `AES_encrypt` and the GCM CTR
+ * carrier both dispatch on).  A non-NULL answer — before or after the
+ * measurement — fails closed with `portable_path_not_proven` (exit 2) instead
+ * of recording the hardware arm under the portable row's name.  Clearing the
+ * AES bit also disables the VAES arm: the dispatcher gates VAES on `has_aes()`
+ * as well, so the whole hardware path is off.
+ *
+ * The shipped portable arm is the constant-pattern fixed-slice circuit
+ * (src/aes/portable.rs), so a *genuine* portable run is also expected to be
+ * memcheck-silent.  Silence therefore does not distinguish the arms; the
+ * selected-path proof below does.
  *
  * Modes: gcm | gcm-portable
  */
@@ -168,6 +179,22 @@ static int aes_bit_permitted(const char *spec)
     return (v & (1ULL << 57)) != 0;       /* Set: only a set bit survives */
 }
 
+/* Library-observable selected-path proof.
+ *
+ * The string check above proves only that the *literal* clears bit 57; it
+ * cannot prove the shipped DSO honoured it.  `AES_encrypt` and the GCM CTR
+ * carrier (`aes_ctr32_encrypt_blocks`) both dispatch on
+ * `crate::runtime::cpu::has_aes()`.  This DSO answers NULL from
+ * `EVP_aes_128_cbc_hmac_sha1()` exactly when `has_aes()` is false — the
+ * authority's own `AESNI_CAPABLE` observable (`src/evp/e_aes_cbc_hmac_sha1.rs`).
+ * A non-NULL return therefore means the hardware arm is still selectable and
+ * the portable row would be measuring the wrong path.  Returns 1 when AES-NI /
+ * VAES may still be selected. */
+static int aes_hardware_still_selectable(void)
+{
+    return EVP_aes_128_cbc_hmac_sha1() != NULL;
+}
+
 int main(int argc, char **argv)
 {
     const char *mode = argc > 1 ? argv[1] : "";
@@ -198,12 +225,34 @@ int main(int argc, char **argv)
                     "aesgcm_ct.gcm-portable.aes_bit_not_cleared=%s\n", cap);
             return 2;
         }
+        /* The literal is not proof.  Ask the shipped library which arm it
+         * selected: if its own AES-NI predicate is still true, fail closed
+         * rather than measure the hardware path under the portable row. */
+        if (aes_hardware_still_selectable()) {
+            fprintf(stderr,
+                    "aesgcm_ct.gcm-portable.portable_path_not_proven "
+                    "reason=library_aesni_predicate_still_true ia32cap=%s\n",
+                    cap);
+            return 2;
+        }
         setup();
         ok = do_gcm();
+        if (ok && aes_hardware_still_selectable()) {
+            fprintf(stderr,
+                    "aesgcm_ct.gcm-portable.portable_path_not_proven "
+                    "reason=library_aesni_predicate_reenabled ia32cap=%s\n",
+                    cap);
+            return 2;
+        }
     } else {
         fprintf(stderr, "usage: %s gcm|gcm-portable\n", argv[0]);
         return 2;
     }
-    fprintf(stderr, "aesgcm_ct.%s.returned=%d\n", mode, ok);
+    if (strcmp(mode, "gcm-portable") == 0)
+        fprintf(stderr,
+                "aesgcm_ct.%s.returned=%d path=portable aes_ni=0\n",
+                mode, ok);
+    else
+        fprintf(stderr, "aesgcm_ct.%s.returned=%d\n", mode, ok);
     return ok ? 0 : 1;
 }
