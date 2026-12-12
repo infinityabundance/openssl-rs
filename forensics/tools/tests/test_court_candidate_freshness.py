@@ -265,12 +265,18 @@ class CorpusCourtFreshness(unittest.TestCase):
 class WitnessCourtFreshness(unittest.TestCase):
     """`RT-SUBSTITUTION-WITNESS`'s derivation and its sensitivity control."""
 
-    def abi_records(self) -> dict:
+    def abi_records(self, target: str = "") -> dict:
+        substitution = {
+            "verdict": "pass", "authority_run_exit": 0,
+            "candidate_run_exit": 0, "substitution_took_effect": True,
+        }
+        if target:
+            substitution["dynamic_closure_under_substitution"] = [
+                f"libssl.so.3 => {target}/lib/libssl.so.3 (0x<load-addr>)",
+                f"libcrypto.so.3 => {target}/lib/libcrypto.so.3 (0x<load-addr>)",
+            ]
         return {
-            "ABI-SUBSTITUTION": {
-                "verdict": "pass", "authority_run_exit": 0,
-                "candidate_run_exit": 0, "substitution_took_effect": True,
-            },
+            "ABI-SUBSTITUTION": substitution,
             "ABI-LOAD": {
                 "verdict": "pass",
                 "libraries": {"libcrypto": {"verdict": "pass", "exit": 0,
@@ -279,7 +285,8 @@ class WitnessCourtFreshness(unittest.TestCase):
             "ABI-LINK": {"verdict": "pass", "detail": {"exit": 0, "output": []}},
         }
 
-    def evidence(self, records: list[dict] | None = None) -> dict:
+    def evidence(self, records: list[dict] | None = None,
+                 abi: dict | None = None) -> dict:
         records = records if records is not None else [_record(p) for p in PROGRAMS]
         return {
             "candidate": VERSION,
@@ -289,7 +296,7 @@ class WitnessCourtFreshness(unittest.TestCase):
             "corpus": {"present": True, "programs": records},
             "per_program": {p: r for p, r in zip(PROGRAMS, records)},
             "phase2": {"present": True, "registry": {},
-                       "courts": self.abi_records()},
+                       "courts": abi if abi is not None else self.abi_records()},
         }
 
     def witness(self, ev: dict, program: str = "curl") -> dict:
@@ -341,6 +348,52 @@ class WitnessCourtFreshness(unittest.TestCase):
         self.assertTrue(control["caught_nonfunctional"], control)
         self.assertTrue(control["caught_abi_fail"], control)
         self.assertTrue(control["honest"], control)
+
+    def test_measured_corpus_prefix_differing_from_the_witness_target_is_a_finding(
+            self) -> None:
+        # A corpus that records a *measured* prefix still joins to that prefix: an ABI witness whose
+        # recorded target names a different install must remain a finding, not be accepted.
+        records = [_record(p, candidate_prefix="/work/artifacts/install-other")
+                   for p in PROGRAMS]
+        ev = self.evidence(records, abi=self.abi_records("/work/artifacts/phase2/install"))
+        derived = phase20_courts.derive_witnesses(ev)
+        abi = next(w for w in derived["witnesses"] if w["witness"] == "ABI-SUBSTITUTION")
+        self.assertFalse(abi["current"])
+        self.assertIn("stale", abi["currency"])
+        self.assertTrue(any("ABI-SUBSTITUTION" in f and "targets" in f
+                            for f in derived["findings"]), derived["findings"])
+
+    def test_legacy_corpus_without_a_prefix_uses_the_documented_constant(self) -> None:
+        # A legacy corpus records no `candidate_prefix`; the documented constant is the pair it is
+        # taken to have measured, and the witness says so rather than silently passing.
+        records = []
+        for p in PROGRAMS:
+            rec = _record(p, candidate=VERSION)
+            for field in ("candidate_libcrypto_sha256", "candidate_source_commit",
+                          "candidate_prefix", "candidate_identity_source"):
+                rec.pop(field, None)
+            records.append(rec)
+        ev = self.evidence(
+            records, abi=self.abi_records("/work/artifacts/phase2/install"))
+        derived = phase20_courts.derive_witnesses(ev)
+        abi = next(w for w in derived["witnesses"] if w["witness"] == "ABI-SUBSTITUTION")
+        self.assertTrue(abi["current"])
+        self.assertIn("legacy", abi["currency"])
+        self.assertIn("artifacts/phase2/install", abi["currency"])
+        self.assertFalse(any("ABI-SUBSTITUTION" in f for f in derived["findings"]),
+                         derived["findings"])
+
+    def test_measured_corpus_binds_the_measured_prefix(self) -> None:
+        # A measured corpus binds the prefix it records, so an ABI witness that ran against that
+        # same prefix is current with no hardcoded-path assumption.
+        measured = "/work/artifacts/install-2ec587d7-adc238f3"
+        records = [_record(p, candidate_prefix=measured) for p in PROGRAMS]
+        ev = self.evidence(records, abi=self.abi_records(measured))
+        derived = phase20_courts.derive_witnesses(ev)
+        abi = next(w for w in derived["witnesses"] if w["witness"] == "ABI-SUBSTITUTION")
+        self.assertTrue(abi["current"])
+        self.assertIn("artifacts/install-2ec587d7-adc238f3", abi["currency"])
+        self.assertNotIn("legacy", abi["currency"])
 
 
 if __name__ == "__main__":
