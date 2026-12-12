@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-11T22:43:45-05:00",
+  "generated_utc": "2026-12-11T23:08:57-05:00",
   "candidate": {
-    "commit": "fb61f970c1d685210125c7567fd09b4d2aa23b15",
+    "commit": "c672c148f64522d20b70aa69796e65d53881a299",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "9e34bec9828a5551080293ad05d099994974c2e1",
+    "tree": "bd5dde913f679a39ddf4747830e523cd0024ba40",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29223,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive fb61f970c1d685210125c7567fd09b4d2aa23b15 -- <paths> (never a copy of the working tree)",
+    "method": "git archive c672c148f64522d20b70aa69796e65d53881a299 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -4287,8 +4287,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2358339,
-      "sha256": "5bbf94467f9b63ee89246e9fb257f76c7c9cce395952501f0d7e0ef8be09241e"
+      "bytes": 2364441,
+      "sha256": "6449dca3dbaf32b303939779488de68a69c5fbee1354fff44f196ea864aac40d"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6579,8 +6579,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 85540,
-      "sha256": "a8bff02dd8a20045d77c1aa75028851356f61ff39c5be38cb398ecf6b6efc669"
+      "bytes": 91162,
+      "sha256": "58e8df30238c9875663b5e435ff536797c9d64b5d1566bfbd05ef0daee76187a"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
