@@ -395,8 +395,57 @@ class ClaimConsistencyControls(unittest.TestCase):
         self.assertIn("ancestry is not qualification", problem)
         self.assertTrue(receipt.provenance_ancestor)
 
+    # --- Equivalence witness schema (exec-section-equality/v1) ---
+
+    _SHA_LIB = "e" * 64
+    _SHA_CARGO = "f" * 64
+    _BLOB_LIB = "1" * 40
+    _BLOB_CARGO = "2" * 40
+
+    @classmethod
+    def _tree_inputs(cls):
+        return {
+            "src/lib.rs": {"mode": "100644", "type": "blob",
+                           "git_blob": cls._BLOB_LIB,
+                           "sha256": cls._SHA_LIB},
+            "Cargo.toml": {"mode": "100644", "type": "blob",
+                           "git_blob": cls._BLOB_CARGO,
+                           "sha256": cls._SHA_CARGO},
+        }
+
+    @classmethod
+    def _valid_witness(cls, inputs=None, digest=None):
+        if inputs is None:
+            inputs = {
+                "src/lib.rs": {"sha256": cls._SHA_LIB,
+                               "git_blob": cls._BLOB_LIB},
+                "Cargo.toml": {"sha256": cls._SHA_CARGO,
+                               "git_blob": cls._BLOB_CARGO},
+            }
+        if digest is None:
+            digest = cc.equivalence_witness_aggregate(inputs)
+        return {
+            "schema": "openssl-rs/equivalence-witness/v1",
+            "artefacts": {
+                "release": {"path": "artifacts/release/libcrypto.so.3",
+                            "sha256": "a" * 64},
+                "closure": {"path": "artifacts/closure/libcrypto.so.3",
+                            "sha256": "b" * 64},
+            },
+            "comparison": {
+                "executable_sections_identical": True,
+                "sections": [".init", ".plt", ".text", ".fini"],
+                "differing_bytes": 0,
+            },
+            "policy": "exec-section-equality/v1",
+            "property": ("release and closure execute identical bytes in "
+                         "every SHF_EXECINSTR section"),
+            "build_relevant_digest": digest,
+            "inputs": inputs,
+        }
+
     @staticmethod
-    def _witness_json(digest: str) -> str:
+    def _witness_json(witness) -> str:
         return json.dumps({
             "verdict": {"safe_compatible": True},
             "closure_discipline": {
@@ -404,63 +453,181 @@ class ClaimConsistencyControls(unittest.TestCase):
                 "population": 2514, "pass": 2447, "fail": 27, "scoped": 40,
             },
             "source_commit": "4b7225d1a0b4091236d1d915a28ea041439fc9a7",
-            "equivalence_witness": {
-                "build_relevant_digest": digest,
-                "inputs": {"src/lib.rs": "e" * 64, "Cargo.toml": "f" * 64},
-            },
+            "equivalence_witness": witness,
         })
 
-    def _witness_assertion(self, digest: str, current_tree: str):
+    def _witness_assertion(self, witness, current_inputs=None):
         texts = {"docs/FIXTURE.md": (
             "Graduated SAFE_COMPATIBLE.\nReceipt: docs/receipt.json\n")}
-        js = {"docs/receipt.json": self._witness_json(digest)}
+        js = {"docs/receipt.json": self._witness_json(witness)}
         identity = cc.RepoIdentity(
             head="test-head", current_install_digest=None,
-            current_build_relevant_digest=current_tree,
+            current_build_relevant_digest=None,
+            current_inputs=(self._tree_inputs() if current_inputs is None
+                            else current_inputs),
             ancestor_checker=lambda _commit: True)
         assertions = cc.scan(
             texts, cc.MemoryLookup(js=js, identity=identity))
         self.assertEqual(len(assertions), 1)
         return assertions[0]
 
-    def test_equivalence_witness_passes_when_digest_matches(self):
-        assertion = self._witness_assertion(_TREE_DIGEST, _TREE_DIGEST)
-        self.assertIsNone(assertion.problem)
+    def _witness_problem(self, witness, **kwargs):
+        return self._witness_assertion(witness, **kwargs).problem
 
-    def test_equivalence_witness_fails_when_digest_differs(self):
-        assertion = self._witness_assertion("a" * 64, _TREE_DIGEST)
-        self.assertIsNotNone(assertion.problem)
-        self.assertIn("equivalence witness digest", assertion.problem)
+    def test_equivalence_witness_passes_when_valid(self):
+        self.assertIsNone(self._witness_problem(self._valid_witness()))
+
+    def test_equivalence_witness_wrong_schema_fails(self):
+        witness = self._valid_witness()
+        witness["schema"] = "openssl-rs/build-equivalence-witness/v1"
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("schema", problem)
+
+    def test_equivalence_witness_missing_artefact_digest_fails(self):
+        witness = self._valid_witness()
+        del witness["artefacts"]["release"]["sha256"]
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("artefacts.release.sha256", problem)
+
+    def test_equivalence_witness_sections_differ_fails(self):
+        witness = self._valid_witness()
+        witness["comparison"]["executable_sections_identical"] = False
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("executable_sections_identical", problem)
+
+    def test_equivalence_witness_differing_bytes_fails(self):
+        witness = self._valid_witness()
+        witness["comparison"]["differing_bytes"] = 1
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("differing_bytes", problem)
+
+    def test_equivalence_witness_unknown_policy_fails(self):
+        witness = self._valid_witness()
+        witness["policy"] = "trust-me/v1"
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("policy", problem)
+
+    def test_equivalence_witness_arbitrary_inputs_fails(self):
+        # The former weakness: a matching digest plus *any* non-empty inputs
+        # dict.  Here the digest self-consistently covers an arbitrary input,
+        # but that input is not in the current build-relevant set.
+        inputs = {"not/a/build/input.rs": {"sha256": "e" * 64,
+                                           "git_blob": "1" * 40}}
+        witness = self._valid_witness(inputs=inputs)
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("build-relevant", problem)
+
+    def test_equivalence_witness_extra_input_fails(self):
+        inputs = json.loads(json.dumps(self._valid_witness()["inputs"]))
+        inputs["src/extra.rs"] = {"sha256": "9" * 64, "git_blob": "9" * 40}
+        witness = self._valid_witness(inputs=inputs)
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("not build-relevant", problem)
+
+    def test_equivalence_witness_missing_input_fails(self):
+        inputs = {"src/lib.rs": {"sha256": self._SHA_LIB,
+                                 "git_blob": self._BLOB_LIB}}
+        witness = self._valid_witness(inputs=inputs)
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("omits build-relevant", problem)
+
+    def test_equivalence_witness_input_mismatch_fails(self):
+        # Self-consistent digest, but the declared record is not the tree's.
+        inputs = {
+            "src/lib.rs": {"sha256": "0" * 64, "git_blob": "0" * 40},
+            "Cargo.toml": {"sha256": self._SHA_CARGO,
+                           "git_blob": self._BLOB_CARGO},
+        }
+        witness = self._valid_witness(inputs=inputs)
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("does not match the current tree", problem)
+
+    def test_equivalence_witness_digest_not_aggregate_fails(self):
+        witness = self._valid_witness()
+        witness["build_relevant_digest"] = "a" * 64
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("aggregate", problem)
 
     def test_equivalence_witness_without_named_inputs_fails(self):
-        data = json.loads(self._witness_json(_TREE_DIGEST))
-        data["equivalence_witness"]["inputs"] = {}
-        texts = {"docs/FIXTURE.md": (
-            "Graduated SAFE_COMPATIBLE.\nReceipt: docs/receipt.json\n")}
-        identity = cc.RepoIdentity(
-            head="test-head", current_install_digest=None,
-            current_build_relevant_digest=_TREE_DIGEST,
-            ancestor_checker=lambda _commit: True)
-        assertions = cc.scan(
-            texts,
-            cc.MemoryLookup(js={"docs/receipt.json": json.dumps(data)},
-                            identity=identity))
-        self.assertEqual(len(assertions), 1)
-        self.assertIn("names no build-relevant input digests",
-                      assertions[0].problem)
+        witness = self._valid_witness()
+        witness["inputs"] = {}
+        problem = self._witness_problem(witness)
+        self.assertIsNotNone(problem)
+        self.assertIn("names no build-relevant input digests", problem)
+
+    def test_equivalence_witness_without_current_inputs_fails(self):
+        problem = self._witness_problem(self._valid_witness(),
+                                        current_inputs={})
+        self.assertIsNotNone(problem)
+        self.assertIn("no current build-relevant input identity", problem)
 
     def test_markdown_equivalence_witness_matches(self):
+        witness = self._valid_witness()
+        receipt = (
+            "| verdict.safe_compatible | **`true`** |\n"
+            "| exclusion_population | `streamed-population` |\n"
+            "| population_wide | **true** |\n"
+            "**Invariant:** `2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514`\n"
+            "equivalence_witness.schema: "
+            "openssl-rs/equivalence-witness/v1\n"
+            "equivalence_witness.artefacts.release.path: "
+            "artifacts/release/libcrypto.so.3\n"
+            f"equivalence_witness.artefacts.release.sha256: {'a' * 64}\n"
+            "equivalence_witness.artefacts.closure.path: "
+            "artifacts/closure/libcrypto.so.3\n"
+            f"equivalence_witness.artefacts.closure.sha256: {'b' * 64}\n"
+            "equivalence_witness.comparison.executable_sections_identical: "
+            "true\n"
+            "equivalence_witness.comparison.sections: .init, .plt, .text, "
+            ".fini\n"
+            "equivalence_witness.comparison.differing_bytes: 0\n"
+            "equivalence_witness.policy: exec-section-equality/v1\n"
+            "equivalence_witness.property: identical SHF_EXECINSTR bytes\n"
+            "equivalence_witness.build_relevant_digest: "
+            f"{witness['build_relevant_digest']}\n"
+            f"equivalence_witness.inputs.src/lib.rs.sha256: {self._SHA_LIB}\n"
+            "equivalence_witness.inputs.src/lib.rs.git_blob: "
+            f"{self._BLOB_LIB}\n"
+            "equivalence_witness.inputs.Cargo.toml.sha256: "
+            f"{self._SHA_CARGO}\n"
+            "equivalence_witness.inputs.Cargo.toml.git_blob: "
+            f"{self._BLOB_CARGO}\n"
+        )
+        identity = cc.RepoIdentity(
+            head="test-head", current_install_digest=None,
+            current_build_relevant_digest=None,
+            current_inputs=self._tree_inputs(),
+            ancestor_checker=lambda _commit: True)
+        assertion = self._one_assertion(receipt, identity)
+        self.assertIsNone(assertion.problem)
+
+    def test_markdown_equivalence_witness_without_schema_fails(self):
         receipt = (
             "| verdict.safe_compatible | **`true`** |\n"
             "| exclusion_population | `streamed-population` |\n"
             "| population_wide | **true** |\n"
             "**Invariant:** `2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514`\n"
             f"equivalence_witness.build_relevant_digest: {_TREE_DIGEST}\n"
-            f"equivalence_witness.inputs.src/lib.rs: {'e' * 64}\n"
+            f"equivalence_witness.inputs.src/lib.rs.sha256: {'e' * 64}\n"
         )
-        identity = self._current_identity(current_install_digest=None)
+        identity = cc.RepoIdentity(
+            head="test-head", current_install_digest=None,
+            current_build_relevant_digest=None,
+            current_inputs=self._tree_inputs(),
+            ancestor_checker=lambda _commit: True)
         assertion = self._one_assertion(receipt, identity)
-        self.assertIsNone(assertion.problem)
+        self.assertIsNotNone(assertion.problem)
+        self.assertIn("schema", assertion.problem)
 
 
 if __name__ == "__main__":

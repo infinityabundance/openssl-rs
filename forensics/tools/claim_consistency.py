@@ -50,13 +50,17 @@ historical v1 OpenSSH receipt did exactly that and its graduation is refuted.
    current build-relevant digest -- the libcrypto ``sha256`` of an
    ``artifacts/install-*/INSTALL-IDENTITY.json`` whose frozen source commit
    equals ``HEAD`` -- *or* the receipt must carry a verified equivalence
-   witness: a ``build_relevant_digest`` together with the per-input digests it
-   was derived from, matching the digest recomputed over the current tree's
-   build-relevant inputs.  When no current digest can be established the
-   receipt is inadmissible (fail closed).  A source commit that is an
-   ancestor-or-equal of ``HEAD`` is recorded only as provenance
-   (``provenance_ancestor``); it never admits a receipt.  An ancestor receipt
-   with no exact digest fails.
+   witness of schema ``openssl-rs/equivalence-witness/v1``.  A witness
+   qualifies only when it also names both artefact ``sha256`` digests, records
+   byte-identical executable sections (``differing_bytes == 0``), names a
+   recognised ``policy`` and a transferable ``property``, and declares the
+   exact current build-relevant input set with per-input ``sha256`` /
+   ``git_blob`` records that re-derive its ``build_relevant_digest`` and match
+   the current tree.  A non-empty ``inputs`` dictionary alone is not a
+   witness.  When no current identity can be established the receipt is
+   inadmissible (fail closed).  A source commit that is an ancestor-or-equal
+   of ``HEAD`` is recorded only as provenance (``provenance_ancestor``); it
+   never admits a receipt.  An ancestor receipt with no exact digest fails.
 4. **Not superseded.** No supersession/refutation marker occurs in the first
    ``SUPERSESSION_SCAN_LINES`` (40) lines, nor in the body of a level-2+ heading
    whose text begins with ``Superseded`` (the body runs to the next heading of
@@ -250,8 +254,7 @@ JQ_RECEIPT_FILTER = (
     "commit: (.source_commit // .source_identity.repository_head // "
     ".source_identity.source_commit // .candidate_source_commit // null),"
     "superseded: (.supersession.superseded // .verdict.superseded // null),"
-    "witness: (.equivalence_witness.build_relevant_digest // null),"
-    "witness_inputs: (.equivalence_witness.inputs // null)"
+    "witness: (.equivalence_witness // null)"
     "}"
 )
 
@@ -530,14 +533,13 @@ def _is_build_relevant_path(path: str) -> bool:
     return False
 
 
-def current_build_relevant_digest(root: Path, head: str | None) -> str | None:
-    """Digest of every build-relevant input at ``head``, or ``None``.
+def _build_relevant_tree(root: Path, head: str | None):
+    """The build-relevant ``ls-tree`` records at ``head``, or ``None``.
 
-    The digest is sha256 over the sorted ``mode object-id<TAB>path`` records of
-    the build-relevant paths in ``head``'s tree.  An equivalence witness that
-    records the same digest therefore proves the current tree matches the
-    receipt's candidate.  ``None`` (an unreadable tree, or no build-relevant
-    input) is fail-closed: an unestablished identity never admits.
+    Each item is ``(record_bytes, meta_fields, text_path)`` where
+    ``record_bytes`` is ``<mode> <type> <object-id>\\t<path>`` and
+    ``meta_fields`` are ``[mode, type, object-id, ...]``.  ``None`` is
+    fail-closed: an unreadable tree establishes nothing.
     """
     if not head:
         return None
@@ -559,12 +561,98 @@ def current_build_relevant_digest(root: Path, head: str | None) -> str | None:
             text_path = path.decode("utf-8")
         except UnicodeDecodeError:
             continue
-        if _is_build_relevant_path(text_path):
-            records.append(meta + b"\t" + path)
+        if not _is_build_relevant_path(text_path):
+            continue
+        fields = meta.decode("ascii", "replace").split()
+        if len(fields) < 3:
+            continue
+        records.append((meta + b"\t" + path, fields, text_path))
+    return records or None
+
+
+def current_build_relevant_digest(root: Path, head: str | None) -> str | None:
+    """Digest of every build-relevant input at ``head``, or ``None``.
+
+    The digest is sha256 over the sorted ``mode type object-id<TAB>path``
+    records of the build-relevant paths in ``head``'s tree.  An equivalence
+    witness that records the same digest therefore binds to the same source
+    tree.  ``None`` (an unreadable tree, or no build-relevant input) is
+    fail-closed: an unestablished identity never admits.
+    """
+    records = _build_relevant_tree(root, head)
     if not records:
         return None
-    records.sort()
-    return hashlib.sha256(b"\n".join(records)).hexdigest()
+    ordered = sorted(record for record, _fields, _path in records)
+    return hashlib.sha256(b"\n".join(ordered)).hexdigest()
+
+
+def _git_blob_sha256(root: Path, oids: list[str]) -> dict[str, str] | None:
+    """Content sha256 for each git object id, or ``None`` when unreadable."""
+    if not oids:
+        return {}
+    try:
+        completed = subprocess.run(
+            ["git", "cat-file", "--batch"],
+            cwd=str(root), input=("\n".join(oids) + "\n").encode(),
+            capture_output=True, check=False, timeout=300,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    out = completed.stdout
+    result: dict[str, str] = {}
+    pos = 0
+    for oid in oids:
+        newline = out.find(b"\n", pos)
+        if newline < 0:
+            return None
+        header = out[pos:newline].decode("ascii", "replace").split()
+        if len(header) < 3 or header[1] != "blob":
+            return None
+        try:
+            size = int(header[2])
+        except ValueError:
+            return None
+        start = newline + 1
+        end = start + size
+        if end > len(out):
+            return None
+        result[oid] = hashlib.sha256(out[start:end]).hexdigest()
+        pos = end + 1
+    return result
+
+
+def current_build_relevant_inputs(
+    root: Path, head: str | None,
+) -> dict[str, dict[str, str]] | None:
+    """Per-input identity of the build-relevant tree at ``head``, or ``None``.
+
+    Each entry carries ``mode``, ``type``, ``git_blob`` (the object id) and
+    ``sha256`` (the content digest).  A witness is checked against this map so
+    each declared input is re-derived from the current tree rather than trusted.
+    """
+    records = _build_relevant_tree(root, head)
+    if not records:
+        return None
+    entries: dict[str, dict[str, str]] = {}
+    for _record, fields, text_path in records:
+        entries[text_path] = {
+            "mode": fields[0],
+            "type": fields[1],
+            "git_blob": fields[2],
+            "sha256": "",
+        }
+    content = _git_blob_sha256(
+        root, sorted({entry["git_blob"] for entry in entries.values()}))
+    if content is None:
+        return None
+    for entry in entries.values():
+        digest = content.get(entry["git_blob"])
+        if digest is None:
+            return None
+        entry["sha256"] = digest
+    return entries
 
 
 @dataclass
@@ -574,6 +662,8 @@ class RepoIdentity:
     head: str | None = None
     current_install_digest: str | None = None
     current_build_relevant_digest: str | None = None
+    #: Per-input identity of the current build-relevant tree, or ``None``.
+    current_inputs: dict[str, dict[str, str]] | None = None
     ancestor_checker: Callable[[str], bool | None] | None = None
 
     @classmethod
@@ -584,6 +674,7 @@ class RepoIdentity:
             current_install_digest=current_install_digest(root, head),
             current_build_relevant_digest=current_build_relevant_digest(
                 root, head),
+            current_inputs=current_build_relevant_inputs(root, head),
         )
 
     def commit_is_ancestor_or_equal(self, commit: str) -> bool | None:
@@ -649,23 +740,16 @@ class Receipt:
                     == identity.current_install_digest.lower()):
                 return None
 
-        # 2. A verified equivalence witness (the tree matches its declaration).
+        # 2. A schema-validated equivalence witness that binds both artefacts
+        #    and every current build-relevant input.  A non-empty ``inputs``
+        #    dictionary alone is not a witness: the aggregate is re-derived
+        #    from it and each input is re-checked against the current tree.
         witness = self.equivalence_witness
-        if isinstance(witness, dict) and witness.get("build_relevant_digest"):
-            current = identity.current_build_relevant_digest
-            if not current:
-                return ("carries an equivalence witness but no current "
-                        "build-relevant digest can be established; ancestry is "
-                        "not qualification")
-            inputs = witness.get("inputs")
-            if not isinstance(inputs, dict) or not inputs:
-                return ("carries an equivalence witness that names no "
-                        "build-relevant input digests")
-            declared = witness["build_relevant_digest"]
-            if str(declared).lower() == current.lower():
+        if witness is not None:
+            problem = _equivalence_witness_problem(witness, identity)
+            if problem is None:
                 return None
-            return (f"equivalence witness digest {declared} != current "
-                    f"build-relevant digest {current}")
+            return problem
 
         # 3. Neither route established an exact identity: fail closed.
         if not identity.current_install_digest:
@@ -712,25 +796,219 @@ def _source_commit(text: str) -> str | None:
     return match.group(1) if match else None
 
 
-#: An equivalence witness in a Markdown receipt: the aggregate digest of the
-#: build-relevant inputs, plus one line per input digest.  A witness that names
-#: no per-input digest is present but does not qualify.
-EQUIVALENCE_WITNESS_LABEL = re.compile(
-    r"`?equivalence_witness\.build_relevant_digest`?\s*[:=|]\s*`?([0-9a-f]{64})",
+#: The equivalence-witness schema this checker admits (JSON and Markdown form).
+EQUIVALENCE_WITNESS_SCHEMA = "openssl-rs/equivalence-witness/v1"
+#: Recognised comparison policies.  A witness whose policy is not listed here
+#: has not established that the property it transfers is the one compared.
+EQUIVALENCE_WITNESS_POLICIES = frozenset({"exec-section-equality/v1"})
+
+_HEX64 = re.compile(r"\A[0-9a-f]{64}\Z", re.IGNORECASE)
+_HEX_OBJECT = re.compile(r"\A[0-9a-f]{40,64}\Z", re.IGNORECASE)
+
+#: Markdown form of the witness: each field is a dotted label on its own line.
+#:
+#:     equivalence_witness.schema: openssl-rs/equivalence-witness/v1
+#:     equivalence_witness.artefacts.release.path: ...
+#:     equivalence_witness.artefacts.release.sha256: <64 hex>
+#:     equivalence_witness.artefacts.closure.path: ...
+#:     equivalence_witness.artefacts.closure.sha256: <64 hex>
+#:     equivalence_witness.comparison.executable_sections_identical: true
+#:     equivalence_witness.comparison.sections: .text, .rodata
+#:     equivalence_witness.comparison.differing_bytes: 0
+#:     equivalence_witness.policy: exec-section-equality/v1
+#:     equivalence_witness.property: <the transferred property>
+#:     equivalence_witness.build_relevant_digest: <64 hex>
+#:     equivalence_witness.inputs.<path>.sha256: <64 hex>
+#:     equivalence_witness.inputs.<path>.git_blob: <40 hex object id>
+EQUIVALENCE_WITNESS_SCHEMA_LABEL = re.compile(
+    r"`?equivalence_witness\.schema`?\s*[:=]\s*`?([^\s`|]+)",
     re.IGNORECASE)
-EQUIVALENCE_WITNESS_INPUT = re.compile(
-    r"`?equivalence_witness\.inputs\.([^\s`|:=]+)`?\s*[:=|]\s*`?([0-9a-f]{64})",
+_EQUIVALENCE_WITNESS_FIELD = re.compile(
+    r"`?equivalence_witness\.("
+    r"policy|property|build_relevant_digest|"
+    r"artefacts\.release\.path|artefacts\.release\.sha256|"
+    r"artefacts\.closure\.path|artefacts\.closure\.sha256|"
+    r"comparison\.executable_sections_identical|comparison\.sections|"
+    r"comparison\.differing_bytes"
+    r")`?\s*[:=]\s*`?([^`|\n]*?)`?\s*(?:\||$)",
+    re.IGNORECASE | re.MULTILINE)
+_EQUIVALENCE_WITNESS_INPUT = re.compile(
+    r"`?equivalence_witness\.inputs\.(.+?)\.(sha256|git_blob)`?\s*[:=]\s*"
+    r"`?([0-9a-f]{40,64})`?",
     re.IGNORECASE)
+
+
+def equivalence_witness_aggregate(inputs: dict) -> str | None:
+    """Re-derive the aggregate digest over a witness's input records.
+
+    sha256 over the sorted ``<path>\\t<sha256>\\t<git_blob>`` lines.  ``None``
+    when any record is not a well-formed ``{"sha256", "git_blob"}`` entry, so a
+    malformed witness never produces a matching digest by accident.
+    """
+    lines = []
+    for path, record in inputs.items():
+        if not isinstance(path, str) or not isinstance(record, dict):
+            return None
+        sha = record.get("sha256")
+        blob = record.get("git_blob")
+        if not isinstance(sha, str) or not _HEX64.match(sha):
+            return None
+        if not isinstance(blob, str) or not _HEX_OBJECT.match(blob):
+            return None
+        lines.append(f"{path}\t{sha.lower()}\t{blob.lower()}")
+    if not lines:
+        return None
+    lines.sort()
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def _witness_nonempty(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _equivalence_witness_problem(
+    witness: object, identity: RepoIdentity,
+) -> str | None:
+    """Why a purported equivalence witness does not qualify, or ``None``.
+
+    A matching aggregate alone is insufficient: both artefact digests, the
+    section comparison, a recognised policy and property, and every declared
+    input re-derived against the current tree are all required.
+    """
+    if not isinstance(witness, dict):
+        return "carries a malformed equivalence witness (not a JSON object)"
+    schema = witness.get("schema")
+    if schema != EQUIVALENCE_WITNESS_SCHEMA:
+        return (f"equivalence witness schema {schema!r} != "
+                f"{EQUIVALENCE_WITNESS_SCHEMA!r}")
+
+    artefacts = witness.get("artefacts")
+    if not isinstance(artefacts, dict):
+        return "equivalence witness names no artefacts"
+    for side in ("release", "closure"):
+        artefact = artefacts.get(side)
+        if not isinstance(artefact, dict):
+            return f"equivalence witness has no artefacts.{side} digest"
+        digest = artefact.get("sha256")
+        if not isinstance(digest, str) or not _HEX64.match(digest):
+            return (f"equivalence witness artefacts.{side}.sha256 is not a "
+                    "64-hex digest")
+        if not _witness_nonempty(artefact.get("path")):
+            return f"equivalence witness artefacts.{side} names no path"
+
+    comparison = witness.get("comparison")
+    if not isinstance(comparison, dict):
+        return "equivalence witness records no comparison"
+    if comparison.get("executable_sections_identical") is not True:
+        return ("equivalence witness does not assert "
+                "executable_sections_identical is true")
+    differing = comparison.get("differing_bytes")
+    if isinstance(differing, bool) or differing != 0:
+        return (f"equivalence witness records differing_bytes={differing!r}, "
+                "not 0")
+
+    policy = witness.get("policy")
+    if not _witness_nonempty(policy):
+        return "equivalence witness names no policy"
+    if policy not in EQUIVALENCE_WITNESS_POLICIES:
+        return f"equivalence witness policy {policy!r} is not recognised"
+    if not _witness_nonempty(witness.get("property")):
+        return "equivalence witness names no transferable property"
+
+    declared = witness.get("build_relevant_digest")
+    if not isinstance(declared, str) or not _HEX64.match(declared):
+        return ("equivalence witness build_relevant_digest is not a 64-hex "
+                "digest")
+    inputs = witness.get("inputs")
+    if not isinstance(inputs, dict) or not inputs:
+        return ("carries an equivalence witness that names no build-relevant "
+                "input digests")
+
+    recomputed = equivalence_witness_aggregate(inputs)
+    if recomputed is None:
+        return ("equivalence witness inputs are malformed (each needs a "
+                "64-hex sha256 and a git_blob)")
+    if recomputed.lower() != declared.lower():
+        return (f"equivalence witness digest {declared} != aggregate "
+                f"{recomputed} recomputed over its inputs")
+
+    current = identity.current_inputs
+    if not current:
+        return ("carries an equivalence witness but no current build-relevant "
+                "input identity can be established; ancestry is not "
+                "qualification")
+
+    missing = sorted(set(current) - set(inputs))
+    extra = sorted(set(inputs) - set(current))
+    if missing:
+        return ("equivalence witness omits build-relevant inputs: "
+                + ", ".join(missing[:5])
+                + (" ..." if len(missing) > 5 else ""))
+    if extra:
+        return ("equivalence witness declares inputs that are not "
+                "build-relevant: " + ", ".join(extra[:5])
+                + (" ..." if len(extra) > 5 else ""))
+
+    for path in sorted(inputs):
+        record = inputs[path]
+        tree = current.get(path)
+        if not isinstance(tree, dict):
+            return f"equivalence witness input {path} has no current identity"
+        sha_ok = (
+            isinstance(record.get("sha256"), str)
+            and record["sha256"].lower() == str(tree.get("sha256", "")).lower())
+        blob_ok = (
+            isinstance(record.get("git_blob"), str)
+            and record["git_blob"].lower()
+            == str(tree.get("git_blob", "")).lower())
+        if not (sha_ok or blob_ok):
+            return (f"equivalence witness input {path} does not match the "
+                    "current tree (sha256 and git_blob both differ)")
+    return None
+
+
+def _witness_put(tree: dict, dotted: str, value: object) -> None:
+    """Assign ``value`` at a dotted key path inside ``tree``."""
+    node = tree
+    parts = dotted.split(".")
+    for part in parts[:-1]:
+        child = node.get(part)
+        if not isinstance(child, dict):
+            child = {}
+            node[part] = child
+        node = child
+    node[parts[-1]] = value
 
 
 def _equivalence_witness(text: str) -> dict | None:
-    """The receipt's equivalence witness, or ``None`` when it carries none."""
-    match = EQUIVALENCE_WITNESS_LABEL.search(text)
-    if not match:
+    """The receipt's equivalence witness (Markdown dotted form), or ``None``."""
+    schema = EQUIVALENCE_WITNESS_SCHEMA_LABEL.search(text)
+    field_found = list(_EQUIVALENCE_WITNESS_FIELD.finditer(text))
+    input_found = list(_EQUIVALENCE_WITNESS_INPUT.finditer(text))
+    if schema is None and not field_found and not input_found:
         return None
-    inputs = {found.group(1): found.group(2)
-              for found in EQUIVALENCE_WITNESS_INPUT.finditer(text)}
-    return {"build_relevant_digest": match.group(1), "inputs": inputs}
+    witness: dict = {}
+    if schema is not None:
+        witness["schema"] = schema.group(1).strip().strip("`").strip()
+    for found in field_found:
+        key = found.group(1).lower()
+        raw = found.group(2).strip().strip("`").strip()
+        value: object = raw
+        if key == "comparison.executable_sections_identical":
+            value = raw.lower() == "true"
+        elif key == "comparison.differing_bytes":
+            try:
+                value = int(raw.replace(",", ""))
+            except ValueError:
+                value = raw
+        elif key == "comparison.sections":
+            value = [item for item in re.split(r"[,\s]+", raw) if item]
+        _witness_put(witness, key, value)
+    for found in input_found:
+        path = found.group(1)
+        record = witness.setdefault("inputs", {}).setdefault(path, {})
+        record[found.group(2).lower()] = found.group(3)
+    return witness
 
 
 def _superseded_sections(lines: list[str]) -> list[str]:
@@ -820,8 +1098,7 @@ def _project_json(data: dict) -> dict:
                          dig("candidate_source_commit")),
         "superseded": _first(dig("supersession", "superseded"),
                              dig("verdict", "superseded")),
-        "witness": dig("equivalence_witness", "build_relevant_digest"),
-        "witness_inputs": dig("equivalence_witness", "inputs"),
+        "witness": dig("equivalence_witness"),
     }
 
 
@@ -843,14 +1120,15 @@ def _receipt_from_json(data: dict) -> Receipt | None:
     digest = data.get("digest")
     commit = data.get("commit")
     superseded = bool(data.get("superseded"))
-    witness_digest = data.get("witness")
-    witness_inputs = data.get("witness_inputs")
-    witness = None
-    if isinstance(witness_digest, str) and witness_digest:
-        witness = {
-            "build_relevant_digest": witness_digest,
-            "inputs": witness_inputs if isinstance(witness_inputs, dict) else {},
-        }
+    witness_value = data.get("witness")
+    if isinstance(witness_value, dict):
+        witness: dict | None = witness_value
+    elif witness_value is not None:
+        # Present but not an object: keep a marker so validation reports the
+        # malformed shape instead of silently treating it as absent.
+        witness = {}
+    else:
+        witness = None
     return Receipt(
         kind="json",
         safe_compatible=safe,
