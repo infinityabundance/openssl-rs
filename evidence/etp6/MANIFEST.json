@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T16:32:09-05:00",
+  "generated_utc": "2026-12-12T20:10:50-05:00",
   "candidate": {
-    "commit": "9c197e9343a507773ef8dcb1f88b7c297b5f14b7",
+    "commit": "fab7696f8d5b2e854f73ad983443862c5c8cfd87",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "356a6bd4192d01391c0fa9c657d85a9a14fc57a4",
+    "tree": "6c0eb128839742eadbd50e021ad535a1f3e1bf74",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29268,
+    "tracked_file_count_at_commit": 29270,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 9c197e9343a507773ef8dcb1f88b7c297b5f14b7 -- <paths> (never a copy of the working tree)",
+    "method": "git archive fab7696f8d5b2e854f73ad983443862c5c8cfd87 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2229,
+  "input_count": 2231,
   "inputs": [
     {
       "path": ".git",
@@ -2265,8 +2265,8 @@
     {
       "path": "docs/CHECKPOINT.json",
       "role": "doc",
-      "bytes": 4002,
-      "sha256": "182cac5f7fc390ad9f72cb6268a52208c302f7bc721ebc7372b435fe00944a36"
+      "bytes": 4184,
+      "sha256": "5d58f857f457d46807b422da5376cd646477bfbec2c8a9d317bbffeb9aacf821"
     },
     {
       "path": "docs/CI-QUARANTINE.json",
@@ -2277,8 +2277,8 @@
     {
       "path": "docs/CI.md",
       "role": "doc",
-      "bytes": 29098,
-      "sha256": "9c8dd3b05e46d9919b499d54c24b72f957bd379dcfb2816a96eb0f6a3b89b838"
+      "bytes": 29761,
+      "sha256": "eaa7fe8f01a682e8052a0bc40f95a698812cec16dafed465d0df1be8de397875"
     },
     {
       "path": "docs/CLOSURE-CURL-RUN-48986416926.md",
@@ -2297,6 +2297,12 @@
       "role": "doc",
       "bytes": 16451,
       "sha256": "cf0a0476e7e8a6608a950bb946abbda6cb800b89dcf5dd76d6c71893942852a1"
+    },
+    {
+      "path": "docs/CLOSURE-FINAL-2026-12-13.md",
+      "role": "doc",
+      "bytes": 14316,
+      "sha256": "02477de1b4b19746808b136843cb30077568e8bbb6feac14d4d0be4340db314b"
     },
     {
       "path": "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md",
@@ -2349,8 +2355,8 @@
     {
       "path": "docs/CLOSURE-OPENSSH-RUN-48970797497.md",
       "role": "doc",
-      "bytes": 16652,
-      "sha256": "6c27de685348e5cc0a225f7ba59f068d85c4c408ace4a19cde8df80a3b5012dd"
+      "bytes": 16639,
+      "sha256": "5c157bd77457ca51deae5da7c53bf725c29c7306eeaa9ce7a94539eae6cab941"
     },
     {
       "path": "docs/CLOSURE-OPENSSH-RUN-48983022084.md",
@@ -2369,6 +2375,12 @@
       "role": "doc",
       "bytes": 17244,
       "sha256": "ad8dfcb3348150099ed209d7baf1bcb2a3c548c33ddf495ee9fd6fd4dbe535cf"
+    },
+    {
+      "path": "docs/CLOSURE-POPULATION-WIDE-2026-12-12.md",
+      "role": "doc",
+      "bytes": 9258,
+      "sha256": "216bf20f72a4aaa9aa420f2ad7ec2c68d60f6a05b10f0f4270303e4786bac4b1"
     },
     {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
@@ -2649,8 +2661,8 @@
     {
       "path": "docs/HANDOFF-2026-12-12-EVENING.md",
       "role": "doc",
-      "bytes": 5939,
-      "sha256": "10dc655b11dcbcc8496be18dcbdaf4df54fdf639841830bf6f367d0692a9d042"
+      "bytes": 6284,
+      "sha256": "82bb9774431128266cbb1a6cb04593f090d05db5edc6c73731ed5c7c2bb4a7cf"
     },
     {
       "path": "docs/HANDOFF-FRC3-MECH03.md",
@@ -3471,8 +3483,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 23583,
-      "sha256": "a9dd46662490cc0b9760b2814511383a88b5f5892616abee6217ccd56fb2ea23"
+      "bytes": 28996,
+      "sha256": "b815a48444b3e9e9f661a97992c37fcafbf74756f561902824948b235305d4fc"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -13526,8 +13538,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4620,
-    "tracked_textual_occurrences": 357540,
+    "tracked_files_referencing_court_tmp": 4621,
+    "tracked_textual_occurrences": 357542,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
