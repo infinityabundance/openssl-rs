@@ -3687,5 +3687,25 @@ class PrivateParameterChainControls(unittest.TestCase):
             self.cc._e7pk12_null_guard(g, self.FSTART, 0, 4, "%rdx"))
 
 
+class DSOExportEnumerationControls(unittest.TestCase):
+    """The `dso_shared` enumeration and bounded copy-chain controls.
+
+    These are the controls for the resolver that feeds the population-wide
+    exclusion bar: the new cell rows and the register-copy follow are admitted
+    only in the same per-cell publication shape, and a deeper chain, a copy
+    from a foreign call or an unlisted/removed cell still refuses.
+    """
+
+    def test_the_dso_export_controls_pass(self) -> None:
+        import consumer_closure as cc
+        failures, matrix = cc.e7dso_enumeration_controls()
+        self.assertEqual(failures, [])
+        self.assertEqual(len(matrix), 8)
+        self.assertEqual(
+            sum(1 for row in matrix if row["expect"] == "bounded"), 4)
+        self.assertEqual(
+            sum(1 for row in matrix if row["expect"] == "refused"), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

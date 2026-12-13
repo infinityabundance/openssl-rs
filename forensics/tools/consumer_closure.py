@@ -30536,7 +30536,65 @@ E7DSO_CELLS = (
     ("dso_shared21THREAD_EVENT_REGISTER", "openssl_rs_thread_event_register"),
     ("dso_shared19THREAD_GET_LOCAL_EX", "openssl_rs_thread_local_get_ex"),
     ("dso_shared19THREAD_SET_LOCAL_EX", "openssl_rs_thread_local_set_ex"),
+    # The `OBJ_*` / `OSSL_LIB_CTX_*` entry points reached from the OpenSSH and
+    # curl closures.  Each is the same per-cell `LazySymbol` publication shape
+    # as the cells above: `resolve_shared_symbol(<export>)` stores the result
+    # into the cell and publishes the PRESENT state; the tail call reads the
+    # cell.  The exports are documented process-global libcrypto entry points,
+    # so the target is the other DSO's implementation.  The dlsym literal each
+    # writer passes was read from the candidate's `.rodata` (the `resolve`
+    # argument) and is checked against the export name below.  An unlisted cell
+    # is still refused, so this is an enumeration extension, not a class
+    # widening.
+    ("dso_shared14OBJ_ADD_OBJECT", "OBJ_add_object"),
+    ("dso_shared10OBJ_CREATE", "OBJ_create"),
+    ("dso_shared11OBJ_NEW_NID", "OBJ_new_nid"),
+    ("dso_shared10OBJ_LN2NID", "OBJ_ln2nid"),
+    ("dso_shared11OBJ_NID2OBJ", "OBJ_nid2obj"),
+    ("dso_shared11OBJ_OBJ2NID", "OBJ_obj2nid"),
+    ("dso_shared10OBJ_SN2NID", "OBJ_sn2nid"),
+    ("dso_shared11OBJ_TXT2NID", "OBJ_txt2nid"),
+    ("dso_shared11OBJ_TXT2OBJ", "OBJ_txt2obj"),
+    ("dso_shared26OSSL_LIB_CTX_GET_CONF_DIAG",
+     "OSSL_LIB_CTX_get_conf_diagnostics"),
+    ("dso_shared21OSSL_LIB_CTX_GET_DATA", "OSSL_LIB_CTX_get_data"),
+    ("dso_shared26OSSL_LIB_CTX_SET_CONF_DIAG",
+     "OSSL_LIB_CTX_set_conf_diagnostics"),
+    ("dso_shared32OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT",
+     "OSSL_LIB_CTX_get0_global_default"),
 )
+
+# A LazySymbol publication may be spilled to a callee-saved register and
+# reloaded before the tail call (the compiler does this across the local
+# registration calls in `openssl_init_crypto`).  The per-cell witness follows
+# a bounded chain of plain register copies to the definition that actually
+# carries the published pointer; it never reads memory and never admits a copy
+# whose source is not the enumerated cell load or the `resolve` call whose
+# result is stored into that cell.  Four copies is a depth no observed shape
+# reaches, so a deeper chain refuses rather than guessing.
+E7DSO_COPY_DEPTH = 3
+
+
+def _e7dso_register_copy(text):
+    """``(source, destination)`` for a plain register-to-register move, or None.
+
+    Only a 64-bit integer/pointer register copy with no memory operand and no
+    immediate is accepted.  The caller follows ``source``, so a compiler spill
+    and reload of the published pointer is still the same cell, while a copy
+    from a stack slot, a sub-register or a computed value is not.
+    """
+    mn, _rest, ops = _insn_parts(text)
+    if mn not in ("mov", "movq", "movl") or len(ops) != 2:
+        return None
+    if any("(" in op or op.startswith("$") for op in ops):
+        return None
+    src, dst = ops[0], ops[1]
+    if src not in _REGS or dst not in _REGS:
+        return None
+    src, dst = _canon(src), _canon(dst)
+    if src in ("%rsp", "%rbp") or dst in ("%rsp", "%rbp"):
+        return None
+    return src, dst
 
 
 def _e7dso_cell(g, addr):
@@ -30794,7 +30852,16 @@ def dso_resolved_export_witness(g, site, name):
         return rec
 
     cells, mem_cells, shapes, unknown = set(), set(), [], []
-    for k in sorted(defs):
+    # ``defs`` is a set, but a register copy can only be followed to the
+    # definitions of its source; the work queue keeps that expansion bounded by
+    # the copy depth and by ``seen`` so a cycle cannot grow it.
+    pending = [(k, 0) for k in sorted(defs)]
+    seen = set()
+    while pending:
+        k, depth = pending.pop(0)
+        if k in seen:
+            continue
+        seen.add(k)
         dtext = insns[k][1]
         daddr = insns[k][0]
         target = _insn_comment_addr(dtext)
@@ -30854,6 +30921,14 @@ def dso_resolved_export_witness(g, site, name):
                            "load": hook["load"], "fallback": fallback,
                            "select": dtext})
             continue
+        copy = _e7dso_register_copy(dtext)
+        if copy is not None and depth < E7DSO_COPY_DEPTH:
+            sdefs = _reaching_defs(g, fstart, k, copy[0])
+            if sdefs and _ENTRY_DEF not in sdefs:
+                shapes.append({"kind": "register-copy", "addr": hex(daddr),
+                               "from": copy[0], "to": copy[1], "text": dtext})
+                pending.extend((d, depth + 1) for d in sorted(sdefs))
+                continue
         unknown.append(dtext)
     if not shapes:
         return None
@@ -30968,6 +31043,157 @@ def dso_resolved_export_witness(g, site, name):
         "configuration, not a property of this image",
     ]
     return w
+
+
+# ---- E7-DSO controls: enumeration and the bounded copy chain --------------- #
+#
+# The witness is controlled on a synthetic graph, not on a build-specific
+# offset: a direct cell load and a direct dlsym publication resolve; a spill
+# and reload of the published pointer resolves through at most
+# ``E7DSO_COPY_DEPTH`` register copies; a deeper chain, a copy from a foreign
+# call and an unlisted cell refuse.  Removing an enumerated cell from the table
+# refuses the same site, so the enumeration (not the shape) is what admits the
+# target.  The real candidate's copy shapes are additionally probed in
+# ``e7batch``.
+
+E7DSO_CONTROL_CELL = 0x915628
+E7DSO_CONTROL_STATE = E7DSO_CONTROL_CELL + 8
+E7DSO_CONTROL_LITERAL = 0x600000
+E7DSO_CONTROL_RESOLVE = 0x400200
+E7DSO_CONTROL_FOREIGN = 0x400300
+E7DSO_CONTROL_SYMBOL = (
+    "_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10dso_shared"
+    "19OPENSSL_INIT_CRYPTO.llvm.control")
+E7DSO_CONTROL_EXPORT = "OPENSSL_init_crypto"
+
+
+def e7dso_enumeration_controls():
+    """Synthetic positive and negative controls for the E7-DSO witness."""
+    import types
+
+    class _Prec:
+        def __init__(self, insns):
+            self.insns_by_func = insns
+
+    class _Graph:
+        def __init__(self, functions, literals):
+            self.functions = list(functions)
+            self.funcs = {start: "control" for start, _insns in self.functions}
+            self.names_at = {E7DSO_CONTROL_CELL: {E7DSO_CONTROL_SYMBOL}}
+            self.start_set = set(self.funcs)
+            self._literals = dict(literals)
+            self.precision = _Prec(dict(self.functions))
+            self._fn_cfg_cache = {}
+            self._reaching_cache = {}
+            self._e7dso_writer_cache = {}
+
+        def cstring_at(self, addr):
+            return self._literals.get(addr)
+
+    lit = [(E7DSO_CONTROL_LITERAL,
+            "lea    0x0(%%rip),%%rdi        # %x <literal>"
+            % E7DSO_CONTROL_LITERAL)]
+
+    def resolve_call(addr=0x400010):
+        return (addr, "call   %x <resolve_shared_symbol>"
+                % E7DSO_CONTROL_RESOLVE)
+
+    def store(addr=0x400017):
+        return (addr, "mov    %%rax,0x0(%%rip)        # %x <cell>"
+                % E7DSO_CONTROL_CELL)
+
+    def state(addr=0x40001e):
+        return (addr, "movb   $0x2,0x0(%%rip)        # %x <cell+8>"
+                % E7DSO_CONTROL_STATE)
+
+    def direct_load(addr=0x400000):
+        return (addr, "mov    0x0(%%rip),%%rax        # %x <cell>"
+                % E7DSO_CONTROL_CELL)
+
+    def copy(addr, src, dst):
+        return (addr, "mov    %%%s,%%%s" % (src, dst))
+
+    def jmp(addr=0x400040):
+        return (addr, "jmp    *%%rax")
+
+    def writer_body():
+        return [
+            (0x400100, "lea    0x0(%%rip),%%rdi        # %x <literal>"
+             % E7DSO_CONTROL_LITERAL),
+            (0x400107, "call   %x <resolve_shared_symbol>"
+             % E7DSO_CONTROL_RESOLVE),
+            (0x40010d, "mov    %%rax,0x0(%%rip)        # %x <cell>"
+             % E7DSO_CONTROL_CELL),
+            (0x400114, "movb   $0x2,0x0(%%rip)        # %x <cell+8>"
+             % E7DSO_CONTROL_STATE),
+        ]
+
+    def graph(body, functions=(), literals=None):
+        fns = [(0x400000, [(a, t) for a, t in body])]
+        fns.extend(functions)
+        fns.append((0x400100, writer_body()))
+        fns.append((E7DSO_CONTROL_RESOLVE,
+                    [(E7DSO_CONTROL_RESOLVE,
+                      "mov    0x0(%rip),%rax        # 700000 <elsewhere>")]))
+        fns.append((E7DSO_CONTROL_FOREIGN,
+                    [(E7DSO_CONTROL_FOREIGN, "ret")]))
+        return _Graph(fns, literals or {E7DSO_CONTROL_LITERAL:
+                                        E7DSO_CONTROL_EXPORT})
+
+    def site(addr):
+        return {"func": 0x400000, "addr": addr, "text": "jmp    *%rax"}
+
+    failures = []
+    matrix = []
+
+    def run(name, body, *, expect, functions=(), literals=None):
+        g = graph(body, functions, literals)
+        w = dso_resolved_export_witness(g, site(body[-1][0]), "control")
+        ok = isinstance(w, dict) and w.get("schema") == WITNESS_SCHEMA
+        got = "bounded" if ok else (
+            (w or {}).get("refusal") if isinstance(w, dict) else "no-witness")
+        matrix.append({"case": name, "expect": expect, "got": got})
+        if expect == "bounded" and not ok:
+            failures.append(f"e7dso control {name}: got {got!r}, want bounded")
+        if expect == "refused" and ok:
+            failures.append(f"e7dso control {name}: resolved, want refusal")
+        return w
+
+    run("direct-cell-load", [direct_load(), jmp()], expect="bounded")
+    run("direct-dlsym-result",
+        [lit[0], resolve_call(), store(), state(), jmp()], expect="bounded")
+    run("copy-chain-2",
+        [direct_load(0x400000), copy(0x400007, "rax", "r15"),
+         copy(0x40000a, "r15", "rax"), jmp(0x40000d)], expect="bounded")
+    run("copy-chain-3",
+        [direct_load(0x400000), copy(0x400007, "rax", "r15"),
+         copy(0x40000a, "r15", "r14"), copy(0x40000d, "r14", "rax"),
+         jmp(0x400010)], expect="bounded")
+    run("copy-chain-4",
+        [direct_load(0x400000), copy(0x400007, "rax", "r15"),
+         copy(0x40000a, "r15", "rax"), copy(0x40000d, "rax", "r14"),
+         copy(0x400010, "r14", "rax"), copy(0x400013, "rax", "rbx"),
+         copy(0x400016, "rbx", "rax"), jmp(0x400019)], expect="refused")
+    run("copy-from-foreign-call",
+        [(0x400000, "call   %x <other_helper>" % E7DSO_CONTROL_FOREIGN),
+         copy(0x400007, "rax", "r15"), copy(0x40000a, "r15", "rax"),
+         jmp(0x40000d)], expect="refused")
+    # An unlisted cell and a removed enumeration are the two directions of the
+    # enumeration control: neither the direct shape nor the copy chain is
+    # admitted without the cell row.
+    run("unlisted-cell",
+        [(0x400000, "mov    0x0(%%rip),%%rax        # c0ffee <other>"),
+         jmp(0x400007)], expect="refused")
+    saved = E7DSO_CELLS
+    try:
+        globals()["E7DSO_CELLS"] = tuple(
+            row for row in saved
+            if "dso_shared19OPENSSL_INIT_CRYPTO" not in row[0])
+        run("removed-enumeration",
+            [direct_load(), jmp()], expect="refused")
+    finally:
+        globals()["E7DSO_CELLS"] = saved
+    return failures, matrix
 
 
 # ---- E7-ALLOC: the sibling allocator triple selected by `dso_shared` ------ #
