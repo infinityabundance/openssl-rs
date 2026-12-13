@@ -134,6 +134,32 @@ equality the verifier establishes today.
   analysis-derived population described in §2. It is **not** whole-binary
   completeness evidence, and `completeness_proven` therefore remains `false`.
 
+### Read-set trace channels (input completeness, not reachability)
+
+LIMIT-0004 is about the analysis's *input* derivation. The independent
+read-set trace is the instrument for that axis: it compares what the derivation
+opened against the read set it recorded, and it is consumed by
+`forensics/tools/read_set_trace.py`. Two channels exist.
+
+- **`strace -f -y -e trace=openat,open`** (preferred). Follows descendants, so
+  subprocess opens are part of the observed set.
+- **Python audit hook** (`forensics/tools/audit_trace_runner.py`, fallback when
+  `strace` is absent). It installs `sys.addaudithook` before the analysis and
+  records every `open`/`os.open` audit event as `open("<path>", <FLAGS>) = 0`
+  after a `# trace_kind=python-audit-hook interpreter=... argv=[...]` header,
+  then runs `consumer_closure.py` in the same interpreter via
+  `runpy.run_path(..., run_name="__main__")`. The trace is written outside the
+  declared input roots and opened before the hook, so the witness never
+  records itself.
+
+The audit hook observes **interpreter-level `open`/`os.open` calls in this
+process** only. It does not see subprocess syscalls, `pread`/`read`/`mmap` on
+an already-open fd, C-level `dlopen`/file access with no Python `open` event,
+or anything outside the interpreter. It is independent of the read-set
+recorder's bookkeeping but **not a syscall-level proof**. A `TRACE_MATCHES`
+result is scoped to the declared roots and never a completeness claim; `traced:
+false` (`TRACE_NOT_RUN`) is never a pass.
+
 ## 5. References
 
 - Verifier and scope definition:

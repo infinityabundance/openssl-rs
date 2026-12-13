@@ -433,6 +433,60 @@ receipt's `artifact_identity.sha256` independently checkable. The two curl runs 
 record predate the fix and their binaries remain unretained; the **next closure
 run** (curl and/or openssh) is the proof that retention works.
 
+## Independent read-set trace (strace or Python audit hook)
+
+The consumer-closure lane's "independent read-set trace" step challenges the
+witness (`precision.analysis_read_set.read_set`) with a second, independent
+observation of file access. Two channels are defined; the step prefers the
+first and falls back to the second.
+
+1. **`strace` (preferred).** `strace -f -y -e trace=openat,open` wraps the
+   representative `consumer_closure.py` invocation. `-f` follows descendants,
+   so subprocess opens are included. The default is the cheap element-7-only
+   run; `READ_SET_TRACE_FULL=1` traces the full closure.
+2. **Python audit hook (fallback).** The court image has no `strace`, so
+   `forensics/tools/audit_trace_runner.py` installs `sys.addaudithook` before
+   the analysis and records every `open`/`os.open` audit event as
+   `open("<path>", <FLAGS>) = 0` — one event per line, each naming exactly one
+   path — after a
+   `# trace_kind=python-audit-hook interpreter=... argv=[...]` header. It then
+   executes `forensics/tools/consumer_closure.py` in the same interpreter via
+   `runpy.run_path(..., run_name="__main__")`, forwarding `sys.argv` and
+   preserving its exit code. Only the element-7-only invocation is traced this
+   way; the full trace remains strace-only.
+
+   The trace file is opened (and its header written) *before* the hook is
+   installed, so it never records itself; the step writes it to
+   `court/closure/read-set-trace.raw`, outside the receipt's declared input
+   roots. If the trace cannot be written the runner refuses (exit 3) before
+   running the analysis.
+
+Both channels produce input for `forensics/tools/read_set_trace.py`; the scope
+rules and exit codes are shared. On a successful capture the report and the
+receipt's `read_set.trace` carry `traced: true` and, for the fallback,
+`trace_kind: "python-audit-hook"`. `traced: false` with `TRACE_NOT_RUN` is
+recorded only when neither channel produced a usable trace (strace absent and
+the audit runner wrote no trace, or the representative invocation produced no
+output). `NOT_RUN`/`UNREADABLE` are never a pass.
+
+### Audit-hook scope (precise)
+
+The hook observes **interpreter-level `open`/`os.open` calls made in the same
+process**. It does not observe:
+
+- subprocess syscalls (`subprocess`, `os.system`) or anything in another
+  process — unlike `strace -f`;
+- `pread`/`read`/`mmap` on an fd that was already open when the hook was
+  installed, or that a C library opened without raising a Python `open` event;
+- `dlopen`/C-level file access that bypasses Python's file objects;
+- kernel or hardware activity outside the interpreter.
+
+It is independent of the read-set recorder's own bookkeeping — it observes the
+interpreter rather than the analysis's claim about itself — but it is **not a
+syscall-level proof**. A `TRACE_MATCHES` result from either channel means the
+observed opens agree with the recorded inputs inside the declared roots; it
+does not prove the read set is universally complete.
+
 ## Workflow concurrency — a queued dispatch survives pushes
 
 The heavy workflows key their runs to a concurrency group and set

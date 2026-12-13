@@ -23,7 +23,12 @@ Trace input
 * ``strace`` output for ``openat``/``open``/``stat``/``lstat``/``newfstatat``/
   ``statx``/``access``/``faccessat``/``faccessat2``, with or without the
   ``[pid N]`` / ``N `` ``-f`` prefix and with or without ``-y`` fd annotations
-  (``openat(3</dir>, "rel", ...) = 4</dir/rel>``).
+  (``openat(3</dir>, "rel", ...) = 4</dir/rel>``), or
+* a ``python-audit-hook`` trace produced by ``audit_trace_runner.py``: a
+  leading ``# trace_kind=python-audit-hook ...`` header followed by one
+  ``open("path", FLAGS) = 0`` line per interpreter-level open.  The header is
+  ignored as an event and its ``trace_kind`` (and interpreter/argv, when
+  present) is recorded in the report.
 
 Paths are normalised: a path that exists is resolved with ``realpath`` (so a
 symlink is compared as its target); a path that does not exist is merely
@@ -89,7 +94,13 @@ before tracing starts is invisible.  The CI wiring traces exactly
 but are not captured by that wiring.  ``strace`` can be blocked by
 ``ptrace_scope`` or seccomp; an empty result is ``TRACE_UNREADABLE``, never a
 pass.  A ``TRACE_MATCHES`` result means *the traced opens agree with the
-recorded inputs*, not that the read set is universally complete.
+recorded inputs*, not that the read set is universally complete.  The fallback
+channel is a Python audit hook (``audit_trace_runner.py``): it observes
+interpreter-level ``open``/``os.open`` calls in the same process only, so it
+cannot see subprocess syscalls, ``pread`` on an already-open fd, or C-level
+file access.  It is independent of the recorder's bookkeeping but is not a
+syscall-level proof.  A leading ``# trace_kind=...`` header names the channel
+and is recorded in the report; it never relaxes the scope rules above.
 
 Run inside the court so paths resolve in the same filesystem as the trace:
 
@@ -161,6 +172,11 @@ _RESULT_RE = re.compile(r"\)\s+=\s+(-?\d+)")
 _OCTAL_RE = re.compile(r"^0?[0-7]+$")
 _ESCAPE_RE = re.compile(r"\\(x[0-9a-fA-F]{2}|[0-7]{1,3}|.)")
 
+_HEADER_TRACE_KIND_RE = re.compile(r"\btrace_kind=(\S+)")
+_HEADER_INTERPRETER_RE = re.compile(
+    r"\binterpreter=(.*?)(?=\s+(?:argv|trace_kind)=|$)")
+_HEADER_ARGV_RE = re.compile(r"\bargv=(\[.*\])")
+
 
 # --------------------------------------------------------------------------- #
 # Path normalisation
@@ -194,6 +210,39 @@ def _system_reason(path):
     if "/locale/" in path or path.endswith("/locale"):
         return "locale"
     return None
+
+
+def parse_trace_header(text):
+    """Read a ``#``-comment trace header, including ``trace_kind``.
+
+    A ``python-audit-hook`` trace begins with a comment line such as::
+
+        # trace_kind=python-audit-hook interpreter=CPython-3.12.3 argv=[...]
+
+    The header is not an event (``parse_trace_text`` skips ``#`` lines), so
+    the scope rules are unchanged; this only surfaces the capture channel.
+    """
+    header = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line.startswith("#"):
+            continue
+        body = line.lstrip("#").strip()
+        match = _HEADER_TRACE_KIND_RE.search(body)
+        if match is None:
+            continue
+        header["trace_kind"] = match.group(1)
+        interpreted = _HEADER_INTERPRETER_RE.search(body)
+        if interpreted is not None:
+            header["interpreter"] = interpreted.group(1).strip()
+        argv = _HEADER_ARGV_RE.search(body)
+        if argv is not None:
+            try:
+                header["argv"] = json.loads(argv.group(1))
+            except json.JSONDecodeError:
+                header["argv_raw"] = argv.group(1)
+        header["raw"] = body
+    return header
 
 
 # --------------------------------------------------------------------------- #
@@ -418,6 +467,8 @@ def _base_report(status, *, traced=False):
         "schema": SCHEMA,
         "status": status,
         "traced": bool(traced),
+        "trace_kind": None,
+        "trace_header": {},
         "counts": {},
         "roots": [],
         "declared_inputs": [],
@@ -442,9 +493,11 @@ def _select_status(report):
 
 
 def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
-             syscalls=DEFAULT_TRACED_SYSCALLS, detail_path=None):
+             syscalls=DEFAULT_TRACED_SYSCALLS, detail_path=None,
+             trace_header=None):
     """Compare parsed trace events with the recorded read set."""
     repo = Path(repo) if repo is not None else Path.cwd()
+    header = trace_header or {}
     inputs = read_set.get("inputs") or []
     expected = read_set.get("expected") or []
 
@@ -460,6 +513,8 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     # A read set that declares nothing has no witness to compare against.
     if not declared and not expected_set:
         report = _base_report(STATUS_UNREADABLE)
+        report["trace_kind"] = header.get("trace_kind")
+        report["trace_header"] = header
         report["note"] = "the read set records and declares no inputs; refusing"
         return report
 
@@ -480,6 +535,8 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
         observed.setdefault(normal, event)
 
     report = _base_report(STATUS_MATCHES)
+    report["trace_kind"] = header.get("trace_kind")
+    report["trace_header"] = header
     report["trace_source"] = detail_path
     report["syscalls_declared"] = [s for s in str(syscalls).split(",") if s]
     report["syscalls_observed"] = sorted(
@@ -578,6 +635,8 @@ def annotate_receipt(path, report):
         "schema": SCHEMA,
         "status": report.get("status"),
         "traced": bool(report.get("traced")),
+        "trace_kind": report.get("trace_kind"),
+        "trace_header": report.get("trace_header"),
         "trace_source": report.get("trace_source"),
         "syscalls_declared": report.get("syscalls_declared"),
         "syscalls_observed": report.get("syscalls_observed"),
@@ -695,11 +754,12 @@ def main(argv):
         return EXIT_CODES[STATUS_UNREADABLE]
 
     cwd = args.cwd or os.getcwd()
+    trace_header = parse_trace_header(trace_text)
     events = parse_trace_text(trace_text, cwd=cwd)
     repo = Path(args.repo).resolve()
     report = evaluate(events, read_set, receipt=receipt, repo=repo,
                       extra_roots=args.root, syscalls=args.syscalls,
-                      detail_path=args.trace)
+                      detail_path=args.trace, trace_header=trace_header)
     report["trace_detail_path"] = args.json
     _emit(report, args)
     if args.annotate_receipt:

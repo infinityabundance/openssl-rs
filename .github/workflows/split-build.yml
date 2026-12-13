@@ -548,12 +548,17 @@ jobs:
 
       - name: Consumer closure — independent read-set trace (best effort)
         # The read-set witness records the inputs the derivation *believes* it
-        # read. This step challenges it with an independent process-level
-        # openat/open trace and compares the two. Best effort: an absent strace
-        # is NOT_RUN (never a pass), and a disagreement is surfaced as a
-        # warning with the receipt annotated `traced: true` and the exact
-        # status. The lane never fails here; a silent pass is impossible
-        # because the tool's NOT_RUN/UNREADABLE statuses are never a match.
+        # read. This step challenges it with an independent trace and compares
+        # the two. `strace` is preferred; when it is absent the cheap
+        # element-7-only invocation is recorded with a Python audit hook
+        # (`forensics/tools/audit_trace_runner.py`), an interpreter-level
+        # witness that is independent of the recorder's bookkeeping but not a
+        # syscall-level proof. Best effort: if neither channel produces a
+        # trace the result is NOT_RUN (never a pass), and a disagreement is
+        # surfaced as a warning with the receipt annotated `traced: true` and
+        # the exact status. The lane never fails here; a silent pass is
+        # impossible because the tool's NOT_RUN/UNREADABLE statuses are never a
+        # match.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         env:
           CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
@@ -593,11 +598,6 @@ jobs:
               --receipt "$output" --not-run --reason "$1" \
               --annotate-receipt --json "$report" >/dev/null 2>&1 || true
           }
-          if [ -z "$strace_bin" ]; then
-            echo "::notice::read-set trace NOT_RUN (strace absent)"
-            annotate_not_run "strace absent"
-            exit 0
-          fi
           rm -f "$trace" "$report"
           extra=(--family "$CLOSURE_FAMILY"
                  --artifact "$artifact"
@@ -610,21 +610,60 @@ jobs:
             extra+=(--build-record "court/tmp/curl-closure/closure-${{ github.run_id }}/build-record.json")
           fi
           captured=""
-          if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then
-            captured="court/closure/read-set-trace-closure.json"
-            bash docker/openssl-rs-court.sh exec \
-              env OPENSSL_RS_COURT_DATA=10000000 \
-              "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
-              python3 forensics/tools/consumer_closure.py \
-              "${extra[@]}" --output "$captured" --summary || true
+          trace_channel="python-audit-hook"
+          if [ -n "$strace_bin" ]; then
+            trace_channel="strace"
+            if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then
+              captured="court/closure/read-set-trace-closure.json"
+              bash docker/openssl-rs-court.sh exec \
+                env OPENSSL_RS_COURT_DATA=10000000 \
+                "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+                python3 forensics/tools/consumer_closure.py \
+                "${extra[@]}" --output "$captured" --summary || true
+            else
+              captured="court/closure/read-set-trace-element7.json"
+              bash docker/openssl-rs-court.sh exec \
+                env OPENSSL_RS_COURT_DATA=10000000 \
+                "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+                python3 forensics/tools/consumer_closure.py \
+                "${extra[@]}" --output "$captured" --element7-only --summary \
+                || true
+            fi
           else
+            # strace is absent in the court image.  Record the same cheap
+            # element-7-only invocation through a Python audit hook instead.
+            # The hook sees interpreter-level open/os.open calls in this
+            # process only (not subprocess syscalls, and not pread/read on an
+            # already-open fd); it is independent of the read-set recorder's
+            # bookkeeping but it is not a syscall-level proof.  The full
+            # closure trace stays strace-only; see docs/CI.md and the SCOPE
+            # paragraph in read_set_trace.py.
+            echo "::notice::strace absent; recording read-set trace with the python audit hook"
             captured="court/closure/read-set-trace-element7.json"
+            audit_status=0
             bash docker/openssl-rs-court.sh exec \
               env OPENSSL_RS_COURT_DATA=10000000 \
-              "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
-              python3 forensics/tools/consumer_closure.py \
+              python3 forensics/tools/audit_trace_runner.py \
+              --trace "$trace" \
+              forensics/tools/consumer_closure.py \
               "${extra[@]}" --output "$captured" --element7-only --summary \
-              || true
+              || audit_status=$?
+            # Exit 3 is the runner's own trace-unwritable refusal (the analysis
+            # returns 0/1/2), so it is NOT_RUN, not a comparison of a partial
+            # trace.
+            if [ "$audit_status" -eq 3 ]; then
+              echo "::notice::read-set trace NOT_RUN (python audit hook could not write the trace)"
+              annotate_not_run "python audit hook could not write the trace"
+              exit 0
+            fi
+            if [ ! -s "$trace" ]; then
+              echo "::notice::read-set trace NOT_RUN (strace absent; python audit hook wrote no trace)"
+              annotate_not_run "strace absent and python audit hook wrote no trace"
+              exit 0
+            fi
+            if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then
+              echo "::notice::full read-set trace requires strace; the audit hook captured the element-7-only invocation"
+            fi
           fi
           if [ ! -s "$captured" ]; then
             echo "::notice::read-set trace NOT_RUN (representative invocation produced no output)"
@@ -637,7 +676,7 @@ jobs:
             --receipt "$output" --trace "$trace" --json "$report" \
             --annotate-receipt --summary || status=$?
           case "$status" in
-            0) echo "::notice::read-set trace TRACE_MATCHES (scoped; see the tool's SCOPE)" ;;
+            0) echo "::notice::read-set trace TRACE_MATCHES (scoped; channel=$trace_channel; see the tool's SCOPE)" ;;
             2) echo "::warning::read-set trace TRACE_UNREADABLE (fail closed; NOT a pass)" ;;
             3) echo "::warning::read-set trace TRACE_MISSING_INPUT" ;;
             4) echo "::warning::read-set trace TRACE_UNDECLARED_ROOT" ;;
