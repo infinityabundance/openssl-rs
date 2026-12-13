@@ -1057,6 +1057,188 @@ class AllocatorHookSlotContractControls(unittest.TestCase):
         self.assertIsNone(self._load_for_reused_scratch(engine))
 
 
+class AllocatorSeamOperandProofControls(unittest.TestCase):
+    """The O1 seam is proved from the call operand, never the function name.
+
+    A site is admitted only when every reaching definition of the call register
+    is a load of a ``FREE_FN``/``MALLOC_FN``/``REALLOC_FN`` global or the
+    materialised ``default_*`` target selected by the ``test``/``cmov`` idiom.
+    A merge arm that is a stack/field load or a dlsym/call result refuses.
+    """
+
+    FSTART = 0x500000
+
+    # The compiled `mov hook; test; lea default; cmovne; call` idiom.
+    POSITIVE = [
+        (0x500000, "mov    0x40(%rip),%rax        # 9000 <runtime3mem7FREE_FN>"),
+        (0x500007, "test   %rax,%rax"),
+        (0x50000A, "lea    0x30(%rip),%rcx        # 5000 <runtime3mem12default_free>"),
+        (0x500011, "cmovne %rax,%rcx"),
+        (0x500014, "call   *%rcx"),
+    ]
+    COPY = [
+        (0x500000, "mov    0x40(%rip),%rcx        # 9000 <runtime3mem7FREE_FN>"),
+        (0x500007, "test   %rcx,%rcx"),
+        (0x50000A, "lea    0x30(%rip),%rax        # 5000 <runtime3mem12default_free>"),
+        (0x500011, "cmovne %rcx,%rax"),
+        (0x500018, "mov    %rax,%rdx"),
+        (0x50001F, "call   *%rdx"),
+    ]
+    NON_SEAM = [
+        (0x500000, "mov    $0xdeadbeef,%rax"),
+        (0x500005, "call   *%rax"),
+    ]
+    DLSYM = [
+        (0x500000, "call   1234 <dlsym>"),
+        (0x500005, "mov    %rax,%rcx"),
+        (0x50000A, "call   *%rcx"),
+    ]
+    # The real compiled shape: the free target is a merge of the FREE_FN
+    # hook/default and the `allocator().free` stack slot (the sibling DSO's
+    # CRYPTO_free, a dlsym result).  The stack arm must refuse.
+    MERGED = [
+        (0x500000, "mov    0x20(%rsp),%rax"),
+        (0x500007, "test   %rax,%rax"),
+        (0x50000A, "jne    500018 <fallback+0x8>"),
+        (0x50000C, "mov    0x40(%rip),%rax        # 9000 <runtime3mem7FREE_FN>"),
+        (0x500013, "test   %rax,%rax"),
+        (0x500016, "je     500018 <fallback+0x8>"),
+        (0x500018, "call   *%rax"),
+    ]
+    TWO_SEAMS = [
+        (0x500000, "mov    0x40(%rip),%rax        # 9000 <runtime3mem7FREE_FN>"),
+        (0x500007, "test   %rax,%rax"),
+        (0x50000A, "jne    500018 <fallback+0x8>"),
+        (0x50000C, "mov    0x40(%rip),%rax        # 9008 <runtime3mem9MALLOC_FN>"),
+        (0x500013, "test   %rax,%rax"),
+        (0x500016, "je     500018 <fallback+0x8>"),
+        (0x500018, "call   *%rax"),
+    ]
+    MISMATCH = [
+        (0x500000, "mov    0x40(%rip),%rax        # 9000 <runtime3mem7FREE_FN>"),
+        (0x500007, "test   %rax,%rax"),
+        (0x50000A, "lea    0x30(%rip),%rcx        # 5010 <runtime3mem14default_malloc>"),
+        (0x500011, "cmovne %rax,%rcx"),
+        (0x500014, "call   *%rcx"),
+    ]
+
+    @staticmethod
+    def _graph(insns, *, drop_symbol=None):
+        import consumer_closure as cc
+        symbols = {
+            0x9000: "_RNvNtNtC_10openssl_rs7runtime3mem7FREE_FN.0",
+            0x9008: "_RNvNtNtC_10openssl_rs7runtime3mem9MALLOC_FN.0",
+            0x9010: "CRYPTO_set_mem_functions",
+            0x5000: "_RNvNtNtC_10openssl_rs7runtime3mem12default_free.0",
+            0x5010: "_RNvNtNtC_10openssl_rs7runtime3mem14default_malloc.0",
+        }
+        if drop_symbol in symbols:
+            del symbols[drop_symbol]
+
+        class _G:
+            pass
+
+        g = _G()
+        g.functions = [(0x500000, insns)]
+        g.funcs = {0x500000: "caller"}
+        g.start_set = {0x500000}
+        g.all_syms = symbols
+        g.precision = SimpleNamespace(
+            insns_by_func={0x500000: list(insns)})
+
+        def seam_symbol(addr):
+            name = symbols.get(addr) or ""
+            for seam in ("MALLOC_FN", "REALLOC_FN", "FREE_FN"):
+                if seam in name:
+                    return seam
+            return None
+
+        g.seam_symbol = seam_symbol
+        g.symbol_at = lambda addr: symbols.get(addr)
+        return g
+
+    @staticmethod
+    def _site(call_addr, text="call   *%rax", **extra):
+        site = {"kind": "call", "func": 0x500000, "addr": call_addr,
+                "text": text}
+        site.update(extra)
+        return site
+
+    def test_the_hook_and_default_idiom_resolves_from_the_operand(self):
+        import consumer_closure as cc
+        g = self._graph(self.POSITIVE)
+        self.assertEqual(
+            cc.allocator_seam_from_operand(g, self._site(0x500014,
+                                                         "call   *%rcx")),
+            "FREE_FN")
+
+    def test_a_bounded_copy_chain_resolves(self):
+        import consumer_closure as cc
+        g = self._graph(self.COPY)
+        self.assertEqual(
+            cc.allocator_seam_from_operand(g, self._site(0x50001F,
+                                                         "call   *%rdx")),
+            "FREE_FN")
+
+    def test_a_non_seam_indirect_call_is_not_claimed(self):
+        import consumer_closure as cc
+        g = self._graph(self.NON_SEAM)
+        self.assertIsNone(
+            cc.allocator_seam_from_operand(g, self._site(0x500005)))
+
+    def test_a_dlsym_call_result_is_not_claimed(self):
+        import consumer_closure as cc
+        g = self._graph(self.DLSYM)
+        self.assertIsNone(
+            cc.allocator_seam_from_operand(g, self._site(0x50000A,
+                                                         "call   *%rcx")))
+
+    def test_a_merge_with_the_sibling_allocator_stack_arm_is_refused(self):
+        import consumer_closure as cc
+        g = self._graph(self.MERGED)
+        self.assertIsNone(
+            cc.allocator_seam_from_operand(g, self._site(0x500018)))
+
+    def test_two_different_seams_are_ambiguous(self):
+        import consumer_closure as cc
+        g = self._graph(self.TWO_SEAMS)
+        self.assertIsNone(
+            cc.allocator_seam_from_operand(g, self._site(0x500018)))
+
+    def test_a_default_of_another_seam_is_refused(self):
+        # `FREE_FN` selecting `default_malloc` is not that seam's documented
+        # default, so the correspondence is load-bearing, not cosmetic.
+        import consumer_closure as cc
+        g = self._graph(self.MISMATCH)
+        self.assertIsNone(
+            cc.allocator_seam_from_operand(g, self._site(0x500014,
+                                                         "call   *%rcx")))
+
+    def test_removing_the_seam_proof_falls_back(self):
+        # Non-vacuity: with the FREE_FN symbol gone the same operand closure
+        # proves nothing, so the site is not claimed.
+        import consumer_closure as cc
+        g = self._graph(self.POSITIVE, drop_symbol=0x9000)
+        self.assertIsNone(
+            cc.allocator_seam_from_operand(g, self._site(0x500014,
+                                                         "call   *%rcx")))
+
+    def test_the_function_name_is_not_the_admission_gate(self):
+        import consumer_closure as cc
+        g = self._graph(self.POSITIVE)
+        # A name the old allowlist accepted is not enough without the operand
+        # proof; and an unrelated name is admitted with it.
+        self.assertIsNone(cc.allocator_contract_witness(
+            g, self._site(0x500014, "call   *%rcx", seam="FREE_FN",
+                          operand_seam=None), "append_current"))
+        witness = cc.allocator_contract_witness(
+            g, self._site(0x500014, "call   *%rcx", operand_seam="FREE_FN"),
+            "ordinary_drop_glue")
+        self.assertIsNotNone(witness)
+        self.assertIs(witness["contract_bounded"], True)
+        self.assertEqual(witness["class"], cc.ABI_CONTRACT_ALLOCATOR)
+
+
 class StructFieldDispatchContractControls(unittest.TestCase):
     """A struct-field dispatch passes only on the enumerated dispatch table.
 

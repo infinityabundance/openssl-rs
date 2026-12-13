@@ -18277,10 +18277,169 @@ def _s6_triage(name: str):
     return None
 
 
+#
+# The operand-proved allocator seam (O1).
+#
+# The name of the function that inlines the release is not evidence: the same
+# seam is inlined into ordinary `Drop` glue, so a witness must connect *this*
+# call's target operand to the seam.  `allocator_seam_from_operand` follows the
+# reaching-definition closure of the indirect call's operand and admits the site
+# only when every reaching definition is the load of a recognised allocator
+# global (FREE_FN/MALLOC_FN/REALLOC_FN) or the documented built-in default target
+# selected by the `test`/`cmov` idiom.  Any other memory load, any call result,
+# any entry value or open-CFG merge refuses: no claim, never a widened accept.
+DEFAULT_ALLOCATOR_TARGETS = ("default_free", "default_malloc",
+                             "default_realloc")
+_ALLOCATOR_COPY_DEPTH = 6
+_ALLOCATOR_SEAM_RE = re.compile(r"(MALLOC_FN|REALLOC_FN|FREE_FN)")
+ALLOCATOR_DEFAULT_FOR_SEAM = {
+    "FREE_FN": "default_free",
+    "MALLOC_FN": "default_malloc",
+    "REALLOC_FN": "default_realloc",
+}
+
+
+def _seam_name_at(g, addr):
+    """The allocator seam a data symbol at ``addr`` names, or None.
+
+    Uses ``all_syms`` directly so the proof works on the real DsoGraph and on
+    the synthetic graphs the controls use; it is exactly the same lookup as
+    ``DsoGraph.seam_symbol``.
+    """
+    if addr is None:
+        return None
+    name = getattr(g, "all_syms", {}).get(addr)
+    m = _ALLOCATOR_SEAM_RE.search(name or "")
+    return m.group(1) if m else None
+
+
+def _symbol_at(g, addr):
+    if addr is None:
+        return None
+    getter = getattr(g, "symbol_at", None)
+    return getter(addr) if getter is not None else getattr(g, "all_syms", {}).get(addr)
+
+
+def _allocator_operand_closure(g, fstart, idx, reg, *, depth=0, seen=None):
+    """Classify the value in ``reg`` at ``idx`` for the allocator-seam proof.
+
+    Returns ``(seams, defaults)`` when every reaching definition is a seam
+    global load or that seam's materialised built-in default; ``None``
+    otherwise.  A merge is accepted only when every arm classifies, and the
+    seam names are disjoint from any other seam.
+    """
+    if depth > _ALLOCATOR_COPY_DEPTH:
+        return None
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or not defs or _ENTRY_DEF in defs:
+        return None
+    if seen is None:
+        seen = set()
+    seams, defaults = set(), set()
+    for k in sorted(defs):
+        if k < 0 or (k, reg) in seen:
+            return None
+        seen.add((k, reg))
+        text = _insn(g, fstart, k)
+        mn, _rest, ops = _insn_parts(text)
+        if mn in ("xor", "sub") and len(ops) == 2 and ops[0] == ops[1]:
+            return None                     # a NULL target is not a seam
+        if mn == "mov" and len(ops) >= 2:
+            src = ops[0].strip()
+            if src in _REGS or src in _SUBREG:
+                sub = _allocator_operand_closure(
+                    g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
+                if sub is None:
+                    return None
+                seams |= sub[0]
+                defaults |= sub[1]
+                continue
+            if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src):
+                addr = _insn_comment_addr(text)
+                seam = _seam_name_at(g, addr)
+                if seam in ALLOCATOR_SEAMS:
+                    seams.add(seam)
+                    continue
+            return None                     # any other memory load
+        if mn == "lea" and len(ops) >= 2:
+            src = ops[0].strip()
+            addr = (_insn_comment_addr(text)
+                    if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src) else None)
+            symbol = _symbol_at(g, addr)
+            frag = next((f for f in DEFAULT_ALLOCATOR_TARGETS
+                         if symbol and f in symbol), None)
+            if frag is not None:
+                defaults.add(frag)
+                continue
+            return None                     # a non-default materialised value
+        if mn.startswith("cmov") and len(ops) >= 2:
+            src = ops[0].strip()
+            dst = ops[-1].strip()
+            if src not in _REGS and src not in _SUBREG:
+                return None
+            sub = _allocator_operand_closure(
+                g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
+            if sub is None:
+                return None
+            seams |= sub[0]
+            defaults |= sub[1]
+            if dst in _REGS or dst in _SUBREG:
+                prior = _allocator_operand_closure(
+                    g, fstart, k, _canon(dst), depth=depth + 1, seen=seen)
+                if prior is None:
+                    return None
+                seams |= prior[0]
+                defaults |= prior[1]
+            continue
+        return None                         # call result / unexpected writer
+    return seams, defaults
+
+
+def allocator_seam_from_operand(g: "DsoGraph", site: dict):
+    """The allocator seam this indirect call's operand provably reads, or None.
+
+    The proof is the operand's reaching-definition closure, not the enclosing
+    function's name: a site is admitted only when every reaching definition is a
+    ``FREE_FN``/``MALLOC_FN``/``REALLOC_FN`` global load or the materialised
+    built-in default selected by the ``test``/``cmov`` idiom.  A dlsym/vtable
+    result, another global, a stack field or an open CFG merge yields None.
+    """
+    if site.get("kind") not in ("call", "jmp") or not _has_insns(g):
+        return None
+    fstart = site.get("func")
+    insns = g.precision.insns_by_func.get(fstart, ())
+    idx = next((i for i, (a, _t) in enumerate(insns)
+                if a == site.get("addr")), None)
+    if idx is None:
+        return None
+    opnd = _site_operand(site)
+    if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", opnd):
+        addr = _insn_comment_addr(site.get("text") or "")
+        seam = _seam_name_at(g, addr)
+        if seam not in ALLOCATOR_SEAMS:
+            return None
+    elif opnd in _REGS or opnd in _SUBREG:
+        closure = _allocator_operand_closure(g, fstart, idx, _canon(opnd))
+        if closure is None:
+            return None
+        seams, defaults = closure
+        if len(seams) != 1:
+            return None
+        seam = next(iter(seams))
+        expected = ALLOCATOR_DEFAULT_FOR_SEAM[seam]
+        if defaults - {expected}:
+            return None                     # a default that is not this seam's
+    else:
+        return None
+    if not _image_defines(g, seam) or not _image_defines(g, ALLOCATOR_SETTER):
+        return None
+    return seam
+
+
 def allocator_contract_witness(g: "DsoGraph", site: dict, name: str) -> dict | None:
     """Witness for the CRYPTO_set_mem_functions seam at this exact site."""
-    seam = site.get("seam")
-    if not seam or seam not in ALLOCATOR_SEAMS or not is_o1_function(name):
+    seam = site.get("operand_seam")
+    if not seam or seam not in ALLOCATOR_SEAMS:
         return None
     if not _image_defines(g, seam):
         return None
@@ -33161,16 +33320,20 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                 stats["E7PMCMP_refused"] += 1
             continue
         # O1: the allocator seam.  The seam is a witness only when this exact
-        # site reads a named hook global and the image defines both the global
-        # and the public setter.  It is deliberately left unresolved even where a
-        # static fallback exists: the hook set is a runtime fact about this
+        # site's target operand provably reads a named hook global -- proved
+        # from the operand's reaching-definition closure, never from the
+        # enclosing function's name -- and the image defines both the global
+        # and the public setter.  It is deliberately left unresolved even where
+        # a static fallback exists: the hook set is a runtime fact about this
         # configuration, not a link-time bound.
-        if site.get("seam") and is_o1_function(name):
+        operand_seam = allocator_seam_from_operand(g, site)
+        if operand_seam is not None:
+            site["operand_seam"] = operand_seam
             witness = contract_witness(ABI_CONTRACT_ALLOCATOR, g, site, name)
             if witness is not None:
                 site["class"] = ABI_CONTRACT_ALLOCATOR
                 site["unresolved"] = True
-                site["reason"] = ("allocator-override-seam:" + site["seam"]
+                site["reason"] = ("allocator-override-seam:" + operand_seam
                                   + " (per-call-site witness)")
                 site["witness"] = witness
                 stats["O1_contract_bounded"] += 1
@@ -33178,14 +33341,14 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                 site["contract_class_candidate"] = ABI_CONTRACT_ALLOCATOR
                 site["witness"] = _witness(
                     ABI_CONTRACT_ALLOCATOR, name, site,
-                    slot=site.get("seam") or "unknown allocator seam",
+                    slot=operand_seam,
                     writer=("no CRYPTO_set_mem_functions writer established in "
                             "this image"),
                     interface="CRYPTO_set_mem_functions",
                     basis="allocator class requested without a witness",
                     contract_bounded=False)
                 site["reason"] = ("allocator-seam-without-witness:"
-                                  + str(site.get("seam") or ""))
+                                  + operand_seam)
                 stats["O1_witness_missing"] += 1
             continue
         # E7-CLS: the composed closed target set.  A pinned site whose
@@ -49962,17 +50125,62 @@ def self_test() -> int:
     apply_evidence_classes(eg, set())
     check("application namespace is not R2", app["unresolved"], True)
 
+    # O1: the seam is proved from the call operand's reaching-definition
+    # closure, not from the enclosing function's name.  The compiled idiom is
+    # `mov FREE_FN,%rax; test; lea default_free,%rcx; cmovne; call *%rcx`.
+    class _Prec:
+        def __init__(self, insns):
+            self.insns_by_func = {0x41: insns}
+
     eg = _EG()
-    o1 = _site(0x41, seam="FREE_FN")
+    eg.all_syms = {**eg.all_syms, 0x9040: "...runtime3mem12default_free"}
+    eg.precision = _Prec([
+        (0x41, "mov    0x40(%rip),%rax        # 9008 <...FREE_FN>"),
+        (0x48, "test   %rax,%rax"),
+        (0x4b, "lea    0x30(%rip),%rcx        # 9040 <...default_free>"),
+        (0x52, "cmovne %rax,%rcx"),
+        (0x55, "call   *%rcx")])
+    o1 = {"kind": "call", "func": 0x41, "addr": 0x55, "text": "call   *%rcx",
+          "targets": set(), "unresolved": True, "reason": "reg-top",
+          "class": "materialised", "field_offsets": set(), "seam": None}
     eg.funcs[0x41] = "...errNtB5_7SlotStr...drop_glue"
-    eg.sites = {(0x41, 0x42, "call"): o1}
+    eg.sites = {(0x41, 0x55, "call"): o1}
     apply_evidence_classes(eg, set())
-    check("O1 seam is contract-bounded", o1["class"], ABI_CONTRACT_ALLOCATOR)
+    check("O1 seam is contract-bounded from the operand",
+          o1["class"], ABI_CONTRACT_ALLOCATOR)
+    check("O1 seam records the operand-proved seam",
+          o1.get("operand_seam"), "FREE_FN")
     check("O1 seam stays unresolved", o1["unresolved"], True)
     check("O1 seam is not a resolved target set", o1["targets"], set())
     check("O1 contract cites the printf triple",
           "CRYPTO_set_mem_functions" in ABI_CONTRACTS[ABI_CONTRACT_ALLOCATOR]["contract"],
           True)
+
+    # The name alone is not the gate, and a merged stack arm is refused.
+    eg_name = _EG()
+    only_name = _site(0x41, seam="FREE_FN")
+    eg_name.funcs[0x41] = "...err7SlotStr...drop_glue"
+    eg_name.sites = {(0x41, 0x42, "call"): only_name}
+    apply_evidence_classes(eg_name, set())
+    check("O1 name without the operand proof is not claimed",
+          only_name["class"] != ABI_CONTRACT_ALLOCATOR, True)
+
+    eg_m = _EG()
+    eg_m.all_syms = {**eg_m.all_syms, 0x9040: "...runtime3mem12default_free"}
+    eg_m.precision = _Prec([
+        (0x41, "mov    0x20(%rsp),%rax"),
+        (0x48, "test   %rax,%rax"),
+        (0x4b, "jne    55 <fallback+0x11>"),
+        (0x4d, "mov    0x40(%rip),%rax        # 9008 <...FREE_FN>"),
+        (0x55, "call   *%rax")])
+    merged = {"kind": "call", "func": 0x41, "addr": 0x55,
+              "text": "call   *%rax", "targets": set(), "unresolved": True,
+              "reason": "reg-top", "class": "materialised",
+              "field_offsets": set(), "seam": "FREE_FN"}
+    eg_m.sites = {(0x41, 0x55, "call"): merged}
+    apply_evidence_classes(eg_m, set())
+    check("O1 seam with a merged stack arm is not claimed",
+          merged["class"] != ABI_CONTRACT_ALLOCATOR, True)
 
     # ---- per-call-site witness rule (AGENTS.md section 22) ---------------- #
     # Positive control: provider_init reads init_function, whose documented
