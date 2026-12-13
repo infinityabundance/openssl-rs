@@ -30,6 +30,17 @@ fi
 #     provide the one Rust runtime this DSO gets.
 set -euo pipefail
 
+# The release is always built with crate DWARF (`debug = 2`). The distribution
+# DSO is then split (below): the file installed and shipped is the stripped
+# same-link DSO, while the unstripped debug-bearing file and the detached DWARF
+# sidecar are retained beside it. A release identity is therefore the stripped
+# file, and the unstripped sibling exists so `build_equivalence.py` can prove the
+# two share executable sections. Set the profile variable explicitly rather than
+# relying on a `Cargo.toml` default: both cargo invocations below must agree, and
+# a caller may only raise this for a specific experiment -- never lower it, or
+# there would be no DWARF to split.
+export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-2}"
+
 # Nothing runs on the host (docs/REPRODUCIBILITY.md §1). Enforced, not assumed.
 . "$(dirname "$0")/require_court.sh"
 
@@ -176,6 +187,32 @@ for lib in libcrypto libssl; do
     $depflags \
     -lpthread -ldl -lm -lrt -lutil
   echo "  built $(stat -c %s "$lib.so.3") bytes, NEEDED: $(readelf -d "$lib.so.3" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' | tr '\n' ' ')"
+done
+
+# --- split the DWARF out of the shipped DSOs ---------------------------------
+# One build, two views. `split_strip.py` moves the crate DWARF into a detached
+# sidecar and strips the deployment file, then proves the split *is* a split:
+# every retained section (including every executable section) is byte-identical,
+# the only removals are debug sections, and the GNU build-id is the same in the
+# unstripped file, the stripped file and the sidecar. The file installed and
+# shipped below is the stripped one; the unstripped debug-bearing file and the
+# sidecar are retained beside it so the executable-section equality can be
+# re-checked and the DWARF can still be attributed. Each split report records the
+# shipped digest, the sidecar digest, the build-id, and a digest of every
+# executable section (`executable_section_set_digest`).
+echo "--- split DWARF; ship the stripped DSO ---"
+SPLIT_DIR="$PWD/split"
+mkdir -p "$SPLIT_DIR"
+for lib in libcrypto libssl; do
+  # Retain the debug-bearing same-link file first, then split *that* file. The
+  # report therefore describes the exact bytes kept beside the sidecar, rather
+  # than a transient copy made inside the splitter.
+  cp -p "$PWD/$lib.so.3" "$SPLIT_DIR/$lib.so.3.unstripped"
+  python3 /work/evidence/frc4/split_strip.py "$SPLIT_DIR/$lib.so.3.unstripped" \
+    --out-dir "$SPLIT_DIR" \
+    --report "$SPLIT_DIR/$lib.split-report.json"
+  cp -p "$SPLIT_DIR/$lib.so.3.stripped" "$PWD/$lib.so.3"
+  echo "  shipped $lib.so.3 = stripped $(sha256sum "$PWD/$lib.so.3" | cut -d' ' -f1)"
 done
 
 # Post-link duplicate-definition detection (ID-LINK-PERMISSIVE). The libssl link

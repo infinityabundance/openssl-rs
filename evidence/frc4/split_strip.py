@@ -85,7 +85,11 @@ def sections(path: Path) -> dict[str, dict]:
 
 def section_digest(path: Path, name: str, scratch: Path) -> str:
     dump = scratch / "section.bin"
-    run("objcopy", f"--dump-section={name}={dump}", str(path))
+    # Give objcopy an explicit output. With no output it rewrites the input in
+    # place (its copy engine always runs), which would change the very file
+    # whose digest the report is meant to record. `/dev/null` discards the copy
+    # and leaves `path` byte-for-byte untouched.
+    run("objcopy", f"--dump-section={name}={dump}", str(path), "/dev/null")
     return sha256_file(dump)
 
 
@@ -124,6 +128,49 @@ def main(argv: list[str]) -> int:
     run("objcopy", "--strip-debug", str(unstripped), str(stripped))
 
     failures: list[str] = []
+    before = sections(unstripped)
+    after = sections(stripped)
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp)
+        retained_mismatch = []
+        removed = []
+        executable_digests: dict[str, str] = {}
+        for name, meta in before.items():
+            if name not in after:
+                removed.append(name)
+                continue
+            if after[name]["size"] != meta["size"]:
+                retained_mismatch.append(
+                    f"{name}: size {meta['size']} -> {after[name]['size']}"
+                )
+                continue
+            if meta["has_contents"] and after[name]["has_contents"]:
+                source_digest = section_digest(unstripped, name, scratch)
+                if source_digest != section_digest(stripped, name, scratch):
+                    retained_mismatch.append(f"{name}: contents differ")
+                elif meta["executable"]:
+                    executable_digests[name] = source_digest
+        added = [name for name in after if name not in before]
+        executable = [name for name, meta in before.items() if meta["executable"]]
+        executable_mismatch = [
+            name for name in executable if name in retained_mismatch or name not in after
+        ]
+        # A single digest over (section name, section contents digest) pairs, so
+        # the shipped DSO's executable identity can be recorded beside the
+        # sidecar without re-dumping every section later. Names are sorted so
+        # the aggregate is independent of section-table order.
+        executable_section_set = "".join(
+            f"{name}\0{executable_digests[name]}\n"
+            for name in sorted(executable_digests)
+        )
+        executable_section_set_digest = hashlib.sha256(
+            executable_section_set.encode("ascii")
+        ).hexdigest()
+
+    # Digest the files *after* every objcopy invocation above, so the recorded
+    # bytes are the final retained files. (The section dumps pass an explicit
+    # output so they must not modify them, but ordering the reads last makes the
+    # report self-consistent regardless of tool behaviour.)
     whole = {
         name: {"sha256": sha256_file(path), "size": path.stat().st_size}
         for name, path in (
@@ -137,32 +184,6 @@ def main(argv: list[str]) -> int:
         ("debug", debug),
         ("stripped", stripped),
     )}
-
-    before = sections(unstripped)
-    after = sections(stripped)
-    with tempfile.TemporaryDirectory() as tmp:
-        scratch = Path(tmp)
-        retained_mismatch = []
-        removed = []
-        for name, meta in before.items():
-            if name not in after:
-                removed.append(name)
-                continue
-            if after[name]["size"] != meta["size"]:
-                retained_mismatch.append(
-                    f"{name}: size {meta['size']} -> {after[name]['size']}"
-                )
-                continue
-            if meta["has_contents"] and after[name]["has_contents"]:
-                if section_digest(unstripped, name, scratch) != section_digest(
-                    stripped, name, scratch
-                ):
-                    retained_mismatch.append(f"{name}: contents differ")
-        added = [name for name in after if name not in before]
-        executable = [name for name, meta in before.items() if meta["executable"]]
-        executable_mismatch = [
-            name for name in executable if name in retained_mismatch or name not in after
-        ]
 
     if retained_mismatch:
         failures.append(f"retained sections changed: {retained_mismatch}")
@@ -186,6 +207,8 @@ def main(argv: list[str]) -> int:
         "whole_file": whole,
         "build_id": ids,
         "executable_sections": executable,
+        "executable_section_digests": executable_digests,
+        "executable_section_set_digest": executable_section_set_digest,
         "removed_sections": removed,
         "retained_section_mismatches": retained_mismatch,
         "added_sections": added,

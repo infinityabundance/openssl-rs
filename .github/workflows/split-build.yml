@@ -88,12 +88,13 @@ on:
         default: openssh
       closure_debug:
         description: >-
-          Build the closure pair with crate debug info (`debug = 2`) and split
-          it so the stripped same-link DSO is the closure subject and the
-          detached DWARF sidecar is retained for LIMIT-0001 inlined-range
-          attribution. `none` keeps today's undebugged build byte-for-byte;
-          `split` fails the job if the split or its build-id check fails. Ignored
-          unless `closure` is true.
+          The canonical build is always `debug = 2` and always ships the
+          stripped DSO with a detached DWARF sidecar. `split` additionally
+          re-splits the retained unstripped file into the closure directory and
+          passes its sidecar to the closure analysis for LIMIT-0001
+          inlined-range attribution; `none` skips that closure-side attachment
+          (the shipped DSO is still the stripped build). Ignored unless
+          `closure` is true.
         type: choice
         options:
           - none
@@ -193,35 +194,34 @@ jobs:
         run: bash docker/openssl-rs-court.sh exec python3 forensics/tools/authority_build.py --all
 
       - name: Build the canonical split pair (crate configs 1 and 2)
-        # `build_phase2.sh` is now the canonical split build: the full crate
-        # archive into `libcrypto.so.3`, the ssl-gated archive into a
-        # `libssl.so.3` that imports from it, and the install tree.
+        # `build_phase2.sh` is the canonical split build: the full crate archive
+        # into `libcrypto.so.3`, the ssl-gated archive into a `libssl.so.3` that
+        # imports from it, and the install tree. It always builds with
+        # `CARGO_PROFILE_RELEASE_DEBUG=2`, splits the DWARF out, and ships the
+        # stripped DSO (`artifacts/phase2/<lib>.so.3`) while retaining the
+        # unstripped file and sidecar under `artifacts/phase2/split/`.
         # `GITHUB_ACTIONS=true` satisfies its agent interlock; `docker exec` does
         # not inherit it, so it is set explicitly (as in qualification.yml). This
         # step also runs the phase-2 ABI courts once. `OPENSSL_RS_MONOLITHIC=1`
         # would restore the old one-archive link for comparison.
-        #
-        # `closure_debug: split` adds `CARGO_PROFILE_RELEASE_DEBUG=2` so the
-        # crate archive carries crate DWARF; the split step below detaches it.
-        # `none` passes no debug env, so the build is byte-identical to today's.
         run: |
           set -euo pipefail
-          debug_env=()
-          if [ "$CLOSURE_DEBUG" = "split" ]; then
-            debug_env+=(CARGO_PROFILE_RELEASE_DEBUG=2)
-            echo "closure_debug=split: building with CARGO_PROFILE_RELEASE_DEBUG=2"
-          fi
           bash docker/openssl-rs-court.sh exec \
-            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 "${debug_env[@]}" \
+            env GITHUB_ACTIONS=true CARGO_BUILD_JOBS=4 \
             bash forensics/tools/build_phase2.sh
 
       - name: Split the closure subject and retain its DWARF sidecar (closure_debug=split)
         # One debug build, split so the stripped same-link DSO is the closure
-        # subject while its DWARF lives in the detached sidecar. `split_strip.py`
-        # exits 1 unless the split *is* a split: every retained executable
-        # section is byte-identical, the only removals are debug sections, and
-        # the GNU build-id is identical across unstripped/stripped/sidecar. The
-        # job fails here rather than falling back to the undebugged path.
+        # subject while its DWARF lives in the detached sidecar. The canonical
+        # build already split `artifacts/phase2/<lib>.so.3` (shipped stripped) and
+        # retained the debug-bearing file at
+        # `artifacts/phase2/split/<lib>.so.3.unstripped`; re-running the split on
+        # that retained file verifies it independently and materialises the
+        # closure copy. `split_strip.py` exits 1 unless the split *is* a split:
+        # every retained executable section is byte-identical, the only removals
+        # are debug sections, and the GNU build-id is identical across
+        # unstripped/stripped/sidecar. The job fails here rather than falling
+        # back to an undebugged path.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true' && github.event.inputs.closure_debug == 'split'
         run: |
           set -euo pipefail
@@ -229,7 +229,7 @@ jobs:
           for lib in libcrypto libssl; do
             if ! bash docker/openssl-rs-court.sh exec \
                  python3 evidence/frc4/split_strip.py \
-                 "artifacts/phase2/${lib}.so.3" \
+                 "artifacts/phase2/split/${lib}.so.3.unstripped" \
                  --out-dir court/closure/split \
                  --report "court/closure/split/${lib}.split-report.json"; then
               echo "::error::split_strip.py refused ${lib}.so.3; the closure subject is not a verified split"
@@ -281,7 +281,7 @@ jobs:
                  python3 forensics/tools/debug_sidecar_binding.py \
                  --stripped "court/closure/split/${lib}.so.3.stripped" \
                  --sidecar "court/closure/split/${lib}.so.3.debug" \
-                 --input "artifacts/phase2/${lib}.so.3" \
+                 --input "artifacts/phase2/split/${lib}.so.3.unstripped" \
                  --receipt "court/closure/split/${lib}.split-report.json" \
                  --receipt-key "whole_file.debug.sha256" \
                  --report "court/closure/split/${lib}.sidecar-binding.json"; then
@@ -970,6 +970,11 @@ jobs:
           mkdir -p court/artifact
           cp artifacts/phase2/libssl.so.3 court/artifact/libssl.so.3
           cp artifacts/phase2/libcrypto.so.3 court/artifact/libcrypto.so.3
+          # The shipped DSOs are stripped; retain the DWARF sidecars and the
+          # unstripped same-link siblings beside them so the sidecar's identity
+          # (sha256, build-id, executable-section set digest) travels with the
+          # bytes it describes. `split-report.json` records all three.
+          cp -a artifacts/phase2/split court/artifact/split
           python3 - <<'PY'
           import hashlib, json, os, platform, shutil
 

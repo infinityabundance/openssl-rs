@@ -158,6 +158,10 @@ jobs:
             bash forensics/tools/build_phase2.sh 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Collect the DSOs
+        # The canonical build ships the *stripped* DSO (`artifacts/phase2/<lib>.so.3`)
+        # and retains the DWARF sidecar and the unstripped same-link sibling under
+        # `artifacts/phase2/split/`. The collected files are therefore the shipped
+        # release identity; the split report binds each sidecar to them.
         run: |
           set -euo pipefail
           cp artifacts/phase2/libcrypto.so.3 "$RUNNER_TEMP/release/libcrypto.so.3"

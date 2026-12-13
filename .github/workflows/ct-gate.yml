@@ -160,8 +160,11 @@ jobs:
         run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 python3 forensics/tools/authority_build.py --authority openssl-3.6.4-production
 
       - name: Build the distribution pair and install tree
-        # Canonical build. It also re-runs the Phase-2 ABI courts, so a failure
-        # there fails this step; that is reported, not hidden.
+        # Canonical build. It is always `debug = 2` but ships the stripped DSO,
+        # with the DWARF sidecar and the unstripped sibling retained under
+        # `artifacts/phase2/split/`, so the CT gate measures the same stripped
+        # bytes the release ships. It also re-runs the Phase-2 ABI courts, so a
+        # failure there fails this step; that is reported, not hidden.
         run: bash docker/openssl-rs-court.sh exec env CARGO_BUILD_JOBS=4 GITHUB_ACTIONS=true bash forensics/tools/build_phase2.sh
 
       - name: Build the memory-borne canary and run the mandatory-matrix gate

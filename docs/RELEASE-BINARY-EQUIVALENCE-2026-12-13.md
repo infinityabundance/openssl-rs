@@ -1,4 +1,11 @@
-# Release/debug binary equivalence — 2026-12-13
+# Release/debug binary equivalence — 2026-12-13 (revised)
+
+> **Revision note.** The analysis in §§1–9 below compares two *independently
+> compiled* binaries (`ecc96ff1…` release, `1a9ced35…` debug-split) and was
+> correct to refuse them. It is retained as **historical evidence at the 0.0.66
+> identity**. Under the canonical-build decision in §0, a release is now always
+> built at `debug = 2`, its DWARF is split out, and the **shipped file is the
+> stripped sibling of one single build**. §§10–13 record the new evidence.
 
 **Question.** The constant-time (CT) gate measured the **release-profile**
 `libcrypto.so.3` with SHA-256 `ecc96ff1…` (run `49055469973`). The consumer
@@ -11,6 +18,29 @@ binaries as if they were one binary?
 byte-identical, so the tool refuses and emits **no** equivalence witness. The
 CT result is a property of `ecc96ff1…`; the closure results are properties of
 `1a9ced35…`. They are different code.
+
+---
+
+## 0. Canonical-build decision (superseding update)
+
+The review's decision is adopted: **stop trying to equate independently
+compiled binaries.** The canonical build (`forensics/tools/build_phase2.sh`)
+now always builds the release with `CARGO_PROFILE_RELEASE_DEBUG=2` (exported
+`${CARGO_PROFILE_RELEASE_DEBUG:-2}`), splits the DWARF with
+`evidence/frc4/split_strip.py`, installs/ships the **stripped** DSO, and retains
+the unstripped debug-bearing sibling and `.debug` sidecar under
+`artifacts/phase2/split/`.
+
+Consequences:
+
+* The release identity is the **shipped stripped DSO**. CT, closures and any
+  other measurement must be taken on that file, not on a separately built
+  release.
+* The same-build pair (shipped stripped ↔ unstripped debug-bearing) is what
+  `build_equivalence.py` compares; it is byte-identical in its executable
+  sections by construction and is verified below (§11).
+* The `0.0.66` pair in §§1–9 remains valid **at its own digests** and is not
+  evidence about the new build.
 
 ---
 
@@ -251,3 +281,96 @@ The four control tests build synthetic ELFs and prove:
   measurement on the exact DSO it cites, or a witness that
   `forensics/tools/build_equivalence.py` emits for the exact pair. On these
   digests the tool refuses.
+
+---
+
+## 10. New canonical build and its identity
+
+Built from `staging` HEAD `bf113e671eba214079897815f9322b36d2677f29`, source
+build-relevant digest
+`76fb5e03b7b781ac5cfafeca8647b42865906cf4c835e2bf785251d2b5770ac2`.
+
+The canonical script now performs one `debug = 2` build and derives two views
+per library. `split_strip.py` records, in `<lib>.split-report.json`, the
+whole-file digest of the retained unstripped file, the sidecar and the shipped
+stripped file, the GNU build-id common to all three, and a digest of every
+executable section plus an aggregate `executable_section_set_digest`.
+
+| role | SHA-256 | size (bytes) | build-id |
+|---|---|---:|---|
+| libcrypto **shipped (stripped)** | `5424bfd717686b32277347bfcf041bfbe8ff02a731fdfbd1794f515a2c221fbb` | 12,553,120 | `54bca4c65b9092f49f96244b2d6d2675c7352672` |
+| libcrypto unstripped (DWARF-bearing) | `c7cee99b0e53f1f6d2fc6d5d1b71405f6f21c7ecd2781b84dd97191b34e84e6b` | 71,769,952 | `54bca4c6…` |
+| libcrypto `.debug` sidecar | `5aecdfe5dcf9c6bfa6daa8107a9362668bae17235f3c2e42a2507d09274fc83c` | 62,245,568 | `54bca4c6…` |
+| libssl **shipped (stripped)** | `9b52169a0e0c0c3044210061c855b047cfa529422c7fe8aa540616d6c57e15a0` | 2,161,224 | `c4ee513a8abdc1746ec1f90e185d3ecd8b1d8977` |
+| libssl unstripped (DWARF-bearing) | `26c353543f46a1185bfb48fe9b7786fff8ea0584842a556ac1f0607a749110e8` | 11,738,208 | `c4ee513a…` |
+| libssl `.debug` sidecar | `3fb6dc7b3abc47c48f64b82df271676616804f555fe05587caa5b690b1c438bc` | 10,114,112 | `c4ee513a…` |
+
+libcrypto executable-section digests: `.init`
+`64bfc4847a02f3fe746465bd1ae893b444dd28957408d3fb251e536b18402d32`, `.plt`
+`2afdd85f29d4e9f8706df9e5ca33e3a209d4b3a5b40a7f52f72651efe6dc9e38`, `.plt.got`
+`03faaabf440e41a4d9c2cb1891ecdbabefbac4bf91aa44f1a9ca513c81a01a7b`, `.text`
+`ec388309cae5a7537619f8c1b2112fe1e4703d0144c4305f3ef143803fa97091`, `.fini`
+`6a4f3e5efc7c1f7ee7d6f21afd9ed040ba1d7f0b97bb12b016f5b176cc558bd8`; aggregate
+`e89eaa14401a7ecf6eca4b444acf3b122c782f426fbbde65a1c302a792ccb843`.
+libssl aggregate executable set
+`3539d0159a3bad0df2f0320905d6488ac9563f627cfa37ed2b06de4e698d9f35`.
+
+## 11. Same-build equivalence witness
+
+`build_equivalence.py` was run with `--release` = shipped stripped,
+`--debug` = retained unstripped:
+
+| pair | verdict | compared executable sections | differing bytes |
+|---|---|---|---|
+| libcrypto | **EQUIVALENT** | `.init`, `.plt`, `.plt.got`, `.text`, `.fini` | 0 in every section |
+| libssl | **EQUIVALENT** | `.init`, `.plt`, `.text`, `.fini` | 0 in every section |
+
+The tool emitted an `equivalence_witness` for both (exit 0), binding
+`source_commit` `bf113e671eba214079897815f9322b36d2677f29` and build-relevant
+digest `76fb5e03…`. The bound artefacts are the digests in §10; both sides share
+one build-id because they are one link. Reports:
+`/var/tmp/n1b-evidence/equiv-libcrypto-pinned.json`,
+`/var/tmp/n1b-evidence/equiv-libssl-pinned.json`.
+
+**Scope (unchanged):** this proves code-section equality at those digests only.
+It does not prove reproducibility from scratch, equality of non-executable
+sections, or behavioural equivalence of two profiles.
+
+## 12. Cost of `debug = 2` (indicative)
+
+Same source, same pinned toolchain 1.98.1, same host, separate clean target
+dirs, `CARGO_BUILD_JOBS=4`, one build at a time:
+
+| profile | clean build | `libopenssl_rs.a` |
+|---|---:|---:|
+| `debug = 0` | 21.94 s | 45,575,936 B |
+| `debug = 2` | 26.09 s | 167,194,248 B (+121,618,312 B, ×3.67) |
+
+The *shipped* artefact does not grow: the stripped libcrypto DSO is
+12,553,120 B, versus 17,392,824 B for a `debug = 0` DSO linked from the same
+source. The cost is in the retained evidence: 71,769,952 B unstripped plus
+62,245,568 B sidecar per library.
+
+A short SHA-256 microbench (4 KiB buffer, 800k iterations, 5 interleaved runs,
+taskset-pinned) gave best-of-five 1966.7 ns/op for the `debug = 0` DSO and
+1970.6 ns/op for the shipped `debug = 2` DSO (**ratio 1.002**). **This is
+indicative only.** Debug info does not change optimisation; a small layout-only
+difference is expected, and this is **not** a performance claim.
+
+## 13. Infrastructure deviation (honest scope)
+
+These builds ran **outside the pinned court**, in a `bwrap` sandbox with a
+**header-only** authority prefix
+(`/var/tmp/authprefix-n1/openssl-3.6.4-production`, headers only), the pinned
+Rust 1.98.1 via absolute toolchain paths, under `systemd-run`
+`MemoryMax=8G`/`MemorySwapMax=0` (builds) and `4G` (Python/link). The canonical
+script's Phase-2 court step aborted at `court_abi_version` because a header-only
+authority has no `lib/libcrypto`; it exited 1 **after** producing and installing
+the split pair. Therefore:
+
+* the digests above are a **local build identity**, not a court-reproduced
+  release identity;
+* the pinned court build (built authority, pinned image) must be re-run at the
+  frozen commit before any release claim cites these bytes;
+* after committing the script/tool changes, the freeze must be regenerated so
+  the witness's source identity covers the new build tooling.
