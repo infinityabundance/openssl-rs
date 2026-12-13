@@ -2,13 +2,13 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-13T02:51:17-05:00",
+  "generated_utc": "2026-12-13T17:40:53-05:00",
   "candidate": {
-    "commit": "463cd15b0950b59060c85b9026a077496999580a",
+    "commit": "283d6c6db5e97a6b6805b80e6e616fe59ed95bc1",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "172e014a86e1f9fa5cfde2ffcf25bb56c235c41d",
+    "tree": "2936936efe4aa1a20d5c5ad56bbb9bb2bd82ae3a",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
     "tracked_file_count_at_commit": 29279,
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 463cd15b0950b59060c85b9026a077496999580a -- <paths> (never a copy of the working tree)",
+    "method": "git archive 283d6c6db5e97a6b6805b80e6e616fe59ed95bc1 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -3411,14 +3411,14 @@
     {
       "path": "docs/RELEASE-0.0.67.md",
       "role": "doc",
-      "bytes": 3485,
-      "sha256": "8aa021295f6dd2465458568d19084974a92ccdaf09c37f7d3583a72356d521b7"
+      "bytes": 7767,
+      "sha256": "8c968022c5f8eea443ce473d8438bc2f203ac74480e0c88de832f17b6c7fec86"
     },
     {
       "path": "docs/RELEASE-BINARY-EQUIVALENCE-2026-12-13.md",
       "role": "doc",
-      "bytes": 12363,
-      "sha256": "b00cb238c21b72ae45ce953e9758a9e98bddcc4702b2844b92a616d9abc6ceba"
+      "bytes": 18897,
+      "sha256": "32e292ee989e107bb92715de6dc7a6a15a8e492d22febc3d88d83fd3cb27ae3e"
     },
     {
       "path": "docs/RELEASE-GATE-EXIT-CONDITIONS.md",
@@ -3513,8 +3513,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 43456,
-      "sha256": "1bbd6b11bcb31f007645b6651ecb36a7c380984f265c31246455cf1674a07316"
+      "bytes": 46781,
+      "sha256": "8ef9f4b355f4fcd2a5e283159073ec716bbd46c6781d1ec0a781bc5385d06f0f"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -4347,8 +4347,8 @@
     {
       "path": "forensics/tools/build_phase2.sh",
       "role": "tool",
-      "bytes": 16891,
-      "sha256": "73a907cff8321ab7c029d70559c7a026520fa56436dd94f3c08841810049f640"
+      "bytes": 19182,
+      "sha256": "48c3898d9c9e7ab3944766e8cdbd19d733b2b99a04728512dbd58f27002a2069"
     },
     {
       "path": "forensics/tools/build_phase2_asan.sh",
@@ -4431,8 +4431,8 @@
     {
       "path": "forensics/tools/claim_consistency.py",
       "role": "tool",
-      "bytes": 44109,
-      "sha256": "e710757be363ee44baeafe362456d89ee5b7acfe04a378ac900ec3638f09e38f"
+      "bytes": 55521,
+      "sha256": "72a05263b3ee8cb4a5e934dfd1061374a084d1cb7ce25ecf7ef6b3aa4b02db77"
     },
     {
       "path": "forensics/tools/closure_discipline.py",
@@ -4473,8 +4473,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2441193,
-      "sha256": "619892ddcc56961449b81e09213826b92602374d41a0c8d080a1f759bd4be0e8"
+      "bytes": 2474133,
+      "sha256": "03ef2799d64cdde5492ab27f6379acc8e7359da590604f0d16c04c27e22b3ec4"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6369,8 +6369,8 @@
     {
       "path": "forensics/tools/read_set_trace.py",
       "role": "tool",
-      "bytes": 36228,
-      "sha256": "ad3bd6290e0e6fd34a42fc4f8dea3d983d21ff74e383816dd165668d16a86ea0"
+      "bytes": 42041,
+      "sha256": "9b5869e3d26303f05ddb694b0e5e816bcaac5abb0469e3ff796cf086cfba95a6"
     },
     {
       "path": "forensics/tools/rebind_consumer_artifact.py",
@@ -6867,14 +6867,14 @@
     {
       "path": "forensics/tools/tests/test_claim_consistency.py",
       "role": "tool",
-      "bytes": 19070,
-      "sha256": "b15bace90be6d3174dcd022b82091fd9a751ec339aef0d805ce878e48607bd49"
+      "bytes": 26555,
+      "sha256": "8776e47193ad3d24b93241935af12504d16020709a58e5992827c2f1176bac88"
     },
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 186815,
-      "sha256": "6ae7e02d415ca4a60da59c40ea36edce0506c7f1f2d3fafd0cf4ca9b1b940ccf"
+      "bytes": 218988,
+      "sha256": "b62b78881ac9b188fa179e0cc442e88b0d8b3278f76e3c53019f56143de9c2fe"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
@@ -7323,8 +7323,8 @@
     {
       "path": "forensics/tools/tests/test_read_set_trace.py",
       "role": "tool",
-      "bytes": 22751,
-      "sha256": "4010d81be1c64ccc644efef89173fe9a3d3df64d586eaadcc9e5a4c3bf701392"
+      "bytes": 29226,
+      "sha256": "ed8bc6694ae141494b778bbe94c4e1dc72d16a7edb6b5539c70c78b9663fdac1"
     },
     {
       "path": "forensics/tools/tests/test_rebind_locators.py",
@@ -10959,8 +10959,8 @@
     {
       "path": "src/pkcs12/p12_mutl.rs",
       "role": "source",
-      "bytes": 41808,
-      "sha256": "2ec4ef099ac6bb7a6e359d24a401972cc937a0b635a53eb8b5601d59f73107ee"
+      "bytes": 47411,
+      "sha256": "96b21f7426d4343e7cf12df77a97cee12ea1e0a457683328da5e6ebf8f862cc2"
     },
     {
       "path": "src/pkcs12/p12_npas.rs",
