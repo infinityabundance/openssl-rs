@@ -5,6 +5,12 @@ subagent at a time (AGENTS.md §6, §25); the orchestrator only commits/pushes.
 Each item states its acceptance evidence. `PASS`/`DONE` is never recorded from a
 prediction.
 
+**Frozen source for the final closure verdicts: `b424983b8b84939de5013491ed414ccc3f59e738`**
+(the source with the public-only P-256 policy and the retention fix). The
+frozen-source closure is adjudicated in `docs/CLOSURE-FINAL-2026-12-13.md`:
+neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE`
+(34 / 33 failing exclusions respectively).
+
 ## A. OpenSSH SAFE_COMPATIBLE (P0 — highest-value milestone)
 
 - [x] **A1 DWARF inline attribution — fix `DW_AT_specification` traversal.**
@@ -144,6 +150,28 @@ prediction.
       `753430324`, so a final run at the frozen source `97faa8acf` is in progress
       (runs **49033307252** / **49033310136**). Receipt:
       `docs/CLOSURE-POPULATION-WIDE-2026-12-12.md`.
+      **FINAL measured state (2026-12-13, frozen source `b424983b8` — the source
+      with the public-only P-256 policy and the retention fix): still does NOT
+      graduate.** OpenSSH (run **49041028000**, ref `ci/final-ssh`) and curl (run
+      **49041030826**, ref `ci/final-curl`), both SUCCESS at head
+      **`b424983b8b84939de5013491ed414ccc3f59e738`**. `verdict.state`
+      **ACCEPTED**, `refusals []`, `safe_compatible` **false**; same single
+      failing condition `no_failing_exclusions`. **Population-wide, the two runs
+      now differ by one member:** OpenSSH (`exclusions_passing_total` **2,432** /
+      `exclusions_failing` = `exclusions_failing_total` **34** /
+      `exclusions_scoped_total` **40** = `population_covered` **2,506**); curl
+      (2,432 / **33** / 40 = **2,505**). `exclusion_population`
+      **`streamed-population`**, `population_wide` **true**,
+      `exclusion_invariant_holds` **true** for both. All displayed failing ids
+      are `RESID:libcrypto.so.3:*`; the 20-row prefixes share their first 12
+      entries and diverge at index 12 (no full-set equality claimed). All other
+      conditions true; 5/5 production obligations `DISCHARGED`, 0/0
+      BLOCKED/UNKNOWN (`reachable_files` 653 OpenSSH / 666 curl). Attribution
+      398,030/398,030 (0 unattributed); read-set complete (`all_match: true`,
+      `traced: false`, `TRACE_NOT_RUN`), inputs 6/6 (OpenSSH) / 7/7 (curl).
+      `population_scope: analysis-derived`, `completeness_proven: false` (G23
+      non-claim retained). Ledger `DS-SAFECOMPAT-OPENSSH` stays **`PARTIAL`**.
+      Receipt: `docs/CLOSURE-FINAL-2026-12-13.md`.
 
 ## B. Contracts / memory safety (P0–P1)
 
@@ -352,9 +380,19 @@ prediction.
       `exclusion_invariant_holds`; an `embedded-sample` fallback can never pass.
       Real shards (run `48994945569`): 578 pass / 1,898 fail / 39 scoped =
       2,515.
+      **Real-run confirmation at frozen source `b424983b8`:** OpenSSH run
+      `49041028000` 2,506 = 2,432 + 34 + 40; curl run `49041030826` 2,505 =
+      2,432 + 33 + 40; `exclusion_population` `streamed-population`,
+      `population_wide: true`, `exclusion_invariant_holds: true`. The two
+      families differ by exactly one population member and one failing row.
 - [x] **G13 Failing-site-beyond-position-200 control.** DONE `47dfc98b1`:
       `test_a_failure_beyond_the_embedded_prefix_fails_the_bar` plus the mirror,
       scoped-count, invariant-violation, malformed-shard and fallback controls.
+      **Real-run confirmation (frozen source `b424983b8`):** the embedded
+      `residual_sites` list is still `TRUNCATED_BOUNDED` (200 of 2,506 / 2,305
+      omitted), yet the bar reports 34 (OpenSSH) / 33 (curl) failing rows that
+      the 200-row display prefix alone would not surface — i.e. failures beyond
+      the embedded prefix are counted, not hidden.
 - [x] **G14 Resolve the shared libcrypto sites.** DONE `6838a666f` + `bf6a9599d`:
       image-derived thread cells, sibling-allocator, E7SF and PKCS12 tail-call
       rules (no pinned offsets); the sample count fell 35 → 3 and the 3 are the
@@ -380,6 +418,15 @@ prediction.
       was `upload-artifact` skipping hidden `.libs/`; `include-hidden-files:
       true` + a fail-closed retention guard (resolves one match, writes
       `RETENTION.json`). Proven by the next closure run, not before.
+      **PROVEN (frozen source `b424983b8`).** Both runs ship a retention record
+      and the binary: `RETENTION-openssh-49041028000.json`
+      (`retained_in_artifact: true`, sha `4ca52553…9d8994bd`, 981,704 B, at
+      `install/bin/ssh`) and `RETENTION-curl-49041030826.json`
+      (`retained_in_artifact: true`, sha `7dfe9b54…ea844d59`, 781,280 B, at the
+      formerly-dropped hidden path `curl-8.10.1/lib/.libs/libcurl.so.4.8.0`).
+      Independently re-hashed from the downloaded artifacts; each digest equals
+      both its `RETENTION.json` and the receipt's `artifact_identity.sha256`.
+      Proof in `docs/CLOSURE-FINAL-2026-12-13.md` §4.
 - [ ] **G20 Refresh downstream witness registers** — BLOCKED until the corpus
       lane exists on the default branch; the measured-pair binding is ready.
 - [x] **G21 Reframe the asm! admission bar.** DONE `096fb2918`: the
