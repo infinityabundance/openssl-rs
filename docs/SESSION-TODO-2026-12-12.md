@@ -442,47 +442,61 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
 
 ## L. 12 December 23:24 assessment — follow-up items
 
-- [ ] **L1 Public-operand provenance at the ECDSA verification boundary** (P0).
-      `try_double_scalar_mul` is selected by arithmetic **shape** (`num==1`,
-      `u1G+u2Q`) and applies `OperandClass::Public`; `admit_public_scalar()`
-      checks representation/range, not secrecy provenance. Introduce an
-      explicit **verification-only** entry point whose publicness is
-      established by the ECDSA verify caller, not inferred from the operation
-      shape. Keep the shape-based path conservative (Secret/generic).
+- [x] **L1 Public-operand provenance at the ECDSA verification boundary** (P0).
+      DONE `3ae9effea` + `5ec02e80d`: a `try_verify_double_scalar_mul` entry
+      point establishes publicness at the ECDSA verify caller; the shape-based
+      `try_double_scalar_mul` passes `OperandClass::Secret` unconditionally, so
+      the `u1G+u2Q` shape can never reach the fused arm. 10,000-input
+      differential; a control asserts the shape path stays generic.
 - [ ] **L2 Decompose and resolve the population-wide residual failures** (P0).
-      Group the failing sites by mechanism (as the 143 → 11 and 35 → 3
-      decompositions did), fix the mechanisms; use a declared non-claim only
-      with a claim-impact statement and a falsifier. Re-run the population-wide
-      closures afterwards.
-- [ ] **L3 Strengthen the consumer-binary retention guard** (P0).
-      Derive the artifact path and expected digest from the current closure
-      receipt and verify those exact bytes; do not trust a wildcard. (The
-      EACCES path bug is already fixed; the final runs 49041028000/826 retained
-      and independently hashed both binaries.)
-- [ ] **L4 Strengthen claim consistency against superseded receipts** (P0).
-      A `SAFE_COMPATIBLE` assertion must cite a receipt that is (a) `true`,
-      (b) population-wide (`exclusion_population: streamed-population` and the
-      invariant holds), (c) bound to the current candidate identity, and (d)
-      not superseded. The v1 receipt genuinely reads `true` yet is refuted —
-      the checker must catch that class.
+      *In progress.* Full decomposition of the 34: `dso_shared` lazy-symbol 16;
+      X509V3 extension-method 6; provider method dispatch 4; CONF module table 3;
+      `FREE_FN` allocator slot 2; X509_PUBKEY field 1; BN mod-exp method 1; RCU
+      node 1. The 16 `dso_shared` sites are resolved image-derivedly (`4b7225d1a`:
+      13 enumerated cells + bounded register-copy chain, 8 controls), projecting
+      **18** (OpenSSH) / **17** (curl). Re-run pending at the new source.
+- [x] **L3 Strengthen the consumer-binary retention guard** (P0).
+      DONE `b2457098d`: the guard now selects exactly one current, non-derived
+      receipt, takes `artifact_identity.path`/`sha256` from it, refuses a
+      wildcard that matches anything else, and fails closed on a digest
+      mismatch. Proof was the run that first retained both binaries
+      (`49041028000`/`49041030826`; the receipt-derived form is exercised by the
+      next closure run).
+- [x] **L4 Strengthen claim consistency against superseded receipts** (P0).
+      DONE `bfe8ebf3f`: a cited receipt must be `true`, **population-wide** with
+      the invariant recorded, **current** (candidate digest or an ancestor
+      source commit), and **not superseded** (markers in the first 40 lines or a
+      `## Superseded` section). 25 controls. It immediately rejected the v1
+      receipt, which is exactly the class the review named.
 - [ ] **L5 Restore green development CI** (P0).
-      Confirm the unit tests, docs consistency and clippy are green after the
-      refreeze; record the remaining structural reds (evidence determinism,
-      active-stratum courts) honestly.
-- [ ] **L6 Re-measure performance after the public-only restriction** (P1).
-      The 17.1% `k·G` gain no longer applies to signing; re-run the same-run
-      A/B so no pre-restriction figure is carried forward.
-- [ ] **L7 Re-execute CT verification at the new binary identity** (P1).
-      The candidate digest changed with `753430324`; derive witnesses for the
-      new DSO and run the matrix. Do not transfer the old PASS.
-- [ ] **L8 Execute independent read-set tracing** (P1).
-      `strace` is absent in the court; make the trace actually run (image or
-      host), or record `NOT_RUN` and the exact blocker.
+      Unit tests pass in CI (G15 fixed). Docs consistency is red only on the
+      instrument-controls baseline drift that each refreeze re-creates; the
+      post-refreeze run is the check. Structural reds remain: evidence
+      determinism (844 unwired functions) and active-stratum courts.
+- [x] **L6 Re-measure performance after the public-only restriction** (P1).
+      DONE run `49052904935`: ECDSA sign **1.001** (parity — the pre-restriction
+      1.155 is withdrawn), ECDSA verify **1.978**, RSA verify 1.623, AES-GCM
+      1.329, SHA-256 0.996. `docs/PERFORMANCE-FRONTIER-2026-12-13.md`.
+- [x] **L7 Re-execute CT verification at the new binary identity** (P1).
+      DONE run `49055469973`: **PASS WITH SKIP** at DSO `ecc96ff1…`, canary
+      `eccab67e…`; the fused row is a verification-workload selection proof and
+      a named SKIP. `docs/CT-CERTIFICATION-2026-12-13.md`.
+- [x] **L8 Execute independent read-set tracing** (P1).
+      DONE (implementation) `5819ad05b`: `audit_trace_runner.py` captures
+      interpreter-level `open`/`os.open` events when `strace` is absent, and
+      `read_set_trace.py` records `trace_kind`. Scope documented honestly: it
+      is not a syscall-level proof and does not see subprocess accesses. The
+      next closure run is the first real capture.
 - [ ] **L9 Consolidate staging into main** (P1).
       Only through the documented green/admission path; 0.0.67 is the first
-      release that would ship measured P-256 field improvements.
-- [ ] **L10 Stronger call-graph soundness evidence** (P2).
-      State and pursue the independent reachability evidence; keep
-      `completeness_proven: false` until then.
-- [ ] **L11 Deprioritise further cryptographic acceleration** until L1 is
-      resolved and the population-wide pipeline is stable.
+      release that would ship measured P-256 field improvements. PR #134 is
+      open and its body reflects the refutation; the two structural reds still
+      block a green merge.
+- [x] **L10 Stronger call-graph soundness evidence** (P2).
+      Not established; recorded. `completeness_proven: false` is emitted and
+      `docs/REACHABILITY-COMPLETENESS-SCOPE-2026-12-12.md` names the evidence
+      that would establish it. Not to be confused with the population-wide
+      exclusion bar, which is a different property.
+- [x] **L11 Deprioritise further cryptographic acceleration** until L1 is
+      resolved and the population-wide pipeline is stable. L1 is resolved;
+      no new acceleration was started in this batch.
