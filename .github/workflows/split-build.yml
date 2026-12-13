@@ -651,16 +651,17 @@ jobs:
         # can hash the exact binary the receipt analysed, not just check a
         # recorded digest. curl's shared object is built under the *hidden*
         # directory lib/.libs/, which actions/upload-artifact@v4 excludes unless
-        # include-hidden-files is set (the upload step below sets it). This step
-        # proves the resolved path before the upload and fails the job if the
-        # binary is absent, so a retention regression cannot pass as a warning.
+        # include-hidden-files is set (the upload step below sets it).
         #
-        # The path is derived from the driver, not guessed:
-        #   build_curl_closure.sh: WORK=court/tmp/curl-closure, ROOT=$WORK/$TAG,
-        #     SRC=$ROOT/curl-8.10.1, ARTIFACT=$SRC/lib/.libs/libcurl.so.4.8.0
-        #   build_openssh_closure.sh: WORK=court/tmp/openssh-closure,
-        #     ROOT=$WORK/$TAG, PREFIX=$ROOT/install  ->  install/bin/ssh
-        # The glob's only variable segment is the run tag, so it matches.
+        # The exact path and digest are derived from *this run's closure
+        # receipt*, never from a wildcard. consumer_closure.py writes
+        #   court/closure/<family>-closure.json
+        #   court/closure/<family>-split-debug-closure.json  (closure_debug=split)
+        # and records `artifact_identity.path` (checkout-relative) and
+        # `artifact_identity.sha256`. `read-set-trace-closure.json` is a derived
+        # instrument output marked `not_a_closure_receipt`; it is excluded here,
+        # as is every stale receipt whose artifact is not under this run's build
+        # tree. Exactly one current receipt must remain, or the job fails.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         env:
           CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
@@ -668,36 +669,112 @@ jobs:
         run: |
           set -euo pipefail
           case "$CLOSURE_FAMILY" in
-            openssh)
-              # Already retained at a non-hidden path; do not stage a copy.
-              pattern="court/tmp/openssh-closure/*/install/bin/ssh"
-              ;;
-            curl)
-              # Hidden component lib/.libs/ is why the binary was dropped before.
-              pattern="court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0"
-              ;;
+            openssh) family_root="court/tmp/openssh-closure" ;;
+            curl)    family_root="court/tmp/curl-closure" ;;
             *)
               echo "::error::unknown closure_family '$CLOSURE_FAMILY'"
               exit 1
               ;;
           esac
-          shopt -s nullglob
-          matches=( $pattern )
-          shopt -u nullglob
-          if [ "${#matches[@]}" -ne 1 ]; then
-            echo "::error::expected exactly one consumer binary for '$CLOSURE_FAMILY' matching '$pattern'; found ${#matches[@]}"
-            if [ "${#matches[@]}" -gt 0 ]; then
-              printf '  matched: %s\n' "${matches[@]}"
-            fi
-            exit 1
-          fi
-          artifact="${matches[0]}"
+          run_root="$family_root/closure-$RUN_ID"
+
+          # Select the single current, real closure receipt and read the exact
+          # artifact path/digest from it. Any ambiguity, stale receipt or
+          # malformed receipt is a hard failure, never a warning.
+          selected="$(python3 - "$CLOSURE_FAMILY" "$RUN_ID" "$run_root" <<'PY'
+          import glob
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          family, run_id, run_root = sys.argv[1:4]
+          root_parts = Path(run_root).parts
+
+          def under_run_root(path):
+              parts = Path(path).parts
+              return parts[:len(root_parts)] == root_parts and len(parts) > len(root_parts)
+
+          candidates = []
+          for name in sorted(glob.glob(f"court/closure/{family}*-closure.json")):
+              try:
+                  doc = json.loads(Path(name).read_text(encoding="utf-8"))
+              except Exception as exc:
+                  print(f"::error::closure receipt {name} is not valid JSON: {exc}",
+                        file=sys.stderr)
+                  sys.exit(4)
+              if doc.get("family") != family:
+                  continue
+              if doc.get("not_a_closure_receipt"):
+                  continue
+              identity = doc.get("artifact_identity") or {}
+              rel = str(identity.get("path") or "")
+              digest = str(identity.get("sha256") or "")
+              if under_run_root(rel):
+                  candidates.append((name, rel, digest))
+
+          if len(candidates) != 1:
+              listing = ", ".join(c[0] for c in candidates) or "(none)"
+              print(
+                  f"::error::expected exactly one current {family} closure "
+                  f"receipt for run {run_id} under {run_root}; found "
+                  f"{len(candidates)}: {listing}",
+                  file=sys.stderr,
+              )
+              sys.exit(3)
+
+          receipt, rel, digest = candidates[0]
+          if not rel or not digest:
+              print(f"::error::receipt {receipt} lacks artifact_identity.path/sha256",
+                    file=sys.stderr)
+              sys.exit(5)
+          path = Path(rel)
+          if path.is_absolute() or ".." in path.parts:
+              print(f"::error::receipt {receipt} artifact path {rel!r} is not a "
+                    f"safe checkout-relative path", file=sys.stderr)
+              sys.exit(6)
+          if not under_run_root(rel):
+              print(f"::error::receipt {receipt} artifact path {rel!r} is not under "
+                    f"the current build tree {run_root}", file=sys.stderr)
+              sys.exit(6)
+
+          # The exact path must be the *only* match for its wildcard form: a
+          # stale historical run directory must be impossible to retain silently.
+          pattern = f"{Path(run_root).parent}/*/{path.relative_to(run_root)}"
+          matches = sorted(glob.glob(pattern))
+          if len(matches) != 1:
+              print(f"::error::wildcard {pattern!r} matches {len(matches)} "
+                    f"candidates for {family} (run {run_id}); refusing to guess: "
+                    + (", ".join(matches) or "(none)"), file=sys.stderr)
+              sys.exit(7)
+          if os.path.realpath(matches[0]) != os.path.realpath(rel):
+              print(f"::error::wildcard {pattern!r} resolved {matches[0]!r}, not "
+                    f"the receipted artifact {rel!r}", file=sys.stderr)
+              sys.exit(7)
+
+          print("\t".join((receipt, rel, digest, pattern)))
+          PY
+          )"
+          IFS=$'\t' read -r receipt artifact expected_sha pattern <<< "$selected"
+
           if [ ! -f "$artifact" ]; then
-            echo "::error::$CLOSURE_FAMILY consumer binary '$artifact' is missing (broken symlink or absent)"
+            echo "::error::$CLOSURE_FAMILY consumer binary '$artifact' (from '$receipt') is missing (broken symlink or absent)"
             exit 1
           fi
           artifact_real="$(readlink -f "$artifact")"
-          sha="$(sha256sum "$artifact_real" | cut -d' ' -f1)"
+          run_root_real="$(readlink -f "$run_root")"
+          case "$artifact_real" in
+            "$run_root_real"/*) ;;
+            *)
+              echo "::error::$CLOSURE_FAMILY artifact '$artifact_real' escapes the current build tree '$run_root_real'"
+              exit 1
+              ;;
+          esac
+          recomputed="$(sha256sum "$artifact_real" | cut -d' ' -f1)"
+          if [ "$recomputed" != "$expected_sha" ]; then
+            echo "::error::$CLOSURE_FAMILY artifact digest mismatch: receipt '$receipt' records '$expected_sha' for '$artifact', but '$artifact_real' hashes to '$recomputed'"
+            exit 1
+          fi
           size="$(stat -c %s "$artifact_real")"
           # Write the retention record to a host-writable directory. The build
           # tree lives under court/tmp/<family>-closure/<tag>, which the court
@@ -711,37 +788,44 @@ jobs:
             exit 1
           fi
           retention="$retention_dir/RETENTION-${CLOSURE_FAMILY}-${RUN_ID}.json"
-          python3 - "$retention" "$CLOSURE_FAMILY" "$RUN_ID" "$artifact" \
-              "$artifact_real" "$sha" "$size" "$pattern" <<'PY'
+          python3 - "$retention" "$CLOSURE_FAMILY" "$RUN_ID" "$receipt" \
+              "$artifact" "$artifact_real" "$expected_sha" "$recomputed" \
+              "$size" "$pattern" <<'PY'
           import json
           import os
           import sys
 
-          (out, family, run_id, rel, real, sha, size, pattern) = sys.argv[1:9]
+          (out, family, run_id, receipt, rel, real, receipt_sha, recomputed_sha,
+           size, pattern) = sys.argv[1:11]
           record = {
               "schema": "openssl-rs/closure-retention/v1",
               "family": family,
               "run_id": run_id,
-              "source_glob": pattern,
+              "receipt_path": receipt,
+              "receipt_sha256": receipt_sha,
               "artifact_rel_in_checkout": rel,
               "artifact_resolved": real,
-              "sha256": sha,
+              "sha256": recomputed_sha,
+              "recomputed_sha256": recomputed_sha,
               "size_bytes": int(size),
+              "source_glob": pattern,
               "retained_in_artifact": True,
-              "note": ("resolved at the guard step; the aggregate upload sets "
-                       "include-hidden-files: true so curl's lib/.libs/ path "
-                       "is retained"),
+              "note": ("path and digest are derived from the current closure "
+                       "receipt and verified byte-for-byte; the aggregate "
+                       "upload sets include-hidden-files: true so curl's "
+                       "lib/.libs/ path is retained"),
           }
           os.makedirs(os.path.dirname(out), exist_ok=True)
           with open(out, "w", encoding="utf-8") as fh:
               json.dump(record, fh, indent=2, sort_keys=True)
               fh.write("\n")
           PY
-          echo "::notice::retained $CLOSURE_FAMILY consumer '$artifact' ($sha, $size bytes); retention record '$retention'"
+          echo "::notice::retained $CLOSURE_FAMILY consumer '$artifact' (receipt $expected_sha verified; $size bytes); receipt '$receipt'; retention '$retention'"
           {
             echo "artifact=$artifact"
             echo "retention=$retention"
-            echo "sha256=$sha"
+            echo "receipt=$receipt"
+            echo "sha256=$recomputed"
           } >> "$GITHUB_OUTPUT"
         id: consumer-retention
 
