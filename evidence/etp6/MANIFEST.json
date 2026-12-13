@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T20:55:44-05:00",
+  "generated_utc": "2026-12-12T23:36:06-05:00",
   "candidate": {
-    "commit": "5819ad05bb8bb7336b751307ae9ff79833cd9377",
+    "commit": "7665fb308e018fd5a2463e863d5969eecee3d066",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "1ac1e9c0cc5782b84ae2fde3281406e47bac6fcd",
+    "tree": "5cecdf6160d24efc4bc1093fe3b5040458804ad7",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29272,
+    "tracked_file_count_at_commit": 29274,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 5819ad05bb8bb7336b751307ae9ff79833cd9377 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 7665fb308e018fd5a2463e863d5969eecee3d066 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2233,
+  "input_count": 2235,
   "inputs": [
     {
       "path": ".git",
@@ -2277,8 +2277,8 @@
     {
       "path": "docs/CI.md",
       "role": "doc",
-      "bytes": 33921,
-      "sha256": "4f3ecf8e1a76dc2aa214a92165778cbc7374b5b509c6da51de2ab7e7413ff129"
+      "bytes": 34888,
+      "sha256": "e20cbc6b6e78519a601d683732fd4899d3bdd7a772d1bc7497d6e3381545df53"
     },
     {
       "path": "docs/CLOSURE-CURL-RUN-48986416926.md",
@@ -2301,8 +2301,8 @@
     {
       "path": "docs/CLOSURE-FINAL-2026-12-13.md",
       "role": "doc",
-      "bytes": 14316,
-      "sha256": "02477de1b4b19746808b136843cb30077568e8bbb6feac14d4d0be4340db314b"
+      "bytes": 36560,
+      "sha256": "b5dc3da708fc24d2c4ac5af6691f885a58495d6bb7b4806a4b33986bfa3a3ae1"
     },
     {
       "path": "docs/CLOSURE-OPENSSH-EXCLUSION-BAR.md",
@@ -2453,6 +2453,12 @@
       "role": "doc",
       "bytes": 7965,
       "sha256": "9aad514bb139dd4250ee5f03cbd2344c733253a63737f408dc125105960b050e"
+    },
+    {
+      "path": "docs/CT-CERTIFICATION-2026-12-13.md",
+      "role": "doc",
+      "bytes": 1486,
+      "sha256": "732047aa6b2b0e8307ab651c01362a138cfce868a184160f275074e86195b820"
     },
     {
       "path": "docs/CURL-CLOSURE-2026-12-08.md",
@@ -2867,6 +2873,12 @@
       "role": "doc",
       "bytes": 9978,
       "sha256": "130d2e147a7a06476ba15c205ad7e2d04482f63d144a09f5ec5ee0fd4120c637"
+    },
+    {
+      "path": "docs/PERFORMANCE-FRONTIER-2026-12-13.md",
+      "role": "doc",
+      "bytes": 2290,
+      "sha256": "bccfa11987acbbc3863ba9672e95a1955e0bfe8f5ce9399350378e60b1e5fde9"
     },
     {
       "path": "docs/PERFORMANCE-FRONTIER-AB-2026-12-11.md",
@@ -3303,8 +3315,8 @@
     {
       "path": "docs/REACHABILITY-COMPLETENESS-SCOPE-2026-12-12.md",
       "role": "doc",
-      "bytes": 9710,
-      "sha256": "d5a23c410f4749d8290aab343cb9e16dfe0a450d32b67c7895777ac7b83322a5"
+      "bytes": 11919,
+      "sha256": "0642702f23bcca1783d0bca8046b5ed6d3f8cbbc95f973f790d73a58fe503060"
     },
     {
       "path": "docs/REENTRANCY-EDGE-AUDIT-2026-12-12.md",
@@ -3483,8 +3495,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 32193,
-      "sha256": "8c4f61b1e0e2061d15240980f3cf582b381ae6a88eeb640786e0ccb36e4de0a3"
+      "bytes": 38059,
+      "sha256": "fd4713365bf3712f17d074f976cfadc93793a178c40eeae1d2b65a2e8ef9c00a"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -4437,8 +4449,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2435086,
-      "sha256": "aa3ecd8af66d68b63462d382141bb5b1dc969d535cccee3eb6383561fc93179b"
+      "bytes": 2439104,
+      "sha256": "819927c8432a3f0374496c30a283f534c291e614569e069f1b2982ec428cae7b"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -4473,8 +4485,8 @@
     {
       "path": "forensics/tools/ct_release_gate.py",
       "role": "tool",
-      "bytes": 685597,
-      "sha256": "45179e9ae768383d7e45049ccd4f5575c5c61eee90b67f61eceebeb10d00c86d"
+      "bytes": 711506,
+      "sha256": "6ec25c4d7e7cc396054cf7a3576be4c8dfecbe4ab287b0275856c7c710e4ee51"
     },
     {
       "path": "forensics/tools/ct_witness_record.py",
@@ -6831,8 +6843,8 @@
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 166605,
-      "sha256": "c66c874c09e973e4c81e1af61179a532e3856a74ac5bac8096ec9a72cf9c05ef"
+      "bytes": 171426,
+      "sha256": "d87ceb1115e107600749640bbb4a32d1bf298b6ef5a59178dd557a592e1e34a7"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
@@ -7281,8 +7293,8 @@
     {
       "path": "forensics/tools/tests/test_read_set_trace.py",
       "role": "tool",
-      "bytes": 13691,
-      "sha256": "262b16922bc38b04c0582a618057f5111a39968aa13f623df649eacda2a67f54"
+      "bytes": 17226,
+      "sha256": "631228f779356980159d6c9d5be105c7440d0d1145d83d1ac9fd65f4f282c66f"
     },
     {
       "path": "forensics/tools/tests/test_rebind_locators.py",
@@ -13551,7 +13563,7 @@
   ],
   "court_tmp_reference_audit": {
     "tracked_files_referencing_court_tmp": 4621,
-    "tracked_textual_occurrences": 357542,
+    "tracked_textual_occurrences": 357547,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
