@@ -416,6 +416,94 @@ class ReadSetTraceTests(unittest.TestCase):
         self.assertEqual(report["counts"]["matched"], len(self.fx.inputs))
 
 
+class DeclarationHasherControls(unittest.TestCase):
+    """A declaration must not make an input appear observed.
+
+    The recorder hashes each declared input it was not handed a digest for and
+    records those opens in ``hasher_opens``.  The comparison subtracts them, so:
+
+    * a declared input whose only traced open is the hasher's is not matched
+      (over-declaration is detected, ``TRACE_NOT_OPENED`` + ``declaration_hasher``);
+    * a declared input the analysis also opens is matched;
+    * an undeclared analysis open still fails, even alongside a hashed input;
+    * a malformed ``hasher_opens`` row naming a non-declared path cannot mask
+      that undeclared read.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.fx = Fixture(Path(self.tmp).resolve())
+
+    def _mark_hasher(self, paths):
+        self.fx.read_set["hasher_opens"] = [
+            {"path": str(path), "opens": 1} for path in paths]
+        self.fx.receipt_path.write_text(json.dumps(self.fx.receipt, indent=2))
+
+    def test_declared_input_opened_only_by_the_hasher_is_not_matched(self):
+        target = self.fx.inputs[0]
+        self._mark_hasher([target])
+        # Each declared input is observed once; for ``target`` that single open
+        # is the recorder's declaration hashing open, not an analysis read.
+        self.fx.write_trace(self.fx.trace_lines())
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, rst.EXIT_CODES[rst.STATUS_NOT_OPENED])
+        self.assertEqual(report["status"], rst.STATUS_NOT_OPENED)
+        self.assertNotIn(str(target), report["matched"])
+        self.assertEqual([row["path"] for row in report["not_opened"]],
+                         [str(target)])
+        self.assertEqual(
+            [row["path"] for row in report["declaration_hasher"]],
+            [str(target)])
+        self.assertEqual(report["declaration_hasher"][0]["hasher_opens"], 1)
+        # The remaining declared inputs are genuinely matched.
+        self.assertEqual(report["counts"]["matched"], len(self.fx.inputs) - 1)
+
+    def test_declared_input_genuinely_read_by_the_analysis_is_matched(self):
+        target = self.fx.inputs[0]
+        self._mark_hasher([target])
+        lines = self.fx.trace_lines()
+        lines.append(str(target))  # the analysis read the file too
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertIn(str(target), report["matched"])
+        self.assertEqual(report["declaration_hasher"], [])
+        self.assertEqual(report["counts"]["matched"], len(self.fx.inputs))
+
+    def test_undeclared_analysis_read_still_fails_with_hasher_subtraction(self):
+        target = self.fx.inputs[0]
+        self._mark_hasher([target])
+        extra = self.fx.base / "artifacts/phase2/install/lib/libextra.so"
+        extra.parent.mkdir(parents=True, exist_ok=True)
+        extra.write_bytes(b"undeclared")
+        lines = self.fx.trace_lines()
+        lines.append(str(target))  # genuine analysis read of the hashed input
+        lines.append(str(extra))   # undeclared analysis read
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, rst.EXIT_CODES[rst.STATUS_UNDECLARED_ROOT])
+        self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
+        self.assertEqual([row["path"] for row in report["undeclared_root"]],
+                         [str(extra)])
+        self.assertIn(str(target), report["matched"])
+
+    def test_malformed_hasher_row_cannot_mask_an_undeclared_read(self):
+        extra = self.fx.base / "artifacts/phase2/install/lib/libextra.so"
+        extra.parent.mkdir(parents=True, exist_ok=True)
+        extra.write_bytes(b"undeclared")
+        # A hasher_opens row names a path that is not a declared input.
+        # Subtraction is restricted to declared inputs, so this cannot hide it.
+        self.fx.read_set["hasher_opens"] = [{"path": str(extra), "opens": 1}]
+        self.fx.receipt_path.write_text(json.dumps(self.fx.receipt, indent=2))
+        self.fx.write_trace(self.fx.trace_lines() + [str(extra)])
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, rst.EXIT_CODES[rst.STATUS_UNDECLARED_ROOT])
+        self.assertEqual([row["path"] for row in report["undeclared_root"]],
+                         [str(extra)])
+
+
 class InstalledHeaderTraceControls(unittest.TestCase):
     """Declared install headers are matched, and the trace stays a check.
 
@@ -455,11 +543,31 @@ class InstalledHeaderTraceControls(unittest.TestCase):
         return rst.evaluate(events, read_set, receipt=self._receipt(),
                             repo=self.tmp)
 
+    @staticmethod
+    def _traced_opens(headers, per_file=2):
+        """One line per copy of each header the trace observed.
+
+        ``per_file=2`` models the real run: the recorder hashes each declared
+        header once (its declaration-hashing open) and the analysis reads each
+        header once (the ``_header_texts`` glob).  ``per_file=1`` models a
+        header the analysis never read -- only the hasher touched it.
+        """
+        return [str(header) for header in headers
+                for _ in range(per_file)]
+
     def test_the_include_tree_is_declared_and_the_trace_matches(self):
         headers, read_set = self._declared_read_set()
-        report = self._run(headers, read_set)
+        # The read set records the recorder's hashing opens; the analysis also
+        # reads each header, so the trace observes two opens per header.
+        self.assertEqual(len(read_set["hasher_opens"]), len(headers))
+        self.assertEqual({row["path"] for row in read_set["hasher_opens"]},
+                         {str(h) for h in headers})
+        self.assertTrue(all(row["opens"] == 1
+                            for row in read_set["hasher_opens"]))
+        report = self._run(self._traced_opens(headers), read_set)
         self.assertEqual(report["status"], rst.STATUS_MATCHES)
         self.assertEqual(report["counts"]["matched"], len(headers))
+        self.assertEqual(report["counts"]["declaration_hasher"], 0)
         self.assertEqual(report["counts"]["undeclared_root"], 0)
         self.assertEqual(report["counts"]["not_opened"], 0)
 
@@ -467,16 +575,30 @@ class InstalledHeaderTraceControls(unittest.TestCase):
         self._write_headers(["c.h"])
         headers, read_set = self._declared_read_set()
         self.assertIn(self.hdr / "c.h", headers)
-        report = self._run(headers, read_set)
+        report = self._run(self._traced_opens(headers), read_set)
         self.assertEqual(report["status"], rst.STATUS_MATCHES)
         self.assertEqual(report["counts"]["matched"], len(headers))
+
+    def test_a_declared_header_the_analysis_never_reads_is_not_matched(self):
+        # Only the declaration hasher opens each header (once); the analysis
+        # never reads it.  The subtraction must leave no analysis open, so the
+        # declaration cannot self-fulfil and over-declaration is detected.
+        headers, read_set = self._declared_read_set()
+        report = self._run(self._traced_opens(headers, per_file=1), read_set)
+        self.assertEqual(report["status"], rst.STATUS_NOT_OPENED)
+        self.assertEqual(report["counts"]["matched"], 0)
+        self.assertEqual(report["counts"]["not_opened"], len(headers))
+        self.assertEqual(report["counts"]["declaration_hasher"], len(headers))
+        self.assertEqual(
+            [row["path"] for row in report["declaration_hasher"]],
+            sorted(str(h) for h in headers))
 
     def test_an_undeclared_non_header_under_the_prefix_still_fails(self):
         headers, read_set = self._declared_read_set()
         extra = self.install / "lib" / "libextra.so"
         extra.parent.mkdir(parents=True)
         extra.write_bytes(b"undeclared")
-        report = self._run([*headers, extra], read_set)
+        report = self._run([*self._traced_opens(headers), extra], read_set)
         self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
         self.assertEqual([row["path"] for row in report["undeclared_root"]],
                          [str(extra)])

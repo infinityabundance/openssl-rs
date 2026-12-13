@@ -77,6 +77,30 @@ under ``write_only_skipped`` rather than compared.  This matters because the
 edge-record sidecar is an *output*: creating it must not be read as an
 undeclared input.
 
+Declaration-hashing opens
+-------------------------
+The recorder hashes a declared input it was not already handed a digest for
+(``ReadSetRecorder.record`` without ``digest=``), and it records exactly those
+opens in the read set's ``hasher_opens`` field.  That open is **not** an analysis
+read: the analysis may never consume the file.  The comparison subtracts the
+declared hasher opens from the observed opens for each *declared* input, then
+matches only if at least one residual analysis open remains.  A declared input
+whose every traced open is the recorder's hashing open is listed in
+``declaration_hasher`` and counted as ``not_opened`` -- never ``matched`` -- so
+declaring a file cannot make it appear observed (over-declaration is detected).
+Subtraction is restricted to declared inputs, so a malformed ``hasher_opens``
+row naming a non-declared path cannot mask an undeclared finding.
+
+Residual weakness: ``hasher_opens`` is produced *inside* the traced process by
+the recorder, from its own hashing calls.  It is mechanically derived rather
+than free-form, and it now accounts for the recorder's own opens, but it is
+still a process self-report: an analysis that opened a declared input through a
+channel the recorder does not instrument, or that under-reported its hashing
+opens, would have that open counted as an analysis read.  Over-reporting is
+fail-closed (it can only turn a match into ``not_opened``); under-reporting is
+the unfixed direction.  This is a real improvement over counting the recorder's
+own opens as reads, not a syscall-level separation.
+
 Result-aware classification
 ---------------------------
 A trace line carries a syscall result when it ends ``= N``.  One that ends
@@ -402,6 +426,44 @@ def _input_path(row):
     return str(row)
 
 
+def _hasher_open_counts(read_set, repo):
+    """Normalised ``path -> opens`` from a read set's ``hasher_opens``.
+
+    The read set may express the recorder's declaration-hashing opens as a
+    list of ``{"path", "opens"}`` rows, a list of bare paths, or a ``{path:
+    opens}`` mapping.  These are the opens the recorder itself performed to
+    compute a declared input's digest; they are not analysis reads.  A row for
+    a path that is not a declared input is ignored here (the caller applies
+    subtraction only to declared paths), so a malformed read set cannot use
+    this field to mask an undeclared finding.
+    """
+    raw = read_set.get("hasher_opens")
+    if not raw:
+        return {}
+    if isinstance(raw, dict):
+        pairs = list(raw.items())
+    else:
+        pairs = []
+        for row in raw:
+            if isinstance(row, dict):
+                pairs.append((row.get("path"), row.get("opens", 1)))
+            else:
+                pairs.append((str(row), 1))
+    counts = {}
+    for path, opens in pairs:
+        if not path:
+            continue
+        try:
+            count = int(opens)
+        except (TypeError, ValueError):
+            count = 1
+        if count <= 0:
+            continue
+        key = normalize_path(str(path), cwd=str(repo))
+        counts[key] = counts.get(key, 0) + count
+    return counts
+
+
 def nested_read_set(doc):
     """Return the live ``read_set`` dict inside a receipt/read-set document."""
     if not isinstance(doc, dict):
@@ -524,6 +586,7 @@ def _base_report(status, *, traced=False):
         "result_known": None,
         "roots": [],
         "declared_inputs": [],
+        "declaration_hasher": [],
         "matched": [],
         "missing_input": [],
         "undeclared_root": [],
@@ -564,6 +627,10 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     for path in expected:
         expected_set.add(normalize_path(str(path), cwd=str(repo)))
     declared_expected = expected_set - set(declared)
+    # The recorder's own declaration-hashing opens, normalised per path.  These
+    # are not analysis reads and are subtracted below (for declared inputs
+    # only) so a declaration cannot make an input appear observed.
+    hasher_counts = _hasher_open_counts(read_set, repo)
     # A read set that declares nothing has no witness to compare against.
     if not declared and not expected_set:
         report = _base_report(STATUS_UNREADABLE)
@@ -577,6 +644,7 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     dir_roots = [root for root in roots if root["scope"] == "dir"]
 
     records = {}
+    open_counts = {}
     write_only = {}
     result_known_events = []
     for event in events:
@@ -591,12 +659,17 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
         record = records.setdefault(normal, {})
         if not event.get("result_known", True):
             record.setdefault("attempt", event)
+            # An attempt is an observed open on a result-unknown channel.
+            open_counts[normal] = open_counts.get(normal, 0) + 1
         elif not event.get("ok", True):
+            # A failed attempt consumed no bytes: not an open, not counted.
             record.setdefault("failed", event)
         else:
             is_dir = (bool(event.get("directory_flag"))
                       or os.path.isdir(normal))
             record.setdefault("dir" if is_dir else "read", event)
+            if not is_dir:
+                open_counts[normal] = open_counts.get(normal, 0) + 1
 
     report = _base_report(STATUS_MATCHES)
     report["trace_kind"] = header.get("trace_kind")
@@ -612,6 +685,15 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     report["roots"] = roots
     report["declared_inputs"] = sorted(declared)
     report["declared_read_set_complete"] = read_set.get("read_set_complete")
+    report["hasher_opens_declared"] = sorted(hasher_counts)
+
+    # Observed opens not attributable to the recorder's declaration hashing.
+    # Subtraction is applied only to declared inputs: a ``hasher_opens`` row
+    # naming a non-declared path is ignored so it cannot mask a finding.
+    analysis_opens = {}
+    for normal, observed in open_counts.items():
+        accounted = hasher_counts.get(normal, 0) if normal in declared else 0
+        analysis_opens[normal] = max(0, observed - accounted)
 
     opened = set()
 
@@ -644,9 +726,14 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
                 "reason": reason})
 
     for normal, record in records.items():
+        has_analysis_open = analysis_opens.get(normal, 0) >= 1
         if "read" in record:
-            opened.add(normal)
-            _classify(normal, record["read"])
+            if has_analysis_open:
+                opened.add(normal)
+                _classify(normal, record["read"])
+            # else: every traced open of this path was the declaration hasher's;
+            # it is reported in ``declaration_hasher`` and, if declared, as
+            # ``not_opened`` -- never as ``matched``.
         elif "dir" in record:
             event = record["dir"]
             report["directory_probe"].append({
@@ -664,11 +751,27 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
             })
         elif "attempt" in record:
             event = record["attempt"]
-            if normal in declared:
-                # Attempt-based matching is permitted only for a declared
-                # input; an undeclared attempt stays a finding below.
-                opened.add(normal)
-            _classify(normal, event)
+            if has_analysis_open:
+                if normal in declared:
+                    # Attempt-based matching is permitted only for a declared
+                    # input; an undeclared attempt stays a finding below.
+                    opened.add(normal)
+                _classify(normal, event)
+
+    # A declared input whose every traced open is the recorder's declaration
+    # hashing open was not read by the analysis.  Report it explicitly; because
+    # it is not in ``opened`` it also lands in ``not_opened`` and fails the
+    # trace, so over-declaration is detected rather than self-fulfilled.
+    for normal in sorted(hasher_counts):
+        if normal not in declared:
+            continue
+        if analysis_opens.get(normal, 0) >= 1:
+            continue
+        report["declaration_hasher"].append({
+            "path": normal,
+            "hasher_opens": hasher_counts[normal],
+            "observed_opens": open_counts.get(normal, 0),
+        })
 
     for normal in sorted(declared):
         if normal not in opened:
@@ -682,6 +785,7 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     report["out_of_scope"].sort(key=lambda row: row["path"])
     report["failed_attempts"].sort(key=lambda row: row["path"])
     report["directory_probe"].sort(key=lambda row: row["path"])
+    report["declaration_hasher"].sort(key=lambda row: row["path"])
 
     if not events:
         report["status"] = STATUS_UNREADABLE
@@ -689,30 +793,40 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     else:
         report["status"] = _select_status(report)
         if report["status"] == STATUS_MATCHES:
+            suffix = ""
+            if hasher_counts:
+                suffix = (
+                    "; the recorder's declaration-hashing opens were "
+                    "subtracted and are not counted as analysis reads")
             if report["result_known"]:
                 report["note"] = (
                     "every traced in-scope regular-file open is declared and "
                     "every declared input was successfully opened; failed "
                     "attempts and directory probes are listed, not reads; "
                     "this is scoped to the declared roots and does not prove "
-                    "channels outside the traced process tree")
+                    "channels outside the traced process tree" + suffix)
             else:
                 report["note"] = (
                     "the trace carries no syscall result (result_known: "
                     "false); declared inputs are matched by attempt, and an "
                     "undeclared attempt under a declared root remains a "
                     "finding, but success of any traced open is unknown, so "
-                    "this is not a syscall-level proof")
+                    "this is not a syscall-level proof" + suffix)
         else:
             report["note"] = (
                 "the trace and the recorded read set disagree; see the "
                 "per-class lists")
+            if report["declaration_hasher"]:
+                report["note"] += (
+                    "; a declared input whose only traced opens were the "
+                    "recorder's declaration-hashing opens is listed in "
+                    "declaration_hasher and counted as unread (not_opened)")
 
     report["traced"] = report["status"] not in (
         STATUS_UNREADABLE, STATUS_NOT_RUN)
     for key in ("matched", "missing_input", "undeclared_root", "not_opened",
                 "out_of_scope", "write_only_skipped", "declared_inputs",
-                "failed_attempts", "directory_probe"):
+                "declaration_hasher", "failed_attempts", "directory_probe"):
         report["counts"][key] = len(report[key])
     return report
 
@@ -775,6 +889,7 @@ def _emit(report, args):
               f"traced={str(report['traced']).lower()} "
               f"inputs={counts.get('declared_inputs', 0)} "
               f"matched={counts.get('matched', 0)} "
+              f"declaration_hasher={counts.get('declaration_hasher', 0)} "
               f"undeclared_root={counts.get('undeclared_root', 0)} "
               f"missing_input={counts.get('missing_input', 0)} "
               f"not_opened={counts.get('not_opened', 0)} "

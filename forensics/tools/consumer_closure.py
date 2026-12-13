@@ -1197,7 +1197,12 @@ def declare_install_headers(install, recorder, **kwargs) -> list:
 
     Each header is hashed once by the recorder (streamed and cached by path),
     and the returned paths are also the declared expected set, so ``inputs[]``
-    and ``expected[]`` are extended from one independent enumeration.
+    and ``expected[]`` are extended from one independent enumeration.  Those
+    hashing opens are recorded as declaration-hasher opens
+    (:meth:`ReadSetRecorder.hasher_opens`) rather than as analysis reads, so a
+    declared header cannot appear observed merely because it was declared: an
+    independent trace subtracts exactly these opens and a header the analysis
+    never opens is still reported unread.
     """
     headers = install_header_inputs(install, **kwargs)
     for path in headers:
@@ -1215,10 +1220,15 @@ class ReadSetRecorder:
     :meth:`record` so the bytes are not hashed twice.
     """
 
-    __slots__ = ("_records",)
+    __slots__ = ("_records", "_hasher_opens")
 
     def __init__(self) -> None:
         self._records: dict[str, dict] = {}
+        # ``path -> opens`` for files this recorder opened *only* to compute a
+        # declaration digest.  These are not analysis reads: the analysis did
+        # not consume the bytes.  An independent trace subtracts them so that
+        # declaring an input cannot make it appear observed.
+        self._hasher_opens: dict[str, int] = {}
 
     def record(self, path, *, digest=None) -> str:
         """Record that ``path`` was read; return its sha256 (cached).
@@ -1227,6 +1237,12 @@ class ReadSetRecorder:
         actually read; it is trusted and the file is not re-hashed.  ``size``
         is always observed from the filesystem so a stale caller digest cannot
         also misreport the extent.
+
+        When no ``digest`` is supplied the recorder opens the file to compute
+        one.  That open exists only to bind a declared input to a digest and is
+        counted in :meth:`hasher_opens`, not treated as an analysis read.  A
+        caller that already read the file passes its digest and no hashing open
+        is performed, so every remaining traced open is an analysis open.
         """
         p = Path(path)
         key = str(p)
@@ -1236,6 +1252,7 @@ class ReadSetRecorder:
         size = int(p.stat().st_size)
         if digest is None:
             digest = sha256_file(p)
+            self._hasher_opens[key] = self._hasher_opens.get(key, 0) + 1
         self._records[key] = {"path": key, "size": size,
                               "sha256": str(digest)}
         return str(digest)
@@ -1243,6 +1260,18 @@ class ReadSetRecorder:
     def digest_for(self, path) -> str | None:
         rec = self._records.get(str(Path(path)))
         return rec["sha256"] if rec is not None else None
+
+    def hasher_opens(self) -> list[dict]:
+        """Declared inputs opened only to compute a declaration digest.
+
+        Each entry is ``{"path", "opens"}``.  ``opens`` is the number of
+        hashing opens the recorder performed for that path (at most one, since
+        a path is hashed once and then cached).  The independent read-set trace
+        comparison subtracts these opens per path, so a declared input whose
+        only traced opens are the recorder's is not counted as read.
+        """
+        return [{"path": key, "opens": self._hasher_opens[key]}
+                for key in sorted(self._hasher_opens)]
 
     def rows(self) -> list[dict]:
         """The recorded inputs, sorted by path (a fresh list of copies)."""
@@ -1277,6 +1306,7 @@ def read_set_summary(recorder: ReadSetRecorder, expected,
     """
     observed_rows = recorder.rows()
     observed = {row["path"] for row in observed_rows}
+    hasher_rows = recorder.hasher_opens()
     expected_set = {str(Path(p)) for p in (expected or ())}
     missing = sorted(expected_set - observed)
     extra = sorted(observed - expected_set)
@@ -1292,6 +1322,8 @@ def read_set_summary(recorder: ReadSetRecorder, expected,
         "domain": READ_SET_ROOT_DOMAIN,
         "inputs": observed_rows,
         "input_count": len(observed_rows),
+        "hasher_opens": hasher_rows,
+        "hasher_open_count": len(hasher_rows),
         "expected": sorted(expected_set),
         "expected_count": len(expected_set),
         "missing": missing,
@@ -1302,8 +1334,11 @@ def read_set_summary(recorder: ReadSetRecorder, expected,
             "every whole-file input the derivation opened is recorded and "
             "compared against the receipt's declared input set; a missing "
             "expected input or a read outside the set makes completeness "
-            "false.  The witness scopes the declared inputs; it does not "
-            "prove the declaration is exhaustive over future code."),
+            "false.  ``hasher_opens`` lists inputs the recorder opened only "
+            "to compute a declaration digest; an independent trace subtracts "
+            "those opens, so declaring an input cannot make it appear read.  "
+            "The witness scopes the declared inputs; it does not prove the "
+            "declaration is exhaustive over future code."),
     }
 
 
