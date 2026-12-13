@@ -1223,6 +1223,315 @@ class StructFieldDispatchContractControls(unittest.TestCase):
         self.assertIn("field-contract", row["check"]["procedure"])
 
 
+class ConfModuleFieldContractControls(unittest.TestCase):
+    """The ``ConfModule.init``/``finish`` external-ABI field contracts.
+
+    The target set is open (``CONF_module_add`` and a loaded DSO's
+    ``OPENSSL_init``/``OPENSSL_finish``), so the checkable obligation is
+    structural: the reader load sits at the declared offset in
+    ``CONF_modules_load`` and the named installer stores its parameter to that
+    offset.  A stack store is not an installer store; an unregistered offset, a
+    foreign reader, an absent installer and an installer that never stores the
+    offset all keep the row failing.
+    """
+
+    DIGEST = "e" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    FSTART = 0x700000
+    INSTALLER = 0x800000
+    INSTALLER_SYMBOL = (
+        "_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime7confmod10module_add"
+        ".llvm.12018629563290907168")
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest, symbols):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+            self._symbols = symbols
+
+        def symbol_addresses_by_name(self):
+            return self._symbols
+
+    @classmethod
+    def _graph(cls, *, offset=0x10, reader="CONF_modules_load",
+               installer_insns=None, include_installer=True):
+        reader_insns = [
+            (cls.FSTART, "mov    0x%x(%%r13),%%r15" % offset),
+            (cls.FSTART + 5, "test   %r15,%r15"),
+            (cls.FSTART + 8, "call   *%r15"),
+        ]
+        functions = [(cls.FSTART, reader_insns)]
+        funcs = {cls.FSTART: reader}
+        symbols = {}
+        if include_installer:
+            if installer_insns is None:
+                installer_insns = ["mov    %r13,0x10(%r14)",
+                                   "mov    %rbp,0x18(%r14)"]
+            body = [(cls.INSTALLER + i * 4, text)
+                    for i, text in enumerate(installer_insns)]
+            functions.append((cls.INSTALLER, body))
+            funcs[cls.INSTALLER] = "module_add"
+            symbols[cls.INSTALLER_SYMBOL] = [cls.INSTALLER]
+        return cls._FakeGraph(functions, funcs, cls.DIGEST, symbols)
+
+    @classmethod
+    def _site(cls):
+        return {
+            "dso": "libcrypto.so.3",
+            "function": hex(cls.FSTART),
+            "call_site": hex(cls.FSTART + 8),
+            "reason": "reg-top",
+            "class": "materialised",
+            "text": "call   *%r15",
+        }
+
+    @classmethod
+    def _check(cls, **kwargs):
+        graph = cls._graph(**kwargs)
+        site = cls._site()
+        with mock.patch.multiple(
+                cd,
+                _slot_dso_path=mock.Mock(
+                    return_value=Path("/fake/libcrypto.so.3")),
+                _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+                _slot_graph=mock.Mock(return_value=graph)):
+            return cd._slot_contract_check(site, cls.IDENTITY, cd.REPO_ROOT)
+
+    def test_the_registry_records_both_field_contracts(self) -> None:
+        for offset, field in ((0x10, "init"), (0x18, "finish")):
+            contract = cd.FIELD_CONTRACTS[offset]
+            self.assertEqual(contract["kind"], "conf-module")
+            self.assertEqual(contract["field"], field)
+            for key in ("reader_function_suffixes", "installer_symbol_suffixes",
+                        "writer", "writer_source", "interface", "target_set",
+                        "assumption", "scope", "falsifier"):
+                self.assertIn(key, contract)
+            self.assertIn("open", contract["target_set"].lower())
+
+    def test_the_init_positive_case_records_the_observation(self) -> None:
+        record = self._check(offset=0x10)
+        self.assertIsNotNone(record)
+        result = record["result"]
+        self.assertEqual(result["decision"], "bounded")
+        self.assertEqual(result["contract"], "abi-contract:field:ConfModule.init")
+        self.assertEqual(result["field"], "init")
+        self.assertEqual(result["offset"], hex(0x10))
+        self.assertEqual(result["reader_function"], "CONF_modules_load")
+        self.assertEqual(result["installer_store_sites"], [hex(self.INSTALLER)])
+        self.assertIn("open", result["target_set"].lower())
+
+    def test_the_finish_positive_case_records_the_observation(self) -> None:
+        record = self._check(offset=0x18)
+        self.assertIsNotNone(record)
+        result = record["result"]
+        self.assertEqual(result["contract"],
+                         "abi-contract:field:ConfModule.finish")
+        self.assertEqual(result["field"], "finish")
+        self.assertEqual(result["offset"], hex(0x18))
+        self.assertEqual(result["installer_store_sites"],
+                         [hex(self.INSTALLER + 4)])
+
+    def test_an_unregistered_offset_still_fails(self) -> None:
+        self.assertIsNone(self._check(offset=0x20))
+
+    def test_a_reader_outside_the_declared_scope_fails(self) -> None:
+        self.assertIsNone(self._check(offset=0x10, reader="some_other_reader"))
+
+    def test_an_absent_installer_fails(self) -> None:
+        self.assertIsNone(self._check(offset=0x10, include_installer=False))
+
+    def test_an_installer_that_never_stores_the_offset_fails(self) -> None:
+        self.assertIsNone(self._check(
+            offset=0x10, installer_insns=["mov    %rax,0x20(%r14)"]))
+
+    def test_a_stack_store_is_not_an_installer_store(self) -> None:
+        # The same displacement off %rsp is a frame slot, not a ConfModule field.
+        self.assertIsNone(self._check(
+            offset=0x10, installer_insns=["mov    %rax,0x10(%rsp)"]))
+
+
+class ProviderMethodSlotContractControls(unittest.TestCase):
+    """The in-image provider method-table slot contracts.
+
+    A ``call *disp(%base)`` is invisible to the register-load scans.  The
+    contract enumerates the target from the candidate image: each declared table
+    exists exactly once, its slot holds an in-image function start whose symbol
+    names the mechanism.  A different displacement, a foreign reader, an absent
+    or duplicated table, a null/non-start slot and an unrelated target all keep
+    the row failing.
+    """
+
+    DIGEST = "f" * 64
+    IDENTITY = {
+        "install_prefix": "artifacts/install",
+        "libcrypto_so_3_sha256": DIGEST,
+    }
+    FSTART = 0x900000
+    CHACHA_TABLE = 0xA00000
+    CHACHA_TARGET = 0xB00000
+    CHACHA_SYMBOL = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs8provider6cipher"
+                     "15chacha20_cipher")
+    CHACHA_TABLE_SYMBOL = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs8provider6cipher"
+                           "11CHACHA20_HW")
+    DSA_TABLE = 0xA10040
+    RSA_TABLE = 0xA10080
+    DSA_TARGET = 0xB10010
+    RSA_TARGET = 0xB10020
+    DSA_SYMBOL = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs8provider17decode_msblob2key"
+                  "15dsa_decode_void")
+    RSA_SYMBOL = ("_RNvNtNtCshtNhG5WbMty_10openssl_rs8provider17decode_msblob2key"
+                  "15rsa_decode_void")
+
+    class _FakeGraph:
+        def __init__(self, functions, funcs, digest, symbols, u64, start_set,
+                     sym_at):
+            self.path = Path("libcrypto.so.3")
+            self.sha256 = digest
+            self.functions = functions
+            self.funcs = funcs
+            self._symbols = symbols
+            self._u64 = u64
+            self.start_set = start_set
+            self._sym_at = sym_at
+
+        def symbol_addresses_by_name(self):
+            return self._symbols
+
+        def read_u64(self, addr):
+            return self._u64.get(addr)
+
+        def symbol_at(self, addr):
+            return self._sym_at.get(addr)
+
+    @classmethod
+    def _chacha_graph(cls, *, displacement=0x8,
+                      reader="chacha20_poly1305_aead_cipher",
+                      target=CHACHA_TARGET, symbol=CHACHA_SYMBOL,
+                      tables=None):
+        insns = [(cls.FSTART, "call   *0x%x(%%rbx)" % displacement)]
+        functions = [(cls.FSTART, insns)]
+        funcs = {cls.FSTART: reader}
+        if tables is None:
+            tables = {(cls.CHACHA_TABLE_SYMBOL): cls.CHACHA_TABLE}
+        symbols = {name: [addr] for name, addr in tables.items()}
+        u64 = {}
+        for addr in tables.values():
+            u64[addr + displacement] = target
+        return cls._FakeGraph(functions, funcs, cls.DIGEST, symbols, u64,
+                              {target} if target else set(),
+                              {target: symbol} if target else {})
+
+    @classmethod
+    def _msblob_graph(cls, *, displacement=0x18,
+                      reader="msblob2key_decode", dsa=DSA_TARGET,
+                      rsa=RSA_TARGET, dsa_symbol=DSA_SYMBOL,
+                      rsa_symbol=RSA_SYMBOL):
+        insns = [(cls.FSTART, "call   *0x%x(%%r13)" % displacement)]
+        functions = [(cls.FSTART, insns)]
+        funcs = {cls.FSTART: reader}
+        symbols = {
+            "_RNvNtNtCshtNhG5WbMty_10openssl_rs8provider17decode_msblob2key"
+            "15MSTYPE2DSA_DESC": [cls.DSA_TABLE],
+            "_RNvNtNtCshtNhG5WbMty_10openssl_rs8provider17decode_msblob2key"
+            "15MSTYPE2RSA_DESC": [cls.RSA_TABLE],
+        }
+        u64 = {cls.DSA_TABLE + displacement: dsa,
+               cls.RSA_TABLE + displacement: rsa}
+        start_set = {t for t in (dsa, rsa) if t}
+        sym_at = {t: s for t, s in ((dsa, dsa_symbol), (rsa, rsa_symbol)) if t}
+        return cls._FakeGraph(functions, funcs, cls.DIGEST, symbols, u64,
+                              start_set, sym_at)
+
+    @classmethod
+    def _check(cls, graph, *, text, call_site=None, cls_="field"):
+        site = {
+            "dso": "libcrypto.so.3",
+            "function": hex(cls.FSTART),
+            "call_site": hex(cls.FSTART if call_site is None else call_site),
+            "reason": "base-slot-partial",
+            "class": cls_,
+            "text": text,
+        }
+        with mock.patch.multiple(
+                cd,
+                _slot_dso_path=mock.Mock(
+                    return_value=Path("/fake/libcrypto.so.3")),
+                _slot_dso_digest=mock.Mock(return_value=cls.DIGEST),
+                _slot_graph=mock.Mock(return_value=graph)):
+            return cd._slot_contract_check(site, cls.IDENTITY, cd.REPO_ROOT)
+
+    def test_the_registry_records_both_slot_contracts(self) -> None:
+        by_offset = {c["offset"]: c for c in cd.PROVIDER_METHOD_SLOT_CONTRACTS}
+        self.assertIn(0x8, by_offset)
+        self.assertIn(0x18, by_offset)
+        for contract in cd.PROVIDER_METHOD_SLOT_CONTRACTS:
+            for key in ("reader_function_suffixes", "table_symbol_suffixes",
+                        "target_symbol_parts", "interface", "assumption",
+                        "scope", "falsifier"):
+                self.assertIn(key, contract)
+
+    def test_the_chacha_positive_case_enumerates_one_target(self) -> None:
+        record = self._check(self._chacha_graph(), text="call   *0x8(%rbx)")
+        self.assertIsNotNone(record)
+        result = record["result"]
+        self.assertEqual(result["decision"], "bounded")
+        self.assertEqual(
+            result["contract"],
+            "abi-contract:provider-method-slot:CHACHA20_HW.cipher")
+        self.assertEqual(result["observed_targets"], [hex(self.CHACHA_TARGET)])
+        self.assertEqual(result["tables"], {
+            "CHACHA20_HW": hex(self.CHACHA_TABLE)})
+        self.assertEqual(result["target_symbols"], [self.CHACHA_SYMBOL])
+
+    def test_the_msblob_positive_case_enumerates_two_targets(self) -> None:
+        record = self._check(self._msblob_graph(), text="call   *0x18(%r13)")
+        self.assertIsNotNone(record)
+        result = record["result"]
+        self.assertEqual(
+            result["contract"],
+            "abi-contract:provider-method-slot:MSBLOB_DESC.read_private_key")
+        self.assertEqual(result["observed_targets"],
+                         [hex(self.DSA_TARGET), hex(self.RSA_TARGET)])
+
+    def test_a_different_displacement_on_the_same_function_fails(self) -> None:
+        self.assertIsNone(self._check(
+            self._chacha_graph(displacement=0x10),
+            text="call   *0x10(%rbx)"))
+
+    def test_a_foreign_reader_on_the_same_pattern_fails(self) -> None:
+        self.assertIsNone(self._check(
+            self._chacha_graph(reader="some_other_cipher"),
+            text="call   *0x8(%rbx)"))
+
+    def test_an_absent_table_fails(self) -> None:
+        self.assertIsNone(self._check(
+            self._chacha_graph(tables={}), text="call   *0x8(%rbx)"))
+
+    def test_a_null_slot_fails(self) -> None:
+        self.assertIsNone(self._check(
+            self._chacha_graph(target=None), text="call   *0x8(%rbx)"))
+
+    def test_a_target_that_is_not_a_function_start_fails(self) -> None:
+        graph = self._chacha_graph()
+        graph.start_set = set()
+        self.assertIsNone(self._check(graph, text="call   *0x8(%rbx)"))
+
+    def test_a_target_symbol_outside_the_mechanism_fails(self) -> None:
+        self.assertIsNone(self._check(
+            self._chacha_graph(symbol="unrelated_function"),
+            text="call   *0x8(%rbx)"))
+
+    def test_an_msblob_symbol_outside_the_mechanism_fails(self) -> None:
+        self.assertIsNone(self._check(
+            self._msblob_graph(dsa_symbol="unrelated_function"),
+            text="call   *0x18(%r13)"))
+
+
 class OpaqueContractControls(unittest.TestCase):
     """A contract is scoped only with an assumption, a scope and a falsifier."""
 

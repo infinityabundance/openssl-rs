@@ -301,7 +301,141 @@ FIELD_CONTRACTS = {
             "OSSL_FUNC_STORE_CLOSE entry is not file_close, or a target outside "
             "the declared set"),
     },
+    # ``ConfModule::init`` -- ``src/runtime/confmod/mod.rs:214-232``.  On
+    # x86-64 the ``#[repr(C)]`` layout places it at offset 0x10; the reader in
+    # ``CONF_modules_load`` (mod.rs:1115) loads it and calls it for each module.
+    # The target set is open (an application registers a callback through
+    # ``CONF_module_add`` or a DSO exports ``OPENSSL_init``), so this is an
+    # external ABI contract: the checkable obligation is the reader/field and
+    # the documented installer's store, never a target enumeration.
+    0x10: {
+        "kind": "conf-module",
+        "id": "abi-contract:field:ConfModule.init",
+        "struct": "ConfModule",
+        "field": "init",
+        "offset": 0x10,
+        "reader_function_suffixes": ("CONF_modules_load",),
+        "installer_symbol_suffixes": ("module_add", "CONF_module_add"),
+        "interface": (
+            "conf_init_func *init, registered by CONF_module_add or bound from a "
+            "loaded DSO's OPENSSL_init"),
+        "writer": "module_add",
+        "writer_source": "src/runtime/confmod/mod.rs:854",
+        "target_set": (
+            "open: the module init callback registered by CONF_module_add or held "
+            "by a loaded DSO's OPENSSL_init; no target enumeration is possible or "
+            "claimed"),
+        "assumption": (
+            "offset 0x10 of ConfModule is the module init callback; its only "
+            "writer is module_add, which stores its ifunc parameter at that "
+            "offset, and the only in-image reader is CONF_modules_load"),
+        "scope": (
+            "one reader load in CONF_modules_load reaching the indirect call "
+            "register; a store to offset 0x10 in the named installer function; "
+            "the documented CONF_module_add / OPENSSL_init registration seam"),
+        "falsifier": (
+            "a reader in another function, no store to offset 0x10 by the named "
+            "installer, or a second installer writer"),
+    },
+    # ``ConfModule::finish`` -- mod.rs:214-232, offset 0x18; read and called by
+    # ``CONF_modules_load`` (mod.rs:1122) on the error/cleanup paths.
+    0x18: {
+        "kind": "conf-module",
+        "id": "abi-contract:field:ConfModule.finish",
+        "struct": "ConfModule",
+        "field": "finish",
+        "offset": 0x18,
+        "reader_function_suffixes": ("CONF_modules_load",),
+        "installer_symbol_suffixes": ("module_add", "CONF_module_add"),
+        "interface": (
+            "conf_finish_func *finish, registered by CONF_module_add or bound from "
+            "a loaded DSO's OPENSSL_finish"),
+        "writer": "module_add",
+        "writer_source": "src/runtime/confmod/mod.rs:854",
+        "target_set": (
+            "open: the module finish callback registered by CONF_module_add or "
+            "held by a loaded DSO's OPENSSL_finish; no target enumeration is "
+            "possible or claimed"),
+        "assumption": (
+            "offset 0x18 of ConfModule is the module finish callback; its only "
+            "writer is module_add, which stores its ffunc parameter at that "
+            "offset, and the only in-image reader is CONF_modules_load"),
+        "scope": (
+            "one reader load in CONF_modules_load reaching the indirect call "
+            "register; a store to offset 0x18 in the named installer function; "
+            "the documented CONF_module_add / OPENSSL_finish registration seam"),
+        "falsifier": (
+            "a reader in another function, no store to offset 0x18 by the named "
+            "installer, or a second installer writer"),
+    },
 }
+
+# --------------------------------------------------------------------------- #
+# in-image provider method-slot contracts (memory-operand dispatch)
+# --------------------------------------------------------------------------- #
+#
+# A ``base-slot-partial`` residual can be a ``call *disp(%base)`` whose base is
+# a pointer to an in-image, link-time-constant provider method table (the
+# provider's ``ProvCipherHw`` or ``keymgmt`` descriptor), not a register the
+# resolver can bound.  The table and its slot are image facts: the symbol is in
+# the candidate's own symbol table, and the pointer stored at the slot is an
+# in-image function start.  The target set is therefore *closed* and can be
+# enumerated from the image -- no pinned call displacement beyond the declared
+# slot, and no class widening: an unregistered reader function, a different
+# displacement, an absent/double table, or a slot that is not an in-image
+# function start all fail closed.
+PROVIDER_METHOD_SLOT_CONTRACTS = (
+    {
+        "id": "abi-contract:provider-method-slot:CHACHA20_HW.cipher",
+        "kind": "provider-method-slot",
+        "struct": "ProvCipherHwChacha20",
+        "field": "cipher",
+        "offset": 0x8,
+        "reader_function_suffixes": ("chacha20_poly1305_aead_cipher",),
+        "table_symbol_suffixes": ("CHACHA20_HW",),
+        "target_symbol_parts": ("provider6cipher", "chacha20_cipher"),
+        "interface": (
+            "ProvCipherHw.cipher, the chacha20 block-cipher implementation "
+            "(src/provider/cipher.rs:15287 ProvCipherHwChacha20, :15484 "
+            "CHACHA20_HW, :16698 call)"),
+        "assumption": (
+            "the chacha dispatch reads offset 0x8 of the in-image CHACHA20_HW "
+            "table and calls the chacha20_cipher entry"),
+        "scope": (
+            "the one reader load in chacha20_poly1305_aead_cipher; the single "
+            "CHACHA20_HW table in the candidate image; its cipher entry"),
+        "falsifier": (
+            "a reader in another function, a different displacement, an absent or "
+            "duplicated CHACHA20_HW table, or a slot that is not the in-image "
+            "chacha20_cipher function start"),
+    },
+    {
+        "id": "abi-contract:provider-method-slot:MSBLOB_DESC.read_private_key",
+        "kind": "provider-method-slot",
+        "struct": "Msblob2KeyDesc",
+        "field": "read_private_key",
+        "offset": 0x18,
+        "reader_function_suffixes": ("msblob2key_decode",),
+        "table_symbol_suffixes": ("MSTYPE2DSA_DESC", "MSTYPE2RSA_DESC"),
+        "target_symbol_parts": ("decode_msblob2key", "decode_void"),
+        "interface": (
+            "Msblob2KeyDesc.read_private_key, the key-body reader "
+            "(src/provider/decode_msblob2key.rs:81, table literal :499, call "
+            ":316)"),
+        "assumption": (
+            "the msblob decode reads offset 0x18 of the in-image "
+            "MSTYPE2DSA_DESC / MSTYPE2RSA_DESC descriptor tables and calls the "
+            "dsa_decode_void / rsa_decode_void entry"),
+        "scope": (
+            "the one reader load in msblob2key_decode; the single in-image "
+            "MSTYPE2DSA_DESC and MSTYPE2RSA_DESC descriptors; their "
+            "read_private_key entries"),
+        "falsifier": (
+            "a reader in another function, a different displacement, an absent or "
+            "duplicated descriptor table, or a slot that is not the in-image "
+            "dsa_decode_void / rsa_decode_void function start"),
+    },
+)
 
 # Fields deliberately left without a contract.  The reason is the honest one:
 # the value is an arbitrary application callback with no in-image target to
@@ -1357,6 +1491,58 @@ def _field_load(site: dict, graph) -> dict | None:
     return None
 
 
+def _memory_call_load(site: dict, graph) -> dict | None:
+    """A ``call *disp(%base)`` memory-operand dispatch, or ``None``.
+
+    This is the shape a provider method-table call compiles to: the call
+    operand is the table slot itself (``call *0x8(%rbx)``), not a register
+    loaded from it, so :func:`_slot_load` and :func:`_field_load` cannot see it.
+    Only the exact operand shape is accepted; the caller function is returned
+    so a contract can require the declared reader.
+    """
+    try:
+        fstart = _as_address(site.get("function"))
+        call_site = _as_address(site.get("call_site"))
+    except (TypeError, ValueError):
+        return None
+    insns = _function_insns(graph, fstart)
+    if not insns:
+        return None
+    call_text = next((text for addr, text in insns if addr == call_site), None)
+    if call_text is None:
+        call_text = site.get("text") or ""
+    m = re.match(r"^call\w*\s+\*(0x[0-9a-f]+)\(%([a-z0-9]+)\)\s*$",
+                 call_text.strip())
+    if not m:
+        return None
+    if m.group(2) in ("rip", "eip"):
+        # A RIP-relative call is a PLT/sibling export reference, not a
+        # provider method-table slot; it is a different mechanism.
+        return None
+    return {
+        "displacement": int(m.group(1), 16),
+        "base_register": "%" + m.group(2),
+        "load_site": call_site,
+        "function_start": fstart,
+        "text": call_text,
+        "shape": "memory-operand",
+    }
+
+
+def _provider_method_contract(mem: dict, graph) -> dict | None:
+    """The registered provider method-slot contract for this memory call."""
+    funcs = getattr(graph, "funcs", {})
+    reader = funcs.get(mem.get("function_start"), "")
+    for contract in PROVIDER_METHOD_SLOT_CONTRACTS:
+        if mem.get("displacement") != contract["offset"]:
+            continue
+        if not any(suffix in reader
+                   for suffix in contract["reader_function_suffixes"]):
+            continue
+        return contract
+    return None
+
+
 def _slot_writer_records(graph, slots=None) -> dict[int, list[dict]]:
     """Every store to a watched slot, keyed by slot address.
 
@@ -1656,6 +1842,164 @@ def _dispatch_function(graph, table: int, wanted_id: int) -> int | None:
     return None
 
 
+def _observe_conf_module_field(contract: dict, load: dict, graph, digest: str,
+                                dso_path: Path) -> dict | None:
+    """Observe a ``ConfModule.init``/``finish`` external-ABI contract.
+
+    The target set is open (``CONF_module_add`` and a loaded DSO's
+    ``OPENSSL_init``/``OPENSSL_finish`` are public seams), so nothing here
+    enumerates targets.  The checkable obligation is structural: the load sits
+    at the declared offset in ``CONF_modules_load``, and the named installer
+    (``module_add``/``CONF_module_add``) stores its parameter to that offset.
+    """
+    if load.get("offset") != contract["offset"]:
+        return None
+    funcs = getattr(graph, "funcs", {})
+    reader_name = funcs.get(load.get("function_start"), "")
+    if not any(suffix in reader_name
+               for suffix in contract["reader_function_suffixes"]):
+        return None
+    names = graph.symbol_addresses_by_name()
+    # The installer is matched by *containment*: the crate's ``module_add``
+    # symbol carries an ``.llvm.<hash>`` suffix, so a strict ``endswith`` would
+    # miss it.  Only a symbol that names the installer is admitted; a stack
+    # store is never an installer store (see the base-register guard below).
+    installer_addrs = sorted({
+        addr for needle in contract["installer_symbol_suffixes"]
+        for name, addrs in names.items() if needle in name
+        for addr in addrs})
+    if not installer_addrs:
+        return None
+    store_sites = []
+    for start in installer_addrs:
+        for addr, text in _function_insns(graph, start) or []:
+            mn, ops = _instruction_parts(text)
+            if mn != "mov" or len(ops) < 2:
+                continue
+            m = re.fullmatch(r"0x([0-9a-f]+)\(%([a-z0-9]+)\)", ops[-1].strip())
+            if not m:
+                continue
+            # A frame store is not a `ConfModule` field store.
+            if m.group(2) in ("rsp", "esp"):
+                continue
+            if int(m.group(1), 16) == contract["offset"]:
+                store_sites.append(addr)
+    if not store_sites:
+        return None
+    dso_rel = _dso_rel(dso_path)
+    load_site = int(str(load["load_site"]), 0)
+    return {
+        "procedure": (
+            "field-contract %s: disassemble the recorded candidate DSO with "
+            "forensics/tools/consumer_closure.py's DsoGraph; at %s confirm the "
+            "indirect call register %s is loaded from offset %#x off %s in %s; "
+            "confirm the named installer stores to the same offset (sites %s); "
+            "the target set is the external %s seam, so no target enumeration "
+            "is performed or claimed" % (
+                contract["id"], hex(load_site), load["register"],
+                load["offset"], load["base_register"], reader_name,
+                sorted(hex(s) for s in store_sites), contract["interface"])
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "struct": contract["struct"],
+            "field": contract["field"],
+            "offset": hex(load["offset"]),
+            "base_register": load["base_register"],
+            "load_site": hex(load_site),
+            "call_register": load["register"],
+            "reader_function": reader_name,
+            "writer": contract["writer"],
+            "writer_source": contract["writer_source"],
+            "installer_store_sites": sorted(hex(s) for s in store_sites),
+            "interface": contract["interface"],
+            "target_set": contract["target_set"],
+            "assumption": contract["assumption"],
+            "scope": contract["scope"],
+            "falsifier": contract["falsifier"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
+def _observe_provider_method_slot(contract: dict, mem: dict, graph, digest: str,
+                                  dso_path: Path) -> dict | None:
+    """Observe an in-image provider method-slot dispatch contract.
+
+    The target set is closed: each declared table symbol must exist exactly
+    once, the pointer stored at the declared slot must be an in-image function
+    start, and its symbol must name the declared mechanism.  Any deviation
+    (absent/duplicate table, null or non-start slot, unrelated target) refuses.
+    """
+    if mem.get("displacement") != contract["offset"]:
+        return None
+    funcs = getattr(graph, "funcs", {})
+    reader_name = funcs.get(mem.get("function_start"), "")
+    if not any(suffix in reader_name
+               for suffix in contract["reader_function_suffixes"]):
+        return None
+    names = graph.symbol_addresses_by_name()
+    observed: dict[str, dict] = {}
+    for suffix in contract["table_symbol_suffixes"]:
+        addrs = _suffix_addresses(names, suffix)
+        if len(addrs) != 1:
+            return None
+        table_addr = addrs[0]
+        target = graph.read_u64(table_addr + contract["offset"])
+        if not target or target not in graph.start_set:
+            return None
+        symbol = graph.symbol_at(target) or ""
+        if not all(part in symbol for part in contract["target_symbol_parts"]):
+            return None
+        observed[suffix] = {
+            "table_address": table_addr, "target": target, "symbol": symbol}
+    targets = sorted({v["target"] for v in observed.values()})
+    dso_rel = _dso_rel(dso_path)
+    call_site = int(str(mem["load_site"]), 0)
+    return {
+        "procedure": (
+            "provider-method-slot %s: disassemble the recorded candidate DSO "
+            "with forensics/tools/consumer_closure.py's DsoGraph; at %s confirm "
+            "the call is %s; resolve each declared table (%s) exactly once and "
+            "read its slot %#x; confirm the stored pointer is an in-image "
+            "function start whose symbol names the declared mechanism; the "
+            "target set is the enumerated %s" % (
+                contract["id"], hex(call_site), mem["text"].strip(),
+                ", ".join(contract["table_symbol_suffixes"]),
+                contract["offset"], sorted(hex(t) for t in targets))
+        ),
+        "inputs": [dso_rel, "forensics/tools/consumer_closure.py"],
+        "candidate_identity": digest,
+        "available": True,
+        "absent_inputs": [],
+        "result": {
+            "decision": "bounded",
+            "contract": contract["id"],
+            "struct": contract["struct"],
+            "field": contract["field"],
+            "offset": hex(contract["offset"]),
+            "base_register": mem["base_register"],
+            "call_site": hex(call_site),
+            "reader_function": reader_name,
+            "tables": {suffix: hex(v["table_address"])
+                       for suffix, v in observed.items()},
+            "observed_targets": [hex(t) for t in targets],
+            "allowed_targets": [hex(t) for t in targets],
+            "target_symbols": sorted({v["symbol"] for v in observed.values()}),
+            "interface": contract["interface"],
+            "assumption": contract["assumption"],
+            "scope": contract["scope"],
+            "falsifier": contract["falsifier"],
+            "recorded_in": dso_rel,
+        },
+    }
+
+
 def _observe_field_contract(contract: dict, load: dict, graph, digest: str,
                             dso_path: Path) -> dict | None:
     """Observe a struct-field dispatch contract against the candidate DSO.
@@ -1666,6 +2010,9 @@ def _observe_field_contract(contract: dict, load: dict, graph, digest: str,
     and the table's declared dispatch id must resolve to a function whose
     symbol names the declared target.  Any deviation fails closed.
     """
+    if contract.get("kind") == "conf-module":
+        return _observe_conf_module_field(
+            contract, load, graph, digest, dso_path)
     if load.get("offset") != contract["offset"]:
         return None
     funcs = getattr(graph, "funcs", {})
@@ -1771,7 +2118,7 @@ def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
     a registered-slot load, the candidate DSO is absent or a different digest,
     or any observation the contract requires could not be performed.
     """
-    if site.get("class") != "materialised":
+    if site.get("class") not in ("materialised", "field"):
         return None
     dso_name = site.get("dso") or ""
     digest = _library_digest(identity, dso_name)
@@ -1799,17 +2146,29 @@ def _slot_contract_check(site: dict, identity: dict, repo: Path) -> dict | None:
         except Exception:  # noqa: BLE001 -- observation failure is never a pass
             return None
     field = _field_load(site, graph)
-    if field is None:
-        return None
-    contract = FIELD_CONTRACTS.get(field.get("offset"))
-    if contract is None:
-        # Includes the recorded refusals (e.g. the legacy close callback): a
-        # field with no closed installer set keeps the row failing.
-        return None
-    try:
-        return _observe_field_contract(contract, field, graph, digest, dso_path)
-    except Exception:  # noqa: BLE001 -- observation failure is never a pass
-        return None
+    if field is not None:
+        contract = FIELD_CONTRACTS.get(field.get("offset"))
+        if contract is not None:
+            try:
+                return _observe_field_contract(
+                    contract, field, graph, digest, dso_path)
+            except Exception:  # noqa: BLE001 -- observation failure is never a pass
+                return None
+    # A provider method-table call is a ``call *disp(%base)`` whose operand is
+    # the slot itself; it is invisible to the register-load scans above.
+    mem = _memory_call_load(site, graph)
+    if mem is not None:
+        contract = _provider_method_contract(mem, graph)
+        if contract is not None:
+            try:
+                return _observe_provider_method_slot(
+                    contract, mem, graph, digest, dso_path)
+            except Exception:  # noqa: BLE001 -- observation failure is never a pass
+                return None
+    # An unregistered field offset, a recorded refusal (e.g. the legacy close
+    # callback), or an unregistered memory-operand dispatch keeps the row
+    # failing.
+    return None
 
 
 def _field_contract_refusal(site: dict, identity: dict,
