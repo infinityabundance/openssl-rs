@@ -564,3 +564,42 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
 - [x] **L11 Deprioritise further cryptographic acceleration** until L1 is
       resolved and the population-wide pipeline is stable. L1 is resolved;
       no new acceleration was started in this batch.
+
+## M. 13 December 04:33 assessment — follow-up items
+
+- [ ] **M1 Deduplicate and resolve the 16 population-wide failures** (P0).
+      The remaining mechanisms are the same in both consumers: X509V3
+      extension-method 6, provider method dispatch 4, CONF module table 3,
+      `FREE_FN` allocator slot 2, and one each of X509_PUBKEY / BN mod-exp /
+      RCU. Group by mechanism, fix the shared causes once, and re-run both
+      closures.
+- [ ] **M2 Reconcile the undeclared analysis inputs** (P0).
+      The trace found 142 headers + 1 DSO under the install prefix. Either
+      declare the install prefix as an identity input (hash the header tree
+      and bind its digest so a header change invalidates the closure) or remove
+      the dependency. `7665fb308` declares the 142 headers; prove it in a real
+      run and bind the digest.
+- [ ] **M3 Make read-set reconciliation a graduation condition** (P0).
+      A `TRACE_UNDECLARED_ROOT` or absent trace must make the consumer
+      ineligible, independent of `no_failing_exclusions`. Add a
+      `read_set_reconciled` condition to `safe_compatible_conditions`.
+- [ ] **M4 Remove ancestry-only safety-receipt admission** (P0).
+      `Receipt._identity_problem()` accepts an ancestor source commit when no
+      current install digest exists. Ancestry is provenance, not qualification:
+      require an exact build-relevant input digest or a verified equivalence
+      witness covering every input the claim depends on.
+- [ ] **M5 Restore green development CI and consolidate staging** (P0).
+      Unit tests/clippy/docs are green after refreeze; the 844
+      `unwired_function` and active-stratum reds remain. Promote through the
+      documented path; prepare a 0.0.67 cut from staging with its own digests.
+- [ ] **M6 Establish syscall-level read-set evidence** (P1).
+      The audit hook is interpreter-level; add syscall-level tracing including
+      subprocesses (in the analysis environment), or record the exact blocker.
+- [ ] **M7 Bind the release-profile binary to the consumer closure** (P1).
+      CT is at release DSO `ecc96ff1…`, the closure at debug-split `1a9ced35…`.
+      Add an equivalence witness (executable-section equality from the same
+      source) or establish both properties at one identity.
+- [ ] **M8 Refresh downstream compatibility registers** (P1). Blocked until the
+      corpus lane exists on the default branch.
+- [ ] **M9 Stronger call-graph soundness evidence** (P2). Keep
+      `completeness_proven: false` until then.
