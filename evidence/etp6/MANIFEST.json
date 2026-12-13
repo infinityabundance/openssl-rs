@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-12T23:36:06-05:00",
+  "generated_utc": "2026-12-13T00:13:31-05:00",
   "candidate": {
-    "commit": "7665fb308e018fd5a2463e863d5969eecee3d066",
+    "commit": "65aa89563790f2030925977ca55c7c637e0c73f9",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "5cecdf6160d24efc4bc1093fe3b5040458804ad7",
+    "tree": "76db966539a20f3ff05868e5bd7ec57192c1d986",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29274,
+    "tracked_file_count_at_commit": 29278,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 7665fb308e018fd5a2463e863d5969eecee3d066 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 65aa89563790f2030925977ca55c7c637e0c73f9 -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2235,
+  "input_count": 2239,
   "inputs": [
     {
       "path": ".git",
@@ -2277,8 +2277,8 @@
     {
       "path": "docs/CI.md",
       "role": "doc",
-      "bytes": 34888,
-      "sha256": "e20cbc6b6e78519a601d683732fd4899d3bdd7a772d1bc7497d6e3381545df53"
+      "bytes": 36533,
+      "sha256": "e1cdf86997ef19b121e2bf5ade78d28eddfd526cf3fe4d6896ed8b354f87ed78"
     },
     {
       "path": "docs/CLOSURE-CURL-RUN-48986416926.md",
@@ -3315,8 +3315,8 @@
     {
       "path": "docs/REACHABILITY-COMPLETENESS-SCOPE-2026-12-12.md",
       "role": "doc",
-      "bytes": 11919,
-      "sha256": "0642702f23bcca1783d0bca8046b5ed6d3f8cbbc95f973f790d73a58fe503060"
+      "bytes": 12842,
+      "sha256": "65200bae47267fcb214f86e6d51b9f237c30ad4a15fa2d0cc7dd7363333f6d16"
     },
     {
       "path": "docs/REENTRANCY-EDGE-AUDIT-2026-12-12.md",
@@ -3401,6 +3401,18 @@
       "role": "doc",
       "bytes": 8984,
       "sha256": "d154d2424204d46bf488b970f5e40d4d7a4ccaf72f4a0c1c71e331f066760a78"
+    },
+    {
+      "path": "docs/RELEASE-0.0.67.md",
+      "role": "doc",
+      "bytes": 3485,
+      "sha256": "8aa021295f6dd2465458568d19084974a92ccdaf09c37f7d3583a72356d521b7"
+    },
+    {
+      "path": "docs/RELEASE-BINARY-EQUIVALENCE-2026-12-13.md",
+      "role": "doc",
+      "bytes": 12363,
+      "sha256": "b00cb238c21b72ae45ce953e9758a9e98bddcc4702b2844b92a616d9abc6ceba"
     },
     {
       "path": "docs/RELEASE-GATE-EXIT-CONDITIONS.md",
@@ -3495,8 +3507,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 38059,
-      "sha256": "fd4713365bf3712f17d074f976cfadc93793a178c40eeae1d2b65a2e8ef9c00a"
+      "bytes": 41138,
+      "sha256": "b409ebc6f07c61851210a0edd73d90c839da362ea87b75602fce1e98b2ed07b7"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -4309,6 +4321,12 @@
       "sha256": "7dc22681bfa9c0058143c1d69fc0aa597bb9be5bef436248da189e6d0b61dedb"
     },
     {
+      "path": "forensics/tools/build_equivalence.py",
+      "role": "tool",
+      "bytes": 23297,
+      "sha256": "8d368a89b664c02173aacc4703d540296815a276488d9687fd91fec72718d662"
+    },
+    {
       "path": "forensics/tools/build_identity.py",
       "role": "tool",
       "bytes": 25083,
@@ -4407,14 +4425,14 @@
     {
       "path": "forensics/tools/claim_consistency.py",
       "role": "tool",
-      "bytes": 38114,
-      "sha256": "0deaa71503f7decb4d1515e38d875c3debf4e5b5d7835d3a2fa650d36708aed1"
+      "bytes": 44109,
+      "sha256": "e710757be363ee44baeafe362456d89ee5b7acfe04a378ac900ec3638f09e38f"
     },
     {
       "path": "forensics/tools/closure_discipline.py",
       "role": "tool",
-      "bytes": 209020,
-      "sha256": "70dc1ffa290fbada371afad28edfbe094086ca255de92297d4c8d718e409faf8"
+      "bytes": 226213,
+      "sha256": "344244deccdd146749feb34eb1afdcea9901b17126b5b52cac58728c1708328a"
     },
     {
       "path": "forensics/tools/code_scanning_export.py",
@@ -4449,8 +4467,8 @@
     {
       "path": "forensics/tools/consumer_closure.py",
       "role": "tool",
-      "bytes": 2439104,
-      "sha256": "819927c8432a3f0374496c30a283f534c291e614569e069f1b2982ec428cae7b"
+      "bytes": 2441193,
+      "sha256": "619892ddcc56961449b81e09213826b92602374d41a0c8d080a1f759bd4be0e8"
     },
     {
       "path": "forensics/tools/continuous_enforcement.py",
@@ -6811,6 +6829,12 @@
       "sha256": "27cf29be67ad58037f39935d1347388192d94556a06a4f4bf19a913b63d64cc1"
     },
     {
+      "path": "forensics/tools/tests/test_build_equivalence.py",
+      "role": "tool",
+      "bytes": 10615,
+      "sha256": "c195e80bf051842fa217cd84f309f0c76b76e4b16b7094ddfd07c407169809a5"
+    },
+    {
       "path": "forensics/tools/tests/test_build_identity.py",
       "role": "tool",
       "bytes": 14241,
@@ -6837,14 +6861,14 @@
     {
       "path": "forensics/tools/tests/test_claim_consistency.py",
       "role": "tool",
-      "bytes": 12923,
-      "sha256": "11421b0499d3e3a85f6eb98a51477ac2c513c2c907d67c17a70662ebf99c4ac1"
+      "bytes": 19070,
+      "sha256": "b15bace90be6d3174dcd022b82091fd9a751ec339aef0d805ce878e48607bd49"
     },
     {
       "path": "forensics/tools/tests/test_closure_discipline.py",
       "role": "tool",
-      "bytes": 171426,
-      "sha256": "d87ceb1115e107600749640bbb4a32d1bf298b6ef5a59178dd557a592e1e34a7"
+      "bytes": 186815,
+      "sha256": "6ae7e02d415ca4a60da59c40ea36edce0506c7f1f2d3fafd0cf4ca9b1b940ccf"
     },
     {
       "path": "forensics/tools/tests/test_code_scanning_export.py",
