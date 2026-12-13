@@ -175,6 +175,28 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       non-claim retained). Ledger `DS-SAFECOMPAT-OPENSSH` stays **`PARTIAL`**.
       Receipt: `docs/CLOSURE-FINAL-2026-12-13.md`.
 
+      **STATUS (2026-12-13 — final OpenSSH re-run `49053682790` at `5819ad05b`,
+      ref `ci/final-ssh`): still does NOT graduate.** `verdict.state`
+      **`ACCEPTED`**, `refusals []`, `safe_compatible` **false**; the single
+      failing condition remains `no_failing_exclusions` (**observed 16**); the
+      other four conditions true; 5/5 production obligations `DISCHARGED`, 0/0
+      BLOCKED/UNKNOWN (`reachable_files` 650). Population-wide:
+      `exclusion_population` **`streamed-population`**, `population_covered`
+      **2,510** = `exclusions_passing_total` **2,453** + `exclusions_failing`
+      **16** + `exclusions_scoped_total` **41**; `exclusion_invariant_holds`
+      **true**; `exclusion_rows` 246. All 16 failing ids are
+      `RESID:libcrypto.so.3:*` (first five identical to the curl `49053685252`
+      run). Attribution 402,776/402,776 (0 unattributed), 293,159 ranges /
+      1,220 files. **Read-set trace is `TRACE_UNDECLARED_ROOT`** (not a match):
+      6/6 declared inputs matched (`not_opened`/`missing` 0), but **143
+      undeclared opens** under the install prefix — 142 `include/openssl/*.h`
+      plus the installed `lib/libssl.so.3`. **Retention guard exercised:**
+      `RETENTION-openssh-49053682790.json`, `receipt_sha256 == recomputed_sha256`
+      = `97717cbf…5a7bb166`, `ssh` present at 981,704 B and independently
+      re-hashed to `97717cbf…5a7bb166` = `artifact_identity.sha256`. Ledger
+      `DS-SAFECOMPAT-OPENSSH` stays **`PARTIAL`**. Receipt:
+      `docs/CLOSURE-FINAL-2026-12-13.md` §S1–§S6.
+
 ## B. Contracts / memory safety (P0–P1)
 
 - [ ] **B1 Finish the delegated-contract audit** — 459 of 532 delegated sites
@@ -449,12 +471,18 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       the `u1G+u2Q` shape can never reach the fused arm. 10,000-input
       differential; a control asserts the shape path stays generic.
 - [ ] **L2 Decompose and resolve the population-wide residual failures** (P0).
-      *In progress.* Full decomposition of the 34: `dso_shared` lazy-symbol 16;
-      X509V3 extension-method 6; provider method dispatch 4; CONF module table 3;
-      `FREE_FN` allocator slot 2; X509_PUBKEY field 1; BN mod-exp method 1; RCU
-      node 1. The 16 `dso_shared` sites are resolved image-derivedly (`4b7225d1a`:
-      13 enumerated cells + bounded register-copy chain, 8 controls), projecting
-      **18** (OpenSSH) / **17** (curl). Re-run pending at the new source.
+      *In progress.* Full decomposition of the `b424983b8` **34**: `dso_shared`
+      lazy-symbol 16; X509V3 extension-method 6; provider method dispatch 4; CONF
+      module table 3; `FREE_FN` allocator slot 2; X509_PUBKEY field 1; BN mod-exp
+      method 1; RCU node 1. The 16 `dso_shared` sites are resolved
+      image-derivedly (`4b7225d1a`: 13 enumerated cells + bounded register-copy
+      chain, 8 controls), projecting **18** (OpenSSH) / **17** (curl).
+      **Measured at the new source `5819ad05b`** (OpenSSH run `49053682790`, curl
+      run `49053685252`): `exclusions_failing` = **16** population-wide — the
+      projected 18/17 did **not** materialise. All 16 are
+      `RESID:libcrypto.so.3:*` unresolved-indirect-sites, with the same first
+      five addresses in both families; 16 remain versus 34 at `b424983b8` and 27
+      at `47dfc98b1`. Remaining work: eliminate or correctly bound those 16.
 - [x] **L3 Strengthen the consumer-binary retention guard** (P0).
       DONE `b2457098d`: the guard now selects exactly one current, non-derived
       receipt, takes `artifact_identity.path`/`sha256` from it, refuses a
@@ -467,7 +495,12 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       `7dfe9b54…ea844d59` = `artifact_identity.sha256`. (Naming nuance: this
       schema's `receipt_sha256` is the receipt-named **artifact** digest, not the
       closure-JSON file digest `e5cf6698…`.) Recorded in
-      `docs/CLOSURE-FINAL-2026-12-13.md` §F5.
+      `docs/CLOSURE-FINAL-2026-12-13.md` §F5. **Also exercised by OpenSSH run
+      `49053682790`** (`ci/final-ssh`, `5819ad05b`):
+      `RETENTION-openssh-49053682790.json`, `receipt_sha256 ==
+      recomputed_sha256` = `97717cbf…5a7bb166`, `ssh` present at 981,704 B and
+      independently re-hashed to `97717cbf…5a7bb166` =
+      `artifact_identity.sha256`; recorded in §S5.
 - [x] **L4 Strengthen claim consistency against superseded receipts** (P0).
       DONE `bfe8ebf3f`: a cited receipt must be `true`, **population-wide** with
       the invariant recorded, **current** (candidate digest or an ancestor
@@ -486,14 +519,18 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
 - [x] **L7 Re-execute CT verification at the new binary identity** (P1).
       DONE run `49055469973`: **PASS WITH SKIP** at DSO `ecc96ff1…`, canary
       `eccab67e…`; the fused row is a verification-workload selection proof and
-      a named SKIP. `docs/CT-CERTIFICATION-2026-12-13.md`. **Update from curl
-      closure run `49053685252`:** the shipped closure candidate's
-      `libcrypto.so.3` digest is `1a9ced35…` (build-id `c6793390…`), `libssl.so.3`
-      `a97e1475…`, debug sidecar `20f7a983…`. These differ from the CT DSO
-      `ecc96ff1…` even though both derive from tree `5819ad05b`, so the CT
-      PASS-WITH-SKIP is bound to a **distinct build** and does **not** certify
-      the exact `1a9ced35…` closure binary. CT at the closure candidate identity
-      remains an open gap.
+      a named SKIP. `docs/CT-CERTIFICATION-2026-12-13.md`. **Correction
+      (2026-12-13, from curl `49053685252` and OpenSSH `49053682790`):** the CT
+      DSO `ecc96ff1…` is a **release-profile** build; the closure subject
+      `libcrypto.so.3` `1a9ced35…` (build-id `c6793390…`, debug sidecar
+      `20f7a983…`, `libssl.so.3` `a97e1475…`) is the **debug-split** artefact — a
+      stripped runtime DSO plus external DWARF. Both derive from tree `5819ad05b`,
+      so the different digests are **expected by construction** (different build
+      profile → different machine code), **not** an unbound claim. The earlier
+      "open gap" framing is withdrawn: the CT PASS-WITH-SKIP certifies the
+      release-profile binary it measured, which is legitimately a different
+      artefact from the closure's debug-split build. No CT result is asserted for
+      the debug-split `1a9ced35…` build itself.
 - [x] **L8 Execute independent read-set tracing** (P1).
       DONE (implementation) `5819ad05b`: `audit_trace_runner.py` captures
       interpreter-level `open`/`os.open` events when `strace` is absent, and
@@ -508,7 +545,12 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       skipped. This is a declaration gap (the 7-file read set is narrower than
       the install-prefix root the tool walks), not a safety finding; the trace is
       not upgraded to a clean match. Recorded in `docs/CLOSURE-FINAL-2026-12-13.md`
-      §F4.
+      §F4. **Second capture — OpenSSH run `49053682790`** (`ci/final-ssh`,
+      `5819ad05b`): `trace_kind` `python-audit-hook`, `traced` true, status
+      **`TRACE_UNDECLARED_ROOT`**; 6/6 declared inputs matched (`not_opened` 0,
+      `missing` 0) but **143 undeclared opens** (142 `include/openssl/*.h` + the
+      installed `lib/libssl.so.3`), 1,080 out-of-scope, 1 write-only skipped; not
+      upgraded to a match. §S4.
 - [ ] **L9 Consolidate staging into main** (P1).
       Only through the documented green/admission path; 0.0.67 is the first
       release that would ship measured P-256 field improvements. PR #134 is

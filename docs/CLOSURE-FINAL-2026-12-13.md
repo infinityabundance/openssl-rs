@@ -311,13 +311,20 @@ different candidate install (`artifact_sha256_recorded` =
 `e13a4fbd…a02767`), so this run does not re-establish L4/L7. The admitted install
 digest is the freshness authority.
 
-**Relationship to the CT record.** The CT certification
-(`docs/CT-CERTIFICATION-2026-12-13.md`, run `49055469973`, tree `5819ad05b`)
-measured DSO `ecc96ff17fbe767dbc80ef8e9be6329e89eb35e3dd46412d1e00e0f9f5faa8e8`.
-This closure candidate's `libcrypto.so.3` is `1a9ced35…`, which is **a different
-binary digest** even though both derive from source tree `5819ad05b`. The CT
-PASS-WITH-SKIP therefore does **not** bind to this closure candidate's exact
-binary; no CT claim is made here for `1a9ced35…`.
+**Relationship to the CT record (corrected — this is not a binding gap).** The CT
+certification (`docs/CT-CERTIFICATION-2026-12-13.md`, run `49055469973`, tree
+`5819ad05b`) measured DSO
+`ecc96ff17fbe767dbc80ef8e9be6329e89eb35e3dd46412d1e00e0f9f5faa8e8`, a
+**release-profile** build. This closure subject's `libcrypto.so.3` is
+`1a9ced35…`, the product of a **debug-split** build (a stripped runtime DSO plus
+the external DWARF sidecar `20f7a983…`, shared build-id `c6793390…`). Both
+artefacts are built from the same source tree `5819ad05b`, so the different
+digests are **expected by construction** — a release build and a debug-split
+build are different binaries. The CT PASS-WITH-SKIP certifies the **release
+profile binary it measured**; it is not, and is not expected to be, a digest of
+the closure's debug-split build. The earlier "CT binding gap" framing is
+withdrawn: this is an expected profile difference, not an unbound claim, and no
+CT result is asserted here for the debug-split `1a9ced35…` build itself.
 
 ## F2. Population-wide counts and the invariant
 
@@ -481,8 +488,207 @@ unaffected.
   false`; `analysis-derivation-complete`, `whole-binary-call-graph-soundness`
   and `dynamic-indirect-call-trace` not established).
 
+# Follow-up — OpenSSH closure run `49053682790` (source `5819ad05b`, ref `ci/final-ssh`)
+
+Status: **adjudication record only. NOT a `SAFE_COMPATIBLE` graduation.** This is
+the OpenSSH counterpart of the curl run `49053685252` above, at the same source
+head (`5819ad05b`), and the second run to exercise the audit-hook read-set trace
+and the receipt-derived retention guard. `verdict.state` = **`ACCEPTED`** but
+`verdict.safe_compatible` = **`false`** (`no_failing_exclusions` observed
+**16**). OpenSSH is **not** graduated.
+
+- Date recorded: 2026-12-13.
+- Adjudicating tree: `staging`, HEAD `fd0267b00` (clean at start).
+- Run: `49053682790`, workflow `split-build`, head
+  **`5819ad05bb8bb7336b751307ae9ff79833cd9377`**, ref `ci/final-ssh`,
+  conclusion **success**.
+- Receipt: `consumer-closure-49053682790/closure/openssh-split-debug-closure.json`
+  (schema `openssl-rs/campaign/safe-c33/consumer-closure/v2`).
+- Downloaded with `gh run download 49053682790 -D /var/tmp/fc-ssh`; digests
+  recomputed by this adjudicator from the retained bytes with `sha256sum`.
+
+## S1. Identity
+
+`source_identity.repository_head` =
+`5819ad05bb8bb7336b751307ae9ff79833cd9377`, branch `ci/final-ssh`.
+`tracked_tree_dirty_build_relevant` = **false**
+(`build_relevant_dirty_path_count` = 0); the 12 tracked-dirty paths are
+`artifacts/phase2/*` outputs and `forensics/atlas/*` registers, not `src/`,
+`Cargo.*`, `build.rs` or `build_evidence.py`.
+
+Candidate `sha256` (from `candidate_identity`):
+
+| field | digest |
+|---|---|
+| `libcrypto_so_3_sha256` (stripped) | `1a9ced35a3fb4de28df2554ace8e3352056935d8a972146d528d3970960b3fd8` |
+| `libssl_so_3_sha256` (stripped) | `a97e1475f6c19728d895b0560674dc3e428cce143f9a2240a2bf2dd648fc2cf7` |
+| `debug_file.sha256` (`libcrypto.so.3.debug`) | `20f7a98343a169f912a0a460fa5dcbe1dbf1910a5e85f771af561c6f970129de` |
+
+`debug_file.gnu_build_id` = `c67933900360ecb3a923e2a411637dfd280a8cab`, equal
+to `shipped_dso_gnu_build_id`; `candidate_is_stripped_same_link: true`,
+`candidate_is_self_contained: false` (DWARF is the external sidecar).
+
+Consumer binary (`artifact_identity`): path
+`court/tmp/openssh-closure/closure-49053682790/install/bin/ssh`, `sha256` =
+`97717cbf0f9b640612394fff986d22185491384e0ae9d701449c0c9b5a7bb166`, `DT_NEEDED`
+`libcrypto.so.3`, `libz.so.1`, `libc.so.6`, `RUNPATH`
+`/work/artifacts/phase2/install/lib`.
+
+**Relationship to the CT record (corrected).** The CT certification (run
+`49055469973`, tree `5819ad05b`) measured the release-profile DSO `ecc96ff1…`;
+this closure subject is the **debug-split** artefact `1a9ced35…` (stripped
+runtime DSO + external DWARF `20f7a983…`). Both are built from the same tree
+`5819ad05b`; the different digests follow from the different build profiles, so
+they are **expected**, not a binding gap. CT certifies the release-profile
+binary; it is not a claim about this debug-split closure build. See §F1.
+
+**Identity nuance (recorded).** `ledger_record.artifact_matches_this_build` =
+**false**, `level` = `L4-linked`; `artifact_sha256_recorded` =
+`45da459f72fafb25fb49d6d50406354d4baa54f2f18510ae9a560314a499b63a` refers to a
+different candidate install, so this run does not re-establish L4/L7. The
+admitted install digest is the freshness authority.
+
+## S2. Population-wide counts and the invariant
+
+`closure_discipline` (OpenSSH, run `49053682790`):
+
+| field | value |
+|---|---|
+| `exclusion_population` | `streamed-population` |
+| `population_covered` | **2,510** |
+| `population_wide` | **true** |
+| `exclusion_invariant_holds` | **true** |
+| `exclusions_passing_total` | **2,453** |
+| `exclusions_failing_total` | **16** |
+| `exclusions_scoped_total` | **41** |
+| `exclusion_rows` | **246** |
+| `failing_ids_truncated` | **false** (full list of 16 present) |
+
+**Invariant holds:** `2,453 (pass) + 16 (fail) + 41 (scoped) = 2,510` =
+`population_covered`, and `exclusion_invariant_holds: true`.
+
+Streamed categories: `unresolved-indirect-sites` rows **2,510** / passing
+**2,453** / failing **16** / non_claim **41**;
+`production-operation-exclusions` 5/5/0; `documented-enrolment-exclusions`
+37/37/0; `indirect-target-drops` 0/0/0; `analysis-limit-omissions` 3 rows /
+2 passing / 0 failing / non_claim 1 (`EX-OPENSSH-LIMIT-0003`, `LIMIT-0003`
+declared non-claim).
+
+First five failing ids (all `RESID:libcrypto.so.3:*`; full 16 in the receipt):
+
+```
+RESID:libcrypto.so.3:0x190aa0:0x191099
+RESID:libcrypto.so.3:0x19fa20:0x19fccb
+RESID:libcrypto.so.3:0x220250:0x220969
+RESID:libcrypto.so.3:0x220250:0x220a44
+RESID:libcrypto.so.3:0x274dd0:0x275328
+```
+
+## S3. Verdict and the five safe-compatible conditions
+
+`verdict.state` = **`ACCEPTED`**; `verdict.safe_compatible` = **`false`**;
+`verdict.reason` = `no refusal condition fired; safe-compatible conditions
+failing: no_failing_exclusions; declared non-claims: LIMIT-0003`;
+`verdict.safe_compatible_failing_conditions` = `["no_failing_exclusions"]`;
+`verdict.material_non_claims` = `[]`.
+
+| condition | `value` / `observed` |
+|---|---|
+| `no_refusals` | **true** / `0` |
+| `no_blocked_or_unknown_obligations` | **true** / `{"BLOCKED":0,"UNKNOWN":0}` |
+| `no_failing_exclusions` | **false** / **`16`** |
+| `disposition_conflicts_not_enforced` | **true** / `false` |
+| `build_relevant_tree_clean` | **true** / `false` (build-relevant tree not dirty) |
+
+Production obligations: **5/5 `DISCHARGED`**, `BLOCKED` 0, `UNKNOWN` 0, all
+`C_ABI_CONTRACT`; `reachable_files` **650**. `verdict.state` is `ACCEPTED`
+because no *refusal* fired — **acceptance is not graduation**.
+
+`precision.inlined_ranges.totals`: **402,776 / 402,776** inlined instances
+attributed (0 unattributed), **293,159** ranges over **1,220** files, **82,962**
+abstract subprograms; every `unattributed_breakdown` arm is `0`.
+
+## S4. Read-set trace (audit hook — `read-set-trace.json`)
+
+The closure receipt carries the trace inline at `precision.analysis_read_set`;
+the sibling `closure/read-set-trace.json` is the detailed per-class capture:
+
+| field | observed |
+|---|---|
+| `status` | **`TRACE_UNDECLARED_ROOT`** (not `TRACE_MATCHES`) |
+| `trace_kind` | `python-audit-hook` (CPython 3.11.2) |
+| `traced` | **true** |
+| `declared_read_set_complete` | **true** |
+| `matched` | **6 / 6** declared inputs |
+| `missing_input` | `0` |
+| `not_opened` | `0` |
+| `out_of_scope` | **1,080** (interpreter/system) |
+| `undeclared_root` | **143** |
+| `write_only_skipped` | `1` |
+
+The trace did **not** report `TRACE_MATCHES`: all 6 declared inputs were opened
+(`matched 6/6`, `not_opened 0`, `missing 0`), but **143 undeclared opens** were
+observed under the candidate install prefix (`/work/artifacts/phase2/install`),
+which the 6-file `declared_inputs` list does not cover. The 143 split as:
+
+- **142** OpenSSL headers, `include/openssl/*.h`, and
+- **1** installed DSO, `lib/libssl.so.3` (opened during analysis but not in the
+  declared read set).
+
+This is a **declaration gap, not a safety finding** — the honest status is
+`TRACE_UNDECLARED_ROOT`, so the read-set trace is **not** a clean match at this
+run. (The curl run `49053685252` saw 142 header opens but not the
+`libssl.so.3` open; this run's extra gap is that DSO.)
+
+## S5. Retention proof (receipt-derived guard)
+
+`consumer-closure-49053682790/closure/RETENTION-openssh-49053682790.json` exists
+(schema `openssl-rs/closure-retention/v1`, `run_id` `49053682790`):
+
+| field | value |
+|---|---|
+| `retained_in_artifact` | **true** |
+| `receipt_path` | `court/closure/openssh-split-debug-closure.json` |
+| `receipt_sha256` | `97717cbf0f9b640612394fff986d22185491384e0ae9d701449c0c9b5a7bb166` |
+| `recomputed_sha256` | `97717cbf0f9b640612394fff986d22185491384e0ae9d701449c0c9b5a7bb166` |
+| `receipt_sha256 == recomputed_sha256` | **yes** |
+| artifact `sha256` / `size_bytes` | `97717cbf…5a7bb166` / **981,704** |
+| `artifact_rel_in_checkout` | `court/tmp/openssh-closure/closure-49053682790/install/bin/ssh` |
+| present in artifact at | `consumer-closure-49053682790/tmp/openssh-closure/closure-49053682790/install/bin/ssh` |
+| **independent `sha256sum`** | `97717cbf0f9b640612394fff986d22185491384e0ae9d701449c0c9b5a7bb166` |
+| independent size | **981,704** |
+| equals `artifact_identity.sha256` | **yes** |
+
+The consumer `ssh` binary is retained and independently re-hashes to `97717cbf…`,
+equal to both the receipt-named digest and `artifact_identity.sha256`. As with
+the curl receipt, `receipt_sha256`/`recomputed_sha256` carry the **artifact
+digest named by the receipt** (they equal `artifact_identity.sha256`), not the
+SHA-256 of the closure JSON file itself (that file is
+`d5d4352039cd8db031dfb31464909373f78ca9673a93d5976e1fceaa95a7a780`, 27,628,875
+bytes). The required equality and the independent re-hash agreement hold.
+
+## S6. Disposition (OpenSSH, run `49053682790`)
+
+- **OpenSSH: not graduated.** `verdict.safe_compatible` is **`false`**;
+  `no_failing_exclusions` observed **16** of **2,510**. The population-wide
+  invariant holds and the verdict is `ACCEPTED` (no refusal), but acceptance is
+  not graduation. Ledger `DS-SAFECOMPAT-OPENSSH` stays **`PARTIAL`**.
+- **Read-set trace is not a clean match.** Status is `TRACE_UNDECLARED_ROOT`
+  (142 header opens plus the `libssl.so.3` DSO open, all under the declared
+  install prefix, that the 6-file read set does not cover); the 6 declared
+  inputs did all match, `not_opened`/`missing` are 0. Recorded honestly, not
+  upgraded.
+- **Retention guard is proven** at run `49053682790` (§S5).
+- Clearing the claim requires eliminating or correctly bounding the 16 remaining
+  `RESID:libcrypto.so.3:*` unresolved-indirect-site failures; **`G23`
+  reachability-completeness remains a named non-claim** (`completeness_proven:
+  false`).
+- **CT profile note.** The CT PASS-WITH-SKIP is a release-profile result; the
+  debug-split closure subject is a distinct artefact by construction (§S1, §F1).
+
 ---
 
-Adjudicated by the evidence adjudicator from the retained `49053685252` artifact;
-every digest in §F1/§F5 was recomputed from the downloaded bytes with
-`sha256sum`, not taken from a receipt field. No Rust ran for this adjudication.
+Adjudicated by the evidence adjudicator from the retained `49053685252` (curl)
+and `49053682790` (OpenSSH) artifacts; every digest in §F1/§F5 and §S1/§S5 was
+recomputed from the downloaded bytes with `sha256sum`, not taken from a receipt
+field. No Rust ran for this adjudication.
