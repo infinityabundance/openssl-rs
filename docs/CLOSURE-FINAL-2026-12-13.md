@@ -255,3 +255,234 @@ Read set (`precision.analysis_read_set.read_set`, both runs): `read_set_complete
 Adjudicated by the evidence adjudicator from the two retained artifacts; every
 digest above was recomputed from the downloaded bytes with `sha256sum`, not taken
 from a receipt field. No Rust ran for this adjudication.
+
+---
+
+# Follow-up — curl closure run `49053685252` (source `5819ad05b`, ref `ci/final-curl`)
+
+Status: **adjudication record only. NOT a `SAFE_COMPATIBLE` graduation.** This is a
+**separate, later run** from the `b424983b8` record above: different source head
+(`5819ad05b`), different candidate digests, and the first run that executes both
+the receiver-side **audit-hook read-set trace** and the **receipt-derived
+retention guard**. `verdict.state` = **`ACCEPTED`** but `verdict.safe_compatible`
+= **`false`** (`no_failing_exclusions` observed **16**). curl is **not
+graduated**.
+
+- Date recorded: 2026-12-13.
+- Adjudicating tree: `staging`, HEAD `1cb2eccf5` (clean at start).
+- Run: `49053685252`, workflow `split-build`, event `workflow_dispatch`, head
+  **`5819ad05bb8bb7336b751307ae9ff79833cd9377`**, ref `ci/final-curl`,
+  conclusion **success**.
+- Receipt: `consumer-closure-49053685252/closure/curl-split-debug-closure.json`
+  (`generated_utc` `2026-12-13T03:09:17Z`, schema
+  `openssl-rs/campaign/safe-c33/consumer-closure/v2`).
+- Downloaded with `gh run download 49053685252 -D /var/tmp/fc-curl`; digests
+  recomputed by this adjudicator from the retained bytes with `sha256sum`.
+
+## F1. Identity
+
+`source_identity.repository_head` = `5819ad05bb8bb7336b751307ae9ff79833cd9377`,
+branch `ci/final-curl`. `tracked_tree_dirty_build_relevant` = **false**
+(`build_relevant_dirty_path_count` = 0); the 12 tracked-dirty paths are
+`artifacts/phase2/*` outputs and `forensics/atlas/*` registers, not `src/`,
+`Cargo.*`, `build.rs` or `build_evidence.py`.
+
+Candidate `sha256` (from `candidate_identity`):
+
+| field | digest |
+|---|---|
+| `libcrypto_so_3_sha256` (stripped) | `1a9ced35a3fb4de28df2554ace8e3352056935d8a972146d528d3970960b3fd8` |
+| `libssl_so_3_sha256` (stripped) | `a97e1475f6c19728d895b0560674dc3e428cce143f9a2240a2bf2dd648fc2cf7` |
+| `debug_file.sha256` (`libcrypto.so.3.debug`) | `20f7a98343a169f912a0a460fa5dcbe1dbf1910a5e85f771af561c6f970129de` |
+
+`debug_file.gnu_build_id` = `c67933900360ecb3a923e2a411637dfd280a8cab`, equal to
+`shipped_dso_gnu_build_id`; `candidate_is_stripped_same_link: true`,
+`candidate_is_self_contained: false` (DWARF is the external sidecar).
+
+Consumer binary (`artifact_identity`): path
+`court/tmp/curl-closure/closure-49053685252/curl-8.10.1/lib/.libs/libcurl.so.4.8.0`,
+`sha256` = `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59`,
+SONAME `libcurl.so.4`, `DT_NEEDED` `libssl.so.3`, `libcrypto.so.3`, `libz.so.1`,
+`libc.so.6`, `RUNPATH` `/work/artifacts/phase2/install/lib`.
+
+**Identity nuance (recorded).** `ledger_record.artifact_matches_this_build` =
+**false**, `level` = `L4-linked`: the build-link atlas row was produced against a
+different candidate install (`artifact_sha256_recorded` =
+`e13a4fbd…a02767`), so this run does not re-establish L4/L7. The admitted install
+digest is the freshness authority.
+
+**Relationship to the CT record.** The CT certification
+(`docs/CT-CERTIFICATION-2026-12-13.md`, run `49055469973`, tree `5819ad05b`)
+measured DSO `ecc96ff17fbe767dbc80ef8e9be6329e89eb35e3dd46412d1e00e0f9f5faa8e8`.
+This closure candidate's `libcrypto.so.3` is `1a9ced35…`, which is **a different
+binary digest** even though both derive from source tree `5819ad05b`. The CT
+PASS-WITH-SKIP therefore does **not** bind to this closure candidate's exact
+binary; no CT claim is made here for `1a9ced35…`.
+
+## F2. Population-wide counts and the invariant
+
+`closure_discipline` (curl, run `49053685252`):
+
+| field | value |
+|---|---|
+| `exclusion_population` | `streamed-population` |
+| `population_covered` | **2,510** |
+| `population_wide` | **true** |
+| `exclusion_invariant_holds` | **true** |
+| `exclusions_passing_total` | **2,453** |
+| `exclusions_failing_total` | **16** |
+| `exclusions_failing` | **16** |
+| `exclusions_scoped_total` | **41** |
+| `exclusion_rows` | **246** |
+| `failing_ids_truncated` | **false** (full list of 16 present) |
+
+**Invariant holds:** `2,453 (pass) + 16 (fail) + 41 (scoped) = 2,510` =
+`population_covered`, and `exclusion_invariant_holds: true`.
+
+Streamed categories: `unresolved-indirect-sites` rows **2,510** / passing
+**2,453** / failing **16** / non_claim **41**; `production-operation-exclusions`
+5/5/0; `documented-enrolment-exclusions` 37/37/0; `indirect-target-drops` 0/0/0;
+`analysis-limit-omissions` 3 rows / 2 passing / 0 failing / non_claim 1
+(`EX-CURL-LIMIT-0003`, `LIMIT-0003` declared non-claim).
+
+First five failing ids (all `RESID:libcrypto.so.3:*`; full 16 in the receipt):
+
+```
+RESID:libcrypto.so.3:0x190aa0:0x191099
+RESID:libcrypto.so.3:0x19fa20:0x19fccb
+RESID:libcrypto.so.3:0x220250:0x220969
+RESID:libcrypto.so.3:0x220250:0x220a44
+RESID:libcrypto.so.3:0x274dd0:0x275328
+```
+
+## F3. Verdict and the five safe-compatible conditions
+
+`verdict.state` = **`ACCEPTED`**; `refusals` = `[]`;
+`verdict.safe_compatible` = **`false`**; `verdict.reason` = `no refusal condition
+fired; safe-compatible conditions failing: no_failing_exclusions; declared
+non-claims: LIMIT-0003`; `verdict.safe_compatible_failing_conditions` =
+`["no_failing_exclusions"]`; `verdict.material_non_claims` = `[]`.
+
+| condition | `value` / `observed` |
+|---|---|
+| `no_refusals` | **true** / `0` |
+| `no_blocked_or_unknown_obligations` | **true** / `{"BLOCKED":0,"UNKNOWN":0}` |
+| `no_failing_exclusions` | **false** / **`16`** |
+| `disposition_conflicts_not_enforced` | **true** / `false` |
+| `build_relevant_tree_clean` | **true** / `false` (build-relevant tree not dirty) |
+
+Production obligations: **5/5 `DISCHARGED`**, `BLOCKED` 0, `UNKNOWN` 0, all
+`C_ABI_CONTRACT`; `reachable_files` **663**. `verdict.state` is `ACCEPTED`
+because no *refusal* fired — **acceptance is not graduation**.
+
+`precision.inlined_ranges.totals`: **402,776 / 402,776** inlined instances
+attributed (0 unattributed), **293,159** ranges over **1,220** files, **82,962**
+abstract subprograms; every `unattributed_breakdown` arm is `0`.
+
+## F4. Read-set trace (the audit-hook capture — `read-set-trace.json`)
+
+The closure receipt's own `analysis_read_set` field is `null`; the independent
+trace is the sibling `closure/read-set-trace.json`:
+
+| field | observed |
+|---|---|
+| `status` | **`TRACE_UNDECLARED_ROOT`** (not `TRACE_MATCHES`) |
+| `trace_kind` | `python-audit-hook` (CPython 3.11.2) |
+| `traced` | **true** |
+| `declared_read_set_complete` | **true** |
+| `matched` | **7 / 7** declared inputs |
+| `missing_input` | `0` |
+| `not_opened` | `0` |
+| `out_of_scope` | `1,081` (interpreter/system) |
+| `undeclared_root` | **142** |
+| `write_only_skipped` | `1` |
+
+The trace `note` is `the trace and the recorded read set disagree; see the
+per-class lists`. It did **not** report `TRACE_MATCHES`: every one of the 7
+declared analysis inputs was opened (`matched 7/7`, `not_opened 0`, `missing 0`),
+but **142 undeclared opens** were also observed, all OpenSSL headers under the
+declared install prefix — exactly `include/openssl/*.h`. The `roots` block
+declares only the five analysis roots (install prefix, consumer `.libs` dir,
+debug sidecar, inventory, edge-record sidecar); the 7-file `declared_inputs` list
+is narrower than the install prefix the tool walks, so the header reads surface
+as `undeclared_root`. This is a **declaration gap, not a safety finding** — but
+the honest status is `TRACE_UNDECLARED_ROOT`, so the read-set trace is **not** a
+clean match at this run.
+
+The 142 undeclared-root paths (all under `/work/artifacts/phase2/install/`):
+
+```
+include/openssl/{aes, asn1, asn1err, asn1t, async, asyncerr, bio, bioerr,
+blowfish, bn, bnerr, buffer, buffererr, byteorder, camellia, cast, cmac, cmp,
+cmperr, cmp_util, cms, cmserr, comp, comperr, conf, conf_api, conferr,
+configuration, conftypes, core, core_dispatch, core_names, core_object, crmf,
+crmferr, crypto, cryptoerr, cryptoerr_legacy, ct, cterr, decoder, decodererr,
+des, dh, dherr, dsa, dsaerr, dtls1, e_os2, e_ostime, ebcdic, ec, ecdh, ecdsa,
+ecerr, encoder, encodererr, engine, engineerr, err, ess, esserr, evp, evperr,
+fips_names, fipskey, hmac, hpke, http, httperr, idea, indicator, kdf, kdferr,
+lhash, macros, md2, md4, md5, mdc2, ml_kem, modes, obj_mac, objects, objectserr,
+ocsp, ocsperr, opensslconf, opensslv, ossl_typ, param_build, params, pem, pem2,
+pemerr, pkcs7, pkcs7err, pkcs12, pkcs12err, proverr, prov_ssl, provider, quic,
+rand, randerr, rc2, rc4, rc5, ripemd, rsa, rsaerr, safestack, seed, self_test,
+sha, srp, srtp, ssl, ssl2, ssl3, sslerr, sslerr_legacy, stack, store, storeerr,
+symhacks, thread, tls1, trace, ts, tserr, txt_db, types, ui, uierr, whrlpool,
+x509, x509_acert, x509_vfy, x509err, x509v3, x509v3err}.h
+```
+
+## F5. Retention proof (receipt-derived guard, first exercised)
+
+`consumer-closure-49053685252/closure/RETENTION-curl-49053685252.json` exists
+(schema `openssl-rs/closure-retention/v1`, `run_id` `49053685252`):
+
+| field | value |
+|---|---|
+| `retained_in_artifact` | **true** |
+| `receipt_path` | `court/closure/curl-split-debug-closure.json` |
+| `receipt_sha256` | `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59` |
+| `recomputed_sha256` | `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59` |
+| `receipt_sha256 == recomputed_sha256` | **yes** |
+| artifact `sha256` / `size_bytes` | `7dfe9b54…ea844d59` / **781,280** |
+| `artifact_rel_in_checkout` | `court/tmp/curl-closure/closure-49053685252/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` |
+| present in artifact at | `consumer-closure-49053685252/tmp/curl-closure/closure-49053685252/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` |
+| **independent `sha256sum`** | `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59` |
+| independent size | **781,280** |
+| equals `artifact_identity.sha256` | **yes** |
+
+**Guard exercised.** This is the first run to exercise the receipt-derived
+retention guard end-to-end: `receipt_sha256 == recomputed_sha256`, the consumer
+binary is present at the hidden `lib/.libs/` path, and the independently
+recomputed digest equals both the recorded digest and
+`artifact_identity.sha256` (`7dfe9b54…ea844d59`).
+
+**Naming precision (recorded, not a defect).** In this retention schema,
+`receipt_sha256`/`recomputed_sha256` carry the **artifact digest named by the
+receipt** (they equal `artifact_identity.sha256`), not the SHA-256 of the closure
+JSON file itself. The closure receipt file
+`closure/curl-split-debug-closure.json` has its own digest
+`e5cf66987eaf95085ef2a6b3ab0b6eeba759e5393e24e1fd191206968c992bcf` at
+**27,857,443** bytes. Both facts hold; the required equality
+(`receipt_sha256 == recomputed_sha256`) and the independent re-hash agreement are
+unaffected.
+
+## F6. Disposition (curl, run `49053685252`)
+
+- **curl: not graduated.** `verdict.safe_compatible` is **`false`**;
+  `no_failing_exclusions` observed **16** of **2,510**. The population-wide
+  invariant holds and the verdict is `ACCEPTED` (no refusal), but acceptance is
+  not graduation.
+- **Read-set trace is not a clean match.** Status is `TRACE_UNDECLARED_ROOT`
+  (142 header opens under the install prefix that the 7-file read set does not
+  declare); the 7 declared inputs did all match, `not_opened`/`missing` are 0.
+  This is recorded as `TRACE_UNDECLARED_ROOT`, not upgraded to a pass.
+- **Retention guard is proven** at run `49053685252` (§F5).
+- Clearing the claim requires eliminating or correctly bounding the 16 remaining
+  `RESID:libcrypto.so.3:*` unresolved-indirect-site failures; **`G23`
+  reachability-completeness remains a named non-claim** (`completeness_proven:
+  false`; `analysis-derivation-complete`, `whole-binary-call-graph-soundness`
+  and `dynamic-indirect-call-trace` not established).
+
+---
+
+Adjudicated by the evidence adjudicator from the retained `49053685252` artifact;
+every digest in §F1/§F5 was recomputed from the downloaded bytes with
+`sha256sum`, not taken from a receipt field. No Rust ran for this adjudication.

@@ -459,9 +459,15 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       DONE `b2457098d`: the guard now selects exactly one current, non-derived
       receipt, takes `artifact_identity.path`/`sha256` from it, refuses a
       wildcard that matches anything else, and fails closed on a digest
-      mismatch. Proof was the run that first retained both binaries
-      (`49041028000`/`49041030826`; the receipt-derived form is exercised by the
-      next closure run).
+      mismatch. The receipt-derived form is now **exercised** by curl closure
+      run **49053685252** (`ci/final-curl`):
+      `RETENTION-curl-49053685252.json` exists, `receipt_sha256 ==
+      recomputed_sha256` = `7dfe9b54…ea844d59`, `libcurl.so.4.8.0` present at the
+      hidden `lib/.libs/` path (781,280 B) and independently re-hashed to
+      `7dfe9b54…ea844d59` = `artifact_identity.sha256`. (Naming nuance: this
+      schema's `receipt_sha256` is the receipt-named **artifact** digest, not the
+      closure-JSON file digest `e5cf6698…`.) Recorded in
+      `docs/CLOSURE-FINAL-2026-12-13.md` §F5.
 - [x] **L4 Strengthen claim consistency against superseded receipts** (P0).
       DONE `bfe8ebf3f`: a cited receipt must be `true`, **population-wide** with
       the invariant recorded, **current** (candidate digest or an ancestor
@@ -480,13 +486,29 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
 - [x] **L7 Re-execute CT verification at the new binary identity** (P1).
       DONE run `49055469973`: **PASS WITH SKIP** at DSO `ecc96ff1…`, canary
       `eccab67e…`; the fused row is a verification-workload selection proof and
-      a named SKIP. `docs/CT-CERTIFICATION-2026-12-13.md`.
+      a named SKIP. `docs/CT-CERTIFICATION-2026-12-13.md`. **Update from curl
+      closure run `49053685252`:** the shipped closure candidate's
+      `libcrypto.so.3` digest is `1a9ced35…` (build-id `c6793390…`), `libssl.so.3`
+      `a97e1475…`, debug sidecar `20f7a983…`. These differ from the CT DSO
+      `ecc96ff1…` even though both derive from tree `5819ad05b`, so the CT
+      PASS-WITH-SKIP is bound to a **distinct build** and does **not** certify
+      the exact `1a9ced35…` closure binary. CT at the closure candidate identity
+      remains an open gap.
 - [x] **L8 Execute independent read-set tracing** (P1).
       DONE (implementation) `5819ad05b`: `audit_trace_runner.py` captures
       interpreter-level `open`/`os.open` events when `strace` is absent, and
       `read_set_trace.py` records `trace_kind`. Scope documented honestly: it
-      is not a syscall-level proof and does not see subprocess accesses. The
-      next closure run is the first real capture.
+      is not a syscall-level proof and does not see subprocess accesses.
+      **First real capture** at curl closure run **49053685252**
+      (`read-set-trace.json`): `trace_kind` `python-audit-hook`, `traced` true,
+      `status` **`TRACE_UNDECLARED_ROOT`** — *not* `TRACE_MATCHES`. All 7 declared
+      inputs matched (`not_opened` 0, `missing` 0), but **142 undeclared opens**
+      were observed, all OpenSSL headers under the declared install prefix
+      (`include/openssl/*.h`), in addition to 1,081 out-of-scope and 1 write-only
+      skipped. This is a declaration gap (the 7-file read set is narrower than
+      the install-prefix root the tool walks), not a safety finding; the trace is
+      not upgraded to a clean match. Recorded in `docs/CLOSURE-FINAL-2026-12-13.md`
+      §F4.
 - [ ] **L9 Consolidate staging into main** (P1).
       Only through the documented green/admission path; 0.0.67 is the first
       release that would ship measured P-256 field improvements. PR #134 is
