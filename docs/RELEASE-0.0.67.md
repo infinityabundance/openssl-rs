@@ -33,11 +33,18 @@ Run `49052904935`, `avx512-vaes`, six samples per subject:
 Signing returned to parity when the fused arm was restricted to public operands.
 That is the intended trade-off. These are ratios against the release, not parity
 with OpenSSL/BoringSSL/AWS-LC, and not a same-binary attribution to one kernel.
+They were measured on the previous release profile, not on the canonical
+`debug = 2` stripped binary, and must not be transferred to it (see
+**Outstanding evidence** below).
 
 ## What 0.0.67 must not claim
 
-- **Not** `SAFE_COMPATIBLE` for OpenSSH or curl: both closures are `ACCEPTED`
-  with **16 failing** population-wide rows and `read_set_reconciled` still false.
+- **Not** `SAFE_COMPATIBLE` for OpenSSH or curl: both closures are `ACCEPTED`,
+  with **10 failing** population-wide rows (10 / 2,510) as the **last confirmed
+  measured** value, and `read_set_reconciled` still false. Six further rows have
+  fixes in staging that have **not yet been measured** in a completed closure
+  run (re-runs 49173241014 / 49173246272 were dispatched on
+  `ci/proof-1312a`); no lower count is claimed until those complete.
 - **Not** whole-library memory safety, reachability completeness
   (`completeness_proven: false`), or constant-time for the fused P-256 arm
   (named SKIP; the arm is public-operands-only).
@@ -94,6 +101,23 @@ must not be combined with, the new identity.
    stripped DSO at that frozen identity; do not mix profiles.
 4. Keep `claim_consistency --check`, `docs_consistency` and the release gate as
    in the cut checklist below.
+
+### Outstanding evidence (not yet satisfied)
+
+1. **`debug = 2` code-generation cost.** The canonical release binary is built at
+   `debug = 2` and shipped stripped, but the performance ratios above were
+   measured on the previous release profile and must not be transferred to it.
+   The equivalence record shows 5,178,231 of the release profile's 5,360,910
+   `.text` bytes differ from the `debug = 2` build, so the canonical binary is a
+   **different program**. A same-run A/B of the canonical stripped `debug = 2`
+   binary against the previous release profile is required to quantify the
+   cost; no such same-run measurement exists yet.
+2. **CT witnesses at the canonical digest.** Constant-time witnesses must be
+   recorded against the canonical libcrypto digest. They may not be carried over
+   from an earlier build.
+3. **One canonical artifact.** Closure, CT and compatibility must be measured
+   against one canonical artifact. A result obtained on a different subject does
+   not carry over.
 
 ### Cost (indicative, not a performance claim)
 

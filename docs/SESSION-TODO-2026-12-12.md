@@ -674,3 +674,14 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       / exclusion adjudication / verdict composition, with explicit interfaces.
 - [ ] **N8 Keep the audit-hook trace explicitly weaker than the syscall trace**
       in every verdict and report, and record container permissions.
+
+## O. 13 December 22:30 review — follow-up items
+
+- [ ] **O1 Measure `debug = 2` canonical-binary performance cost** — same-run A/B against the previous release profile.
+- [ ] **O2 Record CT witnesses at the canonical libcrypto digest.**
+- [ ] **O3 Harden equivalence-witness admission** — both artifact digests must match the subject identities, recompute the comparison from retained bytes or an authenticated comparison receipt, and admit only a closed set of transferable properties per policy.
+- [ ] **O4 Obtain a clean receipt-bound read-set reconciliation (`TRACE_MATCHES`).**
+- [ ] **O5 Re-run both closures after the six landed fixes** — runs 49173241014 / 49173246272.
+- [ ] **O6 Finish the two unwitnessed rows** — `x509_pubkey_ex_d2i_ex` per-instance NULL funcs; BN blinding field-of-exported-parameter.
+- [ ] **O7 Restore green development CI.**
+- [ ] **O8 Consolidate staging into main; publish an accurately qualified 0.0.67.**
