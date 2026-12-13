@@ -157,8 +157,40 @@ process** only. It does not see subprocess syscalls, `pread`/`read`/`mmap` on
 an already-open fd, C-level `dlopen`/file access with no Python `open` event,
 or anything outside the interpreter. It is independent of the read-set
 recorder's bookkeeping but **not a syscall-level proof**. A `TRACE_MATCHES`
+It is independent of the read-set recorder's bookkeeping but **not a syscall-level proof**. A `TRACE_MATCHES`
 result is scoped to the declared roots and never a completeness claim; `traced:
 false` (`TRACE_NOT_RUN`) is never a pass.
+
+### Declared install headers (2026-12-12)
+
+The layout/ABI witnesses read the admitted public headers: `_header_texts`
+globs `include/openssl/*.h` for the callback/declaration checks. Those opens
+are genuine analysis inputs. The independent trace therefore observed them and
+correctly reported `TRACE_UNDECLARED_ROOT` while the read set declared only its
+six or seven whole-file inputs.
+
+The honest fix is to declare them, not to suppress the finding. `build_receipt`
+now enumerates `<install>/include/openssl/*.h` deterministically, hashes each
+file once through `ReadSetRecorder` (streamed, cached by path), and adds the
+`{path,size,sha256}` entries to both `inputs[]` and `expected[]`
+(`consumer_closure.install_header_inputs` / `declare_install_headers`). The
+include tree must be present, non-empty and bounded (1–4096 files); an absent
+or empty tree refuses (`INSTALL_HEADERS_ABSENT` / `INSTALL_HEADERS_EMPTY`)
+rather than silently declaring an empty set. `libssl.so.3` remains a recorded
+whole-file input — it is in `inputs[]`, not only in `candidate_binding`.
+
+The trace remains the independent check, not a mirror of the recorder: a
+non-header under the candidate prefix that no declaration names is still
+`TRACE_UNDECLARED_ROOT`, and a declared input the trace never opens is still
+`TRACE_NOT_OPENED`. The declaration scope is `include/openssl` (what the
+analysis reads), not the whole `include` tree, so a packaged
+`PROVENANCE-NOTICE.h` is not over-declared and cannot manufacture a
+`TRACE_NOT_OPENED`.
+
+The next closure run is the proof: on the retained curl run the trace reported
+142 undeclared `include/openssl/*.h` paths; with the headers declared, those
+opens classify as declared. Until a run reports `TRACE_MATCHES`, this is a
+declaration change, not a clean trace.
 
 ## 5. References
 
@@ -172,6 +204,11 @@ false` (`TRACE_NOT_RUN`) is never a pass.
   `forensics/tools/tests/test_closure_discipline.py` —
   `ResidualSiteIndexControls.test_the_index_summary_emits_the_analysis_derived_scope_marker`,
   `test_the_verifier_result_keeps_completeness_unproven`,
-  `test_the_producer_and_verifier_share_one_scope_statement`.
+  `test_the_producer_and_verifier_share_one_scope_statement`;
+  `InstalledHeaderReadSetControls` (include tree declared, provenance notice not
+  over-declared, absent/empty/unbounded tree refuses);
+  `forensics/tools/tests/test_read_set_trace.py` —
+  `InstalledHeaderTraceControls` (declared headers match, a new header matches,
+  an undeclared non-header still fails).
 - Standing standard: `AGENTS.md` §§2, 7, 19 (claims never exceed evidence;
   deferred is never pass; a model or count is not a completeness proof).

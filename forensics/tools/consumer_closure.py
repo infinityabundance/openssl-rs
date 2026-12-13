@@ -1131,6 +1131,79 @@ READ_SET_FILES_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set-files/v1
 READ_SET_ROOT_DOMAIN = (
     "openssl-rs/campaign/safe-c33/analysis-read-set-files/root/v1")
 
+# The layout/ABI witnesses read the admitted public headers
+# (``_header_texts`` globs ``include/openssl/*.h``).  Those files are genuine
+# whole-file analysis inputs, so they belong to the declared read set: the
+# independent trace observes the opens, and an undeclared header is a real
+# ``TRACE_UNDECLARED_ROOT`` rather than a false positive.  The declaration is
+# derived independently of the trace -- a deterministic enumeration of the
+# install tree -- never by copying what the trace observed.
+#
+# The scope is the ``include/openssl`` directory the analysis actually reads,
+# not the whole ``include`` tree: a packaged ``PROVENANCE-NOTICE.h`` is a
+# notice, not an analysis input, and declaring everything under ``include``
+# would manufacture a ``TRACE_NOT_OPENED`` for a file the analysis never opens.
+INSTALL_HEADER_SUBDIRS = ("include", "openssl")
+INSTALL_HEADER_PATTERN = "*.h"
+# Bound the declaration so a malformed install cannot become an unbounded
+# scan; the admitted install ships 142 headers.
+INSTALL_HEADER_MIN_COUNT = 1
+INSTALL_HEADER_MAX_COUNT = 4096
+
+
+class ReadSetDeclarationRefusal(RuntimeError):
+    """The declared whole-file input set cannot be established soundly."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def install_header_inputs(install, *, subdirs=INSTALL_HEADER_SUBDIRS,
+                          pattern=INSTALL_HEADER_PATTERN,
+                          min_count=INSTALL_HEADER_MIN_COUNT,
+                          max_count=INSTALL_HEADER_MAX_COUNT) -> list:
+    """The admitted install headers the analysis reads, deterministically.
+
+    Enumerates ``<install>/include/openssl/*.h`` -- the exact directory
+    ``_header_texts`` globs for the layout/ABI witnesses -- in sorted order.
+    The tree must be present, non-empty and bounded: an absent or empty tree
+    refuses instead of silently declaring nothing, and an implausibly large
+    tree refuses instead of declaring an unbounded set.
+    """
+    root = Path(install).joinpath(*subdirs)
+    if not root.is_dir():
+        raise ReadSetDeclarationRefusal(
+            "INSTALL_HEADERS_ABSENT",
+            "the admitted install has no " + "/".join(subdirs)
+            + " directory; the analysis header inputs cannot be declared")
+    paths = sorted(p for p in root.glob(pattern) if p.is_file())
+    if len(paths) < min_count:
+        raise ReadSetDeclarationRefusal(
+            "INSTALL_HEADERS_EMPTY",
+            f"{root} matched {len(paths)} header(s); refusing an empty "
+            "declaration")
+    if len(paths) > max_count:
+        raise ReadSetDeclarationRefusal(
+            "INSTALL_HEADERS_UNBOUNDED",
+            f"{root} matched {len(paths)} header(s), above the {max_count} "
+            "bound; refusing an unbounded declaration")
+    return paths
+
+
+def declare_install_headers(install, recorder, **kwargs) -> list:
+    """Record and return the admitted header inputs as whole-file reads.
+
+    Each header is hashed once by the recorder (streamed and cached by path),
+    and the returned paths are also the declared expected set, so ``inputs[]``
+    and ``expected[]`` are extended from one independent enumeration.
+    """
+    headers = install_header_inputs(install, **kwargs)
+    for path in headers:
+        recorder.record(path)
+    return headers
+
 
 class ReadSetRecorder:
     """Whole-file read witness: ``{path, size, sha256}`` per input read.
@@ -41951,8 +42024,20 @@ def build_receipt(args) -> dict:
     # Whole-file read-set witness (LIMIT-0004): the expected set is the
     # receipt's own declared whole-file dependencies; a missing or extra input
     # makes the witness incomplete and the row refuses.
+    #
+    # The layout/ABI witnesses read the admitted public headers.  Declare that
+    # header set here, enumerating the install tree independently of the trace
+    # and recording each file as a whole-file read (streamed, cached by path).
+    # An absent include tree is fail-closed: it is never silently declared as
+    # an empty set.
+    try:
+        install_headers = declare_install_headers(install, whole_file_reads)
+    except ReadSetDeclarationRefusal as refusal:
+        raise SystemExit(
+            f"read-set declaration refused [{refusal.code}]: {refusal.detail}")
     expected_whole_files = [artifact, *dso_paths.values(),
-                            inventory_path, state_path, status_path]
+                            inventory_path, state_path, status_path,
+                            *install_headers]
     if debug_identity is not None:
         expected_whole_files.append(debug_file)
     candidate_binding = _candidate_dso_binding(

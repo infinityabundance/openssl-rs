@@ -312,5 +312,82 @@ class ReadSetTraceTests(unittest.TestCase):
         self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
 
 
+class InstalledHeaderTraceControls(unittest.TestCase):
+    """Declared install headers are matched, and the trace stays a check.
+
+    The read set is built with ``consumer_closure``'s independent enumeration
+    of ``include/openssl/*.h`` (the directory its layout/ABI witnesses read);
+    the trace is fed separately.  A header the read set declares matches; a
+    non-header under the candidate prefix that no declaration names is still
+    ``TRACE_UNDECLARED_ROOT``; an absent include tree refuses.
+    """
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.install = self.tmp / "artifacts/phase2/install"
+        self.hdr = self.install / "include" / "openssl"
+        self.hdr.mkdir(parents=True)
+        self._write_headers(["a.h", "b.h"])
+
+    def _write_headers(self, names):
+        for name in names:
+            (self.hdr / name).write_text(f"/* {name} */\n")
+
+    def _receipt(self):
+        return {"candidate_identity": {
+            "install_prefix": "artifacts/phase2/install"}}
+
+    def _declared_read_set(self):
+        import consumer_closure as cc
+        recorder = cc.ReadSetRecorder()
+        headers = cc.declare_install_headers(self.install, recorder)
+        return headers, cc.read_set_summary(recorder, headers)
+
+    def _run(self, lines, read_set):
+        trace = self.tmp / "trace.log"
+        trace.write_text("\n".join(str(line) for line in lines) + "\n")
+        events = rst.parse_trace_text(trace.read_text(), cwd=str(self.tmp))
+        return rst.evaluate(events, read_set, receipt=self._receipt(),
+                            repo=self.tmp)
+
+    def test_the_include_tree_is_declared_and_the_trace_matches(self):
+        headers, read_set = self._declared_read_set()
+        report = self._run(headers, read_set)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertEqual(report["counts"]["matched"], len(headers))
+        self.assertEqual(report["counts"]["undeclared_root"], 0)
+        self.assertEqual(report["counts"]["not_opened"], 0)
+
+    def test_a_new_header_is_declared_and_the_trace_matches(self):
+        self._write_headers(["c.h"])
+        headers, read_set = self._declared_read_set()
+        self.assertIn(self.hdr / "c.h", headers)
+        report = self._run(headers, read_set)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertEqual(report["counts"]["matched"], len(headers))
+
+    def test_an_undeclared_non_header_under_the_prefix_still_fails(self):
+        headers, read_set = self._declared_read_set()
+        extra = self.install / "lib" / "libextra.so"
+        extra.parent.mkdir(parents=True)
+        extra.write_bytes(b"undeclared")
+        report = self._run([*headers, extra], read_set)
+        self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
+        self.assertEqual([row["path"] for row in report["undeclared_root"]],
+                         [str(extra)])
+        self.assertEqual(report["undeclared_root"][0]["root"],
+                         "candidate_prefix")
+
+    def test_an_absent_include_tree_refuses(self):
+        import consumer_closure as cc
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "install"
+            (install / "lib").mkdir(parents=True)
+            with self.assertRaises(cc.ReadSetDeclarationRefusal) as ctx:
+                cc.install_header_inputs(install)
+            self.assertEqual(ctx.exception.code, "INSTALL_HEADERS_ABSENT")
+
+
 if __name__ == "__main__":
     unittest.main()

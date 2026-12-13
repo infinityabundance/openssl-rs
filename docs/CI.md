@@ -487,6 +487,24 @@ syscall-level proof**. A `TRACE_MATCHES` result from either channel means the
 observed opens agree with the recorded inputs inside the declared roots; it
 does not prove the read set is universally complete.
 
+### Declared install headers
+
+The read set now declares the install-prefix headers the analysis reads. The
+layout/ABI witnesses read `<install>/include/openssl/*.h`, so `build_receipt`
+enumerates that directory deterministically, hashes each file once (streamed,
+cached by path) and adds `{path,size,sha256}` to both `inputs[]` and
+`expected[]`. An absent or empty include tree refuses; it is never declared as
+an empty set. `libssl.so.3` remains a recorded whole-file input, not only a
+`candidate_binding` digest.
+
+The independent trace is unchanged and remains the check: a non-header under
+the candidate prefix that no declaration names is still
+`TRACE_UNDECLARED_ROOT`, and a declared input the trace never opens is still
+`TRACE_NOT_OPENED`. The scope is `include/openssl` (what the analysis reads),
+not the whole `include` tree. The next closure run is the proof that the trace
+reports `TRACE_MATCHES`; the declaration change alone is not a clean-trace
+result.
+
 ## Workflow concurrency — a queued dispatch survives pushes
 
 The heavy workflows key their runs to a concurrency group and set

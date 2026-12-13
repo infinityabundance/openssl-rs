@@ -2981,6 +2981,115 @@ class WholeFileReadSetWitnessControls(unittest.TestCase):
                 recorder, install, classification)
             self.assertFalse(binding["all_match"])
 
+    def test_the_split_pair_dsos_are_whole_file_inputs(self) -> None:
+        """libssl.so.3 is a recorded input, not only a binding digest."""
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "install"
+            (install / "lib").mkdir(parents=True)
+            recorder = cc.ReadSetRecorder()
+            dsos = []
+            for soname in ("libcrypto.so.3", "libssl.so.3"):
+                dso = install / "lib" / soname
+                dso.write_bytes(soname.encode())
+                recorder.record(dso)
+                dsos.append(dso)
+            summary = cc.read_set_summary(recorder, dsos)
+            declared = {row["path"] for row in summary["inputs"]}
+            self.assertEqual(declared, {str(p) for p in dsos})
+            self.assertEqual(set(summary["expected"]),
+                             {str(p) for p in dsos})
+
+
+class InstalledHeaderReadSetControls(unittest.TestCase):
+    """The installed public headers are declared analysis inputs.
+
+    The layout/ABI witnesses read ``include/openssl/*.h``; the independent
+    trace observes those opens.  Declaring them removes the
+    ``TRACE_UNDECLARED_ROOT`` class without weakening it, and the declaration
+    is a deterministic enumeration of the install tree, not a copy of the
+    trace's observations.
+    """
+
+    def _install(self, tmp, headers, extra=None):
+        install = Path(tmp) / "install"
+        hdr = install / "include" / "openssl"
+        hdr.mkdir(parents=True)
+        for name in headers:
+            (hdr / name).write_text(f"/* {name} */\n")
+        if extra is not None:
+            (install / "include" / extra).write_text("notice\n")
+        return install
+
+    def test_the_include_tree_is_enumerated_deterministically(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = self._install(tmp, ["b.h", "a.h"])
+            first = cc.install_header_inputs(install)
+            second = cc.install_header_inputs(install)
+            self.assertEqual(first, second)
+            self.assertEqual([p.name for p in first], ["a.h", "b.h"])
+
+    def test_the_include_tree_is_declared_and_recorded(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = self._install(tmp, ["a.h", "b.h"])
+            recorder = cc.ReadSetRecorder()
+            headers = cc.declare_install_headers(install, recorder)
+            self.assertEqual(len(headers), 2)
+            rows = recorder.rows()
+            self.assertEqual({row["path"] for row in rows},
+                             {str(p) for p in headers})
+            for row in rows:
+                name = Path(row["path"]).name
+                self.assertEqual(row["size"],
+                                 len(f"/* {name} */\n"))
+            summary = cc.read_set_summary(recorder, headers)
+            self.assertTrue(summary["read_set_complete"])
+            self.assertEqual(summary["missing"], [])
+            self.assertEqual(summary["extra"], [])
+
+    def test_a_provenance_notice_outside_openssl_is_not_declared(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = self._install(
+                tmp, ["a.h"], extra="PROVENANCE-NOTICE.h")
+            headers = cc.install_header_inputs(install)
+            self.assertEqual([p.name for p in headers], ["a.h"])
+
+    def test_an_absent_include_tree_refuses(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "install"
+            (install / "lib").mkdir(parents=True)
+            with self.assertRaises(cc.ReadSetDeclarationRefusal) as ctx:
+                cc.install_header_inputs(install)
+            self.assertEqual(ctx.exception.code, "INSTALL_HEADERS_ABSENT")
+
+    def test_an_empty_include_tree_refuses(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = Path(tmp) / "install"
+            (install / "include" / "openssl").mkdir(parents=True)
+            with self.assertRaises(cc.ReadSetDeclarationRefusal) as ctx:
+                cc.install_header_inputs(install)
+            self.assertEqual(ctx.exception.code, "INSTALL_HEADERS_EMPTY")
+
+    def test_an_unbounded_include_tree_refuses(self) -> None:
+        import consumer_closure as cc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            install = self._install(tmp, ["a.h", "b.h"])
+            with self.assertRaises(cc.ReadSetDeclarationRefusal) as ctx:
+                cc.install_header_inputs(install, max_count=1)
+            self.assertEqual(ctx.exception.code, "INSTALL_HEADERS_UNBOUNDED")
+
 
 INLINING_LIMIT = (
     "inlined callees have no out-of-line function node; their code is "
