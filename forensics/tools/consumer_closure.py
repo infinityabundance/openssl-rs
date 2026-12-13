@@ -7444,23 +7444,52 @@ def _export_name(g: "DsoGraph", fstart: int):
 
 # ---- source-backed header / source checks ------------------------------- #
 
+def _header_roots(g: "DsoGraph"):
+    """Candidate install roots for the ABI headers, in precedence order.
+
+    The candidate's declared/evidence install is tried first (the exact tree
+    the receipt names).  If it carries no ``include/openssl`` (for example a
+    replay-only ``lib/`` tree), the authority/repo install is the fallback:
+    the ABI typedefs a witness needs -- ``block128_f`` and ``ccm128_f`` in
+    ``<openssl/modes.h>`` -- are authority headers, not a generated or
+    replay-local artefact.  The fallback is derived from the repo the closure
+    already knows; no host path is hard-coded.
+    """
+    roots = []
+    primary = _install_root(g)
+    if primary is not None:
+        roots.append(primary)
+    repo = _repo_root(g)
+    if repo is not None:
+        fallback = repo / "artifacts" / "phase2" / "install"
+        if all(fallback != r for r in roots):
+            roots.append(fallback)
+    return roots
+
+
 def _header_texts(g: "DsoGraph"):
-    root = _install_root(g)
-    if root is None:
-        return []
-    hdr = Path(root) / "include" / "openssl"
-    if not hdr.is_dir():
-        return []
     cache = getattr(g, "_header_text_cache", None)
-    if cache is not None:
+    if cache:
         return cache
     out = []
-    for path in sorted(hdr.glob("*.h")):
-        try:
-            out.append((path, path.read_text(errors="replace")))
-        except OSError:
+    for root in _header_roots(g):
+        hdr = Path(root) / "include" / "openssl"
+        if not hdr.is_dir():
             continue
-    g._header_text_cache = out
+        found = []
+        for path in sorted(hdr.glob("*.h")):
+            try:
+                found.append((path, path.read_text(errors="replace")))
+            except OSError:
+                continue
+        if found:
+            out = found
+            break
+    if out:
+        # Cache only a non-empty result: an install tree that is absent now may
+        # be bound later, and a cached empty list would make that a silent
+        # refusal rather than a clean re-read.
+        g._header_text_cache = out
     return out
 
 
@@ -22993,10 +23022,17 @@ E7BS_WRITER_LIST_SCHEMA = (
 # went stale again, so the witness did not select the site and element 7 fell
 # through to the S1/nested refusal (``ctx-not-proven-parameter``).  Only the two
 # identity constants move; the witness body and its conditions are unchanged.
+# live-replay re-pin: candidate libcrypto 1a9ced35 emits the drain-loop
+# indirect call ``call *(%rbx)`` at function-start + 0x34B of
+# ``ossl_synchronize_rcu`` (0x296aeb = 0x2967a0 + 0x34B).  The previous
+# +0x5A8 key (and its 0x2C2228 literal) name no site in this artefact, so the
+# witness never selected the row.  Only the identity key moves; the rcu
+# witness body and the ``internal_closed_writer_list_witness`` contract are
+# unchanged.
 E7BS_MSBLOB_SITE = 0x1D5231
 E7BS_MSBLOB_SITE_PIN = ("msblob2key_decode", 0x331)
 E7BS_RCU_SITE = 0x2C2228
-E7BS_RCU_SITE_PIN = ("ossl_synchronize_rcu", 0x5A8)
+E7BS_RCU_SITE_PIN = ("ossl_synchronize_rcu", 0x34B)
 E7BS_MSBLOB_SOURCE = "src/provider/decode_msblob2key.rs"
 E7BS_MSBLOB_FUNCTION = "msblob2key_decode"
 E7BS_MSBLOB_CTX = "Msblob2keyCtx"
@@ -30705,6 +30741,73 @@ def _e7dso_register_copy(text):
     return src, dst
 
 
+def _e7dso_plain_register_move(text):
+    """``(source, destination)`` for a plain register move, allowing ``%rbp``.
+
+    ``_e7dso_register_copy`` excludes ``%rbp`` so a frame-pointer datum is not
+    mistaken for the published cell pointer.  This variant is used only to ask
+    whether a reaching-definition closure *terminates at an entry parameter*;
+    it still rejects ``%rsp``, memory operands and immediates, so a frame setup
+    such as ``mov %rsp,%rbp`` is not followed.
+    """
+    mn, _rest, ops = _insn_parts(text)
+    if mn not in ("mov", "movq", "movl") or len(ops) != 2:
+        return None
+    if any("(" in op or op.startswith("$") for op in ops):
+        return None
+    src, dst = ops[0], ops[1]
+    if src not in _REGS or dst not in _REGS:
+        return None
+    src, dst = _canon(src), _canon(dst)
+    if "%rsp" in (src, dst):
+        return None
+    return src, dst
+
+
+def _e7dso_pure_entry_parameter_copy(g, fstart, defs) -> bool:
+    """True when every reaching definition is a register copy whose closure
+    terminates at an entry parameter.
+
+    A pure entry-parameter copy is not a dso cell, so E7-DSO has no claim over
+    it and must leave the site for the weaker class (for example the S2
+    export-callback witness) instead of recording a refusal that pre-empts it.
+    Any cell load, call result, memory access or other non-register shape makes
+    this ``False``, so a genuine dso publication (or an unenumerated shape)
+    still reaches the normal witness/refusal path.  The walk is memoised per
+    definition, so a shared sub-chain is not mistaken for a cycle, and a true
+    cycle refuses.
+    """
+    memo = {}
+    in_progress = set()
+
+    def walk(cur):
+        if not cur:
+            return False
+        for k in cur:
+            if k == _ENTRY_DEF:
+                continue
+            if k in memo:
+                if not memo[k]:
+                    return False
+                continue
+            if k in in_progress:
+                return False
+            in_progress.add(k)
+            move = _e7dso_plain_register_move(
+                g.precision.insns_by_func[fstart][k][1])
+            if move is None:
+                memo[k] = False
+            else:
+                sdefs = _reaching_defs(g, fstart, k, move[0])
+                memo[k] = bool(sdefs) and walk(sdefs)
+            in_progress.discard(k)
+            if not memo[k]:
+                return False
+        return True
+
+    return walk(defs)
+
+
 def _e7dso_cell(g, addr):
     """The enumerated LazySymbol cell at ``addr``, or None."""
     if addr is None:
@@ -30950,6 +31053,12 @@ def dso_resolved_export_witness(g, site, name):
         defs = {k}
         tail = True
     if not defs or _ENTRY_DEF in defs:
+        return None
+    if _e7dso_pure_entry_parameter_copy(g, fstart, defs):
+        # The operand is a merge of register copies whose every arm terminates
+        # at an entry parameter.  That is a pure entry-parameter copy, not the
+        # single-publication dso shape this witness proves: return no claim so
+        # the weaker class (S2 export-callback) can own the site.
         return None
 
     def refuse(reason, **extra):

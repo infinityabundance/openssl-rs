@@ -4259,5 +4259,203 @@ class PemDefaultCallbackSiteResolution(unittest.TestCase):
                 cc._EVIDENCE_ENV.update(saved_env)
 
 
+class E7BSRcuPinControls(unittest.TestCase):
+    """The rcu drain-call identity key names the live call offset.
+
+    A stale ``+0x5A8`` key (and its old literal) selects no site in the live
+    replay candidate, so the E7-BS row never fired.  This control pins the
+    symbol-leaf + offset to ``+0x34B`` and checks that the key selects the
+    drain-loop call while the stale offset does not.
+    """
+
+    def test_the_rcu_pin_selects_the_live_call_offset(self) -> None:
+        import consumer_closure as cc
+
+        self.assertEqual(cc.E7BS_RCU_SITE_PIN,
+                         ("ossl_synchronize_rcu", 0x34B))
+        fstart = 0x2967A0
+        site = {"kind": "call", "func": fstart, "addr": fstart + 0x34B,
+                "text": "call   *(%rbx)"}
+        self.assertTrue(cc._e7bs_site_selected(
+            site, "ossl_synchronize_rcu", cc.E7BS_RCU_SITE,
+            cc.E7BS_RCU_SITE_PIN),
+            "the re-pinned key does not select the +0x34B drain call")
+        stale = {"kind": "call", "func": fstart, "addr": fstart + 0x5A8,
+                 "text": "call   *(%rbx)"}
+        self.assertFalse(cc._e7bs_site_selected(
+            stale, "ossl_synchronize_rcu", cc.E7BS_RCU_SITE,
+            cc.E7BS_RCU_SITE_PIN),
+            "the stale +0x5A8 offset must not select a site")
+
+
+CBC_DECRYPT_CALL_OFF = 0x2DD
+CCM_DECRYPT_CALL_OFF = 0x13D
+
+
+def _site_in_function(g, fstart, text_pattern):
+    """The single published indirect site in ``fstart`` whose text matches."""
+    import re as _re
+    hits = [s for (_f, _a, _k), s in g.sites.items()
+            if s.get("func") == fstart
+            and _re.match(text_pattern, s.get("text", "").strip())]
+    return hits
+
+
+class PureEntryParameterCopyControls(unittest.TestCase):
+    """A pure entry-parameter copy is not an E7-DSO cell.
+
+    ``CRYPTO_cbc128_decrypt``'s tail ``call *%rax`` copies the sixth parameter
+    through ``%r15``/``%rbp``.  E7-DSO used to record
+    ``operand-definition-is-not-the-enumerated-cell`` and, because
+    ``apply_evidence_classes`` continues on any non-None result, pre-empted the
+    S2 export-callback witness.  This control asserts that (a) E7-DSO makes no
+    claim at this exact site, (b) S2 resolves it with the header typedef, and
+    (c) the population pass therefore classifies the site under
+    ``ABI_CONTRACT_EXPORT_CALLBACK``.
+    """
+
+    def test_a_pure_entry_parameter_copy_is_not_claimed_by_e7dso(self) -> None:
+        import consumer_closure as cc
+
+        candidate = REPO / "artifacts/phase2/install/lib/libcrypto.so.3"
+        install = REPO / "artifacts/phase2/install"
+        if not candidate.is_file():
+            self.skipTest("the candidate libcrypto is absent")
+        for tool in ("nm", "objdump", "readelf"):
+            if shutil.which(tool) is None:
+                self.skipTest(f"binutils {tool} unavailable")
+
+        saved_env = dict(cc._EVIDENCE_ENV)
+        with tempfile.TemporaryDirectory() as tmp:
+            g = cc.DsoGraph(candidate, Path(tmp))
+            g.source_root = str(REPO)
+            g.install_prefix = str(install)
+            cc._EVIDENCE_ENV["repo"] = str(REPO)
+            cc._EVIDENCE_ENV["install"] = str(install)
+            try:
+                g.precision = cc.PrecisionResolver(g, imports=set())
+                fstart = cc._external_function_address(
+                    g, "CRYPTO_cbc128_decrypt")
+                self.assertIsNotNone(fstart)
+                g.precision.analyze_function(
+                    fstart, g.precision.insns_by_func[fstart])
+                g.precision.publish()
+                hits = _site_in_function(g, fstart, r"call\s+\*%rax$")
+                self.assertEqual(len(hits), 1,
+                                 f"expected one call *%rax in cbc, got {hits}")
+                site = hits[0]
+                self.assertEqual(site["addr"], fstart + CBC_DECRYPT_CALL_OFF,
+                                 "the cbc tail site is not at +0x2DD")
+                name = g.funcs.get(fstart, "")
+
+                # (a) E7-DSO must make no claim: a refusal here pre-empts S2.
+                self.assertIsNone(
+                    cc.dso_resolved_export_witness(g, dict(site), name),
+                    "E7-DSO still claims the pure entry-parameter copy")
+
+                # (b) S2 resolves the entry parameter through the header.
+                witness, refusal = cc.export_callback_witness(
+                    g, dict(site), name)
+                self.assertIsNone(refusal)
+                self.assertIsNotNone(witness)
+                self.assertEqual(witness["class"],
+                                 cc.ABI_CONTRACT_EXPORT_CALLBACK)
+                self.assertEqual(witness["call_site"], hex(site["addr"]))
+                self.assertEqual(witness["parameter"]["index"], 5)
+
+                # (c) The full resolver leaves this site unresolved; model
+                # that state so the population pass must reach S2 rather than
+                # stopping at E7-DSO.
+                site["class"] = "unclassified"
+                site["unresolved"] = True
+                site["targets"] = set()
+                cc.apply_evidence_classes(g, set(), set())
+                self.assertEqual(site["class"],
+                                 cc.ABI_CONTRACT_EXPORT_CALLBACK)
+                self.assertEqual(site["witness"]["call_site"],
+                                 hex(fstart + CBC_DECRYPT_CALL_OFF))
+                self.assertTrue(site["unresolved"])
+            finally:
+                cc._EVIDENCE_ENV.clear()
+                cc._EVIDENCE_ENV.update(saved_env)
+
+
+class ExportCallbackHeaderAdmissionControls(unittest.TestCase):
+    """S2 header admission is bound to the install, with a fail-closed tree.
+
+    ``block128_f``/``ccm128_f`` are ABI typedefs in
+    ``include/openssl/modes.h``.  When the bound install has no header tree the
+    witness must refuse (never silently accept); when the candidate install (or
+    the authority/repo install fallback) supplies the headers, the ccm site
+    resolves to ``ABI_CONTRACT_EXPORT_CALLBACK``.
+    """
+
+    def test_an_empty_header_tree_refuses_and_the_bound_install_resolves_ccm(
+            self) -> None:
+        import consumer_closure as cc
+
+        candidate = REPO / "artifacts/phase2/install/lib/libcrypto.so.3"
+        install = REPO / "artifacts/phase2/install"
+        if not candidate.is_file():
+            self.skipTest("the candidate libcrypto is absent")
+        for tool in ("nm", "objdump", "readelf"):
+            if shutil.which(tool) is None:
+                self.skipTest(f"binutils {tool} unavailable")
+
+        saved_env = dict(cc._EVIDENCE_ENV)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+
+            def prepare(graph_root, source_root, prefix):
+                g = cc.DsoGraph(candidate, graph_root)
+                g.source_root = str(source_root)
+                g.install_prefix = str(prefix)
+                cc._EVIDENCE_ENV["repo"] = str(source_root)
+                cc._EVIDENCE_ENV["install"] = str(prefix)
+                g.precision = cc.PrecisionResolver(g, imports=set())
+                fstart = cc._external_function_address(
+                    g, "CRYPTO_ccm128_decrypt_ccm64")
+                self.assertIsNotNone(fstart)
+                g.precision.analyze_function(
+                    fstart, g.precision.insns_by_func[fstart])
+                g.precision.publish()
+                hits = _site_in_function(g, fstart, r"call\s+\*%r10$")
+                self.assertEqual(len(hits), 1,
+                                 f"expected one call *%r10 in ccm, got {hits}")
+                return g, fstart, hits[0]
+
+            try:
+                # The bound install resolves the ccm callback site.
+                g, fstart, site = prepare(tmp / "bound", REPO, install)
+                self.assertEqual(site["addr"],
+                                 fstart + CCM_DECRYPT_CALL_OFF,
+                                 "the ccm tail site is not at +0x13D")
+                witness, refusal = cc.export_callback_witness(
+                    g, dict(site), g.funcs.get(fstart, ""))
+                self.assertIsNone(refusal)
+                self.assertIsNotNone(witness)
+                self.assertEqual(witness["class"],
+                                 cc.ABI_CONTRACT_EXPORT_CALLBACK)
+                self.assertEqual(witness["call_site"], hex(site["addr"]))
+                self.assertEqual(witness["parameter"]["index"], 4)
+
+                # An empty install header tree and no repo fallback refuse.
+                empty_install = tmp / "empty-install"
+                (empty_install / "include" / "openssl").mkdir(parents=True)
+                empty_repo = tmp / "empty-repo"
+                (empty_repo / "artifacts" / "phase2" / "install").mkdir(
+                    parents=True)
+                g2, fstart2, site2 = prepare(
+                    tmp / "empty", empty_repo, empty_install)
+                witness2, refusal2 = cc.export_callback_witness(
+                    g2, dict(site2), g2.funcs.get(fstart2, ""))
+                self.assertIsNone(witness2)
+                self.assertIn("no admitted install headers",
+                              (refusal2 or {}).get("refusal", ""))
+            finally:
+                cc._EVIDENCE_ENV.clear()
+                cc._EVIDENCE_ENV.update(saved_env)
+
+
 if __name__ == "__main__":
     unittest.main()
