@@ -1753,7 +1753,7 @@ impl<K> P256Projective<K> {
 /// for signing setup, key generation and ECDH (both halves), so all its field
 /// operations use the default generic entry points and can never reach the fused
 /// CIOS kernel. The public-only arm is reachable only through
-/// [`fixed_base::try_double_scalar_mul`](p256/fixed_base::try_double_scalar_mul).
+/// [`fixed_base::try_verify_double_scalar_mul`](p256/fixed_base::try_verify_double_scalar_mul).
 pub(crate) struct P256Ladder<K> {
     kernel: K,
     rx: P256Field<K>,
