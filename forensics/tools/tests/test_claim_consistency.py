@@ -7,6 +7,9 @@ touched:
 * a graduation claim with no receipt is a finding;
 * a graduation claim citing a receipt whose ``safe_compatible`` is ``false`` is
   a finding;
+* a ``true`` receipt is still a finding unless it is population-wide with the
+  ``pass + fail + scoped == population`` invariant, bound to the current
+  identity, and not superseded/refuted;
 * refutation text (``not``/``retracted``/``no SAFE_COMPATIBLE``) is not a
   positive assertion and passes;
 * headings, table column definitions, claim-algebra identifiers and bare
@@ -22,6 +25,7 @@ Run by name:
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -66,19 +70,109 @@ class ClaimConsistencyControls(unittest.TestCase):
         }
         self.assertEqual(cc.scan(texts, cc.MemoryLookup()), [])
 
-    def test_true_receipt_passes(self):
+    @staticmethod
+    def _admissible_receipt() -> str:
+        """A receipt that records every admissibility fact."""
+        return (
+            "| verdict.safe_compatible | **`true`** |\n"
+            "| exclusion_population | `streamed-population` |\n"
+            "| population_wide | **true** |\n"
+            "**Invariant:** `2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514`\n"
+            "source_commit: 4b7225d1a0b4091236d1d915a28ea041439fc9a7\n"
+        )
+
+    def _one_assertion(self, receipt: str, identity=None):
         texts = {
             "docs/FIXTURE.md": (
                 "Graduated SAFE_COMPATIBLE.\n"
                 "Receipt: docs/CLOSURE-AB-RUN-1.md\n"
             ),
         }
-        receipts = {
-            "docs/CLOSURE-AB-RUN-1.md": (
-                "| verdict.safe_compatible | **`true`** |\n"
+        receipts = {"docs/CLOSURE-AB-RUN-1.md": receipt}
+        arguments = {"md": receipts}
+        if identity is not None:
+            arguments["identity"] = identity
+        assertions = cc.scan(texts, cc.MemoryLookup(**arguments))
+        self.assertEqual(len(assertions), 1)
+        return assertions[0]
+
+    def test_true_receipt_passes(self):
+        assertion = self._one_assertion(self._admissible_receipt())
+        self.assertIsNone(assertion.problem)
+
+    def test_true_but_not_population_wide_fails(self):
+        receipt = (
+            "| verdict.safe_compatible | **`true`** |\n"
+            "source_commit: 4b7225d1a0b4091236d1d915a28ea041439fc9a7\n"
+        )
+        assertion = self._one_assertion(receipt)
+        self.assertIn("not population-wide", assertion.problem)
+
+    def test_population_wide_without_invariant_fails(self):
+        receipt = (
+            "| verdict.safe_compatible | **`true`** |\n"
+            "| exclusion_population | `streamed-population` |\n"
+            "source_commit: 4b7225d1a0b4091236d1d915a28ea041439fc9a7\n"
+        )
+        assertion = self._one_assertion(receipt)
+        self.assertIn("population invariant", assertion.problem)
+
+    def test_population_invariant_must_hold(self):
+        receipt = self._admissible_receipt().replace(
+            "= 2,514", "= 2,515"
+        )
+        assertion = self._one_assertion(receipt)
+        self.assertIn("does not hold", assertion.problem)
+
+    def test_superseded_true_receipt_fails(self):
+        receipt = "This run was refuted.\n" + self._admissible_receipt()
+        assertion = self._one_assertion(receipt)
+        self.assertIn("superseded/refuted", assertion.problem)
+
+    def test_superseded_section_fails(self):
+        padding = "".join(f"note {index}\n" for index in range(45))
+        receipt = (
+            self._admissible_receipt()
+            + padding
+            + "## Superseded\nThis record was withdrawn.\n"
+        )
+        assertion = self._one_assertion(receipt)
+        self.assertIn("Superseded section", assertion.problem)
+
+    def test_true_population_wide_current_receipt_passes(self):
+        assertion = self._one_assertion(self._admissible_receipt())
+        self.assertIsNone(assertion.problem)
+
+    def test_true_population_wide_not_current_fails(self):
+        identity = cc.RepoIdentity(
+            head="deadbeef", ancestor_checker=lambda _commit: False
+        )
+        assertion = self._one_assertion(self._admissible_receipt(), identity)
+        self.assertIn("not an ancestor-or-equal", assertion.problem)
+
+    def test_json_receipt_passes_when_admissible(self):
+        texts = {
+            "docs/FIXTURE.md": (
+                "Graduated SAFE_COMPATIBLE.\n"
+                "Receipt: docs/receipt.json\n"
             ),
         }
-        assertions = cc.scan(texts, cc.MemoryLookup(md=receipts))
+        js = {
+            "docs/receipt.json": json.dumps({
+                "verdict": {"safe_compatible": True},
+                "closure_discipline": {
+                    "exclusion_population": "streamed-population",
+                    "population": 2514,
+                    "pass": 2447,
+                    "fail": 27,
+                    "scoped": 40,
+                },
+                "candidate_identity": {"libcrypto_so_3_sha256": "a" * 64},
+                "source_commit":
+                    "4b7225d1a0b4091236d1d915a28ea041439fc9a7",
+            }),
+        }
+        assertions = cc.scan(texts, cc.MemoryLookup(js=js))
         self.assertEqual(len(assertions), 1)
         self.assertIsNone(assertions[0].problem)
 

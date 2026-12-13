@@ -33,14 +33,41 @@ exception cannot rot into a blanket permit.
 Each positive assertion must cite a receipt on the same line or the next three
 lines: a path matching ``docs/CLOSURE-[A-Z]+-RUN-\\d+\\.md`` or a JSON path.
 
-* A cited ``docs/CLOSURE-*-RUN-*.md`` receipt must contain a ``safe_compatible``
-  value that is literally ``true``.
-* A cited JSON receipt is read with ``jq`` at ``.verdict.safe_compatible``; a
-  JSON file that does not carry that key is not a graduation receipt and does
-  not count as a citation.
+A cited receipt is **admissible** only when *all* of the following hold.  A
+receipt that merely recorded ``safe_compatible: true`` is not enough: the
+historical v1 OpenSSH receipt did exactly that and its graduation is refuted.
 
-A positive assertion with no recognized receipt, or one that cites a receipt
-whose value is not ``true``, is a finding printed as ``file:line``.
+1. **Positive verdict.** ``safe_compatible`` is literally ``true``.
+2. **Population-wide.** The receipt records ``exclusion_population:
+   streamed-population`` (a table cell, ``:``/``=``/``|`` assignment) or an
+   explicit ``population_wide: true``.  A prose mention of the field's name is
+   not a record.  *And* it records the invariant ``pass + fail + scoped ==
+   population`` as ``<n> (pass) + <n> (fail) + <n> (scoped) = <n>`` (commas
+   allowed), or the JSON ``closure_discipline`` integers ``pass``/``fail``/
+   ``scoped``/``population``.  A missing invariant is a failure.
+3. **Current candidate identity.** If the receipt records a candidate digest
+   *and* the repository records a current install digest, the two must match.
+   The repository's current install digest is the libcrypto ``sha256`` of an
+   ``artifacts/install-*/INSTALL-IDENTITY.json`` whose frozen source commit
+   equals ``HEAD``; when no install is built from exactly ``HEAD`` there is no
+   current install digest for this checkout.  Otherwise the receipt must name a
+   source commit that is an ancestor-or-equal of ``HEAD`` (``git merge-base
+   --is-ancestor``).  A receipt that names neither fails.
+4. **Not superseded.** No supersession/refutation marker occurs in the first
+   ``SUPERSESSION_SCAN_LINES`` (40) lines, nor in the body of a level-2+ heading
+   whose text begins with ``Superseded`` (the body runs to the next heading of
+   the same or a higher level; the heading line itself is not body).  Markers:
+   ``supersed*``, ``refut*``, ``withdrawn``, ``not ... a current ...
+   credential``, ``pending re-execution``.
+
+A cited JSON receipt is read through ``jq``; a JSON file whose
+``.verdict.safe_compatible`` is absent is not a graduation receipt and does not
+count as a citation.
+
+A positive assertion with no recognized receipt, or one that cites an
+inadmissible receipt, is a finding printed as ``file:line``.  ``--check`` is the
+default and enforces every clause above; ``--list`` reports the same scan
+without failing.
 
 This module reports; it never edits a document.
 
@@ -54,11 +81,13 @@ Usage
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
 SAFE = "SAFE_COMPATIBLE"
 
@@ -151,6 +180,73 @@ CLOSURE_RE = re.compile(r"docs/CLOSURE-[A-Z]+-RUN-\d+\.md")
 JSON_RE = re.compile(r"[A-Za-z0-9_./\-]+\.json")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+#: How many leading lines are scanned for a supersession/refutation marker.
+#: The header region of a receipt carries its title, date, verdict and source
+#: identity; a supersession notice belongs there.  Matched markers anywhere in
+#: the first 40 lines refute the receipt.
+SUPERSESSION_SCAN_LINES = 40
+
+#: Marker -> human label.  ``supersed``/``refut`` are stem matches so that
+#: ``supersedes``/``supersession`` and ``refutes``/``refutation`` are caught.
+#: The credential rule tolerates a newline between ``current`` and
+#: ``credential`` (``... not as a current\n`SAFE_COMPATIBLE` credential``).
+SUPERSESSION_MARKERS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bsupersed", re.IGNORECASE), "superseded"),
+    (re.compile(r"\brefut", re.IGNORECASE), "refuted"),
+    (re.compile(r"\bwithdrawn\b", re.IGNORECASE), "withdrawn"),
+    (re.compile(r"\bnot\b.{0,40}\bcurrent\b.{0,80}\bcredential",
+                re.IGNORECASE | re.DOTALL), "not a current credential"),
+    (re.compile(r"pending\s+re-?execution", re.IGNORECASE),
+     "pending re-execution"),
+)
+
+#: A recorded population-wide field (not a prose mention of its name).  The
+#: separator allows a Markdown table cell, a colon assignment or an ``=``.
+POPULATION_WIDE_FIELD = re.compile(
+    r"`?exclusion_population`?\s*[:=|]\s*`?streamed-population\b",
+    re.IGNORECASE,
+)
+POPULATION_WIDE_FLAG = re.compile(
+    r"`?population_wide`?\s*[:=|]\s*[*`_]*true\b", re.IGNORECASE
+)
+
+#: ``2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514``.
+POPULATION_INVARIANT = re.compile(
+    r"([\d,]+)\s*\(pass\)\s*\+\s*([\d,]+)\s*\(fail\)\s*\+\s*"
+    r"([\d,]+)\s*\(scoped\)\s*=\s*([\d,]+)",
+    re.IGNORECASE,
+)
+
+#: A full sha256, used to read a recorded candidate digest.
+SHA256_TOKEN = re.compile(r"\b[0-9a-f]{64}\b", re.IGNORECASE)
+
+#: A labelled source commit.  The trailing ``\b`` keeps a 64-character digest
+#: from being read as a 40-character commit prefix.
+SOURCE_COMMIT_LABEL = re.compile(
+    r"(?:source[_ ]commit|source_identity\.repository_head|repository_head|"
+    r"source identity|source|head)\s*[:=]?\s*[*`_]*\s*"
+    r"([0-9a-f]{7,40})\b",
+    re.IGNORECASE,
+)
+
+#: jq filter that projects the receipt fields admissibility needs.  ``// null``
+#: keeps a missing key from aborting the projection.
+JQ_RECEIPT_FILTER = (
+    "{"
+    "sc: (.verdict.safe_compatible // null),"
+    "ep: (.closure_discipline.exclusion_population // null),"
+    "pw: (.closure_discipline.population_wide // null),"
+    "pop: (.closure_discipline.population // null),"
+    "pass: (.closure_discipline.pass // .closure_discipline.passed // null),"
+    "fail: (.closure_discipline.fail // .closure_discipline.failed // null),"
+    "scoped: (.closure_discipline.scoped // null),"
+    "digest: (.candidate_identity.libcrypto_so_3_sha256 // null),"
+    "commit: (.source_commit // .source_identity.repository_head // "
+    ".source_identity.source_commit // .candidate_source_commit // null),"
+    "superseded: (.supersession.superseded // .verdict.superseded // null)"
+    "}"
+)
 
 
 @dataclass
@@ -298,11 +394,343 @@ def extract_safe_compatible(text: str) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Candidate identity
+# ---------------------------------------------------------------------------
+
+
+def _git_output(root: Path, args: list[str]) -> str | None:
+    try:
+        completed = subprocess.run(
+            ["git", *args], cwd=str(root), capture_output=True, text=True,
+            check=False, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    return completed.stdout.strip() or None
+
+
+def _git_is_ancestor_or_equal(root: Path, head: str | None,
+                              commit: str) -> bool | None:
+    """Whether ``commit`` is ``HEAD`` or an ancestor; ``None`` when unknown."""
+    if not head or not commit:
+        return None
+    resolved = _git_output(
+        root, ["rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"]
+    )
+    if not resolved:
+        return False
+    if resolved == head:
+        return True
+    try:
+        completed = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", resolved, head],
+            cwd=str(root), capture_output=True, check=False, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode == 0:
+        return True
+    if completed.returncode == 1:
+        return False
+    return None
+
+
+def _nested(data: object, *keys: str) -> object | None:
+    for key in keys:
+        if not isinstance(data, dict):
+            return None
+        data = data.get(key)
+    return data
+
+
+def _first(*values: object) -> object | None:
+    for value in values:
+        if value is not None:
+            return value
+    return None
+
+
+def _install_source_commit(data: dict) -> str | None:
+    for path in (("frozen_pair", "source_commit"), ("source", "head_commit")):
+        value = _nested(data, *path)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def _install_libcrypto_digest(data: dict) -> str | None:
+    for path in (("frozen_pair", "libcrypto", "sha256"),
+                 ("pair", "libcrypto", "sha256")):
+        value = _nested(data, *path)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def current_install_digest(root: Path, head: str | None) -> str | None:
+    """The libcrypto digest of an install built from exactly ``head``.
+
+    The repository keeps several install prefixes.  Only one built from the
+    exact checkout is *current* for identity purposes; when none is, this
+    returns ``None`` and callers fall back to source-commit ancestry.
+    """
+    if not head:
+        return None
+    for path in sorted(root.glob("artifacts/install-*/INSTALL-IDENTITY.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        commit = _install_source_commit(data)
+        digest = _install_libcrypto_digest(data)
+        if not commit or not digest:
+            continue
+        if commit.lower() == head.lower():
+            return digest
+    return None
+
+
+@dataclass
+class RepoIdentity:
+    """The identity a receipt must bind to: HEAD and (optionally) an install."""
+
+    head: str | None = None
+    current_install_digest: str | None = None
+    ancestor_checker: Callable[[str], bool | None] | None = None
+
+    @classmethod
+    def detect(cls, root: Path = REPO_ROOT) -> "RepoIdentity":
+        head = _git_output(root, ["rev-parse", "HEAD"])
+        return cls(head=head,
+                   current_install_digest=current_install_digest(root, head))
+
+    def commit_is_ancestor_or_equal(self, commit: str) -> bool | None:
+        if self.ancestor_checker is not None:
+            return self.ancestor_checker(commit)
+        return _git_is_ancestor_or_equal(REPO_ROOT, self.head, commit)
+
+
+# ---------------------------------------------------------------------------
+# Receipts and admissibility
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Receipt:
+    """The admissibility-relevant facts a cited receipt records."""
+
+    kind: str
+    safe_compatible: str | None
+    population_wide: bool = False
+    invariant_found: bool = False
+    invariant_holds: bool = False
+    candidate_digest: str | None = None
+    source_commit: str | None = None
+    superseded: bool = False
+    superseded_detail: str | None = None
+
+    def admissibility_problem(self, identity: RepoIdentity) -> str | None:
+        """Return why this receipt is inadmissible, or ``None`` when admissible."""
+        if self.safe_compatible != "true":
+            return f"has safe_compatible={self.safe_compatible!r}, not true"
+        if self.superseded:
+            detail = f" ({self.superseded_detail})" if self.superseded_detail else ""
+            return f"is superseded/refuted{detail}"
+        if not self.population_wide:
+            return ("is not population-wide: no `exclusion_population: "
+                    "streamed-population` and no `population_wide: true`")
+        if not self.invariant_found:
+            return ("does not record the population invariant "
+                    "`pass + fail + scoped == population`")
+        if not self.invariant_holds:
+            return ("records a population invariant that does not hold "
+                    "(`pass + fail + scoped != population`)")
+        return self._identity_problem(identity)
+
+    def _identity_problem(self, identity: RepoIdentity) -> str | None:
+        if self.candidate_digest and identity.current_install_digest:
+            if self.candidate_digest.lower() == identity.current_install_digest.lower():
+                return None
+            return (f"candidate digest {self.candidate_digest} != current install "
+                    f"digest {identity.current_install_digest}")
+        if not self.source_commit:
+            return ("names neither a candidate digest matching the current install "
+                    "nor a source commit to bind against HEAD")
+        ancestor = identity.commit_is_ancestor_or_equal(self.source_commit)
+        if ancestor is None:
+            return (f"source commit {self.source_commit} could not be resolved "
+                    "against HEAD")
+        if not ancestor:
+            return (f"source commit {self.source_commit} is not an ancestor-or-equal "
+                    f"of HEAD {identity.head}")
+        return None
+
+
+def _population_wide(text: str) -> bool:
+    return bool(POPULATION_WIDE_FIELD.search(text)
+                or POPULATION_WIDE_FLAG.search(text))
+
+
+def _population_invariant(text: str) -> tuple[bool, bool]:
+    match = POPULATION_INVARIANT.search(text)
+    if match is None:
+        return (False, False)
+    numbers = [int(group.replace(",", "")) for group in match.groups()]
+    return (True, numbers[0] + numbers[1] + numbers[2] == numbers[3])
+
+
+def _candidate_digest(text: str) -> str | None:
+    for line in text.splitlines():
+        if "libcrypto_so_3_sha256" in line:
+            match = SHA256_TOKEN.search(line)
+            if match:
+                return match.group(0)
+    for line in text.splitlines():
+        if "candidate_identity" in line:
+            match = SHA256_TOKEN.search(line)
+            if match:
+                return match.group(0)
+    return None
+
+
+def _source_commit(text: str) -> str | None:
+    match = SOURCE_COMMIT_LABEL.search(text)
+    return match.group(1) if match else None
+
+
+def _superseded_sections(lines: list[str]) -> list[str]:
+    """Bodies of headings whose text begins with ``Superseded``."""
+    bodies: list[str] = []
+    index = 0
+    total = len(lines)
+    while index < total:
+        heading = re.match(r"^(#{1,6})\s+(.*)$", lines[index])
+        if heading and re.match(r"superseded\b", heading.group(2), re.IGNORECASE):
+            level = len(heading.group(1))
+            body: list[str] = []
+            cursor = index + 1
+            while cursor < total:
+                nested = re.match(r"^(#{1,6})\s", lines[cursor])
+                if nested and len(nested.group(1)) <= level:
+                    break
+                body.append(lines[cursor])
+                cursor += 1
+            bodies.append("\n".join(body))
+            index = cursor
+        else:
+            index += 1
+    return bodies
+
+
+def _supersession(text: str) -> tuple[bool, str | None]:
+    lines = text.splitlines()
+    head_region = "\n".join(lines[:SUPERSESSION_SCAN_LINES])
+    for pattern, label in SUPERSESSION_MARKERS:
+        if pattern.search(head_region):
+            return (True, f"marker {label!r} in the first "
+                          f"{SUPERSESSION_SCAN_LINES} lines")
+    for body in _superseded_sections(lines):
+        for pattern, label in SUPERSESSION_MARKERS:
+            if pattern.search(body):
+                return (True, f"marker {label!r} in a Superseded section")
+    return (False, None)
+
+
+def parse_markdown_receipt(text: str) -> Receipt:
+    superseded, detail = _supersession(text)
+    found, holds = _population_invariant(text)
+    return Receipt(
+        kind="md",
+        safe_compatible=extract_safe_compatible(text),
+        population_wide=_population_wide(text),
+        invariant_found=found,
+        invariant_holds=holds,
+        candidate_digest=_candidate_digest(text),
+        source_commit=_source_commit(text),
+        superseded=superseded,
+        superseded_detail=detail,
+    )
+
+
+def _normalise_safe_compatible(value: object) -> str | None:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        normalised = value.strip().lower()
+        if normalised in ("true", "false"):
+            return normalised
+    return None
+
+
+def _project_json(data: dict) -> dict:
+    """Project a full receipt object onto the fields admissibility reads."""
+    def dig(*keys: str) -> object | None:
+        return _nested(data, *keys)
+
+    return {
+        "sc": dig("verdict", "safe_compatible"),
+        "ep": dig("closure_discipline", "exclusion_population"),
+        "pw": dig("closure_discipline", "population_wide"),
+        "pop": dig("closure_discipline", "population"),
+        "pass": _first(dig("closure_discipline", "pass"),
+                       dig("closure_discipline", "passed")),
+        "fail": _first(dig("closure_discipline", "fail"),
+                       dig("closure_discipline", "failed")),
+        "scoped": dig("closure_discipline", "scoped"),
+        "digest": dig("candidate_identity", "libcrypto_so_3_sha256"),
+        "commit": _first(dig("source_commit"),
+                         dig("source_identity", "repository_head"),
+                         dig("source_identity", "source_commit"),
+                         dig("candidate_source_commit")),
+        "superseded": _first(dig("supersession", "superseded"),
+                             dig("verdict", "superseded")),
+    }
+
+
+def _receipt_from_json(data: dict) -> Receipt | None:
+    safe = _normalise_safe_compatible(data.get("sc"))
+    if safe is None:
+        # A JSON file with no verdict.safe_compatible is not a receipt.
+        return None
+    population = data.get("pop")
+    passed = data.get("pass")
+    failed = data.get("fail")
+    scoped = data.get("scoped")
+    numbers = (population, passed, failed, scoped)
+    if all(isinstance(n, int) and not isinstance(n, bool) for n in numbers):
+        invariant_found = True
+        invariant_holds = passed + failed + scoped == population
+    else:
+        invariant_found = invariant_holds = False
+    digest = data.get("digest")
+    commit = data.get("commit")
+    superseded = bool(data.get("superseded"))
+    return Receipt(
+        kind="json",
+        safe_compatible=safe,
+        population_wide=(
+            data.get("ep") == "streamed-population" or data.get("pw") is True
+        ),
+        invariant_found=invariant_found,
+        invariant_holds=invariant_holds,
+        candidate_digest=digest if isinstance(digest, str) else None,
+        source_commit=commit if isinstance(commit, str) else None,
+        superseded=superseded,
+        superseded_detail="superseded flag in JSON" if superseded else None,
+    )
+
+
 class DiskLookup:
     """Resolve cited receipts against the checkout on disk."""
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
+        self.identity = RepoIdentity.detect(self.root)
 
     def _resolve(self, citation: str, citing_path: str) -> Path | None:
         candidates = [self.root / citation]
@@ -313,68 +741,85 @@ class DiskLookup:
                 return candidate
         return None
 
-    def _jq(self, path: Path) -> str | None:
+    def _jq_receipt(self, path: Path) -> Receipt | None:
         try:
             completed = subprocess.run(
-                ["jq", "-r", ".verdict.safe_compatible", str(path)],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=30,
+                ["jq", "-c", JQ_RECEIPT_FILTER, str(path)],
+                capture_output=True, text=True, check=False, timeout=30,
             )
         except (OSError, subprocess.SubprocessError):
             return None
         if completed.returncode != 0:
             return None
-        value = completed.stdout.strip()
-        if value in ("true", "false"):
-            return value
-        return None
+        try:
+            data = json.loads(completed.stdout)
+        except ValueError:
+            return None
+        return _receipt_from_json(data) if isinstance(data, dict) else None
 
-    def lookup(self, citation: str, citing_path: str) -> tuple[str, str | None]:
-        """Return ``(kind, value)`` where kind is ``md``, ``json`` or ``absent``."""
+    def lookup(self, citation: str, citing_path: str) -> Receipt | None:
+        """Return the cited receipt, or ``None`` when it is absent/not a receipt."""
         resolved = self._resolve(citation, citing_path)
         if resolved is None:
-            return ("absent", None)
+            return None
         if citation.endswith(".json"):
-            value = self._jq(resolved)
-            return ("json", value) if value is not None else ("absent", None)
+            return self._jq_receipt(resolved)
         try:
             text = resolved.read_text(encoding="utf-8")
         except OSError:
-            return ("absent", None)
-        value = extract_safe_compatible(text)
-        return ("md", value) if value is not None else ("absent", None)
+            return None
+        receipt = parse_markdown_receipt(text)
+        return receipt if receipt.safe_compatible is not None else None
+
+
+def _permissive_identity() -> RepoIdentity:
+    """Identity for in-memory fixtures: any named commit counts as an ancestor."""
+    return RepoIdentity(head="test-head", ancestor_checker=lambda _commit: True)
 
 
 class MemoryLookup:
-    """Resolve receipts from in-memory fixtures (used by the negative control)."""
+    """Resolve receipts from in-memory fixtures (used by the controls)."""
 
     def __init__(
         self,
         md: dict[str, str] | None = None,
         js: dict[str, str] | None = None,
+        identity: RepoIdentity | None = None,
     ) -> None:
         self.md = md or {}
         self.js = js or {}
+        self.identity = identity or _permissive_identity()
 
-    def lookup(self, citation: str, citing_path: str) -> tuple[str, str | None]:
+    def lookup(self, citation: str, citing_path: str) -> Receipt | None:
         if citation.endswith(".json"):
-            value = self.js.get(citation)
-            return ("json", value) if value is not None else ("absent", None)
+            text = self.js.get(citation)
+            if text is None:
+                return None
+            try:
+                data = json.loads(text)
+            except ValueError:
+                return None
+            if not isinstance(data, dict):
+                return None
+            return _receipt_from_json(_project_json(data))
         text = self.md.get(citation)
         if text is None:
-            return ("absent", None)
-        value = extract_safe_compatible(text)
-        return ("md", value) if value is not None else ("absent", None)
+            return None
+        receipt = parse_markdown_receipt(text)
+        return receipt if receipt.safe_compatible is not None else None
 
 
 def scan(
     texts: dict[str, str],
     lookup: DiskLookup | MemoryLookup,
     exemptions: tuple[tuple[str, str, str, str], ...] = HISTORICAL_EXEMPTIONS,
+    identity: RepoIdentity | None = None,
 ) -> list[Assertion]:
     """Find positive assertions and evaluate their cited receipts."""
+    if identity is None:
+        identity = getattr(lookup, "identity", None)
+    if identity is None:
+        identity = RepoIdentity.detect(REPO_ROOT)
     assertions: list[Assertion] = []
     for path in sorted(texts):
         lines = texts[path].splitlines()
@@ -389,24 +834,30 @@ def scan(
             ))
             assertion = Assertion(path=path, line=index + 1,
                                   text=line.strip(), citations=citations)
-            assertion.problem = _evaluate(assertion, lookup)
+            assertion.problem = _evaluate(assertion, lookup, identity)
             assertions.append(assertion)
     return assertions
 
 
-def _evaluate(assertion: Assertion, lookup: DiskLookup | MemoryLookup) -> str | None:
-    recognized: list[tuple[str, str]] = []
+def _evaluate(
+    assertion: Assertion,
+    lookup: DiskLookup | MemoryLookup,
+    identity: RepoIdentity,
+) -> str | None:
+    recognized: list[tuple[str, Receipt]] = []
     for citation in assertion.citations:
-        kind, value = lookup.lookup(citation, assertion.path)
-        if kind == "absent":
-            # A JSON path with no verdict.safe_compatible is not a receipt.
+        receipt = lookup.lookup(citation, assertion.path)
+        if receipt is None:
+            # An absent receipt (or a JSON file without a verdict) is not a
+            # citation at all.
             continue
-        recognized.append((citation, value or "missing"))
+        recognized.append((citation, receipt))
     if not recognized:
         return "no graduation receipt cited on this line or the next three"
-    for citation, value in recognized:
-        if value != "true":
-            return f"cited receipt {citation} has safe_compatible={value!r}, not true"
+    for citation, receipt in recognized:
+        problem = receipt.admissibility_problem(identity)
+        if problem is not None:
+            return f"cited receipt {citation} {problem}"
     return None
 
 
@@ -448,13 +899,13 @@ def run_check() -> int:
     problems = [a for a in assertions if a.problem]
     if problems:
         print(f"claim-consistency: FAIL: {len(problems)} positive SAFE_COMPATIBLE "
-              f"assertion(s) lack a true receipt")
+              f"assertion(s) not backed by an admissible receipt")
         for assertion in problems:
             print(f"  {assertion.path}:{assertion.line}: {assertion.problem}")
             print(f"    {assertion.text}")
         return 1
     print(f"claim-consistency: ok: {len(assertions)} positive SAFE_COMPATIBLE "
-          f"assertion(s), each bound to a true receipt")
+          f"assertion(s), each bound to an admissible receipt")
     return 0
 
 
@@ -464,9 +915,9 @@ def run_list() -> int:
           f"assertion(s) found")
     for assertion in assertions:
         if assertion.problem:
-            status = f"UNBOUND: {assertion.problem}"
+            status = f"NOT ADMISSIBLE: {assertion.problem}"
         else:
-            status = "receipt=true: " + ", ".join(assertion.citations)
+            status = "admissible: " + ", ".join(assertion.citations)
         print(f"{assertion.path}:{assertion.line}: {assertion.text}")
         print(f"    [{status}]")
     return 0
@@ -497,10 +948,11 @@ def run_negative_control() -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
-                        help="report positive assertions without a true receipt "
-                             "(default)")
+                        help="enforce receipt admissibility (positive verdict, "
+                             "population-wide invariant, current identity, not "
+                             "superseded); the default")
     parser.add_argument("--list", action="store_true",
-                        help="list the positive assertions found")
+                        help="list the positive assertions and their admissibility")
     parser.add_argument("--negative-control", action="store_true",
                         help="prove the check detects an uncited graduation claim")
     args = parser.parse_args(argv)

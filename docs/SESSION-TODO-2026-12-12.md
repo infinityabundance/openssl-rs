@@ -115,10 +115,12 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       405,073/405,073 (0 unattributed), read-set complete (`all_match: true`).
       All five recorded conditions hold; the seven `reg-top`
       `EX-OPENSSH-RESID-*` rows that failed in `48962491254` are resolved by the
-      resolver rules at `734ab3827`. Graduated **`SAFE_COMPATIBLE`** with the one
+      resolver rules at `734ab3827`. Recorded **`SAFE_COMPATIBLE`** — a graduation
+      **later refuted** (see A7's status line and the final closure records) — with the one
       named non-material non-claim `LIMIT-0003`; identity `libcrypto
       f334726806e5…` / `libssl ee88148ca1e3…` / `ssh 952a4a421734…`. Receipt
-      cited, not committed: `docs/CLOSURE-OPENSSH-RUN-48970797497.md`.
+      cited, not committed: `docs/CLOSURE-OPENSSH-RUN-48970797497.md` (refused
+      by verifier v2; not a current credential).
       *Superseded earlier measurement (preserved):* run 48962491254 (head
       `58a66d890`) was ACCEPTED with `safe_compatible` **false**,
       `exclusions_failing` 7 of 246 (all `EX-OPENSSH-RESID-*`, `reg-top`
