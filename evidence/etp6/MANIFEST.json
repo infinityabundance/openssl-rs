@@ -2,16 +2,16 @@
   "schema": "openssl-rs/etp6/package-manifest/1",
   "kind": "etp6-self-contained-reproduction-package",
   "task": "ETP-6: external reproduction readiness",
-  "generated_utc": "2026-12-13T00:13:31-05:00",
+  "generated_utc": "2026-12-13T02:51:17-05:00",
   "candidate": {
-    "commit": "65aa89563790f2030925977ca55c7c637e0c73f9",
+    "commit": "463cd15b0950b59060c85b9026a077496999580a",
     "branch": "staging",
     "provisional": false,
     "parent_commit": null,
-    "tree": "76db966539a20f3ff05868e5bd7ec57192c1d986",
+    "tree": "172e014a86e1f9fa5cfde2ffcf25bb56c235c41d",
     "worktree_tracked_dirty_files": 0,
     "frozen_source_commit": "9372bb28b2fbe2f71cf2aa2ab501414d45e87d42",
-    "tracked_file_count_at_commit": 29278,
+    "tracked_file_count_at_commit": 29279,
     "note": "The package is built by git archive from this commit."
   },
   "toolchain": {
@@ -31,7 +31,7 @@
     "note": "The reproducibility figure this identity records was measured at e9d492b0d, not at this package's commit; see evidence/etp2/RECEIPT.md."
   },
   "selection": {
-    "method": "git archive 65aa89563790f2030925977ca55c7c637e0c73f9 -- <paths> (never a copy of the working tree)",
+    "method": "git archive 463cd15b0950b59060c85b9026a077496999580a -- <paths> (never a copy of the working tree)",
     "paths": [
       "src",
       "Cargo.toml",
@@ -106,7 +106,7 @@
     "pack_bytes": 9244201,
     "note": "Partial bare repository: the frozen commit, the cited tree chains and the cited blobs, copied from the development repository.  Parent commits are absent by design; git show <commit>:<path> needs no ancestry."
   },
-  "input_count": 2239,
+  "input_count": 2240,
   "inputs": [
     {
       "path": ".git",
@@ -2383,6 +2383,12 @@
       "sha256": "216bf20f72a4aaa9aa420f2ad7ec2c68d60f6a05b10f0f4270303e4786bac4b1"
     },
     {
+      "path": "docs/CLOSURE-PROOF-2026-12-13.md",
+      "role": "doc",
+      "bytes": 20106,
+      "sha256": "ce146aa2025d82e82ed6710b8bd7b583404050cd35ba022b8c75190de66b9818"
+    },
+    {
       "path": "docs/CODE-GENERATION-ASSURANCE.md",
       "role": "doc",
       "bytes": 3781,
@@ -2709,8 +2715,8 @@
     {
       "path": "docs/INCIDENT-CONTEXT-2026-12-12.md",
       "role": "doc",
-      "bytes": 3538,
-      "sha256": "d3f5c9e32eda405fea3c8786e8c30e3f9f52c6be938ba7464dc201f97bbb9993"
+      "bytes": 4139,
+      "sha256": "a44a491bdf4d02646e20ae3b6b58311758feea36267bfe65ed09fcce609264fa"
     },
     {
       "path": "docs/INDEPENDENCE.md",
@@ -3507,8 +3513,8 @@
     {
       "path": "docs/SESSION-TODO-2026-12-12.md",
       "role": "doc",
-      "bytes": 41138,
-      "sha256": "b409ebc6f07c61851210a0edd73d90c839da362ea87b75602fce1e98b2ed07b7"
+      "bytes": 43456,
+      "sha256": "1bbd6b11bcb31f007645b6651ecb36a7c380984f265c31246455cf1674a07316"
     },
     {
       "path": "docs/SIDE-CHANNEL-AND-ERASURE.md",
@@ -6363,8 +6369,8 @@
     {
       "path": "forensics/tools/read_set_trace.py",
       "role": "tool",
-      "bytes": 30527,
-      "sha256": "35a31935287eadf975f0ce67beddfbe69c1f80ac90f09feaaa3b9ac6a4fabbe1"
+      "bytes": 36228,
+      "sha256": "ad3bd6290e0e6fd34a42fc4f8dea3d983d21ff74e383816dd165668d16a86ea0"
     },
     {
       "path": "forensics/tools/rebind_consumer_artifact.py",
@@ -7317,8 +7323,8 @@
     {
       "path": "forensics/tools/tests/test_read_set_trace.py",
       "role": "tool",
-      "bytes": 17226,
-      "sha256": "631228f779356980159d6c9d5be105c7440d0d1145d83d1ac9fd65f4f282c66f"
+      "bytes": 22751,
+      "sha256": "4010d81be1c64ccc644efef89173fe9a3d3df64d586eaadcc9e5a4c3bf701392"
     },
     {
       "path": "forensics/tools/tests/test_rebind_locators.py",
@@ -13586,8 +13592,8 @@
     }
   ],
   "court_tmp_reference_audit": {
-    "tracked_files_referencing_court_tmp": 4621,
-    "tracked_textual_occurrences": 357547,
+    "tracked_files_referencing_court_tmp": 4622,
+    "tracked_textual_occurrences": 357550,
     "tracked_files_under_court_tmp": 0,
     "note": "No court/tmp/ file is packaged.  The references live in evidence records that cite experiments whose logs and binaries were never tracked; the package can re-verify only the digest-bound artefacts it carries."
   },
