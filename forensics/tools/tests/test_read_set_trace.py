@@ -311,6 +311,110 @@ class ReadSetTraceTests(unittest.TestCase):
         self.assertEqual(code, rst.EXIT_CODES[rst.STATUS_UNDECLARED_ROOT])
         self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
 
+    # -- result-aware controls ------------------------------------------ #
+    def _openat_success(self, path, flags="O_RDONLY|O_CLOEXEC"):
+        return f'openat(AT_FDCWD, "{path}", {flags}) = 3'
+
+    def test_failed_attempt_under_declared_root_does_not_fail(self):
+        hwcaps = (self.fx.base
+                  / "artifacts/phase2/install/lib/glibc-hwcaps/x86-64-v3"
+                  / "libcrypto.so.3")
+        denied = self.fx.base / "artifacts/phase2/install/lib/libdenied.so"
+        lines = [self._openat_success(path) for path in self.fx.inputs]
+        lines.append(
+            f'openat(AT_FDCWD, "{hwcaps}", O_RDONLY|O_CLOEXEC) = -1 ENOENT '
+            f"(No such file or directory)")
+        lines.append(
+            f'openat(AT_FDCWD, "{denied}", O_RDONLY|O_CLOEXEC) = -1 EACCES '
+            f"(Permission denied)")
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, 0)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertTrue(report["result_known"])
+        self.assertEqual([row["path"] for row in report["failed_attempts"]],
+                         sorted([str(hwcaps), str(denied)]))
+        self.assertEqual({row["errno"] for row in report["failed_attempts"]},
+                         {"ENOENT", "EACCES"})
+        self.assertEqual(report["undeclared_root"], [])
+        self.assertEqual(report["counts"]["failed_attempts"], 2)
+
+    def test_successful_undeclared_regular_file_still_fails(self):
+        extra = self.fx.base / "artifacts/phase2/install/lib/libextra.so"
+        extra.write_bytes(b"undeclared but opened")
+        lines = [self._openat_success(path) for path in self.fx.inputs]
+        lines.append(self._openat_success(extra))
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, rst.EXIT_CODES[rst.STATUS_UNDECLARED_ROOT])
+        self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
+        self.assertEqual([row["path"] for row in report["undeclared_root"]],
+                         [str(extra)])
+        self.assertTrue(report["undeclared_root"][0]["result_known"])
+
+    def test_successful_directory_open_is_listed_not_failed(self):
+        directory = (self.fx.base
+                     / "artifacts/phase2/install/include/openssl")
+        directory.mkdir(parents=True)
+        lines = [self._openat_success(path) for path in self.fx.inputs]
+        lines.append(self._openat_success(
+            directory, "O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY"))
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, 0)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertEqual([row["path"] for row in report["directory_probe"]],
+                         [str(directory)])
+        self.assertEqual(report["directory_probe"][0]["root"],
+                         "candidate_prefix")
+        self.assertEqual(report["undeclared_root"], [])
+        self.assertEqual(report["counts"]["directory_probe"], 1)
+
+    def test_directory_flag_alone_marks_a_probe_when_path_is_absent(self):
+        # The retained /work trace cannot be stat'd; O_DIRECTORY is the signal.
+        gone = self.fx.base / "artifacts/phase2/install/include/openssl"
+        lines = [self._openat_success(path) for path in self.fx.inputs]
+        lines.append(self._openat_success(
+            gone, "O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY"))
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, 0)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertEqual([row["path"] for row in report["directory_probe"]],
+                         [str(gone)])
+        self.assertEqual(report["undeclared_root"], [])
+
+    def test_declared_input_opened_successfully_matches(self):
+        lines = [self._openat_success(path) for path in self.fx.inputs]
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, 0)
+        self.assertEqual(report["status"], rst.STATUS_MATCHES)
+        self.assertTrue(report["result_known"])
+        self.assertEqual(report["counts"]["matched"], len(self.fx.inputs))
+        self.assertEqual(report["counts"]["failed_attempts"], 0)
+        self.assertEqual(report["counts"]["directory_probe"], 0)
+
+    def test_audit_hook_undeclared_attempt_still_fails(self):
+        extra = self.fx.base / "artifacts/phase2/install/lib/libextra.so"
+        extra.write_bytes(b"undeclared and result unknown")
+        lines = [
+            "# trace_kind=python-audit-hook "
+            'interpreter=CPython-3.12.3 argv=[]']
+        lines += [f'open("{path}", O_RDONLY) = 0' for path in self.fx.inputs]
+        lines.append(f'open("{extra}", O_RDONLY) = 0')
+        self.fx.write_trace(lines)
+        code, report, _, _ = self.fx.run()
+        self.assertEqual(code, rst.EXIT_CODES[rst.STATUS_UNDECLARED_ROOT])
+        self.assertEqual(report["status"], rst.STATUS_UNDECLARED_ROOT)
+        # The synthetic = 0 is not a result: the channel is attempt-only.
+        self.assertFalse(report["result_known"])
+        self.assertEqual([row["path"] for row in report["undeclared_root"]],
+                         [str(extra)])
+        self.assertFalse(report["undeclared_root"][0]["result_known"])
+        # A declared input that is merely attempted still matches.
+        self.assertEqual(report["counts"]["matched"], len(self.fx.inputs))
+
 
 class InstalledHeaderTraceControls(unittest.TestCase):
     """Declared install headers are matched, and the trace stays a check.

@@ -77,6 +77,27 @@ under ``write_only_skipped`` rather than compared.  This matters because the
 edge-record sidecar is an *output*: creating it must not be read as an
 undeclared input.
 
+Result-aware classification
+---------------------------
+A trace line carries a syscall result when it ends ``= N``.  One that ends
+``= -1`` (whatever the errno) is a **failed attempt**: listed under
+``failed_attempts`` and never a read, because no bytes were consumed.  A
+successful open (``= N`` with ``N >= 0``) of a **directory** -- detected from
+an ``O_DIRECTORY`` flag or an existing directory on disk -- is a
+``directory_probe``: listed and never a read.  Only a successful open of a
+**regular file** counts as a read for ``matched`` / ``missing_input`` /
+``undeclared_root`` / ``not_opened``.  This is the difference between an
+*open attempt* (a loader probing sibling/hwcaps variants, a directory search)
+and an actual input.
+
+The ``python-audit-hook`` channel records interpreter-level ``open`` calls with
+a synthetic ``= 0``; it has no real syscall result.  Its events are therefore
+treated as **attempts** and the report is labelled ``result_known: false``.
+Attempt-based matching still applies (a declared input that is merely
+attempted counts as opened), but **an attempt of an undeclared path under a
+declared root remains a finding** (``TRACE_UNDECLARED_ROOT``): success is
+unknown, so an attempt-only trace can never be a pass for an undeclared path.
+
 Out-of-scope paths (not under any declared root and not declared) are listed,
 never failed.  Interpreter/system paths (``/usr/lib/python*``,
 ``/etc/ld.so.cache``, locales, ``/proc``, ``/sys``, ``/dev``, system libraries)
@@ -152,6 +173,11 @@ PARSED_SYSCALLS = frozenset({
 })
 DEFAULT_TRACED_SYSCALLS = "openat,open"
 
+# Trace channels that observe an open *attempt* but carry no syscall result.
+# The audit hook sees the interpreter's ``open`` call before it completes, so
+# its synthetic ``= 0`` is not a verified success: every event is an attempt.
+RESULT_UNKNOWN_TRACE_KINDS = frozenset({"python-audit-hook"})
+
 # Interpreted-runner/system paths that are not inputs.  Only consulted for a
 # path that is not under any declared root.
 _SYSTEM_PREFIXES = (
@@ -169,6 +195,7 @@ _SYSCALL_RE = re.compile(r"^(?:\[pid\s+\d+\]\s+|\d+\s+)?([a-z_][a-z0-9_]*)\(")
 _QUOTED_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 _DIRFD_RE = re.compile(r"^(?:AT_FDCWD|(\d+)<([^>]*)>)")
 _RESULT_RE = re.compile(r"\)\s+=\s+(-?\d+)")
+_ERRNO_RE = re.compile(r"\)\s+=\s+-1\s+([A-Z][A-Z0-9_]*)")
 _OCTAL_RE = re.compile(r"^0?[0-7]+$")
 _ESCAPE_RE = re.compile(r"\\(x[0-9a-fA-F]{2}|[0-7]{1,3}|.)")
 
@@ -302,9 +329,18 @@ def _extract_path(args, name, cwd):
     return path
 
 
-def parse_trace_text(text, cwd=None):
-    """Parse plain-path or ``strace`` trace text into path events."""
+def parse_trace_text(text, cwd=None, trace_kind=None):
+    """Parse plain-path or ``strace`` trace text into path events.
+
+    Each event records ``result_known`` (whether a real syscall result is
+    present), ``ok`` (success, meaningful only when ``result_known``),
+    ``errno`` (for a failed attempt), and ``directory_flag`` (an
+    ``O_DIRECTORY`` open).  For a channel in ``RESULT_UNKNOWN_TRACE_KINDS`` the
+    result is not trusted even when the line shows ``= 0``: the event is an
+    attempt and ``result_known`` is false.
+    """
     cwd = cwd if cwd is not None else os.getcwd()
+    channel_known = trace_kind not in RESULT_UNKNOWN_TRACE_KINDS
     events = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -328,17 +364,32 @@ def parse_trace_text(text, cwd=None):
             if path is None:
                 continue
             result = _RESULT_RE.search(line)
-            ok = True if result is None else int(result.group(1)) >= 0
+            if channel_known:
+                result_known = result is not None
+                ok = True if result is None else int(result.group(1)) >= 0
+            else:
+                result_known = False
+                ok = True
+            errno = None
+            if result_known and not ok:
+                errno_match = _ERRNO_RE.search(line)
+                errno = errno_match.group(1) if errno_match else None
+            flags = _flags_token(args)
             write_only = (name in ("open", "openat")
-                          and _write_only(_flags_token(args)))
-            events.append({"syscall": name, "path": path,
-                           "ok": ok, "write_only": write_only})
+                          and _write_only(flags))
+            directory_flag = (name in ("open", "openat")
+                              and "O_DIRECTORY" in flags)
+            events.append({"syscall": name, "path": path, "ok": ok,
+                           "result_known": result_known, "errno": errno,
+                           "write_only": write_only,
+                           "directory_flag": directory_flag})
             continue
         # A plain path line.  Skip obvious non-path strace chatter.
         if line.startswith("?"):
             continue
-        events.append({"syscall": "path", "path": line,
-                       "ok": True, "write_only": False})
+        events.append({"syscall": "path", "path": line, "ok": True,
+                       "result_known": False, "errno": None,
+                       "write_only": False, "directory_flag": False})
     return events
 
 
@@ -470,6 +521,7 @@ def _base_report(status, *, traced=False):
         "trace_kind": None,
         "trace_header": {},
         "counts": {},
+        "result_known": None,
         "roots": [],
         "declared_inputs": [],
         "matched": [],
@@ -478,6 +530,8 @@ def _base_report(status, *, traced=False):
         "not_opened": [],
         "out_of_scope": [],
         "write_only_skipped": [],
+        "failed_attempts": [],
+        "directory_probe": [],
         "note": "",
     }
 
@@ -522,8 +576,9 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     root_files = {root["path"] for root in roots if root["scope"] == "file"}
     dir_roots = [root for root in roots if root["scope"] == "dir"]
 
-    observed = {}
+    records = {}
     write_only = {}
+    result_known_events = []
     for event in events:
         path = event.get("path")
         if not path:
@@ -532,7 +587,16 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
         if event.get("write_only"):
             write_only.setdefault(normal, event)
             continue
-        observed.setdefault(normal, event)
+        result_known_events.append(bool(event.get("result_known", True)))
+        record = records.setdefault(normal, {})
+        if not event.get("result_known", True):
+            record.setdefault("attempt", event)
+        elif not event.get("ok", True):
+            record.setdefault("failed", event)
+        else:
+            is_dir = (bool(event.get("directory_flag"))
+                      or os.path.isdir(normal))
+            record.setdefault("dir" if is_dir else "read", event)
 
     report = _base_report(STATUS_MATCHES)
     report["trace_kind"] = header.get("trace_kind")
@@ -540,40 +604,74 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     report["trace_source"] = detail_path
     report["syscalls_declared"] = [s for s in str(syscalls).split(",") if s]
     report["syscalls_observed"] = sorted(
-        {event.get("syscall") for event in observed.values()
+        {event.get("syscall") for record in records.values()
+         for event in record.values()
          if event.get("syscall") not in (None, "path")})
+    report["result_known"] = (
+        bool(result_known_events) and all(result_known_events))
     report["roots"] = roots
     report["declared_inputs"] = sorted(declared)
     report["declared_read_set_complete"] = read_set.get("read_set_complete")
 
-    for normal, event in observed.items():
+    opened = set()
+
+    def _classify(normal, event):
         if normal in declared:
             report["matched"].append(normal)
-        elif normal in declared_expected or normal in root_files:
+            return
+        if normal in declared_expected or normal in root_files:
             report["missing_input"].append({
                 "path": normal,
                 "syscall": event.get("syscall"),
                 "source": ("expected" if normal in declared_expected
                            else "declared_root"),
             })
+            return
+        under = next((root for root in dir_roots
+                      if _is_under(normal, root["path"])), None)
+        if under is not None:
+            report["undeclared_root"].append({
+                "path": normal,
+                "syscall": event.get("syscall"),
+                "root": under["kind"],
+                "root_path": under["path"],
+                "result_known": bool(event.get("result_known", True)),
+            })
         else:
-            under = next((root for root in dir_roots
-                          if _is_under(normal, root["path"])), None)
-            if under is not None:
-                report["undeclared_root"].append({
-                    "path": normal,
-                    "syscall": event.get("syscall"),
-                    "root": under["kind"],
-                    "root_path": under["path"],
-                })
-            else:
-                reason = _system_reason(normal) or "outside-declared-roots"
-                report["out_of_scope"].append({
-                    "path": normal, "syscall": event.get("syscall"),
-                    "reason": reason})
+            reason = _system_reason(normal) or "outside-declared-roots"
+            report["out_of_scope"].append({
+                "path": normal, "syscall": event.get("syscall"),
+                "reason": reason})
+
+    for normal, record in records.items():
+        if "read" in record:
+            opened.add(normal)
+            _classify(normal, record["read"])
+        elif "dir" in record:
+            event = record["dir"]
+            report["directory_probe"].append({
+                "path": normal,
+                "syscall": event.get("syscall"),
+                "root": next((root["kind"] for root in dir_roots
+                              if _is_under(normal, root["path"])), None),
+            })
+        elif "failed" in record:
+            event = record["failed"]
+            report["failed_attempts"].append({
+                "path": normal,
+                "syscall": event.get("syscall"),
+                "errno": event.get("errno"),
+            })
+        elif "attempt" in record:
+            event = record["attempt"]
+            if normal in declared:
+                # Attempt-based matching is permitted only for a declared
+                # input; an undeclared attempt stays a finding below.
+                opened.add(normal)
+            _classify(normal, event)
 
     for normal in sorted(declared):
-        if normal not in observed:
+        if normal not in opened:
             report["not_opened"].append({"path": normal,
                                          "recorded": declared[normal]})
 
@@ -582,6 +680,8 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     report["missing_input"].sort(key=lambda row: row["path"])
     report["undeclared_root"].sort(key=lambda row: row["path"])
     report["out_of_scope"].sort(key=lambda row: row["path"])
+    report["failed_attempts"].sort(key=lambda row: row["path"])
+    report["directory_probe"].sort(key=lambda row: row["path"])
 
     if not events:
         report["status"] = STATUS_UNREADABLE
@@ -589,10 +689,20 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     else:
         report["status"] = _select_status(report)
         if report["status"] == STATUS_MATCHES:
-            report["note"] = (
-                "every traced in-scope path is declared and every declared "
-                "input was opened; this is scoped to the declared roots and "
-                "does not prove channels outside the traced process tree")
+            if report["result_known"]:
+                report["note"] = (
+                    "every traced in-scope regular-file open is declared and "
+                    "every declared input was successfully opened; failed "
+                    "attempts and directory probes are listed, not reads; "
+                    "this is scoped to the declared roots and does not prove "
+                    "channels outside the traced process tree")
+            else:
+                report["note"] = (
+                    "the trace carries no syscall result (result_known: "
+                    "false); declared inputs are matched by attempt, and an "
+                    "undeclared attempt under a declared root remains a "
+                    "finding, but success of any traced open is unknown, so "
+                    "this is not a syscall-level proof")
         else:
             report["note"] = (
                 "the trace and the recorded read set disagree; see the "
@@ -601,7 +711,8 @@ def evaluate(events, read_set, receipt=None, repo=None, extra_roots=(),
     report["traced"] = report["status"] not in (
         STATUS_UNREADABLE, STATUS_NOT_RUN)
     for key in ("matched", "missing_input", "undeclared_root", "not_opened",
-                "out_of_scope", "write_only_skipped", "declared_inputs"):
+                "out_of_scope", "write_only_skipped", "declared_inputs",
+                "failed_attempts", "directory_probe"):
         report["counts"][key] = len(report[key])
     return report
 
@@ -638,6 +749,7 @@ def annotate_receipt(path, report):
         "trace_kind": report.get("trace_kind"),
         "trace_header": report.get("trace_header"),
         "trace_source": report.get("trace_source"),
+        "result_known": report.get("result_known"),
         "syscalls_declared": report.get("syscalls_declared"),
         "syscalls_observed": report.get("syscalls_observed"),
         "counts": report.get("counts"),
@@ -666,6 +778,8 @@ def _emit(report, args):
               f"undeclared_root={counts.get('undeclared_root', 0)} "
               f"missing_input={counts.get('missing_input', 0)} "
               f"not_opened={counts.get('not_opened', 0)} "
+              f"failed_attempts={counts.get('failed_attempts', 0)} "
+              f"directory_probe={counts.get('directory_probe', 0)} "
               f"out_of_scope={counts.get('out_of_scope', 0)}",
               file=sys.stderr)
 
@@ -755,7 +869,8 @@ def main(argv):
 
     cwd = args.cwd or os.getcwd()
     trace_header = parse_trace_header(trace_text)
-    events = parse_trace_text(trace_text, cwd=cwd)
+    events = parse_trace_text(trace_text, cwd=cwd,
+                             trace_kind=trace_header.get("trace_kind"))
     repo = Path(args.repo).resolve()
     report = evaluate(events, read_set, receipt=receipt, repo=repo,
                       extra_roots=args.root, syscalls=args.syscalls,
