@@ -139,27 +139,41 @@ equality the verifier establishes today.
 LIMIT-0004 is about the analysis's *input* derivation. The independent
 read-set trace is the instrument for that axis: it compares what the derivation
 opened against the read set it recorded, and it is consumed by
-`forensics/tools/read_set_trace.py`. Two channels exist.
+`forensics/tools/read_set_trace.py`. Three channels exist, in strict order; the
+first that yields a usable trace is recorded as the receipt's
+`read_set.trace.trace_kind`.
 
-- **`strace -f -y -e trace=openat,open`** (preferred). Follows descendants, so
-  subprocess opens are part of the observed set.
-- **Python audit hook** (`forensics/tools/audit_trace_runner.py`, fallback when
-  `strace` is absent). It installs `sys.addaudithook` before the analysis and
-  records every `open`/`os.open` audit event as `open("<path>", <FLAGS>) = 0`
-  after a `# trace_kind=python-audit-hook interpreter=... argv=[...]` header,
-  then runs `consumer_closure.py` in the same interpreter via
-  `runpy.run_path(..., run_name="__main__")`. The trace is written outside the
-  declared input roots and opened before the hook, so the witness never
-  records itself.
+1. **`strace -f -y -e trace=openat,open`** (syscall level, strongest). Follows
+   descendants, so a declared input opened by a subprocess is part of the
+   observed set and the comparison's `out_of_scope` list is larger (the whole
+   process tree opens system files). The court image ships no `strace`, so the
+   CI step first attempts a best-effort in-container install
+   (`apt-get`/`apk`/`dnf`); a failure is a fallback, never a job failure. The
+   binary being installable does not establish that `ptrace` is permitted (the
+   court's seccomp profile may deny it); an unusable trace falls back to the
+   audit hook. The capture is given a `# trace_kind=strace ...` header so the
+   parser records the channel.
+2. **Python audit hook** (`forensics/tools/audit_trace_runner.py`, fallback
+   when `strace` is absent, uninstallable, or produced no usable trace). It
+   installs `sys.addaudithook` before the analysis and records every
+   `open`/`os.open` audit event as `open("<path>", <FLAGS>) = 0` after a
+   `# trace_kind=python-audit-hook interpreter=... argv=[...]` header, then
+   runs `consumer_closure.py` in the same interpreter via
+   `runpy.run_path(..., run_name="__main__")`. The trace is written outside the
+   declared input roots and opened before the hook, so the witness never
+   records itself.
+3. **`TRACE_NOT_RUN`** when neither channel produces a usable trace. It is
+   `traced: false`, never a pass.
 
 The audit hook observes **interpreter-level `open`/`os.open` calls in this
 process** only. It does not see subprocess syscalls, `pread`/`read`/`mmap` on
 an already-open fd, C-level `dlopen`/file access with no Python `open` event,
 or anything outside the interpreter. It is independent of the read-set
-recorder's bookkeeping but **not a syscall-level proof**. A `TRACE_MATCHES`
-It is independent of the read-set recorder's bookkeeping but **not a syscall-level proof**. A `TRACE_MATCHES`
-result is scoped to the declared roots and never a completeness claim; `traced:
-false` (`TRACE_NOT_RUN`) is never a pass.
+recorder's bookkeeping but **not a syscall-level proof**. The `strace` channel
+does not share those limits (it sees the whole traced process tree), but it is
+still not a proof of channels outside that tree. A `TRACE_MATCHES` result from
+either channel is scoped to the declared roots and never a completeness claim;
+`traced: false` (`TRACE_NOT_RUN`) is never a pass.
 
 ### Declared install headers (2026-12-12)
 

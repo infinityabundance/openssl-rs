@@ -549,16 +549,19 @@ jobs:
       - name: Consumer closure — independent read-set trace (best effort)
         # The read-set witness records the inputs the derivation *believes* it
         # read. This step challenges it with an independent trace and compares
-        # the two. `strace` is preferred; when it is absent the cheap
-        # element-7-only invocation is recorded with a Python audit hook
+        # the two. Three channels, in strict order: (1) syscall-level `strace`
+        # (`-f` follows descendants, so subprocess opens are visible); (2) the
+        # cheap element-7-only invocation recorded with a Python audit hook
         # (`forensics/tools/audit_trace_runner.py`), an interpreter-level
         # witness that is independent of the recorder's bookkeeping but not a
-        # syscall-level proof. Best effort: if neither channel produces a
-        # trace the result is NOT_RUN (never a pass), and a disagreement is
-        # surfaced as a warning with the receipt annotated `traced: true` and
-        # the exact status. The lane never fails here; a silent pass is
-        # impossible because the tool's NOT_RUN/UNREADABLE statuses are never a
-        # match.
+        # syscall-level proof; (3) NOT_RUN. The court image ships no `strace`,
+        # so this step first attempts a best-effort in-container install
+        # (apt-get/apk/dnf; failure is swallowed) and only then falls back.
+        # Best effort: if neither channel produces a usable trace the result is
+        # NOT_RUN (never a pass), and a disagreement is surfaced as a warning
+        # with the receipt annotated `traced: true` and the exact status. The
+        # lane never fails here; a silent pass is impossible because the tool's
+        # NOT_RUN/UNREADABLE statuses are never a match.
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.closure == 'true'
         env:
           CLOSURE_FAMILY: ${{ github.event.inputs.closure_family || 'openssh' }}
@@ -588,17 +591,52 @@ jobs:
             output="court/closure/${CLOSURE_FAMILY}-split-debug-closure.json"
           fi
           trace="court/closure/read-set-trace.raw"
+          trace_raw="${trace}.strace"
           report="court/closure/read-set-trace.json"
           # The court PATH may be minimal, so fall back to the usual absolute
           # locations before declaring strace absent.
-          strace_bin="$(bash docker/openssl-rs-court.sh exec sh -c 'command -v strace 2>/dev/null || for p in /usr/bin/strace /bin/strace /usr/local/bin/strace; do [ -x "$p" ] && { echo "$p"; break; }; done' || true)"
+          find_strace() {
+            bash docker/openssl-rs-court.sh exec sh -c 'command -v strace 2>/dev/null || for p in /usr/bin/strace /bin/strace /usr/local/bin/strace; do [ -x "$p" ] && { echo "$p"; break; }; done' 2>/dev/null || true
+          }
+          strace_bin="$(find_strace)"
+          if [ -z "$strace_bin" ]; then
+            # The court image is deliberately minimal and ships no strace.
+            # Attempt a best-effort in-container install (docker/ is never
+            # edited): detect the package manager, install, and re-detect.
+            # Any failure (no network, no permission, unknown manager) is
+            # swallowed; the python audit hook below remains the fallback, and
+            # the job never fails because strace is unavailable.
+            bash docker/openssl-rs-court.sh exec \
+              env DEBIAN_FRONTEND=noninteractive \
+              sh -c '
+                set -u
+                to=""
+                command -v timeout >/dev/null 2>&1 && to="timeout 300"
+                if command -v apt-get >/dev/null 2>&1; then
+                  $to apt-get update >/dev/null 2>&1 &&
+                    $to apt-get install -y --no-install-recommends strace >/dev/null 2>&1
+                elif command -v apk >/dev/null 2>&1; then
+                  $to apk add --no-cache strace >/dev/null 2>&1
+                elif command -v dnf >/dev/null 2>&1; then
+                  $to dnf install -y strace >/dev/null 2>&1
+                else
+                  exit 1
+                fi
+              ' >/dev/null 2>&1 || true
+            strace_bin="$(find_strace)"
+            if [ -n "$strace_bin" ]; then
+              echo "::notice::installed strace in the court container ($strace_bin)"
+            else
+              echo "::notice::strace unavailable (install attempted); using the python audit hook"
+            fi
+          fi
           annotate_not_run() {
             bash docker/openssl-rs-court.sh exec \
               python3 forensics/tools/read_set_trace.py \
               --receipt "$output" --not-run --reason "$1" \
               --annotate-receipt --json "$report" >/dev/null 2>&1 || true
           }
-          rm -f "$trace" "$report"
+          rm -f "$trace" "$trace_raw" "$report"
           extra=(--family "$CLOSURE_FAMILY"
                  --artifact "$artifact"
                  --install artifacts/phase2/install
@@ -611,34 +649,61 @@ jobs:
           fi
           captured=""
           trace_channel="python-audit-hook"
+          # Channel 1 — syscall level. `-f` follows descendants, so a declared
+          # input opened by a subprocess is visible. strace writes to a raw
+          # file; the `# trace_kind=strace` header is prepended only when the
+          # run actually captured an open, so the parser records the channel.
           if [ -n "$strace_bin" ]; then
             trace_channel="strace"
             if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then
               captured="court/closure/read-set-trace-closure.json"
               bash docker/openssl-rs-court.sh exec \
                 env OPENSSL_RS_COURT_DATA=10000000 \
-                "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+                "$strace_bin" -f -y -e trace=openat,open -o "$trace_raw" \
                 python3 forensics/tools/consumer_closure.py \
                 "${extra[@]}" --output "$captured" --summary || true
             else
               captured="court/closure/read-set-trace-element7.json"
               bash docker/openssl-rs-court.sh exec \
                 env OPENSSL_RS_COURT_DATA=10000000 \
-                "$strace_bin" -f -y -e trace=openat,open -o "$trace" \
+                "$strace_bin" -f -y -e trace=openat,open -o "$trace_raw" \
                 python3 forensics/tools/consumer_closure.py \
                 "${extra[@]}" --output "$captured" --element7-only --summary \
                 || true
             fi
-          else
-            # strace is absent in the court image.  Record the same cheap
-            # element-7-only invocation through a Python audit hook instead.
-            # The hook sees interpreter-level open/os.open calls in this
-            # process only (not subprocess syscalls, and not pread/read on an
-            # already-open fd); it is independent of the read-set recorder's
-            # bookkeeping but it is not a syscall-level proof.  The full
-            # closure trace stays strace-only; see docs/CI.md and the SCOPE
-            # paragraph in read_set_trace.py.
-            echo "::notice::strace absent; recording read-set trace with the python audit hook"
+            if [ -s "$trace_raw" ]; then
+              # Drop strace's per-child "+++ exited" / "--- signal ---" lines
+              # (they are not opens) and prepend the channel header, inside the
+              # container: the raw trace is root-written, so reading it where it
+              # was produced avoids a host/root permission assumption.
+              bash docker/openssl-rs-court.sh exec sh -c '
+                raw="$1"; out="$2"
+                {
+                  printf "# trace_kind=strace syscalls=openat,open follow=1 cwd=%s\\n" "$PWD"
+                  grep -vE "^(\[pid[[:space:]]+[0-9]+\][[:space:]]+|[0-9]+[[:space:]]+)?(\+\+\+|---)" "$raw" || true
+                } > "$out"
+              ' sh "$trace_raw" "$trace" || true
+            fi
+            if [ -s "$trace" ] && bash docker/openssl-rs-court.sh exec sh -c 'grep -Eq "(openat|open)\(" "$1"' sh "$trace"; then
+              echo "::notice::read-set trace captured at syscall level (strace -f)"
+            else
+              # strace produced nothing usable (ptrace blocked, seccomp, or the
+              # binary failed to start). Fall back to the interpreter-level
+              # channel rather than compare an empty/partial trace.
+              echo "::notice::strace produced no usable trace; falling back to the python audit hook"
+              trace_channel="python-audit-hook"
+              captured=""
+              rm -f "$trace" "$trace_raw"
+            fi
+          fi
+          # Channel 2 — interpreter level. Used when strace is absent, cannot
+          # be installed, or produced no usable trace. The hook sees
+          # interpreter-level open/os.open calls in this process only (not
+          # subprocess syscalls, and not pread/read on an already-open fd); it
+          # is independent of the read-set recorder's bookkeeping but is not a
+          # syscall-level proof. The full closure trace stays strace-only; see
+          # docs/CI.md and the SCOPE paragraph in read_set_trace.py.
+          if [ "$trace_channel" = "python-audit-hook" ]; then
             captured="court/closure/read-set-trace-element7.json"
             audit_status=0
             bash docker/openssl-rs-court.sh exec \
@@ -657,8 +722,8 @@ jobs:
               exit 0
             fi
             if [ ! -s "$trace" ]; then
-              echo "::notice::read-set trace NOT_RUN (strace absent; python audit hook wrote no trace)"
-              annotate_not_run "strace absent and python audit hook wrote no trace"
+              echo "::notice::read-set trace NOT_RUN (no usable trace from strace or python audit hook)"
+              annotate_not_run "no usable trace from strace or python audit hook"
               exit 0
             fi
             if [ "${READ_SET_TRACE_FULL:-0}" = "1" ]; then

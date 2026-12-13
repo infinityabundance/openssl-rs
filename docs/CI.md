@@ -433,18 +433,38 @@ receipt's `artifact_identity.sha256` independently checkable. The two curl runs 
 record predate the fix and their binaries remain unretained; the **next closure
 run** (curl and/or openssh) is the proof that retention works.
 
-## Independent read-set trace (strace or Python audit hook)
+## Independent read-set trace (strace > Python audit hook > NOT_RUN)
 
 The consumer-closure lane's "independent read-set trace" step challenges the
 witness (`precision.analysis_read_set.read_set`) with a second, independent
-observation of file access. Two channels are defined; the step prefers the
-first and falls back to the second.
+observation of file access. Three channels are defined, in a strict order; the
+step uses the first that produces a usable trace and records which one it used
+in the receipt's `read_set.trace.trace_kind`.
 
-1. **`strace` (preferred).** `strace -f -y -e trace=openat,open` wraps the
-   representative `consumer_closure.py` invocation. `-f` follows descendants,
-   so subprocess opens are included. The default is the cheap element-7-only
-   run; `READ_SET_TRACE_FULL=1` traces the full closure.
-2. **Python audit hook (fallback).** The court image has no `strace`, so
+1. **`strace` — syscall level, including subprocesses (strongest).**
+   `strace -f -y -e trace=openat,open` wraps the representative
+   `consumer_closure.py` invocation. `-f` follows descendants, so an input a
+   subprocess opens is part of the observed set; the comparison's
+   `out_of_scope` list is correspondingly larger (the whole process tree opens
+   far more system files than the interpreter alone). The default is the cheap
+   element-7-only run; `READ_SET_TRACE_FULL=1` traces the full closure. The
+   court image deliberately ships no `strace`, so before this channel the step
+   attempts a **best-effort in-container install**: it detects the running
+   container's package manager (`apt-get` on the Debian court image, and
+   `apk`/`dnf` if the image ever changes), installs `strace`, and re-detects.
+   A missing package manager, no network, or no permission is swallowed — it
+   is a fallback, never a job failure. Installing the binary is not the same as
+   being allowed to trace: the court runs under Docker's default seccomp
+   profile and without `CAP_SYS_PTRACE`, so `ptrace` may be denied; when the
+   captured trace contains no opens the step records the audit-hook fallback
+   rather than failing. strace writes
+   `court/closure/read-set-trace.raw.strace`; the step then prepends a
+   `# trace_kind=strace syscalls=openat,open follow=1 ...` header (and drops
+   strace's per-child `+++ exited` / `--- signal ---` lines) into
+   `court/closure/read-set-trace.raw`, so the parser records
+   `trace_kind: "strace"`.
+2. **Python audit hook — interpreter level (fallback).** Used when `strace` is
+   absent, cannot be installed, or produced no usable trace.
    `forensics/tools/audit_trace_runner.py` installs `sys.addaudithook` before
    the analysis and records every `open`/`os.open` audit event as
    `open("<path>", <FLAGS>) = 0` — one event per line, each naming exactly one
@@ -460,11 +480,14 @@ first and falls back to the second.
    `court/closure/read-set-trace.raw`, outside the receipt's declared input
    roots. If the trace cannot be written the runner refuses (exit 3) before
    running the analysis.
+3. **`NOT_RUN` — no usable trace (never a pass).** If neither channel produces
+   a usable trace, the receipt is annotated `traced: false` with
+   `TRACE_NOT_RUN` and the exact reason; `read_set_reconciled` stays false.
 
-Both channels produce input for `forensics/tools/read_set_trace.py`; the scope
-rules and exit codes are shared. On a successful capture the report and the
-receipt's `read_set.trace` carry `traced: true` and, for the fallback,
-`trace_kind: "python-audit-hook"`. `traced: false` with `TRACE_NOT_RUN` is
+All channels produce input for `forensics/tools/read_set_trace.py`; the scope
+rules and exit codes are shared. On a usable capture the report and the
+receipt's `read_set.trace` carry `traced: true` and a `trace_kind` of
+`"strace"` or `"python-audit-hook"`. `traced: false` with `TRACE_NOT_RUN` is
 recorded only when neither channel produced a usable trace (strace absent and
 the audit runner wrote no trace, or the representative invocation produced no
 output). `NOT_RUN`/`UNREADABLE` are never a pass.
