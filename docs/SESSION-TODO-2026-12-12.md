@@ -567,33 +567,50 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
 
 ## M. 13 December 04:33 assessment — follow-up items
 
-- [ ] **M1 Deduplicate and resolve the 16 population-wide failures** (P0).
-      The remaining mechanisms are the same in both consumers: X509V3
-      extension-method 6, provider method dispatch 4, CONF module table 3,
-      `FREE_FN` allocator slot 2, and one each of X509_PUBKEY / BN mod-exp /
-      RCU. Group by mechanism, fix the shared causes once, and re-run both
-      closures.
+- [ ] **M1 Deduplicate and resolve the population-wide failures** (P0).
+      **Partial: 16 → 10** at run `49071003032` (source `69158eb68`); projection
+      met exactly. `a0fc31865` (provider method-slot + CONF module-field
+      contracts) removed **6** sites in **3** functions: `CONF_modules_load`
+      (3), `provider::cipher::chacha20_poly1305_aead_cipher` (2),
+      `provider::decode_msblob2key::msblob2key_decode` (1). **No new failures.**
+      The **10 remaining** (9 functions) are: `apps::kdf::app_params_new_from_opts`,
+      `x509::x_pubkey::x509_pubkey_ex_d2i_ex`, `pkcs12::p12_mutl::pkcs12_gen_mac`
+      (2 sites), `bn::blinding::create_param_impl`, `runtime::rcu::ossl_synchronize_rcu`,
+      `CRYPTO_cbc128_decrypt`, `CRYPTO_ccm128_decrypt_ccm64`,
+      `pem::pem_pk8::do_pk8pkey`, `apps::mac::app_params_new_from_opts`.
+      (The earlier X509V3/provider/CONF/FREE_FN split was a hypothesis; the
+      authoritative attribution is in `docs/CLOSURE-PROOF-2026-12-13.md` §6.)
 - [ ] **M2 Reconcile the undeclared analysis inputs** (P0).
-      The trace found 142 headers + 1 DSO under the install prefix. Either
-      declare the install prefix as an identity input (hash the header tree
-      and bind its digest so a header change invalidates the closure) or remove
-      the dependency. `7665fb308` declares the 142 headers; prove it in a real
-      run and bind the digest.
-- [ ] **M3 Make read-set reconciliation a graduation condition** (P0).
-      A `TRACE_UNDECLARED_ROOT` or absent trace must make the consumer
-      ineligible, independent of `no_failing_exclusions`. Add a
-      `read_set_reconciled` condition to `safe_compatible_conditions`.
+      **Partial.** `7665fb308` declares the install-prefix headers: at run
+      `49071003032` `declared_inputs` = **148**, `matched` **148/148**,
+      `missing_input` **0**, `not_opened` **0** — the 142-header gap is closed.
+      But status is still **`TRACE_UNDECLARED_ROOT`** with **42** undeclared
+      opens, all dynamic-loader search-path probes under the candidate prefix
+      (1 `include/openssl` dir open + 41 library-path probes: 34 hwcaps/haswell/
+      avx512/x86_64 variants, 7 direct sibling libs), and the header paths are
+      declared **by path, not digest-bound**. Remaining: declare the loader
+      probe space (or constrain the trace root) and bind a header-tree digest.
+- [x] **M3 Make read-set reconciliation a graduation condition** (P0).
+      **Done** in `fb7f65e54`: `read_set_reconciled` is a sixth
+      `safe_compatible_conditions` entry. Demonstrated at run `49071003032`,
+      where it is **`false`** (observed `{traced:null,status:null}`; the sibling
+      `read-set-trace.json` independently reports `TRACE_UNDECLARED_ROOT`) and
+      is one of the two failing conditions that keep OpenSSH ungraduated,
+      independent of `no_failing_exclusions`.
 - [ ] **M4 Remove ancestry-only safety-receipt admission** (P0).
       `Receipt._identity_problem()` accepts an ancestor source commit when no
       current install digest exists. Ancestry is provenance, not qualification:
       require an exact build-relevant input digest or a verified equivalence
       witness covering every input the claim depends on.
 - [ ] **M5 Restore green development CI and consolidate staging** (P0).
-      Unit tests/clippy/docs are green after refreeze; the 844
-      `unwired_function` and active-stratum reds remain. **0.0.67 prepared**,
-      not cut: `docs/RELEASE-0.0.67.md` states exactly what it carries, what it
-      must not claim, and the evidence-identity obligations (CT at the release
-      digest; closure at the same identity) before a cut.
+      The `split-build` closure workflow is **green** at `69158eb68` (run
+      `49071003032`, conclusion success), but that run has a single
+      closure/build/ABI job and is **not** the full development CI. The 844
+      `unwired_function` and active-stratum reds are not shown addressed here,
+      so M5 stays **open**. **0.0.67 prepared**, not cut:
+      `docs/RELEASE-0.0.67.md` states exactly what it carries, what it must not
+      claim, and the evidence-identity obligations (CT at the release digest;
+      closure at the same identity) before a cut.
 - [x] **M6 Establish syscall-level read-set evidence** (P1).
       Implemented `b1f0bdb02`: the trace step prefers a real `strace -f -y`
       (with a best-effort in-container install), falls back to the audit hook,
