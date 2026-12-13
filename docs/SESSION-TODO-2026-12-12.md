@@ -590,15 +590,22 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       witness covering every input the claim depends on.
 - [ ] **M5 Restore green development CI and consolidate staging** (P0).
       Unit tests/clippy/docs are green after refreeze; the 844
-      `unwired_function` and active-stratum reds remain. Promote through the
-      documented path; prepare a 0.0.67 cut from staging with its own digests.
-- [ ] **M6 Establish syscall-level read-set evidence** (P1).
-      The audit hook is interpreter-level; add syscall-level tracing including
-      subprocesses (in the analysis environment), or record the exact blocker.
-- [ ] **M7 Bind the release-profile binary to the consumer closure** (P1).
-      CT is at release DSO `ecc96ff1…`, the closure at debug-split `1a9ced35…`.
-      Add an equivalence witness (executable-section equality from the same
-      source) or establish both properties at one identity.
+      `unwired_function` and active-stratum reds remain. **0.0.67 prepared**,
+      not cut: `docs/RELEASE-0.0.67.md` states exactly what it carries, what it
+      must not claim, and the evidence-identity obligations (CT at the release
+      digest; closure at the same identity) before a cut.
+- [x] **M6 Establish syscall-level read-set evidence** (P1).
+      Implemented `b1f0bdb02`: the trace step prefers a real `strace -f -y`
+      (with a best-effort in-container install), falls back to the audit hook,
+      and never fails the job. **Blocker recorded:** the court runs without
+      `CAP_SYS_PTRACE` under Docker's default seccomp, so `ptrace` may be denied;
+      enabling it is a creation-time change in `docker/` (out of scope).
+- [x] **M7 Bind the release-profile binary to the consumer closure** (P1).
+      **Attempted and refused on evidence.** `build_equivalence.py` compared the
+      release DSO `ecc96ff1…` and the debug-split candidate `1a9ced35…`: the
+      executable sections differ (`.text` differs in 5,178,231 bytes), so no
+      equivalence witness exists for that pair. A combined claim needs CT at the
+      closure identity (or vice versa). `docs/RELEASE-BINARY-EQUIVALENCE-2026-12-13.md`.
 - [ ] **M8 Refresh downstream compatibility registers** (P1). Blocked until the
       corpus lane exists on the default branch.
 - [ ] **M9 Stronger call-graph soundness evidence** (P2). Keep
