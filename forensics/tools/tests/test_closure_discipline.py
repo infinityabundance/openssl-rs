@@ -4073,6 +4073,228 @@ class SiblingAllocatorRuleControls(unittest.TestCase):
             g, site, g.funcs[self.FSTART]))
 
 
+class ComposedSeamSiblingWitnessControls(unittest.TestCase):
+    """The two-arm seam+sibling merge admits only its exact shape.
+
+    One arm is proved by the seam predicate (the same one
+    ``allocator_seam_from_operand`` applies) and the other by the sibling-member
+    identity read from the callee's own bytes: the returned ``Allocator`` field
+    is stored from the ``ALLOC_ROUTING`` slot at the same offset, and that slot
+    is written by ``resolve_shared_symbol(<documented export>, local)``.  A
+    third reaching definition, a wrong function-table member, a non-
+    ``CRYPTO_free`` export, or a missing identity proof returns None, so the
+    site keeps its resolver (materialised) class.  Both real target sites use
+    the register-copied out-pointer shape exercised here.
+    """
+
+    FSTART = 0x1000
+    CALL = 0x1044
+    CALLEE = 0x2000
+    RESOLVE = 0x4000
+    LIT = 0x6000
+    SLOT = 0x7000
+    LOCAL = 0x8000
+
+    def setUp(self) -> None:
+        self.cc = cd._closure_engine()
+
+    def _callee(self, *, slot_off=0x10):
+        slot = self.SLOT + slot_off
+        return [
+            (0x2000, "mov    %rdi,%rbx"),
+            (0x2004, f"lea    0x3500(%rip),%rdi        # {self.LIT:x} <lit>"),
+            (0x2008, f"mov    0x3600(%rip),%rsi        # {self.LOCAL:x} <local>"),
+            (0x200c, f"call   {self.RESOLVE:x} <_RNv21resolve_shared_symbol.llvm.1>"),
+            (0x2010, "mov    %rax,%rcx"),
+            (0x2014, f"mov    0x3700(%rip),%rdx        # {slot:x} "
+                     f"<ALLOC_ROUTING+{hex(slot_off)}>"),
+            (0x2018, f"mov    %rcx,0x3700(%rip)        # {slot:x} "
+                     f"<ALLOC_ROUTING+{hex(slot_off)}>"),
+            (0x201c, "mov    %rdx,0x10(%rbx)"),
+            (0x2020, "ret"),
+        ]
+
+    def _caller(self, reg="%r12"):
+        return [
+            (0x1000, f"lea    0x10(%rsp),{reg}"),
+            (0x1004, f"mov    {reg},%rdi"),
+            (0x1008, f"call   {self.CALLEE:x} <_RNv10dso_shared9allocator.llvm.1>"),
+            (0x100c, "cmpq   $0x0,0x10(%rsp)"),
+            (0x1010, "je     1028 <fallback>"),
+            (0x1014, "mov    0x20(%rsp),%rax"),
+            (0x1018, "cmp    0x9080(%rip),%rax"),
+            (0x101c, "je     1028 <fallback>"),
+            (0x1020, "test   %rax,%rax"),
+            (0x1024, "jne    1038 <use>"),
+            (0x1028, "mov    0x9100(%rip),%rax        # 9000 <FREE_FN>"),
+            (0x102c, "test   %rax,%rax"),
+            (0x1030, "lea    0x9200(%rip),%rcx        # 5000 <default_free>"),
+            (0x1034, "cmove  %rcx,%rax"),
+            (0x1038, f"mov    {reg},%rdi"),
+            (0x103c, "mov    0x9300(%rip),%rsi"),
+            (0x1040, "mov    $0x1,%edx"),
+            (0x1044, "call   *%rax"),
+            (0x1048, "ret"),
+        ]
+
+    def _caller_third_arm(self):
+        # Two routes to the same use block from the sibling test: the fallback
+        # seam block and a third frame load.  With the sibling-equal arm, the
+        # operand has three reaching definitions.
+        insns = [
+            (0x1000, "lea    0x10(%rsp),%r12"),
+            (0x1004, "mov    %r12,%rdi"),
+            (0x1008, f"call   {self.CALLEE:x} <_RNv10dso_shared9allocator.llvm.1>"),
+            (0x100c, "cmpq   $0x0,0x10(%rsp)"),
+            (0x1010, "je     1028 <fallback>"),
+            (0x1014, "mov    0x20(%rsp),%rax"),
+            (0x1018, "cmp    0x9080(%rip),%rax"),
+            (0x101c, "je     103c <third>"),
+            (0x1020, "test   %rax,%rax"),
+            (0x1024, "jne    1044 <use>"),
+            (0x1028, "mov    0x9100(%rip),%rax        # 9000 <FREE_FN>"),
+            (0x102c, "test   %rax,%rax"),
+            (0x1030, "lea    0x9200(%rip),%rcx        # 5000 <default_free>"),
+            (0x1034, "cmove  %rcx,%rax"),
+            (0x1038, "jmp    1044 <use>"),
+            (0x103c, "mov    0x30(%rsp),%rax"),
+            (0x1040, "jmp    1044 <use>"),
+            (0x1044, "mov    %r12,%rdi"),
+            (0x1048, "mov    0x9300(%rip),%rsi"),
+            (0x104c, "mov    $0x1,%edx"),
+            (0x1050, "call   *%rax"),
+            (0x1054, "ret"),
+        ]
+        return insns, 0x1050
+
+    def _graph(self, *, caller=None, slot_off=0x10, literal="CRYPTO_free",
+               cstring=True):
+        caller = caller if caller is not None else self._caller()
+        callee = self._callee(slot_off=slot_off)
+        syms = {
+            0x9000: "_RNvNtNtC_10openssl_rs7runtime3mem7FREE_FN.0",
+            0x9010: "CRYPTO_set_mem_functions",
+            0x5000: "_RNvNtNtC_10openssl_rs7runtime3mem12default_free.0",
+        }
+        g = _SynthGraph(
+            {self.FSTART: caller, self.CALLEE: callee},
+            {self.FSTART: "app_params_new_from_opts",
+             self.CALLEE: "_RNvNtNtC_10openssl_rs7runtime10dso_shared9allocator.llvm.1"})
+        g.all_syms = syms
+        g.symbol_at = lambda a: syms.get(a)
+        lits = {self.LIT: literal} if (cstring and literal) else {}
+        g.cstring_at = lambda a: lits.get(a)
+        return g
+
+    def _site(self, addr=None):
+        return {"kind": "call", "func": self.FSTART,
+                "addr": self.CALL if addr is None else addr,
+                "text": "call   *%rax"}
+
+    def _witness(self, *, addr=None, **kw):
+        g = self._graph(**kw)
+        return self.cc.composed_seam_sibling_witness(
+            g, self._site(addr), g.funcs[self.FSTART])
+
+    def test_both_real_shapes_resolve_with_both_arms_named(self) -> None:
+        # `%r12` is the kdf site's out-pointer register, `%rbx` the mac site's.
+        for reg in ("%r12", "%rbx"):
+            with self.subTest(reg=reg):
+                w = self._witness(caller=self._caller(reg))
+                self.assertIsNotNone(w)
+                self.assertEqual(w["class"],
+                                 self.cc.ABI_CONTRACT_ALLOCATOR)
+                self.assertIs(w["contract_bounded"], True)
+                self.assertNotIn("resolved", w)
+                self.assertEqual(set(w["arms"]), {"seam", "sibling"})
+                self.assertEqual(w["arms"]["seam"]["name"], "FREE_FN")
+                self.assertEqual(w["arms"]["seam"]["default"], "default_free")
+                self.assertEqual(w["arms"]["sibling"]["member"], "free")
+                self.assertEqual(w["arms"]["sibling"]["offset"], "0x10")
+                self.assertEqual(w["arms"]["sibling"]["export"], "CRYPTO_free")
+                self.assertIn("same resolved-once ALLOC_ROUTING",
+                              w["pairing_invariant"])
+
+    def test_a_third_reaching_definition_is_refused(self) -> None:
+        insns, call = self._caller_third_arm()
+        g = self._graph(caller=insns)
+        self.assertIsNone(self.cc.composed_seam_sibling_witness(
+            g, self._site(call), g.funcs[self.FSTART]))
+
+    def test_a_wrong_function_table_member_is_refused(self) -> None:
+        # The struct field is at 0x10 but the routing slot it is copied from is
+        # 0x8 (realloc), so the field/member identity is not established.
+        self.assertIsNone(self._witness(slot_off=0x8))
+
+    def test_a_non_crypto_free_export_is_refused(self) -> None:
+        self.assertIsNone(self._witness(literal="CRYPTO_malloc"))
+
+    def test_removing_the_identity_proof_falls_back(self) -> None:
+        # No readable resolve literal: the sibling identity is not established,
+        # so no composed claim is made, and the pure seam predicate still
+        # refuses this merged operand (it is not a pure seam call).
+        g = self._graph(cstring=False)
+        self.assertIsNone(self.cc.composed_seam_sibling_witness(
+            g, self._site(), g.funcs[self.FSTART]))
+        self.assertIsNone(self.cc.allocator_seam_from_operand(g, self._site()))
+
+    def test_a_pure_seam_call_still_resolves_from_the_operand(self) -> None:
+        insns = [
+            (0x1000, "mov    0x9100(%rip),%rax        # 9000 <FREE_FN>"),
+            (0x1004, "test   %rax,%rax"),
+            (0x1008, "lea    0x9200(%rip),%rcx        # 5000 <default_free>"),
+            (0x100c, "cmove  %rcx,%rax"),
+            (0x1010, "call   *%rax"),
+            (0x1014, "ret"),
+        ]
+        g = _SynthGraph({self.FSTART: insns},
+                        {self.FSTART: "ordinary_drop_glue"})
+        g.all_syms = {0x9000: "_RNvNtNtC_10openssl_rs7runtime3mem7FREE_FN.0",
+                      0x9010: "CRYPTO_set_mem_functions",
+                      0x5000: "_RNvNtNtC_10openssl_rs7runtime3mem12default_free.0"}
+        g.symbol_at = lambda a: g.all_syms.get(a)
+        site = {"kind": "call", "func": self.FSTART, "addr": 0x1010,
+                "text": "call   *%rax"}
+        self.assertEqual(self.cc.allocator_seam_from_operand(g, site),
+                         "FREE_FN")
+        self.assertIsNone(self.cc.composed_seam_sibling_witness(
+            g, site, g.funcs[self.FSTART]))
+
+    def test_a_later_resolved_site_is_not_pre_empted(self) -> None:
+        # A composed-shape site whose function is a rust-runtime `Drop` must
+        # keep the stronger `rust-std-core` resolution: the composed fallback
+        # is evaluated after every rule and only fills still-materialised
+        # sites, so a later resolver wins.
+        rust = ("_RNvXs_NtNtNtCshtNhG5WbMty_10openssl_rs7runtime4conf8conf_ssl"
+                "NtB4_10OwnedStoreNtNtNtCsgxBkk5gSRhY_4core3ops4drop4Drop4drop")
+        target = 0x3000
+        g = self._graph(caller=self._caller())
+        g.funcs[self.FSTART] = rust
+        g.funcs[target] = rust + ".target"
+        g.start_set = {self.FSTART, self.CALLEE, target}
+        g.taken_code = {target}
+        g.slot_syms = {}
+        g.slot_data = {}
+        g.sym_sizes = {}
+        g.field_stores = {}
+        g.unknown_call_arg_targets = set()
+        g.evidence_classes = {}
+        site = {"kind": "call", "func": self.FSTART, "addr": self.CALL,
+                "text": "call   *%rax", "targets": set(),
+                "unresolved": True, "reason": "self-test",
+                "class": "materialised", "field_offsets": set(),
+                "seam": None, "arg_deps": set(), "arg_targets": set()}
+        g.sites = {(self.FSTART, self.CALL, "call"): site}
+        # The composed predicate does fire on this operand shape ...
+        self.assertIsNotNone(self.cc.composed_seam_sibling_witness(
+            g, site, rust))
+        # ... yet the later rust rule resolves it and the fallback skips it.
+        self.cc.apply_evidence_classes(g, set(), None)
+        self.assertEqual(site["class"], "rust-std-core")
+        self.assertIs(site["unresolved"], False)
+        self.assertNotIn("_o1composed_eligible", site)
+
+
 class E7SFShapeSelectionControls(unittest.TestCase):
     """`Inner.free_thunk` selection is shape-derived, not a call-site pin.
 

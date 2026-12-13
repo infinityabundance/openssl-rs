@@ -18320,6 +18320,63 @@ def _symbol_at(g, addr):
     return getter(addr) if getter is not None else getattr(g, "all_syms", {}).get(addr)
 
 
+def _allocator_def_closure(g, fstart, k, reg, *, depth, seen):
+    """Classify the single reaching definition at ``k`` for the seam proof.
+
+    This is the per-definition half of ``_allocator_operand_closure``.  It is
+    shared so that the composed seam+sibling witness applies the *same* seam
+    predicate to one arm of a two-arm merge as
+    ``allocator_seam_from_operand`` applies to a single-definition operand.
+    """
+    if k < 0 or (k, reg) in seen:
+        return None
+    seen.add((k, reg))
+    text = _insn(g, fstart, k)
+    mn, _rest, ops = _insn_parts(text)
+    if mn in ("xor", "sub") and len(ops) == 2 and ops[0] == ops[1]:
+        return None                         # a NULL target is not a seam
+    if mn == "mov" and len(ops) >= 2:
+        src = ops[0].strip()
+        if src in _REGS or src in _SUBREG:
+            return _allocator_operand_closure(
+                g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
+        if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src):
+            addr = _insn_comment_addr(text)
+            seam = _seam_name_at(g, addr)
+            if seam in ALLOCATOR_SEAMS:
+                return ({seam}, set())
+        return None                         # any other memory load
+    if mn == "lea" and len(ops) >= 2:
+        src = ops[0].strip()
+        addr = (_insn_comment_addr(text)
+                if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src) else None)
+        symbol = _symbol_at(g, addr)
+        frag = next((f for f in DEFAULT_ALLOCATOR_TARGETS
+                     if symbol and f in symbol), None)
+        if frag is not None:
+            return (set(), {frag})
+        return None                         # a non-default materialised value
+    if mn.startswith("cmov") and len(ops) >= 2:
+        src = ops[0].strip()
+        dst = ops[-1].strip()
+        if src not in _REGS and src not in _SUBREG:
+            return None
+        sub = _allocator_operand_closure(
+            g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
+        if sub is None:
+            return None
+        seams, defaults = set(sub[0]), set(sub[1])
+        if dst in _REGS or dst in _SUBREG:
+            prior = _allocator_operand_closure(
+                g, fstart, k, _canon(dst), depth=depth + 1, seen=seen)
+            if prior is None:
+                return None
+            seams |= prior[0]
+            defaults |= prior[1]
+        return seams, defaults
+    return None                             # call result / unexpected writer
+
+
 def _allocator_operand_closure(g, fstart, idx, reg, *, depth=0, seen=None):
     """Classify the value in ``reg`` at ``idx`` for the allocator-seam proof.
 
@@ -18337,61 +18394,12 @@ def _allocator_operand_closure(g, fstart, idx, reg, *, depth=0, seen=None):
         seen = set()
     seams, defaults = set(), set()
     for k in sorted(defs):
-        if k < 0 or (k, reg) in seen:
+        sub = _allocator_def_closure(
+            g, fstart, k, reg, depth=depth, seen=seen)
+        if sub is None:
             return None
-        seen.add((k, reg))
-        text = _insn(g, fstart, k)
-        mn, _rest, ops = _insn_parts(text)
-        if mn in ("xor", "sub") and len(ops) == 2 and ops[0] == ops[1]:
-            return None                     # a NULL target is not a seam
-        if mn == "mov" and len(ops) >= 2:
-            src = ops[0].strip()
-            if src in _REGS or src in _SUBREG:
-                sub = _allocator_operand_closure(
-                    g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
-                if sub is None:
-                    return None
-                seams |= sub[0]
-                defaults |= sub[1]
-                continue
-            if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src):
-                addr = _insn_comment_addr(text)
-                seam = _seam_name_at(g, addr)
-                if seam in ALLOCATOR_SEAMS:
-                    seams.add(seam)
-                    continue
-            return None                     # any other memory load
-        if mn == "lea" and len(ops) >= 2:
-            src = ops[0].strip()
-            addr = (_insn_comment_addr(text)
-                    if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src) else None)
-            symbol = _symbol_at(g, addr)
-            frag = next((f for f in DEFAULT_ALLOCATOR_TARGETS
-                         if symbol and f in symbol), None)
-            if frag is not None:
-                defaults.add(frag)
-                continue
-            return None                     # a non-default materialised value
-        if mn.startswith("cmov") and len(ops) >= 2:
-            src = ops[0].strip()
-            dst = ops[-1].strip()
-            if src not in _REGS and src not in _SUBREG:
-                return None
-            sub = _allocator_operand_closure(
-                g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
-            if sub is None:
-                return None
-            seams |= sub[0]
-            defaults |= sub[1]
-            if dst in _REGS or dst in _SUBREG:
-                prior = _allocator_operand_closure(
-                    g, fstart, k, _canon(dst), depth=depth + 1, seen=seen)
-                if prior is None:
-                    return None
-                seams |= prior[0]
-                defaults |= prior[1]
-            continue
-        return None                         # call result / unexpected writer
+        seams |= sub[0]
+        defaults |= sub[1]
     return seams, defaults
 
 
@@ -18432,6 +18440,27 @@ def allocator_seam_from_operand(g: "DsoGraph", site: dict):
     else:
         return None
     if not _image_defines(g, seam) or not _image_defines(g, ALLOCATOR_SETTER):
+        return None
+    return seam
+
+
+def _allocator_seam_from_def(g: "DsoGraph", fstart, k, reg):
+    """The seam a *single* reaching definition proves, or None.
+
+    Applies the identical acceptance predicate as
+    ``allocator_seam_from_operand`` to one arm of a merge: exactly one seam
+    name, and any materialised default is that seam's documented fallback.
+    The composed seam+sibling witness uses this to prove one arm without
+    weakening the single-definition rule for the whole operand.
+    """
+    closure = _allocator_def_closure(g, fstart, k, reg, depth=0, seen=set())
+    if closure is None:
+        return None
+    seams, defaults = closure
+    if len(seams) != 1:
+        return None
+    seam = next(iter(seams))
+    if defaults - {ALLOCATOR_DEFAULT_FOR_SEAM[seam]}:
         return None
     return seam
 
@@ -31595,6 +31624,8 @@ def e7dso_enumeration_controls():
 E7ALLOC_SCHEMA = "openssl-rs/consumer-closure/sibling-allocator-seam/v1"
 E7ALLOC_CLASS = ABI_CONTRACT_SIBLING_ALLOCATOR
 E7ALLOC_MEMBERS = {0: "malloc", 8: "realloc", 16: "free"}
+E7ALLOC_EXPORTS = {0: "CRYPTO_malloc", 8: "CRYPTO_realloc",
+                   16: "CRYPTO_free"}
 E7ALLOC_FUNCTION_FRAGMENT = "dso_shared9allocator"
 
 
@@ -31705,6 +31736,350 @@ def sibling_allocator_witness(g, site, name):
                "frame load outside that return, a member outside the triple, "
                "or a missing guard returns None"),
     )
+
+
+# ---- O1-composed: a seam + sibling two-arm merge ----------------------- #
+#
+# `allocator_seam_from_operand` refuses a merge outright, and
+# `sibling_allocator_witness` requires a single reaching definition.  Both are
+# right to refuse the other's shape.  At two app-local parameters the operand
+# merges exactly one local seam arm (FREE_FN + its built-in default) with one
+# member of the `dso_shared::allocator()` table.  This witness admits *only*
+# that two-arm shape, proves each arm with its own predicate, and proves the
+# sibling member's identity from this image rather than assuming it.  It is a
+# composed boundary claim (`ABI_CONTRACT_ALLOCATOR`, bounded), never a resolved
+# target set and never a memory-safety result.
+
+
+def _rip_operand_matches(op: str) -> bool:
+    return re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", op.strip()) is not None
+
+
+def _rip_symbol_offset(text: str):
+    """``(symbol, offset)`` named by a ``# <addr> <symbol+0xoff>`` comment."""
+    m = re.search(r"#\s*[0-9a-f]+\s*<([^>]*)>", text)
+    if m is None:
+        return None
+    sym = m.group(1).strip()
+    off = 0
+    om = re.search(r"\+0x([0-9a-f]+)(?:$|\s)", sym)
+    if om is not None:
+        off = int(om.group(1), 16)
+    return sym, off
+
+
+def _resolve_call_export(g, insns, call_idx):
+    """The C string a ``resolve_shared_symbol`` call passes as its name, or None."""
+    if "resolve_shared_symbol" not in insns[call_idx][1]:
+        return None
+    for j in range(call_idx - 1, max(-1, call_idx - 10), -1):
+        mn, _rest, ops = _insn_parts(insns[j][1])
+        if mn != "lea" or len(ops) != 2 or _canon(ops[-1]) != "%rdi":
+            continue
+        if not _rip_operand_matches(ops[0]):
+            continue
+        addr = _insn_comment_addr(insns[j][1])
+        reader = getattr(g, "cstring_at", None)
+        return reader(addr) if reader is not None and addr is not None else None
+    return None
+
+
+def _trace_reg_to_resolve_export(g, fstart, insns, idx, reg, export, depth=0):
+    """True when ``reg`` at ``idx`` provably holds ``resolve_shared_symbol(export)``."""
+    if depth > 4:
+        return False
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or _ENTRY_DEF in defs or len(defs) != 1:
+        return False
+    d = next(iter(defs))
+    if d < 0:
+        return False
+    mn, _rest, ops = _insn_parts(insns[d][1])
+    if mn.startswith("call"):
+        return _resolve_call_export(g, insns, d) == export
+    if (mn in ("mov", "movq", "movl") and len(ops) >= 2
+            and (ops[0] in _REGS or ops[0] in _SUBREG)
+            and _canon(ops[-1]) == reg):
+        return _trace_reg_to_resolve_export(
+            g, fstart, insns, d, _canon(ops[0]), export, depth + 1)
+    return False
+
+
+def _callee_out_register(insns):
+    """The register the sret out-pointer (`%rdi`) is copied into, else ``%rdi``."""
+    for _a, text in insns[:10]:
+        mn, _rest, ops = _insn_parts(text)
+        if (mn in ("mov", "movq") and len(ops) == 2
+                and ops[0].strip() == "%rdi"):
+            dst = _canon(ops[-1].strip())
+            if dst in _REGS:
+                return dst
+    return "%rdi"
+
+
+def _composed_out_reg(g, fstart, idx, reg, depth):
+    if depth > 6:
+        return None
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or _ENTRY_DEF in defs or len(defs) != 1:
+        return None
+    d = next(iter(defs))
+    if d < 0:
+        return None
+    insns = g.precision.insns_by_func[fstart]
+    mn, _rest, ops = _insn_parts(insns[d][1])
+    if mn == "lea" and len(ops) == 2 and _canon(ops[-1]) == reg:
+        m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%rsp|%rbp)\)", ops[0].strip())
+        if m is not None:
+            off = int(m.group(1), 16) if m.group(1) else 0
+            return (m.group(2), off)
+        return None
+    if mn in ("mov", "movq") and len(ops) == 2 and _canon(ops[-1]) == reg:
+        src = ops[0].strip()
+        if src in ("%rsp", "%rbp"):
+            return (_canon(src), 0)
+        if src in _REGS or src in _SUBREG:
+            return _composed_out_reg(g, fstart, d, _canon(src), depth + 1)
+        return None
+    return None
+
+
+def _composed_out_pointer(g, fstart, call_idx):
+    """The frame slot the allocator call writes its `Allocator` into, or None."""
+    return _composed_out_reg(g, fstart, call_idx, "%rdi", 0)
+
+
+def _composed_sibling_arm(g, fstart, k, reg):
+    """If def ``k`` is a guarded member load of the `allocator()` return, its data."""
+    insns = g.precision.insns_by_func[fstart]
+    load = _e7alloc_frame_load(insns[k][1], reg)
+    if load is None or load[0] not in ("%rsp", "%rbp"):
+        return None
+    base, field_addr = load
+    call_idx = None
+    for j in range(k - 1, max(-1, k - 24), -1):
+        instr = insns[j][1]
+        if (E7ALLOC_FUNCTION_FRAGMENT in instr
+                or "dso_shared::allocator" in instr):
+            call_idx = j
+            break
+        mn = _insn_parts(instr.split("#", 1)[0].strip())[0]
+        if mn.startswith("call") and "resolve_shared_symbol" not in instr:
+            return None
+    if call_idx is None:
+        return None
+    m = re.match(r"^\s*call\w*\s+([0-9a-f]+)\s+<([^>]*)>",
+                 insns[call_idx][1].strip())
+    if m is None:
+        return None
+    callee, cname = int(m.group(1), 16), m.group(2)
+    if (E7ALLOC_FUNCTION_FRAGMENT not in cname
+            and "dso_shared::allocator" not in cname):
+        return None
+    out = _composed_out_pointer(g, fstart, call_idx)
+    if out is None or out[0] != base:
+        return None
+    member = field_addr - out[1]
+    if member not in E7ALLOC_MEMBERS:
+        return None
+    guarded = False
+    for j in range(call_idx + 1, k):
+        mn, _rest, ops = _insn_parts(insns[j][1].split("#", 1)[0].strip())
+        if not ops:
+            continue
+        if mn in ("test", "cmp") and any(_canon(o) == reg for o in ops):
+            guarded = True
+        if mn in ("cmp", "cmpq") and ops[0] in ("$0x0", "$0") and len(ops) > 1:
+            gm = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                              ops[1].strip())
+            if (gm is not None and gm.group(2) == base
+                    and (int(gm.group(1), 16) if gm.group(1) else 0)
+                    == out[1]):
+                guarded = True
+    if not guarded:
+        return None
+    return {"member": member, "name": E7ALLOC_MEMBERS[member],
+            "callee": callee, "callee_name": cname,
+            "out_base": out[0], "out_offset": out[1]}
+
+
+def _sibling_member_identity(g, callee, member):
+    """Prove the loaded field is the documented sibling allocator member.
+
+    Two links, both read from this image:
+
+    1. the returned `Allocator` field at ``member`` is stored from the
+       ``ALLOC_ROUTING`` slot at the *same* offset (so the field is the routing
+       slot, not an arbitrary struct member); and
+    2. every writer of that slot in the callee is the result of
+       ``resolve_shared_symbol(<documented export>, local)`` (so the slot holds
+       the sibling artifact's exported ``CRYPTO_*`` entry point).
+
+    A missing link, or a slot writer that is not that resolve, establishes no
+    identity and returns None.
+    """
+    export = E7ALLOC_EXPORTS.get(member)
+    if export is None:
+        return None
+    name = g.funcs.get(callee) or _symbol_at(g, callee) or ""
+    if (E7ALLOC_FUNCTION_FRAGMENT not in name
+            and "dso_shared::allocator" not in name):
+        return None
+    insns = g.precision.insns_by_func.get(callee) if _has_insns(g) else None
+    if not insns:
+        return None
+    out_reg = _callee_out_register(insns)
+    slot_load = False
+    for _a, text in insns:
+        rp = _rip_symbol_offset(text)
+        if rp is None or "ALLOC_ROUTING" not in rp[0] or rp[1] != member:
+            continue
+        mn, _rest, ops = _insn_parts(text)
+        if (mn in ("mov", "movq") and len(ops) >= 2
+                and (ops[-1].strip() in _REGS or ops[-1].strip() in _SUBREG)
+                and _rip_operand_matches(ops[0])):
+            slot_load = True
+    if not slot_load:
+        return None
+    stores = 0
+    store_via_slot = False
+    for i, (_a, text) in enumerate(insns):
+        mn, _rest, ops = _insn_parts(text)
+        if mn not in ("mov", "movq") or len(ops) < 2:
+            continue
+        m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                         ops[-1].strip())
+        if m is None:
+            continue
+        off = int(m.group(1), 16) if m.group(1) else 0
+        if off != member or _canon(m.group(2)) != out_reg:
+            continue
+        src = ops[0].strip()
+        if src not in _REGS and src not in _SUBREG:
+            continue                    # the LOCAL zero store is not this field
+        stores += 1
+        defs = _reaching_defs(g, callee, i, _canon(src))
+        if defs is None or _ENTRY_DEF in defs or len(defs) != 1:
+            continue
+        d = next(iter(defs))
+        if d < 0:
+            continue
+        rp = _rip_symbol_offset(insns[d][1])
+        if rp is not None and "ALLOC_ROUTING" in rp[0] and rp[1] == member:
+            store_via_slot = True
+    if stores == 0 or not store_via_slot:
+        return None
+    writers = 0
+    for i, (_a, text) in enumerate(insns):
+        rp = _rip_symbol_offset(text)
+        if rp is None or "ALLOC_ROUTING" not in rp[0] or rp[1] != member:
+            continue
+        mn, _rest, ops = _insn_parts(text)
+        if mn not in ("mov", "movq") or len(ops) < 2:
+            continue
+        src = ops[0].strip()
+        if src not in _REGS and src not in _SUBREG:
+            continue                    # a load, not a store
+        if not _rip_operand_matches(ops[-1]):
+            continue
+        writers += 1
+        if not _trace_reg_to_resolve_export(
+                g, callee, insns, i, _canon(src), export):
+            return None
+    if writers == 0:
+        return None
+    return {"member": member, "name": E7ALLOC_MEMBERS[member],
+            "export": export, "callee": callee, "callee_name": name}
+
+
+def composed_seam_sibling_witness(g, site, name):
+    """The two-arm seam+sibling merge, or None.
+
+    Admission is deliberately narrow: the operand must have exactly two
+    reaching definitions, one proved by the same seam predicate as
+    ``allocator_seam_from_operand`` and one proved to be a member of the
+    ``dso_shared::allocator()`` table whose provenance is the sibling's
+    exported ``CRYPTO_*``.  Any third definition, any other load, two seam
+    arms, or a sibling member whose identity cannot be proved in this image
+    returns None -- no claim.  This is a composed boundary witness, never a
+    resolved target set and never a memory-safety result.
+    """
+    if site.get("kind") not in ("call", "jmp") or not _has_insns(g):
+        return None
+    idx = _external_insn_index(g, site)
+    if idx is None:
+        return None
+    opnd = _site_operand(site)
+    reg = _canon(opnd) if opnd in _SUBREG else opnd
+    if reg not in _REGS:
+        return None
+    fstart = site["func"]
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or _ENTRY_DEF in defs or len(defs) != 2:
+        return None
+    seam = None
+    sib = None
+    for k in sorted(defs):
+        if k < 0:
+            return None
+        arm = _allocator_seam_from_def(g, fstart, k, reg)
+        if arm is not None:
+            if seam is not None:
+                return None
+            seam = arm
+            continue
+        member = _composed_sibling_arm(g, fstart, k, reg)
+        if member is not None:
+            if sib is not None:
+                return None
+            sib = member
+            continue
+        return None
+    if seam is None or sib is None:
+        return None
+    if not _image_defines(g, seam) or not _image_defines(g, ALLOCATOR_SETTER):
+        return None
+    identity = _sibling_member_identity(g, sib["callee"], sib["member"])
+    if identity is None:
+        return None
+    witness = _witness(
+        ABI_CONTRACT_ALLOCATOR, name, site,
+        slot=(f"two-arm merge: {seam} hook-global arm + sibling "
+              f"Allocator.{sib['name']} at {hex(sib['member'])} of the "
+              f"`{E7ALLOC_FUNCTION_FRAGMENT}` return (export "
+              f"{identity['export']})"),
+        writer=("CRYPTO_set_mem_functions fills the seam global; the sibling "
+                "member is the ALLOC_ROUTING slot filled by "
+                f"resolve_shared_symbol(c\"{identity['export']}\", local)"),
+        interface=("CRYPTO_set_mem_functions / CRYPTO_malloc / CRYPTO_realloc "
+                   "/ CRYPTO_free -- include/openssl/crypto.h:367-396"),
+        basis=(f"exactly two reaching definitions of the call operand: the "
+               f"{seam} hook-global arm (built-in default "
+               f"{ALLOCATOR_DEFAULT_FOR_SEAM[seam]}) and the sibling "
+               f"Allocator.{sib['name']} member at {hex(sib['member'])}; the "
+               f"member is stored from ALLOC_ROUTING+{hex(sib['member'])}, "
+               "which only "
+               f"resolve_shared_symbol(c\"{identity['export']}\", local) "
+               "writes in this image. The allocating branch and the freeing "
+               "branch both consult the same resolved-once ALLOC_ROUTING, so "
+               "the block is allocated through the routing that frees it; "
+               "the params are application-local and read-only in the "
+               "provider callbacks."),
+    )
+    witness["arms"] = {
+        "seam": {"name": seam,
+                 "default": ALLOCATOR_DEFAULT_FOR_SEAM[seam]},
+        "sibling": {"member": sib["name"],
+                    "offset": hex(sib["member"]),
+                    "export": identity["export"],
+                    "callee": identity["callee_name"]},
+    }
+    witness["pairing_invariant"] = (
+        "same resolved-once ALLOC_ROUTING: malloc_request and dealloc both "
+        "read it, so an allocation routed to the sibling is released through "
+        "the same sibling table; the params object is application-local and "
+        "the provider callbacks only read it.")
+    return witness
 
 
 # ---- E7-PE / E7-PU: the two provider entry/upcall slots ------------------ #
@@ -33351,6 +33726,13 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                                   + operand_seam)
                 stats["O1_witness_missing"] += 1
             continue
+        # O1-composed scope: a site that reaches the O1 seam check (and is not a
+        # single-seam site, which the branch above owns) is eligible for the
+        # composed fallback.  The fallback is *evaluated* after every later rule
+        # (post-loop), so a rule below that resolves the site keeps it; only
+        # still-`materialised` unresolved markers are filled.  This preserves
+        # the original composed scope and never claims early-refused siblings.
+        site["_o1composed_eligible"] = True
         # E7-CLS: the composed closed target set.  A pinned site whose
         # argument is, at some call site, a field of an object the caller was
         # handed.  `targets = union of the call-site values`, each value being
@@ -33988,6 +34370,27 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
         if triage is not None and site.get("unresolved"):
             stats["S6_triaged_not_absorbed"] += 1
         stats["unmatched"] += 1
+    # O1-composed fallback, evaluated after every rule (AGENTS.md section 22
+    # identity discipline): the seam+sibling merge is a *fallback* bound, never
+    # a pre-emption.  Every rule above has already resolved or bounded the
+    # sites it can; a site that reached the O1 seam check and is still
+    # unresolved with the resolver's default `materialised` class is filled,
+    # while a resolved or otherwise-bounded site keeps its stronger result.
+    for site in g.sites.values():
+        eligible = site.pop("_o1composed_eligible", False)
+        if not eligible:
+            continue
+        if not site.get("unresolved") or site.get("class") != "materialised":
+            continue
+        composed = composed_seam_sibling_witness(
+            g, site, g.funcs.get(site.get("func"), ""))
+        if composed is None:
+            continue
+        site["class"] = ABI_CONTRACT_ALLOCATOR
+        site["reason"] = ("allocator-seam+sibling-merge (per-call-site "
+                          "composed witness): " + composed["slot"])
+        site["witness"] = composed
+        stats["O1composed_contract_bounded"] += 1
     g.evidence_classes.update(stats)
     g.residual_sites = [s for s in g.sites.values() if s["unresolved"]]
     g.resolved_targets = {t for s in g.sites.values() for t in s["targets"]}
