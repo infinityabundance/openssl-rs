@@ -51,16 +51,24 @@ historical v1 OpenSSH receipt did exactly that and its graduation is refuted.
    ``artifacts/install-*/INSTALL-IDENTITY.json`` whose frozen source commit
    equals ``HEAD`` -- *or* the receipt must carry a verified equivalence
    witness of schema ``openssl-rs/equivalence-witness/v1``.  A witness
-   qualifies only when it also names both artefact ``sha256`` digests, records
-   byte-identical executable sections (``differing_bytes == 0``), names a
-   recognised ``policy`` and a transferable ``property``, and declares the
+   qualifies only when it binds its ``artefacts.release.sha256`` to the
+   receipt's own candidate digest and its ``artefacts.closure.sha256`` to the
+   current install digest, transfers a property its policy is allowed to
+   transfer (``exec-section-equality/v1`` may transfer only executable-section
+   identity, never memory safety, soundness, constant-time behaviour or a
+   ``safe_compatible`` verdict), records byte-identical executable sections
+   (``differing_bytes == 0``), names a recognised ``policy``, declares the
    exact current build-relevant input set with per-input ``sha256`` /
    ``git_blob`` records that re-derive its ``build_relevant_digest`` and match
-   the current tree.  A non-empty ``inputs`` dictionary alone is not a
-   witness.  When no current identity can be established the receipt is
-   inadmissible (fail closed).  A source commit that is an ancestor-or-equal
-   of ``HEAD`` is recorded only as provenance (``provenance_ancestor``); it
-   never admits a receipt.  An ancestor receipt with no exact digest fails.
+   the current tree, and has its executable-section comparison **recomputed
+   from the retained artefact bytes** (a disagreement is a refusal).  A witness
+   whose artefacts are not retained, or whose current binary cannot be derived,
+   is inadmissible (fail closed); it is never "unverified but allowed".  A
+   non-empty ``inputs`` dictionary alone is not a witness.  When no current
+   identity can be established the receipt is inadmissible (fail closed).  A
+   source commit that is an ancestor-or-equal of ``HEAD`` is recorded only as
+   provenance (``provenance_ancestor``); it never admits a receipt.  An
+   ancestor receipt with no exact digest fails.
 4. **Not superseded.** No supersession/refutation marker occurs in the first
    ``SUPERSESSION_SCAN_LINES`` (40) lines, nor in the body of a level-2+ heading
    whose text begins with ``Superseded`` (the body runs to the next heading of
@@ -665,6 +673,8 @@ class RepoIdentity:
     #: Per-input identity of the current build-relevant tree, or ``None``.
     current_inputs: dict[str, dict[str, str]] | None = None
     ancestor_checker: Callable[[str], bool | None] | None = None
+    #: Checkout root, used to resolve a witness's retained artefact paths.
+    root: Path | None = None
 
     @classmethod
     def detect(cls, root: Path = REPO_ROOT) -> "RepoIdentity":
@@ -675,6 +685,7 @@ class RepoIdentity:
             current_build_relevant_digest=current_build_relevant_digest(
                 root, head),
             current_inputs=current_build_relevant_inputs(root, head),
+            root=Path(root),
         )
 
     def commit_is_ancestor_or_equal(self, commit: str) -> bool | None:
@@ -746,7 +757,8 @@ class Receipt:
         #    from it and each input is re-checked against the current tree.
         witness = self.equivalence_witness
         if witness is not None:
-            problem = _equivalence_witness_problem(witness, identity)
+            problem = _equivalence_witness_problem(
+                witness, identity, self.candidate_digest)
             if problem is None:
                 return None
             return problem
@@ -801,6 +813,21 @@ EQUIVALENCE_WITNESS_SCHEMA = "openssl-rs/equivalence-witness/v1"
 #: Recognised comparison policies.  A witness whose policy is not listed here
 #: has not established that the property it transfers is the one compared.
 EQUIVALENCE_WITNESS_POLICIES = frozenset({"exec-section-equality/v1"})
+
+#: The properties each comparison policy is allowed to transfer.  A policy may
+#: transfer **only** the properties listed for it, compared after whitespace
+#: normalisation and case folding.  ``exec-section-equality`` establishes that
+#: two images carry byte-identical executable sections at the compared
+#: positions; it does **not** establish memory safety, soundness, constant-time
+#: behaviour, or any ``safe_compatible`` verdict.  Those are deliberately absent
+#: from the allowlist, so a witness that names one is refused.
+EQUIVALENCE_POLICY_PROPERTIES: dict[str, frozenset[str]] = {
+    "exec-section-equality/v1": frozenset({
+        "the two images have identical executable sections at the compared "
+        "positions",
+        "executable-sections-identical",
+    }),
+}
 
 _HEX64 = re.compile(r"\A[0-9a-f]{64}\Z", re.IGNORECASE)
 _HEX_OBJECT = re.compile(r"\A[0-9a-f]{40,64}\Z", re.IGNORECASE)
@@ -866,14 +893,115 @@ def _witness_nonempty(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _normalise_property(value: object) -> str | None:
+    """Whitespace-collapsed, case-folded property text, or ``None``."""
+    if not isinstance(value, str):
+        return None
+    normalised = " ".join(value.split()).lower()
+    return normalised or None
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _retained_artifact(root: Path | None, value: object) -> Path | None:
+    """The on-disk file a witness ``path`` names, or ``None`` when absent."""
+    if root is None or not isinstance(value, str) or not value.strip():
+        return None
+    path = Path(value)
+    if not path.is_absolute():
+        path = Path(root) / path
+    try:
+        return path if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _section_difference(a_path: Path, a_sec: object, b_path: Path,
+                        b_sec: object, chunk: int = 1 << 20) -> int | None:
+    """Differing bytes between two sections, or ``None`` on a short read.
+
+    Bytes past the shorter section count as differing, matching the tool that
+    emits these witnesses.  A truncated read is a failure of the comparison and
+    therefore ``None`` -- never a spurious zero.
+    """
+    differing = abs(a_sec.size - b_sec.size)
+    overlap = min(a_sec.size, b_sec.size)
+    try:
+        with open(a_path, "rb") as a, open(b_path, "rb") as b:
+            a.seek(a_sec.offset)
+            b.seek(b_sec.offset)
+            remaining = overlap
+            while remaining:
+                take = min(chunk, remaining)
+                a_chunk = a.read(take)
+                b_chunk = b.read(take)
+                if len(a_chunk) != take or len(b_chunk) != take:
+                    return None
+                if a_chunk != b_chunk:
+                    differing += sum(
+                        1 for x, y in zip(a_chunk, b_chunk) if x != y)
+                remaining -= take
+    except OSError:
+        return None
+    return differing
+
+
+def _recompute_executable_difference(release_path: Path,
+                                     closure_path: Path) -> int | None:
+    """Total differing bytes across executable sections, or ``None``.
+
+    Over the **retained bytes**, not the recorded claim: every
+    ``SHF_EXECINSTR`` section present in both ELF files is compared.  A section
+    present on only one side, an ``SHT_NOBITS`` executable section, a short read
+    or an unparseable file is ``None`` (fail closed), never zero.
+    """
+    try:
+        from debug_sidecar_binding import Elf
+    except Exception:  # pragma: no cover - an unimportable parser is absence
+        return None
+    try:
+        with Elf(release_path, "release") as release_elf, \
+                Elf(closure_path, "closure") as closure_elf:
+            release = {sec.name: sec for sec in release_elf.sections
+                       if sec.is_exec}
+            closure = {sec.name: sec for sec in closure_elf.sections
+                       if sec.is_exec}
+            if set(release) != set(closure):
+                return None
+            total = 0
+            for name in sorted(release):
+                a = release[name]
+                b = closure[name]
+                if a.is_nobits or b.is_nobits:
+                    return None
+                count = _section_difference(release_path, a, closure_path, b)
+                if count is None:
+                    return None
+                total += count
+            return total
+    except Exception:  # BindingRefusal, malformed ELF, I/O after open, ...
+        return None
+
+
 def _equivalence_witness_problem(
-    witness: object, identity: RepoIdentity,
+    witness: object, identity: RepoIdentity, subject_digest: str | None = None,
 ) -> str | None:
     """Why a purported equivalence witness does not qualify, or ``None``.
 
-    A matching aggregate alone is insufficient: both artefact digests, the
-    section comparison, a recognised policy and property, and every declared
-    input re-derived against the current tree are all required.
+    A matching aggregate alone is insufficient.  Admission requires that the
+    witness: names the receipt's own candidate (``artefacts.release``), names the
+    current distributed binary (``artefacts.closure``), transfers only a
+    property the policy is allowed to transfer, re-derives every build-relevant
+    input against the current tree, and has its executable-section comparison
+    **recomputed from retained bytes**.  When the artefacts are not retained or
+    the current binary cannot be derived, the witness is inadmissible (fail
+    closed) -- it is never "unverified but allowed".
     """
     if not isinstance(witness, dict):
         return "carries a malformed equivalence witness (not a JSON object)"
@@ -912,8 +1040,15 @@ def _equivalence_witness_problem(
         return "equivalence witness names no policy"
     if policy not in EQUIVALENCE_WITNESS_POLICIES:
         return f"equivalence witness policy {policy!r} is not recognised"
-    if not _witness_nonempty(witness.get("property")):
+    property_value = witness.get("property")
+    allowed = EQUIVALENCE_POLICY_PROPERTIES.get(policy, frozenset())
+    normalised_property = _normalise_property(property_value)
+    if normalised_property is None:
         return "equivalence witness names no transferable property"
+    if normalised_property not in {_normalise_property(p) for p in allowed}:
+        return (f"equivalence witness property {property_value!r} is not "
+                f"transferable under policy {policy!r}; that policy transfers "
+                "only: " + "; ".join(sorted(allowed)))
 
     declared = witness.get("build_relevant_digest")
     if not isinstance(declared, str) or not _HEX64.match(declared):
@@ -964,6 +1099,59 @@ def _equivalence_witness_problem(
         if not (sha_ok or blob_ok):
             return (f"equivalence witness input {path} does not match the "
                     "current tree (sha256 and git_blob both differ)")
+
+    # --- Subject identity binding -----------------------------------------
+    # The witness must name the receipt's candidate and the current distributed
+    # binary, and those records must agree with bytes that are actually
+    # present.  Syntactically valid 64-hex strings are not enough.
+    if not isinstance(subject_digest, str) or not _HEX64.match(subject_digest):
+        return ("equivalence witness cannot bind a subject: the receipt names "
+                "no 64-hex candidate digest equal to artefacts.release.sha256")
+    release_digest = artefacts["release"]["sha256"]
+    if release_digest.lower() != subject_digest.lower():
+        return (f"equivalence witness artefacts.release.sha256 {release_digest} "
+                f"does not match the receipt candidate digest {subject_digest}")
+
+    current_digest = identity.current_install_digest
+    if not isinstance(current_digest, str) or not current_digest:
+        return ("equivalence witness cannot bind the current distributed "
+                "binary: no current install digest can be derived; fail closed")
+    closure_digest = artefacts["closure"]["sha256"]
+    if closure_digest.lower() != current_digest.lower():
+        return (f"equivalence witness artefacts.closure.sha256 {closure_digest} "
+                f"does not match the current distributed binary digest "
+                f"{current_digest}")
+
+    # --- Recompute the comparison from retained bytes, or fail closed. ----
+    root = identity.root
+    release_path = _retained_artifact(root, artefacts["release"].get("path"))
+    closure_path = _retained_artifact(root, artefacts["closure"].get("path"))
+    absent = [side for side, path in (("release", release_path),
+                                      ("closure", closure_path))
+              if path is None]
+    if absent:
+        return ("equivalence witness artefacts are not retained on disk ("
+                + ", ".join(absent) + "); the executable-section comparison "
+                "cannot be recomputed and no authenticated comparison receipt "
+                "is bound; fail closed")
+    for side, path, recorded in (("release", release_path, release_digest),
+                                 ("closure", closure_path, closure_digest)):
+        try:
+            actual = _file_sha256(path)
+        except OSError as exc:
+            return f"equivalence witness artefacts.{side} cannot be read: {exc}"
+        if actual.lower() != recorded.lower():
+            return (f"equivalence witness artefacts.{side}.sha256 {recorded} "
+                    f"does not match the retained bytes ({actual})")
+    recomputed_bytes = _recompute_executable_difference(
+        release_path, closure_path)
+    if recomputed_bytes is None:
+        return ("equivalence witness retained artefacts cannot be compared as "
+                "ELF executable sections; fail closed")
+    if recomputed_bytes != differing:
+        return (f"equivalence witness records differing_bytes={differing} but "
+                f"recomputation over the retained artefacts finds "
+                f"{recomputed_bytes} differing byte(s)")
     return None
 
 

@@ -25,7 +25,9 @@ Run by name:
 
 from __future__ import annotations
 
+import hashlib
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -38,6 +40,119 @@ import claim_consistency as cc  # noqa: E402
 #: A fixed candidate/current digest and tree digest for the in-memory controls.
 _DIGEST = "d" * 64
 _TREE_DIGEST = "c" * 64
+
+# --- minimal ELF64 builder (no external tools) -------------------------------
+# Copied from ``test_build_equivalence`` so the recomputation controls exercise
+# real executable sections over retained bytes.
+SHF_WRITE = 0x1
+SHF_ALLOC = 0x2
+SHF_EXECINSTR = 0x4
+SHT_PROGBITS = 1
+SHT_NOTE = 7
+SHT_NOBITS = 8
+NT_GNU_BUILD_ID = 3
+EHDR64 = "<16sHHIQQQIHHHHHH"
+SHDR64 = "<IIQQQQIIQQ"
+
+
+def _align(value: int, align: int) -> int:
+    return (value + align - 1) & ~(align - 1)
+
+
+def _note(build_id: str) -> bytes:
+    desc = bytes.fromhex(build_id)
+    name = b"GNU\0"
+
+    def pad(blob: bytes) -> bytes:
+        return blob + b"\0" * ((4 - len(blob) % 4) % 4)
+
+    return (struct.pack("<III", len(name), len(desc), NT_GNU_BUILD_ID)
+            + pad(name) + pad(desc))
+
+
+def _make_elf(sections: list[dict]) -> bytes:
+    """Build a minimal little-endian ELF64 with the given named sections."""
+    entries = [dict(name="", type=0, flags=0, content=b"")] + sections + [
+        dict(name=".shstrtab", type=3, flags=0, content=None)]
+    shstr = b"\0"
+    name_off: dict[str, int] = {}
+    for entry in entries:
+        name = entry["name"]
+        if name not in name_off:
+            name_off[name] = len(shstr)
+            shstr += name.encode() + b"\0"
+    entries[-1]["content"] = shstr
+
+    offset = 64
+    blobs: list[tuple[int, bytes]] = []
+    shdrs: list[tuple] = []
+    for entry in entries:
+        sh_type = entry["type"]
+        if sh_type == SHT_NOBITS:
+            sh_offset = offset
+            payload = b""
+            size = entry.get("size", 0)
+        else:
+            offset = _align(offset, 8)
+            sh_offset = offset
+            payload = entry.get("content") or b""
+            size = len(payload)
+            offset += len(payload)
+        blobs.append((sh_offset, payload))
+        shdrs.append((name_off[entry["name"]], sh_type, entry.get("flags", 0),
+                      0, sh_offset, size, 0, 0, 1, 0))
+
+    shoff = _align(offset, 8)
+    ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\0" * 8
+    out = bytearray(struct.pack(
+        EHDR64, ident, 3, 62, 1, 0, 0, shoff, 0, 64, 56, 0, 64,
+        len(entries), len(entries) - 1))
+    for sh_offset, payload in blobs:
+        if not payload:
+            continue
+        if len(out) < sh_offset:
+            out.extend(b"\0" * (sh_offset - len(out)))
+        out[sh_offset:sh_offset + len(payload)] = payload
+    if len(out) < shoff:
+        out.extend(b"\0" * (shoff - len(out)))
+    for header in shdrs:
+        out.extend(struct.pack(SHDR64, *header))
+    return bytes(out)
+
+
+def _exec_dso(text: bytes, build_id: str, *, comment: bytes = b"toolchain",
+              debug: bool = False) -> bytes:
+    sections = [
+        dict(name=".note.gnu.build-id", type=SHT_NOTE, flags=SHF_ALLOC,
+             content=_note(build_id)),
+        dict(name=".init", type=SHT_PROGBITS, flags=SHF_ALLOC | SHF_EXECINSTR,
+             content=b"\x48\x83\xec\x08\xe8\x00\x00\x00\x00\x48\x83\xc4\x08\xc3"),
+        dict(name=".plt", type=SHT_PROGBITS, flags=SHF_ALLOC | SHF_EXECINSTR,
+             content=b"\xff\x25\x00\x00\x00\x00\x68\x00\x00\x00\x00\xe9\x00\x00\x00\x00"),
+        dict(name=".plt.got", type=SHT_PROGBITS, flags=SHF_ALLOC | SHF_EXECINSTR,
+             content=b"\xff\x25\x00\x00\x00\x00\x66\x90"),
+        dict(name=".text", type=SHT_PROGBITS, flags=SHF_ALLOC | SHF_EXECINSTR,
+             content=text),
+        dict(name=".fini", type=SHT_PROGBITS, flags=SHF_ALLOC | SHF_EXECINSTR,
+             content=b"\x48\x83\xc4\x08\xc3"),
+        dict(name=".comment", type=SHT_PROGBITS, flags=0, content=comment),
+        dict(name=".data", type=SHT_PROGBITS, flags=SHF_ALLOC | SHF_WRITE,
+             content=b"DATA"),
+        dict(name=".bss", type=SHT_NOBITS, flags=SHF_ALLOC | SHF_WRITE,
+             size=0x20),
+    ]
+    if debug:
+        sections.append(dict(name=".debug_info", type=SHT_PROGBITS, flags=0,
+                             content=b"DEBUG-INFO"))
+    return _make_elf(sections)
+
+
+BUILD_ID_RELEASE = "00112233445566778899aabbccddeeff"
+BUILD_ID_CLOSURE = "ffeeddccbbaa99887766554433221100"
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 class ClaimConsistencyControls(unittest.TestCase):
@@ -414,7 +529,9 @@ class ClaimConsistencyControls(unittest.TestCase):
         }
 
     @classmethod
-    def _valid_witness(cls, inputs=None, digest=None):
+    def _valid_witness(cls, inputs=None, digest=None, *, release_sha=None,
+                       closure_sha=None, release_path=None, closure_path=None,
+                       property_value=None):
         if inputs is None:
             inputs = {
                 "src/lib.rs": {"sha256": cls._SHA_LIB,
@@ -427,10 +544,14 @@ class ClaimConsistencyControls(unittest.TestCase):
         return {
             "schema": "openssl-rs/equivalence-witness/v1",
             "artefacts": {
-                "release": {"path": "artifacts/release/libcrypto.so.3",
-                            "sha256": "a" * 64},
-                "closure": {"path": "artifacts/closure/libcrypto.so.3",
-                            "sha256": "b" * 64},
+                "release": {
+                    "path": (release_path
+                             or "artifacts/release/libcrypto.so.3"),
+                    "sha256": release_sha or "a" * 64},
+                "closure": {
+                    "path": (closure_path
+                             or "artifacts/closure/libcrypto.so.3"),
+                    "sha256": closure_sha or "b" * 64},
             },
             "comparison": {
                 "executable_sections_identical": True,
@@ -438,14 +559,17 @@ class ClaimConsistencyControls(unittest.TestCase):
                 "differing_bytes": 0,
             },
             "policy": "exec-section-equality/v1",
-            "property": ("release and closure execute identical bytes in "
-                         "every SHF_EXECINSTR section"),
+            "property": property_value or "executable-sections-identical",
             "build_relevant_digest": digest,
             "inputs": inputs,
         }
 
     @staticmethod
-    def _witness_json(witness) -> str:
+    def _witness_json(witness, candidate_digest=None) -> str:
+        if candidate_digest is None:
+            candidate_digest = (
+                (witness.get("artefacts") or {}).get("release") or {}
+            ).get("sha256") or "0" * 64
         return json.dumps({
             "verdict": {"safe_compatible": True},
             "closure_discipline": {
@@ -453,19 +577,24 @@ class ClaimConsistencyControls(unittest.TestCase):
                 "population": 2514, "pass": 2447, "fail": 27, "scoped": 40,
             },
             "source_commit": "4b7225d1a0b4091236d1d915a28ea041439fc9a7",
+            "candidate_identity": {"libcrypto_so_3_sha256": candidate_digest},
             "equivalence_witness": witness,
         })
 
-    def _witness_assertion(self, witness, current_inputs=None):
+    def _witness_assertion(self, witness, current_inputs=None, *,
+                           current_install_digest=None, root=None,
+                           candidate_digest=None):
         texts = {"docs/FIXTURE.md": (
             "Graduated SAFE_COMPATIBLE.\nReceipt: docs/receipt.json\n")}
-        js = {"docs/receipt.json": self._witness_json(witness)}
+        js = {"docs/receipt.json": self._witness_json(witness, candidate_digest)}
         identity = cc.RepoIdentity(
-            head="test-head", current_install_digest=None,
+            head="test-head",
+            current_install_digest=current_install_digest,
             current_build_relevant_digest=None,
             current_inputs=(self._tree_inputs() if current_inputs is None
                             else current_inputs),
-            ancestor_checker=lambda _commit: True)
+            ancestor_checker=lambda _commit: True,
+            root=Path(root) if root is not None else None)
         assertions = cc.scan(
             texts, cc.MemoryLookup(js=js, identity=identity))
         self.assertEqual(len(assertions), 1)
@@ -474,8 +603,122 @@ class ClaimConsistencyControls(unittest.TestCase):
     def _witness_problem(self, witness, **kwargs):
         return self._witness_assertion(witness, **kwargs).problem
 
+    def _retained_pair(self, *, differ: bool = False):
+        """Retain two ELF artefacts whose executable sections agree (or not)."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        release = root / "release.so"
+        closure = root / "closure.so"
+        text = bytes(range(64))
+        release.write_bytes(_exec_dso(
+            text, BUILD_ID_RELEASE, comment=b"release-cc", debug=True))
+        closure_text = bytearray(text)
+        if differ:
+            closure_text[0] ^= 0xFF
+        closure.write_bytes(_exec_dso(
+            bytes(closure_text), BUILD_ID_CLOSURE, comment=b"closure-cc"))
+        return root, release, closure
+
+    def _retained_witness(self, release, closure):
+        release_sha, closure_sha = _sha(release), _sha(closure)
+        witness = self._valid_witness(
+            release_sha=release_sha, closure_sha=closure_sha,
+            release_path=str(release), closure_path=str(closure))
+        return witness, release_sha, closure_sha
+
     def test_equivalence_witness_passes_when_valid(self):
-        self.assertIsNone(self._witness_problem(self._valid_witness()))
+        # Full admission: both identities bound, an allowed property, and the
+        # executable-section comparison recomputed from the retained bytes.
+        root, release, closure = self._retained_pair()
+        witness, release_sha, closure_sha = self._retained_witness(
+            release, closure)
+        self.assertNotEqual(release_sha, closure_sha)
+        assertion = self._witness_assertion(
+            witness, current_install_digest=closure_sha, root=root,
+            candidate_digest=release_sha)
+        self.assertIsNone(assertion.problem, assertion.problem)
+
+    def test_equivalence_witness_subject_mismatch_fails(self):
+        # The witness must name the receipt's own candidate artifact.
+        root, release, closure = self._retained_pair()
+        witness, release_sha, closure_sha = self._retained_witness(
+            release, closure)
+        assertion = self._witness_assertion(
+            witness, current_install_digest=closure_sha, root=root,
+            candidate_digest="c" * 64)
+        self.assertIn("does not match the receipt candidate digest",
+                      assertion.problem)
+
+    def test_equivalence_witness_current_binary_mismatch_fails(self):
+        # The witness must name the current distributed binary.
+        root, release, closure = self._retained_pair()
+        witness, release_sha, closure_sha = self._retained_witness(
+            release, closure)
+        assertion = self._witness_assertion(
+            witness, current_install_digest="d" * 64, root=root,
+            candidate_digest=release_sha)
+        self.assertIn("does not match the current distributed binary digest",
+                      assertion.problem)
+
+    def test_equivalence_witness_non_transferable_property_fails(self):
+        # Executable-section equality cannot transfer memory safety or
+        # constant-time behaviour; neither is in the policy allowlist.
+        for property_value in ("memory safety", "constant-time execution"):
+            with self.subTest(property=property_value):
+                witness = self._valid_witness(property_value=property_value)
+                problem = self._witness_problem(witness)
+                self.assertIsNotNone(problem)
+                self.assertIn("is not transferable under policy", problem)
+                self.assertIn(property_value, problem)
+
+    def test_equivalence_witness_recomputation_mismatch_fails(self):
+        # differing_bytes=0 is refused when the retained .text actually differs.
+        root, release, closure = self._retained_pair(differ=True)
+        witness, release_sha, closure_sha = self._retained_witness(
+            release, closure)
+        assertion = self._witness_assertion(
+            witness, current_install_digest=closure_sha, root=root,
+            candidate_digest=release_sha)
+        self.assertIn("recomputation over the retained artefacts finds",
+                      assertion.problem)
+
+    def test_equivalence_witness_absent_current_identity_fails(self):
+        # No derivable current binary: fail closed, never unverified-but-allowed.
+        root, release, closure = self._retained_pair()
+        witness, release_sha, _closure_sha = self._retained_witness(
+            release, closure)
+        assertion = self._witness_assertion(
+            witness, current_install_digest=None, root=root,
+            candidate_digest=release_sha)
+        self.assertIn("no current install digest", assertion.problem)
+
+    def test_equivalence_witness_absent_artifacts_fail_closed(self):
+        # Neither recomputation nor an authenticated receipt: inadmissible.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        witness = self._valid_witness(
+            release_sha="a" * 64, closure_sha="b" * 64,
+            release_path="artifacts/missing/release.so",
+            closure_path="artifacts/missing/closure.so")
+        assertion = self._witness_assertion(
+            witness, current_install_digest="b" * 64, root=Path(tmp.name),
+            candidate_digest="a" * 64)
+        self.assertIn("not retained on disk", assertion.problem)
+
+    def test_equivalence_witness_digest_not_matching_retained_bytes_fails(self):
+        # A recorded digest must agree with the bytes actually retained.
+        root, release, closure = self._retained_pair()
+        _witness, _release_sha, closure_sha = self._retained_witness(
+            release, closure)
+        bogus = "a" * 64
+        witness = self._valid_witness(
+            release_sha=bogus, closure_sha=closure_sha,
+            release_path=str(release), closure_path=str(closure))
+        assertion = self._witness_assertion(
+            witness, current_install_digest=closure_sha, root=root,
+            candidate_digest=bogus)
+        self.assertIn("does not match the retained bytes", assertion.problem)
 
     def test_equivalence_witness_wrong_schema_fails(self):
         witness = self._valid_witness()
@@ -572,27 +815,30 @@ class ClaimConsistencyControls(unittest.TestCase):
         self.assertIn("no current build-relevant input identity", problem)
 
     def test_markdown_equivalence_witness_matches(self):
-        witness = self._valid_witness()
+        root, release, closure = self._retained_pair()
+        witness, release_sha, closure_sha = self._retained_witness(
+            release, closure)
         receipt = (
             "| verdict.safe_compatible | **`true`** |\n"
             "| exclusion_population | `streamed-population` |\n"
             "| population_wide | **true** |\n"
             "**Invariant:** `2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514`\n"
+            f"libcrypto_so_3_sha256: {release_sha}\n"
             "equivalence_witness.schema: "
             "openssl-rs/equivalence-witness/v1\n"
             "equivalence_witness.artefacts.release.path: "
-            "artifacts/release/libcrypto.so.3\n"
-            f"equivalence_witness.artefacts.release.sha256: {'a' * 64}\n"
+            f"{release}\n"
+            f"equivalence_witness.artefacts.release.sha256: {release_sha}\n"
             "equivalence_witness.artefacts.closure.path: "
-            "artifacts/closure/libcrypto.so.3\n"
-            f"equivalence_witness.artefacts.closure.sha256: {'b' * 64}\n"
+            f"{closure}\n"
+            f"equivalence_witness.artefacts.closure.sha256: {closure_sha}\n"
             "equivalence_witness.comparison.executable_sections_identical: "
             "true\n"
             "equivalence_witness.comparison.sections: .init, .plt, .text, "
             ".fini\n"
             "equivalence_witness.comparison.differing_bytes: 0\n"
             "equivalence_witness.policy: exec-section-equality/v1\n"
-            "equivalence_witness.property: identical SHF_EXECINSTR bytes\n"
+            "equivalence_witness.property: executable-sections-identical\n"
             "equivalence_witness.build_relevant_digest: "
             f"{witness['build_relevant_digest']}\n"
             f"equivalence_witness.inputs.src/lib.rs.sha256: {self._SHA_LIB}\n"
@@ -604,12 +850,12 @@ class ClaimConsistencyControls(unittest.TestCase):
             f"{self._BLOB_CARGO}\n"
         )
         identity = cc.RepoIdentity(
-            head="test-head", current_install_digest=None,
+            head="test-head", current_install_digest=closure_sha,
             current_build_relevant_digest=None,
             current_inputs=self._tree_inputs(),
-            ancestor_checker=lambda _commit: True)
+            ancestor_checker=lambda _commit: True, root=root)
         assertion = self._one_assertion(receipt, identity)
-        self.assertIsNone(assertion.problem)
+        self.assertIsNone(assertion.problem, assertion.problem)
 
     def test_markdown_equivalence_witness_without_schema_fails(self):
         receipt = (
