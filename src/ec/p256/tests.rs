@@ -1390,6 +1390,157 @@ fn double_scalar_matches_the_generic_wnaf_body() {
     }
 }
 
+/// Regression for the provenance defect: the `u1·G + u2·Q` **shape** reached
+/// through the generic `EC_POINT_mul` does not establish that its scalars are
+/// public. A secret scalar can reach the same shape, so the shape-based arm must
+/// select the generic (secret-class) field kernel even with the fused arm
+/// force-enabled.
+#[test]
+fn the_shape_based_path_selects_the_generic_arm() {
+    use crate::bn::bignum::BigNum;
+    use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+    use crate::ec::curve::EC_GROUP_new_by_curve_name;
+    use crate::ec::lib::{
+        EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_free, EC_POINT_mul, EC_POINT_new,
+    };
+    use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    // Force the fused arm on where it is executable, so this measures the
+    // provenance gate rather than the host's CPU features.
+    let _force = test_force::FusedGuard::new(cios::supported());
+
+    // SAFETY: every object is created and released inside this test.
+    unsafe {
+        let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!group.is_null());
+        let ctx = BN_CTX_new();
+        assert!(!ctx.is_null());
+        let g = EC_GROUP_get0_generator(group);
+        assert!(!g.is_null());
+        let r = EC_POINT_new(group);
+        assert!(!r.is_null());
+
+        // Arbitrary non-zero scalars, standing in for a caller's secret pair.
+        let u1 = BigNum {
+            d: vec![0x0f1e_2d3c_4b5a_6978, 0x0123_4567_89ab_cdef],
+            neg: 0,
+            flags: 0,
+        };
+        let u2 = BigNum {
+            d: vec![0x8796_a5b4_c3d2_e1f0, 0x0fed_cba9_8765_4321],
+            neg: 0,
+            flags: 0,
+        };
+
+        test_force::reset_arm_counts();
+        assert_eq!(EC_POINT_mul(group, r, &u1, g, &u2, ctx), 1);
+        let arms = test_force::arm_counts();
+
+        assert_eq!(
+            arms.public_fused, 0,
+            "the shape-based path selected the fused arm"
+        );
+        assert_eq!(
+            arms.public_generic, 0,
+            "the shape-based path used a public-class multiply"
+        );
+        assert!(
+            arms.secret_generic > 0,
+            "the shape-based path did not reach the generic field arm"
+        );
+
+        EC_POINT_free(r);
+        BN_CTX_free(ctx);
+        EC_GROUP_free(group);
+    }
+}
+
+/// The two `u1·G + u2·Q` entry points — the verification-specific public arm and
+/// the generic secret-class arm — must produce the same point for every input.
+/// 10,000 pseudorandom scalar pairs plus the identity and boundary shapes: the
+/// operand class chooses the field implementation, never the result.
+#[test]
+fn public_and_secret_double_scalar_arms_agree_over_ten_thousand_inputs() {
+    use crate::bn::bignum::BigNum;
+    use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
+    use crate::ec::curve::EC_GROUP_new_by_curve_name;
+    use crate::ec::lib::{
+        EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_cmp, EC_POINT_free, EC_POINT_new,
+    };
+    use crate::ec::p256::fixed_base::{try_double_scalar_mul, try_verify_double_scalar_mul};
+    use crate::runtime::obj::NID_X9_62_prime256v1;
+
+    const CASES: usize = 10_000;
+
+    fn bn(limbs: &[Limb]) -> BigNum {
+        let mut d = limbs.to_vec();
+        limbs::normalise(&mut d);
+        BigNum {
+            d,
+            neg: 0,
+            flags: 0,
+        }
+    }
+
+    // Exercise whichever arms the host can execute; on a BMI2/ADX host the public
+    // entry takes the fused kernel, otherwise it takes the generic public arm.
+    let _force = test_force::FusedGuard::new(cios::supported());
+    let mut rng = XorShift(0x5055_424c_4943_0002);
+
+    let mut n_minus_one = ORDER_MODULUS.to_vec();
+    n_minus_one[0] -= 1;
+
+    // SAFETY: every object is created and released inside this test.
+    unsafe {
+        let group = EC_GROUP_new_by_curve_name(NID_X9_62_prime256v1);
+        assert!(!group.is_null());
+        let ctx = BN_CTX_new();
+        assert!(!ctx.is_null());
+        let g = EC_GROUP_get0_generator(group);
+        assert!(!g.is_null());
+        let pub_r = EC_POINT_new(group);
+        let sec_r = EC_POINT_new(group);
+        assert!(!pub_r.is_null() && !sec_r.is_null());
+
+        for case in 0..CASES {
+            let (u1, u2) = match case {
+                0 => (bn(&[]), bn(&[1])),
+                1 => (bn(&[1]), bn(&[])),
+                2 => (bn(&[1]), bn(&[1])),
+                3 => (bn(&[0x1234_5678, 1]), bn(&[0x9abc_def0, 2])),
+                4 => (bn(&n_minus_one), bn(&[1])),
+                5 => (bn(&[1]), bn(&n_minus_one)),
+                _ => {
+                    let a = random_canonical(&mut rng, &ORDER_MODULUS);
+                    let b = random_canonical(&mut rng, &ORDER_MODULUS);
+                    (bn(&a), bn(&b))
+                }
+            };
+
+            assert_eq!(
+                try_verify_double_scalar_mul(&*group, pub_r, &u1, &*g, &u2, ctx),
+                Some(1),
+                "case {case}: the public verification entry declined"
+            );
+            assert_eq!(
+                try_double_scalar_mul(&*group, sec_r, &u1, &*g, &u2, ctx),
+                Some(1),
+                "case {case}: the generic shape entry declined"
+            );
+            assert_eq!(
+                EC_POINT_cmp(group, pub_r, sec_r, ctx),
+                0,
+                "case {case}: the public and secret arms disagree"
+            );
+        }
+
+        EC_POINT_free(pub_r);
+        EC_POINT_free(sec_r);
+        BN_CTX_free(ctx);
+        EC_GROUP_free(group);
+    }
+}
+
 /// PFP-20: the declassification boundary emits exactly the `normalise`d
 /// representation for every shape the engine can write — including coordinates
 /// whose top limb is zero — so replacing the loop trim with the branchless one
@@ -1430,10 +1581,10 @@ fn the_declassification_boundary_preserves_the_normalised_bignum() {
 }
 
 /// PFP-3 reachability: a P-256 signature produced and verified through the
-/// public `EVP_DigestVerify` route — the one `forensics/bench/microbench.c`
-/// times — must enter `try_double_scalar_mul`. When it does not, the failing
-/// assertion prints the decline counters, so the refusing precondition is named
-/// rather than guessed.
+/// `EVP_DigestVerify` route — the one `forensics/bench/microbench.c`
+/// times — must enter `try_verify_double_scalar_mul`. When it does not, the
+/// failing assertion prints the decline counters, so the refusing precondition
+/// is named rather than guessed.
 ///
 /// Three key origins are measured because they need not build the same
 /// `EC_GROUP`: a provider key from `EVP_PKEY_Q_keygen("EC", "P-256")` (the

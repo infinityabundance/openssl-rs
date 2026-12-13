@@ -63,7 +63,7 @@ use crate::ec::lib::{
     EC_POINT_free, EC_POINT_get_affine_coordinates, EC_POINT_mul, EC_POINT_new,
 };
 use crate::ec::p256::fixed_base::TypedSetup;
-use crate::ec::{EcKey, EcPoint, EcdsaSig};
+use crate::ec::{ec_point_is_compat, EcKey, EcPoint, EcdsaSig};
 use crate::runtime::err::err_sites;
 use crate::runtime::err::raise_site;
 
@@ -1634,7 +1634,26 @@ pub unsafe extern "C" fn ossl_ecdsa_simple_verify_sig(
             EC_POINT_free(point);
             return ret;
         }
-        if EC_POINT_mul(group, point, u1, pub_key, u2, ctx) == 0 {
+        // The verification equation `u1·G + u2·Q` is the one place every operand
+        // is established public: `u1` and `u2` are functions of the signature and
+        // digest, and `pub_key` is the signer's public key. Route it through the
+        // verification-specific entry point, the only caller allowed to select
+        // the fused public arm. A group whose method supplies its own `mul`, or a
+        // point the engine does not admit, makes that entry decline, and this
+        // call falls back to the unchanged `EC_POINT_mul` dispatch. Every other
+        // `u1·G + u2·Q` shape keeps the generic arm.
+        let point_mul = if ec_point_is_compat(point, group) && ec_point_is_compat(pub_key, group) {
+            match crate::ec::p256::fixed_base::try_verify_double_scalar_mul(
+                &*group, point, &*u1, &*pub_key, &*u2, ctx,
+            ) {
+                Some(ret) => ret,
+                None => EC_POINT_mul(group, point, u1, pub_key, u2, ctx),
+            }
+        } else {
+            // Preserve the authority's incompatible-object rejection.
+            EC_POINT_mul(group, point, u1, pub_key, u2, ctx)
+        };
+        if point_mul == 0 {
             // SAFETY: a compile-time-constant site (`ecdsa_ossl.c:527`, ERR_R_EC_LIB).
             raise_site(&err_sites::ECDSA_OSSL_527);
             BN_CTX_end(ctx);

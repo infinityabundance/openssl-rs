@@ -1035,8 +1035,13 @@ pub(crate) unsafe fn try_fixed_base_mul(
     Some(1)
 }
 
-/// Attempt `u1·G + u2·Q` on the fixed-width P-256 engine — the ECDSA verify
-/// computation.
+/// The shared body of the two `u1·G + u2·Q` entry points, parameterised by the
+/// caller's declared [`OperandClass`].
+///
+/// This is where the operand class reaches the field engine: [`OperandClass::Public`]
+/// permits the fused CIOS kernel, [`OperandClass::Secret`] keeps the generic
+/// Montgomery schedule. Both produce bit-identical points (the kernels agree on
+/// every residue), so the class chooses the *implementation*, never the result.
 ///
 /// `None` means *no* precondition below is established, and the caller must run
 /// the unchanged generic `ossl_ec_wNAF_mul` body. Never an approximation and
@@ -1057,18 +1062,8 @@ pub(crate) unsafe fn try_fixed_base_mul(
 /// The fixed-base comb supplies `u1·G`; a window-4 variable-base scan supplies
 /// `u2·Q`; complete Renes–Costello–Batina addition combines them and a single
 /// affine export writes the result. Every selection is a full-table masked
-/// scan, so the scalar bits choose a mask, never a branch or an index.
-///
-/// ## Public data
-///
-/// In ECDSA verification `u1 = m·s⁻¹` and `u2 = r·s⁻¹` are functions of the
-/// signature `(r, s)`, the message digest and the public key — all public — and
-/// so is `Q`. Verification has no secret input. This is the **only** production
-/// entry point that passes [`OperandClass::Public`], which is what permits the
-/// fused CIOS kernel to run here and nowhere else. The generic path this arm
-/// replaces is itself variable-time in the scalar bits (wNAF digit schedule and
-/// digit branches), so this arm introduces no new secret-dependent operation;
-/// the masked scan above keeps it independent of the bits in any case.
+/// scan, so the scalar bits choose a mask, never a branch or an index — the
+/// schedule is fixed for either operand class.
 ///
 /// # Safety
 ///
@@ -1076,7 +1071,8 @@ pub(crate) unsafe fn try_fixed_base_mul(
 /// `g_scalar` and `p_scalar` are live; `point` is a live compatible point; `ctx`
 /// is NULL or live. `r` may alias `point`: every coordinate is copied out before
 /// the write-back begins.
-pub(crate) unsafe fn try_double_scalar_mul(
+unsafe fn double_scalar_mul_with_class(
+    class: OperandClass,
     group: &EcGroup,
     r: *mut EcPoint,
     g_scalar: &BigNum,
@@ -1182,21 +1178,16 @@ pub(crate) unsafe fn try_double_scalar_mul(
             )
         } else {
             let zj = P256Field::from_canonical(&kernel, &z);
-            let z2 = fsqr(&kernel, OperandClass::Public, &zj);
-            let z3 = fmul(&kernel, OperandClass::Public, &z2, &zj);
-            let xj = fmul(
-                &kernel,
-                OperandClass::Public,
-                &P256Field::from_canonical(&kernel, &x),
-                &zj,
-            );
+            let z2 = fsqr(&kernel, class, &zj);
+            let z3 = fmul(&kernel, class, &z2, &zj);
+            let xj = fmul(&kernel, class, &P256Field::from_canonical(&kernel, &x), &zj);
             P256Projective::new(xj, P256Field::from_canonical(&kernel, &y), z3)
         };
 
-        let a = table_mul(&kernel, OperandClass::Public, &ca, &cb, mont_table(), &u1);
-        let b = variable_base_window_mul(&kernel, OperandClass::Public, &ca, &cb, &q, &u2);
-        let sum = rcb_add(&kernel, OperandClass::Public, &cb, &a, &b);
-        let affine = to_affine(&kernel, OperandClass::Public, &sum);
+        let a = table_mul(&kernel, class, &ca, &cb, mont_table(), &u1);
+        let b = variable_base_window_mul(&kernel, class, &ca, &cb, &q, &u2);
+        let sum = rcb_add(&kernel, class, &cb, &a, &b);
+        let affine = to_affine(&kernel, class, &sum);
 
         // Affine write-back, the same representation `try_fixed_base_mul`
         // writes: `Z = 1` for a finite result and `0` for infinity. Each
@@ -1223,8 +1214,102 @@ pub(crate) unsafe fn try_double_scalar_mul(
     Some(1)
 }
 
-/// Admit a public scalar: non-negative, at most four limbs, below the group
-/// order. `None` keeps the caller on the generic path.
+/// The **verification-specific** `u1·G + u2·Q` entry point: the ECDSA verify
+/// equation `u1 = m·s⁻¹`, `u2 = r·s⁻¹`, with `Q` the signer's public key.
+///
+/// Publicness is a property of the *caller*, not of the shape. This function is
+/// the **only** production path that passes [`OperandClass::Public`], and it
+/// exists because the sole caller — [`crate::ec::ecdsa_ossl::ossl_ecdsa_simple_verify_sig`]
+/// — is the one place where every operand is established public from the
+/// signature, digest and public key. The generic `u1·G + u2·Q` shape reached
+/// through `EC_POINT_mul` does **not** establish that, so it uses
+/// [`try_double_scalar_mul`] instead.
+///
+/// The group's own `mul` method keeps precedence: when it is present the generic
+/// fallback `EC_POINT_mul` would dispatch to it, so this entry declines and the
+/// caller stays on that path.
+///
+/// # Safety
+///
+/// [`double_scalar_mul_with_class`]'s contract, plus: every operand is public.
+/// `group`, `g_scalar`, `point` and `p_scalar` are exactly the verification
+/// operands, so declaring [`OperandClass::Public`] is a provenance guarantee the
+/// caller must actually hold.
+pub(crate) unsafe fn try_verify_double_scalar_mul(
+    group: &EcGroup,
+    r: *mut EcPoint,
+    g_scalar: &BigNum,
+    point: &EcPoint,
+    p_scalar: &BigNum,
+    ctx: *mut BnCtx,
+) -> Option<c_int> {
+    if !admits_group(group) {
+        return None;
+    }
+    // A method that supplies its own `mul` must keep precedence; the fallback
+    // `EC_POINT_mul` dispatches to it, so the fused arm must not bypass it.
+    // SAFETY: `admits_group` returned true, so `group.meth` is a live, static table.
+    if unsafe { (*group.meth).mul.is_some() } {
+        return None;
+    }
+    // SAFETY: this entry point's contract is the helper's contract, and the
+    // caller is the verification equation where every operand is public.
+    unsafe {
+        double_scalar_mul_with_class(
+            OperandClass::Public,
+            group,
+            r,
+            g_scalar,
+            point,
+            p_scalar,
+            ctx,
+        )
+    }
+}
+
+/// The **generic shape-based** `u1·G + u2·Q` entry point used by
+/// [`crate::ec::mult::ossl_ec_wNAF_mul`].
+///
+/// The shape `g·G + p·Q` is a general EC operation, not exclusively ECDSA
+/// verification: `EC_POINT_mul` is a public API, so a secret scalar can reach
+/// this shape. The shape therefore does **not** establish publicness, and this
+/// entry always runs the generic [`OperandClass::Secret`] field arm — never the
+/// fused kernel — even for the `u1·G + u2·Q` shape. The result is the same point
+/// either way; only the field implementation differs.
+///
+/// # Safety
+///
+/// [`double_scalar_mul_with_class`]'s contract.
+pub(crate) unsafe fn try_double_scalar_mul(
+    group: &EcGroup,
+    r: *mut EcPoint,
+    g_scalar: &BigNum,
+    point: &EcPoint,
+    p_scalar: &BigNum,
+    ctx: *mut BnCtx,
+) -> Option<c_int> {
+    // SAFETY: this entry point's contract is the helper's contract. The operand
+    // class is fixed to Secret because the shape cannot vouch for provenance.
+    unsafe {
+        double_scalar_mul_with_class(
+            OperandClass::Secret,
+            group,
+            r,
+            g_scalar,
+            point,
+            p_scalar,
+            ctx,
+        )
+    }
+}
+
+/// Admit a scalar for the `u1`/`u2` role: non-negative, at most four limbs and
+/// below the group order. `None` keeps the caller on the generic path.
+///
+/// This is a **representation and range** test, not a secrecy test. Whether the
+/// scalar is public is established by the entry point that calls the engine
+/// ([`try_verify_double_scalar_mul`] for the verification equation), never by
+/// the scalar's shape here.
 fn admit_public_scalar(bn: &BigNum) -> Option<[Limb; LIMBS]> {
     if bn.neg != 0 {
         return None;
@@ -1246,11 +1331,12 @@ fn admit_coordinate(bn: &BigNum) -> Option<[Limb; LIMBS]> {
     super::limbs_from_slice(&bn.d)
 }
 
-/// `k·Q` for a public scalar by a fixed window-4 schedule.
+/// `k·Q` by a fixed window-4 schedule, at the caller's operand class.
 ///
 /// 256 doublings and 64 additions, with the 16-entry table built by 15 complete
 /// additions and scanned in full for every digit, so no scalar bit selects an
-/// index or a branch.
+/// index or a branch. The fixed schedule is used for either class; `class` only
+/// chooses the field kernel.
 fn variable_base_window_mul<K: FieldKernel<FieldDomain>>(
     k: &K,
     class: OperandClass,
@@ -1310,9 +1396,9 @@ fn projective_copy<K>(p: &P256Projective<K>) -> P256Projective<K> {
     P256Projective::new(x, y, z)
 }
 
-/// Select a window table entry by a full masked scan. `col` is derived from a
-/// public verification scalar; it still never indexes the table, so the same
-/// code is correct for any scalar.
+/// Select a window table entry by a full masked scan. `col` is derived from the
+/// scalar; it never indexes the table, so the same code is correct for a scalar
+/// of either operand class.
 fn select_variable_point<K: FieldKernel<FieldDomain>>(
     k: &K,
     table: &[P256Projective<K>; 1 << 4],

@@ -694,14 +694,15 @@ mod tests {
 
     /// One 8-call sample of the **public verification** double-scalar path
     /// (`u1·G + u2·Q`), in microseconds per call. This is the only path that may
-    /// use the fused arm after the operand-class policy; `k·G` on its own is
-    /// secret-classified and measures the generic arm twice.
+    /// use the fused arm after the operand-class policy, so it calls the
+    /// verification-specific entry point; `k·G` on its own is secret-classified
+    /// and measures the generic arm twice.
     fn verification_batch(fused_arm: bool) -> Option<f64> {
         use crate::bn::bignum::BigNum;
         use crate::bn::ctx::{BN_CTX_free, BN_CTX_new};
         use crate::ec::curve::EC_GROUP_new_by_curve_name;
         use crate::ec::lib::{EC_GROUP_free, EC_GROUP_get0_generator, EC_POINT_free, EC_POINT_new};
-        use crate::ec::p256::fixed_base::try_double_scalar_mul;
+        use crate::ec::p256::fixed_base::try_verify_double_scalar_mul;
         use crate::runtime::obj::NID_X9_62_prime256v1;
 
         const CALLS: usize = 8;
@@ -730,14 +731,26 @@ mod tests {
             let pad = test_force::FusedGuard::new(fused_arm);
             let mut ok = true;
             for _ in 0..2 {
-                ok &= try_double_scalar_mul(&*group, r, &g_scalar, &*generator, &p_scalar, ctx)
-                    == Some(1);
+                ok &= try_verify_double_scalar_mul(
+                    &*group,
+                    r,
+                    &g_scalar,
+                    &*generator,
+                    &p_scalar,
+                    ctx,
+                ) == Some(1);
             }
             let start = std::time::Instant::now();
             let mut acc = 0u64;
             for _ in 0..CALLS {
-                ok &= try_double_scalar_mul(&*group, r, &g_scalar, &*generator, &p_scalar, ctx)
-                    == Some(1);
+                ok &= try_verify_double_scalar_mul(
+                    &*group,
+                    r,
+                    &g_scalar,
+                    &*generator,
+                    &p_scalar,
+                    ctx,
+                ) == Some(1);
                 acc ^= (*(*r).x).d.first().copied().unwrap_or(0);
             }
             std::hint::black_box(acc);
