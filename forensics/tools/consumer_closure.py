@@ -31040,6 +31040,14 @@ def dso_resolved_export_witness(g, site, name):
         unknown.append(dtext)
     if not shapes:
         return None
+    if not cells and not mem_cells and len(defs) > 1:
+        # A merge of two or more reaching values, none of which is an
+        # enumerated dso cell, is not the single-publication shape this
+        # witness proves.  Claiming the site and refusing it here would keep it
+        # target-bounded and hide it from the rule that owns the merge (for
+        # example the PEM `cb`/`PEM_def_callback` NULL-select contract), so the
+        # site is returned untouched instead.
+        return None
     if unknown:
         return refuse("operand-definition-is-not-the-enumerated-cell",
                       definitions=unknown[:4],

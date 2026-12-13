@@ -4165,5 +4165,99 @@ class DSOExportEnumerationControls(unittest.TestCase):
             sum(1 for row in matrix if row["expect"] == "refused"), 4)
 
 
+class PemDefaultCallbackSiteResolution(unittest.TestCase):
+    """The `pem::pem_pk8::do_pk8pkey` `cb` call resolves on its own witness.
+
+    The site is a NULL-select merge: the callback register is defined once by a
+    copy of the caller's `cb` stack parameter and once by the in-image
+    `PEM_def_callback` load.  Before the repair, the broad E7-DSO rule counted
+    the bare register copy as dso-cell evidence and consumed the site with a
+    refusal before E7-ABI could run, leaving it target-bounded.  This control
+    pins the exact site and asserts that (a) E7-DSO leaves it untouched and
+    (b) the population classification resolves it under
+    ``ABI_CONTRACT_EXPORT_CALLBACK_DEFAULT`` from `pem_password_default_witness`.
+
+    It would fail if the PEM witness were removed from the external-ABI set, if
+    its pin were keyed to the wrong function or offset (the pin falls back to a
+    literal with no site there), or if E7-DSO again consumed the site.
+    """
+
+    def test_the_pkcs8_cb_site_resolves_by_its_own_witness(self) -> None:
+        import re
+        import consumer_closure as cc
+
+        candidate = REPO / "artifacts/phase2/install/lib/libcrypto.so.3"
+        install = REPO / "artifacts/phase2/install"
+        if not candidate.is_file():
+            self.skipTest("the candidate libcrypto is absent")
+        for tool in ("nm", "objdump", "readelf"):
+            if shutil.which(tool) is None:
+                self.skipTest(f"binutils {tool} unavailable")
+
+        saved_env = dict(cc._EVIDENCE_ENV)
+        # A fresh analysis derives the pin by witness search, not from a stale
+        # cache left by another control.
+        cc._SITE_PIN_CACHE.clear()
+        cc._PIN_MOVED.clear()
+        cc._PIN_SEARCH_REFUSALS.clear()
+        with tempfile.TemporaryDirectory() as tmp:
+            g = cc.DsoGraph(candidate, Path(tmp))
+            g.source_root = str(REPO)
+            g.install_prefix = str(install)
+            cc._EVIDENCE_ENV["repo"] = str(REPO)
+            cc._EVIDENCE_ENV["install"] = str(install)
+            try:
+                g.precision = cc.PrecisionResolver(g, imports=set())
+                fstart = cc._external_function_address(g, "do_pk8pkey")
+                self.assertIsNotNone(fstart)
+                pinned = cc._pinned_site("PEM_SITE", g)
+                self.assertIsNotNone(pinned)
+                g.precision.analyze_function(
+                    fstart, g.precision.insns_by_func[fstart])
+                g.precision.publish()
+                site = next((s for (_f, a, _k), s in g.sites.items()
+                             if a == pinned), None)
+                if site is None:
+                    self.fail(
+                        "the PEM_SITE pin does not name an indirect transfer in "
+                        "do_pk8pkey: the witness/pin is missing or mis-keyed")
+                name = g.funcs.get(fstart, "")
+                self.assertEqual(site["addr"], pinned)
+                self.assertTrue(bool(re.match(r"call\s+\*%", site["text"])),
+                                site["text"])
+                self.assertTrue(site["unresolved"])
+
+                # (a) The broad dso rule must not claim this merge.
+                self.assertIsNone(
+                    cc.dso_resolved_export_witness(g, dict(site), name),
+                    "E7-DSO consumed the PEM default-callback merge")
+
+                # (b) Its own per-call-site witness resolves it, naming the
+                # caller-supplied cb argument (index 7) and the NULL-selected
+                # PEM_def_callback default.
+                ext = cc.external_abi_contract_witness(g, dict(site), name)
+                self.assertIsNotNone(ext)
+                ext_cls, witness, _refusal = ext
+                self.assertEqual(ext_cls, cc.ABI_CONTRACT_EXPORT_CALLBACK_DEFAULT)
+                self.assertIsNotNone(witness)
+                self.assertIs(witness["contract_bounded"], True)
+                self.assertEqual(witness["parameter"]["index"],
+                                 cc.PEM_CB_STACK_INDEX)
+                self.assertEqual(witness["default_target"]["symbol"],
+                                 cc.PEM_DEFAULT)
+                self.assertIn("cb", witness["slot"])
+                self.assertIn(cc.PEM_DEFAULT, witness["slot"])
+
+                # The population pass reaches the same decision.
+                cc.apply_evidence_classes(g, set(), set())
+                self.assertEqual(site["class"],
+                                 cc.ABI_CONTRACT_EXPORT_CALLBACK_DEFAULT)
+                self.assertIs(site["witness"]["contract_bounded"], True)
+                self.assertTrue(site["unresolved"])
+            finally:
+                cc._EVIDENCE_ENV.clear()
+                cc._EVIDENCE_ENV.update(saved_env)
+
+
 if __name__ == "__main__":
     unittest.main()
