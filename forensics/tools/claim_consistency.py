@@ -45,14 +45,18 @@ historical v1 OpenSSH receipt did exactly that and its graduation is refuted.
    population`` as ``<n> (pass) + <n> (fail) + <n> (scoped) = <n>`` (commas
    allowed), or the JSON ``closure_discipline`` integers ``pass``/``fail``/
    ``scoped``/``population``.  A missing invariant is a failure.
-3. **Current candidate identity.** If the receipt records a candidate digest
-   *and* the repository records a current install digest, the two must match.
-   The repository's current install digest is the libcrypto ``sha256`` of an
+3. **Current candidate identity.** An exact identity is required; provenance
+   is not qualification.  The receipt's candidate digest must equal the
+   current build-relevant digest -- the libcrypto ``sha256`` of an
    ``artifacts/install-*/INSTALL-IDENTITY.json`` whose frozen source commit
-   equals ``HEAD``; when no install is built from exactly ``HEAD`` there is no
-   current install digest for this checkout.  Otherwise the receipt must name a
-   source commit that is an ancestor-or-equal of ``HEAD`` (``git merge-base
-   --is-ancestor``).  A receipt that names neither fails.
+   equals ``HEAD`` -- *or* the receipt must carry a verified equivalence
+   witness: a ``build_relevant_digest`` together with the per-input digests it
+   was derived from, matching the digest recomputed over the current tree's
+   build-relevant inputs.  When no current digest can be established the
+   receipt is inadmissible (fail closed).  A source commit that is an
+   ancestor-or-equal of ``HEAD`` is recorded only as provenance
+   (``provenance_ancestor``); it never admits a receipt.  An ancestor receipt
+   with no exact digest fails.
 4. **Not superseded.** No supersession/refutation marker occurs in the first
    ``SUPERSESSION_SCAN_LINES`` (40) lines, nor in the body of a level-2+ heading
    whose text begins with ``Superseded`` (the body runs to the next heading of
@@ -81,6 +85,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -244,7 +249,9 @@ JQ_RECEIPT_FILTER = (
     "digest: (.candidate_identity.libcrypto_so_3_sha256 // null),"
     "commit: (.source_commit // .source_identity.repository_head // "
     ".source_identity.source_commit // .candidate_source_commit // null),"
-    "superseded: (.supersession.superseded // .verdict.superseded // null)"
+    "superseded: (.supersession.superseded // .verdict.superseded // null),"
+    "witness: (.equivalence_witness.build_relevant_digest // null),"
+    "witness_inputs: (.equivalence_witness.inputs // null)"
     "}"
 )
 
@@ -495,19 +502,89 @@ def current_install_digest(root: Path, head: str | None) -> str | None:
     return None
 
 
+#: The build-relevant input paths (AGENTS.md section 22), mirrored from
+#: ``evidence_currency.BUILD_RELEVANT_PATHS``.  Kept local so this checker does
+#: not import the heavier evidence tool.
+BUILD_RELEVANT_PATHS = (
+    "src",
+    "Cargo.toml",
+    "Cargo.lock",
+    "build.rs",
+    ":(glob)**/build.rs",
+    ":(glob)evidence/*/build_evidence.py",
+)
+
+
+def _is_build_relevant_path(path: str) -> bool:
+    """Whether ``path`` is a build-relevant input (the pathspecs expanded)."""
+    if path in ("Cargo.toml", "Cargo.lock", "build.rs"):
+        return True
+    if path == "src" or path.startswith("src/"):
+        return True
+    parts = path.split("/")
+    if parts[-1] == "build.rs":  # :(glob)**/build.rs
+        return True
+    if (len(parts) == 3 and parts[0] == "evidence"
+            and parts[2] == "build_evidence.py"):  # evidence/*/build_evidence.py
+        return True
+    return False
+
+
+def current_build_relevant_digest(root: Path, head: str | None) -> str | None:
+    """Digest of every build-relevant input at ``head``, or ``None``.
+
+    The digest is sha256 over the sorted ``mode object-id<TAB>path`` records of
+    the build-relevant paths in ``head``'s tree.  An equivalence witness that
+    records the same digest therefore proves the current tree matches the
+    receipt's candidate.  ``None`` (an unreadable tree, or no build-relevant
+    input) is fail-closed: an unestablished identity never admits.
+    """
+    if not head:
+        return None
+    try:
+        completed = subprocess.run(
+            ["git", "ls-tree", "-r", "-z", "--full-tree", head],
+            cwd=str(root), capture_output=True, check=False, timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode != 0:
+        return None
+    records = []
+    for raw in completed.stdout.split(b"\0"):
+        if not raw:
+            continue
+        meta, _, path = raw.partition(b"\t")
+        try:
+            text_path = path.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        if _is_build_relevant_path(text_path):
+            records.append(meta + b"\t" + path)
+    if not records:
+        return None
+    records.sort()
+    return hashlib.sha256(b"\n".join(records)).hexdigest()
+
+
 @dataclass
 class RepoIdentity:
-    """The identity a receipt must bind to: HEAD and (optionally) an install."""
+    """The identity a receipt must bind to: HEAD, the install and the tree."""
 
     head: str | None = None
     current_install_digest: str | None = None
+    current_build_relevant_digest: str | None = None
     ancestor_checker: Callable[[str], bool | None] | None = None
 
     @classmethod
     def detect(cls, root: Path = REPO_ROOT) -> "RepoIdentity":
         head = _git_output(root, ["rev-parse", "HEAD"])
-        return cls(head=head,
-                   current_install_digest=current_install_digest(root, head))
+        return cls(
+            head=head,
+            current_install_digest=current_install_digest(root, head),
+            current_build_relevant_digest=current_build_relevant_digest(
+                root, head),
+        )
 
     def commit_is_ancestor_or_equal(self, commit: str) -> bool | None:
         if self.ancestor_checker is not None:
@@ -531,8 +608,11 @@ class Receipt:
     invariant_holds: bool = False
     candidate_digest: str | None = None
     source_commit: str | None = None
+    equivalence_witness: dict | None = None
     superseded: bool = False
     superseded_detail: str | None = None
+    #: Ancestry is provenance only.  Recorded for inspection, never admitted on.
+    provenance_ancestor: bool | None = None
 
     def admissibility_problem(self, identity: RepoIdentity) -> str | None:
         """Return why this receipt is inadmissible, or ``None`` when admissible."""
@@ -553,22 +633,51 @@ class Receipt:
         return self._identity_problem(identity)
 
     def _identity_problem(self, identity: RepoIdentity) -> str | None:
+        """Exact identity or a verified equivalence witness; else fail closed.
+
+        Ancestry is recorded in ``provenance_ancestor`` for information but is
+        never a qualification: a source commit that is an ancestor of HEAD does
+        not admit a receipt whose bytes and tree have not been shown current.
+        """
+        self.provenance_ancestor = (
+            identity.commit_is_ancestor_or_equal(self.source_commit)
+            if self.source_commit else None)
+
+        # 1. Exact candidate digest against the current install.
         if self.candidate_digest and identity.current_install_digest:
-            if self.candidate_digest.lower() == identity.current_install_digest.lower():
+            if (self.candidate_digest.lower()
+                    == identity.current_install_digest.lower()):
                 return None
-            return (f"candidate digest {self.candidate_digest} != current install "
-                    f"digest {identity.current_install_digest}")
-        if not self.source_commit:
-            return ("names neither a candidate digest matching the current install "
-                    "nor a source commit to bind against HEAD")
-        ancestor = identity.commit_is_ancestor_or_equal(self.source_commit)
-        if ancestor is None:
-            return (f"source commit {self.source_commit} could not be resolved "
-                    "against HEAD")
-        if not ancestor:
-            return (f"source commit {self.source_commit} is not an ancestor-or-equal "
-                    f"of HEAD {identity.head}")
-        return None
+
+        # 2. A verified equivalence witness (the tree matches its declaration).
+        witness = self.equivalence_witness
+        if isinstance(witness, dict) and witness.get("build_relevant_digest"):
+            current = identity.current_build_relevant_digest
+            if not current:
+                return ("carries an equivalence witness but no current "
+                        "build-relevant digest can be established; ancestry is "
+                        "not qualification")
+            inputs = witness.get("inputs")
+            if not isinstance(inputs, dict) or not inputs:
+                return ("carries an equivalence witness that names no "
+                        "build-relevant input digests")
+            declared = witness["build_relevant_digest"]
+            if str(declared).lower() == current.lower():
+                return None
+            return (f"equivalence witness digest {declared} != current "
+                    f"build-relevant digest {current}")
+
+        # 3. Neither route established an exact identity: fail closed.
+        if not identity.current_install_digest:
+            return ("no current build-relevant digest can be established and "
+                    "the receipt carries no verified equivalence witness; "
+                    "ancestry is not qualification")
+        if not self.candidate_digest:
+            return ("names no candidate digest equal to the current "
+                    f"build-relevant digest {identity.current_install_digest} "
+                    "and carries no equivalence witness")
+        return (f"candidate digest {self.candidate_digest} != current "
+                f"build-relevant digest {identity.current_install_digest}")
 
 
 def _population_wide(text: str) -> bool:
@@ -601,6 +710,27 @@ def _candidate_digest(text: str) -> str | None:
 def _source_commit(text: str) -> str | None:
     match = SOURCE_COMMIT_LABEL.search(text)
     return match.group(1) if match else None
+
+
+#: An equivalence witness in a Markdown receipt: the aggregate digest of the
+#: build-relevant inputs, plus one line per input digest.  A witness that names
+#: no per-input digest is present but does not qualify.
+EQUIVALENCE_WITNESS_LABEL = re.compile(
+    r"`?equivalence_witness\.build_relevant_digest`?\s*[:=|]\s*`?([0-9a-f]{64})",
+    re.IGNORECASE)
+EQUIVALENCE_WITNESS_INPUT = re.compile(
+    r"`?equivalence_witness\.inputs\.([^\s`|:=]+)`?\s*[:=|]\s*`?([0-9a-f]{64})",
+    re.IGNORECASE)
+
+
+def _equivalence_witness(text: str) -> dict | None:
+    """The receipt's equivalence witness, or ``None`` when it carries none."""
+    match = EQUIVALENCE_WITNESS_LABEL.search(text)
+    if not match:
+        return None
+    inputs = {found.group(1): found.group(2)
+              for found in EQUIVALENCE_WITNESS_INPUT.finditer(text)}
+    return {"build_relevant_digest": match.group(1), "inputs": inputs}
 
 
 def _superseded_sections(lines: list[str]) -> list[str]:
@@ -652,6 +782,7 @@ def parse_markdown_receipt(text: str) -> Receipt:
         invariant_holds=holds,
         candidate_digest=_candidate_digest(text),
         source_commit=_source_commit(text),
+        equivalence_witness=_equivalence_witness(text),
         superseded=superseded,
         superseded_detail=detail,
     )
@@ -689,6 +820,8 @@ def _project_json(data: dict) -> dict:
                          dig("candidate_source_commit")),
         "superseded": _first(dig("supersession", "superseded"),
                              dig("verdict", "superseded")),
+        "witness": dig("equivalence_witness", "build_relevant_digest"),
+        "witness_inputs": dig("equivalence_witness", "inputs"),
     }
 
 
@@ -710,6 +843,14 @@ def _receipt_from_json(data: dict) -> Receipt | None:
     digest = data.get("digest")
     commit = data.get("commit")
     superseded = bool(data.get("superseded"))
+    witness_digest = data.get("witness")
+    witness_inputs = data.get("witness_inputs")
+    witness = None
+    if isinstance(witness_digest, str) and witness_digest:
+        witness = {
+            "build_relevant_digest": witness_digest,
+            "inputs": witness_inputs if isinstance(witness_inputs, dict) else {},
+        }
     return Receipt(
         kind="json",
         safe_compatible=safe,
@@ -720,6 +861,7 @@ def _receipt_from_json(data: dict) -> Receipt | None:
         invariant_holds=invariant_holds,
         candidate_digest=digest if isinstance(digest, str) else None,
         source_commit=commit if isinstance(commit, str) else None,
+        equivalence_witness=witness,
         superseded=superseded,
         superseded_detail="superseded flag in JSON" if superseded else None,
     )

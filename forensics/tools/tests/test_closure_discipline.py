@@ -1797,12 +1797,19 @@ class ReadelfStreamingControls(unittest.TestCase):
 
 
 class SafeCompatiblePredicateControls(unittest.TestCase):
-    """``safe_compatible`` is a conjunction of five observed conditions.
+    """``safe_compatible`` is a conjunction of six observed conditions.
 
     It must never be a literal: each condition is independently load-bearing,
     an unavailable observation fails rather than passes, and the build-relevant
-    dirty check ignores evidence-lane rewrites of the downstream atlases.
+    dirty check ignores evidence-lane rewrites of the downstream atlases.  A
+    read set that the independent trace has not reconciled (an absent trace, or
+    any status other than ``TRACE_MATCHES``) is never safe-compatible.
     """
+
+    @staticmethod
+    def _reconciled_trace():
+        """A read-set trace observation that reconciles."""
+        return {"traced": True, "status": "TRACE_MATCHES"}
 
     @staticmethod
     def _streamed(**extra):
@@ -1825,11 +1832,12 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
             "closure_discipline": cls._streamed(),
             "disposition_conflicts": {"enforced": False},
             "dirty_state": {"tracked_tree_dirty_build_relevant": False},
+            "read_set_trace": cls._reconciled_trace(),
         }
         inputs.update(overrides)
         return cc.safe_compatible_adjudication(**inputs)
 
-    def test_all_five_conditions_suffice(self) -> None:
+    def test_all_six_conditions_suffice(self) -> None:
         verdict = self._adjudicate()
         self.assertTrue(verdict["safe_compatible"])
         self.assertEqual(verdict["failing_conditions"], [])
@@ -1847,6 +1855,9 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
                 "disposition_conflicts": {"enforced": True}},
             "build_relevant_tree_clean": {
                 "dirty_state": {"tracked_tree_dirty_build_relevant": True}},
+            "read_set_reconciled": {
+                "read_set_trace": {"traced": True,
+                                    "status": "TRACE_UNDECLARED_ROOT"}},
         }
         for expected, override in cases.items():
             with self.subTest(condition=expected):
@@ -1854,6 +1865,34 @@ class SafeCompatiblePredicateControls(unittest.TestCase):
                 self.assertFalse(verdict["safe_compatible"])
                 name = expected.split(" (")[0]
                 self.assertIn(name, verdict["failing_conditions"])
+
+    def test_read_set_reconciliation_alone_blocks_graduation(self) -> None:
+        # Every other condition holds and no exclusion row fails: the verdict
+        # must still be false when the read set was not reconciled.  A zero
+        # failing-exclusion count is not a graduation.
+        verdict = self._adjudicate(
+            read_set_trace={"traced": True, "status": "TRACE_UNDECLARED_ROOT"})
+        self.assertFalse(verdict["safe_compatible"])
+        self.assertEqual(verdict["failing_conditions"], ["read_set_reconciled"])
+        self.assertFalse(
+            verdict["conditions"]["read_set_reconciled"]["value"])
+        self.assertEqual(
+            verdict["conditions"]["read_set_reconciled"]["observed"],
+            {"traced": True, "status": "TRACE_UNDECLARED_ROOT"})
+
+    def test_an_absent_or_unrun_trace_is_not_reconciled(self) -> None:
+        cases = {
+            "absent": None,
+            "traced-false": {"traced": False, "status": "TRACE_MATCHES"},
+            "not-run": {"traced": False, "status": "TRACE_NOT_RUN"},
+            "unreadable": {"traced": True, "status": "TRACE_UNREADABLE"},
+        }
+        for label, trace in cases.items():
+            with self.subTest(case=label):
+                verdict = self._adjudicate(read_set_trace=trace)
+                self.assertFalse(verdict["safe_compatible"])
+                self.assertIn("read_set_reconciled",
+                              verdict["failing_conditions"])
 
     def test_the_condition_map_is_ordered_and_carries_observations(self) -> None:
         import consumer_closure as cc
@@ -2584,7 +2623,8 @@ class StreamedExclusionPopulationControls(unittest.TestCase):
                 "population_wide": summary["population_wide"],
             },
             {"enforced": False},
-            {"tracked_tree_dirty_build_relevant": False})
+            {"tracked_tree_dirty_build_relevant": False},
+            read_set_trace={"traced": True, "status": "TRACE_MATCHES"})
 
     def test_a_failure_beyond_the_embedded_prefix_fails_the_bar(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -35,6 +35,10 @@ TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import claim_consistency as cc  # noqa: E402
 
+#: A fixed candidate/current digest and tree digest for the in-memory controls.
+_DIGEST = "d" * 64
+_TREE_DIGEST = "c" * 64
+
 
 class ClaimConsistencyControls(unittest.TestCase):
     def test_graduation_with_no_receipt_fails(self):
@@ -71,13 +75,26 @@ class ClaimConsistencyControls(unittest.TestCase):
         self.assertEqual(cc.scan(texts, cc.MemoryLookup()), [])
 
     @staticmethod
+    def _current_identity(**overrides):
+        """A current identity whose install and tree digests are established."""
+        values = {
+            "head": "test-head",
+            "current_install_digest": _DIGEST,
+            "current_build_relevant_digest": _TREE_DIGEST,
+            "ancestor_checker": lambda _commit: True,
+        }
+        values.update(overrides)
+        return cc.RepoIdentity(**values)
+
+    @staticmethod
     def _admissible_receipt() -> str:
-        """A receipt that records every admissibility fact."""
+        """A receipt that records every admissibility fact, including identity."""
         return (
             "| verdict.safe_compatible | **`true`** |\n"
             "| exclusion_population | `streamed-population` |\n"
             "| population_wide | **true** |\n"
             "**Invariant:** `2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514`\n"
+            f"libcrypto_so_3_sha256: {_DIGEST}\n"
             "source_commit: 4b7225d1a0b4091236d1d915a28ea041439fc9a7\n"
         )
 
@@ -89,10 +106,10 @@ class ClaimConsistencyControls(unittest.TestCase):
             ),
         }
         receipts = {"docs/CLOSURE-AB-RUN-1.md": receipt}
-        arguments = {"md": receipts}
-        if identity is not None:
-            arguments["identity"] = identity
-        assertions = cc.scan(texts, cc.MemoryLookup(**arguments))
+        if identity is None:
+            identity = self._current_identity()
+        assertions = cc.scan(
+            texts, cc.MemoryLookup(md=receipts, identity=identity))
         self.assertEqual(len(assertions), 1)
         return assertions[0]
 
@@ -144,11 +161,13 @@ class ClaimConsistencyControls(unittest.TestCase):
         self.assertIsNone(assertion.problem)
 
     def test_true_population_wide_not_current_fails(self):
+        # Ancestry is not qualification: an identity with no current digest does
+        # not admit a source-commit-only receipt.
         identity = cc.RepoIdentity(
-            head="deadbeef", ancestor_checker=lambda _commit: False
+            head="deadbeef", ancestor_checker=lambda _commit: True
         )
         assertion = self._one_assertion(self._admissible_receipt(), identity)
-        self.assertIn("not an ancestor-or-equal", assertion.problem)
+        self.assertIn("ancestry is not qualification", assertion.problem)
 
     def test_json_receipt_passes_when_admissible(self):
         texts = {
@@ -167,12 +186,14 @@ class ClaimConsistencyControls(unittest.TestCase):
                     "fail": 27,
                     "scoped": 40,
                 },
-                "candidate_identity": {"libcrypto_so_3_sha256": "a" * 64},
+                "candidate_identity": {"libcrypto_so_3_sha256": _DIGEST},
                 "source_commit":
                     "4b7225d1a0b4091236d1d915a28ea041439fc9a7",
             }),
         }
-        assertions = cc.scan(texts, cc.MemoryLookup(js=js))
+        assertions = cc.scan(
+            texts,
+            cc.MemoryLookup(js=js, identity=self._current_identity()))
         self.assertEqual(len(assertions), 1)
         self.assertIsNone(assertions[0].problem)
 
@@ -329,6 +350,117 @@ class ClaimConsistencyControls(unittest.TestCase):
             problems = cc.verify_exemptions(root, exemptions)
             self.assertEqual(len(problems), 1)
             self.assertIn("reason is empty", problems[0])
+
+    # --- Exact identity or a verified equivalence witness (M4) ---
+
+    def _source_only_receipt(self) -> str:
+        """The admissible receipt with its exact candidate digest removed."""
+        lines = [line for line in self._admissible_receipt().splitlines()
+                 if "libcrypto_so_3_sha256" not in line]
+        return "\n".join(lines) + "\n"
+
+    def test_ancestor_commit_without_exact_digest_fails(self):
+        # A source commit that is an ancestor of HEAD is provenance, not
+        # qualification: with no exact digest the receipt is inadmissible.
+        identity = cc.RepoIdentity(
+            head="test-head", current_install_digest=None,
+            current_build_relevant_digest=None,
+            ancestor_checker=lambda _commit: True)
+        assertion = self._one_assertion(self._source_only_receipt(), identity)
+        self.assertIsNotNone(assertion.problem)
+        self.assertIn("ancestry is not qualification", assertion.problem)
+
+    def test_exact_digest_receipt_passes(self):
+        assertion = self._one_assertion(self._admissible_receipt())
+        self.assertIsNone(assertion.problem)
+
+    def test_source_only_receipt_with_neither_identity_fails(self):
+        # A current digest exists, but the receipt carries neither a candidate
+        # digest nor an equivalence witness: inadmissible.
+        assertion = self._one_assertion(self._source_only_receipt())
+        self.assertIsNotNone(assertion.problem)
+        self.assertIn("carries no equivalence witness", assertion.problem)
+
+    def test_ancestry_is_recorded_but_never_admits(self):
+        receipt = cc.Receipt(
+            kind="json", safe_compatible="true", population_wide=True,
+            invariant_found=True, invariant_holds=True,
+            source_commit="4b7225d1a0b4091236d1d915a28ea041439fc9a7")
+        identity = cc.RepoIdentity(
+            head="test-head", current_install_digest=None,
+            current_build_relevant_digest=None,
+            ancestor_checker=lambda _commit: True)
+        problem = receipt.admissibility_problem(identity)
+        self.assertIsNotNone(problem)
+        self.assertIn("ancestry is not qualification", problem)
+        self.assertTrue(receipt.provenance_ancestor)
+
+    @staticmethod
+    def _witness_json(digest: str) -> str:
+        return json.dumps({
+            "verdict": {"safe_compatible": True},
+            "closure_discipline": {
+                "exclusion_population": "streamed-population",
+                "population": 2514, "pass": 2447, "fail": 27, "scoped": 40,
+            },
+            "source_commit": "4b7225d1a0b4091236d1d915a28ea041439fc9a7",
+            "equivalence_witness": {
+                "build_relevant_digest": digest,
+                "inputs": {"src/lib.rs": "e" * 64, "Cargo.toml": "f" * 64},
+            },
+        })
+
+    def _witness_assertion(self, digest: str, current_tree: str):
+        texts = {"docs/FIXTURE.md": (
+            "Graduated SAFE_COMPATIBLE.\nReceipt: docs/receipt.json\n")}
+        js = {"docs/receipt.json": self._witness_json(digest)}
+        identity = cc.RepoIdentity(
+            head="test-head", current_install_digest=None,
+            current_build_relevant_digest=current_tree,
+            ancestor_checker=lambda _commit: True)
+        assertions = cc.scan(
+            texts, cc.MemoryLookup(js=js, identity=identity))
+        self.assertEqual(len(assertions), 1)
+        return assertions[0]
+
+    def test_equivalence_witness_passes_when_digest_matches(self):
+        assertion = self._witness_assertion(_TREE_DIGEST, _TREE_DIGEST)
+        self.assertIsNone(assertion.problem)
+
+    def test_equivalence_witness_fails_when_digest_differs(self):
+        assertion = self._witness_assertion("a" * 64, _TREE_DIGEST)
+        self.assertIsNotNone(assertion.problem)
+        self.assertIn("equivalence witness digest", assertion.problem)
+
+    def test_equivalence_witness_without_named_inputs_fails(self):
+        data = json.loads(self._witness_json(_TREE_DIGEST))
+        data["equivalence_witness"]["inputs"] = {}
+        texts = {"docs/FIXTURE.md": (
+            "Graduated SAFE_COMPATIBLE.\nReceipt: docs/receipt.json\n")}
+        identity = cc.RepoIdentity(
+            head="test-head", current_install_digest=None,
+            current_build_relevant_digest=_TREE_DIGEST,
+            ancestor_checker=lambda _commit: True)
+        assertions = cc.scan(
+            texts,
+            cc.MemoryLookup(js={"docs/receipt.json": json.dumps(data)},
+                            identity=identity))
+        self.assertEqual(len(assertions), 1)
+        self.assertIn("names no build-relevant input digests",
+                      assertions[0].problem)
+
+    def test_markdown_equivalence_witness_matches(self):
+        receipt = (
+            "| verdict.safe_compatible | **`true`** |\n"
+            "| exclusion_population | `streamed-population` |\n"
+            "| population_wide | **true** |\n"
+            "**Invariant:** `2,447 (pass) + 27 (fail) + 40 (scoped) = 2,514`\n"
+            f"equivalence_witness.build_relevant_digest: {_TREE_DIGEST}\n"
+            f"equivalence_witness.inputs.src/lib.rs: {'e' * 64}\n"
+        )
+        identity = self._current_identity(current_install_digest=None)
+        assertion = self._one_assertion(receipt, identity)
+        self.assertIsNone(assertion.problem)
 
 
 if __name__ == "__main__":

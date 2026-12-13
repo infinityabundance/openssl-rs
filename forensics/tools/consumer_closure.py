@@ -41495,7 +41495,7 @@ def closure_verdict_state(refusals, obligations) -> str:
 
 
 #: The ordered conditions that together mean ``safe_compatible``.  Each is a
-#: necessary condition; the verdict is the conjunction of all five.  The names
+#: necessary condition; the verdict is the conjunction of all six.  The names
 #: are stable so a reader (and a test) can name the condition that failed.
 SAFE_COMPATIBLE_CONDITION_NAMES = (
     "no_refusals",
@@ -41503,7 +41503,13 @@ SAFE_COMPATIBLE_CONDITION_NAMES = (
     "no_failing_exclusions",
     "disposition_conflicts_not_enforced",
     "build_relevant_tree_clean",
+    "read_set_reconciled",
 )
+
+#: The independent read-set trace status that reconciles the recorded read set
+#: with the traced opens.  Every other status, and an absent trace, is not a
+#: reconciliation.
+READ_SET_TRACE_MATCHES = "TRACE_MATCHES"
 
 
 def build_relevant_pathspecs() -> tuple[str, ...]:
@@ -41564,8 +41570,33 @@ def _material_non_claim_ids(closure_discipline) -> list[str]:
                    if isinstance(d, dict) and d.get("material_limit")})
 
 
+def read_set_trace_observation(receipt) -> dict | None:
+    """The receipt's independent read-set trace status, or ``None``.
+
+    The trace lives at ``precision.analysis_read_set.read_set`` and records
+    ``traced`` plus a ``trace`` object with ``status``.  A receipt that carries
+    no read-set trace, or one whose shape is unrecognised, yields ``None``: an
+    unobserved reconciliation is never an assumed pass.
+    """
+    if not isinstance(receipt, dict):
+        return None
+    analysis = receipt.get("precision")
+    analysis = analysis.get("analysis_read_set") if isinstance(analysis, dict) else None
+    read_set = analysis.get("read_set") if isinstance(analysis, dict) else None
+    if not isinstance(read_set, dict):
+        read_set = receipt.get("read_set")
+    if not isinstance(read_set, dict):
+        return None
+    trace = read_set.get("trace")
+    return {
+        "traced": read_set.get("traced"),
+        "status": trace.get("status") if isinstance(trace, dict) else None,
+    }
+
+
 def safe_compatible_conditions(refusals, counts, closure_discipline,
-                               disposition_conflicts, dirty_state) -> dict:
+                               disposition_conflicts, dirty_state,
+                               read_set_trace=None) -> dict:
     """Derive ``safe_compatible`` as an evidenced conjunction, not a literal.
 
     Returns an ordered mapping ``condition name -> {"value", "observed"}``.
@@ -41573,7 +41604,11 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
     condition: a condition that cannot be evaluated fails.  A declared
     non-claim that *materially limits* the claim keeps ``no_failing_exclusions``
     false even when no row is counted failing: naming a limitation does not
-    discharge it.
+    discharge it.  ``read_set_reconciled`` is true only when the trace exists,
+    records ``traced is true`` and its status is ``TRACE_MATCHES``; every other
+    status (``TRACE_UNDECLARED_ROOT``, ``TRACE_NOT_OPENED``,
+    ``TRACE_MISSING_INPUT``, ``TRACE_UNREADABLE``, ``TRACE_NOT_RUN``) and an
+    absent trace keep it false.
     """
     counts = counts or {}
     refusal_count = None if refusals is None else len(refusals)
@@ -41594,6 +41629,11 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
     material = _material_non_claim_ids(closure_discipline)
     enforced = (disposition_conflicts or {}).get("enforced")
     build_dirty = (dirty_state or {}).get("tracked_tree_dirty_build_relevant")
+    trace = read_set_trace if isinstance(read_set_trace, dict) else None
+    reconciled = (
+        trace is not None
+        and trace.get("traced") is True
+        and trace.get("status") == READ_SET_TRACE_MATCHES)
     return {
         "no_refusals": {
             "value": refusal_count == 0,
@@ -41616,14 +41656,20 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
             "value": build_dirty is False,
             "observed": build_dirty,
         },
+        "read_set_reconciled": {
+            "value": reconciled,
+            "observed": trace,
+        },
     }
 
 
 def safe_compatible_adjudication(refusals, counts, closure_discipline,
-                                 disposition_conflicts, dirty_state) -> dict:
-    """Conjoin the five conditions and name every failing one."""
+                                 disposition_conflicts, dirty_state,
+                                 read_set_trace=None) -> dict:
+    """Conjoin the six conditions and name every failing one."""
     conditions = safe_compatible_conditions(
-        refusals, counts, closure_discipline, disposition_conflicts, dirty_state)
+        refusals, counts, closure_discipline, disposition_conflicts, dirty_state,
+        read_set_trace=read_set_trace)
     failing = [name for name, condition in conditions.items()
                if not condition["value"]]
     return {
@@ -43420,7 +43466,8 @@ def build_receipt(args) -> dict:
     # reader can see exactly which one blocks a promotion.
     adjudication = safe_compatible_adjudication(
         receipt["refusals"], receipt["counts"], receipt["closure_discipline"],
-        receipt["disposition_conflicts"], dirty_state)
+        receipt["disposition_conflicts"], dirty_state,
+        read_set_trace=read_set_trace_observation(receipt))
     receipt["verdict"]["safe_compatible"] = adjudication["safe_compatible"]
     receipt["verdict"]["safe_compatible_conditions"] = adjudication["conditions"]
     receipt["verdict"]["safe_compatible_failing_conditions"] = adjudication[
