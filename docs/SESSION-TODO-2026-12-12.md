@@ -640,3 +640,37 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       corpus lane exists on the default branch.
 - [ ] **M9 Stronger call-graph soundness evidence** (P2). Keep
       `completeness_proven: false` until then.
+
+## N. 13 December 05:40 assessment — follow-up items
+
+- [ ] **N1 One canonical binary for all release evidence** (P0).
+      Build the shipped release **once at `debug = 2`**, split the DWARF out and
+      strip; ship the stripped file and retain the debug file as evidence bound
+      by build-id **plus** a hash of the executable sections (the PFP-54
+      pattern applied to the release). Then the CT gate, the consumer closure
+      and the shipped bytes share one `.text`, and `build_equivalence.py` must
+      pass on that pair by construction. Check first that `debug = 2` does not
+      change optimised codegen (same-run A/B of the two profiles); if it does,
+      measure the cost and adopt the new build as the release identity.
+- [ ] **N2 Schema-bound equivalence-witness admission** (P0).
+      `Receipt._identity_problem()` accepts a matching build-relevant digest plus
+      any non-empty input dict. Require a verified, schema-bound equivalence
+      receipt naming **both artifact digests**, the comparison result, the
+      applicable policy, and the exact property eligible for transfer; re-derive
+      the individual input identities rather than trusting the dict.
+- [ ] **N3 Execute and reconcile the expanded read set** (P0).
+      A fresh run must report `TRACE_MATCHES` (result-aware classification now
+      ignores failed loader probes and directory searches). Also distinguish the
+      **analysis's** opens from the **evidence hasher's** opens, so hashing
+      declared inputs cannot itself make them appear as observed reads and weaken
+      over-declaration detection.
+- [ ] **N4 Resolve the remaining 10 shared exclusion failures** (P0).
+      5 caller-supplied ABI callbacks, 2 `FREE_FN`, X509_PUBKEY, BN mod-exp, RCU
+      — the set is identical in both consumers, so fix each cause once.
+- [ ] **N5 Consolidate staging into main** (P1). Through the documented path.
+- [ ] **N6 Qualify 0.0.67 against the canonical binary** (P1), once N1 lands.
+- [ ] **N7 Modularise the large verification instruments** (P2). Split the
+      closure module along candidate identity / reachability / callback contracts
+      / exclusion adjudication / verdict composition, with explicit interfaces.
+- [ ] **N8 Keep the audit-hook trace explicitly weaker than the syscall trace**
+      in every verdict and report, and record container permissions.
