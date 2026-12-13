@@ -79,3 +79,15 @@ may only `grep` for the claim token and write a new tool file.
 The general lesson is unchanged and now recorded three times: a brief that
 names several documents to "read" is defective; it must name a `grep` and a
 single target.
+
+## Fourth incident — closure-module read (2026-12-13)
+
+A subagent dispatched to add five caller-callback witnesses failed with a
+context-length error (7.4M requested) after reading large parts of
+`closure_discipline.py` and its tests. No edits were written. Nothing is
+reported as passing.
+
+Reduced replacement: the module is ~2k lines and must not be read. Subsequent
+dispatches must (a) `grep -n` for the one registry/symbol they need, (b) read
+only that `sed -n` window, and (c) keep each change under ~60 lines. If a task
+cannot be done that way, split it further rather than reading the file.
