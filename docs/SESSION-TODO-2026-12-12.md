@@ -437,3 +437,50 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       emits `population_scope: analysis-derived`, `completeness_proven: false`
       (`012886e87`), and `docs/REACHABILITY-COMPLETENESS-SCOPE-2026-12-12.md`
       names the evidence that would establish it.
+
+## L. 12 December 23:24 assessment — follow-up items
+
+- [ ] **L1 Public-operand provenance at the ECDSA verification boundary** (P0).
+      `try_double_scalar_mul` is selected by arithmetic **shape** (`num==1`,
+      `u1G+u2Q`) and applies `OperandClass::Public`; `admit_public_scalar()`
+      checks representation/range, not secrecy provenance. Introduce an
+      explicit **verification-only** entry point whose publicness is
+      established by the ECDSA verify caller, not inferred from the operation
+      shape. Keep the shape-based path conservative (Secret/generic).
+- [ ] **L2 Decompose and resolve the population-wide residual failures** (P0).
+      Group the failing sites by mechanism (as the 143 → 11 and 35 → 3
+      decompositions did), fix the mechanisms; use a declared non-claim only
+      with a claim-impact statement and a falsifier. Re-run the population-wide
+      closures afterwards.
+- [ ] **L3 Strengthen the consumer-binary retention guard** (P0).
+      Derive the artifact path and expected digest from the current closure
+      receipt and verify those exact bytes; do not trust a wildcard. (The
+      EACCES path bug is already fixed; the final runs 49041028000/826 retained
+      and independently hashed both binaries.)
+- [ ] **L4 Strengthen claim consistency against superseded receipts** (P0).
+      A `SAFE_COMPATIBLE` assertion must cite a receipt that is (a) `true`,
+      (b) population-wide (`exclusion_population: streamed-population` and the
+      invariant holds), (c) bound to the current candidate identity, and (d)
+      not superseded. The v1 receipt genuinely reads `true` yet is refuted —
+      the checker must catch that class.
+- [ ] **L5 Restore green development CI** (P0).
+      Confirm the unit tests, docs consistency and clippy are green after the
+      refreeze; record the remaining structural reds (evidence determinism,
+      active-stratum courts) honestly.
+- [ ] **L6 Re-measure performance after the public-only restriction** (P1).
+      The 17.1% `k·G` gain no longer applies to signing; re-run the same-run
+      A/B so no pre-restriction figure is carried forward.
+- [ ] **L7 Re-execute CT verification at the new binary identity** (P1).
+      The candidate digest changed with `753430324`; derive witnesses for the
+      new DSO and run the matrix. Do not transfer the old PASS.
+- [ ] **L8 Execute independent read-set tracing** (P1).
+      `strace` is absent in the court; make the trace actually run (image or
+      host), or record `NOT_RUN` and the exact blocker.
+- [ ] **L9 Consolidate staging into main** (P1).
+      Only through the documented green/admission path; 0.0.67 is the first
+      release that would ship measured P-256 field improvements.
+- [ ] **L10 Stronger call-graph soundness evidence** (P2).
+      State and pursue the independent reachability evidence; keep
+      `completeness_proven: false` until then.
+- [ ] **L11 Deprioritise further cryptographic acceleration** until L1 is
+      resolved and the population-wide pipeline is stable.
