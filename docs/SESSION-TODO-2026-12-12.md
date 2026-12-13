@@ -578,6 +578,12 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       (2 sites), `bn::blinding::create_param_impl`, `runtime::rcu::ossl_synchronize_rcu`,
       `CRYPTO_cbc128_decrypt`, `CRYPTO_ccm128_decrypt_ccm64`,
       `pem::pem_pk8::do_pk8pkey`, `apps::mac::app_params_new_from_opts`.
+      **Both families:** curl run `49071005249` (source `69158eb68`, ref
+      `ci/proof-curl`) reports `exclusions_failing_total` = **10**,
+      `population_covered` = **2,510** (**2,459 pass + 10 fail + 41 scoped**,
+      `exclusion_invariant_holds: true`), and the **same 10
+      `RESID:libcrypto.so.3:…` ids** (set-identical, same `libcrypto.so.3`
+      `1a9ced35…`). Recorded in `docs/CLOSURE-PROOF-2026-12-13.md` §C2.
       (The earlier X509V3/provider/CONF/FREE_FN split was a hypothesis; the
       authoritative attribution is in `docs/CLOSURE-PROOF-2026-12-13.md` §6.)
 - [ ] **M2 Reconcile the undeclared analysis inputs** (P0).
@@ -588,7 +594,14 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
       opens, all dynamic-loader search-path probes under the candidate prefix
       (1 `include/openssl` dir open + 41 library-path probes: 34 hwcaps/haswell/
       avx512/x86_64 variants, 7 direct sibling libs), and the header paths are
-      declared **by path, not digest-bound**. Remaining: declare the loader
+      declared **by path, not digest-bound**. **Both families:** curl run
+      `49071005249` has `declared_inputs` = **149**, `matched` **149/149**,
+      `missing_input` **0**, `not_opened` **0**, status still
+      **`TRACE_UNDECLARED_ROOT`** with **41** undeclared loader probes
+      (1 `include/openssl` dir + 40 library probes: `libtinfo.so.6` ×19,
+      `libssl.so.3` ×18, `libz`/`libgcc_s`/`libc` ×1 each); `failed_attempts`
+      and `directory_probe` are absent from that trace. See
+      `docs/CLOSURE-PROOF-2026-12-13.md` §C3. Remaining: declare the loader
       probe space (or constrain the trace root) and bind a header-tree digest.
 - [x] **M3 Make read-set reconciliation a graduation condition** (P0).
       **Done** in `fb7f65e54`: `read_set_reconciled` is a sixth

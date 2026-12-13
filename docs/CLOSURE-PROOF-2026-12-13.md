@@ -256,3 +256,151 @@ every attribution in §6 was derived from the run's own edge-record sidecar
 The previous-16 comparison used the retained `49053682790` receipt (same
 `libcrypto.so.3` digest `1a9ced35…`). No Rust and no Docker ran for this
 adjudication.
+
+---
+
+# Closure proof — curl run `49071005249` (source `69158eb68`)
+
+Status: **adjudication record only. NOT a `SAFE_COMPATIBLE` graduation.** Same
+source and candidate as the OpenSSH run above (`69158eb68`; identical stripped
+`libcrypto.so.3` `1a9ced35…`, `libssl.so.3` `a97e1475…`, debug sidecar
+`20f7a983…`, build-id `c6793390…`). `verdict.state` = **`ACCEPTED`**;
+`verdict.safe_compatible` = **`false`**.
+
+- Date recorded: 2026-12-13.
+- Adjudicating tree: `staging`, HEAD `bca9f1316`, clean at start.
+- Run `49071005249`, workflow `split-build`, head
+  **`69158eb682ea93033e22b2ee7b1aeb9a174f0a82`**, ref `ci/proof-curl`,
+  `workflow_dispatch`, conclusion **success**.
+- Receipt: `consumer-closure-49071005249/closure/curl-split-debug-closure.json`
+  (27,896,916 bytes; own SHA-256 `0b1adce7…`; schema
+  `openssl-rs/campaign/safe-c33/consumer-closure/v2`).
+- Downloaded with `gh run download 49071005249 -D /var/tmp/p-curl`; digests
+  recomputed from the retained bytes with `sha256sum`. No Rust and no Docker ran.
+
+## C1. Verdict and the six conditions
+
+`verdict.state` = **`ACCEPTED`**; `verdict.safe_compatible` = **`false`**;
+`safe_compatible_failing_conditions` =
+`["no_failing_exclusions","read_set_reconciled"]`;
+`verdict.reason` = `no refusal condition fired; safe-compatible conditions
+failing: no_failing_exclusions, read_set_reconciled; declared non-claims:
+LIMIT-0003`.
+
+| condition | value / observed |
+|---|---|
+| `no_refusals` | **true** / `0` |
+| `no_blocked_or_unknown_obligations` | **true** / `{"BLOCKED":0,"UNKNOWN":0}` |
+| `no_failing_exclusions` | **false** / **`10`** |
+| `disposition_conflicts_not_enforced` | **true** / `null` |
+| `build_relevant_tree_clean` | **true** / `null` |
+| `read_set_reconciled` | **false** / `{"traced":null,"status":null}` |
+
+`read_set_reconciled.value` = **`false`**. As in the OpenSSH receipt, the
+embedded `observed` is `null/null` (the receipt does not embed the runtime trace
+reconciliation) so it fails closed; the sibling `read-set-trace.json` also
+reports `TRACE_UNDECLARED_ROOT`.
+
+`precision.inlined_ranges.totals`: **402,776 / 402,776** inlined instances
+attributed (**0** unattributed), **293,159** ranges over **1,220** files,
+**82,962** abstract subprograms; every `unattributed_breakdown` arm is **0**.
+
+## C2. Population-wide counts and the invariant
+
+`closure_discipline`:
+
+| field | value |
+|---|---|
+| `exclusion_population` | `streamed-population` |
+| `population_covered` | **2,510** |
+| `exclusion_invariant_holds` | **true** |
+| `exclusions_passing_total` | **2,459** |
+| `exclusions_failing_total` | **10** |
+| `exclusions_scoped_total` | **41** |
+| `exclusion_rows` | 246 |
+| `failing_ids_truncated` | **false** (full list of 10 present) |
+
+**Invariant holds:** `2,459 (pass) + 10 (fail) + 41 (scoped) = 2,510` =
+`population_covered`, and `exclusion_invariant_holds: true`.
+
+Categories: `unresolved-indirect-sites` 2,510 / pass 2,459 / fail **10** /
+non_claim 41; `production-operation-exclusions` 5/5/0;
+`documented-enrolment-exclusions` 37/37/0; `indirect-target-drops` 0/0/0;
+`analysis-limit-omissions` 3 rows / 2 pass / 0 fail / 1 non_claim
+(`EX-CURL-LIMIT-0003`, `LIMIT-0003` declared non-claim). Production obligations:
+**5/5 `DISCHARGED`**, `BLOCKED` 0, `UNKNOWN` 0, all `C_ABI_CONTRACT`;
+`reachable_files` **663**; `v1_uncontracted_operations_total` **202**.
+
+**The 10 are set-identical to OpenSSH's 10** (both runs ship the same stripped
+`libcrypto.so.3` `1a9ced35…`): `0x190aa0:0x191099`, `0x19fa20:0x19fccb`,
+`0x220250:0x220969`, `0x220250:0x220a44`, `0x289080:0x289833`,
+`0x2967a0:0x296aeb`, `0x2abcf0:0x2abfcd`, `0x2acbb0:0x2acced`,
+`0x49b0b0:0x49b3aa`, `0x4daab0:0x4daf15` — the same nine calling functions as
+§6.1.
+
+## C3. Read-set trace
+
+Sibling `closure/read-set-trace.json` (schema
+`openssl-rs/campaign/safe-c33/read-set-trace/v1`):
+
+| field | observed |
+|---|---|
+| `status` | **`TRACE_UNDECLARED_ROOT`** |
+| `trace_kind` | `strace` (header `syscalls=openat,open follow=1 cwd=/work`) |
+| `traced` | **true** |
+| `matched` | **149 / 149** |
+| `undeclared_root` | **41** (all under `/work/artifacts/phase2/install`) |
+| `not_opened` | **0** |
+| `failed_attempts` | **absent** (field not present) |
+| `directory_probe` | **absent** (field not present) |
+| `declared_inputs` / `missing_input` / `out_of_scope` / `write_only_skipped` | 149 / 0 / 1,311 / 1 |
+
+The receipt's embedded `precision.analysis_read_set.read_set.trace` agrees:
+`trace_kind` **`strace`**, `status` **`TRACE_UNDECLARED_ROOT`**, `traced`
+**`true`**. All 41 undeclared opens are dynamic-loader search-path probes under
+the declared candidate prefix: **1** directory open (`include/openssl`) and
+**40** library probes (`libtinfo.so.6` ×19, `libssl.so.3` ×18,
+`libz`/`libgcc_s`/`libc` ×1 each). Every declared input was opened
+(`matched 149/149`); nothing declared is absent.
+
+## C4. Retention proof
+
+`consumer-closure-49071005249/closure/RETENTION-curl-49071005249.json`
+(schema `openssl-rs/closure-retention/v1`, `run_id` `49071005249`):
+
+| field | value |
+|---|---|
+| `retained_in_artifact` | **true** |
+| `receipt_path` | `court/closure/curl-split-debug-closure.json` |
+| `receipt_sha256` | `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59` |
+| `recomputed_sha256` | `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59` |
+| `receipt_sha256 == recomputed_sha256` | **yes** |
+| artifact `sha256` / `size_bytes` | `7dfe9b54…ea844d59` / **781,280** |
+| `artifact_rel_in_checkout` | `court/tmp/curl-closure/closure-49071005249/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` |
+| **independent `sha256sum`** (`libcurl.so.4.8.0`) | `7dfe9b54e8a477d1e60aeb3359ea94e7cedd6d3023f5bad600cd23bcea844d59` |
+| independent size / equals `artifact_identity.sha256` | **781,280** / **yes** |
+
+`libcurl.so.4.8.0` is present at the hidden `lib/.libs/` path and independently
+re-hashes to `7dfe9b54…`, equal to both receipt fields and
+`artifact_identity.sha256`. As recorded for §F5/§S5, `receipt_sha256`/
+`recomputed_sha256` carry the receipt-named **artifact** digest, not the closure
+JSON's own SHA-256 (that file hashes to `0b1adce7…`, 27,896,916 bytes). The
+required equality and the independent re-hash agreement hold.
+
+## C5. Honest verdict
+
+- **curl: not graduated.** `safe_compatible` is **`false`**;
+  `no_failing_exclusions` observed **10** of **2,510** and `read_set_reconciled`
+  observed **false**. The population-wide invariant holds and the verdict is
+  `ACCEPTED` (no refusal), but acceptance is not graduation.
+- **The curl count is also 10**, set-identical to OpenSSH's 10 remaining sites
+  (same candidate `libcrypto.so.3`).
+- **Read-set remains unreconciled:** `TRACE_UNDECLARED_ROOT`, 41 undeclared
+  loader probes; `failed_attempts` and `directory_probe` are not present in this
+  trace.
+- **Retention is proven** (§C4).
+
+---
+
+Adjudicated from the retained `49071005249` artifacts with `jq` for every JSON
+field and `sha256sum` for every digest recomputed. No Rust and no Docker ran.
