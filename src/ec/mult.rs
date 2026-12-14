@@ -1086,11 +1086,17 @@ pub(crate) unsafe extern "C" fn ossl_ec_wNAF_mul(
                 return ossl_ec_scalar_mul_ladder(group, r, *scalars, *points, ctx);
             }
             /*
-             * PFP-3 double-scalar arm: `g_scalar·G + p_scalar·Q`, the ECDSA
-             * verify computation. It is reachable only for the standard P-256
-             * group with the tracked generator; every other group, a point off
-             * the curve, the point at infinity or a non-canonical scalar returns
-             * `None` and falls through to the unchanged generic body below.
+             * PFP-3 double-scalar arm: `g_scalar·G + p_scalar·Q`. This branch is
+             * selected by *shape* alone, so it cannot establish that the scalars
+             * are public — `EC_POINT_mul` is a general entry point and a secret
+             * scalar can reach this shape. `try_double_scalar_mul` therefore runs
+             * the generic (secret-class) field arm and never the fused kernel.
+             * ECDSA verification, whose operands *are* public, deliberately does
+             * not come through here: it calls
+             * `p256::fixed_base::try_verify_double_scalar_mul` directly. Every
+             * other group, a point off the curve, the point at infinity or a
+             * non-canonical scalar returns `None` and falls through to the
+             * unchanged generic body below.
              */
             if !scalar.is_null() && num == 1 && !points.is_null() && !scalars.is_null() {
                 let point = *points;

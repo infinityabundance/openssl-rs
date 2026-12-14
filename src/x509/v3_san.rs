@@ -49,7 +49,6 @@ use crate::asn1::string::{
     ASN1_IA5STRING_free, ASN1_IA5STRING_new, ASN1_STRING_dup, ASN1_STRING_set,
 };
 use crate::asn1::text::{i2a_ASN1_OBJECT, i2t_ASN1_OBJECT};
-use crate::crypto_abi::CRYPTO_strndup;
 use crate::runtime::bio::print::{BIO_printf, BIO_snprintf};
 use crate::runtime::bio::sys::{strchr, strcmp, strlen};
 use crate::runtime::bio::Bio;
@@ -827,8 +826,11 @@ unsafe fn do_othername(
     // SAFETY: `value` is NUL-terminated and `objlen <= strlen(value)`; the returned block is this
     // call's own allocation, released at the authority's site by `Drop`.
     let objtmp = unsafe {
-        OwnedStr::adopt(
-            CRYPTO_strndup(value, objlen, FILE.as_ptr(), 649),
+        OwnedStr::strndup_released(
+            value,
+            objlen,
+            SeamFile::new(FILE),
+            649,
             SeamFile::new(FILE),
             653,
         )

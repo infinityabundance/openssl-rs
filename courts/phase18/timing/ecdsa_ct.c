@@ -12,7 +12,42 @@
  * cmpnaive (early-exit comparison; MUST fire).  A run where cmpnaive does not
  * fire is not evidence.
  *
- * Modes: ecdsa | cmpcmp | cmpnaive
+ * P-256 fused-CIOS subject (public operands only).  Under the operand-class
+ * policy the fused 4-limb CIOS kernel (`Domain::FUSED_CIOS`) is selected only
+ * for *public* operands: ECDSA verification's `u1*G + u2*Q` double-scalar
+ * multiply (`try_double_scalar_mul`, the only production caller that passes
+ * `OperandClass::Public`).  Signing, key generation and ECDH are classified
+ * Secret and take the generic Montgomery schedule, so `ecdsa-fused` now drives
+ * ECDSA **verification**, not signing.  `ecdsa-generic` remains the secret
+ * signing workload with `OPENSSL_ia32cap` clearing BMI2 and ADX (logical vector
+ * 1, bits 8 and 19) so the generic schedule runs.  The driver mirrors the
+ * crate's `src/runtime/cpu.rs` predicate (`cios::supported()`); it never
+ * fabricates a capability.
+ *
+ * Because the fused row's operands are public, the row is a *selection* proof,
+ * not a secret-dependence measurement: no secret is tainted and no
+ * constant-time requirement attaches to it while the policy holds.  On an
+ * instrument that can expose the arm, `ecdsa-fused` must print the
+ * verification-workload selection line
+ * (`returned=1 cios=1 public_operands_only=1 workload=verify`); the gate
+ * refuses a signing-driven line.
+ *
+ * Instrument capability versus host capability.  The predicate is evaluated
+ * against the *instrument's* CPUID.  valgrind 3.19 models neither BMI2 nor
+ * ADX (`coregrind/m_machine.c::VG_(machine_get_hwcaps)` knows BMI1 and AVX2
+ * only), so under ctgrind memcheck both bits read 0 even on a capable host and
+ * the fused arm cannot be selected or executed.  `ecdsa-fused` therefore exits
+ * 77 with a named marker whose reason records **both** facts:
+ * `reason=public_operands_only+instrument_cpu_lacks_bmi2_adx` -- the subject is
+ * public-only by policy, and the instrument cannot run the arm regardless.  It
+ * is a declared, recorded SKIP, not a CT result and not a pass.  It still exits
+ * 2 (fail closed) if the CPU has both bits but the inherited `OPENSSL_ia32cap`
+ * clears one, so a stray override can never silently downgrade the row.
+ *
+ * Exit codes: 0 measured-ok | 1 measurement failed | 2 fail closed |
+ * 77 named capability skip (the gate records SKIP; it is not a pass).
+ *
+ * Modes: ecdsa | ecdsa-fused | ecdsa-generic | cmpcmp | cmpnaive
  */
 #include <stdio.h>
 #include <stdint.h>
@@ -102,6 +137,26 @@ static int do_ecdsa(void)
     return 1;
 }
 
+/* Verification workload: fixed key and message, signature produced once and
+ * then checked through ECDSA_do_verify.  Verification reaches the double-scalar
+ * multiply (`try_double_scalar_mul`) with public operands, so on a capable
+ * instrument this is the workload that selects the fused CIOS arm.  Nothing is
+ * tainted: the operands are public by construction and the row proves
+ * selection, not secret-dependence. */
+static int do_ecdsa_verify(void)
+{
+    ECDSA_SIG *s;
+    int ok;
+
+    memset(g_msg, 0, sizeof(g_msg));
+    s = ECDSA_do_sign(g_msg, (int)sizeof(g_msg), g_eck);
+    if (s == NULL)
+        return 0;
+    ok = (ECDSA_do_verify(g_msg, (int)sizeof(g_msg), s, g_eck) == 1);
+    ECDSA_SIG_free(s);
+    return ok;
+}
+
 /* Negative control: the library's constant-time comparison. */
 static int do_cmpcmp(void)
 {
@@ -121,6 +176,87 @@ static int do_cmpcmp(void)
     free(a);
     free(b);
     return 1;
+}
+
+/* Parse the ASCII prefix of `OPENSSL_ia32cap` exactly as
+ * `src/runtime/cpu.rs::parse_u64` does: `0x`/`0X` hexadecimal, a leading `0`
+ * octal, otherwise decimal, stopping at the first non-digit. */
+static unsigned long long cap_parse_u64(const char *p)
+{
+    unsigned long long v = 0;
+    int base = 10;
+
+    if (p[0] == '0') {
+        base = 8;
+        p++;
+        if (p[0] == 'x' || p[0] == 'X') {
+            base = 16;
+            p++;
+        }
+    }
+    for (; *p != '\0'; p++) {
+        int d;
+        if (*p >= '0' && *p <= '9')
+            d = *p - '0';
+        else if (*p >= 'a' && *p <= 'f')
+            d = *p - 'a' + 10;
+        else if (*p >= 'A' && *p <= 'F')
+            d = *p - 'A' + 10;
+        else
+            break;
+        if (d >= base)
+            break;
+        v = v * (unsigned long long)base + (unsigned long long)d;
+    }
+    return v;
+}
+
+/* Mirror `src/runtime/cpu.rs`'s decision for one bit of logical vector 1
+ * (CPUID.(EAX=7,ECX=0).EBX).  `NULL` means the CPU decides; a missing LV1
+ * field is the authority's zeroing rule; an empty field leaves the CPU value;
+ * `~mask` clears; anything else is a value-set. */
+static int lv1_permits(const char *spec, int bit)
+{
+    const char *p;
+    unsigned long long v;
+    int clear;
+
+    if (spec == NULL)
+        return 1;
+    p = strchr(spec, ':');
+    if (p == NULL)
+        return 0;                /* no LV1 field: the authority zeroes it */
+    p++;
+    if (*p == '\0')
+        return 0;                /* value ended: LV1 zeroed */
+    if (*p == ':')
+        return 1;                /* empty field: leave LV1 at the CPU value */
+    clear = (*p == '~');
+    v = cap_parse_u64(p + (clear ? 1 : 0));
+    return clear ? (v & (1ULL << bit)) == 0 : (v & (1ULL << bit)) != 0;
+}
+
+/* The two CPUID bits `has_bmi2()` / `has_adx()` consult.  These read the
+ * instrument's virtual CPU: under valgrind 3.19 they are both 0 regardless of
+ * the physical host, which is why a skip must be reported rather than a
+ * failure. */
+#if defined(__GNUC__) || defined(__clang__)
+static int cpu_bmi2(void) { return __builtin_cpu_supports("bmi2"); }
+static int cpu_adx(void)  { return __builtin_cpu_supports("adx"); }
+#else
+static int cpu_bmi2(void) { return 0; }
+static int cpu_adx(void)  { return 0; }
+#endif
+
+/* `cios::supported()`: BMI2 and ADX, each intersected with the override in the
+ * same way `has_bmi2()` / `has_adx()` do.  Returns 1 only when the fused
+ * kernel would actually be selected. */
+static int cios_active(void)
+{
+    const char *cap = getenv("OPENSSL_ia32cap");
+
+    return cpu_bmi2() && lv1_permits(cap, 8)
+        && cpu_adx() && lv1_permits(cap, 19);
 }
 
 /* Positive control: deliberately leaky comparison, early exit on the first
@@ -175,12 +311,83 @@ int main(int argc, char **argv)
         }
         ok = do_ecdsa();
         EC_KEY_free(g_eck);
+    } else if (strcmp(mode, "ecdsa-fused") == 0) {
+        const char *cap = getenv("OPENSSL_ia32cap");
+        int bmi2 = cpu_bmi2();
+        int adx = cpu_adx();
+        int env_bmi2 = lv1_permits(cap, 8);
+        int env_adx = lv1_permits(cap, 19);
+        int vg = RUNNING_ON_VALGRIND;
+
+        if (!(bmi2 && adx && env_bmi2 && env_adx)) {
+            if (bmi2 && adx) {
+                /* Both features are present, so the only reason the fused arm
+                 * is not selectable is that the inherited override cleared one
+                 * of them.  The fused row must not run under a clearing
+                 * override: fail closed. */
+                fprintf(stderr,
+                        "ecdsa_ct.ecdsa-fused.override_clears_capability "
+                        "policy=public_operands_only "
+                        "bmi2=%d adx=%d env_bmi2=%d env_adx=%d ia32cap=%s "
+                        "valgrind=%d\n",
+                        bmi2, adx, env_bmi2, env_adx,
+                        cap ? cap : "(unset)", vg);
+                return 2;
+            }
+            /* The instrument's virtual CPU does not expose BMI2 and ADX
+             * (valgrind 3.19 models neither).  The subject is also public-only
+             * by policy, so no secret-dependence result is possible for it in
+             * any case.  Record both facts in the named skip; the gate records
+             * SKIP, never PASS. */
+            fprintf(stderr,
+                    "ecdsa_ct.ecdsa-fused.cios_unavailable "
+                    "reason=public_operands_only+instrument_cpu_lacks_bmi2_adx "
+                    "bmi2=%d adx=%d env_bmi2=%d env_adx=%d ia32cap=%s "
+                    "valgrind=%d\n",
+                    bmi2, adx, env_bmi2, env_adx,
+                    cap ? cap : "(unset)", vg);
+            return 77;
+        }
+        if (!setup_key()) {
+            fprintf(stderr, "ecdsa_ct.setup_key failed\n");
+            return 2;
+        }
+        ok = do_ecdsa_verify();
+        EC_KEY_free(g_eck);
+        fprintf(stderr,
+                "ecdsa_ct.ecdsa-fused.returned=%d cios=1 "
+                "public_operands_only=1 workload=verify\n", ok);
+        return ok ? 0 : 1;
+    } else if (strcmp(mode, "ecdsa-generic") == 0) {
+        const char *cap = getenv("OPENSSL_ia32cap");
+
+        if (cap == NULL || lv1_permits(cap, 8) || lv1_permits(cap, 19)) {
+            fprintf(stderr,
+                    "ecdsa_ct.ecdsa-generic.override_not_in_force="
+                    "%s\n", cap ? cap : "(unset)");
+            return 2;
+        }
+        if (cios_active()) {
+            fprintf(stderr,
+                    "ecdsa_ct.ecdsa-generic.cios_still_active=%s\n", cap);
+            return 2;
+        }
+        if (!setup_key()) {
+            fprintf(stderr, "ecdsa_ct.setup_key failed\n");
+            return 2;
+        }
+        ok = do_ecdsa();
+        EC_KEY_free(g_eck);
+        fprintf(stderr, "ecdsa_ct.ecdsa-generic.returned=%d cios=0\n", ok);
+        return ok ? 0 : 1;
     } else if (strcmp(mode, "cmpcmp") == 0) {
         ok = do_cmpcmp();
     } else if (strcmp(mode, "cmpnaive") == 0) {
         ok = do_cmpnaive();
     } else {
-        fprintf(stderr, "usage: %s ecdsa|cmpcmp|cmpnaive\n", argv[0]);
+        fprintf(stderr,
+                "usage: %s ecdsa|ecdsa-fused|ecdsa-generic|cmpcmp|cmpnaive\n",
+                argv[0]);
         return 2;
     }
     fprintf(stderr, "ecdsa_ct.%s.returned=%d\n", mode, ok);

@@ -483,8 +483,8 @@ unsafe fn pkcs12_gen_gost_mac_key(
 ///
 /// The one worker behind [`PKCS12_gen_mac`] and [`PKCS12_verify_mac`]: it picks the digest from
 /// the `MacData`'s algorithm identifier (or, for RFC 9879, from `pbmac1_md_nid`), derives the MAC
-/// key — through `PBMAC1_PBKDF2_HMAC`, the GOST 26-byte key, the caller's callback, or the default
-/// UTF-8 PKCS#12 KDF — and HMACs the authsafes' octets into `mac`. A non-`data` container, a null
+/// key — through `PBMAC1_PBKDF2_HMAC`, the GOST 26-byte key, the PBMAC1 PBKDF2 keygen, or the
+/// default UTF-8 PKCS#12 KDF — and HMACs the authsafes' octets into `mac`. A non-`data` container, a null
 /// octet string and an unresolvable digest each raise their `PKCS12_R_*` coordinate.
 ///
 /// # Safety
@@ -499,21 +499,10 @@ unsafe fn pkcs12_gen_mac(
     maclen: *mut c_uint,
     pbmac1_md_nid: c_int,
     pbmac1_kdf_nid: c_int,
-    // The authority's `int (*pkcs12_key_gen)(...)` at `crypto/pkcs12/p12_mutl.c:176-180`,
-    // written inline so no named function-type alias is introduced for it.
-    pkcs12_key_gen: Option<
-        unsafe extern "C" fn(
-            pass: *const c_char,
-            passlen: c_int,
-            salt: *mut c_uchar,
-            slen: c_int,
-            id: c_int,
-            iter: c_int,
-            n: c_int,
-            out: *mut c_uchar,
-            md_type: *const EvpMd,
-        ) -> c_int,
-    >,
+    // The authority's `int (*pkcs12_key_gen)(...)` at `crypto/pkcs12/p12_mutl.c:176-180` had a
+    // single in-crate target, `pkcs12_pbmac1_pbkdf2_key_gen`; the discriminator now selects that
+    // routine directly, so no indirect call remains.
+    pbmac1_key_gen: bool,
 ) -> c_int {
     let mut ret: c_int = 0;
     let mut md_fetch: *mut EvpMd = ptr::null_mut();
@@ -582,7 +571,7 @@ unsafe fn pkcs12_gen_mac(
             if keylen <= 0 {
                 break 'body;
             }
-            if pbmac1_md_nid != NID_undef && pkcs12_key_gen.is_none() {
+            if pbmac1_md_nid != NID_undef && !pbmac1_key_gen {
                 keylen = pbmac1_pbkdf2_hmac(
                     (*authsafes).ctx.libctx,
                     (*authsafes).ctx.propq(),
@@ -634,8 +623,8 @@ unsafe fn pkcs12_gen_mac(
                     }
                     hmac_md = fetched_md;
                 }
-                if let Some(kgen) = pkcs12_key_gen {
-                    let res = kgen(
+                if pbmac1_key_gen {
+                    let res = pkcs12_pbmac1_pbkdf2_key_gen(
                         pass,
                         passlen,
                         saltdata,
@@ -719,7 +708,7 @@ pub unsafe extern "C" fn PKCS12_gen_mac(
     maclen: *mut c_uint,
 ) -> c_int {
     // SAFETY: the arguments are forwarded under this function's contract.
-    unsafe { pkcs12_gen_mac(p12, pass, passlen, mac, maclen, NID_undef, NID_undef, None) }
+    unsafe { pkcs12_gen_mac(p12, pass, passlen, mac, maclen, NID_undef, NID_undef, false) }
 }
 
 /// `int PKCS12_verify_mac(PKCS12 *p12, const char *pass, int passlen)` —
@@ -773,7 +762,7 @@ pub unsafe extern "C" fn PKCS12_verify_mac(
                 &raw mut maclen,
                 md_nid,
                 NID_undef,
-                None,
+                false,
             ) == 0
             {
                 raise_site(&err_sites::PKCS12_MUTL_341);
@@ -789,7 +778,7 @@ pub unsafe extern "C" fn PKCS12_verify_mac(
             &raw mut maclen,
             NID_undef,
             NID_undef,
-            None,
+            false,
         ) == 0
         {
             raise_site(&err_sites::PKCS12_MUTL_348);
@@ -853,7 +842,7 @@ pub unsafe extern "C" fn PKCS12_set_mac(
             &raw mut maclen,
             NID_undef,
             NID_undef,
-            None,
+            false,
         ) == 0
         {
             raise_site(&err_sites::PKCS12_MUTL_382);
@@ -1013,7 +1002,7 @@ pub unsafe extern "C" fn PKCS12_set_pbmac1_pbkdf2(
                 &raw mut maclen,
                 EVP_MD_get_type(md_type),
                 prf_md_nid,
-                Some(pkcs12_pbmac1_pbkdf2_key_gen),
+                true,
             ) == 0
             {
                 raise_site(&err_sites::PKCS12_MUTL_537);
@@ -1040,7 +1029,10 @@ pub unsafe extern "C" fn PKCS12_set_pbmac1_pbkdf2(
 mod tests {
     use super::*;
     use crate::pkcs12::p12_asn::{PKCS12_free, PKCS12_new};
+    use crate::pkcs7::pk7_asn1::PKCS7_new;
+    use crate::pkcs7::pk7_lib::PKCS7_set_type;
     use crate::runtime::err::{ERR_clear_error, ERR_peek_error};
+    use crate::runtime::obj::{NID_pkcs7_data, NID_sha256};
 
     /// The packed code `ERR_peek_error` reports for a recorded site.
     fn packed(site: &err_sites::ErrSite) -> core::ffi::c_ulong {
@@ -1084,6 +1076,162 @@ mod tests {
         assert_eq!(ERR_peek_error(), packed(&err_sites::PKCS12_MUTL_321));
         ERR_clear_error();
         // SAFETY: `p12` is this frame's own.
+        unsafe { PKCS12_free(p12) };
+    }
+
+    /// HMAC-SHA256 over `data` keyed with `key`, the final step both `pkcs12_gen_mac` arms share.
+    unsafe fn reference_mac(key: &[u8], data: &[u8]) -> Vec<u8> {
+        let mut out = [0 as c_uchar; EVP_MAX_MD_SIZE as usize];
+        let mut outlen: c_uint = 0;
+        let ctx = HMAC_CTX_new();
+        assert!(!ctx.is_null());
+        // SAFETY: `ctx` is fresh and live; `key`/`data` are caller slices; sha256 is a static.
+        unsafe {
+            assert_eq!(
+                HMAC_Init_ex(
+                    ctx,
+                    key.as_ptr().cast::<c_void>(),
+                    key.len() as c_int,
+                    EVP_sha256(),
+                    ptr::null_mut(),
+                ),
+                1
+            );
+            assert_eq!(HMAC_Update(ctx, data.as_ptr(), data.len()), 1);
+            assert_eq!(HMAC_Final(ctx, out.as_mut_ptr(), &mut outlen), 1);
+            HMAC_CTX_free(ctx);
+        }
+        out[..outlen as usize].to_vec()
+    }
+
+    /// The `pbmac1_key_gen` discriminator must select `pkcs12_pbmac1_pbkdf2_key_gen` (PBKDF2) on
+    /// the PBMAC1 arm and `PKCS12_key_gen_utf8_ex` otherwise. Both arms are driven through
+    /// `pkcs12_gen_mac` on one data container and checked against MACs built from each KDF's key.
+    #[test]
+    fn pbmac1_key_gen_discriminator_selects_pbkdf2_only() {
+        let _guard = crate::test_support::lock_global_state();
+        let pass = c"password".as_ptr();
+        let data = b"authsafe payload";
+        let iter: c_int = 1;
+        let mut salt: [c_uchar; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
+
+        let p12 = PKCS12_new();
+        assert!(!p12.is_null());
+        let p7 = PKCS7_new();
+        assert!(!p7.is_null());
+        // SAFETY: `p7` is fresh; `PKCS7_set_type` installs its data arm; `p12` is live and empty
+        // and adopts `p7` as its authsafes; the octet string is sized for `data`.
+        unsafe {
+            assert_eq!(PKCS7_set_type(p7, NID_pkcs7_data), 1);
+            assert_eq!(
+                ASN1_OCTET_STRING_set((*p7).d.data, data.as_ptr(), data.len() as c_int),
+                1
+            );
+            (*p12).authsafes = p7;
+            assert_eq!(
+                pkcs12_setup_mac(
+                    p12,
+                    iter,
+                    salt.as_mut_ptr(),
+                    salt.len() as c_int,
+                    NID_sha256
+                ),
+                1
+            );
+        }
+
+        // SAFETY: `EVP_sha256` is a static method; both out-buffers are 64 bytes and `keylen` is
+        // its digest size; `salt`/`pass` are valid for the lengths given.
+        let (k_pbkdf2, k_default) = unsafe {
+            let md = EVP_sha256();
+            let keylen = EVP_MD_get_size(md);
+            assert!(keylen > 0 && keylen as usize <= EVP_MAX_MD_SIZE as usize);
+            let mut k_pbkdf2 = [0 as c_uchar; EVP_MAX_MD_SIZE as usize];
+            let mut k_default = [0 as c_uchar; EVP_MAX_MD_SIZE as usize];
+            assert_eq!(
+                PKCS5_PBKDF2_HMAC(
+                    pass,
+                    -1,
+                    salt.as_ptr(),
+                    salt.len() as c_int,
+                    iter,
+                    md,
+                    keylen,
+                    k_pbkdf2.as_mut_ptr(),
+                ),
+                1
+            );
+            assert_ne!(
+                PKCS12_key_gen_utf8_ex(
+                    pass,
+                    -1,
+                    salt.as_mut_ptr(),
+                    salt.len() as c_int,
+                    PKCS12_MAC_ID,
+                    iter,
+                    keylen,
+                    k_default.as_mut_ptr(),
+                    md,
+                    ptr::null_mut(),
+                    ptr::null(),
+                ),
+                0
+            );
+            (
+                k_pbkdf2[..keylen as usize].to_vec(),
+                k_default[..keylen as usize].to_vec(),
+            )
+        };
+        // SAFETY: each key slice is a derived digest of `keylen` bytes.
+        let expected_pbkdf2 = unsafe { reference_mac(&k_pbkdf2, data) };
+        // SAFETY: as above.
+        let expected_default = unsafe { reference_mac(&k_default, data) };
+        assert_ne!(expected_pbkdf2, expected_default);
+
+        let mut mac_pbmac1 = [0 as c_uchar; EVP_MAX_MD_SIZE as usize];
+        let mut len_pbmac1: c_uint = 0;
+        let mut mac_default = [0 as c_uchar; EVP_MAX_MD_SIZE as usize];
+        let mut len_default: c_uint = 0;
+        // SAFETY: `p12` is live with a data authsafes and a populated `MacData`; buffers are 64
+        // bytes. `true` is the PBMAC1 selector, `false` the default path.
+        unsafe {
+            assert_eq!(
+                pkcs12_gen_mac(
+                    p12,
+                    pass,
+                    -1,
+                    mac_pbmac1.as_mut_ptr(),
+                    &mut len_pbmac1,
+                    NID_undef,
+                    NID_undef,
+                    true,
+                ),
+                1
+            );
+            assert_eq!(
+                pkcs12_gen_mac(
+                    p12,
+                    pass,
+                    -1,
+                    mac_default.as_mut_ptr(),
+                    &mut len_default,
+                    NID_undef,
+                    NID_undef,
+                    false,
+                ),
+                1
+            );
+        }
+        assert_eq!(
+            &mac_pbmac1[..len_pbmac1 as usize],
+            expected_pbkdf2.as_slice()
+        );
+        assert_eq!(
+            &mac_default[..len_default as usize],
+            expected_default.as_slice()
+        );
+
+        // SAFETY: `p12` is this frame's own and owns `p7`.
         unsafe { PKCS12_free(p12) };
     }
 }

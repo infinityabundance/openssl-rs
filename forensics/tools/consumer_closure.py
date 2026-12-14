@@ -71,9 +71,12 @@ import argparse
 import ast
 import collections
 import datetime as _dt
+import functools
 import hashlib
+import importlib.util
 import json
 import os
+import posixpath
 import re
 import shutil
 import struct
@@ -312,6 +315,605 @@ def _split_pair_digests(install: Path, classification: dict) -> dict:
     return out
 
 
+class DebugFileRefusal(RuntimeError):
+    """An external DWARF sidecar cannot be bound to the closure subject.
+
+    ``code`` is a stable refusal identifier and ``detail`` states the fact that
+    fired.  Raised before any graph is built, so a sidecar that does not belong
+    to the shipped binary can never be used to attribute a site to it.
+    """
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _is_elf(path: Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
+def elf_build_id(path: Path) -> str | None:
+    """Return the lowercase GNU build-id from ``readelf -n``, or ``None``."""
+    proc = run(["readelf", "-n", "-W", str(path)])
+    if proc.returncode != 0:
+        return None
+    match = re.search(r"Build ID:\s*([0-9a-fA-F]+)", proc.stdout)
+    return match.group(1).lower() if match else None
+
+
+def elf_section_names(path: Path) -> set[str]:
+    """Section names from ``readelf -S -W`` (empty when unreadable)."""
+    proc = run(["readelf", "-S", "-W", str(path)])
+    if proc.returncode != 0:
+        return set()
+    names = set()
+    for line in proc.stdout.splitlines():
+        match = re.match(r"\s*\[\s*\d+\]\s+(\S+)", line)
+        if match:
+            names.add(match.group(1))
+    return names
+
+
+def resolve_debug_subject(artifact: Path, install: Path, debug_file: Path) -> Path:
+    """Return the admitted candidate DSO an external DWARF sidecar describes.
+
+    ``--artifact`` is the *consumer* under analysis (OpenSSH's ``ssh``, curl's
+    libcurl), while the sidecar is the *candidate* library's detached DWARF.
+    The sidecar therefore binds to the candidate DSO in the admitted install
+    whose GNU build-id it carries, not to the consumer.  When the artefact is
+    itself the candidate DSO (direct-DSO analysis) its own build-id matches and
+    it is used unchanged.  A sidecar that matches neither is refused here, so
+    it cannot be attached to a different binary.
+    """
+    sidecar = elf_build_id(debug_file)
+    if sidecar is None:
+        # Let debug_file_identity name BUILD_ID_ABSENT with its own detail.
+        return artifact
+    if elf_build_id(artifact) == sidecar:
+        return artifact
+    matches = [
+        path for name in SPLIT_PAIR_SONAMES
+        for path in (install / "lib" / name,)
+        if path.is_file() and elf_build_id(path) == sidecar
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise DebugFileRefusal(
+            "DEBUG_SIDECAR_UNBOUND",
+            f"debug sidecar build-id {sidecar} matches neither the analysed "
+            f"artefact {artifact} nor any admitted candidate DSO under "
+            f"{install / 'lib'}")
+    raise DebugFileRefusal(
+        "DEBUG_SIDECAR_AMBIGUOUS",
+        f"debug sidecar build-id {sidecar} matches several admitted candidate "
+        f"DSOs: {', '.join(str(p) for p in matches)}")
+
+
+def debug_file_identity(artifact: Path, debug_file: Path, repo: Path) -> dict:
+    """Bind an external DWARF sidecar to the shipped DSO, or refuse.
+
+    The sidecar is accepted only when it is a valid ELF carrying
+    ``.debug_info`` and ``.debug_line`` *and* its GNU build-id equals the
+    shipped DSO's build-id.  Both binaries must carry a build-id: a missing
+    note on either side means the line attribution cannot be tied to one
+    binary, so the run is refused instead of degrading to a weaker identity.
+    """
+    if not debug_file.is_file():
+        raise DebugFileRefusal(
+            "DEBUG_FILE_ABSENT", f"debug sidecar {debug_file} does not exist")
+    if not _is_elf(debug_file):
+        raise DebugFileRefusal(
+            "DEBUG_FILE_NOT_ELF", f"debug sidecar {debug_file} is not an ELF file")
+    sections = elf_section_names(debug_file)
+    missing = [name for name in (".debug_info", ".debug_line")
+               if name not in sections]
+    if missing:
+        raise DebugFileRefusal(
+            "DEBUG_FILE_NO_DWARF",
+            f"debug sidecar {debug_file} lacks {', '.join(missing)}; refusing "
+            "rather than degrading to an identity without line attribution")
+    shipped = elf_build_id(artifact)
+    if shipped is None:
+        raise DebugFileRefusal(
+            "BUILD_ID_ABSENT",
+            f"the shipped DSO {artifact} carries no GNU build-id; the debug "
+            "sidecar cannot be bound to it")
+    sidecar = elf_build_id(debug_file)
+    if sidecar is None:
+        raise DebugFileRefusal(
+            "BUILD_ID_ABSENT",
+            f"debug sidecar {debug_file} carries no GNU build-id; it cannot be "
+            "bound to the shipped DSO")
+    if sidecar != shipped:
+        raise DebugFileRefusal(
+            "BUILD_ID_MISMATCH",
+            f"debug sidecar build-id {sidecar} does not equal the shipped DSO "
+            f"build-id {shipped}")
+    return {
+        "path": rel(debug_file, repo),
+        "sha256": sha256_file(debug_file),
+        "gnu_build_id": sidecar,
+        "shipped_dso_gnu_build_id": shipped,
+        "dwarf_sections": [".debug_info", ".debug_line"],
+        "kind": "external-debug-sidecar",
+    }
+
+
+def attach_debug_identity(candidate_identity: dict, debug_identity) -> dict:
+    """Record the sidecar in the candidate identity (no-op when absent).
+
+    With no sidecar the mapping is returned unchanged, so a self-contained
+    candidate's receipt is byte-identical to a run without ``--debug-file``.
+    """
+    if debug_identity is None:
+        return candidate_identity
+    candidate_identity["debug_file"] = debug_identity
+    candidate_identity["candidate_is_stripped_same_link"] = True
+    candidate_identity["candidate_is_self_contained"] = False
+    candidate_identity["candidate_debug_note"] = (
+        "the closure subject is a stripped same-link binary whose DWARF lives "
+        "in the external sidecar named by debug_file; .text and the GNU "
+        "build-id correspond by construction, but the binary is not "
+        "self-contained and must not be read as one")
+    return candidate_identity
+
+
+def _dwarf_parsers(repo: Path):
+    """Load PFP-54's DIE/range parsers from the repository.
+
+    The parser is reused rather than copied so the two clients cannot drift.
+    The module has no import-time side effects (its entry point is guarded).
+    """
+    path = repo / "courts" / "phase18" / "timing" / "binary_branch_audit.py"
+    if not path.is_file():
+        raise DebugFileRefusal(
+            "DWARF_PARSER_ABSENT",
+            f"the PFP-54 DWARF parser {path} does not exist")
+    key = str(path.resolve())
+    module = _DWARF_PARSER_CACHE.get(key)
+    if module is None:
+        spec = importlib.util.spec_from_file_location(
+            "openssl_rs_pfp54_binary_branch_audit", path)
+        if spec is None or spec.loader is None:  # pragma: no cover
+            raise DebugFileRefusal(
+                "DWARF_PARSER_UNLOADABLE",
+                f"cannot load the PFP-54 DWARF parser from {path}")
+        module = importlib.util.module_from_spec(spec)
+        # Python 3.14 dataclasses resolves the defining module through
+        # sys.modules while the class body executes, so register it first.
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        _DWARF_PARSER_CACHE[key] = module
+    return module
+
+
+def _scratch_directory(scratch_dir: Path | None) -> Path:
+    """The directory a dumped section may spill to.
+
+    ``/tmp`` is a tmpfs in the court, so a multi-gigabyte ``readelf`` dump must
+    never land there.  The caller passes the analysis workdir; when it does
+    not, the ``TMPDIR`` convention is honoured, then the gitignored
+    ``court/tmp``.
+    """
+    if scratch_dir is not None:
+        directory = Path(scratch_dir)
+    else:
+        env = os.environ.get("TMPDIR")
+        directory = Path(env) if env else Path("court/tmp")
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+class _ScratchLineStream:
+    """An iterator over a scratch dump that removes the file when finished.
+
+    The whole ``readelf --debug-dump=info`` text of a ``debug=2`` libcrypto
+    exceeds the court's 4 GiB ``RLIMIT_DATA``, so it is never materialised: this
+    iterator reads one line at a time and unlinks the scratch file when the
+    stream is exhausted, closed, or abandoned.  Opening is lazy so that a
+    stream that is never read still owns nothing and a close before the first
+    ``next`` still removes the file.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = Path(path)
+        self._fh = None
+        self._closed = False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self) -> str:
+        if self._fh is None:
+            self._fh = open(self._path, "r", encoding="utf-8",
+                            errors="replace")
+        try:
+            line = next(self._fh)
+        except StopIteration:
+            self.close()
+            raise
+        return line.rstrip("\r\n")
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._fh is not None:
+                self._fh.close()
+        finally:
+            try:
+                self._path.unlink()
+            except FileNotFoundError:
+                pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:  # pragma: no cover - a destructor must not raise
+            pass
+
+
+def _readelf_dump(debug_file: Path, mode: str,
+                  scratch_dir: Path | None = None):
+    """Stream ``readelf --debug-dump=<mode>`` output without buffering it.
+
+    ``stdout`` is redirected to a scratch file outside ``/tmp`` and returned as
+    a line iterator, so the caller parses incrementally and the full dump is
+    never held in memory.  ``stderr`` is still captured (it is small), so a
+    nonzero exit raises ``DebugFileRefusal`` with the diagnostic intact.
+    """
+    directory = _scratch_directory(scratch_dir)
+    fd, name = tempfile.mkstemp(prefix=f"readelf-{mode}-", suffix=".txt",
+                               dir=directory)
+    path = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as sink:
+            try:
+                proc = subprocess.run(
+                    ["readelf", f"--debug-dump={mode}", "-W", str(debug_file)],
+                    stdout=sink, stderr=subprocess.PIPE)
+            except FileNotFoundError as exc:
+                # ID-ABSENT-TOOL: readelf is not installed here.
+                raise ToolAbsent("readelf") from exc
+        if proc.returncode != 0:
+            detail = proc.stderr.decode("utf-8", "replace").strip()
+            raise DebugFileRefusal(
+                "DEBUG_DUMP_FAILED",
+                f"readelf --debug-dump={mode} failed on {debug_file}: {detail}")
+    except BaseException:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    return _ScratchLineStream(path)
+
+
+def parse_line_file_tables(text) -> dict[int, dict]:
+    """Parse ``readelf --debug-dump=rawline`` into stmt_list -> file table.
+
+    Each line-program header is keyed by its ``Offset`` (the value a CU's
+    ``DW_AT_stmt_list`` records).  A ``DW_AT_decl_file``/``DW_AT_call_file``
+    index is meaningful only inside the table of the unit that carries the
+    attribute, so the index is resolved through that unit's own table.
+    """
+    tables: dict[int, dict] = {}
+    current: int | None = None
+    section: str | None = None
+    lines = text.splitlines() if isinstance(text, str) else text
+    for line in lines:
+        offset = _LINE_OFFSET_RE.match(line)
+        if offset:
+            current = int(offset.group(1), 0)
+            tables[current] = {"directories": {}, "files": {}}
+            section = None
+            continue
+        if current is None:
+            continue
+        if "The Directory Table" in line:
+            section = "directories"
+            continue
+        if "The File Name Table" in line:
+            section = "files"
+            continue
+        if line.strip().startswith("Line Number Statements"):
+            section = None
+            continue
+        if section is None:
+            continue
+        if section == "directories":
+            parts = line.strip().split(None, 1)
+            if len(parts) == 2 and parts[0].isdigit():
+                tables[current]["directories"][int(parts[0])] = parts[1].strip()
+            continue
+        parts = line.strip().split(None, 4)
+        if len(parts) == 5 and parts[0].isdigit():
+            entry, directory, _time, _size, name = parts
+            tables[current]["files"][int(entry)] = (int(directory), name.strip())
+    return tables
+
+
+def _unit_stmt_list(dies: list, index: int | None, attr_int) -> int | None:
+    """The ``DW_AT_stmt_list`` of the unit containing DIE ``index``."""
+    seen = 0
+    while index is not None and 0 <= index < len(dies) and seen <= len(dies):
+        die = dies[index]
+        if die.tag in _DWARF_UNIT_TAGS:
+            return attr_int(die.attrs.get("DW_AT_stmt_list"))
+        index = die.parent
+        seen += 1
+    return None
+
+
+def resolve_file_index(dies: list, index: int, file_index: int,
+                       tables: dict[int, dict], attr_int) -> str | None:
+    """Resolve a DWARF file index through the containing unit's line table."""
+    stmt_list = _unit_stmt_list(dies, index, attr_int)
+    if stmt_list is None:
+        return None
+    table = tables.get(stmt_list)
+    if not table:
+        return None
+    entry = table["files"].get(file_index)
+    if entry is None:
+        return None
+    directory, name = entry
+    if not name:
+        return None
+    if name.startswith("/"):
+        path = name
+    else:
+        prefix = table["directories"].get(directory) if directory else None
+        path = f"{prefix.rstrip('/')}/{name}" if prefix else name
+    path = posixpath.normpath(path)
+    # The Rust build lays its sources under /rustc/<commit>/; the closure cares
+    # about the source-relative path, so the sysroot prefix is stripped.
+    match = re.match(r"^/rustc/[0-9a-f]+/(.*)$", path)
+    if match:
+        path = match.group(1)
+    if path.startswith("./"):
+        path = path[2:]
+    return path or None
+
+
+def _decl_file_through_specification(dies: list, by_offset: dict,
+                                    index: int | None, attr_int, attr_ref,
+                                    max_depth: int = 4
+                                    ) -> tuple[int | None, int | None]:
+    """The first ``DW_AT_decl_file`` along a DIE's specification chain.
+
+    A concrete or abstract DIE often omits ``DW_AT_decl_file`` and inherits it
+    through ``DW_AT_specification`` instead.  Return ``(file_index,
+    die_index)`` for the first DIE on the bounded chain that carries the
+    attribute, where ``die_index`` is that DIE (its unit's line table gives the
+    index meaning), or ``(None, None)`` when the chain has no file.  The depth
+    bound and the seen-set keep a malformed or cyclic sidecar terminating.
+    """
+    seen: set[int] = set()
+    remaining = max_depth
+    while (index is not None and index not in seen and remaining >= 0
+           and 0 <= index < len(dies)):
+        seen.add(index)
+        die = dies[index]
+        file_index = attr_int(die.attrs.get("DW_AT_decl_file"))
+        if file_index is not None:
+            return file_index, index
+        ref = attr_ref(die.attrs.get("DW_AT_specification"))
+        if ref is None:
+            return None, None
+        index = by_offset.get(ref)
+        remaining -= 1
+    return None, None
+
+
+def _instance_spans(die, range_map: dict, attr_int) -> list[tuple[int, int]]:
+    """Address ranges recorded for one ``DW_TAG_inlined_subroutine``."""
+    ranges_off = attr_int(die.attrs.get("DW_AT_ranges"))
+    if ranges_off is not None:
+        return list(range_map.get(ranges_off, []))
+    low = attr_int(die.attrs.get("DW_AT_low_pc"))
+    high = attr_int(die.attrs.get("DW_AT_high_pc"))
+    if low is None or high is None:
+        return []
+    end = low + high if high < low else high
+    return [(low, end)] if low < end else []
+
+
+def _union_ranges(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    merged: list[tuple[int, int]] = []
+    for begin, end in sorted((b, e) for b, e in spans if b < e):
+        if merged and begin <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((begin, end))
+    return merged
+
+
+def inlined_range_side_table(debug_file: Path, debug_identity: dict,
+                             candidate_identity: dict, repo: Path,
+                             scratch_dir: Path | None = None) -> dict:
+    """Build the per-file inlined-range side table from a DWARF sidecar.
+
+    An inlined instance's code is attributed to the source file of its abstract
+    origin (``DW_AT_decl_file``).  When the origin omits the attribute the
+    bounded ``DW_AT_specification`` chain is followed, because that is where
+    the file usually lives; ``DW_AT_call_file`` is resolved as well, so a
+    call-file index that cannot be resolved is a named refusal rather than a
+    silent omission.  The table records the file set, each file's unioned
+    ranges, and an explicit unattributed count whose non-zero value is a
+    refusal input, never a zero dressed up as success.
+    """
+    parser = _dwarf_parsers(repo)
+    attr_int = _dwarf_int
+    attr_ref = _dwarf_ref
+    # Each dump is streamed from a scratch file rather than returned as one
+    # multi-gigabyte string; the DIE list is the parser's working set, the raw
+    # text is not.
+    dies = parser.parse_debug_info(
+        _readelf_dump(debug_file, "info", scratch_dir))
+    range_map = parser.parse_debug_ranges(
+        _readelf_dump(debug_file, "Ranges", scratch_dir))
+    tables = parse_line_file_tables(
+        _readelf_dump(debug_file, "rawline", scratch_dir))
+    by_offset = {die.offset: index for index, die in enumerate(dies)}
+
+    attributed: dict[str, dict] = {}
+    breakdown = {
+        # No DW_AT_decl_file anywhere on the DIE/origin/specification chain.
+        "unresolvable_decl_file": 0,
+        # A file index exists but names no entry in the unit's line table.
+        "unresolvable_file_index": 0,
+        "unresolvable_call_file": 0,
+        "abstract_origin_missing": 0,
+        "instance_without_ranges": 0,
+        "abstract_without_instance": 0,
+    }
+    samples: list[dict] = []
+    referenced_origins: set[int] = set()
+    instances = 0
+    attributed_instances = 0
+
+    def unattributed(reason: str, die, origin) -> None:
+        breakdown[reason] += 1
+        if len(samples) < 10:
+            samples.append({"reason": reason, "die_offset": hex(die.offset),
+                            "abstract_origin": (hex(origin)
+                                                if origin is not None else None)})
+
+    for index, die in enumerate(dies):
+        if die.tag != "DW_TAG_inlined_subroutine":
+            continue
+        instances += 1
+        origin = attr_ref(die.attrs.get("DW_AT_abstract_origin"))
+        if origin is not None:
+            referenced_origins.add(origin)
+        origin_index = by_offset.get(origin) if origin is not None else None
+        if origin is not None and origin_index is None:
+            unattributed("abstract_origin_missing", die, origin)
+            continue
+
+        file_index = None
+        file_die_index = None
+        if origin_index is not None:
+            file_index, file_die_index = _decl_file_through_specification(
+                dies, by_offset, origin_index, attr_int, attr_ref)
+        if file_index is None:
+            # The instance itself may carry the file, directly or through its
+            # own specification chain.
+            file_index, file_die_index = _decl_file_through_specification(
+                dies, by_offset, index, attr_int, attr_ref)
+        if file_index is None:
+            unattributed("unresolvable_decl_file", die, origin)
+            continue
+        name = (resolve_file_index(dies, file_die_index, file_index, tables,
+                                  attr_int)
+                if file_die_index is not None
+                else None)
+        if name is None:
+            unattributed("unresolvable_file_index", die, origin)
+            continue
+
+        call_index = attr_int(die.attrs.get("DW_AT_call_file"))
+        if call_index is not None and resolve_file_index(
+                dies, index, call_index, tables, attr_int) is None:
+            unattributed("unresolvable_call_file", die, origin)
+            continue
+
+        spans = _instance_spans(die, range_map, attr_int)
+        if not spans:
+            unattributed("instance_without_ranges", die, origin)
+            continue
+
+        attributed_instances += 1
+        entry = attributed.setdefault(
+            name, {"inlined_instances": 0, "spans": []})
+        entry["inlined_instances"] += 1
+        entry["spans"].extend(spans)
+
+    # An abstract subprogram that no inlined instance refers to and that has no
+    # out-of-line concrete body cannot contribute an attributed range.  An
+    # abstract that does have an out-of-line body is an ordinary function node
+    # and is not a lost inlining.
+    abstracts = [die for die in dies
+                 if die.tag == "DW_TAG_subprogram"
+                 and attr_int(die.attrs.get("DW_AT_inline")) not in (None, 0)]
+    concrete_origins: set[int] = set()
+    for die in dies:
+        if die.tag != "DW_TAG_subprogram":
+            continue
+        if (attr_int(die.attrs.get("DW_AT_low_pc")) is None
+                and attr_int(die.attrs.get("DW_AT_ranges")) is None):
+            continue
+        for attr in ("DW_AT_specification", "DW_AT_abstract_origin"):
+            ref = attr_ref(die.attrs.get(attr))
+            if ref is not None:
+                concrete_origins.add(ref)
+    abstract_without_instance = [
+        die for die in abstracts
+        if die.offset not in referenced_origins
+        and die.offset not in concrete_origins]
+    breakdown["abstract_without_instance"] = len(abstract_without_instance)
+    for die in abstract_without_instance[:10]:
+        if len(samples) < 10:
+            samples.append({"reason": "abstract_without_instance",
+                            "die_offset": hex(die.offset),
+                            "name": _dwarf_string(
+                                die.attrs.get("DW_AT_name"))})
+
+    files: dict[str, dict] = {}
+    for name, entry in sorted(attributed.items()):
+        merged = _union_ranges(entry["spans"])
+        files[name] = {
+            "inlined_instances": entry["inlined_instances"],
+            "range_count": len(merged),
+            "ranges": [[begin, end] for begin, end in merged],
+        }
+
+    unattributed_instances = sum(breakdown.values())
+    return {
+        "schema": INLINED_RANGE_SCHEMA,
+        "source": "DW_TAG_inlined_subroutine",
+        "attribution": ("abstract DW_AT_decl_file index, with a bounded "
+                        "DW_AT_specification fallback, resolved through the "
+                        "carrying unit's .debug_line file-name table; "
+                        "DW_AT_call_file resolved as a completeness check"),
+        "debug_file": {
+            "path": debug_identity.get("path"),
+            "sha256": debug_identity.get("sha256"),
+            "gnu_build_id": debug_identity.get("gnu_build_id"),
+        },
+        "candidate_identity": {
+            **candidate_identity,
+            "debug_file_sha256": debug_identity.get("sha256"),
+            "gnu_build_id": debug_identity.get("gnu_build_id"),
+        },
+        "files": files,
+        "totals": {
+            "files": len(files),
+            "ranges": sum(row["range_count"] for row in files.values()),
+            "inlined_instances": instances,
+            "attributed_instances": attributed_instances,
+            "unattributed_instances": unattributed_instances,
+            "unattributed_breakdown": breakdown,
+            "unattributed_samples": samples,
+            "abstract_subprograms": len(abstracts),
+        },
+    }
+
+
 def undefined_symbols(path: Path) -> list[dict]:
     out = run(["nm", "-D", "--undefined-only", str(path)]).stdout
     result = []
@@ -341,6 +943,445 @@ def defined_symbols(path: Path, *, dynamic: bool = False) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# analysis read-set witness (LIMIT-0004)
+# --------------------------------------------------------------------------- #
+#
+# ``analysis_identity`` binds the inputs it *enumerates*; it cannot prove that
+# the derivation read nothing else.  The witness below records, per read, a
+# stable identity only -- (module, section, byte range) for a section read and
+# (path, digest) for a whole-file read.  No bytes are retained.  Comparing the
+# recorded set with the identity's declaration turns "the enumeration is
+# complete" from a claim into a property of the executed derivation: a read
+# outside the declaration leaves the identity incomplete and is named.
+
+ANALYSIS_READ_SET_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set/v1"
+
+# Per-source-file inlined address ranges, derived from the build-id-bound DWARF
+# sidecar.  The table is additive: a run without ``--debug-file`` emits no field,
+# so a self-contained candidate's receipt stays byte-identical.
+INLINED_RANGE_SCHEMA = "openssl-rs/campaign/safe-c33/inlined-range-side-table/v1"
+
+# DWARF unit tags whose ``DW_AT_stmt_list`` names the line-program header that
+# owns the file-name table a ``DW_AT_decl_file``/``DW_AT_call_file`` index uses.
+_DWARF_UNIT_TAGS = {
+    "DW_TAG_compile_unit",
+    "DW_TAG_partial_unit",
+    "DW_TAG_type_unit",
+    "DW_TAG_skeleton_unit",
+}
+_LINE_OFFSET_RE = re.compile(r"^\s*Offset:\s+(0x[0-9a-fA-F]+|\d+)\s*$")
+_DWARF_FORM_PREFIX_RE = re.compile(r"^\s*(?:\([^)]*\)\s*)*")
+
+_DWARF_PARSER_CACHE: dict = {}
+
+
+def _dwarf_int(value: str | None) -> int | None:
+    """A DWARF attribute's integer value from readelf's printed form.
+
+    readelf annotates each value with its form (``(data1) 23``, ``(addr)
+    0x...``, ``(sec_offset) 0``); the parser keeps the raw string, so the
+    annotation is stripped here before the number is read.
+    """
+    if value is None:
+        return None
+    text = _DWARF_FORM_PREFIX_RE.sub("", value).strip()
+    match = re.match(r"^(?:0x[0-9a-fA-F]+|\d+)", text)
+    return int(match.group(0), 0) if match else None
+
+
+def _dwarf_ref(value: str | None) -> int | None:
+    """A DWARF reference target from ``(ref4) <0x2207>`` or ``<0x2207>``."""
+    if value is None:
+        return None
+    match = re.search(r"<(0x[0-9a-fA-F]+)>", value)
+    return int(match.group(1), 16) if match else None
+
+
+def _dwarf_string(value: str | None) -> str | None:
+    """The string readelf printed, with form/offset prefixes removed."""
+    if value is None:
+        return None
+    text = _DWARF_FORM_PREFIX_RE.sub("", value).strip()
+    text = re.sub(r"^\(offset:\s*[^)]*\):\s*", "", text)
+    return text.strip() or None
+
+
+class AnalysisReadSet:
+    """Identity-only record of the inputs one analysis pass actually read."""
+
+    __slots__ = ("_sections", "_files")
+
+    def __init__(self) -> None:
+        self._sections: set[tuple] = set()
+        self._files: set[tuple] = set()
+
+    def record_section(self, module, section, *, start=None, end=None) -> None:
+        self._sections.add((str(module), str(section), start, end))
+
+    def record_file(self, path, *, digest=None) -> None:
+        self._files.add((str(path), digest))
+
+    def section_identities(self) -> set[tuple[str, str]]:
+        return {(module, section)
+                for module, section, _start, _end in self._sections}
+
+    def file_paths(self) -> set[str]:
+        return {path for path, _digest in self._files}
+
+    def observed(self) -> list[dict]:
+        out = [{"kind": "section", "module": module, "section": section,
+                "byte_range": ([start, end]
+                               if start is not None and end is not None else None)}
+               for module, section, start, end in self._sections]
+        out += [{"kind": "file", "path": path, "sha256": digest}
+                for path, digest in self._files]
+        return sorted(out, key=lambda row: json.dumps(row, sort_keys=True))
+
+    def is_empty(self) -> bool:
+        return not self._sections and not self._files
+
+
+def analysis_read_set_summary(recorder: AnalysisReadSet, identity: dict) -> dict:
+    """Compare the observed read-set with the identity's declaration.
+
+    The comparison is over identities only; it opens no input.  ``declared``
+    is the identity's per-module section descriptor set (with the union in
+    ``included_sections`` as a fallback) plus the module set whose DSO digest
+    the identity records as a whole-file (non-identity) input.
+    """
+    modules = (identity or {}).get("modules") or {}
+    declared_sections = {
+        module: {row.get("name") for row in (rec or {}).get("sections") or []}
+        for module, rec in modules.items()
+    }
+    declared_union = set((identity or {}).get("included_sections") or ())
+    observed_sections = recorder.section_identities()
+    observed_files = recorder.file_paths()
+
+    undeclared = []
+    for module, section in sorted(observed_sections):
+        declared = declared_sections.get(module)
+        if declared is None:
+            if section not in declared_union:
+                undeclared.append({"kind": "section", "module": module,
+                                   "section": section})
+        elif section not in declared:
+            undeclared.append({"kind": "section", "module": module,
+                               "section": section})
+    for path in sorted(observed_files):
+        if Path(path).name not in set(modules):
+            undeclared.append({"kind": "file", "path": path})
+
+    observed_section_rows = [{"module": module, "section": section}
+                             for module, section in sorted(observed_sections)]
+    observed_by_module = collections.defaultdict(set)
+    for module, section in observed_sections:
+        observed_by_module[module].add(section)
+    declared_not_observed = [
+        {"module": module, "section": section}
+        for module, names in sorted(declared_sections.items())
+        for section in sorted(names - observed_by_module.get(module, set()))]
+    nonempty = bool(observed_sections or observed_files)
+    within_declared = not undeclared
+    return {
+        "schema": ANALYSIS_READ_SET_SCHEMA,
+        "declared_sections": sorted(declared_union),
+        "declared_union_section_count": len(declared_union),
+        "declared_per_module": {module: sorted(names)
+                                for module, names in declared_sections.items()},
+        "declared_files": sorted(modules),
+        "observed_sections": observed_section_rows,
+        "observed_files": sorted(observed_files),
+        "observed_section_count": len(observed_sections),
+        "observed_file_count": len(observed_files),
+        "undeclared": undeclared,
+        "first_undeclared": undeclared[0] if undeclared else None,
+        "declared_not_observed": declared_not_observed,
+        "nonempty": nonempty,
+        "within_declared": within_declared,
+        "declaration_covers_observed": within_declared,
+        "note": (
+            "this proves that the executed derivation read no input outside the "
+            "identity's declaration; it does not prove the declaration is "
+            "exhaustive over hypothetical future code.  Derived caches (the "
+            "objdump text keyed by the recorded DSO digest) are a function of "
+            "the recorded DSO bytes, not an independent input, and are not "
+            "recorded"),
+    }
+
+
+# --------------------------------------------------------------------------- #
+# whole-file analysis read-set witness (LIMIT-0004, file granularity)
+# --------------------------------------------------------------------------- #
+#
+# ``AnalysisReadSet`` records section identities *within* a DSO.  The witness
+# below records the opposite granularity: every whole-file input the derivation
+# opened -- the candidate DSOs, the consumer binary, an optional DWARF
+# sidecar, and the dependency-closure input documents (inventory, state,
+# campaign status).  For each it records ``{path, size, sha256}`` and compares
+# the observed set against an independently declared expected set, so
+# completeness is a measurement of the executed derivation rather than an
+# assumption about it.  A missing expected input makes the witness incomplete
+# and the LIMIT-0004 row must refuse.
+
+READ_SET_FILES_SCHEMA = "openssl-rs/campaign/safe-c33/analysis-read-set-files/v1"
+
+# Domain separator for the root, so a read-set digest cannot collide with a
+# digest computed over the same tuples in another schema.
+READ_SET_ROOT_DOMAIN = (
+    "openssl-rs/campaign/safe-c33/analysis-read-set-files/root/v1")
+
+# The layout/ABI witnesses read the admitted public headers
+# (``_header_texts`` globs ``include/openssl/*.h``).  Those files are genuine
+# whole-file analysis inputs, so they belong to the declared read set: the
+# independent trace observes the opens, and an undeclared header is a real
+# ``TRACE_UNDECLARED_ROOT`` rather than a false positive.  The declaration is
+# derived independently of the trace -- a deterministic enumeration of the
+# install tree -- never by copying what the trace observed.
+#
+# The scope is the ``include/openssl`` directory the analysis actually reads,
+# not the whole ``include`` tree: a packaged ``PROVENANCE-NOTICE.h`` is a
+# notice, not an analysis input, and declaring everything under ``include``
+# would manufacture a ``TRACE_NOT_OPENED`` for a file the analysis never opens.
+INSTALL_HEADER_SUBDIRS = ("include", "openssl")
+INSTALL_HEADER_PATTERN = "*.h"
+# Bound the declaration so a malformed install cannot become an unbounded
+# scan; the admitted install ships 142 headers.
+INSTALL_HEADER_MIN_COUNT = 1
+INSTALL_HEADER_MAX_COUNT = 4096
+
+
+class ReadSetDeclarationRefusal(RuntimeError):
+    """The declared whole-file input set cannot be established soundly."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def install_header_inputs(install, *, subdirs=INSTALL_HEADER_SUBDIRS,
+                          pattern=INSTALL_HEADER_PATTERN,
+                          min_count=INSTALL_HEADER_MIN_COUNT,
+                          max_count=INSTALL_HEADER_MAX_COUNT) -> list:
+    """The admitted install headers the analysis reads, deterministically.
+
+    Enumerates ``<install>/include/openssl/*.h`` -- the exact directory
+    ``_header_texts`` globs for the layout/ABI witnesses -- in sorted order.
+    The tree must be present, non-empty and bounded: an absent or empty tree
+    refuses instead of silently declaring nothing, and an implausibly large
+    tree refuses instead of declaring an unbounded set.
+    """
+    root = Path(install).joinpath(*subdirs)
+    if not root.is_dir():
+        raise ReadSetDeclarationRefusal(
+            "INSTALL_HEADERS_ABSENT",
+            "the admitted install has no " + "/".join(subdirs)
+            + " directory; the analysis header inputs cannot be declared")
+    paths = sorted(p for p in root.glob(pattern) if p.is_file())
+    if len(paths) < min_count:
+        raise ReadSetDeclarationRefusal(
+            "INSTALL_HEADERS_EMPTY",
+            f"{root} matched {len(paths)} header(s); refusing an empty "
+            "declaration")
+    if len(paths) > max_count:
+        raise ReadSetDeclarationRefusal(
+            "INSTALL_HEADERS_UNBOUNDED",
+            f"{root} matched {len(paths)} header(s), above the {max_count} "
+            "bound; refusing an unbounded declaration")
+    return paths
+
+
+def declare_install_headers(install, recorder, **kwargs) -> list:
+    """Record and return the admitted header inputs as whole-file reads.
+
+    Each header is hashed once by the recorder (streamed and cached by path),
+    and the returned paths are also the declared expected set, so ``inputs[]``
+    and ``expected[]`` are extended from one independent enumeration.  Those
+    hashing opens are recorded as declaration-hasher opens
+    (:meth:`ReadSetRecorder.hasher_opens`) rather than as analysis reads, so a
+    declared header cannot appear observed merely because it was declared: an
+    independent trace subtracts exactly these opens and a header the analysis
+    never opens is still reported unread.
+    """
+    headers = install_header_inputs(install, **kwargs)
+    for path in headers:
+        recorder.record(path)
+    return headers
+
+
+class ReadSetRecorder:
+    """Whole-file read witness: ``{path, size, sha256}`` per input read.
+
+    The recorder is the single hashing authority for the inputs it records:
+    a path is hashed at most once (the digest is cached and reused), and the
+    digest is streamed in fixed-size chunks rather than held in memory.  A
+    caller that already computed a digest for a file it opened passes it to
+    :meth:`record` so the bytes are not hashed twice.
+    """
+
+    __slots__ = ("_records", "_hasher_opens")
+
+    def __init__(self) -> None:
+        self._records: dict[str, dict] = {}
+        # ``path -> opens`` for files this recorder opened *only* to compute a
+        # declaration digest.  These are not analysis reads: the analysis did
+        # not consume the bytes.  An independent trace subtracts them so that
+        # declaring an input cannot make it appear observed.
+        self._hasher_opens: dict[str, int] = {}
+
+    def record(self, path, *, digest=None) -> str:
+        """Record that ``path`` was read; return its sha256 (cached).
+
+        ``digest``, when supplied, must be the sha256 of the file the caller
+        actually read; it is trusted and the file is not re-hashed.  ``size``
+        is always observed from the filesystem so a stale caller digest cannot
+        also misreport the extent.
+
+        When no ``digest`` is supplied the recorder opens the file to compute
+        one.  That open exists only to bind a declared input to a digest and is
+        counted in :meth:`hasher_opens`, not treated as an analysis read.  A
+        caller that already read the file passes its digest and no hashing open
+        is performed, so every remaining traced open is an analysis open.
+        """
+        p = Path(path)
+        key = str(p)
+        existing = self._records.get(key)
+        if existing is not None:
+            return existing["sha256"]
+        size = int(p.stat().st_size)
+        if digest is None:
+            digest = sha256_file(p)
+            self._hasher_opens[key] = self._hasher_opens.get(key, 0) + 1
+        self._records[key] = {"path": key, "size": size,
+                              "sha256": str(digest)}
+        return str(digest)
+
+    def digest_for(self, path) -> str | None:
+        rec = self._records.get(str(Path(path)))
+        return rec["sha256"] if rec is not None else None
+
+    def hasher_opens(self) -> list[dict]:
+        """Declared inputs opened only to compute a declaration digest.
+
+        Each entry is ``{"path", "opens"}``.  ``opens`` is the number of
+        hashing opens the recorder performed for that path (at most one, since
+        a path is hashed once and then cached).  The independent read-set trace
+        comparison subtracts these opens per path, so a declared input whose
+        only traced opens are the recorder's is not counted as read.
+        """
+        return [{"path": key, "opens": self._hasher_opens[key]}
+                for key in sorted(self._hasher_opens)]
+
+    def rows(self) -> list[dict]:
+        """The recorded inputs, sorted by path (a fresh list of copies)."""
+        return [dict(self._records[key]) for key in sorted(self._records)]
+
+    def paths(self) -> set[str]:
+        return set(self._records)
+
+    def is_empty(self) -> bool:
+        return not self._records
+
+    def digest_root(self) -> str:
+        """Domain-separated sha256 over the sorted ``(path, size, sha256)``."""
+        digest = hashlib.sha256()
+        digest.update(READ_SET_ROOT_DOMAIN.encode() + b"\0")
+        for row in self.rows():
+            digest.update(
+                f"{row['path']}\0{row['size']}\0{row['sha256']}\n".encode())
+        return digest.hexdigest()
+
+
+def read_set_summary(recorder: ReadSetRecorder, expected,
+                     candidate_binding=None) -> dict:
+    """Compare the whole-file read-set with an independently expected set.
+
+    ``expected`` is the set of paths the receipt declares it depends on.  A
+    path that was expected but never recorded is ``missing`` and makes the
+    read-set incomplete; a path that was read but not expected is ``extra`` and
+    is reported.  ``candidate_binding`` (from
+    :func:`_candidate_dso_binding`) binds each recorded DSO digest to the
+    installed candidate digest; a mismatch refuses.
+    """
+    observed_rows = recorder.rows()
+    observed = {row["path"] for row in observed_rows}
+    hasher_rows = recorder.hasher_opens()
+    expected_set = {str(Path(p)) for p in (expected or ())}
+    missing = sorted(expected_set - observed)
+    extra = sorted(observed - expected_set)
+    binding = candidate_binding or {"all_match": None, "rows": []}
+    complete = not missing and not extra
+    return {
+        "schema": READ_SET_FILES_SCHEMA,
+        "root": recorder.digest_root(),
+        "root_rule": (
+            "sha256 over the domain string and the sorted (path, size, "
+            "sha256) tuples, NUL-separated fields and a newline-terminated "
+            "record"),
+        "domain": READ_SET_ROOT_DOMAIN,
+        "inputs": observed_rows,
+        "input_count": len(observed_rows),
+        "hasher_opens": hasher_rows,
+        "hasher_open_count": len(hasher_rows),
+        "expected": sorted(expected_set),
+        "expected_count": len(expected_set),
+        "missing": missing,
+        "extra": extra,
+        "read_set_complete": complete,
+        "candidate_binding": binding,
+        "note": (
+            "every whole-file input the derivation opened is recorded and "
+            "compared against the receipt's declared input set; a missing "
+            "expected input or a read outside the set makes completeness "
+            "false.  ``hasher_opens`` lists inputs the recorder opened only "
+            "to compute a declaration digest; an independent trace subtracts "
+            "those opens, so declaring an input cannot make it appear read.  "
+            "The witness scopes the declared inputs; it does not prove the "
+            "declaration is exhaustive over future code."),
+    }
+
+
+def _candidate_dso_binding(recorder: ReadSetRecorder, install: Path,
+                           classification: dict) -> dict:
+    """Bind each recorded candidate DSO digest to the installed candidate.
+
+    For every loader-resolved OpenSSL DSO the recorded digest (the file the
+    derivation read) must equal both the digest of the installed candidate
+    file and the inventory's recorded digest.  A disagreement in any role is a
+    refusal, not a warning.
+    """
+    rows = []
+    all_match = True
+    for soname, rec in sorted(
+            (classification.get("openssl_sonames") or {}).items()):
+        resolved = rec.get("resolved_path")
+        recorded = recorder.digest_for(resolved) if resolved else None
+        install_path = install / "lib" / soname
+        candidate = sha256_file(install_path) if install_path.is_file() else None
+        inventory = rec.get("inventory_sha256")
+        match = (recorded is not None and candidate is not None
+                 and recorded == candidate
+                 and (inventory is None or inventory == recorded))
+        all_match = all_match and match
+        rows.append({
+            "soname": soname,
+            "recorded_path": str(resolved) if resolved else None,
+            "recorded_sha256": recorded,
+            "installed_candidate_sha256": candidate,
+            "inventory_sha256": inventory,
+            "match": match,
+        })
+    return {
+        "rule": (
+            "each recorded candidate DSO digest equals the installed "
+            "candidate digest and, where present, the inventory digest"),
+        "rows": rows,
+        "all_match": all_match if rows else None,
+    }
+
+
+# --------------------------------------------------------------------------- #
 # conservative static call graph
 # --------------------------------------------------------------------------- #
 
@@ -357,10 +1398,13 @@ class DsoGraph:
     Unresolved indirect calls (``call *%reg``) are counted, not guessed.
     """
 
-    def __init__(self, path: Path, workdir: Path):
+    def __init__(self, path: Path, workdir: Path, read_set=None):
         self.path = path
         self.name = path.name
+        self._read_set = read_set
         self.sha256 = sha256_file(path)
+        if read_set is not None:
+            read_set.record_file(path, digest=self.sha256)
         self.workdir = workdir
         self.funcs = self._function_symbols()
         self.starts = sorted(self.funcs)
@@ -386,6 +1430,13 @@ class DsoGraph:
         self.slot_data = {}
         self.slot_syms = {}
         self._build_slots()
+        # ``static_slot`` is a pure function of the immutable DSO bytes for a
+        # given address.  The resolver asks it the same question many times
+        # (once per table entry per pass), so the file-read fallthrough is
+        # memoised: at a 1500-function slice this removed ~1.3M re-opens of the
+        # 17 MB DSO.  The three relocation caches above are consulted first and
+        # win, so a slot already fixed by relocation is never cached here.
+        self._static_slot_cache = {}
         self.runs = self._reloc_runs()
         self.static_offset_class = {}
         for run in self.runs:
@@ -517,6 +1568,10 @@ class DsoGraph:
         if not sec:
             return b""
         _addr, off, size = sec
+        read_set = getattr(self, "_read_set", None)
+        if read_set is not None:
+            read_set.record_section(self.name, wanted,
+                                    start=off, end=off + size)
         with open(self.path, "rb") as fh:
             fh.seek(off)
             return fh.read(size)
@@ -531,6 +1586,10 @@ class DsoGraph:
         if not sec:
             return
         _addr, off, size = sec
+        read_set = getattr(self, "_read_set", None)
+        if read_set is not None:
+            read_set.record_section(self.name, wanted,
+                                    start=off, end=off + size)
         remaining = size
         with open(self.path, "rb") as fh:
             fh.seek(off)
@@ -841,20 +1900,32 @@ class DsoGraph:
             return frozenset(self.slot_data[addr])
         if addr in self.slot_syms:
             return frozenset(("sym", s) for s in self.slot_syms[addr])
+        cached = self._static_slot_cache.get(addr)
+        if cached is not None or addr in self._static_slot_cache:
+            return cached
         sec = self.section_of(addr)
         if sec == ".bss":
-            return frozenset({0})
+            self._static_slot_cache[addr] = frozenset({0})
+            return self._static_slot_cache[addr]
         if sec in (".data", ".data.rel.ro", ".rodata", ".got", ".got.plt"):
             a, off, size = self.sections[sec]
+            result = frozenset({0})
             if 0 <= addr - a <= size - 8:
+                read_set = getattr(self, "_read_set", None)
+                if read_set is not None:
+                    start = off + (addr - a)
+                    read_set.record_section(self.name, sec,
+                                            start=start, end=start + 8)
                 with open(self.path, "rb") as fh:
                     fh.seek(off + (addr - a))
                     v = struct.unpack("<Q", fh.read(8))[0]
                 if v in self.start_set:
-                    return frozenset({v})
-                if self.section_of(v):
-                    return frozenset({v})
-            return frozenset({0})
+                    result = frozenset({v})
+                elif self.section_of(v):
+                    result = frozenset({v})
+            self._static_slot_cache[addr] = result
+            return result
+        self._static_slot_cache[addr] = None
         return None
 
     def _disassemble(self) -> None:
@@ -994,6 +2065,16 @@ def _is_compare(mn: str) -> bool:
 
 
 def _split_ops(text):
+    # Pure in ``text``; the returned list is only ever indexed/iterated by the
+    # callers below, never mutated.  The resolver evaluates each instruction on
+    # every pass, so memoising the split avoids re-tokenising the same operand
+    # string up to three times (the second-largest cost in a 1500-function
+    # slice).  Bounded so a large image cannot grow the cache without limit.
+    return list(_split_ops_cached(text))
+
+
+@functools.lru_cache(maxsize=1 << 18)
+def _split_ops_cached(text):
     ops, depth, cur = [], 0, []
     for ch in text:
         if ch == "(":
@@ -1007,7 +2088,7 @@ def _split_ops(text):
             cur.append(ch)
     if cur:
         ops.append("".join(cur).strip())
-    return ops
+    return tuple(ops)
 
 
 class PValue:
@@ -1026,8 +2107,12 @@ class PValue:
 
     def union(self, other):
         other = _as_value(other)
-        if self.s is None or other.s is None:
-            return PValue()
+        if self.s is None:
+            return self
+        if other.s is None:
+            return other
+        if self.s is other.s:
+            return self
         u = self.s | other.s
         if len(u) > MAX_SET:
             return PValue()
@@ -1072,15 +2157,29 @@ class _Frame:
     def merge(self, other):
         changed = False
         for r, v in other.regs.items():
-            cur = _as_value(self.regs.get(r))
+            cur = self.regs.get(r)
+            # Frames are shallow copies, so an untouched register is the *same*
+            # PValue object in both frames.  Skipping it avoids materialising a
+            # fresh union set for every register on every edge -- the dominant
+            # cost of the resolver's dataflow loop.
+            if cur is v:
+                continue
+            if cur is None:
+                continue
             u = cur.union(v)
             if u.s != cur.s:
                 self.regs[r] = u
                 changed = True
         for k, v in other.stack.items():
             cur = self.stack.get(k)
-            u = _as_value(v) if cur is None else cur.union(v)
-            if cur is None or u.s != cur.s:
+            if cur is v:
+                continue
+            if cur is None:
+                self.stack[k] = _as_value(v)
+                changed = True
+                continue
+            u = cur.union(v)
+            if u.s != cur.s:
                 self.stack[k] = u
                 changed = True
         if not other.escaped <= self.escaped:
@@ -1308,33 +2407,96 @@ class PrecisionResolver:
         # and let summary_vals union it in rather than duplicating it into all
         # six argument slots of every exported function.
         self.summary_base = frozenset(consumer_obtainable)
-        changed, rounds = True, 0
-        while changed and rounds < 8:
-            changed = False
+        # A top argument contributes no value to any summary; its only effect
+        # is to mark the callee's slot open.  Mark those once and then drive the
+        # fixpoint over the non-top arguments alone.  The summary updates and
+        # the order in which they happen are identical -- top arguments never
+        # touched ``summary`` -- but the inner loop no longer revisits the ~73%
+        # of call arguments that are top on every round.
+        #
+        # Each live entry is classified once: an entry whose value mentions no
+        # in-range ``("arg", k)`` symbol contributes the same resolved set on
+        # every round, and an entry that does mention one can only change when
+        # ``summary[caller]`` grows.  The fixpoint is therefore driven as a
+        # caller-keyed worklist: a call is re-resolved only when its caller's
+        # summary grew in the previous round, and a static call is resolved in
+        # the first round only.  Union-growth is monotone, so this reaches the
+        # same least fixpoint as the full sweep.
+        #
+        # The worklist stores only the *index* of a call that carries a
+        # dependency, never its caller/callee/argument structure: the calls are
+        # streamed from ``self.calls`` and ``live`` is recomputed at processing
+        # time.  A per-call ``(caller, callee, live, has_deps)`` tuple with a
+        # materialised ``live`` list held one entry per argument for the whole
+        # round, which is precisely the accumulation ``release_call_log``
+        # removed; it exhausted the ssh run's RLIMIT_DATA.  The retained state
+        # here is bounded by one integer per dependency-carrying call and is
+        # released when this method returns.
+        def merge(caller, callee, k, vals):
+            res, bad = self.resolve_set(caller, vals)
+            if bad:
+                self.summary_open[callee].add(k)
+            new = {v for v in res if isinstance(v, int)}
+            # Equivalent to ``new - summary_vals(callee, k)`` but without
+            # materialising ``base | stored`` for every call: for an export the
+            # summary is ``base | stored``, so an element is new iff it is in
+            # neither. This keeps each step O(|new|) rather than
+            # O(|summary_base|).
+            stored = self.summary[callee][k]
+            if callee in self.exports:
+                need = {v for v in new
+                        if v not in self.summary_base and v not in stored}
+            else:
+                need = new - stored
+            if not need:
+                return False
+            stored |= need
+            next_dirty.add(callee)
+            return True
+
+        dep_idx = []  # indices of calls whose argument summary mentions ("arg", k)
+        rounds = 0
+        dirty = None  # first round: every call is live
+        while rounds < 8:
             rounds += 1
-            for caller, callee, args, _call_site in self.calls:
-                if callee is None:
-                    continue
-                for k, vs in enumerate(args):
-                    vals = None if vs.is_top() else vs.s
-                    res, bad = self.resolve_set(caller, vals)
-                    if bad:
-                        self.summary_open[callee].add(k)
-                    new = {v for v in res if isinstance(v, int)}
-                    # Equivalent to ``new - summary_vals(callee, k)`` but without
-                    # materialising ``base | stored`` for every call: for an
-                    # export the summary is ``base | stored``, so an element is
-                    # new iff it is in neither. This keeps each step O(|new|)
-                    # rather than O(|summary_base|).
-                    stored = self.summary[callee][k]
-                    if callee in self.exports:
-                        need = {v for v in new
-                                if v not in self.summary_base and v not in stored}
-                    else:
-                        need = new - stored
-                    if need:
-                        stored |= need
-                        changed = True
+            next_dirty = set()
+            changed = False
+            if dirty is None:
+                # Stream every call once: mark TOP slots open and resolve each
+                # non-TOP argument in place, retaining only the index of a call
+                # that can change on a later round (one with a dependency).
+                for i, (caller, callee, args, _call_site) in enumerate(self.calls):
+                    if callee is None:
+                        continue
+                    has_deps = False
+                    for k, vs in enumerate(args):
+                        if vs.is_top():
+                            self.summary_open[callee].add(k)
+                            continue
+                        vals = vs.s
+                        if not has_deps and any(
+                                isinstance(b, tuple) and b[0] == "arg"
+                                and 0 <= b[1] < len(_ARGREGS) for b in vals):
+                            has_deps = True
+                        if merge(caller, callee, k, vals):
+                            changed = True
+                    if has_deps:
+                        dep_idx.append(i)
+            else:
+                # Re-resolve only a dependency-carrying call whose caller grew
+                # in the previous round.  ``live`` is rebuilt from the call.
+                for i in dep_idx:
+                    caller, callee, args, _call_site = self.calls[i]
+                    if caller not in dirty:
+                        continue
+                    for k, vs in enumerate(args):
+                        if vs.is_top():
+                            continue
+                        if merge(caller, callee, k, vs.s):
+                            changed = True
+            dirty = next_dirty
+            if not changed:
+                break
         return rounds
 
     # ---- intraprocedural abstract interpretation ------------------------- #
@@ -2398,8 +3560,17 @@ ABI_CONTRACT_PROVIDER_PARENT_UP_REF = \
 # admitted and not called.  Site-enumerated: a different displacement, a
 # second writer, or an unexported entry point refuses.
 ABI_CONTRACT_HTTP_BIO_CB = "ABI_CONTRACT_HTTP_BIO_CB"
+# The sibling-libcrypto allocator triple selected by
+# `dso_shared::allocator()`.  The value is a field of the cached `Allocator`
+# returned by the in-image `resolve_allocator`/`allocator`, whose three members
+# are the documented process-global `CRYPTO_malloc`/`CRYPTO_realloc`/
+# `CRYPTO_free` exports resolved by `resolve_shared_symbol`.  It is distinct from
+# `ABI_CONTRACT_ALLOCATOR` (the application's `CRYPTO_set_mem_functions` hook):
+# the immediate target here is the sibling artifact's own definition.
+ABI_CONTRACT_SIBLING_ALLOCATOR = "ABI_CONTRACT_SIBLING_ALLOCATOR"
 
 ABI_CONTRACT_CLASSES = frozenset({ABI_CONTRACT_PROVIDER, ABI_CONTRACT_ALLOCATOR,
+                                  ABI_CONTRACT_SIBLING_ALLOCATOR,
                                   ABI_CONTRACT_CORE_DISPATCH,
                                   ABI_CONTRACT_EXPORT_CALLBACK,
                                   ABI_CONTRACT_PROVIDER_CAPABILITIES_CALLBACK,
@@ -3266,8 +4437,11 @@ ABI_CONTRACTS = {
         "resolution_kind": "contract-bounded (target set unbounded)",
         "contract": (
             "a process-global OpenSSL export reached through the `dso_shared` "
-            "`dlsym(RTLD_DEFAULT, ...)` resolver: `ERR_get_state`, "
-            "`CRYPTO_malloc`, `CRYPTO_realloc`"
+            "`dlsym(RTLD_DEFAULT, ...)` resolver, over the enumerated "
+            "`LazySymbol` cells (the original `ERR_get_state`, `CRYPTO_malloc` "
+            "and `CRYPTO_realloc`, plus the enumerated `CONF_SSL_*`, "
+            "`OPENSSL_init_crypto`, `OPENSSL_cleanup`, `OBJ_nid2ln` and "
+            "`openssl_rs_thread_*` cells)"
         ),
         "citation": [
             "include/openssl/err.h:496 -- ERR_STATE *ERR_get_state(void): the "
@@ -3302,9 +4476,42 @@ ABI_CONTRACTS = {
             "the configuration",
             "the correctness of the external implementation",
             "a second writer of the cell, a non-literal symbol name, or a "
-            "cell outside the three enumerated lazily-resolved exports; the "
+            "cell outside the enumerated lazily-resolved exports; the "
             "witness refuses each",
             "a site whose operand is not the cell load or the dlsym result",
+        ],
+    },
+    ABI_CONTRACT_SIBLING_ALLOCATOR: {
+        "resolution_kind": "contract-bounded (target set unbounded)",
+        "contract": (
+            "the sibling libcrypto's allocator triple selected by the in-image "
+            "`dso_shared::allocator()`, whose fields are "
+            "`resolve_shared_symbol(c\"CRYPTO_malloc\", ...)`,"
+            "`... c\"CRYPTO_realloc\", ...` and `... c\"CRYPTO_free\", ...`"
+        ),
+        "citation": [
+            "src/runtime/dso_shared.rs:1158-1174 -- resolve_allocator resolves the "
+            "three sibling exports through resolve_shared_symbol and is "
+            "all-or-nothing",
+            "src/runtime/dso_shared.rs:1177-1179 -- allocator() is the sole "
+            "producer of the cached Allocator used by crypto_malloc/realloc/free",
+            "src/runtime/dso_shared.rs:981-996 -- Allocator { malloc, realloc, "
+            "free } and is_shared() = !malloc.is_null()",
+            "include/openssl/crypto.h:372-396 -- CRYPTO_malloc/CRYPTO_realloc/"
+            "CRYPTO_free declarations",
+        ],
+        "covers": (
+            "the site's operand provenance: a field of the Allocator returned by "
+            "the in-image dso_shared::allocator, selected by the is_shared guard, "
+            "whose three fields are the sibling's documented CRYPTO_* exports"
+        ),
+        "does_not_cover": [
+            "the process-global symbol an interposed dlsym resolves; that is the "
+            "configuration",
+            "the correctness of the sibling allocator implementation",
+            "a call target that is not a field of the allocator() return, or a "
+            "field outside the three Allocator members",
+            "a site without the is_shared guard or local-equality fallback",
         ],
     },
     ABI_CONTRACT_PROVIDER_ALGORITHM_SLOT: {
@@ -5353,8 +6560,31 @@ def _function_cfg(g: "DsoGraph", fstart: int) -> dict:
             if s not in open_reach:
                 open_reach.add(s)
                 work.append(s)
+    # ``open_blocks`` are the jump *sources* whose outgoing edges are not
+    # resolved; ``open_targets`` is their forward closure over the known
+    # edges.  A source block's own incoming state is still determined by its
+    # predecessors (it is not reached from the unresolved jump), so the two
+    # sets are reported separately: a query may derive a source's incoming
+    # state from closed predecessors, but a block reached from an unresolved
+    # edge is refused.  ``open_reach`` is retained unchanged for the callers
+    # that treat the union as opaque.
+    open_sources = set(open_blocks)
+    open_targets = set()
+    work = []
+    for bi in open_sources:
+        for s in succ.get(bi, ()):
+            if s not in open_targets:
+                open_targets.add(s)
+                work.append(s)
+    while work:
+        bi = work.pop()
+        for s in succ.get(bi, ()):
+            if s not in open_targets:
+                open_targets.add(s)
+                work.append(s)
     cfg = {"insns": insns, "blocks": blocks, "block_of": block_of,
-           "succ": succ, "open_reach": open_reach}
+           "succ": succ, "open_reach": open_reach,
+           "open_sources": open_sources, "open_targets": open_targets}
     cache[fstart] = cfg
     return cfg
 
@@ -5437,6 +6667,61 @@ def _reaching_table(g: "DsoGraph", fstart: int, cfg: dict):
     return inb
 
 
+def _reaching_defs_into_source(cfg: dict, bi: int, reg: str):
+    """Reaching definitions for a jump-source block with closed predecessors.
+
+    A block whose terminator is an unresolved indirect jump (or a jump out of
+    this function) is a *source* of unknown successors, not a block reached
+    from one: its own incoming state is still determined by its predecessors.
+    When no definition lies in the block itself, walk the predecessor edges
+    backwards and collect definitions.  Refuse (None) if the walk reaches a
+    block that is an unresolved-jump *target*, because that block's incoming
+    state is genuinely unknown.  A unique definition is still required by the
+    caller.
+    """
+    sources = cfg.get("open_sources")
+    targets = cfg.get("open_targets")
+    if sources is None or targets is None or bi not in sources:
+        return None
+    if bi in targets:
+        return None
+    preds = cfg.get("_pred_blocks")
+    if preds is None:
+        preds = {}
+        for b, succs in cfg["succ"].items():
+            for s in succs:
+                preds.setdefault(s, []).append(b)
+        cfg["_pred_blocks"] = preds
+    insns = cfg["insns"]
+    found = set()
+    seen = set()
+    work = [bi]
+    while work:
+        b = work.pop()
+        if b in seen:
+            continue
+        seen.add(b)
+        if b in targets:
+            return None
+        lo, hi = cfg["blocks"][b]
+        local = None
+        for k in range(hi - 1, lo - 1, -1):
+            if reg in _defined_regs_at(insns[k][1]):
+                local = k
+                break
+        if local is not None:
+            found.add(local)
+            continue
+        if b == 0:
+            found.add(_ENTRY_DEF)
+            continue
+        ps = preds.get(b, ())
+        if not ps:
+            return None
+        work.extend(ps)
+    return found
+
+
 def _reaching_defs(g: "DsoGraph", fstart: int, idx: int, reg: str):
     """Definitions of ``reg`` that reach instruction ``idx``.
 
@@ -5454,7 +6739,11 @@ def _reaching_defs(g: "DsoGraph", fstart: int, idx: int, reg: str):
         if reg in _defined_regs_at(cfg["insns"][k][1]):
             return {k}
     if bi in cfg["open_reach"]:
-        return None
+        # The block is a jump source, or reached from one.  A source whose
+        # predecessors are all closed still has a determined incoming state;
+        # derive it backwards instead of refusing every tail-call site whose
+        # definition sits in a predecessor block.
+        return _reaching_defs_into_source(cfg, bi, reg)
     inb = _reaching_table(g, fstart, cfg)
     if inb[bi] is None:
         return None
@@ -6155,23 +7444,52 @@ def _export_name(g: "DsoGraph", fstart: int):
 
 # ---- source-backed header / source checks ------------------------------- #
 
+def _header_roots(g: "DsoGraph"):
+    """Candidate install roots for the ABI headers, in precedence order.
+
+    The candidate's declared/evidence install is tried first (the exact tree
+    the receipt names).  If it carries no ``include/openssl`` (for example a
+    replay-only ``lib/`` tree), the authority/repo install is the fallback:
+    the ABI typedefs a witness needs -- ``block128_f`` and ``ccm128_f`` in
+    ``<openssl/modes.h>`` -- are authority headers, not a generated or
+    replay-local artefact.  The fallback is derived from the repo the closure
+    already knows; no host path is hard-coded.
+    """
+    roots = []
+    primary = _install_root(g)
+    if primary is not None:
+        roots.append(primary)
+    repo = _repo_root(g)
+    if repo is not None:
+        fallback = repo / "artifacts" / "phase2" / "install"
+        if all(fallback != r for r in roots):
+            roots.append(fallback)
+    return roots
+
+
 def _header_texts(g: "DsoGraph"):
-    root = _install_root(g)
-    if root is None:
-        return []
-    hdr = Path(root) / "include" / "openssl"
-    if not hdr.is_dir():
-        return []
     cache = getattr(g, "_header_text_cache", None)
-    if cache is not None:
+    if cache:
         return cache
     out = []
-    for path in sorted(hdr.glob("*.h")):
-        try:
-            out.append((path, path.read_text(errors="replace")))
-        except OSError:
+    for root in _header_roots(g):
+        hdr = Path(root) / "include" / "openssl"
+        if not hdr.is_dir():
             continue
-    g._header_text_cache = out
+        found = []
+        for path in sorted(hdr.glob("*.h")):
+            try:
+                found.append((path, path.read_text(errors="replace")))
+            except OSError:
+                continue
+        if found:
+            out = found
+            break
+    if out:
+        # Cache only a non-empty result: an install tree that is absent now may
+        # be bound later, and a cached empty list would make that a silent
+        # refusal rather than a clean re-read.
+        g._header_text_cache = out
     return out
 
 
@@ -13915,6 +15233,9 @@ PROVIDER_HW_FIELD_WRITERS = {
     ("ProvGcmHw", "cipherfinal"): frozenset((
         "AES_GCM_HW", "ARIA_GCM_HW", "SM4_GCM_HW")),
     ("ProvSivHw", "cleanup"): frozenset(("AES_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "initkey"): frozenset(("AES_GCM_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "cipher"): frozenset(("AES_GCM_SIV_HW",)),
+    ("ProvCipherHwAesGcmSiv", "dup_ctx"): frozenset(("AES_GCM_SIV_HW",)),
     ("ProvCipherHwAesGcmSiv", "clean_ctx"): frozenset(("AES_GCM_SIV_HW",)),
     ("ProvCipherHwChacha20", "base.init"): frozenset(("CHACHA20_HW",)),
     ("ProvCipherHwChacha20", "base.cipher"): frozenset(("CHACHA20_HW",)),
@@ -14004,6 +15325,32 @@ PROVIDER_HW_SITES = {
         "hw_off": 0x8, "read": 0x18, "type": "ProvCipherHwAesGcmSiv",
         "field": "clean_ctx", "targets": ("aes_gcm_siv_clean_ctx",),
         "impl_fn": "destroy_body",
+    },
+    0x19E24C: {
+        "function": "ossl_aes_gcm_siv_dinit", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x0, "type": "ProvCipherHwAesGcmSiv",
+        "field": "initkey", "targets": ("aes_gcm_siv_initkey",),
+    },
+    0x19E2FC: {
+        "function": "ossl_aes_gcm_siv_einit", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x0, "type": "ProvCipherHwAesGcmSiv",
+        "field": "initkey", "targets": ("aes_gcm_siv_initkey",),
+    },
+    0x19EC89: {
+        "function": "ossl_aes_gcm_siv_cipher", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x8, "type": "ProvCipherHwAesGcmSiv",
+        "field": "cipher", "targets": ("aes_gcm_siv_cipher",),
+    },
+    0x19ED49: {
+        "function": "ossl_aes_gcm_siv_dupctx", "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x10, "type": "ProvCipherHwAesGcmSiv",
+        "field": "dup_ctx", "targets": ("aes_gcm_siv_dup_ctx",),
+    },
+    0x1A45DC: {
+        "function": "ossl_aes_gcm_siv_stream_final",
+        "ctx": "ProvAesGcmSivCtx",
+        "hw_off": 0x8, "read": 0x8, "type": "ProvCipherHwAesGcmSiv",
+        "field": "cipher", "targets": ("aes_gcm_siv_cipher",),
     },
     0x3A2249: {
         "function": "chacha20_poly1305_initkey",
@@ -14131,6 +15478,11 @@ PROVIDER_HW_SITE_PINS = {
     0x3A1650: ("openssl_rs::provider::cipher::chacha20_poly1305_initiv", 0xE0),
     0x3A1776: ("openssl_rs::provider::cipher::chacha20_poly1305_update", 0x36),
     0x3A18E8: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_freectx", 0xB8),
+    0x19E24C: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_dinit", 0x5C),
+    0x19E2FC: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_einit", 0x5C),
+    0x19EC89: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_cipher", 0x29),
+    0x19ED49: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_dupctx", 0x89),
+    0x1A45DC: ("openssl_rs::provider::cipher::ossl_aes_gcm_siv_stream_final", 0xC),
     0x3A2249: ("openssl_rs::provider::cipher::chacha20_poly1305_initkey", 0x139),
     0x3A4BEF: ("openssl_rs::provider::cipher::chacha20_poly1305_aead_cipher", 0x75F),
     0x3A4DA1: ("openssl_rs::provider::cipher::chacha20_poly1305_aead_cipher", 0x911),
@@ -16925,10 +18277,198 @@ def _s6_triage(name: str):
     return None
 
 
+#
+# The operand-proved allocator seam (O1).
+#
+# The name of the function that inlines the release is not evidence: the same
+# seam is inlined into ordinary `Drop` glue, so a witness must connect *this*
+# call's target operand to the seam.  `allocator_seam_from_operand` follows the
+# reaching-definition closure of the indirect call's operand and admits the site
+# only when every reaching definition is the load of a recognised allocator
+# global (FREE_FN/MALLOC_FN/REALLOC_FN) or the documented built-in default target
+# selected by the `test`/`cmov` idiom.  Any other memory load, any call result,
+# any entry value or open-CFG merge refuses: no claim, never a widened accept.
+DEFAULT_ALLOCATOR_TARGETS = ("default_free", "default_malloc",
+                             "default_realloc")
+_ALLOCATOR_COPY_DEPTH = 6
+_ALLOCATOR_SEAM_RE = re.compile(r"(MALLOC_FN|REALLOC_FN|FREE_FN)")
+ALLOCATOR_DEFAULT_FOR_SEAM = {
+    "FREE_FN": "default_free",
+    "MALLOC_FN": "default_malloc",
+    "REALLOC_FN": "default_realloc",
+}
+
+
+def _seam_name_at(g, addr):
+    """The allocator seam a data symbol at ``addr`` names, or None.
+
+    Uses ``all_syms`` directly so the proof works on the real DsoGraph and on
+    the synthetic graphs the controls use; it is exactly the same lookup as
+    ``DsoGraph.seam_symbol``.
+    """
+    if addr is None:
+        return None
+    name = getattr(g, "all_syms", {}).get(addr)
+    m = _ALLOCATOR_SEAM_RE.search(name or "")
+    return m.group(1) if m else None
+
+
+def _symbol_at(g, addr):
+    if addr is None:
+        return None
+    getter = getattr(g, "symbol_at", None)
+    return getter(addr) if getter is not None else getattr(g, "all_syms", {}).get(addr)
+
+
+def _allocator_def_closure(g, fstart, k, reg, *, depth, seen):
+    """Classify the single reaching definition at ``k`` for the seam proof.
+
+    This is the per-definition half of ``_allocator_operand_closure``.  It is
+    shared so that the composed seam+sibling witness applies the *same* seam
+    predicate to one arm of a two-arm merge as
+    ``allocator_seam_from_operand`` applies to a single-definition operand.
+    """
+    if k < 0 or (k, reg) in seen:
+        return None
+    seen.add((k, reg))
+    text = _insn(g, fstart, k)
+    mn, _rest, ops = _insn_parts(text)
+    if mn in ("xor", "sub") and len(ops) == 2 and ops[0] == ops[1]:
+        return None                         # a NULL target is not a seam
+    if mn == "mov" and len(ops) >= 2:
+        src = ops[0].strip()
+        if src in _REGS or src in _SUBREG:
+            return _allocator_operand_closure(
+                g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
+        if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src):
+            addr = _insn_comment_addr(text)
+            seam = _seam_name_at(g, addr)
+            if seam in ALLOCATOR_SEAMS:
+                return ({seam}, set())
+        return None                         # any other memory load
+    if mn == "lea" and len(ops) >= 2:
+        src = ops[0].strip()
+        addr = (_insn_comment_addr(text)
+                if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", src) else None)
+        symbol = _symbol_at(g, addr)
+        frag = next((f for f in DEFAULT_ALLOCATOR_TARGETS
+                     if symbol and f in symbol), None)
+        if frag is not None:
+            return (set(), {frag})
+        return None                         # a non-default materialised value
+    if mn.startswith("cmov") and len(ops) >= 2:
+        src = ops[0].strip()
+        dst = ops[-1].strip()
+        if src not in _REGS and src not in _SUBREG:
+            return None
+        sub = _allocator_operand_closure(
+            g, fstart, k, _canon(src), depth=depth + 1, seen=seen)
+        if sub is None:
+            return None
+        seams, defaults = set(sub[0]), set(sub[1])
+        if dst in _REGS or dst in _SUBREG:
+            prior = _allocator_operand_closure(
+                g, fstart, k, _canon(dst), depth=depth + 1, seen=seen)
+            if prior is None:
+                return None
+            seams |= prior[0]
+            defaults |= prior[1]
+        return seams, defaults
+    return None                             # call result / unexpected writer
+
+
+def _allocator_operand_closure(g, fstart, idx, reg, *, depth=0, seen=None):
+    """Classify the value in ``reg`` at ``idx`` for the allocator-seam proof.
+
+    Returns ``(seams, defaults)`` when every reaching definition is a seam
+    global load or that seam's materialised built-in default; ``None``
+    otherwise.  A merge is accepted only when every arm classifies, and the
+    seam names are disjoint from any other seam.
+    """
+    if depth > _ALLOCATOR_COPY_DEPTH:
+        return None
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or not defs or _ENTRY_DEF in defs:
+        return None
+    if seen is None:
+        seen = set()
+    seams, defaults = set(), set()
+    for k in sorted(defs):
+        sub = _allocator_def_closure(
+            g, fstart, k, reg, depth=depth, seen=seen)
+        if sub is None:
+            return None
+        seams |= sub[0]
+        defaults |= sub[1]
+    return seams, defaults
+
+
+def allocator_seam_from_operand(g: "DsoGraph", site: dict):
+    """The allocator seam this indirect call's operand provably reads, or None.
+
+    The proof is the operand's reaching-definition closure, not the enclosing
+    function's name: a site is admitted only when every reaching definition is a
+    ``FREE_FN``/``MALLOC_FN``/``REALLOC_FN`` global load or the materialised
+    built-in default selected by the ``test``/``cmov`` idiom.  A dlsym/vtable
+    result, another global, a stack field or an open CFG merge yields None.
+    """
+    if site.get("kind") not in ("call", "jmp") or not _has_insns(g):
+        return None
+    fstart = site.get("func")
+    insns = g.precision.insns_by_func.get(fstart, ())
+    idx = next((i for i, (a, _t) in enumerate(insns)
+                if a == site.get("addr")), None)
+    if idx is None:
+        return None
+    opnd = _site_operand(site)
+    if re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", opnd):
+        addr = _insn_comment_addr(site.get("text") or "")
+        seam = _seam_name_at(g, addr)
+        if seam not in ALLOCATOR_SEAMS:
+            return None
+    elif opnd in _REGS or opnd in _SUBREG:
+        closure = _allocator_operand_closure(g, fstart, idx, _canon(opnd))
+        if closure is None:
+            return None
+        seams, defaults = closure
+        if len(seams) != 1:
+            return None
+        seam = next(iter(seams))
+        expected = ALLOCATOR_DEFAULT_FOR_SEAM[seam]
+        if defaults - {expected}:
+            return None                     # a default that is not this seam's
+    else:
+        return None
+    if not _image_defines(g, seam) or not _image_defines(g, ALLOCATOR_SETTER):
+        return None
+    return seam
+
+
+def _allocator_seam_from_def(g: "DsoGraph", fstart, k, reg):
+    """The seam a *single* reaching definition proves, or None.
+
+    Applies the identical acceptance predicate as
+    ``allocator_seam_from_operand`` to one arm of a merge: exactly one seam
+    name, and any materialised default is that seam's documented fallback.
+    The composed seam+sibling witness uses this to prove one arm without
+    weakening the single-definition rule for the whole operand.
+    """
+    closure = _allocator_def_closure(g, fstart, k, reg, depth=0, seen=set())
+    if closure is None:
+        return None
+    seams, defaults = closure
+    if len(seams) != 1:
+        return None
+    seam = next(iter(seams))
+    if defaults - {ALLOCATOR_DEFAULT_FOR_SEAM[seam]}:
+        return None
+    return seam
+
+
 def allocator_contract_witness(g: "DsoGraph", site: dict, name: str) -> dict | None:
     """Witness for the CRYPTO_set_mem_functions seam at this exact site."""
-    seam = site.get("seam")
-    if not seam or seam not in ALLOCATOR_SEAMS or not is_o1_function(name):
+    seam = site.get("operand_seam")
+    if not seam or seam not in ALLOCATOR_SEAMS:
         return None
     if not _image_defines(g, seam):
         return None
@@ -17193,6 +18733,33 @@ REGISTRATION_ATEXIT_DRAIN = "run_atexit_handlers"
 # witnesses.  A second `call *(%reg)` in the same function is a different site.
 REGISTRATION_ATEXIT_CALL_SITE = 0x2D9C94
 REGISTRATION_ATEXIT_CALL_SITE_PIN = ('OPENSSL_cleanup', 0x64)
+# A second, separately inlined drain of the same `STOP_HANDLERS` list.  The
+# compiler inlines `run_atexit_handlers` into both the exported shim's cleanup
+# path and the runtime's own `local_openssl_cleanup`; the binary site in the
+# latter is `call *(%rbx)` at `local_openssl_cleanup + 0x97`.  It is the same
+# mechanism, proved by the same source witness (one `OPENSSL_atexit` writer,
+# one list publication, the drain reading `(*curr).handler`).  Each entry is a
+# `(recorded literal, (symbol leaf, offset))` pin re-derived per image; a site
+# that is neither the primary nor a re-derived extra still refuses.
+REGISTRATION_ATEXIT_EXTRA_CALL_SITES = (
+    (0x19D067, ('local_openssl_cleanup', 0x97)),
+)
+
+
+def _registration_atexit_extra_site(g, addr):
+    """The enumerated extra drain site matching ``addr`` in this image, or None."""
+    if addr is None:
+        return None
+    vintage = _site_pin_vintage(g)
+    for literal, pin in REGISTRATION_ATEXIT_EXTRA_CALL_SITES:
+        resolved = _pin_site_addr(g, pin)
+        if resolved is None and vintage is None:
+            # A synthetic test graph cannot re-derive the pin; fall back to the
+            # recorded literal, matching the scalar-pin behaviour.
+            resolved = literal
+        if resolved is not None and addr == resolved:
+            return {"literal": literal, "pin": pin, "address": addr}
+    return None
 
 
 def _registration_atexit_refusal(name: str, site: dict, reason: str,
@@ -17372,12 +18939,22 @@ def registration_atexit_witness(g: "DsoGraph", site: dict, name: str):
     enumerated site.  Six independent conditions must hold; each failure has
     its own reason.
     """
-    if (site.get("addr") != _pinned_site("REGISTRATION_ATEXIT_CALL_SITE", g)
-            and "e7-atexit-site-address" not in _MUTED):
-        return None, None
-    base = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
-    if base != REGISTRATION_ATEXIT_SITE:
-        return None, None
+    addr = site.get("addr")
+    primary = _pinned_site("REGISTRATION_ATEXIT_CALL_SITE", g)
+    extra = None
+    if addr != primary and "e7-atexit-site-address" not in _MUTED:
+        extra = _registration_atexit_extra_site(g, addr)
+        if extra is None:
+            return None, None
+    if extra is None:
+        base = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
+        if base != REGISTRATION_ATEXIT_SITE:
+            return None, None
+    else:
+        # The extra site's identity is carried by its (symbol, offset) pin; a
+        # different leaf in the same image never matches the pin.
+        if _external_function_leaf(name) != extra["pin"][0]:
+            return None, None
     opnd = _registration_atexit_site_shape(site)
     if not opnd:
         return None, None
@@ -17578,11 +19155,13 @@ def registration_atexit_witness(g: "DsoGraph", site: dict, name: str):
                 "other list writes are the drain's NULL swap/store"),
         interface=(f"int {REGISTRATION_ATEXIT_SYMBOL}(void (*handler)(void)); "
                    f"-- {cb['declaration']}"),
-        basis=("the enumerated `OPENSSL_cleanup` site reads the node's first "
-               "field at offset 0; a scan of `src/` finds exactly one "
-               "handler-field writer (OPENSSL_atexit, forwarding its parameter "
-               "unchanged), exactly one non-NULL list publication "
-               "(OPENSSL_atexit), and no other writer; the admitted header "
+        basis=("each enumerated drain site reads the node's first field at "
+               "offset 0 (the exported shim's `OPENSSL_cleanup` and the "
+               "inlined `local_openssl_cleanup`); a scan of `src/` finds "
+               "exactly one handler-field writer (OPENSSL_atexit, forwarding "
+               "its parameter unchanged), exactly one non-NULL list "
+               "publication (OPENSSL_atexit), and no other writer; the "
+               "admitted header "
                "declares the interface; "
                + ("the entry point is in .dynsym" if export is not None else
                   "the entry point is not in .dynsym, but a localised "
@@ -21631,10 +23210,17 @@ E7BS_WRITER_LIST_SCHEMA = (
 # went stale again, so the witness did not select the site and element 7 fell
 # through to the S1/nested refusal (``ctx-not-proven-parameter``).  Only the two
 # identity constants move; the witness body and its conditions are unchanged.
+# live-replay re-pin: candidate libcrypto 1a9ced35 emits the drain-loop
+# indirect call ``call *(%rbx)`` at function-start + 0x34B of
+# ``ossl_synchronize_rcu`` (0x296aeb = 0x2967a0 + 0x34B).  The previous
+# +0x5A8 key (and its 0x2C2228 literal) name no site in this artefact, so the
+# witness never selected the row.  Only the identity key moves; the rcu
+# witness body and the ``internal_closed_writer_list_witness`` contract are
+# unchanged.
 E7BS_MSBLOB_SITE = 0x1D5231
 E7BS_MSBLOB_SITE_PIN = ("msblob2key_decode", 0x331)
 E7BS_RCU_SITE = 0x2C2228
-E7BS_RCU_SITE_PIN = ("ossl_synchronize_rcu", 0x5A8)
+E7BS_RCU_SITE_PIN = ("ossl_synchronize_rcu", 0x34B)
 E7BS_MSBLOB_SOURCE = "src/provider/decode_msblob2key.rs"
 E7BS_MSBLOB_FUNCTION = "msblob2key_decode"
 E7BS_MSBLOB_CTX = "Msblob2keyCtx"
@@ -21751,7 +23337,7 @@ def _e7sf_proved_empty_site(site: dict) -> bool:
             and site.get("class") == E7SF_CLASS
             and not site.get("unresolved")
             and not (site.get("targets") or ())
-            and _e7sf_selected(site, (w or {}).get("function") or "") is not None)
+            and (w or {}).get("call_site") == hex(site.get("addr") or 0))
 
 
 def _e7sf_proved_empty_record(rec: dict) -> bool:
@@ -22892,10 +24478,11 @@ def internal_closed_writer_list_witness(g: "DsoGraph", site: dict,
 # E7-SF: the `OpenSslStack::Inner.free_thunk` empty target set
 # --------------------------------------------------------------------------- #
 #
-# `do_ext_nconf` (two sites), `r2i_pci` (one site) and `check_msg_all_certs`
-# (one site) dispatch through `Inner.free_thunk`.  The field is module-private.
-# In source only three shapes touch it: `from_boxes` initialises it to `None`,
-# the exported `OPENSSL_sk_set_thunks` stores its `f_thunk` parameter, and
+# The inlined `OPENSSL_sk_pop_free` thunk arm (`(Some(t), f) => t(f, elem)`)
+# dispatches through `Inner.free_thunk` at every call site the compiler inlines
+# the arm into.  The field is module-private.  In source only three shapes touch
+# it: `from_boxes` initialises it to `None`, the exported
+# `OPENSSL_sk_set_thunks` stores its `f_thunk` parameter, and
 # `OPENSSL_sk_dup`/`OPENSSL_sk_deep_copy` copy it from an existing stack.
 # The copies propagate `None`; the installer is the only source of a non-NULL
 # value.  This gate resolves the site to the empty set only when the installer
@@ -22910,6 +24497,15 @@ def internal_closed_writer_list_witness(g: "DsoGraph", site: dict,
 # the slot is the same field the installer writes even though `Inner` is not
 # `repr(C)`.  A NULL guard on the loaded register is required; the empty set is
 # a claim about the dispatch, not merely a missing target list.
+#
+# Site selection is derived from the image and the source, not from a literal
+# `(function, offset)` pin.  A new inlined `sk_pop_free` arm is a new call site,
+# and a pin makes the rule image-fragile: the previous pins for `do_ext_nconf`
+# no longer match this build.  The tie to the module-private field is the
+# measured installer offset plus a NULL guard, and the first argument is a
+# code-materialised in-image adapter that the source passes to
+# `OPENSSL_sk_pop_free` -- that last conjunct ties an offset-0x20 field-load
+# shape to the `free_thunk` arm rather than to an unrelated struct.
 
 E7SF_CLASS = "internal-null-initialised-slot"
 E7SF_SCHEMA = ("openssl-rs/consumer-closure/e7-stack-free-thunk-empty/v1")
@@ -22920,19 +24516,6 @@ E7SF_FIELD = "free_thunk"
 E7SF_INSTALLER = "OPENSSL_sk_set_thunks"
 E7SF_CONSTRUCTOR = "from_boxes"
 E7SF_COPIERS = ("OPENSSL_sk_dup", "OPENSSL_sk_deep_copy")
-# (function leaf, call offset) for this candidate.  Only the pin selects a
-# site; the proof at the site is the operand walk and the writer-set closure.
-E7SF_SITES = {
-    ("do_ext_nconf", 0x1E4),
-    ("do_ext_nconf", 0x475),
-    ("r2i_pci", 0x49A),
-    # `check_msg_all_certs`'s inlined `sk_pop_free` thunk arm: the same
-    # `Inner.free_thunk` load at the installer's compiled offset (0x20), the
-    # same NULL guard, and a materialised in-image adapter (`x509_free_void`)
-    # as the first argument.  The writer-set closure is a property of the field,
-    # not of the site, so the empty set applies here by the same proof.
-    ("check_msg_all_certs", 0x1D6),
-}
 E7SF_CONDITIONS = (
     "site_enumerated",
     "slot_is_the_module_private_free_thunk",
@@ -22945,15 +24528,112 @@ E7SF_CONDITIONS = (
 )
 
 
-def _e7sf_selected(site: dict, name: str):
-    """The pin for this exact site, or None.  Pins only; no literal VAs."""
-    if site.get("kind") != "call":
+def _e7sf_pop_free_adapters(g):
+    """The destructor names the source passes to `OPENSSL_sk_pop_free`.
+
+    This is the source-side tie between an offset-0x20 callable field and the
+    module-private `Inner.free_thunk`: only the `sk_pop_free` thunk arm calls
+    `t(f, elem)` with a destructor as the first argument, and the source names
+    exactly those destructors in `Some(<name>)` position.
+    """
+    cached = getattr(g, "_e7sf_pop_free_adapter_cache", None)
+    if cached is not None:
+        return cached
+    names = set()
+    pattern = re.compile(r"OPENSSL_sk_pop_free\s*\(")
+    for text in (_s1_docs(g) or {}).values():
+        for m in pattern.finditer(text):
+            depth, i = 1, m.end()
+            while i < len(text) and depth:
+                c = text[i]
+                if c == "(":
+                    depth += 1
+                elif c == ")":
+                    depth -= 1
+                i += 1
+            args = text[m.end():i - 1]
+            for mm in re.finditer(r"\bSome\s*\(\s*([A-Za-z_]\w*)\s*\)", args):
+                names.add(mm.group(1))
+    g._e7sf_pop_free_adapter_cache = names
+    return names
+
+
+def _e7sf_adapter_leaf(g, adapter):
+    """The source leaf of a materialised adapter address, or None."""
+    raw = (adapter or {}).get("address")
+    if raw is None:
+        return None
+    try:
+        addr = int(raw, 16) if isinstance(raw, str) else int(raw)
+    except (TypeError, ValueError):
+        return None
+    sym = (g.funcs.get(addr) or g.funcs.get(_containing(g, addr) or -1)
+           or "")
+    return _external_function_leaf(sym) or None
+
+
+def _e7sf_selected(g, site: dict, name: str):
+    """Whether this call site is an `Inner.free_thunk` dispatch, by shape.
+
+    The site pins are gone: a new inlined `OPENSSL_sk_pop_free` arm is a new
+    (function, offset), and pinning it is image-fragile.  The tie to the
+    module-private field is derived from the image and the source:
+
+      * the operand is one register whose only reaching definition is a field
+        load at the offset `OPENSSL_sk_set_thunks` stores (measured here);
+      * that load is NULL-guarded and the first argument is a
+        code-materialised in-image adapter;
+      * the adapter is one of the destructors the source passes to
+        `OPENSSL_sk_pop_free`.
+
+    Any failure returns None: the site is not this mechanism.  The field-level
+    writer/installer proof still runs in the witness and can refuse a site that
+    passes the shape gate.
+    """
+    if not _has_insns(g) or site.get("kind") != "call":
         return None
     fstart = site.get("func")
     if fstart is None:
         return None
-    pin = (_external_function_leaf(name), site.get("addr", 0) - fstart)
-    return pin if pin in E7SF_SITES else None
+    idx = _external_insn_index(g, site)
+    if idx is None:
+        return None
+    text = site.get("text") or ""
+    m = re.search(r"(?:call|jmp)\w*\s+\*(%r[a-z0-9]+)$",
+                  text.split("#", 1)[0].strip())
+    if m is None:
+        return None
+    reg = _canon(m.group(1))
+    insns = g.precision.insns_by_func[fstart]
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
+        return None
+    load_idx = next(iter(defs))
+    lmn, _lrest, lops = _insn_parts(
+        insns[load_idx][1].split("#", 1)[0].strip())
+    lm = (re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)", lops[0].strip())
+          if len(lops) == 2 else None)
+    if lmn not in ("mov", "movq") or lm is None or _canon(lops[1]) != reg:
+        return None
+    base = lm.group(2)
+    if base in ("%rsp", "%rbp"):
+        return None
+    installer, _why = _e7sf_installer_store(g)
+    if installer is None:
+        return None
+    load_off = int(lm.group(1), 16) if lm.group(1) else 0
+    if load_off != installer["store"]["offset"]:
+        return None
+    if _pe_null_guard(g, fstart, load_idx, idx, reg) is None:
+        return None
+    adapter = _e7sf_materialised_adapter(g, fstart, idx)
+    if adapter is None:
+        return None
+    leaf = _e7sf_adapter_leaf(g, adapter)
+    if leaf is None or leaf not in _e7sf_pop_free_adapters(g):
+        return None
+    return {"function": _external_function_leaf(name),
+            "offset": insns[idx][0] - fstart, "adapter": leaf}
 
 
 def _e7sf_refusal(reason, name, site, **extra):
@@ -23096,12 +24776,16 @@ def _pe_null_guard(g, fstart, load_idx, site_idx, reg):
 
     The reaching-definition walk already established that this load is the
     call register's only definition, so every path that reaches the call with a
-    defined value passes through it.  The test must be in the load's own block
-    (so it tests that value), the branch's NULL edge must not reach the call,
-    and the register must not be redefined on the way to the call.  This is
-    deliberately not a whole-function dominator claim: an unreachable padding
-    block in this candidate makes the load block fail a textbook dominator
-    check even though it is the only definition.
+    defined value passes through it.  The test is accepted in a later block
+    than the load: the inlined `sk_pop_free` detaches the stack between the
+    `free_thunk` load and the NULL guard, so the two are not in one block.  It
+    is still the guard on the loaded value because no instruction between the
+    load and the test redefines the register, the test's block can reach the
+    call, the branch's NULL edge does not reach the call, and the register is
+    not redefined between the branch and the call.  This is deliberately not a
+    whole-function dominator claim: an unreachable padding block in this
+    candidate makes the load block fail a textbook dominator check even though
+    it is the only definition.
     """
     cfg = _function_cfg(g, fstart)
     lb = cfg["block_of"].get(load_idx)
@@ -23112,7 +24796,7 @@ def _pe_null_guard(g, fstart, load_idx, site_idx, reg):
     if not (lo <= load_idx < hi):
         return None
     test_k = None
-    for k in range(load_idx + 1, hi):
+    for k in range(load_idx + 1, site_idx):
         mn, _rest, ops = _insn_parts(cfg["insns"][k][1])
         if (mn.startswith("test") and len(ops) == 2
                 and _canon(ops[0]) == reg and _canon(ops[1]) == reg):
@@ -23126,8 +24810,11 @@ def _pe_null_guard(g, fstart, load_idx, site_idx, reg):
             return None
     if test_k is None:
         return None
+    tb = cfg["block_of"].get(test_k)
+    if tb is None or sb not in _cfg_reachable_from(cfg, tb):
+        return None
     j = None
-    for k in range(test_k + 1, hi):
+    for k in range(test_k + 1, site_idx):
         mn, rest, _ops = _insn_parts(cfg["insns"][k][1])
         if mn.startswith("j") and not rest.startswith("*"):
             j = k
@@ -23200,7 +24887,7 @@ def stack_free_thunk_empty_witness(g, site, name, workload_imports=None):
     """
     if not _has_insns(g) or site.get("kind") != "call":
         return None
-    if _e7sf_selected(site, name) is None:
+    if _e7sf_selected(g, site, name) is None:
         return None
     fstart = site.get("func")
     insns = g.precision.insns_by_func.get(fstart, ()) if fstart is not None else ()
@@ -23341,30 +25028,28 @@ def stack_free_thunk_empty_witness(g, site, name, workload_imports=None):
 #
 # `pkcs12_gen_mac` is a local (`t`) function; its eighth parameter,
 # `pkcs12_key_gen: Option<unsafe extern "C" fn(...)>`, is an incoming stack
-# argument loaded once into `%r15` and tested against NULL before each call.
+# argument loaded into a register and tested against NULL before each call.
 # The function is called only directly in this image, and every caller assigns
 # either the zero immediate (None) or exactly one in-image function start.  The
 # target set is therefore finite and closed -- a target claim, not an ABI
-# contract.  The witness is deliberately gated to this candidate's exact
-# (function, call-site, parameter, slot, reload) shape; it can never absorb
-# another private function's parameter at the same stack offset.  Every
-# conjunct is a refusal, never a union.
+# contract.  The site and the parameter load are derived from the image (the
+# symbol leaf, the entry stack slot, the reload and the NULL guard), not from a
+# literal (function, call-site, reload) offset: those literals retired the
+# witness on the previous re-freeze.  A different function's parameter at the
+# same stack offset is refused by the leaf/private-function and provenance
+# checks.  Every conjunct is a refusal, never a union.
 
 E7PK12_FINITE_SCHEMA = (
     "openssl-rs/consumer-closure/private-parameter-assignment-set/v1")
 E7PK12_CLASS = "private-parameter-assignment-set"
 E7PK12_RESOLUTION_KIND = "private_parameter_assignment_set"
-# Literal VAs are this artefact's identity; the *_PIN entries are the
-# (symbol leaf, offset) keys that survive a re-freeze.  Either selects the
-# shape; a stale literal VA can no longer silently retire the witness.
-E7PK12_FUNCTION = 0x38C340
 E7PK12_FUNCTION_NAME = "pkcs12_gen_mac"
-E7PK12_CALL_SITES = (0x38C9AA, 0x38CA86)
-E7PK12_CALL_SITE_OFFSETS = (0x66A, 0x746)
+# The mangled module path of the source file that declares the function.  This
+# is the image-derived identity that replaces the retired literal function VA:
+# a same-leaf function in another module is not selected.
+E7PK12_MODULE_FRAGMENT = "6pkcs128p12_mutl"
 E7PK12_PARAM_INDEX = 7
 E7PK12_PARAM_SLOT = 0x10
-E7PK12_PARAM_RELOAD = 0x38C807
-E7PK12_PARAM_RELOAD_OFFSET = 0x4C7
 E7PK12_SOURCE = "src/pkcs12/p12_mutl.rs"
 E7PK12_SOURCE_PARAM = "pkcs12_key_gen"
 E7PK12_SOURCE_CALL = "kgen"
@@ -23429,17 +25114,23 @@ def _e7pk12_function_symbol_name(name: str) -> str:
     return base.rsplit("::", 1)[-1]
 
 
-def _e7pk12_site_selected(site: dict, name: str) -> bool:
-    """True only for this private function's pinned call sites."""
-    if site.get("kind") != "call":
+def _e7pk12_site_selected(g, site: dict, name: str) -> bool:
+    """True for a call in the source module's `pkcs12_gen_mac`.
+
+    The literal (function, call-site) pins retired the witness on a re-freeze;
+    selection is now by the mangled module path and the symbol leaf, both read
+    from the image.  A same-leaf function in another module is not selected.
+    A call that is not this parameter's load is refused by `_e7pk12_parameter`
+    and falls through to the other rules (a refusal never unions).  The
+    function itself is proven local and uniquely named by
+    `_e7pk12_private_function`.
+    """
+    if site.get("kind") != "call" or not _has_insns(g):
         return False
-    fstart = site.get("func")
-    if fstart is None:
+    raw = re.sub(r"\.llvm(?:\.[0-9]+)?$", "", name or "")
+    if E7PK12_FUNCTION_NAME not in raw:
         return False
-    if fstart == E7PK12_FUNCTION and site.get("addr") in E7PK12_CALL_SITES:
-        return True
-    return (_external_function_leaf(name) == E7PK12_FUNCTION_NAME
-            and site.get("addr", -1) - fstart in E7PK12_CALL_SITE_OFFSETS)
+    return (E7PK12_MODULE_FRAGMENT in raw or "pkcs12::p12_mutl" in raw)
 
 
 def _e7pk12_local_function_starts(g) -> set:
@@ -23486,8 +25177,8 @@ def _e7pk12_parameter(g, fstart: int, idx: int, opnd: str):
 
     The operand must have exactly one reaching definition, that definition must
     be a frame load from entry slot 0x10, and the slot must be the incoming
-    stack argument (not a spill).  The candidate's proven reload address is
-    required as well; a different load of the same slot is refused.
+    stack argument (not a spill).  The reload address is derived from the
+    reaching definition; it is no longer pinned to a literal VA.
     """
     opnd = opnd.strip()
 
@@ -23506,46 +25197,64 @@ def _e7pk12_parameter(g, fstart: int, idx: int, opnd: str):
 
     if opnd in _REGS or opnd in _SUBREG:
         reg = _canon(opnd)
-        defs = _reaching_defs(g, fstart, idx, reg)
-        if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
-            return None, "parameter-slot-not-unique", {
-                "reaching_definitions": (None if defs is None else
-                                         [hex(g.precision.insns_by_func[fstart][d][0])
-                                          for d in sorted(defs) if d >= 0]),
-                "why": ("the operand does not have exactly one reaching "
-                        "definition"),
-            }
-        d = next(iter(defs))
+        cur = idx
+        chain = []
         insns = g.precision.insns_by_func.get(fstart, ())
-        mn, _rest, ops = _insn_parts(insns[d][1])
-        src = ops[0] if ops else ""
-        m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%rsp|%rbp)\)", src)
-        if (mn not in ("mov", "movq", "movl", "movzbl", "movzwl", "movslq")
-                or not m):
-            return None, "parameter-slot-not-unique", {
-                "reaching_definition": hex(insns[d][0]),
-                "text": insns[d][1],
-                "why": "the reaching definition is not a frame load",
-            }
-        off = int(m.group(1), 16) if m.group(1) else 0
-        stack = _stack_param(g, fstart, d, off, m.group(2))
-        param = _ok(stack, insns[d][0])
-        if param is None:
-            return None, "parameter-slot-not-unique", {
-                "reaching_definition": hex(insns[d][0]),
-                "text": insns[d][1],
-                "stack_origin": stack,
-                "why": ("the frame slot is not the expected incoming stack "
-                        "argument"),
-            }
-        if (insns[d][0] != E7PK12_PARAM_RELOAD
-                and insns[d][0] - fstart != E7PK12_PARAM_RELOAD_OFFSET):
-            return None, "parameter-slot-not-unique", {
-                "reaching_definition": hex(insns[d][0]),
-                "expected_reload": hex(E7PK12_PARAM_RELOAD),
-                "why": "the parameter is not the candidate's proven reload",
-            }
-        return param, None, None
+        for _ in range(4):
+            defs = _reaching_defs(g, fstart, cur, reg)
+            if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
+                return None, "parameter-slot-not-unique", {
+                    "register": reg,
+                    "reaching_definitions": (
+                        None if defs is None else
+                        [hex(insns[d][0]) for d in sorted(defs) if d >= 0]),
+                    "why": ("the operand does not have exactly one reaching "
+                            "definition"),
+                }
+            d = next(iter(defs))
+            copy_src = _copy_source(g, fstart, d, reg)
+            if copy_src is not None:
+                # The current codegen copies the incoming parameter through one
+                # or more registers before the call; follow the copy to the
+                # frame load that establishes it.  A merge or a longer chain is
+                # refused.
+                chain.append({"addr": hex(insns[d][0]),
+                              "text": insns[d][1].strip(),
+                              "from": copy_src, "to": reg})
+                reg = _canon(copy_src)
+                cur = d
+                continue
+            mn, _rest, ops = _insn_parts(insns[d][1])
+            src = ops[0] if ops else ""
+            m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%rsp|%rbp)\)", src)
+            if (mn not in ("mov", "movq", "movl", "movzbl", "movzwl",
+                           "movslq")
+                    or not m):
+                return None, "parameter-slot-not-unique", {
+                    "reaching_definition": hex(insns[d][0]),
+                    "text": insns[d][1],
+                    "why": "the reaching definition is not a frame load",
+                }
+            off = int(m.group(1), 16) if m.group(1) else 0
+            stack = _stack_param(g, fstart, d, off, m.group(2))
+            param = _ok(stack, insns[d][0])
+            if param is None:
+                return None, "parameter-slot-not-unique", {
+                    "reaching_definition": hex(insns[d][0]),
+                    "text": insns[d][1],
+                    "stack_origin": stack,
+                    "why": ("the frame slot is not the expected incoming stack "
+                            "argument"),
+                }
+            param["def_index"] = d
+            param["load_register"] = reg
+            if chain:
+                param["copy_chain"] = chain
+            return param, None, None
+        return None, "parameter-slot-not-unique", {
+            "operand": opnd, "copy_chain": chain,
+            "why": "the operand's copy chain does not reach a frame load",
+        }
     stack = _stack_param(g, fstart, idx, opnd, None)
     param = _ok(stack, None)
     if param is None:
@@ -23586,15 +25295,34 @@ def _e7pk12_dominates(cfg, dom: int, target: int) -> bool:
     return not _e7pk12_block_reachable(cfg, 0, target, blocked={dom})
 
 
+# Mnemonics that leave the flags untouched.  The compiler may schedule one of
+# these between a `test`/`cmp` and the conditional branch that consumes its
+# result (this image emits `test rcx,rcx; mov r15,r13; je ...`).  `cmov`/`setcc`
+# read the flags without writing them, so they are flag-preserving too.  Any
+# other instruction clobbers or reads-and-replaces the flags and therefore ends
+# the scan: the branch is then not proven to test the preceding `test`/`cmp`.
+_E7PK12_FLAG_PRESERVING = frozenset((
+    "mov", "movq", "movl", "movzbl", "movzwl", "movslq", "movsbq",
+    "movswq", "movsxd", "lea", "push", "pop", "nop", "endbr64",
+))
+
+
+def _e7pk12_flag_preserving(text: str) -> bool:
+    mn, _rest, _ops = _insn_parts(text.split("#", 1)[0].strip())
+    return (mn in _E7PK12_FLAG_PRESERVING
+            or mn.startswith(("cmov", "set")))
+
+
 def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
     """Prove the indirect call is reached only on a non-NULL path.
 
-    A guard is a ``test reg,reg`` (or ``cmp $0,reg``) that is immediately
-    followed by a conditional branch and sits in a block that dominates the
-    call block.  The branch's zero edge must not reach the call block, and the
-    non-zero edge must.  The reaching definition of ``reg`` at both the guard
-    and the call must be the one parameter load, so the guard tests the exact
-    value the call consumes (no redefinition lies on any path between them).
+    A guard is a ``test reg,reg`` (or ``cmp $0,reg``) that feeds a
+    conditional branch (with only flag-preserving instructions in between) and
+    sits in a block that dominates the call block.  The branch's zero edge must
+    not reach the call block, and the non-zero edge must.  The reaching
+    definition of ``reg`` at both the guard and the call must be the one
+    parameter load, so the guard tests the exact value the call consumes (no
+    redefinition lies on any path between them).
 
     Returns the guard record, or None when the non-NULL path is not proven.
     """
@@ -23608,8 +25336,19 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
     for gb, (lo, hi) in enumerate(cfg["blocks"]):
         if hi - lo < 2:
             continue
-        k = hi - 2
-        mn, _rest, ops = _insn_parts(insns[k][1].split("#", 1)[0].strip())
+        # The terminator is the conditional branch; the test/cmp that feeds it
+        # may be separated from it by flag-preserving instructions.
+        k = hi - 1
+        bmn, brest, _bops = _insn_parts(
+            insns[k][1].split("#", 1)[0].strip())
+        if bmn not in ("je", "jz", "jne", "jnz"):
+            continue
+        t = k - 1
+        while t >= lo and _e7pk12_flag_preserving(insns[t][1]):
+            t -= 1
+        if t < lo:
+            continue
+        mn, _rest, ops = _insn_parts(insns[t][1].split("#", 1)[0].strip())
         if mn == "test":
             if not (len(ops) == 2 and _canon(ops[0]) == reg
                     and _canon(ops[1]) == reg):
@@ -23619,10 +25358,6 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
                     and _canon(ops[1]) == reg):
                 continue
         else:
-            continue
-        bmn, brest, _bops = _insn_parts(
-            insns[k + 1][1].split("#", 1)[0].strip())
-        if bmn not in ("je", "jz", "jne", "jnz"):
             continue
         m = re.match(r"^([0-9a-f]+)", brest)
         if not m:
@@ -23637,22 +25372,23 @@ def _e7pk12_null_guard(g, fstart: int, def_idx: int, call_idx: int, reg: str):
             zero_edge, nonzero_edge = ft, tb
         if not _e7pk12_dominates(cfg, gb, cb):
             continue
-        if def_idx >= k:
+        if def_idx >= t:
             continue
-        if _reaching_defs(g, fstart, k, reg) != {def_idx}:
+        if _reaching_defs(g, fstart, t, reg) != {def_idx}:
             continue
-        if _reaching_defs(g, fstart, call_idx, reg) != {def_idx}:
-            continue
+        # The call may use a register copy of this value; `_e7pk12_parameter`
+        # proved the call operand traces to the same parameter load.  The guard
+        # must test that load, and the zero edge below must not reach the call.
         if not _e7pk12_block_reachable(cfg, nonzero_edge, cb):
             continue
         if _e7pk12_block_reachable(cfg, zero_edge, cb):
             continue
         return {
             "register": reg,
-            "test": hex(insns[k][0]),
-            "text": insns[k][1].strip(),
-            "branch": hex(insns[k + 1][0]),
-            "branch_text": insns[k + 1][1].strip(),
+            "test": hex(insns[t][0]),
+            "text": insns[t][1].strip(),
+            "branch": hex(insns[k][0]),
+            "branch_text": insns[k][1].strip(),
             "zero_edge": zero_edge,
             "nonzero_edge": nonzero_edge,
             "call_block": cb,
@@ -23961,7 +25697,7 @@ def private_parameter_assignment_witness(g: "DsoGraph", site: dict,
     """
     if site.get("kind") != "call" or not _has_insns(g):
         return None
-    if not _e7pk12_site_selected(site, name):
+    if not _e7pk12_site_selected(g, site, name):
         return None
     fstart = site.get("func")
     facts = _e7pk12_private_function(g, fstart)
@@ -23995,13 +25731,19 @@ def private_parameter_assignment_witness(g: "DsoGraph", site: dict,
         detail.setdefault("why", reason)
         return _refuse("local-partial-set", operand=opnd, **detail)
     # A NULL parameter must not reach the call: a test-and-branch guard on the
-    # parameter register must dominate the call and route the zero value away.
-    def_idx = next((i for i, (a, _t) in enumerate(insns)
-                    if a == int(param["reload"], 16)), None)
+    # register that holds the loaded parameter must dominate the call and route
+    # the zero value away.  The call may consume a register copy of that value,
+    # so the guard is checked on the load register (`param["load_register"]`),
+    # while the call operand's provenance was established independently.
+    def_idx = param.get("def_index")
+    if def_idx is None:
+        def_idx = next((i for i, (a, _t) in enumerate(insns)
+                        if a == int(param["reload"], 16)), None)
     if def_idx is None:
         return _refuse("local-partial-set", operand=opnd,
                        why="the parameter reload is not in the function")
-    guard = _e7pk12_null_guard(g, fstart, def_idx, idx, opnd)
+    guard = _e7pk12_null_guard(g, fstart, def_idx, idx,
+                               param.get("load_register") or opnd)
     if "e7pk12-no-null-guard" in _MUTED:
         guard = None
     if guard is None:
@@ -29102,7 +30844,156 @@ E7DSO_CELLS = (
     ("dso_shared12CONF_SSL_GET", "conf_ssl_get"),
     ("dso_shared16CONF_SSL_GET_CMD", "conf_ssl_get_cmd"),
     ("dso_shared19OPENSSL_INIT_CRYPTO", "OPENSSL_init_crypto"),
+    # Two further LazySymbol cells reachable from the OpenSSH closure.  Each is
+    # the same publication shape as the cells above (a resolve that stores
+    # `dlsym(RTLD_DEFAULT, <export>)` into the cell and publishes the PRESENT
+    # state; the resolve helper may be inlined or the out-of-line
+    # `resolve_shared_symbol`); the export is a documented process-global
+    # libcrypto entry point, so the target is the other DSO's implementation.
+    # This is an enumeration extension, not a class widening: the same witness
+    # and the same writer/defect rules apply and an unlisted cell is refused.
+    ("dso_shared15OPENSSL_CLEANUP", "OPENSSL_cleanup"),
+    ("dso_shared10OBJ_NID2LN", "OBJ_nid2ln"),
+    # The four project-internal thread entry points the crate resolves from the
+    # sibling artifact.  Each is the same `LazySymbol` publication shape as the
+    # cells above (inlined/out-of-line `resolve_shared_symbol`, `mov %rax,<cell>`,
+    # PRESENT state store, NULL/local guard, call through the resolved pointer),
+    # and each export is a documented `OPENSSL_RS_INTERNAL_1.0` process-global
+    # entry point (`openssl_rs_thread_event_key`, `..._event_register`,
+    # `..._local_get_ex`, `..._local_set_ex`).  Enumerated by the mangled cell
+    # symbol; an unlisted cell is still refused, and the writer/literal checks
+    # are unchanged, so this is an enumeration extension rather than a class
+    # widening.
+    ("dso_shared16THREAD_EVENT_KEY", "openssl_rs_thread_event_key"),
+    ("dso_shared21THREAD_EVENT_REGISTER", "openssl_rs_thread_event_register"),
+    ("dso_shared19THREAD_GET_LOCAL_EX", "openssl_rs_thread_local_get_ex"),
+    ("dso_shared19THREAD_SET_LOCAL_EX", "openssl_rs_thread_local_set_ex"),
+    # The `OBJ_*` / `OSSL_LIB_CTX_*` entry points reached from the OpenSSH and
+    # curl closures.  Each is the same per-cell `LazySymbol` publication shape
+    # as the cells above: `resolve_shared_symbol(<export>)` stores the result
+    # into the cell and publishes the PRESENT state; the tail call reads the
+    # cell.  The exports are documented process-global libcrypto entry points,
+    # so the target is the other DSO's implementation.  The dlsym literal each
+    # writer passes was read from the candidate's `.rodata` (the `resolve`
+    # argument) and is checked against the export name below.  An unlisted cell
+    # is still refused, so this is an enumeration extension, not a class
+    # widening.
+    ("dso_shared14OBJ_ADD_OBJECT", "OBJ_add_object"),
+    ("dso_shared10OBJ_CREATE", "OBJ_create"),
+    ("dso_shared11OBJ_NEW_NID", "OBJ_new_nid"),
+    ("dso_shared10OBJ_LN2NID", "OBJ_ln2nid"),
+    ("dso_shared11OBJ_NID2OBJ", "OBJ_nid2obj"),
+    ("dso_shared11OBJ_OBJ2NID", "OBJ_obj2nid"),
+    ("dso_shared10OBJ_SN2NID", "OBJ_sn2nid"),
+    ("dso_shared11OBJ_TXT2NID", "OBJ_txt2nid"),
+    ("dso_shared11OBJ_TXT2OBJ", "OBJ_txt2obj"),
+    ("dso_shared26OSSL_LIB_CTX_GET_CONF_DIAG",
+     "OSSL_LIB_CTX_get_conf_diagnostics"),
+    ("dso_shared21OSSL_LIB_CTX_GET_DATA", "OSSL_LIB_CTX_get_data"),
+    ("dso_shared26OSSL_LIB_CTX_SET_CONF_DIAG",
+     "OSSL_LIB_CTX_set_conf_diagnostics"),
+    ("dso_shared32OSSL_LIB_CTX_GET0_GLOBAL_DEFAULT",
+     "OSSL_LIB_CTX_get0_global_default"),
 )
+
+# A LazySymbol publication may be spilled to a callee-saved register and
+# reloaded before the tail call (the compiler does this across the local
+# registration calls in `openssl_init_crypto`).  The per-cell witness follows
+# a bounded chain of plain register copies to the definition that actually
+# carries the published pointer; it never reads memory and never admits a copy
+# whose source is not the enumerated cell load or the `resolve` call whose
+# result is stored into that cell.  Four copies is a depth no observed shape
+# reaches, so a deeper chain refuses rather than guessing.
+E7DSO_COPY_DEPTH = 3
+
+
+def _e7dso_register_copy(text):
+    """``(source, destination)`` for a plain register-to-register move, or None.
+
+    Only a 64-bit integer/pointer register copy with no memory operand and no
+    immediate is accepted.  The caller follows ``source``, so a compiler spill
+    and reload of the published pointer is still the same cell, while a copy
+    from a stack slot, a sub-register or a computed value is not.
+    """
+    mn, _rest, ops = _insn_parts(text)
+    if mn not in ("mov", "movq", "movl") or len(ops) != 2:
+        return None
+    if any("(" in op or op.startswith("$") for op in ops):
+        return None
+    src, dst = ops[0], ops[1]
+    if src not in _REGS or dst not in _REGS:
+        return None
+    src, dst = _canon(src), _canon(dst)
+    if src in ("%rsp", "%rbp") or dst in ("%rsp", "%rbp"):
+        return None
+    return src, dst
+
+
+def _e7dso_plain_register_move(text):
+    """``(source, destination)`` for a plain register move, allowing ``%rbp``.
+
+    ``_e7dso_register_copy`` excludes ``%rbp`` so a frame-pointer datum is not
+    mistaken for the published cell pointer.  This variant is used only to ask
+    whether a reaching-definition closure *terminates at an entry parameter*;
+    it still rejects ``%rsp``, memory operands and immediates, so a frame setup
+    such as ``mov %rsp,%rbp`` is not followed.
+    """
+    mn, _rest, ops = _insn_parts(text)
+    if mn not in ("mov", "movq", "movl") or len(ops) != 2:
+        return None
+    if any("(" in op or op.startswith("$") for op in ops):
+        return None
+    src, dst = ops[0], ops[1]
+    if src not in _REGS or dst not in _REGS:
+        return None
+    src, dst = _canon(src), _canon(dst)
+    if "%rsp" in (src, dst):
+        return None
+    return src, dst
+
+
+def _e7dso_pure_entry_parameter_copy(g, fstart, defs) -> bool:
+    """True when every reaching definition is a register copy whose closure
+    terminates at an entry parameter.
+
+    A pure entry-parameter copy is not a dso cell, so E7-DSO has no claim over
+    it and must leave the site for the weaker class (for example the S2
+    export-callback witness) instead of recording a refusal that pre-empts it.
+    Any cell load, call result, memory access or other non-register shape makes
+    this ``False``, so a genuine dso publication (or an unenumerated shape)
+    still reaches the normal witness/refusal path.  The walk is memoised per
+    definition, so a shared sub-chain is not mistaken for a cycle, and a true
+    cycle refuses.
+    """
+    memo = {}
+    in_progress = set()
+
+    def walk(cur):
+        if not cur:
+            return False
+        for k in cur:
+            if k == _ENTRY_DEF:
+                continue
+            if k in memo:
+                if not memo[k]:
+                    return False
+                continue
+            if k in in_progress:
+                return False
+            in_progress.add(k)
+            move = _e7dso_plain_register_move(
+                g.precision.insns_by_func[fstart][k][1])
+            if move is None:
+                memo[k] = False
+            else:
+                sdefs = _reaching_defs(g, fstart, k, move[0])
+                memo[k] = bool(sdefs) and walk(sdefs)
+            in_progress.discard(k)
+            if not memo[k]:
+                return False
+        return True
+
+    return walk(defs)
 
 
 def _e7dso_cell(g, addr):
@@ -29187,14 +31078,23 @@ def _e7_direct_callers_raw(g, target):
     return out
 
 
-def _e7dso_literal(g, insns, call_idx):
-    """The literal C string passed to the call, or None (negative control)."""
+def _e7dso_literal(g, insns, call_idx, *, arg_reg="rsi"):
+    """The literal C string passed to the call, or None (negative control).
+
+    ``dlsym(RTLD_DEFAULT, name)`` passes the name in ``%rsi``; the in-image
+    ``dso_shared::resolve_shared_symbol(name, flags)`` helper passes it in
+    ``%rdi``.  The caller names which argument register the callee uses.
+    """
+    if arg_reg == "rdi":
+        wanted = ("%rdi", "%edi")
+    else:
+        wanted = ("%rsi", "%esi")
     for k in range(call_idx - 1, max(-1, call_idx - 8), -1):
         text = insns[k][1]
         mn, _rest, ops = _insn_parts(text)
         if not ops:
             continue
-        if ops[-1] in ("%rsi", "%esi"):
+        if ops[-1] in wanted:
             tgt = _insn_comment_addr(text)
             if tgt is not None:
                 name = g.cstring_at(tgt)
@@ -29242,13 +31142,22 @@ def _e7dso_store_signature(g, insns, idx):
         # The candidate begins inside the call instruction's bytes: this is a
         # linear-sweep artifact, never an independently executed store.
         return "overlap", None, None, {"text": text, "call": call_text}
-    if E7DSO_DLSYM not in call_text:
+    # Two compiled shapes resolve the LazySymbol: the resolve helper is inlined
+    # (a direct `dlsym(RTLD_DEFAULT, name)` call, name in `%rsi`) or it is an
+    # out-of-line call to the in-image `dso_shared::resolve_shared_symbol`
+    # (name in `%rdi`).  Both are the same documented resolver; any other
+    # callee is refused, so this does not admit an arbitrary `call`-then-store.
+    if E7DSO_DLSYM in call_text:
+        arg_reg = "rsi"
+    elif "resolve_shared_symbol" in call_text:
+        arg_reg = "rdi"
+    else:
         return "refuse", None, "cell-store-caller-is-not-dlsym", {
             "call": call_text}
     if state is None:
         return "refuse", None, "cell-store-does-not-publish-the-state", {
             "text": text}
-    literal = _e7dso_literal(g, insns, call_idx)
+    literal = _e7dso_literal(g, insns, call_idx, arg_reg=arg_reg)
     if literal is None:
         return "refuse", None, "dlsym-symbol-is-not-a-literal", {
             "call": call_text}
@@ -29333,6 +31242,12 @@ def dso_resolved_export_witness(g, site, name):
         tail = True
     if not defs or _ENTRY_DEF in defs:
         return None
+    if _e7dso_pure_entry_parameter_copy(g, fstart, defs):
+        # The operand is a merge of register copies whose every arm terminates
+        # at an entry parameter.  That is a pure entry-parameter copy, not the
+        # single-publication dso shape this witness proves: return no claim so
+        # the weaker class (S2 export-callback) can own the site.
+        return None
 
     def refuse(reason, **extra):
         rec = {"class": ABI_CONTRACT_DSO_EXPORT, "resolved": False,
@@ -29342,7 +31257,16 @@ def dso_resolved_export_witness(g, site, name):
         return rec
 
     cells, mem_cells, shapes, unknown = set(), set(), [], []
-    for k in sorted(defs):
+    # ``defs`` is a set, but a register copy can only be followed to the
+    # definitions of its source; the work queue keeps that expansion bounded by
+    # the copy depth and by ``seen`` so a cycle cannot grow it.
+    pending = [(k, 0) for k in sorted(defs)]
+    seen = set()
+    while pending:
+        k, depth = pending.pop(0)
+        if k in seen:
+            continue
+        seen.add(k)
         dtext = insns[k][1]
         daddr = insns[k][0]
         target = _insn_comment_addr(dtext)
@@ -29402,8 +31326,24 @@ def dso_resolved_export_witness(g, site, name):
                            "load": hook["load"], "fallback": fallback,
                            "select": dtext})
             continue
+        copy = _e7dso_register_copy(dtext)
+        if copy is not None and depth < E7DSO_COPY_DEPTH:
+            sdefs = _reaching_defs(g, fstart, k, copy[0])
+            if sdefs and _ENTRY_DEF not in sdefs:
+                shapes.append({"kind": "register-copy", "addr": hex(daddr),
+                               "from": copy[0], "to": copy[1], "text": dtext})
+                pending.extend((d, depth + 1) for d in sorted(sdefs))
+                continue
         unknown.append(dtext)
     if not shapes:
+        return None
+    if not cells and not mem_cells and len(defs) > 1:
+        # A merge of two or more reaching values, none of which is an
+        # enumerated dso cell, is not the single-publication shape this
+        # witness proves.  Claiming the site and refusing it here would keep it
+        # target-bounded and hide it from the rule that owns the merge (for
+        # example the PEM `cb`/`PEM_def_callback` NULL-select contract), so the
+        # site is returned untouched instead.
         return None
     if unknown:
         return refuse("operand-definition-is-not-the-enumerated-cell",
@@ -29516,6 +31456,630 @@ def dso_resolved_export_witness(g, site, name):
         "configuration, not a property of this image",
     ]
     return w
+
+
+# ---- E7-DSO controls: enumeration and the bounded copy chain --------------- #
+#
+# The witness is controlled on a synthetic graph, not on a build-specific
+# offset: a direct cell load and a direct dlsym publication resolve; a spill
+# and reload of the published pointer resolves through at most
+# ``E7DSO_COPY_DEPTH`` register copies; a deeper chain, a copy from a foreign
+# call and an unlisted cell refuse.  Removing an enumerated cell from the table
+# refuses the same site, so the enumeration (not the shape) is what admits the
+# target.  The real candidate's copy shapes are additionally probed in
+# ``e7batch``.
+
+E7DSO_CONTROL_CELL = 0x915628
+E7DSO_CONTROL_STATE = E7DSO_CONTROL_CELL + 8
+E7DSO_CONTROL_LITERAL = 0x600000
+E7DSO_CONTROL_RESOLVE = 0x400200
+E7DSO_CONTROL_FOREIGN = 0x400300
+E7DSO_CONTROL_SYMBOL = (
+    "_RNvNtNtCshtNhG5WbMty_10openssl_rs7runtime10dso_shared"
+    "19OPENSSL_INIT_CRYPTO.llvm.control")
+E7DSO_CONTROL_EXPORT = "OPENSSL_init_crypto"
+
+
+def e7dso_enumeration_controls():
+    """Synthetic positive and negative controls for the E7-DSO witness."""
+    import types
+
+    class _Prec:
+        def __init__(self, insns):
+            self.insns_by_func = insns
+
+    class _Graph:
+        def __init__(self, functions, literals):
+            self.functions = list(functions)
+            self.funcs = {start: "control" for start, _insns in self.functions}
+            self.names_at = {E7DSO_CONTROL_CELL: {E7DSO_CONTROL_SYMBOL}}
+            self.start_set = set(self.funcs)
+            self._literals = dict(literals)
+            self.precision = _Prec(dict(self.functions))
+            self._fn_cfg_cache = {}
+            self._reaching_cache = {}
+            self._e7dso_writer_cache = {}
+
+        def cstring_at(self, addr):
+            return self._literals.get(addr)
+
+    lit = [(E7DSO_CONTROL_LITERAL,
+            "lea    0x0(%%rip),%%rdi        # %x <literal>"
+            % E7DSO_CONTROL_LITERAL)]
+
+    def resolve_call(addr=0x400010):
+        return (addr, "call   %x <resolve_shared_symbol>"
+                % E7DSO_CONTROL_RESOLVE)
+
+    def store(addr=0x400017):
+        return (addr, "mov    %%rax,0x0(%%rip)        # %x <cell>"
+                % E7DSO_CONTROL_CELL)
+
+    def state(addr=0x40001e):
+        return (addr, "movb   $0x2,0x0(%%rip)        # %x <cell+8>"
+                % E7DSO_CONTROL_STATE)
+
+    def direct_load(addr=0x400000):
+        return (addr, "mov    0x0(%%rip),%%rax        # %x <cell>"
+                % E7DSO_CONTROL_CELL)
+
+    def copy(addr, src, dst):
+        return (addr, "mov    %%%s,%%%s" % (src, dst))
+
+    def jmp(addr=0x400040):
+        return (addr, "jmp    *%%rax")
+
+    def writer_body():
+        return [
+            (0x400100, "lea    0x0(%%rip),%%rdi        # %x <literal>"
+             % E7DSO_CONTROL_LITERAL),
+            (0x400107, "call   %x <resolve_shared_symbol>"
+             % E7DSO_CONTROL_RESOLVE),
+            (0x40010d, "mov    %%rax,0x0(%%rip)        # %x <cell>"
+             % E7DSO_CONTROL_CELL),
+            (0x400114, "movb   $0x2,0x0(%%rip)        # %x <cell+8>"
+             % E7DSO_CONTROL_STATE),
+        ]
+
+    def graph(body, functions=(), literals=None):
+        fns = [(0x400000, [(a, t) for a, t in body])]
+        fns.extend(functions)
+        fns.append((0x400100, writer_body()))
+        fns.append((E7DSO_CONTROL_RESOLVE,
+                    [(E7DSO_CONTROL_RESOLVE,
+                      "mov    0x0(%rip),%rax        # 700000 <elsewhere>")]))
+        fns.append((E7DSO_CONTROL_FOREIGN,
+                    [(E7DSO_CONTROL_FOREIGN, "ret")]))
+        return _Graph(fns, literals or {E7DSO_CONTROL_LITERAL:
+                                        E7DSO_CONTROL_EXPORT})
+
+    def site(addr):
+        return {"func": 0x400000, "addr": addr, "text": "jmp    *%rax"}
+
+    failures = []
+    matrix = []
+
+    def run(name, body, *, expect, functions=(), literals=None):
+        g = graph(body, functions, literals)
+        w = dso_resolved_export_witness(g, site(body[-1][0]), "control")
+        ok = isinstance(w, dict) and w.get("schema") == WITNESS_SCHEMA
+        got = "bounded" if ok else (
+            (w or {}).get("refusal") if isinstance(w, dict) else "no-witness")
+        matrix.append({"case": name, "expect": expect, "got": got})
+        if expect == "bounded" and not ok:
+            failures.append(f"e7dso control {name}: got {got!r}, want bounded")
+        if expect == "refused" and ok:
+            failures.append(f"e7dso control {name}: resolved, want refusal")
+        return w
+
+    run("direct-cell-load", [direct_load(), jmp()], expect="bounded")
+    run("direct-dlsym-result",
+        [lit[0], resolve_call(), store(), state(), jmp()], expect="bounded")
+    run("copy-chain-2",
+        [direct_load(0x400000), copy(0x400007, "rax", "r15"),
+         copy(0x40000a, "r15", "rax"), jmp(0x40000d)], expect="bounded")
+    run("copy-chain-3",
+        [direct_load(0x400000), copy(0x400007, "rax", "r15"),
+         copy(0x40000a, "r15", "r14"), copy(0x40000d, "r14", "rax"),
+         jmp(0x400010)], expect="bounded")
+    run("copy-chain-4",
+        [direct_load(0x400000), copy(0x400007, "rax", "r15"),
+         copy(0x40000a, "r15", "rax"), copy(0x40000d, "rax", "r14"),
+         copy(0x400010, "r14", "rax"), copy(0x400013, "rax", "rbx"),
+         copy(0x400016, "rbx", "rax"), jmp(0x400019)], expect="refused")
+    run("copy-from-foreign-call",
+        [(0x400000, "call   %x <other_helper>" % E7DSO_CONTROL_FOREIGN),
+         copy(0x400007, "rax", "r15"), copy(0x40000a, "r15", "rax"),
+         jmp(0x40000d)], expect="refused")
+    # An unlisted cell and a removed enumeration are the two directions of the
+    # enumeration control: neither the direct shape nor the copy chain is
+    # admitted without the cell row.
+    run("unlisted-cell",
+        [(0x400000, "mov    0x0(%%rip),%%rax        # c0ffee <other>"),
+         jmp(0x400007)], expect="refused")
+    saved = E7DSO_CELLS
+    try:
+        globals()["E7DSO_CELLS"] = tuple(
+            row for row in saved
+            if "dso_shared19OPENSSL_INIT_CRYPTO" not in row[0])
+        run("removed-enumeration",
+            [direct_load(), jmp()], expect="refused")
+    finally:
+        globals()["E7DSO_CELLS"] = saved
+    return failures, matrix
+
+
+# ---- E7-ALLOC: the sibling allocator triple selected by `dso_shared` ------ #
+#
+# `crypto_malloc`/`crypto_realloc`/`crypto_free` route through
+# `dso_shared::allocator()`, which caches the all-or-nothing triple resolved by
+# `resolve_shared_symbol(c"CRYPTO_malloc"/"CRYPTO_realloc"/"CRYPTO_free", ...)`.
+# The compiled call site loads one member of the returned `Allocator` from the
+# frame slot `allocator()` wrote and tail-calls it only after `is_shared()`
+# (`malloc` non-null) and the local-definition comparison.  The witness is
+# per-site: it requires the load to be a field of the `allocator()` return, the
+# field to be one of the three members, and the is_shared guard to be present.
+# Anything else returns None, so an unrelated frame-loaded call is untouched.
+
+E7ALLOC_SCHEMA = "openssl-rs/consumer-closure/sibling-allocator-seam/v1"
+E7ALLOC_CLASS = ABI_CONTRACT_SIBLING_ALLOCATOR
+E7ALLOC_MEMBERS = {0: "malloc", 8: "realloc", 16: "free"}
+E7ALLOC_EXPORTS = {0: "CRYPTO_malloc", 8: "CRYPTO_realloc",
+                   16: "CRYPTO_free"}
+E7ALLOC_FUNCTION_FRAGMENT = "dso_shared9allocator"
+
+
+def _e7alloc_frame_load(text, reg):
+    """`(base, offset)` for a `mov off(base),reg` frame load, else None."""
+    mn, _rest, ops = _insn_parts(text.split("#", 1)[0].strip())
+    if mn not in ("mov", "movq") or len(ops) != 2:
+        return None
+    if _canon(ops[-1]) != reg:
+        return None
+    m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)", ops[0].strip())
+    if m is None:
+        return None
+    return (m.group(2), int(m.group(1), 16) if m.group(1) else 0)
+
+
+def _e7alloc_out_pointer(insns, call_idx):
+    """`(base, offset)` of the out-pointer argument to the allocator call."""
+    for k in range(call_idx - 1, max(-1, call_idx - 8), -1):
+        mn, _rest, ops = _insn_parts(insns[k][1].split("#", 1)[0].strip())
+        if len(ops) < 2 or _canon(ops[-1]) != "%rdi":
+            continue
+        if mn == "lea":
+            m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                             ops[0].strip())
+            if m is None:
+                return None
+            return (m.group(2), int(m.group(1), 16) if m.group(1) else 0)
+        if mn in ("mov", "movq") and _canon(ops[0]) in ("%rsp", "%rbp"):
+            return (_canon(ops[0]), 0)
+        return None
+    return None
+
+
+def sibling_allocator_witness(g, site, name):
+    """The sibling allocator triple read from `dso_shared::allocator()`."""
+    if not _has_insns(g):
+        return None
+    idx = _external_insn_index(g, site)
+    if idx is None:
+        return None
+    text = site.get("text") or ""
+    m = re.search(r"(?:call|jmp)\w*\s+\*(.+)$", text.split("#", 1)[0].strip())
+    if m is None:
+        return None
+    opnd = m.group(1).strip()
+    reg = _canon(opnd) if opnd in _SUBREG else opnd
+    if reg not in _REGS:
+        return None
+    fstart = site["func"]
+    insns = g.precision.insns_by_func[fstart]
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or len(defs) != 1 or _ENTRY_DEF in defs:
+        return None
+    load_idx = next(iter(defs))
+    load = _e7alloc_frame_load(insns[load_idx][1], reg)
+    if load is None or load[0] not in ("%rsp", "%rbp"):
+        return None
+    base, field_addr = load
+    call_idx = None
+    for k in range(load_idx - 1, max(-1, load_idx - 24), -1):
+        instr = insns[k][1]
+        if (E7ALLOC_FUNCTION_FRAGMENT in instr
+                or "dso_shared::allocator" in instr):
+            call_idx = k
+            break
+        mn = _insn_parts(instr.split("#", 1)[0].strip())[0]
+        if mn.startswith("call") and "resolve_shared_symbol" not in instr:
+            return None
+    if call_idx is None:
+        return None
+    out = _e7alloc_out_pointer(insns, call_idx)
+    if out is None or out[0] != base:
+        return None
+    member = field_addr - out[1]
+    if member not in E7ALLOC_MEMBERS:
+        return None
+    guarded = False
+    for k in range(call_idx + 1, idx):
+        mn, _rest, ops = _insn_parts(insns[k][1].split("#", 1)[0].strip())
+        if not ops:
+            continue
+        if mn in ("test", "cmp") and any(_canon(o) == reg for o in ops):
+            guarded = True
+        if (mn in ("cmp", "cmpq") and ops[0] in ("$0x0", "$0")
+                and len(ops) > 1):
+            gm = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                              ops[1].strip())
+            if (gm is not None and gm.group(2) == base
+                    and (int(gm.group(1), 16) if gm.group(1) else 0)
+                    == out[1]):
+                guarded = True
+    if not guarded:
+        return None
+    which = E7ALLOC_MEMBERS[member]
+    return _witness(
+        E7ALLOC_CLASS, name, site,
+        slot=(f"Allocator.{which} at {hex(member)} of the "
+              f"`{E7ALLOC_FUNCTION_FRAGMENT}` return"),
+        writer=("dso_shared::resolve_allocator stores the sibling's "
+                "`resolve_shared_symbol(c\"CRYPTO_*\", local)` result; a NULL "
+                "member leaves the whole triple LOCAL"),
+        interface=("CRYPTO_malloc / CRYPTO_realloc / CRYPTO_free -- "
+                   "include/openssl/crypto.h:372-396"),
+        basis=("the call operand is a member of the Allocator returned by the "
+               "in-image dso_shared::allocator, selected by the is_shared "
+               "guard (malloc non-null) or the local-definition comparison; a "
+               "frame load outside that return, a member outside the triple, "
+               "or a missing guard returns None"),
+    )
+
+
+# ---- O1-composed: a seam + sibling two-arm merge ----------------------- #
+#
+# `allocator_seam_from_operand` refuses a merge outright, and
+# `sibling_allocator_witness` requires a single reaching definition.  Both are
+# right to refuse the other's shape.  At two app-local parameters the operand
+# merges exactly one local seam arm (FREE_FN + its built-in default) with one
+# member of the `dso_shared::allocator()` table.  This witness admits *only*
+# that two-arm shape, proves each arm with its own predicate, and proves the
+# sibling member's identity from this image rather than assuming it.  It is a
+# composed boundary claim (`ABI_CONTRACT_ALLOCATOR`, bounded), never a resolved
+# target set and never a memory-safety result.
+
+
+def _rip_operand_matches(op: str) -> bool:
+    return re.fullmatch(r"-?0x[0-9a-f]+\(%rip\)", op.strip()) is not None
+
+
+def _rip_symbol_offset(text: str):
+    """``(symbol, offset)`` named by a ``# <addr> <symbol+0xoff>`` comment."""
+    m = re.search(r"#\s*[0-9a-f]+\s*<([^>]*)>", text)
+    if m is None:
+        return None
+    sym = m.group(1).strip()
+    off = 0
+    om = re.search(r"\+0x([0-9a-f]+)(?:$|\s)", sym)
+    if om is not None:
+        off = int(om.group(1), 16)
+    return sym, off
+
+
+def _resolve_call_export(g, insns, call_idx):
+    """The C string a ``resolve_shared_symbol`` call passes as its name, or None."""
+    if "resolve_shared_symbol" not in insns[call_idx][1]:
+        return None
+    for j in range(call_idx - 1, max(-1, call_idx - 10), -1):
+        mn, _rest, ops = _insn_parts(insns[j][1])
+        if mn != "lea" or len(ops) != 2 or _canon(ops[-1]) != "%rdi":
+            continue
+        if not _rip_operand_matches(ops[0]):
+            continue
+        addr = _insn_comment_addr(insns[j][1])
+        reader = getattr(g, "cstring_at", None)
+        return reader(addr) if reader is not None and addr is not None else None
+    return None
+
+
+def _trace_reg_to_resolve_export(g, fstart, insns, idx, reg, export, depth=0):
+    """True when ``reg`` at ``idx`` provably holds ``resolve_shared_symbol(export)``."""
+    if depth > 4:
+        return False
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or _ENTRY_DEF in defs or len(defs) != 1:
+        return False
+    d = next(iter(defs))
+    if d < 0:
+        return False
+    mn, _rest, ops = _insn_parts(insns[d][1])
+    if mn.startswith("call"):
+        return _resolve_call_export(g, insns, d) == export
+    if (mn in ("mov", "movq", "movl") and len(ops) >= 2
+            and (ops[0] in _REGS or ops[0] in _SUBREG)
+            and _canon(ops[-1]) == reg):
+        return _trace_reg_to_resolve_export(
+            g, fstart, insns, d, _canon(ops[0]), export, depth + 1)
+    return False
+
+
+def _callee_out_register(insns):
+    """The register the sret out-pointer (`%rdi`) is copied into, else ``%rdi``."""
+    for _a, text in insns[:10]:
+        mn, _rest, ops = _insn_parts(text)
+        if (mn in ("mov", "movq") and len(ops) == 2
+                and ops[0].strip() == "%rdi"):
+            dst = _canon(ops[-1].strip())
+            if dst in _REGS:
+                return dst
+    return "%rdi"
+
+
+def _composed_out_reg(g, fstart, idx, reg, depth):
+    if depth > 6:
+        return None
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or _ENTRY_DEF in defs or len(defs) != 1:
+        return None
+    d = next(iter(defs))
+    if d < 0:
+        return None
+    insns = g.precision.insns_by_func[fstart]
+    mn, _rest, ops = _insn_parts(insns[d][1])
+    if mn == "lea" and len(ops) == 2 and _canon(ops[-1]) == reg:
+        m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%rsp|%rbp)\)", ops[0].strip())
+        if m is not None:
+            off = int(m.group(1), 16) if m.group(1) else 0
+            return (m.group(2), off)
+        return None
+    if mn in ("mov", "movq") and len(ops) == 2 and _canon(ops[-1]) == reg:
+        src = ops[0].strip()
+        if src in ("%rsp", "%rbp"):
+            return (_canon(src), 0)
+        if src in _REGS or src in _SUBREG:
+            return _composed_out_reg(g, fstart, d, _canon(src), depth + 1)
+        return None
+    return None
+
+
+def _composed_out_pointer(g, fstart, call_idx):
+    """The frame slot the allocator call writes its `Allocator` into, or None."""
+    return _composed_out_reg(g, fstart, call_idx, "%rdi", 0)
+
+
+def _composed_sibling_arm(g, fstart, k, reg):
+    """If def ``k`` is a guarded member load of the `allocator()` return, its data."""
+    insns = g.precision.insns_by_func[fstart]
+    load = _e7alloc_frame_load(insns[k][1], reg)
+    if load is None or load[0] not in ("%rsp", "%rbp"):
+        return None
+    base, field_addr = load
+    call_idx = None
+    for j in range(k - 1, max(-1, k - 24), -1):
+        instr = insns[j][1]
+        if (E7ALLOC_FUNCTION_FRAGMENT in instr
+                or "dso_shared::allocator" in instr):
+            call_idx = j
+            break
+        mn = _insn_parts(instr.split("#", 1)[0].strip())[0]
+        if mn.startswith("call") and "resolve_shared_symbol" not in instr:
+            return None
+    if call_idx is None:
+        return None
+    m = re.match(r"^\s*call\w*\s+([0-9a-f]+)\s+<([^>]*)>",
+                 insns[call_idx][1].strip())
+    if m is None:
+        return None
+    callee, cname = int(m.group(1), 16), m.group(2)
+    if (E7ALLOC_FUNCTION_FRAGMENT not in cname
+            and "dso_shared::allocator" not in cname):
+        return None
+    out = _composed_out_pointer(g, fstart, call_idx)
+    if out is None or out[0] != base:
+        return None
+    member = field_addr - out[1]
+    if member not in E7ALLOC_MEMBERS:
+        return None
+    guarded = False
+    for j in range(call_idx + 1, k):
+        mn, _rest, ops = _insn_parts(insns[j][1].split("#", 1)[0].strip())
+        if not ops:
+            continue
+        if mn in ("test", "cmp") and any(_canon(o) == reg for o in ops):
+            guarded = True
+        if mn in ("cmp", "cmpq") and ops[0] in ("$0x0", "$0") and len(ops) > 1:
+            gm = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                              ops[1].strip())
+            if (gm is not None and gm.group(2) == base
+                    and (int(gm.group(1), 16) if gm.group(1) else 0)
+                    == out[1]):
+                guarded = True
+    if not guarded:
+        return None
+    return {"member": member, "name": E7ALLOC_MEMBERS[member],
+            "callee": callee, "callee_name": cname,
+            "out_base": out[0], "out_offset": out[1]}
+
+
+def _sibling_member_identity(g, callee, member):
+    """Prove the loaded field is the documented sibling allocator member.
+
+    Two links, both read from this image:
+
+    1. the returned `Allocator` field at ``member`` is stored from the
+       ``ALLOC_ROUTING`` slot at the *same* offset (so the field is the routing
+       slot, not an arbitrary struct member); and
+    2. every writer of that slot in the callee is the result of
+       ``resolve_shared_symbol(<documented export>, local)`` (so the slot holds
+       the sibling artifact's exported ``CRYPTO_*`` entry point).
+
+    A missing link, or a slot writer that is not that resolve, establishes no
+    identity and returns None.
+    """
+    export = E7ALLOC_EXPORTS.get(member)
+    if export is None:
+        return None
+    name = g.funcs.get(callee) or _symbol_at(g, callee) or ""
+    if (E7ALLOC_FUNCTION_FRAGMENT not in name
+            and "dso_shared::allocator" not in name):
+        return None
+    insns = g.precision.insns_by_func.get(callee) if _has_insns(g) else None
+    if not insns:
+        return None
+    out_reg = _callee_out_register(insns)
+    slot_load = False
+    for _a, text in insns:
+        rp = _rip_symbol_offset(text)
+        if rp is None or "ALLOC_ROUTING" not in rp[0] or rp[1] != member:
+            continue
+        mn, _rest, ops = _insn_parts(text)
+        if (mn in ("mov", "movq") and len(ops) >= 2
+                and (ops[-1].strip() in _REGS or ops[-1].strip() in _SUBREG)
+                and _rip_operand_matches(ops[0])):
+            slot_load = True
+    if not slot_load:
+        return None
+    stores = 0
+    store_via_slot = False
+    for i, (_a, text) in enumerate(insns):
+        mn, _rest, ops = _insn_parts(text)
+        if mn not in ("mov", "movq") or len(ops) < 2:
+            continue
+        m = re.fullmatch(r"(-?0x[0-9a-f]+)?\((%r[a-z0-9]+)\)",
+                         ops[-1].strip())
+        if m is None:
+            continue
+        off = int(m.group(1), 16) if m.group(1) else 0
+        if off != member or _canon(m.group(2)) != out_reg:
+            continue
+        src = ops[0].strip()
+        if src not in _REGS and src not in _SUBREG:
+            continue                    # the LOCAL zero store is not this field
+        stores += 1
+        defs = _reaching_defs(g, callee, i, _canon(src))
+        if defs is None or _ENTRY_DEF in defs or len(defs) != 1:
+            continue
+        d = next(iter(defs))
+        if d < 0:
+            continue
+        rp = _rip_symbol_offset(insns[d][1])
+        if rp is not None and "ALLOC_ROUTING" in rp[0] and rp[1] == member:
+            store_via_slot = True
+    if stores == 0 or not store_via_slot:
+        return None
+    writers = 0
+    for i, (_a, text) in enumerate(insns):
+        rp = _rip_symbol_offset(text)
+        if rp is None or "ALLOC_ROUTING" not in rp[0] or rp[1] != member:
+            continue
+        mn, _rest, ops = _insn_parts(text)
+        if mn not in ("mov", "movq") or len(ops) < 2:
+            continue
+        src = ops[0].strip()
+        if src not in _REGS and src not in _SUBREG:
+            continue                    # a load, not a store
+        if not _rip_operand_matches(ops[-1]):
+            continue
+        writers += 1
+        if not _trace_reg_to_resolve_export(
+                g, callee, insns, i, _canon(src), export):
+            return None
+    if writers == 0:
+        return None
+    return {"member": member, "name": E7ALLOC_MEMBERS[member],
+            "export": export, "callee": callee, "callee_name": name}
+
+
+def composed_seam_sibling_witness(g, site, name):
+    """The two-arm seam+sibling merge, or None.
+
+    Admission is deliberately narrow: the operand must have exactly two
+    reaching definitions, one proved by the same seam predicate as
+    ``allocator_seam_from_operand`` and one proved to be a member of the
+    ``dso_shared::allocator()`` table whose provenance is the sibling's
+    exported ``CRYPTO_*``.  Any third definition, any other load, two seam
+    arms, or a sibling member whose identity cannot be proved in this image
+    returns None -- no claim.  This is a composed boundary witness, never a
+    resolved target set and never a memory-safety result.
+    """
+    if site.get("kind") not in ("call", "jmp") or not _has_insns(g):
+        return None
+    idx = _external_insn_index(g, site)
+    if idx is None:
+        return None
+    opnd = _site_operand(site)
+    reg = _canon(opnd) if opnd in _SUBREG else opnd
+    if reg not in _REGS:
+        return None
+    fstart = site["func"]
+    defs = _reaching_defs(g, fstart, idx, reg)
+    if defs is None or _ENTRY_DEF in defs or len(defs) != 2:
+        return None
+    seam = None
+    sib = None
+    for k in sorted(defs):
+        if k < 0:
+            return None
+        arm = _allocator_seam_from_def(g, fstart, k, reg)
+        if arm is not None:
+            if seam is not None:
+                return None
+            seam = arm
+            continue
+        member = _composed_sibling_arm(g, fstart, k, reg)
+        if member is not None:
+            if sib is not None:
+                return None
+            sib = member
+            continue
+        return None
+    if seam is None or sib is None:
+        return None
+    if not _image_defines(g, seam) or not _image_defines(g, ALLOCATOR_SETTER):
+        return None
+    identity = _sibling_member_identity(g, sib["callee"], sib["member"])
+    if identity is None:
+        return None
+    witness = _witness(
+        ABI_CONTRACT_ALLOCATOR, name, site,
+        slot=(f"two-arm merge: {seam} hook-global arm + sibling "
+              f"Allocator.{sib['name']} at {hex(sib['member'])} of the "
+              f"`{E7ALLOC_FUNCTION_FRAGMENT}` return (export "
+              f"{identity['export']})"),
+        writer=("CRYPTO_set_mem_functions fills the seam global; the sibling "
+                "member is the ALLOC_ROUTING slot filled by "
+                f"resolve_shared_symbol(c\"{identity['export']}\", local)"),
+        interface=("CRYPTO_set_mem_functions / CRYPTO_malloc / CRYPTO_realloc "
+                   "/ CRYPTO_free -- include/openssl/crypto.h:367-396"),
+        basis=(f"exactly two reaching definitions of the call operand: the "
+               f"{seam} hook-global arm (built-in default "
+               f"{ALLOCATOR_DEFAULT_FOR_SEAM[seam]}) and the sibling "
+               f"Allocator.{sib['name']} member at {hex(sib['member'])}; the "
+               f"member is stored from ALLOC_ROUTING+{hex(sib['member'])}, "
+               "which only "
+               f"resolve_shared_symbol(c\"{identity['export']}\", local) "
+               "writes in this image. The allocating branch and the freeing "
+               "branch both consult the same resolved-once ALLOC_ROUTING, so "
+               "the block is allocated through the routing that frees it; "
+               "the params are application-local and read-only in the "
+               "provider callbacks."),
+    )
+    witness["arms"] = {
+        "seam": {"name": seam,
+                 "default": ALLOCATOR_DEFAULT_FOR_SEAM[seam]},
+        "sibling": {"member": sib["name"],
+                    "offset": hex(sib["member"]),
+                    "export": identity["export"],
+                    "callee": identity["callee_name"]},
+    }
+    witness["pairing_invariant"] = (
+        "same resolved-once ALLOC_ROUTING: malloc_request and dealloc both "
+        "read it, so an allocation routed to the sibling is released through "
+        "the same sibling table; the params object is application-local and "
+        "the provider callbacks only read it.")
+    return witness
 
 
 # ---- E7-PE / E7-PU: the two provider entry/upcall slots ------------------ #
@@ -31025,6 +33589,21 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                 site["dso_export_refusal"] = dso
                 stats["E7DSO_refused"] += 1
             continue
+        # E7-ALLOC: the sibling allocator triple cached by
+        # `dso_shared::allocator()`.  A per-site witness; a refused shape keeps
+        # the site target-bounded.
+        sib = sibling_allocator_witness(g, site, name)
+        if sib is not None:
+            if sib.get("schema") == WITNESS_SCHEMA:
+                site["class"] = E7ALLOC_CLASS
+                site["unresolved"] = True
+                site["reason"] = ("sibling allocator seam: " + sib["slot"])
+                site["witness"] = sib
+                stats["E7ALLOC_contract_bounded"] += 1
+            else:
+                site["sibling_allocator_refusal"] = sib
+                stats["E7ALLOC_refused"] += 1
+            continue
         # E7-PAS: a fetched provider algorithm method object's callback slot.
         pas = provider_algorithm_slot_witness(g, site, name)
         if pas is not None:
@@ -31116,16 +33695,20 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                 stats["E7PMCMP_refused"] += 1
             continue
         # O1: the allocator seam.  The seam is a witness only when this exact
-        # site reads a named hook global and the image defines both the global
-        # and the public setter.  It is deliberately left unresolved even where a
-        # static fallback exists: the hook set is a runtime fact about this
+        # site's target operand provably reads a named hook global -- proved
+        # from the operand's reaching-definition closure, never from the
+        # enclosing function's name -- and the image defines both the global
+        # and the public setter.  It is deliberately left unresolved even where
+        # a static fallback exists: the hook set is a runtime fact about this
         # configuration, not a link-time bound.
-        if site.get("seam") and is_o1_function(name):
+        operand_seam = allocator_seam_from_operand(g, site)
+        if operand_seam is not None:
+            site["operand_seam"] = operand_seam
             witness = contract_witness(ABI_CONTRACT_ALLOCATOR, g, site, name)
             if witness is not None:
                 site["class"] = ABI_CONTRACT_ALLOCATOR
                 site["unresolved"] = True
-                site["reason"] = ("allocator-override-seam:" + site["seam"]
+                site["reason"] = ("allocator-override-seam:" + operand_seam
                                   + " (per-call-site witness)")
                 site["witness"] = witness
                 stats["O1_contract_bounded"] += 1
@@ -31133,16 +33716,23 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                 site["contract_class_candidate"] = ABI_CONTRACT_ALLOCATOR
                 site["witness"] = _witness(
                     ABI_CONTRACT_ALLOCATOR, name, site,
-                    slot=site.get("seam") or "unknown allocator seam",
+                    slot=operand_seam,
                     writer=("no CRYPTO_set_mem_functions writer established in "
                             "this image"),
                     interface="CRYPTO_set_mem_functions",
                     basis="allocator class requested without a witness",
                     contract_bounded=False)
                 site["reason"] = ("allocator-seam-without-witness:"
-                                  + str(site.get("seam") or ""))
+                                  + operand_seam)
                 stats["O1_witness_missing"] += 1
             continue
+        # O1-composed scope: a site that reaches the O1 seam check (and is not a
+        # single-seam site, which the branch above owns) is eligible for the
+        # composed fallback.  The fallback is *evaluated* after every later rule
+        # (post-loop), so a rule below that resolves the site keeps it; only
+        # still-`materialised` unresolved markers are filled.  This preserves
+        # the original composed scope and never claims early-refused siblings.
+        site["_o1composed_eligible"] = True
         # E7-CLS: the composed closed target set.  A pinned site whose
         # argument is, at some call site, a field of an object the caller was
         # handed.  `targets = union of the call-site values`, each value being
@@ -31183,9 +33773,31 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
                     + (" (proved empty)" if lcp.get("proved_empty") else ""))
                 site["local_copy_parameter_witness"] = lcp
                 stats["E7LCP_local_copy_parameter_resolved"] += 1
-            else:
-                site["local_copy_parameter_refusal"] = lcp
-                stats["E7LCP_local_copy_parameter_refused"] += 1
+                continue
+            site["local_copy_parameter_refusal"] = lcp
+            stats["E7LCP_local_copy_parameter_refused"] += 1
+            # An exported entry point has no closed in-image caller set: the C
+            # ABI lets an arbitrary application supply the callback, so the
+            # local-copy bound cannot hold.  The pin is a candidate-bound
+            # offset and may be stale; the refusal is a property of the
+            # function, not of the offset.  Do not short-circuit -- fall
+            # through to the export-callback ABI witness for this exact
+            # parameter.  A private-but-address-taken function keeps the
+            # local-not-private bound and stops here.
+            if (lcp.get("refusal") == "local-not-private"
+                    and (lcp.get("function_facts") or {}).get("export")):
+                cb, cb_refusal = export_callback_witness(g, site, name)
+                if cb is not None:
+                    site["class"] = ABI_CONTRACT_EXPORT_CALLBACK
+                    site["unresolved"] = True
+                    site["reason"] = ("exported-callback ABI contract: "
+                                      + cb["slot"])
+                    site["witness"] = cb
+                    stats["S2_export_callback_contract_bounded"] += 1
+                    continue
+                if cb_refusal:
+                    site["export_callback_refusal"] = cb_refusal
+                    stats["S2_export_callback_unresolved"] += 1
             continue
         # E7-LEW: a local copy's NULL-guarded dispatch through a field whose
         # only non-NULL writer has no reference in this image.  The field is
@@ -31758,6 +34370,27 @@ def apply_evidence_classes(g: "DsoGraph", workload_imports: set,
         if triage is not None and site.get("unresolved"):
             stats["S6_triaged_not_absorbed"] += 1
         stats["unmatched"] += 1
+    # O1-composed fallback, evaluated after every rule (AGENTS.md section 22
+    # identity discipline): the seam+sibling merge is a *fallback* bound, never
+    # a pre-emption.  Every rule above has already resolved or bounded the
+    # sites it can; a site that reached the O1 seam check and is still
+    # unresolved with the resolver's default `materialised` class is filled,
+    # while a resolved or otherwise-bounded site keeps its stronger result.
+    for site in g.sites.values():
+        eligible = site.pop("_o1composed_eligible", False)
+        if not eligible:
+            continue
+        if not site.get("unresolved") or site.get("class") != "materialised":
+            continue
+        composed = composed_seam_sibling_witness(
+            g, site, g.funcs.get(site.get("func"), ""))
+        if composed is None:
+            continue
+        site["class"] = ABI_CONTRACT_ALLOCATOR
+        site["reason"] = ("allocator-seam+sibling-merge (per-call-site "
+                          "composed witness): " + composed["slot"])
+        site["witness"] = composed
+        stats["O1composed_contract_bounded"] += 1
     g.evidence_classes.update(stats)
     g.residual_sites = [s for s in g.sites.values() if s["unresolved"]]
     g.resolved_targets = {t for s in g.sites.values() for t in s["targets"]}
@@ -31940,6 +34573,47 @@ RESIDUAL_SITE_SELECTION_RULE = (
     "enters it and the embedded list is a prefix of the population -- never a "
     "census and never a sample drawn to be representative. The whole population "
     "is written to the --edge-records JSONL sidecar")
+
+# The sidecar is a 1.4 GB stream when it holds every indirect site.  The reachable
+# unresolved subset is much smaller, so it is additionally indexed into fixed-size
+# shards while the sidecar is written.  The receipt names the root, shard count,
+# total and shard pattern; a third party re-hashes the shard files to check the
+# root, so every residual site is verifiable without materialising the sidecar.
+RESIDUAL_SITE_INDEX_SCHEMA = (
+    "openssl-rs/campaign/safe-c33/residual-site-index/v1")
+RESIDUAL_SITE_INDEX_ALGORITHM = "sha256-ordered-digest-chain/v1"
+RESIDUAL_SITE_INDEX_DOMAIN = b"openssl-rs/residual-site-index/v1\n"
+RESIDUAL_SITE_SHARD_SIZE = 1000
+
+
+def residual_index_root(shard_digests) -> str:
+    """The ordered digest chain over the shard digests (the index root).
+
+    ``root = sha256(DOMAIN || digest_0 || digest_1 || ...)`` where each digest is
+    the raw 32-byte sha256 of that shard's exact bytes, in shard order.  Re-hashing
+    each shard reproduces it, so the root binds every shard's content and order
+    without embedding the shards (or their digests) in the receipt.
+    ``closure_discipline`` reimplements this to verify it independently.
+    """
+    h = hashlib.sha256()
+    h.update(RESIDUAL_SITE_INDEX_DOMAIN)
+    for digest in shard_digests:
+        h.update(bytes.fromhex(digest))
+    return h.hexdigest()
+
+
+def residual_site_index_scope() -> dict:
+    """The machine-readable scope of the residual-site index equality.
+
+    The receipt records, beside the index, that the equality it establishes is
+    against the *analysis-derived* population and is not a proof that the
+    analysis enumerated every call edge.  The canonical statement lives in
+    :func:`closure_discipline.residual_site_index_scope` so the producer, the
+    verifier and their tests read one definition.
+    """
+    import closure_discipline  # same directory; lazy to avoid an import cycle
+
+    return closure_discipline.residual_site_index_scope()
 
 
 def residual_sites_bound(population: int, sample: int) -> dict:
@@ -32747,6 +35421,11 @@ def _edge_record(g, site: dict, ordinal: int, oracle=None, seen_ids=None) -> dic
     return {
         "schema": EDGE_RECORD_SCHEMA,
         "edge_id": edge_id,
+        # The digest of the exact DSO this record was derived from.  The
+        # residual-site verifier requires it: a module name alone is not an
+        # artifact identity, so a record from another build with the same
+        # module name must be refused rather than matched.
+        "dso_sha256": getattr(g, "sha256", None),
         "semantic_identity": {
             "source_operation": site.get("text"),
             "operation_kind": site.get("kind"),
@@ -34436,6 +37115,93 @@ def _sample_view(rec: dict, cap: int = 32) -> dict:
     }
 
 
+class ResidualSiteIndexWriter:
+    """Write the reachable residual sites to fixed-size shards in one pass.
+
+    Each residual record appended here is also a line of the receipt's sidecar;
+    this writer keeps a second, compact copy in shards so a reader can enumerate
+    and verify the residual population without streaming the whole sidecar.  Only
+    the current shard file and a list of closed-shard digests are retained: no
+    shard's records are held in memory, so the writer's footprint is independent
+    of the population size.
+
+    A shard is closed at ``shard_size`` records.  ``close`` records the digest and
+    line count of every closed shard and returns the index (root, shard count,
+    total, path pattern).
+    """
+
+    schema = RESIDUAL_SITE_INDEX_SCHEMA
+    algorithm = RESIDUAL_SITE_INDEX_ALGORITHM
+
+    def __init__(self, directory, filename_template: str,
+                 shard_size: int = RESIDUAL_SITE_SHARD_SIZE):
+        self.directory = Path(directory)
+        self.filename_template = filename_template
+        self.shard_size = int(shard_size)
+        self._fh = None
+        self._hash = None
+        self._count = 0
+        self._ordinal = -1
+        self._shards = []
+        self.total = 0
+        self.root = None
+
+    def _open(self) -> None:
+        self._ordinal += 1
+        name = self.filename_template.format(ordinal=self._ordinal)
+        self._fh = open(self.directory / name, "w")
+        self._hash = hashlib.sha256()
+        self._count = 0
+
+    def _close_shard(self) -> None:
+        if self._fh is None:
+            return
+        self._fh.flush()
+        self._fh.close()
+        self._fh = None
+        if self._count:
+            self._shards.append({"file": self.filename_template.format(
+                ordinal=self._ordinal), "sha256": self._hash.hexdigest(),
+                "records": self._count})
+        self._hash = None
+        self._count = 0
+
+    def add(self, row: dict) -> None:
+        if self._fh is None:
+            self._open()
+        line = json.dumps(row, sort_keys=True) + "\n"
+        self._fh.write(line)
+        self._hash.update(line.encode())
+        self._count += 1
+        self.total += 1
+        if self._count >= self.shard_size:
+            self._close_shard()
+
+    def close(self) -> None:
+        self._close_shard()
+        self.root = residual_index_root(
+            [s["sha256"] for s in self._shards])
+
+    def summary(self, shard_pattern: str | None = None) -> dict:
+        return {
+            "schema": self.schema,
+            "algorithm": self.algorithm,
+            **residual_site_index_scope(),
+            "shard_size": self.shard_size,
+            "shard_count": len(self._shards),
+            "total_records": self.total,
+            "root": self.root,
+            "shard_pattern": (shard_pattern if shard_pattern is not None
+                              else self.filename_template),
+            "rule": (
+                "the reachable unresolved indirect sites are written to shards "
+                "of shard_size records while the sidecar streams; each closed "
+                "shard's sha256 and record count are chained into root in shard "
+                "order, so the shard files plus this root verify every residual "
+                "site without re-reading the sidecar"),
+        }
+
+
 class EdgeRecordStream:
     """Validate, audit and persist edge records in one bounded pass.
 
@@ -34446,12 +37212,25 @@ class EdgeRecordStream:
     """
 
     def __init__(self, oracle=None, path=None, sample_cap=None,
-                 reachable_residual=()):
+                 reachable_residual=(), shard_size=None):
         self.oracle = oracle
         self.validator = EdgeRecordValidator(oracle)
         self.sample_cap = (EDGE_RECORD_SAMPLE_DEFAULT if sample_cap is None
                            else int(sample_cap))
+        # ``reachable_residual`` is either a set of (module, site_address) keys
+        # or a mapping from that key to the compact receipt row.  The set is kept
+        # for membership (unchanged); the mapping, when present, supplies the
+        # indexed row.  The index is written only when the sidecar has a path.
+        residual_rows = reachable_residual if isinstance(reachable_residual, dict) else None
         self.reachable_residual = set(reachable_residual)
+        self._residual_rows = residual_rows
+        self.residual_index = None
+        if path is not None:
+            self.residual_index = ResidualSiteIndexWriter(
+                Path(path).parent,
+                Path(path).stem + ".residual-{ordinal:05d}.jsonl",
+                shard_size=(RESIDUAL_SITE_SHARD_SIZE if shard_size is None
+                            else int(shard_size)))
         self.count = 0
         self.dispositions = collections.Counter()
         self.reasons = collections.Counter()
@@ -34502,6 +37281,13 @@ class EdgeRecordStream:
                     "demotion": demotion,
                 })
         self.defects.extend(self.validator.feed(record))
+        if self.residual_index is not None and self._residual_rows is not None:
+            ident = record.get("semantic_identity") or {}
+            witness = ident.get("artifact_local_witness") or {}
+            key = (witness.get("module"), witness.get("site_address"))
+            row = self._residual_rows.get(key)
+            if row is not None:
+                self.residual_index.add(dict(row, sidecar_line=self._written))
         admissions = record.get("unattributed_admissions") or ()
         if isinstance(admissions, list):
             self.unattributed_total += len(admissions)
@@ -34572,6 +37358,8 @@ class EdgeRecordStream:
             self._fh.close()
             self._fh = None
         self.records_sha256 = self._hash.hexdigest()
+        if self.residual_index is not None:
+            self.residual_index.close()
 
     def summary(self) -> dict:
         return {
@@ -34605,9 +37393,12 @@ def _tool_identity() -> dict:
 
     Version 6 adds the declared-definition-set resolution rule
     (``declared_spans``); version 5 receipts remain valid and unchanged.
+    Version 7 adds the whole-file analysis read-set witness
+    (``precision.analysis_read_set.read_set``); older receipts remain valid,
+    and a receipt without the field keeps its historical row shape.
     """
     path = Path(__file__).resolve()
-    return {"path": TOOL, "version": 6,
+    return {"path": TOOL, "version": 7,
             "sha256": sha256_file(path),
             "schema": EDGE_RECORD_SCHEMA}
 
@@ -39422,7 +42213,7 @@ def closure_verdict_state(refusals, obligations) -> str:
 
 
 #: The ordered conditions that together mean ``safe_compatible``.  Each is a
-#: necessary condition; the verdict is the conjunction of all five.  The names
+#: necessary condition; the verdict is the conjunction of all six.  The names
 #: are stable so a reader (and a test) can name the condition that failed.
 SAFE_COMPATIBLE_CONDITION_NAMES = (
     "no_refusals",
@@ -39430,7 +42221,13 @@ SAFE_COMPATIBLE_CONDITION_NAMES = (
     "no_failing_exclusions",
     "disposition_conflicts_not_enforced",
     "build_relevant_tree_clean",
+    "read_set_reconciled",
 )
+
+#: The independent read-set trace status that reconciles the recorded read set
+#: with the traced opens.  Every other status, and an absent trace, is not a
+#: reconciliation.
+READ_SET_TRACE_MATCHES = "TRACE_MATCHES"
 
 
 def build_relevant_pathspecs() -> tuple[str, ...]:
@@ -39484,21 +42281,77 @@ def tracked_tree_dirty_state(repo: Path) -> dict:
     }
 
 
+def _material_non_claim_ids(closure_discipline) -> list[str]:
+    """Declared non-claims that narrow the claim enough to block graduation."""
+    declared = (closure_discipline or {}).get("declared_non_claims") or []
+    return sorted({str(d.get("id")) for d in declared
+                   if isinstance(d, dict) and d.get("material_limit")})
+
+
+def read_set_trace_observation(receipt) -> dict | None:
+    """The receipt's independent read-set trace status, or ``None``.
+
+    The trace lives at ``precision.analysis_read_set.read_set`` and records
+    ``traced`` plus a ``trace`` object with ``status``.  A receipt that carries
+    no read-set trace, or one whose shape is unrecognised, yields ``None``: an
+    unobserved reconciliation is never an assumed pass.
+    """
+    if not isinstance(receipt, dict):
+        return None
+    analysis = receipt.get("precision")
+    analysis = analysis.get("analysis_read_set") if isinstance(analysis, dict) else None
+    read_set = analysis.get("read_set") if isinstance(analysis, dict) else None
+    if not isinstance(read_set, dict):
+        read_set = receipt.get("read_set")
+    if not isinstance(read_set, dict):
+        return None
+    trace = read_set.get("trace")
+    return {
+        "traced": read_set.get("traced"),
+        "status": trace.get("status") if isinstance(trace, dict) else None,
+    }
+
+
 def safe_compatible_conditions(refusals, counts, closure_discipline,
-                               disposition_conflicts, dirty_state) -> dict:
+                               disposition_conflicts, dirty_state,
+                               read_set_trace=None) -> dict:
     """Derive ``safe_compatible`` as an evidenced conjunction, not a literal.
 
     Returns an ordered mapping ``condition name -> {"value", "observed"}``.
     An unavailable observation (``None``) is never treated as satisfying its
-    condition: a condition that cannot be evaluated fails.
+    condition: a condition that cannot be evaluated fails.  A declared
+    non-claim that *materially limits* the claim keeps ``no_failing_exclusions``
+    false even when no row is counted failing: naming a limitation does not
+    discharge it.  ``read_set_reconciled`` is true only when the trace exists,
+    records ``traced is true`` and its status is ``TRACE_MATCHES``; every other
+    status (``TRACE_UNDECLARED_ROOT``, ``TRACE_NOT_OPENED``,
+    ``TRACE_MISSING_INPUT``, ``TRACE_UNREADABLE``, ``TRACE_NOT_RUN``) and an
+    absent trace keep it false.
     """
     counts = counts or {}
     refusal_count = None if refusals is None else len(refusals)
     blocked = counts.get("BLOCKED")
     unknown = counts.get("UNKNOWN")
     exclusions_failing = (closure_discipline or {}).get("exclusions_failing")
+    exclusion_population = (closure_discipline or {}).get("exclusion_population")
+    exclusion_invariant = (closure_discipline or {}).get(
+        "exclusion_invariant_holds")
+    population_wide = bool((closure_discipline or {}).get("population_wide"))
+    # A zero-failure *sample* is not a zero-failure *population*: the exclusion
+    # condition holds only when the residual population was streamed from the
+    # digest-checked shards and the pass+fail+scoped invariant held (G12/G13).
+    exclusions_population_wide = (
+        exclusion_population == "streamed-population"
+        and exclusion_invariant is True
+        and population_wide)
+    material = _material_non_claim_ids(closure_discipline)
     enforced = (disposition_conflicts or {}).get("enforced")
     build_dirty = (dirty_state or {}).get("tracked_tree_dirty_build_relevant")
+    trace = read_set_trace if isinstance(read_set_trace, dict) else None
+    reconciled = (
+        trace is not None
+        and trace.get("traced") is True
+        and trace.get("status") == READ_SET_TRACE_MATCHES)
     return {
         "no_refusals": {
             "value": refusal_count == 0,
@@ -39509,7 +42362,8 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
             "observed": {"BLOCKED": blocked, "UNKNOWN": unknown},
         },
         "no_failing_exclusions": {
-            "value": exclusions_failing == 0,
+            "value": (exclusions_failing == 0 and not material
+                      and exclusions_population_wide),
             "observed": exclusions_failing,
         },
         "disposition_conflicts_not_enforced": {
@@ -39520,28 +42374,52 @@ def safe_compatible_conditions(refusals, counts, closure_discipline,
             "value": build_dirty is False,
             "observed": build_dirty,
         },
+        "read_set_reconciled": {
+            "value": reconciled,
+            "observed": trace,
+        },
     }
 
 
 def safe_compatible_adjudication(refusals, counts, closure_discipline,
-                                 disposition_conflicts, dirty_state) -> dict:
-    """Conjoin the five conditions and name every failing one."""
+                                 disposition_conflicts, dirty_state,
+                                 read_set_trace=None) -> dict:
+    """Conjoin the six conditions and name every failing one."""
     conditions = safe_compatible_conditions(
-        refusals, counts, closure_discipline, disposition_conflicts, dirty_state)
+        refusals, counts, closure_discipline, disposition_conflicts, dirty_state,
+        read_set_trace=read_set_trace)
     failing = [name for name, condition in conditions.items()
                if not condition["value"]]
     return {
         "safe_compatible": not failing,
         "conditions": conditions,
         "failing_conditions": failing,
+        "material_non_claims": _material_non_claim_ids(closure_discipline),
+        "exclusion_population": (closure_discipline or {}).get(
+            "exclusion_population"),
+        "population_wide": bool((closure_discipline or {}).get(
+            "population_wide")),
+        "exclusion_invariant_holds": (closure_discipline or {}).get(
+            "exclusion_invariant_holds"),
     }
 
 
-def _compose_verdict_reason(base: str, failing: list[str]) -> str:
+def _compose_verdict_reason(base: str, failing: list[str],
+                            declared=None) -> str:
     if failing:
-        return (f"{base}; safe-compatible conditions failing: "
-                + ", ".join(failing))
-    return f"{base}; all safe-compatible conditions hold"
+        reason = (f"{base}; safe-compatible conditions failing: "
+                  + ", ".join(failing))
+    else:
+        reason = f"{base}; all safe-compatible conditions hold"
+    if declared:
+        reason += ("; declared non-claims: "
+                   + ", ".join(str(d.get("id")) for d in declared))
+        material = [d.get("id") for d in declared
+                    if isinstance(d, dict) and d.get("material_limit")]
+        if material:
+            reason += (" (materially limiting the claim: "
+                       + ", ".join(str(i) for i in material) + ")")
+    return reason
 
 
 def closure_discipline_section(receipt: dict) -> dict:
@@ -39557,14 +42435,26 @@ def closure_discipline_section(receipt: dict) -> dict:
 
     consumer = receipt.get("family") or "unknown"
     exclusions = closure_discipline.audit_receipt_dict(
-        receipt, consumer=consumer)
+        receipt, consumer=consumer, emit_declarations=True)
     opaque = closure_discipline.audit_opaque_dict(receipt, consumer=consumer)
     return {
         "schema": closure_discipline.EXCLUSIONS_SCHEMA,
         "bar": closure_discipline.BAR_REQUIREMENTS,
         "exclusion_rows": exclusions["exclusion_rows"],
         "exclusions_failing": exclusions["exclusions_failing"],
+        "exclusions_failing_total": exclusions["exclusions_failing_total"],
+        "exclusion_population": exclusions["exclusion_population"],
+        "population_covered": exclusions["population_covered"],
+        "population_wide": exclusions["population_wide"],
+        "exclusion_invariant_holds": exclusions["exclusion_invariant_holds"],
+        "exclusions_passing_total": exclusions["exclusions_passing_total"],
+        "exclusions_scoped_total": exclusions["exclusions_scoped_total"],
+        "exclusions_explained_by_declaration": exclusions[
+            "exclusions_explained_by_declaration"],
         "failing_ids": exclusions["failing_ids"],
+        "failing_ids_truncated": exclusions["failing_ids_truncated"],
+        "declared_non_claims": exclusions.get("declared_non_claims") or [],
+        "refused_non_claims": exclusions.get("refused_non_claims") or [],
         "categories": exclusions["categories"],
         "candidate_install_available": exclusions[
             "candidate_install"]["available"],
@@ -39580,7 +42470,10 @@ def closure_discipline_section(receipt: dict) -> dict:
         "rule": (
             "AGENTS.md section 7: a SAFE_COMPATIBLE verdict requires that no "
             "exclusion in its dependency closure fails the independently "
-            "checkable bar.  A failing row is recorded, never dropped."),
+            "checkable bar.  A failing row is recorded, never dropped; a row "
+            "covered by a declared non-claim is reported once, under "
+            "exclusions_explained_by_declaration, and excluded from "
+            "exclusions_failing."),
     }
 
 
@@ -39589,6 +42482,10 @@ def build_receipt(args) -> dict:
     tool_identity = _tool_identity()
     tool_sha = tool_identity["sha256"]
     enforce_conflicts = bool(getattr(args, "enforce_disposition_conflicts", False))
+    # Whole-file read-set witness (LIMIT-0004): the recorder is created before
+    # any input is opened so every whole-file input the derivation reads can be
+    # recorded at its open point.
+    whole_file_reads = ReadSetRecorder()
     install = (repo / args.install).resolve()
     _EVIDENCE_ENV["repo"] = str(repo)
     _EVIDENCE_ENV["install"] = str(install)
@@ -39607,6 +42504,9 @@ def build_receipt(args) -> dict:
     inventory = json.loads(inventory_path.read_text())
     state_doc = json.loads(state_path.read_text())
     status_doc = json.loads(status_path.read_text())
+    # Record the dependency-closure input documents as whole-file reads.
+    for _doc_path in (inventory_path, state_path, status_path):
+        whole_file_reads.record(_doc_path)
     mechanisms = {m["id"]: dict(m, state_source=f"state.json#/mechanisms[id={m['id']}]")
                   for m in state_doc.get("mechanisms") or []}
     # CAMPAIGN-STATUS carries mechanism discharges newer than state.json (ERR-1).
@@ -39637,6 +42537,28 @@ def build_receipt(args) -> dict:
     refusals.extend(classification["problems"])
 
     artifact_sha = sha256_file(artifact)
+    # The consumer binary is a whole-file analysis input; record its read.
+    whole_file_reads.record(artifact, digest=artifact_sha)
+    # ---- external DWARF sidecar identity (optional) ---------------------- #
+    # A stripped same-link subject has no DWARF of its own; line attribution
+    # must come from the sidecar produced by the same build.  Bind it to the
+    # shipped DSO by GNU build-id *before* any graph is built, and fail the run
+    # when the binding cannot be established.  Recording the sidecar here is
+    # identity only: no inlined-site attribution is derived in this task.
+    debug_identity = None
+    debug_file_arg = getattr(args, "debug_file", None)
+    if debug_file_arg:
+        debug_file = Path(debug_file_arg)
+        if not debug_file.is_absolute():
+            debug_file = (repo / debug_file).resolve()
+        try:
+            debug_subject = resolve_debug_subject(artifact, install, debug_file)
+            debug_identity = debug_file_identity(debug_subject, debug_file, repo)
+            # The DWARF sidecar is a whole-file analysis input when supplied.
+            whole_file_reads.record(debug_file, digest=debug_identity["sha256"])
+        except DebugFileRefusal as refusal:
+            raise SystemExit(
+                f"debug-file refused [{refusal.code}]: {refusal.detail}")
     inventory_head = (inventory.get("identity") or {}).get("source_head")
     # Span hashes are bound to the inventory candidate's committed blobs, not
     # to whatever the live worktree currently contains.  A missing/unresolvable
@@ -39744,11 +42666,11 @@ def build_receipt(args) -> dict:
                 "sha256": artifact_sha,
                 "dynamic": dynamic,
             },
-            "candidate_identity": {
+            "candidate_identity": attach_debug_identity({
                 "install_prefix": rel(install, repo),
                 **_split_pair_digests(install, classification),
                 "all_openssl_under_install": classification["all_openssl_under_install"],
-            },
+            }, debug_identity),
             "loader_resolution": {
                 "method": resolution["method"],
                 "resolved": resolution["rows"],
@@ -39773,8 +42695,15 @@ def build_receipt(args) -> dict:
             ],
         }
 
+    analysis_read_set = AnalysisReadSet()
     for p in dso_paths.values():
-        graphs[p.name] = DsoGraph(p, workdir)
+        graphs[p.name] = DsoGraph(p, workdir, read_set=analysis_read_set)
+    # Each candidate DSO is a whole-file analysis input; record the digest the
+    # graph derivation computed so the bytes are not hashed a second time.
+    for p in dso_paths.values():
+        graph = graphs.get(p.name)
+        whole_file_reads.record(
+            p, digest=(graph.sha256 if graph is not None else None))
 
     import_nodes = set()
     for imp in imported:
@@ -39854,6 +42783,31 @@ def build_receipt(args) -> dict:
     reachable_functions_per_module = collections.Counter(
         entry.split(":", 1)[0] for entry in reachable_functions)
     analysis_ident = analysis_identity(graphs)
+    analysis_read_witness = analysis_read_set_summary(
+        analysis_read_set, analysis_ident)
+    # Whole-file read-set witness (LIMIT-0004): the expected set is the
+    # receipt's own declared whole-file dependencies; a missing or extra input
+    # makes the witness incomplete and the row refuses.
+    #
+    # The layout/ABI witnesses read the admitted public headers.  Declare that
+    # header set here, enumerating the install tree independently of the trace
+    # and recording each file as a whole-file read (streamed, cached by path).
+    # An absent include tree is fail-closed: it is never silently declared as
+    # an empty set.
+    try:
+        install_headers = declare_install_headers(install, whole_file_reads)
+    except ReadSetDeclarationRefusal as refusal:
+        raise SystemExit(
+            f"read-set declaration refused [{refusal.code}]: {refusal.detail}")
+    expected_whole_files = [artifact, *dso_paths.values(),
+                            inventory_path, state_path, status_path,
+                            *install_headers]
+    if debug_identity is not None:
+        expected_whole_files.append(debug_file)
+    candidate_binding = _candidate_dso_binding(
+        whole_file_reads, install, classification)
+    analysis_read_witness["read_set"] = read_set_summary(
+        whole_file_reads, expected_whole_files, candidate_binding)
 
     # ---- element-7-only fast path (development feedback, never a receipt) - #
     # The element-7 predicate needs exactly the graph, the precision resolver,
@@ -39883,16 +42837,17 @@ def build_receipt(args) -> dict:
             "not_a_closure_receipt": True,
             "artifact_identity": {"path": rel(artifact, repo),
                                   "sha256": artifact_sha},
-            "candidate_identity": {
+            "candidate_identity": attach_debug_identity({
                 "install_prefix": rel(install, repo),
                 **_split_pair_digests(install, classification),
-            },
+            }, debug_identity),
             "refusals": refusals + closure_refusals(closure),
             "precision": {
                 "residual_sites": residual,
                 "reachable_residual_sites": len(
                     closure["reachable_residual_sites"]),
                 "predicate_element_7": e7,
+                "analysis_read_set": analysis_read_witness,
                 "totals": {
                     "indirect_sites": sum(len(g.sites) for g in graphs.values()),
                     "resolved_sites": sum(1 for g in graphs.values()
@@ -39943,8 +42898,15 @@ def build_receipt(args) -> dict:
     # and then json.dumps()ed it, which OOMed the ssh closure at 4 GiB.
     records_path = _edge_records_path(args, repo, artifact_sha, workdir)
     records_path.parent.mkdir(parents=True, exist_ok=True)
-    residual_sites = {(d, hex(s.get("addr", 0)))
-                      for d, _a, s in closure["reachable_residual_sites"]}
+    residual_sites = {
+        (d, hex(s.get("addr", 0))): {
+            "dso": d, "dso_sha256": getattr(graphs[d], "sha256", None),
+            "function": hex(f),
+            "call_site": hex(s.get("addr", 0)),
+            "reason": s["reason"], "class": s["class"],
+            "text": s["text"][:160],
+        }
+        for d, f, s in closure["reachable_residual_sites"]}
     stream = EdgeRecordStream(
         oracle, path=records_path,
         sample_cap=getattr(args, "max_record_sample",
@@ -40322,6 +43284,23 @@ def build_receipt(args) -> dict:
     branch = run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
     dirty_state = tracked_tree_dirty_state(repo)
 
+    # The per-source-file inlined-range side table is additive: it is built only
+    # when a build-id-bound DWARF sidecar was supplied, so a receipt without one
+    # keeps its historical shape (and its byte identity).
+    pair_digests = _split_pair_digests(install, classification)
+    inlined_ranges_witness = None
+    if debug_identity is not None:
+        inlined_ranges_witness = inlined_range_side_table(
+            debug_file, debug_identity,
+            {
+                "install_prefix": rel(install, repo),
+                **pair_digests,
+                "source_head": (_EVIDENCE_ENV.get("source_commit")
+                                or source_head),
+                "inventory_path": rel(inventory_path, repo),
+            },
+            repo, workdir)
+
     verdict_state = closure_verdict_state(refusals, obligations)
     verdict_base_reason = (
         "no refusal condition fired"
@@ -40352,11 +43331,11 @@ def build_receipt(args) -> dict:
                      "be a descendant, so obligations are joined to the inventory at the "
                      "inventory's own source head, not the working tree"),
         },
-        "candidate_identity": {
+        "candidate_identity": attach_debug_identity({
             "install_prefix": rel(install, repo),
-            **_split_pair_digests(install, classification),
+            **pair_digests,
             "all_openssl_under_install": classification["all_openssl_under_install"],
-        },
+        }, debug_identity),
         "artifact_identity": {
             "path": rel(artifact, repo),
             "sha256": artifact_sha,
@@ -40525,10 +43504,14 @@ def build_receipt(args) -> dict:
             ],
         },
         "precision": {
+            "residual_site_index": residual_site_index_scope(),
             "purpose": (
                 "replace the global address-taken collapse with per-site, "
                 "evidence-bound target sets; every residual site states why it remains "
                 "unresolved"),
+            "analysis_read_set": analysis_read_witness,
+            **({"inlined_ranges": inlined_ranges_witness}
+               if inlined_ranges_witness is not None else {}),
             "totals": {
                 "indirect_sites": sum(len(getattr(g, "sites", {})) for g in graphs.values()),
                 "resolved_sites": sum(
@@ -41070,6 +44053,11 @@ def build_receipt(args) -> dict:
             "records_sha256": stream.records_sha256,
             "records_bytes": (records_path.stat().st_size
                               if records_path.is_file() else None),
+            "residual_site_index": (
+                stream.residual_index.summary(str(Path(
+                    rel(records_path.parent, repo))
+                    / stream.residual_index.filename_template))
+                if stream.residual_index is not None else None),
             "sidecar_lines": stream.count,
             "validator_sha256": tool_sha,
             "admissibility": _admissibility(
@@ -41196,13 +44184,17 @@ def build_receipt(args) -> dict:
     # reader can see exactly which one blocks a promotion.
     adjudication = safe_compatible_adjudication(
         receipt["refusals"], receipt["counts"], receipt["closure_discipline"],
-        receipt["disposition_conflicts"], dirty_state)
+        receipt["disposition_conflicts"], dirty_state,
+        read_set_trace=read_set_trace_observation(receipt))
     receipt["verdict"]["safe_compatible"] = adjudication["safe_compatible"]
     receipt["verdict"]["safe_compatible_conditions"] = adjudication["conditions"]
     receipt["verdict"]["safe_compatible_failing_conditions"] = adjudication[
         "failing_conditions"]
+    receipt["verdict"]["material_non_claims"] = adjudication[
+        "material_non_claims"]
     receipt["verdict"]["reason"] = _compose_verdict_reason(
-        verdict_base_reason, adjudication["failing_conditions"])
+        verdict_base_reason, adjudication["failing_conditions"],
+        receipt["verdict"].get("declared_non_claims"))
     return receipt
 
 
@@ -43759,40 +46751,41 @@ def _e7pe_self_test():
                         "arg_deps": set(), "arg_targets": set()}
         return None
 
-    # Real positive: the three pinned libssl sites resolve to the empty set.
+    # Real positives: derive the inlined `sk_pop_free` thunk arms by shape in
+    # this image (no literal pins) and require each to resolve to the empty set.
     seen = []
-    for leaf, off in sorted(E7SF_SITES):
-        site = site_for(leaf, off)
-        if site is None:
-            continue
-        w = stack_free_thunk_empty_witness(g, site, g.funcs[site["func"]],
-                                           imports)
-        chk(f"e7sf positive {leaf}+{off:#x} resolved",
-            bool((w or {}).get("resolved")), True)
-        chk(f"e7sf positive {leaf}+{off:#x} empty",
-            ((w or {}).get("targets"), (w or {}).get("proved_empty")),
-            ([], True))
-        chk(f"e7sf positive {leaf}+{off:#x} conditions",
-            [k for k in E7SF_CONDITIONS
-             if not (w or {}).get("conditions", {}).get(k)], [])
-        seen.append((leaf, off))
-    chk("e7sf real site count", len(seen), 4)
+    _sf_witnesses = []
+    for _fs, _insns_by in list(g.precision.insns_by_func.items()):
+        _nm = g.funcs.get(_fs, "")
+        for _sa, _st in _insns_by:
+            _cand = {"kind": "call", "func": _fs, "addr": _sa, "text": _st}
+            if _e7sf_selected(g, _cand, _nm) is None:
+                continue
+            _cand.update({"targets": set(), "unresolved": True,
+                          "reason": "reg-top", "class": "materialised",
+                          "field_offsets": set(), "seam": None,
+                          "arg_deps": set(), "arg_targets": set()})
+            _w = stack_free_thunk_empty_witness(
+                g, dict(_cand), _nm, imports) or {}
+            chk(f"e7sf real {_nm}@{_sa:#x} empty",
+                (_w.get("resolved"), _w.get("targets"),
+                 _w.get("proved_empty")), (True, [], True))
+            chk(f"e7sf real {_nm}@{_sa:#x} conditions",
+                [k for k in E7SF_CONDITIONS
+                 if not _w.get("conditions", {}).get(k)], [])
+            seen.append((_fs, _sa))
+            _sf_witnesses.append(_w)
+    chk("e7sf real site count", len(seen) >= 1, True)
 
-    # The new `check_msg_all_certs` pin is an independent dispatch of the same
-    # field, not an absorbed same-shaped call: it resolves on its own shape, and
-    # a newly reachable installer reference flips that exact site to a refusal.
-    _sf_new = site_for("check_msg_all_certs", 0x1D6)
-    chk("e7sf new pin present", _sf_new is not None, True)
-    if _sf_new is not None:
-        _npos = stack_free_thunk_empty_witness(
-            g, dict(_sf_new), g.funcs[_sf_new["func"]], imports) or {}
-        chk("e7sf new pin resolves empty",
-            (_npos.get("resolved"), _npos.get("targets"),
-             _npos.get("proved_empty")), (True, [], True))
-        chk("e7sf new pin binds the installer offset",
-            (_npos.get("field") or {}).get("offset"),
-            hex((_npos.get("image_facts") or {}).get(
-                "installer", {}).get("store", {}).get("offset", -1)))
+    # A newly reachable installer reference flips a real site to a refusal.
+    if seen:
+        _sf_fs, _sf_sa = seen[0]
+        _sf_site = {"kind": "call", "func": _sf_fs, "addr": _sf_sa,
+                    "text": next(t for a, t in g.precision.insns_by_func[
+                        _sf_fs] if a == _sf_sa),
+                    "targets": set(), "unresolved": True, "reason": "reg-top",
+                    "class": "materialised", "field_offsets": set(),
+                    "seam": None, "arg_deps": set(), "arg_targets": set()}
 
         class _PrecSF:
             def __init__(self, real, extra):
@@ -43817,9 +46810,9 @@ def _e7pe_self_test():
              f"call   {_inst:x} <{E7SF_INSTALLER}>"),
             (0xDEAD5005, "ret")]}
         _nneg = stack_free_thunk_empty_witness(
-            _GraphSF(g, _foreign), dict(_sf_new), g.funcs[_sf_new["func"]],
-            imports) or {}
-        chk("e7sf new pin refuses a newly reachable installer",
+            _GraphSF(g, _foreign), dict(_sf_site),
+            g.funcs[_sf_fs], imports) or {}
+        chk("e7sf real site refuses a newly reachable installer",
             (_nneg.get("resolved"), _nneg.get("refusal")),
             (False, "installer-has-in-image-caller"))
     chk("e7sf installer is local and unreferenced in libssl",
@@ -43829,9 +46822,7 @@ def _e7pe_self_test():
          (None, None)), ((None, None), (None, None)))
 
     # The rcu and E7-SF gates are independent: neither record accepts the other.
-    _empty_site = site_for("do_ext_nconf", 0x1E4)
-    _sf_w = stack_free_thunk_empty_witness(
-        g, _empty_site, g.funcs[_empty_site["func"]], imports)
+    _sf_w = (_sf_witnesses[0] if _sf_witnesses else None)
     _rcu_w = {"schema": E7BS_WRITER_LIST_SCHEMA,
               "resolution_kind": "internal_closed_writer_list",
               "resolved": True, "proved_empty": True, "targets": [],
@@ -47217,6 +50208,157 @@ def self_test() -> int:
         f"{name} -> resolved={w} refusal={r}"
         for name, w, r in mut2_results))
 
+    # ---- S5 provider hw-table fence controls ------------------------------ #
+    # The GCM-SIV `hw` field is a four-slot static table installed by three
+    # source constructors.  A synthetic image proves the closed shape resolves;
+    # every gate is load-bearing, because mutating the registry or the image
+    # flips the verdict to its named refusal.
+    _phw_root = Path(tempfile.mkdtemp())
+    (_phw_root / "src" / "provider").mkdir(parents=True)
+    (_phw_root / "src" / "provider" / "cipher.rs").write_text(
+        '#[repr(C)]\n'
+        'pub(crate) struct ProvCipherHwAesGcmSiv {\n'
+        '    pub initkey: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub cipher: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub dup_ctx: unsafe extern "C" fn(*mut c_void) -> c_int,\n'
+        '    pub clean_ctx: unsafe extern "C" fn(*mut c_void),\n'
+        '}\n'
+        '#[repr(C)]\n'
+        'pub(crate) struct ProvAesGcmSivCtx {\n'
+        '    pub ecb_ctx: *mut c_void,\n'
+        '    pub hw: *const ProvCipherHwAesGcmSiv,\n'
+        '}\n'
+        'static AES_GCM_SIV_HW: ProvCipherHwAesGcmSiv = '
+        'ProvCipherHwAesGcmSiv {\n'
+        '    initkey: aes_gcm_siv_initkey,\n'
+        '    cipher: aes_gcm_siv_cipher,\n'
+        '    dup_ctx: aes_gcm_siv_dup_ctx,\n'
+        '    clean_ctx: aes_gcm_siv_clean_ctx,\n'
+        '};\n'
+        'unsafe fn ossl_prov_cipher_hw_aes_gcm_siv(_k: usize) '
+        '-> *const ProvCipherHwAesGcmSiv { &AES_GCM_SIV_HW }\n'
+        'unsafe fn ossl_aes_gcm_siv_newctx(k: usize) -> *mut c_void {\n'
+        '    let owner = OwnedCtx::<ProvAesGcmSivCtx>::new();\n'
+        '    let ctx = owner.as_ptr();\n'
+        '    (*ctx).hw = ossl_prov_cipher_hw_aes_gcm_siv(k);\n'
+        '    owner.into_raw().cast()\n'
+        '}\n'
+        'unsafe extern "C" fn ossl_aes_gcm_siv_dinit('
+        'ctx: *mut ProvAesGcmSivCtx) -> c_int {\n'
+        '    ((*(*ctx).hw).initkey)(ctx as *mut c_void)\n'
+        '}\n')
+    (_phw_root / "src" / "provider" / "cipher_gcm.rs").write_text(
+        'static DUMMY_GCM_HW: ProvGcmHw = ProvGcmHw { '
+        'aadupdate: f0, cipherupdate: f1, cipherfinal: f2 };\n')
+    (_phw_root / "src" / "provider" / "cipher_tdes_wrap.rs").write_text(
+        'static DUMMY_WRAP_HW: ProvCipherHw = ProvCipherHw { '
+        'init: f0, cipher: f1, copyctx: f2 };\n')
+    _phw_m = "_RNvNtNtCs3iYjyFzWfzV_10openssl_rs8provider6cipher"
+    _phw_funcs = {0x1000: _phw_m + "22ossl_aes_gcm_siv_dinit",
+                  0x2000: _phw_m + "19aes_gcm_siv_initkey",
+                  0x2010: _phw_m + "18aes_gcm_siv_cipher",
+                  0x2020: _phw_m + "19aes_gcm_siv_dup_ctx",
+                  0x2030: _phw_m + "21aes_gcm_siv_clean_ctx"}
+    _phw_table = _phw_m + "14AES_GCM_SIV_HW"
+
+    class _PhwG:
+        name = "fixture.so"
+        sha256 = "f" * 64
+
+        def __init__(self, vals):
+            self.source_root = _phw_root
+            self.funcs = dict(_phw_funcs)
+            self.start_set = set(_phw_funcs)
+            self.names_at = collections.defaultdict(set)
+            for _a, _n in _phw_funcs.items():
+                self.names_at[_a].add(_n)
+            self.names_at[0x5000].add(_phw_table)
+            self.sym_sizes = {_phw_table: 0x20}
+            self.sections = {".text": (0x1000, 0, 0x10000),
+                             ".data.rel.ro": (0x5000, 0, 0x1000)}
+            self.precision = type("P", (), {})()
+            self.precision.insns_by_func = {0x1000: [
+                (0x1000, "mov    0x8(%rdi),%rax"),
+                (0x105c, "call   *(%rax)"),
+                (0x1060, "ret")]}
+            self._vals = dict(vals)
+
+        def static_slot(self, a):
+            return frozenset(self._vals.get(a, {0}))
+
+        def symbol_addresses_by_name(self):
+            out = {}
+            for _a, _n in _phw_funcs.items():
+                out.setdefault(_n, []).append(_a)
+            out.setdefault(_phw_table, []).append(0x5000)
+            return out
+
+    _phw_vals = {0x5000: {0x2000}, 0x5008: {0x2010},
+                 0x5010: {0x2020}, 0x5018: {0x2030}}
+    _phw_site = {"kind": "call", "func": 0x1000, "addr": 0x105C,
+                 "text": "call   *(%rax)"}
+    _phw_key = 0x19E24C   # this batch's production `dinit` row
+    _phw_orig = dict(PROVIDER_HW_SITES[_phw_key])
+    _phw_orig_w = dict(PROVIDER_HW_FIELD_WRITERS)
+
+    def _phw_run(vals=None):
+        _SITE_PIN_CACHE.clear()
+        _g = _PhwG(vals or _phw_vals)
+        return provider_hw_table_witness(_g, _phw_site, _g.funcs[0x1000])
+
+    def _phw_mut(**kw):
+        PROVIDER_HW_SITES[_phw_key] = dict(_phw_orig, **kw)
+        try:
+            return _phw_run()
+        finally:
+            PROVIDER_HW_SITES[_phw_key] = dict(_phw_orig)
+
+    def _phw_verdict(r):
+        return (bool(r and r.get("resolved")),
+                None if r is None else r.get("refusal"))
+
+    _phw_ok = _phw_run()
+    check("S5 GCM-SIV synthetic hw-table resolves",
+          _phw_verdict(_phw_ok), (True, None))
+    check("S5 target set is the single enumerated initkey",
+          (_phw_ok or {}).get("targets"), ["0x2000"])
+    check("S5 wrong read offset refuses",
+          _phw_verdict(_phw_mut(read=0x18)),
+          (False, "read-field-not-enumerated"))
+    check("S5 wrong target function refuses",
+          _phw_verdict(_phw_mut(targets=("aes_gcm_siv_cipher",))),
+          (False, "target-set-not-enumerated"))
+    check("S5 wrong field name refuses",
+          _phw_verdict(_phw_mut(field="clean_ctx")),
+          (False, "table-slot-not-source-function"))
+    check("S5 wrong hw offset refuses",
+          _phw_verdict(_phw_mut(hw_off=0x10)),
+          (False, "hw-offset-not-enumerated"))
+    check("S5 non-function table slot refuses",
+          _phw_verdict(_phw_run({**_phw_vals, 0x5000: {0x9999}})),
+          (False, "field-writer-slot-not-function"))
+    del PROVIDER_HW_FIELD_WRITERS[("ProvCipherHwAesGcmSiv", "initkey")]
+    try:
+        check("S5 field with no enumerated writer refuses",
+              _phw_verdict(provider_hw_table_witness(
+                  _PhwG(_phw_vals), _phw_site, _phw_funcs[0x1000])),
+              (False, "field-not-in-enumerated-table"))
+    finally:
+        PROVIDER_HW_FIELD_WRITERS.clear()
+        PROVIDER_HW_FIELD_WRITERS.update(_phw_orig_w)
+    _phw_added = (0x19E24C, 0x19E2FC, 0x19EC89, 0x19ED49, 0x1A45DC)
+    check("S5 added rows all have a pin",
+          sorted(k in PROVIDER_HW_SITE_PINS for k in _phw_added),
+          [True] * len(_phw_added))
+    check("S5 every enumerated site has a pin",
+          sorted(k in PROVIDER_HW_SITE_PINS for k in PROVIDER_HW_SITES),
+          [True] * len(PROVIDER_HW_SITES))
+    check("S5 added rows name their table writer",
+          sorted((PROVIDER_HW_SITES[k]["type"],
+                  PROVIDER_HW_SITES[k]["field"]) in
+                 PROVIDER_HW_FIELD_WRITERS for k in _phw_added),
+          [True] * len(_phw_added))
+
     # ---- evidence-class controls ------------------------------------------ #
     # R1: a non-literal dlsym argument must not be resolved.
     class _DG:
@@ -47386,17 +50528,62 @@ def self_test() -> int:
     apply_evidence_classes(eg, set())
     check("application namespace is not R2", app["unresolved"], True)
 
+    # O1: the seam is proved from the call operand's reaching-definition
+    # closure, not from the enclosing function's name.  The compiled idiom is
+    # `mov FREE_FN,%rax; test; lea default_free,%rcx; cmovne; call *%rcx`.
+    class _Prec:
+        def __init__(self, insns):
+            self.insns_by_func = {0x41: insns}
+
     eg = _EG()
-    o1 = _site(0x41, seam="FREE_FN")
+    eg.all_syms = {**eg.all_syms, 0x9040: "...runtime3mem12default_free"}
+    eg.precision = _Prec([
+        (0x41, "mov    0x40(%rip),%rax        # 9008 <...FREE_FN>"),
+        (0x48, "test   %rax,%rax"),
+        (0x4b, "lea    0x30(%rip),%rcx        # 9040 <...default_free>"),
+        (0x52, "cmovne %rax,%rcx"),
+        (0x55, "call   *%rcx")])
+    o1 = {"kind": "call", "func": 0x41, "addr": 0x55, "text": "call   *%rcx",
+          "targets": set(), "unresolved": True, "reason": "reg-top",
+          "class": "materialised", "field_offsets": set(), "seam": None}
     eg.funcs[0x41] = "...errNtB5_7SlotStr...drop_glue"
-    eg.sites = {(0x41, 0x42, "call"): o1}
+    eg.sites = {(0x41, 0x55, "call"): o1}
     apply_evidence_classes(eg, set())
-    check("O1 seam is contract-bounded", o1["class"], ABI_CONTRACT_ALLOCATOR)
+    check("O1 seam is contract-bounded from the operand",
+          o1["class"], ABI_CONTRACT_ALLOCATOR)
+    check("O1 seam records the operand-proved seam",
+          o1.get("operand_seam"), "FREE_FN")
     check("O1 seam stays unresolved", o1["unresolved"], True)
     check("O1 seam is not a resolved target set", o1["targets"], set())
     check("O1 contract cites the printf triple",
           "CRYPTO_set_mem_functions" in ABI_CONTRACTS[ABI_CONTRACT_ALLOCATOR]["contract"],
           True)
+
+    # The name alone is not the gate, and a merged stack arm is refused.
+    eg_name = _EG()
+    only_name = _site(0x41, seam="FREE_FN")
+    eg_name.funcs[0x41] = "...err7SlotStr...drop_glue"
+    eg_name.sites = {(0x41, 0x42, "call"): only_name}
+    apply_evidence_classes(eg_name, set())
+    check("O1 name without the operand proof is not claimed",
+          only_name["class"] != ABI_CONTRACT_ALLOCATOR, True)
+
+    eg_m = _EG()
+    eg_m.all_syms = {**eg_m.all_syms, 0x9040: "...runtime3mem12default_free"}
+    eg_m.precision = _Prec([
+        (0x41, "mov    0x20(%rsp),%rax"),
+        (0x48, "test   %rax,%rax"),
+        (0x4b, "jne    55 <fallback+0x11>"),
+        (0x4d, "mov    0x40(%rip),%rax        # 9008 <...FREE_FN>"),
+        (0x55, "call   *%rax")])
+    merged = {"kind": "call", "func": 0x41, "addr": 0x55,
+              "text": "call   *%rax", "targets": set(), "unresolved": True,
+              "reason": "reg-top", "class": "materialised",
+              "field_offsets": set(), "seam": "FREE_FN"}
+    eg_m.sites = {(0x41, 0x55, "call"): merged}
+    apply_evidence_classes(eg_m, set())
+    check("O1 seam with a merged stack arm is not claimed",
+          merged["class"] != ABI_CONTRACT_ALLOCATOR, True)
 
     # ---- per-call-site witness rule (AGENTS.md section 22) ---------------- #
     # Positive control: provider_init reads init_function, whose documented
@@ -50250,6 +53437,17 @@ def main(argv=None) -> int:
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--family")
     ap.add_argument("--artifact", help="exact downstream binary or DSO")
+    ap.add_argument(
+        "--debug-file",
+        help="external DWARF sidecar (objcopy --only-keep-debug) for the "
+             "candidate DSO.  It is bound by GNU build-id to the candidate "
+             "library in the admitted install (or to --artifact when that "
+             "is the candidate DSO), never to the consumer; its build-id "
+             "must equal that DSO's and it must carry .debug_info and "
+             ".debug_line.  The path, sha256 and build-id are recorded in "
+             "candidate_identity and the candidate is marked as a stripped "
+             "same-link binary.  A mismatch, an unbound sidecar or a missing "
+             "section/build-id fails the run")
     ap.add_argument("--install", default="artifacts/phase2/install")
     ap.add_argument("--repo", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--inventory",

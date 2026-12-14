@@ -102,3 +102,4 @@ __pycache__/
 
 # Valgrind core dumps (test/debug crash artefacts, never evidence).
 vgcore.*
+evidence/etp6/external-reproduction/*.tar.gz

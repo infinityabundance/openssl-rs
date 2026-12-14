@@ -103,7 +103,7 @@ use crate::asn1::x_algor::{
     X509_ALGOR_set0,
 };
 use crate::bn::bignum::BigNum;
-use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_zalloc};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_zalloc};
 use crate::decoder_lib::OSSL_DECODER_from_data;
 use crate::decoder_meth::{OSSL_DECODER_CTX_free, OsslDecoderCtx};
 use crate::decoder_pkey::OSSL_DECODER_CTX_new_for_pkey;
@@ -632,23 +632,21 @@ unsafe extern "C" fn x509_pubkey_ex_d2i_ex(
             if aclass != V_ASN1_UNIVERSAL {
                 // SAFETY: `in_saved` is readable for `publen` bytes; the allocator takes the
                 // file/line for its mdbg record only.
-                let raw = unsafe {
-                    CRYPTO_memdup(
+                // The block is `CRYPTO_memdup`'s own; the handle is its single release.
+                // SAFETY: `in_saved` is readable for `publen` bytes; the copy is fresh and
+                // exclusively owned.
+                let Some(buf) = (unsafe {
+                    OwnedBuf::memdup_released(
                         in_saved.cast::<c_void>(),
                         publen,
-                        FILE.as_ptr(),
+                        SeamFile::new(FILE),
                         LINE_MEMDUP_D2I_EX,
+                        SeamFile::new(FILE),
+                        LINE_FREE_TMPBUF,
                     )
-                }
-                .cast::<c_uchar>();
-                if raw.is_null() {
+                }) else {
                     return 0;
-                }
-                // The block is `CRYPTO_memdup`'s own; the handle is its single release.
-                // SAFETY: `raw` is a live block the crate allocated and no one else owns.
-                let buf =
-                    // SAFETY: the pointer is NULL or a live block this frame exclusively owns from the crate's CRYPTO_* seam; NULL is the authority's own no-op `free(NULL)`.
-                    unsafe { OwnedBuf::adopt_plain_nullable(raw,SeamFile::new(FILE), LINE_FREE_TMPBUF) };
+                };
                 // SAFETY: `buf` owns `publen` bytes, so the first is writable.
                 unsafe { *buf.as_ptr() = (V_ASN1_CONSTRUCTED | V_ASN1_SEQUENCE) as u8 };
                 in_data = buf.as_ptr();

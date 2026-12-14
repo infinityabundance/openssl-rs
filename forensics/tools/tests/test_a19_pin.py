@@ -33,7 +33,7 @@ CLAIMS = REPO / "evidence/etp/claims.json"
 # predecessor pin is read from the producer rather than restated here: a literal
 # copy would make this file cite a superseded digest and become a spurious
 # VALID propagation dependent.
-LIVE_PIN = "f03d038a1605718a0615409aa8117f3a96091cd3c2ebb9bc2e782ebb0a9a4cf7"
+LIVE_PIN = "7bf5ed3471a5ed019fd1d6b2cf0b5eef9e232a18939501a02975c1371f60ba55"
 
 
 def load_builder():

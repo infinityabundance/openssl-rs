@@ -266,8 +266,9 @@ developer's machine and fails in CI, CI is right and the commit is not.
 `docs/RELEASE_GATES.md` §8a) takes an already-built
 `libcrypto.so.3`/`libssl.so.3` pair and their SHA-256 digests, reuses the
 existing ctgrind drivers over BN exponentiation, the five RSA CRT taint modes
-(including `crt_dec`), ML-KEM decapsulation at **512/768/1024** and ECDSA
-signing, and requires the memory-borne canary to fire. The matrix is mandatory:
+(including `crt_dec`), ML-KEM decapsulation at **512/768/1024**, ECDSA
+signing, and the P-256 fused-CIOS field multiply with its forced-off generic
+fallback, and requires the memory-borne canary to fire. The matrix is mandatory:
 a missing entry is `RG_CT_MATRIX_INCOMPLETE`. Every non-carrier context must be
 classified as authorised-boundary, inherent fault decision or
 known-and-attributed residue; anything else exits **3** (`UNCLASSIFIED`), so a
@@ -323,6 +324,241 @@ its status is `NOT_RUN`: its YAML syntax and path references were checked
 locally, and nothing else about it is evidence. The dominant execution risk is
 the timing-tools image build; if that does not fit a hosted runner, the job
 fails in that step and needs the qualified venue, not a cheaper approximation.
+
+### `downstream-corpus` — opt-in producer for the Phase-17 registers, not required
+
+The courts `RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` read
+`forensics/atlas/downstream-corpus.json` and
+`courts/phase17/downstream/<program>/result.json`. Only
+`courts/phase17/downstream/run_all.sh` writes them; the split-build L4/L7 lane
+writes a different pair of atlases and cannot refresh them. This lane is a
+separate workflow, `.github/workflows/downstream-corpus.yml`, not a job in
+`ci.yml`. It triggers on `workflow_dispatch` only (never on push or a pull
+request) and is explicitly **not a required check**.
+
+What the workflow does:
+
+1. builds the court image and starts the memory-capped container, then acquires
+   and builds the pinned authority (the L4/L7 probes drive it);
+2. builds the canonical split pair with the same
+   `forensics/tools/build_phase2.sh` invocation split-build uses, so the Phase-2
+   ABI courts run as a precondition;
+3. runs `run_all.sh --build --candidate-prefix artifacts/phase2/install`, which
+   builds each downstream program against that pair, captures its harness
+   transcript and writes the per-program `result.json`, the aggregate corpus and
+   the generated `EVIDENCE.md`/`README.md` prose;
+4. uploads exactly those register paths as artifact
+   `downstream-corpus-<run_id>` with 14-day retention, and never commits them.
+   A separate, reviewed step ingests them.
+
+**A green run is a bounded L4/L7 corpus result, not a compatibility or safety
+claim.** The driver has no family selector: `families` is validated against the
+fixed set (`curl,git,haproxy,nginx,openssh,python`; there is no `redis`) and
+recorded, but every harness runs. The driver is invoked with
+`--candidate-prefix artifacts/phase2/install`, so every downstream program is
+built and probed against the pair this run built. `record.py` stamps each
+record's `candidate` from the **measured** pair — the libcrypto DSO's SHA-256
+plus the source commit in the prefix's identity manifest, or the git HEAD
+labelled `git-head` when the manifest records none — and never from
+`Cargo.toml`; `build_corpus.py` records the same prefix and digest at the corpus
+top level under `candidate_identity`. Omitting `--candidate-prefix` selects the
+historical frozen prefix and preserves the legacy `Cargo.toml` candidate
+byte-for-byte. Ingesting the uploaded registers — and teaching
+`RT-DOWNSTREAM-CORPUS` and `RT-SUBSTITUTION-WITNESS` to accept the measured
+`candidate` — remains a separate, reviewed step.
+
+## Consumer-closure artifact retention
+
+`split-build.yml`'s consumer-closure lane uploads artifact
+`consumer-closure-<run_id>`. The analysed consumer must be retained **as bytes**,
+not only as a recorded digest, so an external reviewer can hash the exact binary
+the receipt analysed.
+
+Retention per family, after the 2026-12-12 fix:
+
+| family | consumer binary | retained path in the artifact | note |
+|---|---|---|---|
+| `openssh` | `install/bin/ssh` | `tmp/openssh-closure/<tag>/install/bin/ssh` | Non-hidden path, so it was already retained. A `court/closure/RETENTION-openssh-<run_id>.json` record (uploaded as `RETENTION-openssh-<run_id>.json`) binds the receipt path, the receipt digest, the recomputed digest, the resolved path and the size. |
+| `curl` | `lib/.libs/libcurl.so.4.8.0` | `tmp/curl-closure/<tag>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0` | **Now retained.** The DSO is built under the *hidden* directory `lib/.libs/`; `actions/upload-artifact@v4` excludes hidden files by default, so runs 48986416926 and 48994948946 kept only `build-record.json` and dropped the binary. The upload step sets `include-hidden-files: true`. A `court/closure/RETENTION-curl-<run_id>.json` record (uploaded as `RETENTION-curl-<run_id>.json`) binds the receipt path, the receipt digest, the recomputed digest, the resolved path and the size. |
+
+Build layout, traced from the drivers (not guessed):
+
+- `forensics/tools/build_curl_closure.sh` runs with `WORK=/work/court/tmp/curl-closure`
+  (the checkout is mounted at `/work`), sets `ROOT=$WORK/$TAG`,
+  `SRC=$ROOT/curl-8.10.1`, `ARTIFACT=$SRC/lib/.libs/libcurl.so.4.8.0`. With
+  `TAG=closure-<run_id>` the checkout-relative path is
+  `court/tmp/curl-closure/closure-<run_id>/curl-8.10.1/lib/.libs/libcurl.so.4.8.0`.
+  The upload glob `court/tmp/curl-closure/*/curl-8.10.1/lib/.libs/libcurl.so.4.8.0`
+  matches it, with the run tag as the only wildcard segment.
+- `forensics/tools/build_openssh_closure.sh` runs with
+  `WORK=/work/court/tmp/openssh-closure`, `ROOT=$WORK/$TAG`, `PREFIX=$ROOT/install`,
+  so `ssh` is at `court/tmp/openssh-closure/closure-<run_id>/install/bin/ssh`; the
+  glob matches and the path has no hidden component, which is why `ssh` was
+  already retained.
+
+Guard: a dedicated step derives the exact consumer path and digest from the
+current closure receipt, never from a wildcard. It requires **exactly one**
+current, non-derived receipt (`court/closure/<family>-closure.json` or
+`<family>-split-debug-closure.json`; `read-set-trace-closure.json` is excluded
+because it is marked `not_a_closure_receipt`) whose `artifact_identity.path`
+lies under `court/tmp/<family>-closure/closure-<run_id>/`, then reads
+`artifact_identity.path` and `artifact_identity.sha256` from it and:
+
+1. refuses if the wildcard form of that exact path
+   (`court/tmp/<family>-closure/*/...`) matches more than one candidate, or if
+   the single match is not the receipted artifact — a stale historical build
+   directory cannot be retained silently;
+2. `test -f`'s the exact path (dereferencing symlinks) and refuses if it is
+   absent or resolves outside the current run's build tree;
+3. recomputes `sha256sum` and fails closed, printing **both** digests, unless it
+   equals the receipt's digest.
+
+It writes `court/closure/RETENTION-<family>-<run_id>.json` with the receipt
+path, the receipt digest, the recomputed digest, the run id, the resolved
+checkout-relative and absolute paths, the size, and the wildcard pattern. A
+missing receipt, a malformed receipt, a stale receipt, an ambiguous wildcard,
+an escaping path and a digest mismatch are all hard failures (`::error::…;
+exit 1`), so retention can never pass as a warning.
+
+The record is written under `court/closure/`, **not** beside the build tree
+inside `court/tmp/<family>-closure/<tag>/`: that directory is created by the
+court container as root and is not writable by the host user, so writing there
+failed with `PermissionError: [Errno 13]` (run 49033307252) *after* the closure
+had already succeeded, failing the job and skipping the upload. `court/closure/`
+is created by the host and is writable; the step still fails closed, with a clear
+message naming the directory, if it is ever not writable.
+
+**A retained binary is not a safety or compatibility result.** It only makes the
+receipt's `artifact_identity.sha256` independently checkable. The two curl runs on
+record predate the fix and their binaries remain unretained; the **next closure
+run** (curl and/or openssh) is the proof that retention works.
+
+## Independent read-set trace (strace > Python audit hook > NOT_RUN)
+
+The consumer-closure lane's "independent read-set trace" step challenges the
+witness (`precision.analysis_read_set.read_set`) with a second, independent
+observation of file access. Three channels are defined, in a strict order; the
+step uses the first that produces a usable trace and records which one it used
+in the receipt's `read_set.trace.trace_kind`.
+
+1. **`strace` — syscall level, including subprocesses (strongest).**
+   `strace -f -y -e trace=openat,open` wraps the representative
+   `consumer_closure.py` invocation. `-f` follows descendants, so an input a
+   subprocess opens is part of the observed set; the comparison's
+   `out_of_scope` list is correspondingly larger (the whole process tree opens
+   far more system files than the interpreter alone). The default is the cheap
+   element-7-only run; `READ_SET_TRACE_FULL=1` traces the full closure. The
+   court image deliberately ships no `strace`, so before this channel the step
+   attempts a **best-effort in-container install**: it detects the running
+   container's package manager (`apt-get` on the Debian court image, and
+   `apk`/`dnf` if the image ever changes), installs `strace`, and re-detects.
+   A missing package manager, no network, or no permission is swallowed — it
+   is a fallback, never a job failure. Installing the binary is not the same as
+   being allowed to trace: the court runs under Docker's default seccomp
+   profile and without `CAP_SYS_PTRACE`, so `ptrace` may be denied; when the
+   captured trace contains no opens the step records the audit-hook fallback
+   rather than failing. strace writes
+   `court/closure/read-set-trace.raw.strace`; the step then prepends a
+   `# trace_kind=strace syscalls=openat,open follow=1 ...` header (and drops
+   strace's per-child `+++ exited` / `--- signal ---` lines) into
+   `court/closure/read-set-trace.raw`, so the parser records
+   `trace_kind: "strace"`.
+2. **Python audit hook — interpreter level (fallback).** Used when `strace` is
+   absent, cannot be installed, or produced no usable trace.
+   `forensics/tools/audit_trace_runner.py` installs `sys.addaudithook` before
+   the analysis and records every `open`/`os.open` audit event as
+   `open("<path>", <FLAGS>) = 0` — one event per line, each naming exactly one
+   path — after a
+   `# trace_kind=python-audit-hook interpreter=... argv=[...]` header. It then
+   executes `forensics/tools/consumer_closure.py` in the same interpreter via
+   `runpy.run_path(..., run_name="__main__")`, forwarding `sys.argv` and
+   preserving its exit code. Only the element-7-only invocation is traced this
+   way; the full trace remains strace-only.
+
+   The trace file is opened (and its header written) *before* the hook is
+   installed, so it never records itself; the step writes it to
+   `court/closure/read-set-trace.raw`, outside the receipt's declared input
+   roots. If the trace cannot be written the runner refuses (exit 3) before
+   running the analysis.
+3. **`NOT_RUN` — no usable trace (never a pass).** If neither channel produces
+   a usable trace, the receipt is annotated `traced: false` with
+   `TRACE_NOT_RUN` and the exact reason; `read_set_reconciled` stays false.
+
+All channels produce input for `forensics/tools/read_set_trace.py`; the scope
+rules and exit codes are shared. On a usable capture the report and the
+receipt's `read_set.trace` carry `traced: true` and a `trace_kind` of
+`"strace"` or `"python-audit-hook"`. `traced: false` with `TRACE_NOT_RUN` is
+recorded only when neither channel produced a usable trace (strace absent and
+the audit runner wrote no trace, or the representative invocation produced no
+output). `NOT_RUN`/`UNREADABLE` are never a pass.
+
+### Audit-hook scope (precise)
+
+The hook observes **interpreter-level `open`/`os.open` calls made in the same
+process**. It does not observe:
+
+- subprocess syscalls (`subprocess`, `os.system`) or anything in another
+  process — unlike `strace -f`;
+- `pread`/`read`/`mmap` on an fd that was already open when the hook was
+  installed, or that a C library opened without raising a Python `open` event;
+- `dlopen`/C-level file access that bypasses Python's file objects;
+- kernel or hardware activity outside the interpreter.
+
+It is independent of the read-set recorder's own bookkeeping — it observes the
+interpreter rather than the analysis's claim about itself — but it is **not a
+syscall-level proof**. A `TRACE_MATCHES` result from either channel means the
+observed opens agree with the recorded inputs inside the declared roots; it
+does not prove the read set is universally complete.
+
+### Declared install headers
+
+The read set now declares the install-prefix headers the analysis reads. The
+layout/ABI witnesses read `<install>/include/openssl/*.h`, so `build_receipt`
+enumerates that directory deterministically, hashes each file once (streamed,
+cached by path) and adds `{path,size,sha256}` to both `inputs[]` and
+`expected[]`. An absent or empty include tree refuses; it is never declared as
+an empty set. `libssl.so.3` remains a recorded whole-file input, not only a
+`candidate_binding` digest.
+
+The independent trace is unchanged and remains the check: a non-header under
+the candidate prefix that no declaration names is still
+`TRACE_UNDECLARED_ROOT`, and a declared input the trace never opens is still
+`TRACE_NOT_OPENED`. The scope is `include/openssl` (what the analysis reads),
+not the whole `include` tree. The next closure run is the proof that the trace
+reports `TRACE_MATCHES`; the declaration change alone is not a clean-trace
+result.
+
+## Workflow concurrency — a queued dispatch survives pushes
+
+The heavy workflows key their runs to a concurrency group and set
+`cancel-in-progress: false`, so a superseded run's digests or transcripts remain
+evidence and a newer run queues rather than discarding the one in flight. GitHub
+keeps at most **one pending run per group**, however, and evicts that pending run
+when a third arrives. A group shared between a push (or pull request) and a
+`workflow_dispatch` therefore lets an ordinary push evict a deliberately started
+closure or qualification run before it ever starts; runs 48949598201 and
+48946062340 were lost that way after tens of minutes of work.
+
+The rule: **a `workflow_dispatch` run must never share a concurrency group with a
+push or pull-request run.** Workflows that can start either way split the group by
+event, keeping `cancel-in-progress: false`:
+
+```yaml
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('split-build-dispatch-{0}', github.ref) || format('split-build-{0}', github.ref) }}
+  cancel-in-progress: false
+```
+
+This preserves serialisation *within* the push/PR runs and *within* the dispatch
+runs, while a push can no longer evict a queued dispatch.
+`.github/workflows/split-build.yml` and `.github/workflows/ct-gate.yml` apply it
+to `github.ref`; `.github/workflows/qualification.yml` keeps its candidate-commit
+key and adds the same event split. `.github/workflows/downstream-corpus.yml` and
+`.github/workflows/perf-frontier.yml` are dispatch-only and need no split, and
+`.github/workflows/container.yml` / `.github/workflows/release-evidence.yml` have
+no concurrency block at all. `.github/workflows/ci.yml` intentionally keeps
+`cancel-in-progress: true` over a single group: it is the cheap every-push FAST
+gate, where a newer push is meant to supersede an older run.
 
 ## What this gate does not prove
 

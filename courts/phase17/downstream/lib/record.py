@@ -18,8 +18,10 @@ Writes `<out>/<program>/result.json`.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,7 +36,13 @@ PREFIX = {
 }
 PROGRAMS = ["curl", "git", "haproxy", "nginx", "openssh", "python"]
 AUTHORITY = "openssl-rt-3.6.4-r2"
+# The frozen prefix the driver linked historically. It is the default measurement
+# target and the link-check shell for a legacy (no `--candidate-prefix`) run.
 CANDIDATE_SHELL = "/work/artifacts/install-2ec587d7-adc238f3"
+# Identity manifests an install prefix may carry. The frozen prefix ships
+# `INSTALL-IDENTITY.json`; the canonical build currently writes none, so the
+# git-HEAD fallback below is the expected path for `artifacts/phase2/install`.
+IDENTITY_MANIFESTS = ("INSTALL-IDENTITY.json", "install-identity.json")
 
 
 def repo_root() -> Path:
@@ -48,6 +56,74 @@ def candidate_version() -> str:
     if m is None:
         raise SystemExit("record.py: Cargo.toml has no [package] version")
     return m.group(1)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _manifest_commit(prefix: Path) -> tuple[str | None, str | None]:
+    """The source commit an install identity manifest records, and its label."""
+    for name in IDENTITY_MANIFESTS:
+        p = prefix / name
+        if not p.is_file():
+            continue
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:  # noqa: BLE001 - fail closed
+            raise SystemExit(f"record.py: cannot parse {p}: {e}")
+        for key in ("source_commit", "commit"):
+            if doc.get(key):
+                return str(doc[key]), "install-identity"
+        frozen = doc.get("frozen_pair")
+        if isinstance(frozen, dict) and frozen.get("source_commit"):
+            return str(frozen["source_commit"]), "install-identity"
+        source = doc.get("source")
+        if isinstance(source, dict) and source.get("commit"):
+            return str(source["commit"]), "install-identity"
+    return None, None
+
+
+def git_head() -> str:
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(repo_root()), "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as e:  # noqa: BLE001 - fail closed
+        raise SystemExit(
+            f"record.py: no identity-manifest commit and git HEAD unavailable: {e}")
+    return out.decode("ascii").strip()
+
+
+def candidate_identity(prefix_arg: str) -> dict[str, str]:
+    """The measured identity of a candidate install prefix.
+
+    Read from the shipped libcrypto DSO and the prefix's identity manifest; the
+    git HEAD of this tree is the labelled fallback when the manifest records no
+    commit. `Cargo.toml` is never consulted: the digest names the pair that was
+    actually measured.
+    """
+    prefix = Path(prefix_arg)
+    libcrypto = prefix / "lib" / "libcrypto.so.3"
+    if not libcrypto.is_file():
+        raise SystemExit(
+            f"record.py: --candidate-prefix {prefix_arg!r} does not hold "
+            "lib/libcrypto.so.3")
+    digest = sha256_file(libcrypto)
+    commit, source = _manifest_commit(prefix)
+    if not commit:
+        commit, source = git_head(), "git-head"
+    return {
+        "candidate": f"sha256:{digest}",
+        "candidate_prefix": str(prefix),
+        "candidate_libcrypto_sha256": digest,
+        "candidate_source_commit": commit,
+        "candidate_identity_source": source,
+    }
 
 
 def build_pin(program: str, prefix: str, out: Path) -> tuple[str, str, str]:
@@ -76,10 +152,10 @@ def frac(pattern: str, text: str) -> tuple[int, int]:
     return (int(m.group(1)), int(m.group(2))) if m else (0, 16)
 
 
-def candidate_link(ldd_text: str, lib: str) -> tuple[bool, str]:
+def candidate_link(ldd_text: str, lib: str, shell: str = CANDIDATE_SHELL) -> tuple[bool, str]:
     m = re.search(rf"{re.escape(lib)} => (\S+)", ldd_text)
     path = m.group(1) if m else ""
-    ok = path.startswith(CANDIDATE_SHELL)
+    ok = bool(path) and path.startswith(shell)
     return ok, (path or "not resolved")
 
 
@@ -95,12 +171,12 @@ def functional(ok: bool, detail: str, evidence: list[str]) -> dict:
     return {"ok": bool(ok), "detail": detail, "evidence": evidence}
 
 
-def analyse(program: str, logs: Path) -> dict:
+def analyse(program: str, logs: Path, shell: str = CANDIDATE_SHELL) -> dict:
     if program == "curl":
         ver = read(logs, "curl.version")
         ldd = read(logs, "curl.ldd")
         probe = read(logs, "curl.probe")
-        lok, lpath = candidate_link(ldd, "libssl.so.3")
+        lok, lpath = candidate_link(ldd, "libssl.so.3", shell)
         c_ok, c_tot = frac(r"concurrent_200s=(\d+)/(\d+)", probe)
         build_ok = "curl 8.22.0" in ver and "OpenSSL/3.6.4" in ver
         functional_ok = ("live_tls_probe.sh: OK" in probe
@@ -120,7 +196,7 @@ def analyse(program: str, logs: Path) -> dict:
         ver = read(logs, "nginx.version")  # captured with 2>&1 (nginx -V writes to stderr)
         ldd = read(logs, "nginx.ldd")
         probe = read(logs, "nginx.probe")
-        lok, lpath = candidate_link(ldd, "libssl.so.3")
+        lok, lpath = candidate_link(ldd, "libssl.so.3", shell)
         c_ok, c_tot = frac(r"C_concurrent_200s=(\d+)/(\d+)", probe)
         build_ok = "nginx version: nginx/1.26.3" in ver and "built with OpenSSL 3.6.4" in ver
         functional_ok = ("A_tls13_handshake=1" in probe and "B_http_code=200" in probe
@@ -153,7 +229,7 @@ def analyse(program: str, logs: Path) -> dict:
         ver = read(logs, "haproxy.version")
         ldd = read(logs, "haproxy.ldd")
         probe = read(logs, "haproxy.probe")
-        lok, lpath = candidate_link(ldd, "libssl.so.3")
+        lok, lpath = candidate_link(ldd, "libssl.so.3", shell)
         c_ok, c_tot = frac(r"C_concurrent_200s=(\d+)/(\d+)", probe)
         build_ok = "Built with OpenSSL version : OpenSSL 3.6.4" in ver
         functional_ok = ("A_tls13_handshake=1" in probe and "B_http_code=200" in probe
@@ -179,7 +255,7 @@ def analyse(program: str, logs: Path) -> dict:
         probe = read(logs, "python.probe")
         live = read(logs, "python.live")
         tests = read(logs, "python.tests")
-        lok, lpath = candidate_link(ldd, "libssl.so.3")
+        lok, lpath = candidate_link(ldd, "libssl.so.3", shell)
         c_ok, c_tot = frac(r"concurrent_ok=(\d+)/(\d+)", live)
         build_ok = "Python 3.12.15" in ver and "OpenSSL 3.6.4" in ver
         failed = one(r"(?m)^failed\s*:\s*(\d+)", tests, "999")
@@ -206,7 +282,7 @@ def analyse(program: str, logs: Path) -> dict:
         h = read(logs, "git.hash")
         https = read(logs, "git.https")
         tests = read(logs, "git.tests")
-        lok, lpath = candidate_link(ldd, "libcrypto.so.3")
+        lok, lpath = candidate_link(ldd, "libcrypto.so.3", shell)
         c_ok, c_tot = frac(r"concurrent_ok=(\d+)/(\d+)", https)
         build_ok = "git version 2.56.0" in ver and "OpenSSL 3.6.4" in ver
         functional_ok = ("hash_check.sh: PASS" in h and "HTTPS PUSH/PULL PASS" in https
@@ -233,7 +309,7 @@ def analyse(program: str, logs: Path) -> dict:
         probe = read(logs, "openssh.probe")
         keyfmt = read(logs, "openssh.keyformat")
         tests = read(logs, "openssh.tests")
-        lok, lpath = candidate_link(ldd, "libcrypto.so.3")
+        lok, lpath = candidate_link(ldd, "libcrypto.so.3", shell)
         c_ok, c_tot = frac(r"concurrent_logins=(\d+)/(\d+)", probe)
         build_ok = "OpenSSH_10.5p1" in ver and "OpenSSL 3.6.4" in ver
         pfail = int(one(r"SUMMARY:\s*\d+ pass,\s*(\d+) fail", probe, "999"))
@@ -262,18 +338,22 @@ def analyse(program: str, logs: Path) -> dict:
     raise SystemExit(f"record.py: unknown program {program!r}")
 
 
-def write_one(program: str, logs: Path, out: Path, history: dict) -> dict:
+def write_one(program: str, logs: Path, out: Path, history: dict,
+              identity: dict[str, str] | None = None) -> dict:
     version, url, sha = build_pin(program, PREFIX[program], out)
+    shell = identity["candidate_prefix"] if identity else CANDIDATE_SHELL
     rec = {
         "program": program,
         "version": version,
         "source_url": url,
         "source_sha256": sha,
-        "candidate": candidate_version(),
+        "candidate": identity["candidate"] if identity else candidate_version(),
         "authority": AUTHORITY,
-        **analyse(program, logs),
+        **analyse(program, logs, shell),
         "historical_failures": history.get(program, []),
     }
+    if identity:
+        rec.update(identity)
     d = out / program
     d.mkdir(parents=True, exist_ok=True)
     (d / "result.json").write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n",
@@ -287,10 +367,15 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--logs", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument(
+        "--candidate-prefix", default=None,
+        help="Measure this install prefix's libcrypto and identity manifest. Omit "
+             "for the historical (byte-identical) Cargo.toml candidate.")
     args = ap.parse_args(argv)
 
     logs = Path(args.logs)
     out = Path(args.out)
+    identity = candidate_identity(args.candidate_prefix) if args.candidate_prefix else None
     try:
         history = json.loads((out / "history.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:  # noqa: BLE001 - fail closed
@@ -298,7 +383,7 @@ def main(argv: list[str]) -> int:
 
     programs = PROGRAMS if args.all or not args.program else [args.program]
     for p in programs:
-        rec = write_one(p, logs, out, history)
+        rec = write_one(p, logs, out, history, identity)
         print(f"[record] {p}: build={rec['build']['ok']} link={rec['link']['ok']} "
               f"start={rec['start']['ok']} functional={rec['functional']['ok']} "
               f"concurrency={rec['concurrency']['ok']}/{rec['concurrency']['total']}")

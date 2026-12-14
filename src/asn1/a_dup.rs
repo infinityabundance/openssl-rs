@@ -26,6 +26,7 @@
 use core::ffi::{c_int, c_long, c_uchar, c_void};
 
 use crate::asn1::d2i::ASN1_item_d2i_ex;
+use crate::asn1::fre::ASN1_item_free;
 use crate::asn1::i2d::ASN1_item_i2d;
 use crate::asn1::layout::*;
 use crate::ffi::guard_ffi;
@@ -158,6 +159,9 @@ pub(crate) unsafe fn ASN1_dup_typed<T>(
 /// The three `ASN1_AUX` callbacks are only consulted for the item types that can carry
 /// one. When any of them fails the whole call reports `ASN1_R_AUX_ERROR` with
 /// `Type=<sname>` as additional data, which is the same tail `asn1_item_embed_d2i` uses.
+/// A `DUP_POST` veto releases the duplicate before raising, exactly as the authority's
+/// `ASN1_item_free(ret, it)` arm does; a `DUP_PRE`/`GET0_*` veto happens before any
+/// duplicate exists, so there is nothing to release there.
 ///
 /// # Safety
 ///
@@ -266,6 +270,14 @@ pub unsafe extern "C" fn ASN1_item_dup(it: *const Asn1Item, x: *const c_void) ->
                 )
             } == 0
             {
+                // The authority releases the duplicate here, before raising:
+                // `ASN1_item_free(ret, it); ERR_raise_data(...)`. The callback was handed
+                // `&ret`, so the slot names the value the authority frees, including any
+                // replacement it installed.
+                // SAFETY: `retslot` is NULL or the value `ASN1_item_d2i_ex` produced for
+                // this item (or the callback's replacement), owned unambiguously by this
+                // frame; `it` is the same live item the decode used.
+                unsafe { ASN1_item_free(retslot, it) };
                 return aux_error(item);
             }
             // The callback may have replaced the value it was handed.
@@ -291,4 +303,165 @@ fn aux_error(item: &Asn1Item) -> *mut c_void {
     // compile-time constant.
     unsafe { raise_site_data(&err_sites::A_DUP_93, msg.as_ptr().cast()) };
     core::ptr::null_mut()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::asn1::x_algor::{X509_ALGOR_free, X509_ALGOR_it, X509_ALGOR_new, X509_ALGOR_set0};
+    use crate::runtime::err::{peek_last_lib, peek_last_reason, ERR_clear_error};
+    use crate::runtime::mem::CRYPTO_set_mem_functions;
+    use crate::runtime::obj::OBJ_nid2obj;
+    use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    extern "C" {
+        fn malloc(n: usize) -> *mut c_void;
+        fn realloc(p: *mut c_void, n: usize) -> *mut c_void;
+        fn free(p: *mut c_void);
+    }
+
+    /// The duplicate the `DUP_POST` callback was handed, recorded just before it vetoes.
+    static DUP: AtomicUsize = AtomicUsize::new(0);
+    /// Set when the seam's free arm releases exactly that block.
+    static DUP_FREED: AtomicBool = AtomicBool::new(false);
+
+    unsafe extern "C" fn hook_malloc(
+        n: usize,
+        _file: *const core::ffi::c_char,
+        _line: c_int,
+    ) -> *mut c_void {
+        // SAFETY: `malloc` has no preconditions.
+        unsafe { malloc(n) }
+    }
+
+    unsafe extern "C" fn hook_realloc(
+        p: *mut c_void,
+        n: usize,
+        _file: *const core::ffi::c_char,
+        _line: c_int,
+    ) -> *mut c_void {
+        // SAFETY: `p` is NULL or a block from `hook_malloc`.
+        unsafe { realloc(p, n) }
+    }
+
+    unsafe extern "C" fn hook_free(p: *mut c_void, _file: *const core::ffi::c_char, _line: c_int) {
+        if !p.is_null() && p as usize == DUP.load(Ordering::SeqCst) {
+            DUP_FREED.store(true, Ordering::SeqCst);
+        }
+        // SAFETY: `p` is NULL or a block from `hook_malloc`.
+        unsafe { free(p) }
+    }
+
+    /// Approve `DUP_PRE`/`GET0_*` but veto `DUP_POST`, recording the duplicate's pointer.
+    unsafe extern "C" fn veto_dup_post(
+        op: c_int,
+        pval: *mut *mut c_void,
+        _it: *const Asn1Item,
+        _exarg: *mut c_void,
+    ) -> c_int {
+        if op == ASN1_OP_DUP_POST {
+            if !pval.is_null() {
+                // SAFETY: `pval` is the `&ret` slot `ASN1_item_dup` passes the callback.
+                DUP.store(unsafe { *pval } as usize, Ordering::SeqCst);
+            }
+            0
+        } else {
+            1
+        }
+    }
+
+    const CHILD_ENV: &str = "OPENSSL_RS_A_DUP_HOOK_CHILD";
+
+    /// The allocator seam latches shut after a process's first `CRYPTO_*` allocation, and
+    /// the hook is process-global, so the observation runs in a fresh process in which this
+    /// is the only test — otherwise another test could allocate first or race the counter.
+    #[test]
+    fn a_vetoed_dup_post_releases_the_duplicate() {
+        if std::env::var_os(CHILD_ENV).is_some() {
+            run_probe();
+            return;
+        }
+
+        let exe = std::env::current_exe().unwrap_or_default();
+        assert!(!exe.as_os_str().is_empty(), "the test binary has no path");
+        let ran_and_passed = std::process::Command::new(exe)
+            .args([
+                "--exact",
+                "asn1::a_dup::tests::a_vetoed_dup_post_releases_the_duplicate",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(CHILD_ENV, "1")
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+        assert!(ran_and_passed, "the isolated hook probe failed");
+    }
+
+    fn run_probe() {
+        // SAFETY: the hooks forward to libc and stay valid for the process; this process
+        // runs exactly this test, so the seam has not latched shut.
+        let installed = unsafe {
+            CRYPTO_set_mem_functions(Some(hook_malloc), Some(hook_realloc), Some(hook_free))
+        };
+        assert_eq!(installed, 1, "the allocator seam refused installation");
+
+        // A real `SEQUENCE` value for the round trip: `X509_ALGOR` carries an OID and an
+        // explicit `NULL` parameter, both of which the decode re-allocates.
+        let alg = X509_ALGOR_new();
+        assert!(!alg.is_null(), "the input value must exist");
+        assert_eq!(
+            // SAFETY: `alg` is live; `OBJ_nid2obj` answers the shared static object that
+            // the crate's own `X509_ALGOR_set0` callers adopt.
+            unsafe { X509_ALGOR_set0(alg, OBJ_nid2obj(64), V_ASN1_NULL, core::ptr::null_mut()) },
+            1
+        );
+
+        // The real item's templates and layout, with our `ASN1_AUX` substituted so the
+        // callback is consulted. The descriptor is copied field by field so the crate's
+        // static is borrowed rather than moved.
+        // SAFETY: `X509_ALGOR_it()` answers the crate's own static descriptor.
+        let desc = unsafe { &*X509_ALGOR_it() };
+        let mut item = Asn1Item {
+            itype: desc.itype,
+            utype: desc.utype,
+            templates: desc.templates,
+            tcount: desc.tcount,
+            funcs: desc.funcs,
+            size: desc.size,
+            sname: desc.sname,
+        };
+        let aux = Asn1Aux {
+            app_data: core::ptr::null_mut(),
+            flags: 0,
+            ref_offset: 0,
+            ref_lock: 0,
+            asn1_cb: Some(veto_dup_post),
+            enc_offset: 0,
+            asn1_const_cb: None,
+        };
+        item.funcs = (&aux as *const Asn1Aux).cast::<c_void>();
+
+        ERR_clear_error();
+        // SAFETY: `item` is a live descriptor for `alg` and the callback vetoes only
+        // `DUP_POST`.
+        let out = unsafe { ASN1_item_dup(&item, alg.cast::<c_void>()) };
+        assert!(out.is_null(), "a vetoed DUP_POST must answer NULL");
+        assert_eq!(peek_last_lib(), 13, "the failure stays an ASN1 error");
+        assert_eq!(
+            peek_last_reason(),
+            u64::from(crate::runtime::err::err_reasons::ASN1_R_AUX_ERROR as u32)
+        );
+
+        let dup = DUP.load(Ordering::SeqCst);
+        assert_ne!(dup, 0, "the callback saw the decoded duplicate");
+        assert!(
+            DUP_FREED.load(Ordering::SeqCst),
+            "the vetoed duplicate ({dup:#x}) must reach the seam's free arm"
+        );
+
+        ERR_clear_error();
+        // SAFETY: `alg` is this test's own value.
+        unsafe { X509_ALGOR_free(alg) };
+    }
 }

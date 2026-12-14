@@ -235,6 +235,36 @@
    "total": 877
   },
   "unaccounted_files": 0,
+  "published_measurement_2026_12_12": {
+   "source_head": "f37d1ec868e46d1dbc599fa27747ddbe50d4bcfd",
+   "src_content_sha256": "fcfab4604bfb5af7b558b0376d3a23cb939de1c9e362a3f924c569b8809f0eb3",
+   "pinned_candidate": "c09eef8b94ce068c92557d9940decf50e8413c8c",
+   "delta_artifact": "forensics/memory-safety/campaign/safe-c33/atlas-refresh/post-census-delta.json",
+   "delta_sha256": "50cca8e70f41da5b64d760f0f30fe0ce520fc854ae66c5e03e386a05532fe142",
+   "delta_entries": 93,
+   "delta_breakdown": {
+    "added": 75,
+    "changed_class": 16,
+    "removed": 2
+   },
+   "source_digest_delta": {
+    "changed": 620,
+    "added": 75,
+    "removed": 2,
+    "total_differing": 697
+   },
+   "combined_partition": {
+    "ZERO_UNSAFE": 118,
+    "BOUNDARY_COVERED": 15,
+    "PARTIAL": 786,
+    "TEST_ONLY": 22,
+    "total": 941
+   },
+   "unaccounted_files": 0,
+   "closure_zero_production_files": 54,
+   "closure_zero_production_note": "Subset of the 646-file union of the nine mechanism path closures with zero production operations: 46 ZERO_UNSAFE + 8 TEST_ONLY. It is not a rival count to ZERO_UNSAFE (118 over all 941 files, excluding 22 TEST_ONLY).",
+   "note": "Supersedes the 877-file bookkeeping block above for the current tree; the pinned and 877 keys remain historical provenance. Growth in classified ZERO_UNSAFE files is population and classification, not a memory-safety or exposure measurement."
+  },
   "delta_files": [
    {
     "path": "src/runtime/bio/owned_ctx_model.rs",

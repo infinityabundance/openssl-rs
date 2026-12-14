@@ -670,7 +670,7 @@
   },
   "schema": "openssl-rs/a11/differential/1",
   "sourceIdentity": {
-    "baseCommit": "337e1ced954edec8287c8489154a0b69d44b695b",
+    "baseCommit": "71c477487ec01484bcb15ed77fa62e36f87a8229",
     "tool": {
       "bytes": 54477,
       "path": "forensics/tools/harden.py",

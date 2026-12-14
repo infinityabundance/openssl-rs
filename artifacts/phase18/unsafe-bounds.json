@@ -489,6 +489,383 @@
       }
     }
   },
+  "attribution": {
+    "asn1_leaf": {
+      "commits": [
+        "d5ec03631",
+        "0ebfd3995"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 2
+      },
+      "reason": "rt-split moved the ASN.1 wire types to a leaf module (d5ec03631); the unsafe is the relocated wire-type seam, not a new operation.",
+      "verdict": "raised"
+    },
+    "async_abi": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 3,
+        "unsafe_sites": 6
+      },
+      "reason": "split named the async ABI seam when the SSL tree compiled with crypto gated out.",
+      "verdict": "raised"
+    },
+    "bio_owned_leaf": {
+      "commits": [
+        "dd492ad3e"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 17
+      },
+      "reason": "split moved the BIO owned-handle seam to a leaf.",
+      "verdict": "raised"
+    },
+    "bio_sys_leaf": {
+      "commits": [
+        "dd492ad3e"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 20
+      },
+      "reason": "split moved the BIO syscall seam to a leaf.",
+      "verdict": "raised"
+    },
+    "bn": {
+      "commits": [
+        "cc603bf31",
+        "802c7f395",
+        "958e0d8f0",
+        "3a14163a8",
+        "752bd4294",
+        "d1bc1724e"
+      ],
+      "reason": "perf(bn) bit-granular Montgomery modexp for public exponents (cc603bf31; 802c7f395 reverted 958e0d8f0) added shipped unsafe in src/bn for a performance feature. Avoidability is not established, so the bound stays 941 and the court reports the excess.",
+      "verdict": "finding"
+    },
+    "crypto_abi": {
+      "commits": [
+        "cae515a2d",
+        "54683af48",
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 758,
+        "unsafe_sites": 1019
+      },
+      "reason": "rt-split named one exported memory ABI from both trees (cae515a2d), cutting 308 dependency edges; the C-ABI unsafe relocated here.",
+      "verdict": "raised"
+    },
+    "ct_abi": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 4,
+        "unsafe_sites": 8
+      },
+      "reason": "split named the constant-time ABI seam for the gated build.",
+      "verdict": "raised"
+    },
+    "dh": {
+      "commits": [
+        "42301c47c",
+        "6c2f5de95",
+        "d4adaa4e9"
+      ],
+      "raised_to": {
+        "extern_c_fns": 142,
+        "unsafe_sites": 737
+      },
+      "reason": "soundness proved the export bound instead of assuming method ownership (42301c47c), plus contract backfill and split.",
+      "verdict": "raised"
+    },
+    "dispatch_leaf": {
+      "commits": [
+        "5288a8857"
+      ],
+      "raised_to": {
+        "extern_c_fns": 7,
+        "unsafe_sites": 19
+      },
+      "reason": "split placed the NID/dispatch seam on a leaf.",
+      "verdict": "raised"
+    },
+    "dsa": {
+      "commits": [
+        "3b75680bb",
+        "29c2b1fa3",
+        "d4657af2d"
+      ],
+      "reason": "constant-time fixed-width rework added raw fixed-width operations; avoidability is not established, so not raised.",
+      "verdict": "finding"
+    },
+    "ec": {
+      "commits": [
+        "5318f39b8",
+        "06969ddc8",
+        "8d134e916",
+        "f812de385",
+        "822f44fc6",
+        "0c2a54ab0"
+      ],
+      "reason": "P-256 fixed-base/two-scalar performance work (src/ec/p256/fixed_base.rs +47) and CT promotions; the existing FINDING is retained because the fixed-base helpers take raw C-struct pointers internal callers could borrow, so the growth is avoidable.",
+      "verdict": "finding"
+    },
+    "ec_abi": {
+      "commits": [
+        "822f44fc6"
+      ],
+      "raised_to": {
+        "extern_c_fns": 3,
+        "unsafe_sites": 6
+      },
+      "reason": "abi replaced EC void* erasure with named opaque handles.",
+      "verdict": "raised"
+    },
+    "err_shim": {
+      "commits": [
+        "70f1771bc"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 3
+      },
+      "reason": "rt-split placed the error shims in a leaf.",
+      "verdict": "raised"
+    },
+    "evp_leaf": {
+      "commits": [
+        "997587d0e",
+        "da4339231",
+        "dd492ad3e",
+        "d4adaa4e9"
+      ],
+      "raised_to": {
+        "extern_c_fns": 142,
+        "unsafe_sites": 144
+      },
+      "reason": "rt-split piloted the EVP handle leaf with typed accessors (997587d0e); unsafe relocated out of evp.",
+      "verdict": "raised"
+    },
+    "foreign_leaf": {
+      "commits": [
+        "da4339231"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 19
+      },
+      "reason": "split placed foreign-type handling on a leaf.",
+      "verdict": "raised"
+    },
+    "keygen_leaf": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 6
+      },
+      "reason": "split named the keygen seam.",
+      "verdict": "raised"
+    },
+    "mac_leaf": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 4
+      },
+      "reason": "split named the MAC seam.",
+      "verdict": "raised"
+    },
+    "mem_coords": {
+      "commits": [
+        "6adf02b8d"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 1
+      },
+      "reason": "split moved SeamFile and the refcount coordinates into shared leaves.",
+      "verdict": "raised"
+    },
+    "member_slot": {
+      "commits": [
+        "d4adaa4e9"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 4
+      },
+      "reason": "split moved member-slot access into a leaf.",
+      "verdict": "raised"
+    },
+    "modes": {
+      "commits": [
+        "23d33324a",
+        "89490a1aa",
+        "3219ffe29"
+      ],
+      "reason": "perf(gcm) one CTR call per update and direct SIMD GHASH loads (23d33324a) / AES-GCM 2x (89490a1aa); performance-driven.",
+      "verdict": "finding"
+    },
+    "owned_ctx_model": {
+      "commits": [
+        "dd492ad3e"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 6
+      },
+      "reason": "split moved the owned-context model into a leaf.",
+      "verdict": "raised"
+    },
+    "owned_leaf": {
+      "commits": [
+        "70aaed1dc",
+        "f37d1ec86"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 53
+      },
+      "reason": "split moved the allocator-backed owner types into a shared leaf (70aaed1dc); f37d1ec86 removed adopt sites.",
+      "verdict": "raised"
+    },
+    "packet_leaf": {
+      "commits": [
+        "da4339231"
+      ],
+      "raised_to": {
+        "extern_c_fns": 32,
+        "unsafe_sites": 105
+      },
+      "reason": "split moved packet to packet_leaf: packet 105->0 and the leaf 0->105, an exact relocation.",
+      "verdict": "raised"
+    },
+    "params_bld_abi": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 4,
+        "unsafe_sites": 6
+      },
+      "reason": "split named the params-build ABI seam.",
+      "verdict": "raised"
+    },
+    "quic_vlint_leaf": {
+      "commits": [
+        "da4339231"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 21
+      },
+      "reason": "split moved QUIC varint: quic_vlint 21->0 and the leaf 0->21, an exact relocation.",
+      "verdict": "raised"
+    },
+    "refcount": {
+      "commits": [
+        "6adf02b8d"
+      ],
+      "raised_to": {
+        "extern_c_fns": 0,
+        "unsafe_sites": 2
+      },
+      "reason": "split moved the refcount protocol into a shared leaf.",
+      "verdict": "raised"
+    },
+    "rsa": {
+      "commits": [
+        "cc603bf31",
+        "f31ce8228",
+        "3a14163a8",
+        "e19e18fdf",
+        "20112b9db"
+      ],
+      "reason": "shares the cc603bf31 bit-granular Montgomery path (rsa reaches bn through it) plus contract backfill; performance-driven, not raised.",
+      "verdict": "finding"
+    },
+    "rsa_abi": {
+      "commits": [
+        "e19e18fdf"
+      ],
+      "raised_to": {
+        "extern_c_fns": 5,
+        "unsafe_sites": 10
+      },
+      "reason": "abi named RSA through an opaque handle instead of the gated type.",
+      "verdict": "raised"
+    },
+    "sm2": {
+      "commits": [
+        "29c2b1fa3",
+        "b6cc3b23c",
+        "d82ba983b",
+        "07044f117"
+      ],
+      "reason": "constant-time fixed-width rework added raw fixed-width operations; avoidability is not established, so not raised.",
+      "verdict": "finding"
+    },
+    "ssl": {
+      "commits": [
+        "0a2f4508c",
+        "5288a8857",
+        "da4339231",
+        "dd492ad3e",
+        "822f44fc6",
+        "e19e18fdf",
+        "f31ce8228"
+      ],
+      "raised_to": {
+        "extern_c_fns": 699,
+        "unsafe_sites": 3751
+      },
+      "reason": "split/ABI restructure plus contract backfill; current shipped 3751 is below baseline 3774, so the 3735 ceiling is stale, not growth.",
+      "verdict": "raised"
+    },
+    "store_abi": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 9,
+        "unsafe_sites": 19
+      },
+      "reason": "split named the store ABI seam.",
+      "verdict": "raised"
+    },
+    "store_leaf": {
+      "commits": [
+        "0a2f4508c"
+      ],
+      "raised_to": {
+        "extern_c_fns": 1,
+        "unsafe_sites": 1
+      },
+      "reason": "split moved the store leaf out of the gated tree.",
+      "verdict": "raised"
+    },
+    "x509_leaf": {
+      "commits": [
+        "0ebfd3995"
+      ],
+      "raised_to": {
+        "extern_c_fns": 23,
+        "unsafe_sites": 29
+      },
+      "reason": "rt-split leaved the X509 core type graph.",
+      "verdict": "raised"
+    }
+  },
   "basis": "shipped",
   "bounds": {
     "aes": {
@@ -510,6 +887,22 @@
     "asn1_dsa": {
       "extern_c_fns": 0,
       "unsafe_sites": 47
+    },
+    "asn1_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 2
+    },
+    "async_abi": {
+      "extern_c_fns": 3,
+      "unsafe_sites": 6
+    },
+    "bio_owned_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 17
+    },
+    "bio_sys_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 20
     },
     "blowfish": {
       "extern_c_fns": 8,
@@ -551,9 +944,17 @@
       "extern_c_fns": 120,
       "unsafe_sites": 414
     },
+    "crypto_abi": {
+      "extern_c_fns": 758,
+      "unsafe_sites": 1019
+    },
     "ct": {
       "extern_c_fns": 80,
       "unsafe_sites": 517
+    },
+    "ct_abi": {
+      "extern_c_fns": 4,
+      "unsafe_sites": 8
     },
     "decoder_lib": {
       "extern_c_fns": 28,
@@ -576,12 +977,16 @@
       "unsafe_sites": 79
     },
     "dh": {
-      "extern_c_fns": 144,
-      "unsafe_sites": 734
+      "extern_c_fns": 142,
+      "unsafe_sites": 737
     },
     "digest": {
       "extern_c_fns": 47,
       "unsafe_sites": 411
+    },
+    "dispatch_leaf": {
+      "extern_c_fns": 7,
+      "unsafe_sites": 19
     },
     "dsa": {
       "extern_c_fns": 139,
@@ -590,6 +995,10 @@
     "ec": {
       "extern_c_fns": 545,
       "unsafe_sites": 1674
+    },
+    "ec_abi": {
+      "extern_c_fns": 3,
+      "unsafe_sites": 6
     },
     "encoder_lib": {
       "extern_c_fns": 17,
@@ -603,6 +1012,10 @@
       "extern_c_fns": 12,
       "unsafe_sites": 45
     },
+    "err_shim": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 3
+    },
     "ess": {
       "extern_c_fns": 34,
       "unsafe_sites": 135
@@ -611,9 +1024,17 @@
       "extern_c_fns": 1644,
       "unsafe_sites": 8199
     },
+    "evp_leaf": {
+      "extern_c_fns": 142,
+      "unsafe_sites": 144
+    },
     "ffc": {
       "extern_c_fns": 0,
       "unsafe_sites": 263
+    },
+    "foreign_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 19
     },
     "hpke": {
       "extern_c_fns": 21,
@@ -627,6 +1048,10 @@
       "extern_c_fns": 8,
       "unsafe_sites": 27
     },
+    "keygen_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 6
+    },
     "lib": {
       "extern_c_fns": 0,
       "unsafe_sites": 0
@@ -634,6 +1059,18 @@
     "mac": {
       "extern_c_fns": 21,
       "unsafe_sites": 214
+    },
+    "mac_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 4
+    },
+    "mem_coords": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 1
+    },
+    "member_slot": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 4
     },
     "ml_dsa": {
       "extern_c_fns": 0,
@@ -651,7 +1088,19 @@
       "extern_c_fns": 191,
       "unsafe_sites": 384
     },
+    "owned_ctx_model": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 6
+    },
+    "owned_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 53
+    },
     "packet": {
+      "extern_c_fns": 32,
+      "unsafe_sites": 105
+    },
+    "packet_leaf": {
       "extern_c_fns": 32,
       "unsafe_sites": 105
     },
@@ -662,6 +1111,10 @@
     "params": {
       "extern_c_fns": 82,
       "unsafe_sites": 611
+    },
+    "params_bld_abi": {
+      "extern_c_fns": 4,
+      "unsafe_sites": 6
     },
     "passphrase": {
       "extern_c_fns": 14,
@@ -695,6 +1148,10 @@
       "extern_c_fns": 0,
       "unsafe_sites": 21
     },
+    "quic_vlint_leaf": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 21
+    },
     "rand": {
       "extern_c_fns": 41,
       "unsafe_sites": 471
@@ -707,9 +1164,17 @@
       "extern_c_fns": 3,
       "unsafe_sites": 5
     },
+    "refcount": {
+      "extern_c_fns": 0,
+      "unsafe_sites": 2
+    },
     "rsa": {
       "extern_c_fns": 222,
       "unsafe_sites": 1311
+    },
+    "rsa_abi": {
+      "extern_c_fns": 5,
+      "unsafe_sites": 10
     },
     "seed": {
       "extern_c_fns": 9,
@@ -740,8 +1205,8 @@
       "unsafe_sites": 249
     },
     "ssl": {
-      "extern_c_fns": 700,
-      "unsafe_sites": 3735
+      "extern_c_fns": 699,
+      "unsafe_sites": 3751
     },
     "status": {
       "extern_c_fns": 0,
@@ -750,6 +1215,14 @@
     "store": {
       "extern_c_fns": 119,
       "unsafe_sites": 655
+    },
+    "store_abi": {
+      "extern_c_fns": 9,
+      "unsafe_sites": 19
+    },
+    "store_leaf": {
+      "extern_c_fns": 1,
+      "unsafe_sites": 1
     },
     "test_support": {
       "extern_c_fns": 0,
@@ -770,12 +1243,17 @@
     "x509": {
       "extern_c_fns": 1677,
       "unsafe_sites": 7831
+    },
+    "x509_leaf": {
+      "extern_c_fns": 23,
+      "unsafe_sites": 29
     }
   },
   "default": {
     "extern_c_fns": 0,
     "unsafe_sites": 0
   },
+  "note": "Re-baselined 2026-12-12 at HEAD ee23dbb4f for the rt-split/ABI taxonomy: 25 new top-level *_leaf/*_abi modules and the ssl/dh seam+contract growth are recorded at their exact shipped counts, with per-module commits in `attribution`. Six modules (bn, rsa, ec, modes, dsa, sm2) are attributed in `attribution` with verdict `finding` but deliberately NOT raised: their growth is performance (Montgomery/P-256/AES-GCM) or constant-time rework whose avoidability is not established, so the court continues to report them as excess. The historical `allocation` block is retained unchanged: it encodes the pre-split fixed total (52,943 unsafe sites), so `unsafe_bounds.py --check` no longer reproduces this table; re-deriving it is a separate task and must not raise the total.",
   "phase": 18,
   "rule": "The recorded ceiling for each core (parser/algorithm) module, in the UNSAFE-FOOTPRINT growth check that forensics/tools/phase18_courts.py runs inside the HOSTILE-BOUNDARY-REGISTER court. A module absent from `bounds` resolves to `default`; the check fails when a core module's SHIPPED `unsafe_sites` or `extern_c_fns` exceeds its ceiling, and never fails the boundary layer (ffi, runtime, dso, engine, async, context), which is allowed to grow. `basis: shipped` excludes `#[cfg(test)]` code, which is not in the distributed crate. The allocation is derived, not copied: the project total is held fixed at the sum of the previous ceilings (52,943 unsafe sites; 9,777 extern \"C\" fn) and each module's share is proportional to its SHIPPED count at the pinned baseline fb1903ed3, not to the count being bounded. Modules above their old ceiling that did not grow since that baseline are set to their current shipped count (a stale all-source ceiling, not a reward for growth); modules whose growth is attributed and justified in artifacts/phase18/unsafe-growth-attribution.json are set to their current shipped count; a module whose growth is a finding keeps its OLD ceiling, so the court reports the excess rather than absorbing it. Every remaining module gets its proportional residual share with a floor of its current shipped count. forensics/tools/unsafe_bounds.py --check reproduces every value from the recorded inputs, and --audit re-runs the court's comparison. This is a footprint ceiling, not a memory-safety proof.",
   "schema": "openssl-rs/unsafe-bounds/v1"

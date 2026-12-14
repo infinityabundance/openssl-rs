@@ -126,15 +126,20 @@ fn fsub<K: FieldKernel<FieldDomain>>(k: &K, a: &P256Field<K>, b: &P256Field<K>) 
     out
 }
 
-fn fmul<K: FieldKernel<FieldDomain>>(k: &K, a: &P256Field<K>, b: &P256Field<K>) -> P256Field<K> {
+fn fmul<K: FieldKernel<FieldDomain>>(
+    k: &K,
+    class: OperandClass,
+    a: &P256Field<K>,
+    b: &P256Field<K>,
+) -> P256Field<K> {
     let mut out = P256Field::zero();
-    out.mul_into(k, a, b);
+    out.mul_into_class(k, class, a, b);
     out
 }
 
-fn fsqr<K: FieldKernel<FieldDomain>>(k: &K, a: &P256Field<K>) -> P256Field<K> {
+fn fsqr<K: FieldKernel<FieldDomain>>(k: &K, class: OperandClass, a: &P256Field<K>) -> P256Field<K> {
     let mut out = P256Field::zero();
-    out.sqr_into(k, a);
+    out.sqr_into_class(k, class, a);
     out
 }
 
@@ -162,35 +167,36 @@ fn fselect<K: FieldKernel<FieldDomain>>(
 /// data-dependent branch.
 fn rcb_add<K: FieldKernel<FieldDomain>>(
     k: &K,
+    class: OperandClass,
     cb: &P256Field<K>,
     p: &P256Projective<K>,
     q: &P256Projective<K>,
 ) -> P256Projective<K> {
-    let mut t0 = fmul(k, &p.x, &q.x);
-    let mut t1 = fmul(k, &p.y, &q.y);
-    let mut t2 = fmul(k, &p.z, &q.z);
+    let mut t0 = fmul(k, class, &p.x, &q.x);
+    let mut t1 = fmul(k, class, &p.y, &q.y);
+    let mut t2 = fmul(k, class, &p.z, &q.z);
     let mut t3 = fadd(k, &p.x, &p.y);
     let mut t4 = fadd(k, &q.x, &q.y);
-    t3 = fmul(k, &t3, &t4);
+    t3 = fmul(k, class, &t3, &t4);
     t4 = fadd(k, &t0, &t1);
     t3 = fsub(k, &t3, &t4);
     t4 = fadd(k, &p.y, &p.z);
     let mut x3 = fadd(k, &q.y, &q.z);
-    t4 = fmul(k, &t4, &x3);
+    t4 = fmul(k, class, &t4, &x3);
     x3 = fadd(k, &t1, &t2);
     t4 = fsub(k, &t4, &x3);
     x3 = fadd(k, &p.x, &p.z);
     let mut y3 = fadd(k, &q.x, &q.z);
-    x3 = fmul(k, &x3, &y3);
+    x3 = fmul(k, class, &x3, &y3);
     y3 = fadd(k, &t0, &t2);
     y3 = fsub(k, &x3, &y3);
-    let mut z3 = fmul(k, cb, &t2);
+    let mut z3 = fmul(k, class, cb, &t2);
     x3 = fsub(k, &y3, &z3);
     z3 = fadd(k, &x3, &x3);
     x3 = fadd(k, &x3, &z3);
     z3 = fsub(k, &t1, &x3);
     x3 = fadd(k, &t1, &x3);
-    y3 = fmul(k, cb, &y3);
+    y3 = fmul(k, class, cb, &y3);
     t1 = fadd(k, &t2, &t2);
     t2 = fadd(k, &t1, &t2);
     y3 = fsub(k, &y3, &t2);
@@ -200,14 +206,14 @@ fn rcb_add<K: FieldKernel<FieldDomain>>(
     t1 = fadd(k, &t0, &t0);
     t0 = fadd(k, &t1, &t0);
     t0 = fsub(k, &t0, &t2);
-    t1 = fmul(k, &t4, &y3);
-    t2 = fmul(k, &t0, &y3);
-    y3 = fmul(k, &x3, &z3);
+    t1 = fmul(k, class, &t4, &y3);
+    t2 = fmul(k, class, &t0, &y3);
+    y3 = fmul(k, class, &x3, &z3);
     y3 = fadd(k, &y3, &t2);
-    x3 = fmul(k, &t3, &x3);
+    x3 = fmul(k, class, &t3, &x3);
     x3 = fsub(k, &x3, &t1);
-    z3 = fmul(k, &t4, &z3);
-    t1 = fmul(k, &t3, &t0);
+    z3 = fmul(k, class, &t4, &z3);
+    t1 = fmul(k, class, &t3, &t0);
     z3 = fadd(k, &z3, &t1);
     P256Projective::new(x3, y3, z3)
 }
@@ -220,12 +226,13 @@ fn rcb_add<K: FieldKernel<FieldDomain>>(
 /// kept as the measured reference arm below.
 fn rcb_double<K: FieldKernel<FieldDomain>>(
     k: &K,
+    class: OperandClass,
     ca: &P256Field<K>,
     cb: &P256Field<K>,
     p: &P256Projective<K>,
 ) -> P256Projective<K> {
     let _ = ca;
-    rcb_add(k, cb, p, p)
+    rcb_add(k, class, cb, p, p)
 }
 
 /// The measured reference arm: Jacobian addition and `a = -3` doubling.
@@ -252,23 +259,24 @@ pub(crate) mod jacobian {
     /// Jacobian doubling with `a = -3`.
     pub(crate) fn double<K: FieldKernel<FieldDomain>>(
         k: &K,
+        class: OperandClass,
         p: &P256Projective<K>,
     ) -> P256Projective<K> {
-        let delta = fsqr(k, &p.z);
-        let gamma = fsqr(k, &p.y);
-        let beta = fmul(k, &p.x, &gamma);
+        let delta = fsqr(k, class, &p.z);
+        let gamma = fsqr(k, class, &p.y);
+        let beta = fmul(k, class, &p.x, &gamma);
         let x_minus = fsub(k, &p.x, &delta);
         let x_plus = fadd(k, &p.x, &delta);
-        let alpha = fmul(k, &x_minus, &x_plus);
+        let alpha = fmul(k, class, &x_minus, &x_plus);
         let alpha3 = fadd(k, &fadd(k, &alpha, &alpha), &alpha);
-        let x3 = fsub(k, &fsqr(k, &alpha3), &mul_small(k, &beta, 8));
+        let x3 = fsub(k, &fsqr(k, class, &alpha3), &mul_small(k, &beta, 8));
         let zp = fadd(k, &p.y, &p.z);
-        let z3 = fsub(k, &fsub(k, &fsqr(k, &zp), &gamma), &delta);
+        let z3 = fsub(k, &fsub(k, &fsqr(k, class, &zp), &gamma), &delta);
         let four_beta = mul_small(k, &beta, 4);
         let y3 = fsub(
             k,
-            &fmul(k, &alpha3, &fsub(k, &four_beta, &x3)),
-            &mul_small(k, &fsqr(k, &gamma), 8),
+            &fmul(k, class, &alpha3, &fsub(k, &four_beta, &x3)),
+            &mul_small(k, &fsqr(k, class, &gamma), 8),
         );
         P256Projective::new(x3, y3, z3)
     }
@@ -276,25 +284,30 @@ pub(crate) mod jacobian {
     /// Jacobian addition (`add-2007-bl`); non-complete.
     pub(crate) fn add<K: FieldKernel<FieldDomain>>(
         k: &K,
+        class: OperandClass,
         p: &P256Projective<K>,
         q: &P256Projective<K>,
     ) -> P256Projective<K> {
-        let z1z1 = fsqr(k, &p.z);
-        let z2z2 = fsqr(k, &q.z);
-        let u1 = fmul(k, &p.x, &z2z2);
-        let u2 = fmul(k, &q.x, &z1z1);
-        let s1 = fmul(k, &fmul(k, &p.y, &q.z), &z2z2);
-        let s2 = fmul(k, &fmul(k, &q.y, &p.z), &z1z1);
+        let z1z1 = fsqr(k, class, &p.z);
+        let z2z2 = fsqr(k, class, &q.z);
+        let u1 = fmul(k, class, &p.x, &z2z2);
+        let u2 = fmul(k, class, &q.x, &z1z1);
+        let s1 = fmul(k, class, &fmul(k, class, &p.y, &q.z), &z2z2);
+        let s2 = fmul(k, class, &fmul(k, class, &q.y, &p.z), &z1z1);
         let h = fsub(k, &u2, &u1);
-        let i = fsqr(k, &fadd(k, &h, &h));
-        let j = fmul(k, &h, &i);
+        let i = fsqr(k, class, &fadd(k, &h, &h));
+        let j = fmul(k, class, &h, &i);
         let r = fadd(k, &fsub(k, &s2, &s1), &fsub(k, &s2, &s1));
-        let v = fmul(k, &u1, &i);
-        let x3 = fsub(k, &fsub(k, &fsqr(k, &r), &j), &fadd(k, &v, &v));
-        let s1j = fmul(k, &s1, &j);
-        let y3 = fsub(k, &fmul(k, &r, &fsub(k, &v, &x3)), &fadd(k, &s1j, &s1j));
-        let zsum = fsqr(k, &fadd(k, &p.z, &q.z));
-        let z3 = fmul(k, &fsub(k, &fsub(k, &zsum, &z1z1), &z2z2), &h);
+        let v = fmul(k, class, &u1, &i);
+        let x3 = fsub(k, &fsub(k, &fsqr(k, class, &r), &j), &fadd(k, &v, &v));
+        let s1j = fmul(k, class, &s1, &j);
+        let y3 = fsub(
+            k,
+            &fmul(k, class, &r, &fsub(k, &v, &x3)),
+            &fadd(k, &s1j, &s1j),
+        );
+        let zsum = fsqr(k, class, &fadd(k, &p.z, &q.z));
+        let z3 = fmul(k, class, &fsub(k, &fsub(k, &zsum, &z1z1), &z2z2), &h);
         P256Projective::new(x3, y3, z3)
     }
 }
@@ -311,6 +324,7 @@ pub(crate) struct Table<K> {
 /// Build `Q[v] = Σ_j v_j · 2^{j·COLUMNS} · G` from the tracked base point.
 fn build_table<K: FieldKernel<FieldDomain>>(
     k: &K,
+    class: OperandClass,
     ca: &P256Field<K>,
     cb: &P256Field<K>,
     gx: &[Limb; LIMBS],
@@ -325,20 +339,21 @@ fn build_table<K: FieldKernel<FieldDomain>>(
     // B[j] = 2^{j·COLUMNS} · G, each derived from the previous by COLUMNS doublings.
     fn advance<K: FieldKernel<FieldDomain>>(
         k: &K,
+        class: OperandClass,
         ca: &P256Field<K>,
         cb: &P256Field<K>,
         start: &P256Projective<K>,
     ) -> P256Projective<K> {
-        let mut current = rcb_double(k, ca, cb, start);
+        let mut current = rcb_double(k, class, ca, cb, start);
         for _ in 1..COLUMNS {
-            current = rcb_double(k, ca, cb, &current);
+            current = rcb_double(k, class, ca, cb, &current);
         }
         current
     }
     let b0 = g;
-    let b1 = advance(k, ca, cb, &b0);
-    let b2 = advance(k, ca, cb, &b1);
-    let b3 = advance(k, ca, cb, &b2);
+    let b1 = advance(k, class, ca, cb, &b0);
+    let b2 = advance(k, class, ca, cb, &b1);
+    let b3 = advance(k, class, ca, cb, &b2);
     let base = [b0, b1, b2, b3];
 
     let mut q: [P256Projective<K>; TABLE_LEN] = core::array::from_fn(|_| {
@@ -353,7 +368,7 @@ fn build_table<K: FieldKernel<FieldDomain>>(
         // keeps the immutable read of `q[v ^ low]` disjoint from the write to
         // `q[v]`; there is no raw pointer here.
         let (built, rest) = q.split_at_mut(v);
-        rest[0] = rcb_add(k, cb, &built[v ^ low], &base[index]);
+        rest[0] = rcb_add(k, class, cb, &built[v ^ low], &base[index]);
     }
     Table { q }
 }
@@ -366,7 +381,18 @@ fn mont_table() -> &'static Table<Mont<FieldDomain>> {
     MONT_TABLE.get_or_init(|| {
         let ca = P256Field::from_canonical(&kernel, &p_minus_3());
         let cb = P256Field::from_canonical(&kernel, &tracked_b());
-        build_table(&kernel, &ca, &cb, &tracked_gx(), &tracked_gy())
+        // The table entries are public generator multiples, but the table can be
+        // built lazily during a signing or keygen call. Classify the construction
+        // as secret so a first use reached from a key path never executes the
+        // fused arm; the cached values are identical for both arms.
+        build_table(
+            &kernel,
+            OperandClass::Secret,
+            &ca,
+            &cb,
+            &tracked_gx(),
+            &tracked_gy(),
+        )
     })
 }
 
@@ -426,6 +452,7 @@ fn select_point<K: FieldKernel<FieldDomain>>(
 /// `k·G` by Horner over the comb columns: 64 doublings and 64 additions.
 fn table_mul<K: FieldKernel<FieldDomain>>(
     k: &K,
+    class: OperandClass,
     ca: &P256Field<K>,
     cb: &P256Field<K>,
     table: &Table<K>,
@@ -435,9 +462,9 @@ fn table_mul<K: FieldKernel<FieldDomain>>(
     let mut i = COLUMNS;
     while i > 0 {
         i -= 1;
-        acc = rcb_double(k, ca, cb, &acc);
+        acc = rcb_double(k, class, ca, cb, &acc);
         let selected = select_point(k, table, column(scalar, i));
-        acc = rcb_add(k, cb, &acc, &selected);
+        acc = rcb_add(k, class, cb, &acc, &selected);
     }
     acc
 }
@@ -459,15 +486,19 @@ const P_MINUS_2: [Limb; LIMBS] = [
 /// The exponent is a compile-time constant, so the branch on its bits carries no
 /// secret; the base is secret and only ever feeds field multiplications. `a = 0`
 /// maps to `0`, which is what the infinity export relies on.
-pub(crate) fn invert<K: FieldKernel<FieldDomain>>(k: &K, a: &P256Field<K>) -> P256Field<K> {
+pub(crate) fn invert<K: FieldKernel<FieldDomain>>(
+    k: &K,
+    class: OperandClass,
+    a: &P256Field<K>,
+) -> P256Field<K> {
     let mut result = one(k);
     let mut bit = 256;
     while bit > 0 {
         bit -= 1;
-        result = fsqr(k, &result);
+        result = fsqr(k, class, &result);
         let word = P_MINUS_2[bit / 64] >> (bit % 64);
         if word & 1 == 1 {
-            result = fmul(k, &result, a);
+            result = fmul(k, class, &result, a);
         }
     }
     result
@@ -480,12 +511,16 @@ struct Affine {
     infinity: Limb,
 }
 
-fn to_affine<K: FieldKernel<FieldDomain>>(k: &K, p: &P256Projective<K>) -> Affine {
+fn to_affine<K: FieldKernel<FieldDomain>>(
+    k: &K,
+    class: OperandClass,
+    p: &P256Projective<K>,
+) -> Affine {
     // RCB's complete formulas are homogeneous projective: (X:Y:Z) denotes
     // the affine point (X/Z, Y/Z).
-    let zinv = invert(k, &p.z);
-    let x = fmul(k, &p.x, &zinv);
-    let y = fmul(k, &p.y, &zinv);
+    let zinv = invert(k, class, &p.z);
+    let x = fmul(k, class, &p.x, &zinv);
+    let y = fmul(k, class, &p.y, &zinv);
     Affine {
         x: x.to_canonical(k),
         y: y.to_canonical(k),
@@ -903,6 +938,11 @@ pub(crate) mod probe {
 
 /// Attempt `k·G` on the fixed-base comb.
 ///
+/// **Operand class: secret.** `k` is the private scalar (key generation), the
+/// per-signature nonce (ECDSA signing setup) or an ECDH private scalar. Every
+/// field operation below therefore uses [`OperandClass::Secret`] and the generic
+/// Montgomery arm, never the fused CIOS kernel.
+///
 /// `None` means the call is not admitted (a different group, generator, method,
 /// a negative or wider-than-four-limb scalar, or a non-Mont kernel) and the
 /// caller must stay on the ladder. `Some(1)` is a written result; `Some(0)` is a
@@ -965,8 +1005,8 @@ pub(crate) unsafe fn try_fixed_base_mul(
     let cb = P256Field::from_canonical(&kernel, &tracked_b());
     let table = mont_table();
 
-    let proj = table_mul(&kernel, &ca, &cb, table, &reduced);
-    let affine = to_affine(&kernel, &proj);
+    let proj = table_mul(&kernel, OperandClass::Secret, &ca, &cb, table, &reduced);
+    let affine = to_affine(&kernel, OperandClass::Secret, &proj);
 
     // Affine write-back. `z` is 1 for a finite result and 0 for infinity; the
     // masks are already all-ones/all-zero, so the choice is branch-free. The
@@ -995,8 +1035,13 @@ pub(crate) unsafe fn try_fixed_base_mul(
     Some(1)
 }
 
-/// Attempt `u1·G + u2·Q` on the fixed-width P-256 engine — the ECDSA verify
-/// computation.
+/// The shared body of the two `u1·G + u2·Q` entry points, parameterised by the
+/// caller's declared [`OperandClass`].
+///
+/// This is where the operand class reaches the field engine: [`OperandClass::Public`]
+/// permits the fused CIOS kernel, [`OperandClass::Secret`] keeps the generic
+/// Montgomery schedule. Both produce bit-identical points (the kernels agree on
+/// every residue), so the class chooses the *implementation*, never the result.
 ///
 /// `None` means *no* precondition below is established, and the caller must run
 /// the unchanged generic `ossl_ec_wNAF_mul` body. Never an approximation and
@@ -1017,16 +1062,8 @@ pub(crate) unsafe fn try_fixed_base_mul(
 /// The fixed-base comb supplies `u1·G`; a window-4 variable-base scan supplies
 /// `u2·Q`; complete Renes–Costello–Batina addition combines them and a single
 /// affine export writes the result. Every selection is a full-table masked
-/// scan, so the scalar bits choose a mask, never a branch or an index.
-///
-/// ## Public data
-///
-/// In ECDSA verification `u1 = m·s⁻¹` and `u2 = r·s⁻¹` are functions of the
-/// signature `(r, s)`, the message digest and the public key — all public — and
-/// so is `Q`. Verification has no secret input. The generic path this arm
-/// replaces is itself variable-time in the scalar bits (wNAF digit schedule and
-/// digit branches), so this arm introduces no new secret-dependent operation;
-/// the masked scan above keeps it independent of the bits in any case.
+/// scan, so the scalar bits choose a mask, never a branch or an index — the
+/// schedule is fixed for either operand class.
 ///
 /// # Safety
 ///
@@ -1034,7 +1071,8 @@ pub(crate) unsafe fn try_fixed_base_mul(
 /// `g_scalar` and `p_scalar` are live; `point` is a live compatible point; `ctx`
 /// is NULL or live. `r` may alias `point`: every coordinate is copied out before
 /// the write-back begins.
-pub(crate) unsafe fn try_double_scalar_mul(
+unsafe fn double_scalar_mul_with_class(
+    class: OperandClass,
     group: &EcGroup,
     r: *mut EcPoint,
     g_scalar: &BigNum,
@@ -1140,16 +1178,16 @@ pub(crate) unsafe fn try_double_scalar_mul(
             )
         } else {
             let zj = P256Field::from_canonical(&kernel, &z);
-            let z2 = fsqr(&kernel, &zj);
-            let z3 = fmul(&kernel, &z2, &zj);
-            let xj = fmul(&kernel, &P256Field::from_canonical(&kernel, &x), &zj);
+            let z2 = fsqr(&kernel, class, &zj);
+            let z3 = fmul(&kernel, class, &z2, &zj);
+            let xj = fmul(&kernel, class, &P256Field::from_canonical(&kernel, &x), &zj);
             P256Projective::new(xj, P256Field::from_canonical(&kernel, &y), z3)
         };
 
-        let a = table_mul(&kernel, &ca, &cb, mont_table(), &u1);
-        let b = variable_base_window_mul(&kernel, &ca, &cb, &q, &u2);
-        let sum = rcb_add(&kernel, &cb, &a, &b);
-        let affine = to_affine(&kernel, &sum);
+        let a = table_mul(&kernel, class, &ca, &cb, mont_table(), &u1);
+        let b = variable_base_window_mul(&kernel, class, &ca, &cb, &q, &u2);
+        let sum = rcb_add(&kernel, class, &cb, &a, &b);
+        let affine = to_affine(&kernel, class, &sum);
 
         // Affine write-back, the same representation `try_fixed_base_mul`
         // writes: `Z = 1` for a finite result and `0` for infinity. Each
@@ -1176,8 +1214,102 @@ pub(crate) unsafe fn try_double_scalar_mul(
     Some(1)
 }
 
-/// Admit a public scalar: non-negative, at most four limbs, below the group
-/// order. `None` keeps the caller on the generic path.
+/// The **verification-specific** `u1·G + u2·Q` entry point: the ECDSA verify
+/// equation `u1 = m·s⁻¹`, `u2 = r·s⁻¹`, with `Q` the signer's public key.
+///
+/// Publicness is a property of the *caller*, not of the shape. This function is
+/// the **only** production path that passes [`OperandClass::Public`], and it
+/// exists because the sole caller — [`crate::ec::ecdsa_ossl::ossl_ecdsa_simple_verify_sig`]
+/// — is the one place where every operand is established public from the
+/// signature, digest and public key. The generic `u1·G + u2·Q` shape reached
+/// through `EC_POINT_mul` does **not** establish that, so it uses
+/// [`try_double_scalar_mul`] instead.
+///
+/// The group's own `mul` method keeps precedence: when it is present the generic
+/// fallback `EC_POINT_mul` would dispatch to it, so this entry declines and the
+/// caller stays on that path.
+///
+/// # Safety
+///
+/// [`double_scalar_mul_with_class`]'s contract, plus: every operand is public.
+/// `group`, `g_scalar`, `point` and `p_scalar` are exactly the verification
+/// operands, so declaring [`OperandClass::Public`] is a provenance guarantee the
+/// caller must actually hold.
+pub(crate) unsafe fn try_verify_double_scalar_mul(
+    group: &EcGroup,
+    r: *mut EcPoint,
+    g_scalar: &BigNum,
+    point: &EcPoint,
+    p_scalar: &BigNum,
+    ctx: *mut BnCtx,
+) -> Option<c_int> {
+    if !admits_group(group) {
+        return None;
+    }
+    // A method that supplies its own `mul` must keep precedence; the fallback
+    // `EC_POINT_mul` dispatches to it, so the fused arm must not bypass it.
+    // SAFETY: `admits_group` returned true, so `group.meth` is a live, static table.
+    if unsafe { (*group.meth).mul.is_some() } {
+        return None;
+    }
+    // SAFETY: this entry point's contract is the helper's contract, and the
+    // caller is the verification equation where every operand is public.
+    unsafe {
+        double_scalar_mul_with_class(
+            OperandClass::Public,
+            group,
+            r,
+            g_scalar,
+            point,
+            p_scalar,
+            ctx,
+        )
+    }
+}
+
+/// The **generic shape-based** `u1·G + u2·Q` entry point used by
+/// [`crate::ec::mult::ossl_ec_wNAF_mul`].
+///
+/// The shape `g·G + p·Q` is a general EC operation, not exclusively ECDSA
+/// verification: `EC_POINT_mul` is a public API, so a secret scalar can reach
+/// this shape. The shape therefore does **not** establish publicness, and this
+/// entry always runs the generic [`OperandClass::Secret`] field arm — never the
+/// fused kernel — even for the `u1·G + u2·Q` shape. The result is the same point
+/// either way; only the field implementation differs.
+///
+/// # Safety
+///
+/// [`double_scalar_mul_with_class`]'s contract.
+pub(crate) unsafe fn try_double_scalar_mul(
+    group: &EcGroup,
+    r: *mut EcPoint,
+    g_scalar: &BigNum,
+    point: &EcPoint,
+    p_scalar: &BigNum,
+    ctx: *mut BnCtx,
+) -> Option<c_int> {
+    // SAFETY: this entry point's contract is the helper's contract. The operand
+    // class is fixed to Secret because the shape cannot vouch for provenance.
+    unsafe {
+        double_scalar_mul_with_class(
+            OperandClass::Secret,
+            group,
+            r,
+            g_scalar,
+            point,
+            p_scalar,
+            ctx,
+        )
+    }
+}
+
+/// Admit a scalar for the `u1`/`u2` role: non-negative, at most four limbs and
+/// below the group order. `None` keeps the caller on the generic path.
+///
+/// This is a **representation and range** test, not a secrecy test. Whether the
+/// scalar is public is established by the entry point that calls the engine
+/// ([`try_verify_double_scalar_mul`] for the verification equation), never by
+/// the scalar's shape here.
 fn admit_public_scalar(bn: &BigNum) -> Option<[Limb; LIMBS]> {
     if bn.neg != 0 {
         return None;
@@ -1199,13 +1331,15 @@ fn admit_coordinate(bn: &BigNum) -> Option<[Limb; LIMBS]> {
     super::limbs_from_slice(&bn.d)
 }
 
-/// `k·Q` for a public scalar by a fixed window-4 schedule.
+/// `k·Q` by a fixed window-4 schedule, at the caller's operand class.
 ///
 /// 256 doublings and 64 additions, with the 16-entry table built by 15 complete
 /// additions and scanned in full for every digit, so no scalar bit selects an
-/// index or a branch.
+/// index or a branch. The fixed schedule is used for either class; `class` only
+/// chooses the field kernel.
 fn variable_base_window_mul<K: FieldKernel<FieldDomain>>(
     k: &K,
+    class: OperandClass,
     ca: &P256Field<K>,
     cb: &P256Field<K>,
     q: &P256Projective<K>,
@@ -1224,7 +1358,7 @@ fn variable_base_window_mul<K: FieldKernel<FieldDomain>>(
         // `split_at_mut` keeps the read of `table[v - 1]` disjoint from the write
         // to `table[v]`; there is no raw pointer here.
         let (built, rest) = table.split_at_mut(v);
-        rest[0] = rcb_add(k, cb, &built[v - 1], q);
+        rest[0] = rcb_add(k, class, cb, &built[v - 1], q);
         v += 1;
     }
 
@@ -1232,10 +1366,10 @@ fn variable_base_window_mul<K: FieldKernel<FieldDomain>>(
     let mut w = COLUMNS;
     while w > 0 {
         w -= 1;
-        acc = rcb_double(k, ca, cb, &acc);
-        acc = rcb_double(k, ca, cb, &acc);
-        acc = rcb_double(k, ca, cb, &acc);
-        acc = rcb_double(k, ca, cb, &acc);
+        acc = rcb_double(k, class, ca, cb, &acc);
+        acc = rcb_double(k, class, ca, cb, &acc);
+        acc = rcb_double(k, class, ca, cb, &acc);
+        acc = rcb_double(k, class, ca, cb, &acc);
 
         let mut digit: Limb = 0;
         let mut j = 0;
@@ -1246,7 +1380,7 @@ fn variable_base_window_mul<K: FieldKernel<FieldDomain>>(
             j += 1;
         }
         let selected = select_variable_point(k, &table, digit);
-        acc = rcb_add(k, cb, &acc, &selected);
+        acc = rcb_add(k, class, cb, &acc, &selected);
     }
     acc
 }
@@ -1262,9 +1396,9 @@ fn projective_copy<K>(p: &P256Projective<K>) -> P256Projective<K> {
     P256Projective::new(x, y, z)
 }
 
-/// Select a window table entry by a full masked scan. `col` is derived from a
-/// public verification scalar; it still never indexes the table, so the same
-/// code is correct for any scalar.
+/// Select a window table entry by a full masked scan. `col` is derived from the
+/// scalar; it never indexes the table, so the same code is correct for a scalar
+/// of either operand class.
 fn select_variable_point<K: FieldKernel<FieldDomain>>(
     k: &K,
     table: &[P256Projective<K>; 1 << 4],
@@ -1682,6 +1816,9 @@ impl TypedSetup {
 
 /// `x(k·G) mod n` on the fixed-base comb, entirely in the typed domain.
 ///
+/// **Operand class: secret.** The scalar is the ECDSA nonce `k`, so the comb and
+/// the affine export run with [`OperandClass::Secret`].
+///
 /// The nonce's canonical residue in `[0, n)` is the comb's scalar input, and the
 /// affine `x` coordinate (a canonical field element in `[0, p)`) is reduced
 /// modulo the group **order** — never the field prime — and returned as a
@@ -1702,8 +1839,15 @@ pub(crate) fn typed_base_mul_x(scalar: &P256Scalar) -> Option<P256Scalar> {
     // The comb consumes the ordinary bit representation. `Canonical4` scrubs the
     // residue on drop, so the plaintext copy is a short-lived owner.
     let canonical = scalar.to_canonical();
-    let proj = table_mul(&kernel, &ca, &cb, mont_table(), canonical.as_array());
-    let affine = to_affine(&kernel, &proj);
+    let proj = table_mul(
+        &kernel,
+        OperandClass::Secret,
+        &ca,
+        &cb,
+        mont_table(),
+        canonical.as_array(),
+    );
+    let affine = to_affine(&kernel, OperandClass::Secret, &proj);
     if affine.infinity != 0 {
         return None;
     }
@@ -2529,11 +2673,11 @@ mod tests {
         kernel: &Mont<FieldDomain>,
         p: &P256Projective<Mont<FieldDomain>>,
     ) -> (Canonical4, Canonical4) {
-        let zinv = invert(kernel, &p.z);
-        let zinv2 = fsqr(kernel, &zinv);
-        let zinv3 = fmul(kernel, &zinv2, &zinv);
-        let x = fmul(kernel, &p.x, &zinv2);
-        let y = fmul(kernel, &p.y, &zinv3);
+        let zinv = invert(kernel, OperandClass::Secret, &p.z);
+        let zinv2 = fsqr(kernel, OperandClass::Secret, &zinv);
+        let zinv3 = fmul(kernel, OperandClass::Secret, &zinv2, &zinv);
+        let x = fmul(kernel, OperandClass::Secret, &p.x, &zinv2);
+        let y = fmul(kernel, OperandClass::Secret, &p.y, &zinv3);
         (x.to_canonical(kernel), y.to_canonical(kernel))
     }
 
@@ -2552,8 +2696,8 @@ mod tests {
                 one(&kernel),
             );
 
-            let two = jacobian::double(&kernel, &g);
-            let three = jacobian::add(&kernel, &g, &two);
+            let two = jacobian::double(&kernel, OperandClass::Secret, &g);
+            let three = jacobian::add(&kernel, OperandClass::Secret, &g, &two);
 
             let point = EC_POINT_new(c.group);
             let expected = EC_POINT_new(c.group);
@@ -2593,8 +2737,16 @@ mod tests {
         b: &P256Projective<Mont<FieldDomain>>,
     ) -> bool {
         let zero = P256Field::<Mont<FieldDomain>>::zero();
-        let xz = fsub(kernel, &fmul(kernel, &a.x, &b.z), &fmul(kernel, &b.x, &a.z));
-        let yz = fsub(kernel, &fmul(kernel, &a.y, &b.z), &fmul(kernel, &b.y, &a.z));
+        let xz = fsub(
+            kernel,
+            &fmul(kernel, OperandClass::Secret, &a.x, &b.z),
+            &fmul(kernel, OperandClass::Secret, &b.x, &a.z),
+        );
+        let yz = fsub(
+            kernel,
+            &fmul(kernel, OperandClass::Secret, &a.y, &b.z),
+            &fmul(kernel, OperandClass::Secret, &b.y, &a.z),
+        );
         let _ = zero;
         xz.is_zero_mask() != 0 && yz.is_zero_mask() != 0
     }
@@ -2616,21 +2768,21 @@ mod tests {
         // infinity + G = G and G + infinity = G
         assert!(projectively_equal(
             &kernel,
-            &rcb_add(&kernel, &cb, &infinity, &g),
+            &rcb_add(&kernel, OperandClass::Secret, &cb, &infinity, &g),
             &g
         ));
         assert!(projectively_equal(
             &kernel,
-            &rcb_add(&kernel, &cb, &g, &infinity),
+            &rcb_add(&kernel, OperandClass::Secret, &cb, &g, &infinity),
             &g
         ));
 
         // G + G = 2G, the doubling case.
-        let two = rcb_add(&kernel, &cb, &g, &g);
+        let two = rcb_add(&kernel, OperandClass::Secret, &cb, &g, &g);
         assert!(projectively_equal(
             &kernel,
             &two,
-            &rcb_double(&kernel, &ca, &cb, &g)
+            &rcb_double(&kernel, OperandClass::Secret, &ca, &cb, &g)
         ));
 
         // G + (-G) = infinity.
@@ -2640,11 +2792,11 @@ mod tests {
         neg_z.copy_from(&g.z);
         let neg_y = fsub(&kernel, &P256Field::zero(), &g.y);
         let neg_g = P256Projective::new(neg_x, neg_y, neg_z);
-        let sum = rcb_add(&kernel, &cb, &g, &neg_g);
+        let sum = rcb_add(&kernel, OperandClass::Secret, &cb, &g, &neg_g);
         assert_ne!(sum.z.is_zero_mask(), 0, "G + (-G) must be infinity");
 
         // 2·infinity = infinity.
-        let doubled_infinity = rcb_double(&kernel, &ca, &cb, &infinity);
+        let doubled_infinity = rcb_double(&kernel, OperandClass::Secret, &ca, &cb, &infinity);
         assert_ne!(doubled_infinity.z.is_zero_mask(), 0);
     }
 
@@ -2730,22 +2882,22 @@ mod tests {
             P256Field::from_canonical(&k, &tracked_gy()),
             one(&k),
         );
-        let two = jacobian::double(&k, &g);
+        let two = jacobian::double(&k, OperandClass::Secret, &g);
 
         k.reset();
-        let _ = rcb_add(&k, &cb, &g, &g);
+        let _ = rcb_add(&k, OperandClass::Secret, &cb, &g, &g);
         let rcb_add_cost = k.counts();
 
         k.reset();
-        let _ = rcb_double(&k, &ca, &cb, &g);
+        let _ = rcb_double(&k, OperandClass::Secret, &ca, &cb, &g);
         let rcb_dbl_cost = k.counts();
 
         k.reset();
-        let _ = jacobian::double(&k, &g);
+        let _ = jacobian::double(&k, OperandClass::Secret, &g);
         let jac_dbl_cost = k.counts();
 
         k.reset();
-        let _ = jacobian::add(&k, &g, &two);
+        let _ = jacobian::add(&k, OperandClass::Secret, &g, &two);
         let jac_add_cost = k.counts();
 
         // Structure of the schedules (M, S).

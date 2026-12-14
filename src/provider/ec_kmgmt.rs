@@ -52,7 +52,7 @@ use crate::bn::arith::BN_cmp;
 use crate::bn::bignum::{BN_new, BigNum};
 use crate::bn::ctx::{BN_CTX_end, BN_CTX_free, BN_CTX_get, BN_CTX_new_ex, BN_CTX_start, BnCtx};
 use crate::context::dispatch::{OsslDispatch, OSSL_DISPATCH_END};
-use crate::crypto_abi::{CRYPTO_free, CRYPTO_memdup, CRYPTO_strdup, CRYPTO_zalloc};
+use crate::crypto_abi::{CRYPTO_free, CRYPTO_strdup, CRYPTO_zalloc};
 use crate::ec::asn1::ECDSA_size;
 use crate::ec::backend::{
     ossl_ec_check_group_type_id2name, ossl_ec_encoding_name2id, ossl_ec_group_fromdata,
@@ -1720,8 +1720,11 @@ unsafe fn ec_gen_set_params(genctx: *mut c_void, params: *const OsslParam) -> c_
                     line,
                 ));
                 *len = (*p).data_size;
-                let Some(buf) = OwnedBuf::adopt_plain(
-                    CRYPTO_memdup((*p).data, (*p).data_size, FILE, line).cast::<c_uchar>(),
+                let Some(buf) = OwnedBuf::memdup_released(
+                    (*p).data,
+                    (*p).data_size,
+                    FILE_SEAM,
+                    line,
                     FILE_SEAM,
                     line,
                 ) else {

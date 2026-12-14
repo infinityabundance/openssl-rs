@@ -28,6 +28,36 @@ candidate still PASSes; the pre-fix recombination DSO still fails `RECOMB`; the
 legacy DSO still exits 3; and a scratch build with an extra branch inside
 `BN_bn2binpad` exits 3. No existing rule was relaxed.
 
+**2026-12-12 P-256 fused-CIOS subject declared:** the mandatory matrix gains
+`p256-fused-mul` and `p256-fused-mul-generic`, both driving
+`courts/phase18/timing/ecdsa_ct.c`. The fused row requires the BMI2/ADX
+predicate (`cios=1`); the forced-off row clears logical-vector-1 bits 8 and 19
+with `OPENSSL_ia32cap=:~0x80100:::` and requires `cios=0`. Neither row has a
+witness, and none was fabricated: the first measured execution is expected to
+be `UNCLASSIFIED` (exit 3) for its digest, after which
+`ct_witness_record.py` derives the delta from the retained run and a reviewed
+table is committed. **Status: `NOT_RUN`** locally (no `valgrind`); the next
+CT-gate CI run is the first measurement. No CT pass is claimed.
+
+**2026-12-12 first CI run — instrument inability to select the fused arm.** Run
+`48966411011` (head `ab4469779`) failed `RG_CT_VALGRIND_EXIT` with
+`ecdsa_ct ecdsa-fused exited 2`. That exit was the driver's fail-closed
+"fused arm not selectable" path, not a CT finding. valgrind 3.19's
+`VG_(machine_get_hwcaps)` (`coregrind/m_machine.c`) models BMI1 and AVX2 but
+neither BMI2 nor ADX, so its guest CPUID clears logical-vector-1 bits 8 and 19
+on **every** runner; the crate's `has_bmi2()`/`has_adx()` read that same
+virtualised CPUID, so the fused arm cannot be selected under this instrument
+regardless of the physical CPU. A hard `cios=1` requirement is therefore
+unsatisfiable here. `ecdsa-fused` now exits **77** with a named
+`cios_unavailable reason=instrument_cpu_lacks_bmi2_adx` marker; the gate
+verifies it and records the row as `SKIP` (never `PASS`) and the run as
+`PASS_WITH_SKIP`, while `p256-fused-mul-generic` still runs and is still
+required. A clearing inherited `OPENSSL_ia32cap` is still a fail-closed exit 2,
+so a stray override cannot silently downgrade the row. The fused arm has **no
+ctgrind evidence** until the instrument (or a hardware run) exposes BMI2/ADX;
+the next CI run must show `p256-fused-mul` as `SKIP` with that reason, not as a
+failure, and no witness should be recorded for a skipped row.
+
 ## 1. Interface
 
 ```

@@ -177,15 +177,31 @@
     "work.diverge.rsa-1024-private"
    ],
    "finding": "these paths' library-side work vectors differ from the authority's (ec-p256-mul allocs 3 vs 4, bytes 2121 vs 160; rsa-1024-private allocs 46 vs 31, bytes 4541 vs 2669) and are recorded as findings, so the property is NOT_CLAIMED",
+   "witness": {
+    "ec-p256-mul": {
+     "divergence": "allocs authority=3 candidate=4; bytes authority=2121 candidate=160",
+     "claim_impact": "the candidate makes one more allocation call while requesting far fewer bytes on this instrument; nothing is concluded about instruction count, total CPU work, optimality, or parity",
+     "falsifier": "a re-run whose work.ec-p256-mul.allocs or work.ec-p256-mul.bytes differs from these recorded values, or an ec-p256-mul transcript with ran != 1"
+    },
+    "rsa-1024-private": {
+     "divergence": "allocs authority=46 candidate=31; bytes authority=4541 candidate=2669",
+     "claim_impact": "the candidate makes fewer allocation calls and requests fewer bytes on this instrument; a lower heap count establishes neither a faster nor a safer path, and nothing is concluded about instruction count, total CPU work, or parity",
+     "falsifier": "a re-run whose work.rsa-1024-private.allocs or work.rsa-1024-private.bytes differs from these recorded values, or an rsa-1024-private transcript with ran != 1"
+    }
+   },
    "evidence": {
     "verdict": "pass",
+    "findings": [
+     "ec-p256-mul: deterministic work differs (allocs authority=3 candidate=4; bytes authority=2121 candidate=160)",
+     "rsa-1024-private: deterministic work differs (allocs authority=46 candidate=31; bytes authority=4541 candidate=2669)"
+    ],
     "findings_count": 2,
     "divergent_paths": [
      "ec-p256-mul",
      "rsa-1024-private"
     ]
    },
-   "note": "measured, not claimed: the court passes as an instrument while recording every path whose deterministic work differs from the authority's as a finding; a passing RT-PERFORMANCE-WORK must never be read as 'performance parity achieved' (sections 3.1, 3.3 and 3.6)."
+   "note": "measured, not claimed: the court passes as an instrument while recording every path whose deterministic work differs from the authority's as a finding; a passing RT-PERFORMANCE-WORK must never be read as 'performance parity achieved' (sections 3.1, 3.3 and 3.6). The evidence binds the exact finding string for each path, so a different divergence on either path changes the compared value and fails the register rather than passing under a path name."
   },
   {
    "id": "sensitivity-control",

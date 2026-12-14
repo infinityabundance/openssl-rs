@@ -1356,12 +1356,12 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
         // The key buffer is owned by the handle, whose `Drop` is the authority's
         // own clearing free. Its width is the fixed 33 bytes the authority
         // derives from a 256-bit range.
-        let Some(k_bytes) = OwnedBuf::new(TYPED_NONCE_K_BYTES) else {
+        let Some(mut k_bytes) = OwnedBuf::new(TYPED_NONCE_K_BYTES) else {
             return 0;
         };
-        let k_ptr = k_bytes.as_ptr();
-        // SAFETY: `k_bytes` owns 33 writable bytes.
-        unsafe { *k_ptr = 0xff };
+        // `as_mut_slice` is the owner-derived view; the leading byte is the
+        // authority's unconditional `0xff` top byte.
+        k_bytes.as_mut_slice()[0] = 0xff;
 
         for _n in 0..64 {
             let mut i: u8 = 0;
@@ -1404,9 +1404,10 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
                 if todo > SHA512_DIGEST_LENGTH as usize {
                     todo = SHA512_DIGEST_LENGTH as usize;
                 }
-                // SAFETY: `k_bytes` owns 33 bytes and `done + todo <= 33`;
-                // `digest` holds `todo <= 64` written bytes.
-                unsafe { core::ptr::copy_nonoverlapping(digest.as_ptr(), k_ptr.add(done), todo) };
+                // The owner-derived view spans the fixed 33 bytes and
+                // `done + todo <= 33`; `digest` holds `todo <= 64` written bytes.
+                k_bytes.as_mut_slice()[done..done + todo]
+                    .copy_from_slice(&digest.as_array()[..todo]);
                 done += todo;
                 i = i.wrapping_add(1);
             }
@@ -1414,11 +1415,9 @@ pub(crate) unsafe fn ossl_bn_gen_dsa_nonce_fixed_top_be32(
             // `ossl_bn_mask_bits_fixed_top(out, BN_num_bits(range))` clears the
             // `0xff` top byte (bit 256) and every bit above it, so the value the
             // authority compares with `BN_ucmp` is `k_bytes[1..33]`.
-            // SAFETY: `k_bytes` owns 33 initialised bytes.
             let mut candidate = CleanseOnDrop::<32>::new();
-            // SAFETY: `k_ptr` points at 33 initialised bytes owned by `k_bytes` and
-            // `candidate` is a live local of 32 bytes; the ranges do not overlap.
-            unsafe { core::ptr::copy_nonoverlapping(k_ptr.add(1), candidate.as_mut_ptr(), 32) };
+            // `k_bytes` owns 33 initialised bytes; `[1..33]` is the masked value.
+            candidate.copy_from_slice(&k_bytes.as_mut_slice()[1..TYPED_NONCE_K_BYTES]);
             #[cfg(test)]
             if let Some(forced) = typed_nonce_test_force::take() {
                 // Test-only: replace the *value* of this candidate while keeping
@@ -1501,8 +1500,12 @@ pub(crate) unsafe fn ossl_bn_priv_rand_range_fixed_top_be32(
             unsafe { raise_site(&BN_RAND_271) };
             return 0;
         }
-        // SAFETY: `buf` owns 33 initialised bytes; the low 32 are the masked value.
-        let candidate: &[u8; 32] = unsafe { &*(slice.as_ptr().add(1).cast::<[u8; 32]>()) };
+        // `buf` owns 33 initialised bytes; the low 32 are the masked value, and
+        // the fallible conversion needs no pointer arithmetic.
+        let candidate: &[u8; 32] = match slice[1..].try_into() {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
         if be32_lt(candidate, range_be) {
             out.copy_from_slice(candidate);
             return 1;

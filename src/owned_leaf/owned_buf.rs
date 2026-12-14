@@ -226,6 +226,44 @@ impl OwnedBuf {
         })
     }
 
+    /// `CRYPTO_memdup(src, len, alloc_file, alloc_line)` for a plainly released
+    /// copy whose `Drop` records `release_file`/`release_line`, or `None` when the
+    /// source is NULL or the allocator answers NULL.
+    ///
+    /// As [`Self::new_memdup`], the allocation and release coordinate pairs stay
+    /// separate so a caller-installed `CRYPTO_set_mem_functions` hook observes
+    /// each at the authority's own site. The owner is constructed directly from
+    /// the seam call, so no raw adoption is re-asserted at the caller.
+    ///
+    /// # Safety
+    ///
+    /// `src` is NULL or readable for `len` bytes. The returned block is fresh and
+    /// exclusively owned.
+    pub(crate) unsafe fn memdup_released(
+        src: *const c_void,
+        len: usize,
+        alloc_file: SeamFile,
+        alloc_line: c_int,
+        release_file: SeamFile,
+        release_line: c_int,
+    ) -> Option<Self> {
+        // SAFETY: `src` is NULL or readable for `len` bytes per this function's
+        // contract and the seam answers NULL or a fresh block this call owns;
+        // `alloc_file` is a static coordinate.
+        let raw =
+            unsafe { CRYPTO_memdup(src, len, alloc_file.as_ptr(), alloc_line) }.cast::<c_uchar>();
+        if raw.is_null() {
+            return None;
+        }
+        Some(Self {
+            ptr: raw,
+            release: Release::Plain {
+                file: release_file,
+                line: release_line,
+            },
+        })
+    }
+
     /// `CRYPTO_malloc(len, file, line)` for a block whose `Drop` cleanses exactly
     /// its allocation length, or `None` when the allocator answers NULL.
     pub(crate) fn new_cleansed(len: usize, file: SeamFile, line: c_int) -> Option<Self> {

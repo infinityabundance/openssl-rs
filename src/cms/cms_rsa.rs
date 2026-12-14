@@ -23,7 +23,6 @@ use crate::asn1::x_algor::{
     ossl_x509_algor_mgf1_decode, ossl_x509_algor_new_from_md, X509Algor, X509_ALGOR_get0,
     X509_ALGOR_set0,
 };
-use crate::crypto_abi::CRYPTO_memdup;
 use crate::evp::digest::EvpMd;
 use crate::evp::pkey::EVP_PKEY_is_a;
 use crate::evp::pkey_ctx::{EVP_PKEY_CTX_get0_pkey, EVP_PKEY_CTX_get_params, EVP_PKEY_RSA_PSS};
@@ -344,18 +343,21 @@ unsafe fn rsa_cms_decrypt(ri: *mut CmsRecipientInfo) -> c_int {
         }
         if !label.is_null() {
             // SAFETY: `label` is readable for `labellen`.
-            let dup_label_raw = unsafe {
-                CRYPTO_memdup(label.cast(), labellen as usize, c"cms_rsa.c".as_ptr(), 103)
-                    .cast::<c_uchar>()
-            };
-            if dup_label_raw.is_null() {
+            // The duplicated label is the helper's own `CRYPTO_malloc` block; the handle is its
+            // single release at the authority's own site.
+            // SAFETY: `label` is readable for `labellen` bytes per the contract; the copy is fresh
+            // and exclusively owned.
+            let Some(dup_label) = (unsafe {
+                OwnedBuf::memdup_released(
+                    label.cast(),
+                    labellen as usize,
+                    SeamFile::new(c"cms_rsa.c"),
+                    103,
+                    SeamFile::new(c"cms_rsa.c"),
+                    109,
+                )
+            }) else {
                 break 'body;
-            }
-            // The duplicated label is the helper's own `CRYPTO_malloc` block; it is adopted so the
-            // failure path below releases what it built at the authority's own site.
-            // SAFETY: `dup_label_raw` is a live block `CRYPTO_memdup` allocated and no one owns.
-            let dup_label = unsafe {
-                OwnedBuf::adopt_plain_nullable(dup_label_raw, SeamFile::new(c"cms_rsa.c"), 109)
             };
             // SAFETY: `pkctx` is live; `dup_label` is `labellen` readable bytes.
             if unsafe {

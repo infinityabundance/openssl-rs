@@ -188,7 +188,9 @@ from atlas_common import (  # noqa: E402
     PRODUCTION_AUTHORITY,
     REPO_ROOT,
     InputRef,
+    candidate_record_is_current,
     envelope,
+    measured_candidate_identity,
     rel,
     resolve_authority,
     run,
@@ -1921,11 +1923,14 @@ def corpus_court(name: str) -> dict:
     court does **not** re-run them: it consumes `forensics/atlas/downstream-corpus.json`,
     the aggregate of `courts/phase17/downstream/<program>/result.json`, both produced by the
     driver `courts/phase17/downstream/run_all.sh`. It fails if a program is missing, a
-    required field is absent, `functional` is not true, `candidate` is not the current
-    `Cargo.toml` version, a corpus record has drifted from its per-program `result.json`, the
-    `concurrency` shape is malformed, or a `historical_failures` commit is not in this history.
-    Because `phase_state.py` blocks a stratum on any non-`pass` court in this registry, a
-    broken downstream can no longer coexist with a formal Phase-17 seal.
+    required field is absent, `functional` is not true, the recorded candidate identity is
+    not the pair the court measures (a measured `sha256:` digest equal to the current
+    `libcrypto.so.3` digest, both measured fields equal to the current digest and source
+    commit, or a legacy `Cargo.toml` version string), a corpus record has drifted from its
+    per-program `result.json`, the `concurrency` shape is malformed, or a
+    `historical_failures` commit is not in this history. Because `phase_state.py` blocks a
+    stratum on any non-`pass` court in this registry, a broken downstream can no longer
+    coexist with a formal Phase-17 seal.
     """
     problems: list[str] = []
     if not DOWNSTREAM_CORPUS.is_file():
@@ -1936,6 +1941,7 @@ def corpus_court(name: str) -> dict:
     rows = doc.get("programs") or []
     records = {r.get("program"): r for r in rows}
     current = gen_frf_courts.CANDIDATE_VERSION
+    measured = measured_candidate_identity(CANDIDATE_SHELL)
 
     for program in DOWNSTREAM_PROGRAMS:
         r = records.get(program)
@@ -1954,9 +1960,10 @@ def corpus_court(name: str) -> dict:
             problems.append(
                 f"{program}: functional is not true "
                 f"({(r.get('functional') or {}).get('detail', '')})")
-        if r.get("candidate") != current:
-            problems.append(
-                f"{program}: candidate {r.get('candidate')!r} != current {current!r} (stale record)")
+        is_current, why = candidate_record_is_current(
+            r, version=current, digest=measured["digest"], commit=measured["commit"])
+        if not is_current:
+            problems.append(f"{program}: stale record: {why}")
         conc = r.get("concurrency") or {}
         if (not isinstance(conc.get("ok"), int) or not isinstance(conc.get("total"), int)
                 or conc["total"] < 1 or conc["ok"] > conc["total"]):
@@ -2305,8 +2312,10 @@ def main(argv: list[str]) -> int:
             "downstream corpus (forensics/atlas/downstream-corpus.json, aggregated from the six "
             "courts/phase17/downstream/<program>/result.json records the driver run_all.sh writes) "
             "and fails Phase 17 unless every program is present, every required field is present, "
-            "functional is true, candidate equals the current Cargo.toml version, and each corpus "
-            "record still equals its per-program result.json. No court remains pending. This "
+            "functional is true, the recorded candidate identity matches the pair the court "
+            "measures (a measured sha256 digest, both measured fields, or a legacy version "
+            "string), and each corpus record still equals its per-program result.json. No court "
+            "remains pending. This "
             "stratum owns no exported symbol, so no differential probe over a symbol set is its "
             "evidence. No court is registered in forensics/tools/gen_frf_courts.py: that registry "
             "is the stratum's seal (section 4.2), as Phase 16 registered its six courts only at "

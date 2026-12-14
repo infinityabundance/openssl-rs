@@ -665,11 +665,17 @@ def _attr_ref(value: str | None) -> int | None:
     return int(m.group(1), 16) if m else None
 
 
-def parse_debug_info(text: str) -> list[DwarfDie]:
-    """Parse `readelf --debug-dump=info` into DIEs with parent links by depth."""
+def parse_debug_info(text) -> list[DwarfDie]:
+    """Parse `readelf --debug-dump=info` into DIEs with parent links by depth.
+
+    ``text`` is an iterable of lines (a generator is fine); a ``str`` is still
+    accepted and split for existing callers.  Only the DIE list is retained;
+    the dump text is never held whole.
+    """
     dies: list[DwarfDie] = []
     last_at_depth: dict[int, int] = {}
-    for line in text.splitlines():
+    lines = text.splitlines() if isinstance(text, str) else text
+    for line in lines:
         header = DIE_HEADER_RE.match(line)
         if header:
             depth = int(header.group(1))
@@ -686,8 +692,11 @@ def parse_debug_info(text: str) -> list[DwarfDie]:
     return dies
 
 
-def parse_debug_ranges(text: str) -> dict[int, list[tuple[int, int]]]:
+def parse_debug_ranges(text) -> dict[int, list[tuple[int, int]]]:
     """Parse `readelf --debug-dump=Ranges` into offset -> [(begin, end), ...].
+
+    ``text`` is an iterable of lines (a generator is fine); a ``str`` is still
+    accepted for existing callers.
 
     Handles the base-address selection entry (`begin` all-ones) and the
     end-of-list marker; an entry `0 0` terminates a list.  readelf prints the
@@ -697,7 +706,8 @@ def parse_debug_ranges(text: str) -> dict[int, list[tuple[int, int]]]:
     lists: dict[int, list[tuple[int, int]]] = {}
     current: int | None = None
     base = 0
-    for line in text.splitlines():
+    lines = text.splitlines() if isinstance(text, str) else text
+    for line in lines:
         end = RANGES_END_RE.match(line)
         if end:
             lists.setdefault(int(end.group(1), 16), [])

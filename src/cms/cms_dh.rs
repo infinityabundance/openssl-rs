@@ -23,7 +23,6 @@ use crate::asn1::x_algor::{
     X509_ALGOR_set0,
 };
 use crate::bn::bignum::{BN_bn2binpad, BN_free, BigNum};
-use crate::crypto_abi::CRYPTO_memdup;
 use crate::dh::ctrl::{
     EVP_PKEY_CTX_get_dh_kdf_md, EVP_PKEY_CTX_get_dh_kdf_type, EVP_PKEY_CTX_set0_dh_kdf_oid,
     EVP_PKEY_CTX_set0_dh_kdf_ukm, EVP_PKEY_CTX_set_dh_kdf_md, EVP_PKEY_CTX_set_dh_kdf_outlen,
@@ -297,20 +296,17 @@ unsafe fn dh_cms_set_shared_info(pctx: *mut EvpPkeyCtx, ri: *mut CmsRecipientInf
                             // The duplicated UKM is the helper's own `CRYPTO_malloc` block; it is
                             // adopted so the failure paths below release what they built.
                             // SAFETY: `ukm` is live; the copy is NULL or a block no one else owns.
-                            dukm = Some(unsafe {
-                                OwnedBuf::adopt_plain_nullable(
-                                    CRYPTO_memdup(
-                                        ASN1_STRING_get0_data(ukm).cast(),
-                                        dukmlen as usize,
-                                        c"cms_dh.c".as_ptr(),
-                                        150,
-                                    )
-                                    .cast::<c_uchar>(),
+                            dukm = unsafe {
+                                OwnedBuf::memdup_released(
+                                    ASN1_STRING_get0_data(ukm).cast(),
+                                    dukmlen as usize,
+                                    SeamFile::new(c"cms_dh.c"),
+                                    150,
                                     SeamFile::new(c"cms_dh.c"),
                                     163,
                                 )
-                            });
-                            dukm_ok = dukm.as_ref().is_some_and(|b| !b.as_ptr().is_null());
+                            };
+                            dukm_ok = dukm.is_some();
                         }
                         if dukm_ok {
                             let dukm_raw = dukm.as_ref().map_or(ptr::null_mut(), OwnedBuf::as_ptr);
@@ -589,20 +585,17 @@ unsafe fn dh_cms_encrypt(ri: *mut CmsRecipientInfo) -> c_int {
             // The duplicated UKM is the helper's own `CRYPTO_malloc` block; it is adopted so the
             // failure paths below release what they built.
             // SAFETY: `ukm` is live; the copy is NULL or a block no one else owns.
-            dukm = Some(unsafe {
-                OwnedBuf::adopt_plain_nullable(
-                    CRYPTO_memdup(
-                        ASN1_STRING_get0_data(ukm).cast(),
-                        dukmlen as usize,
-                        c"cms_dh.c".as_ptr(),
-                        302,
-                    )
-                    .cast::<c_uchar>(),
+            dukm = unsafe {
+                OwnedBuf::memdup_released(
+                    ASN1_STRING_get0_data(ukm).cast(),
+                    dukmlen as usize,
+                    SeamFile::new(c"cms_dh.c"),
+                    302,
                     SeamFile::new(c"cms_dh.c"),
                     332,
                 )
-            });
-            if dukm.as_ref().is_some_and(|b| b.as_ptr().is_null()) {
+            };
+            if dukm.is_none() {
                 break 'body;
             }
         }
