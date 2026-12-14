@@ -677,7 +677,7 @@ neither OpenSSH (run 49041028000) nor curl (run 49041030826) is `SAFE_COMPATIBLE
 
 ## O. 13 December 22:30 review — follow-up items
 
-- [ ] **O1 Measure `debug = 2` canonical-binary performance cost** — same-run A/B against the previous release profile.
+- [x] **O1 Measure `debug = 2` canonical-binary performance cost** — done: five of six ops within noise, ECDSA P-256 verify −4.6%, RSS unchanged (`docs/PERF-DEBUG2-COST-2026-12-13.md`).
 - [ ] **O2 Record CT witnesses at the canonical libcrypto digest.**
 - [ ] **O3 Harden equivalence-witness admission** — both artifact digests must match the subject identities, recompute the comparison from retained bytes or an authenticated comparison receipt, and admit only a closed set of transferable properties per policy.
 - [ ] **O4 Obtain a clean receipt-bound read-set reconciliation (`TRACE_MATCHES`).**

@@ -104,14 +104,13 @@ must not be combined with, the new identity.
 
 ### Outstanding evidence (not yet satisfied)
 
-1. **`debug = 2` code-generation cost.** The canonical release binary is built at
-   `debug = 2` and shipped stripped, but the performance ratios above were
-   measured on the previous release profile and must not be transferred to it.
-   The equivalence record shows 5,178,231 of the release profile's 5,360,910
-   `.text` bytes differ from the `debug = 2` build, so the canonical binary is a
-   **different program**. A same-run A/B of the canonical stripped `debug = 2`
-   binary against the previous release profile is required to quantify the
-   cost; no such same-run measurement exists yet.
+1. **`debug = 2` code-generation cost — now measured.** A same-run A/B of the
+   canonical stripped `debug = 2` binary against the previous `debug = 0`
+   profile (`docs/PERF-DEBUG2-COST-2026-12-13.md`) shows five of six operations
+   within ±1.5% noise and a disjoint **−4.6%** on ECDSA P-256 verify, with peak
+   RSS unchanged; `line-tables-only` is not viable while attribution is a
+   graduation input. The cost is recorded, so the ratios above still must not be
+   transferred to the canonical binary.
 2. **CT witnesses at the canonical digest.** Constant-time witnesses must be
    recorded against the canonical libcrypto digest. They may not be carried over
    from an earlier build.
